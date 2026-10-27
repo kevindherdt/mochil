@@ -71,6 +71,7 @@ export const formatTools = [
   { id: 'link', group: 'insert', label: 'Link', key: 'Mod-k', icon: glyph('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'), run: insertLink },
   { id: 'wiki', group: 'insert', label: 'Link to page', key: 'Mod-Shift-k', icon: glyph('<path d="M9 4H6v16h3M15 4h3v16h-3"/>'), run: state => toggleWrap(state, '[[', ']]', 'Page') },
   { id: 'image', group: 'insert', label: 'Add image', icon: glyph('<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m20 16-4.5-4.5L8 19"/>'), action: 'image' },
+  { id: 'template', group: 'insert', label: 'Insert template', action: 'template', icon: glyph('<path d="M7 3h8l4 4v14H7zM14 3v5h5M10 13h6M10 17h4"/>') },
   { id: 'list', group: 'block', label: 'Bulleted list', icon: glyph(`<path d="M9 7h11M9 12h11M9 17h11"/>${dots(7, 12, 17)}`), run: state => toggleLinePrefix(state, '- ') },
   { id: 'numbered', group: 'block', label: 'Numbered list', icon: glyph('<path d="M10 7h10M10 12h10M10 17h10M4 6l1.5-1v4M4 15h3l-3 4h3"/>'), run: toggleNumbered },
   { id: 'task', group: 'block', label: 'Task list', icon: glyph('<rect x="4" y="5" width="6" height="6" rx="1.5"/><path d="m5.5 8 1.2 1.2L8.8 7M13 8h7M4 16h6m3 0h7"/>'), run: state => toggleLinePrefix(state, '- [ ] ') },

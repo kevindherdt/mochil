@@ -1,10 +1,11 @@
 // Wiring for the wiki's navigation helpers: quick switcher, tag pages and
 // drag-to-move. The library owns the data; this only connects the pieces.
-import { mountVaultSwitcher } from './vault-switcher.js?v=2'
+import { mountVaultSwitcher } from './vault-switcher.js?v=3'
 import { mountVaultDrag } from './vault-dnd.js?v=1'
 import { openTagPage, loadTags } from './vault-tags.js?v=1'
 import { newPagePath } from './vault-find.js?v=1'
 import { isVaultPage } from './vault-pages.js?v=1'
+import { dailyPath, defaultDaily, dailyTemplate, templatePages, expandTemplate, formatDate, DAILY_FOLDER } from './vault-daily.js?v=1'
 
 export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library, items, entries, writable, active, openText, reload }) {
   const inVault = () => document.body?.classList.contains('vault-reading')
@@ -102,5 +103,44 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
     input.addEventListener('blur', () => finish(true))
     input.addEventListener('click', click => { click.preventDefault(); click.stopPropagation() })
   })
-  return { openSwitcher: switcher.open, showTag }
+
+  const jsonPost = (path, body) => requestJSON(`/api/vaults/${encodeURIComponent(library())}/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })
+  // Today's note: opened if it exists, otherwise made from Templates/Daily.md (or a plain heading).
+  async function openDaily() {
+    const today = new Date(), path = dailyPath(today)
+    try {
+      if (!items().find(entry => entry.path === path)) {
+        const template = dailyTemplate(entries())
+        const body = template
+          ? expandTemplate((await requestJSON(template.text_url)).data.content, { date: today, title: formatDate(today) })
+          : defaultDaily(today)
+        await jsonPost('folders', { path: DAILY_FOLDER }).catch(error => { if (error.status !== 409) throw error })
+        await jsonPost('pages', { path, content: body })
+        await reload()
+      }
+      const page = items().find(entry => entry.path === path)
+      if (page) openText(page)
+    } catch (error) {
+      say(error.message || "Could not open today's note.")
+    }
+  }
+  root.addEventListener('click', event => {
+    if (event.target.closest?.('[data-vault-daily]') && writable()) openDaily()
+  })
+
+  // The editor's "insert template" button: pick one, get its text with the placeholders filled in.
+  const pickTemplate = insert => switcher.open({
+    pages: templatePages(entries()),
+    placeholder: 'Insert a template…',
+    onPick: async page => {
+      try {
+        const { data } = await requestJSON(page.text_url)
+        insert(expandTemplate(data.content, { title: items().find(entry => entry.id === active())?.title || '' }))
+      } catch (error) { say(error.message || 'Could not read that template.') }
+    },
+  })
+  pickTemplate.available = () => templatePages(entries()).length > 0
+  return { openSwitcher: switcher.open, showTag, openDaily, pickTemplate }
 }

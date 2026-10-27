@@ -77,3 +77,22 @@ test('the page view shows properties as rows and #tags as links, never inside co
   assert.match(html, /href="#tag:idea"/)
   assert.doesNotMatch(html, /href="#tag:code"/)
 })
+
+import { formatDate, expandTemplate, dailyPath, templatePages, dailyTemplate } from '../static/vault-daily.js'
+
+test('dates and template placeholders fill in', () => {
+  const day = new Date(2026, 9, 27, 9, 5)
+  assert.equal(dailyPath(day), 'Daily/2026-10-27.md')
+  assert.equal(formatDate(day, 'dddd, MMMM DD, YYYY'), 'Tuesday, October 27, 2026')
+  assert.equal(expandTemplate('# {{title}}\n{{date}} {{time}} {{date:DD/MM}} {{unknown}}', { date: day, title: 'Plan' }), '# Plan\n2026-10-27 09:05 27/10 {{unknown}}')
+})
+
+test('templates are the pages under Templates/, and Daily is the daily one', () => {
+  const entries = [
+    { id: '1', title: 'Daily', path: 'Templates/Daily.md', format: 'md' },
+    { id: '2', title: 'Meeting', path: 'templates/Meeting.md', format: 'md' },
+    { id: '3', title: 'Daily', path: 'Notes/Daily.md', format: 'md' },
+  ]
+  assert.deepEqual(templatePages(entries).map(e => e.id), ['1', '2'])
+  assert.equal(dailyTemplate(entries).id, '1')
+})

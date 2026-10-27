@@ -13,8 +13,9 @@ export function mountVaultSwitcher({ document, escapeHTML, source, onOpen, onCre
     returnTo?.focus?.({ preventScroll: true })
   }
 
-  function open() {
-    const context = source()
+  // `custom` turns the box into a picker over its own list of pages: { pages, placeholder, onPick }.
+  function open(custom) {
+    const context = custom ? { pages: custom.pages, writable: false } : source()
     if (!context || overlay) return
     const node = document.createElement('div')
     node.className = 'vault-switcher'
@@ -24,20 +25,21 @@ export function mountVaultSwitcher({ document, escapeHTML, source, onOpen, onCre
       <p class="vault-switcher-hint" role="status"></p></div>`
     document.body.append(node)
     overlay = { node, returnTo: document.activeElement }
+    node.querySelector('input').placeholder = custom?.placeholder || (context.tags ? 'Jump to a page, or type # for tags…' : 'Jump to a page…')
     const input = node.querySelector('input'), list = node.querySelector('ul'), hint = node.querySelector('p')
     let rows = [], chosen = 0, busy = false, tagGroups = null
     const defaultHint = 'Enter opens · Esc closes'
 
     function draw() {
       const typed = input.value
-      if (typed.startsWith('#')) {
+      if (context.tags && typed.startsWith('#')) {
         if (!tagGroups) {
           tagGroups = []
           context.tags().then(groups => { tagGroups = groups; draw() }).catch(() => { hint.textContent = 'Could not load tags.' })
         }
         rows = rankTags(tagGroups, typed).map(group => ({ tag: group }))
       } else rows = rankPages(context.pages, typed).map(entry => ({ entry }))
-      if (!typed.startsWith('#') && context.writable && typed.trim() && !hasPageNamed(context.pages, typed) && newPagePath(typed)) rows.push({ create: newPagePath(typed) })
+      if (!custom && !typed.startsWith('#') && context.writable && typed.trim() && !hasPageNamed(context.pages, typed) && newPagePath(typed)) rows.push({ create: newPagePath(typed) })
       chosen = Math.min(chosen, Math.max(rows.length - 1, 0))
       list.innerHTML = rows.length ? rows.map((row, index) => {
         const selected = index === chosen
@@ -56,7 +58,7 @@ export function mountVaultSwitcher({ document, escapeHTML, source, onOpen, onCre
       const row = rows[index]
       if (!row || busy) return
       if (row.tag) { close(); onTag(row.tag.tag); return }
-      if (!row.create) { close(); onOpen(row.entry); return }
+      if (!row.create) { close(); (custom ? custom.onPick : onOpen)(row.entry); return }
       busy = true
       hint.textContent = 'Creating…'
       try {

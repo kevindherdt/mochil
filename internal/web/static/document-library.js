@@ -13,7 +13,7 @@ import { mountVaultCreate } from "./vault-create.js?v=1";
 import { vaultNoteHTML, mountVaultOutline, dropRepeatedTitle } from "./vault-note.js?v=3";
 import { mountVaultEditor } from "./vault-editor.js?v=1";
 import { mountBacklinks } from "./vault-backlinks.js?v=1";
-import { mountVaultExtras } from "./vault-extras.js?v=2";
+import { mountVaultExtras } from "./vault-extras.js?v=3";
 import { createVaultAssetResolver } from "./vault-assets.js?v=1";
 
 export function createDocumentLibrary({
@@ -116,6 +116,7 @@ export function createDocumentLibrary({
     vaultWritable
       ? `<div class="vault-create-actions" aria-label="Create in vault">
           <button type="button" data-vault-create="page" aria-label="New page" title="New page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h5M12 11v6m-3-3h6"/></svg></button>
+          <button type="button" data-vault-daily aria-label="Today's note" title="Today's note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5zM5 9h14M9 3v4m6-4v4"/></svg></button>
           <button type="button" data-vault-create="folder" aria-label="New folder" title="New folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3zM12 11v5m-2.5-2.5h5"/></svg></button>
         </div>`
       : "";
@@ -262,11 +263,12 @@ export function createDocumentLibrary({
             escapeHTML,
             requestJSON,
             pages: vaultPageEntries(vaultEntries).filter(isVaultPage),
+            pickTemplate: extras.pickTemplate,
             resolveImage: ((find) => (target) => find(item.path, target)?.url ?? null)(createVaultAssetResolver(vaultEntries, library)),
           };
           try {
             // The live editor loads on first use; the plain-text one stays as the safety net.
-            const { mountLiveEditor } = await import("./vault-live-editor.js?v=5");
+            const { mountLiveEditor } = await import("./vault-live-editor.js?v=8");
             mountLiveEditor({ ...editing, libraryName: item.library_name, onClose: () => openText(item) });
           } catch (error) {
             console.error("Live editor failed to load", error);

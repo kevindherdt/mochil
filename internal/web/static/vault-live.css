@@ -1,6 +1,6 @@
 /* The note editor: it looks like the page it will become. */
-.vault-workspace .vault-pane.vault-live-pane>:is(.vault-format,.vault-live-host){box-sizing:border-box;width:min(46rem,100%);margin-inline:auto;padding-inline:clamp(18px,4vw,44px)}
-.vault-workspace[data-width=wide] .vault-pane.vault-live-pane>:is(.vault-format,.vault-live-host){width:100%;margin-inline:0}
+.vault-workspace .vault-pane.vault-live-pane>:is(.vault-live-host){box-sizing:border-box;width:min(46rem,100%);margin-inline:auto;padding-inline:clamp(18px,4vw,44px)}
+.vault-workspace[data-width=wide] .vault-pane.vault-live-pane>:is(.vault-live-host){width:100%;margin-inline:0}
 .vault-live-pane .vault-edit-state{color:var(--muted);font:500 13px/1 "Source Sans","Segoe UI",sans-serif;white-space:nowrap}
 .vault-live-pane .vault-edit-state[data-kind=error]{color:var(--accent)}
 .vault-live-pane .vault-edit-state[data-kind=warn]{color:var(--text)}
@@ -49,7 +49,11 @@
 .cm-tooltip-autocomplete>ul>li{display:flex;justify-content:space-between;gap:14px;padding:7px 12px;color:var(--text)}
 .cm-tooltip-autocomplete>ul>li[aria-selected]{background:var(--surface);color:var(--text)}
 .cm-tooltip-autocomplete .cm-completionDetail{margin:0;font-style:normal;color:var(--muted)}
-.vault-live-pane .vault-format{position:sticky;top:48px;z-index:4;display:flex;align-items:center;gap:2px;overflow-x:auto;min-height:48px;margin-top:6px;padding-block:6px;border-bottom:1px solid var(--line);background:var(--bg);scrollbar-width:none}
+.vault-live-host .cm-md-img{display:block;max-width:100%;max-height:30rem;margin:.4em 0;border-radius:8px}
+.vault-workspace .vault-pane.vault-live-pane>header.vault-notebar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;grid-template-rows:46px 46px;min-height:92px;padding-block:0}
+.vault-live-pane .vault-notebar .vault-crumbs{grid-column:1;grid-row:1}
+.vault-live-pane .vault-notebar .vault-page-actions{grid-column:-2/-1;grid-row:1}
+.vault-live-pane .vault-notebar .vault-format{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:2px;overflow-x:auto;height:46px;border-top:1px solid var(--line);scrollbar-width:none}
 .vault-live-pane .vault-format::-webkit-scrollbar{display:none}
 .vault-live-pane .vault-format button{flex:none;display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
 .vault-live-pane .vault-format button:hover,.vault-live-pane .vault-format button:focus-visible{background:var(--surface);color:var(--text)}
@@ -57,4 +61,9 @@
 .vault-live-pane .vault-format svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .vault-live-pane .vault-format b{font:700 13px/1 "Source Sans","Segoe UI",sans-serif;letter-spacing:-.01em}
 .vault-live-pane .vault-format .vault-format-divider{flex:none;width:1px;height:20px;margin:0 6px;background:var(--line)}
-.vault-live-host .cm-md-img{display:block;max-width:100%;max-height:30rem;margin:.4em 0;border-radius:8px}
+/* With room to spare the tools sit in the page bar itself; narrower, they get their own row. */
+@media (min-width:1200px){
+  .vault-workspace .vault-pane.vault-live-pane>header.vault-notebar{grid-template-columns:minmax(0,11rem) minmax(0,1fr) auto;grid-template-rows:48px;min-height:48px}
+  .vault-live-pane .vault-notebar .vault-format{grid-column:2;grid-row:1;justify-content:center;height:auto;border-top:0}
+}
+.vault-workspace .vault-pane.vault-live-pane>header.vault-notebar{background:var(--bg)}

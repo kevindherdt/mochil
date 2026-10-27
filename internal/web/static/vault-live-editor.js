@@ -6,7 +6,7 @@ import {
   indentWithTab, markdown, markdownLanguage, syntaxTree, autocompletion, WidgetType,
 } from '/assets/vendor/codemirror/codemirror.js'
 import { previewSpecs } from './vault-live-preview.js?v=4'
-import { formatTools, toolbarHTML } from './vault-live-commands.js?v=2'
+import { formatTools, toolbarHTML } from './vault-live-commands.js?v=3'
 import { wikiLinkSource } from './vault-link-complete.js?v=1'
 import { vaultMutationCommitted } from './vault-mutation-error.js?v=1'
 
@@ -58,13 +58,13 @@ const livePreview = ViewPlugin.fromClass(class {
   }
 }, { decorations: plugin => plugin.decorations })
 
-export function mountLiveEditor({ pane, item, content, revision, libraryName, escapeHTML, requestJSON, onClose, pages = [], resolveImage = () => null }) {
+export function mountLiveEditor({ pane, item, content, revision, libraryName, escapeHTML, requestJSON, onClose, pages = [], resolveImage = () => null, pickTemplate = null }) {
   const folders = String(item.path || '').split('/').filter(Boolean).slice(0, -1)
   const crumbs = [libraryName || 'Vault', ...folders].map(part => `<span>${escapeHTML(part)}</span>`).join('<i aria-hidden="true">/</i>')
   pane.classList.add('vault-live-pane')
-  pane.innerHTML = `<header class="vault-notebar"><nav class="vault-crumbs" aria-label="Location">${crumbs}</nav><div class="vault-page-actions"><span class="vault-edit-state" role="status" aria-live="polite">Saved</span><button type="button" data-vault-done class="vault-done">Done</button></div></header>
+  pane.innerHTML = `<header class="vault-notebar"><nav class="vault-crumbs" aria-label="Location">${crumbs}</nav><div class="vault-format" role="toolbar" aria-label="Formatting">${toolbarHTML(formatTools.filter(tool => tool.action !== 'template' || pickTemplate?.available?.()))}</div><div class="vault-page-actions"><span class="vault-edit-state" role="status" aria-live="polite">Saved</span><button type="button" data-vault-done class="vault-done">Done</button></div></header>
     <h1 class="vault-title">${escapeHTML(item.title)}</h1>
-    <div class="vault-format" role="toolbar" aria-label="Formatting">${toolbarHTML()}</div><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden data-vault-image-input>
+    <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden data-vault-image-input>
     <div class="vault-live-host"></div>`
   const host = pane.querySelector('.vault-live-host')
   const state = pane.querySelector('.vault-edit-state')
@@ -179,6 +179,16 @@ export function mountLiveEditor({ pane, item, content, revision, libraryName, es
   pane.querySelector('.vault-format').addEventListener('click', event => {
     const tool = formatTools.find(candidate => candidate.id === event.target.closest('[data-format]')?.dataset.format)
     if (!tool || halted) return
+    if (tool.action === 'template') {
+      pickTemplate(text => {
+        const { from, to } = view.state.selection.main
+        // A template is a block of its own: start it on a fresh line.
+        const insert = (from > 0 && view.state.sliceDoc(from - 1, from) !== '\n' ? '\n' : '') + text
+        view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: 'input.paste' })
+        view.focus()
+      })
+      return
+    }
     if (tool.action === 'image') { pane.querySelector('[data-vault-image-input]').click(); return }
     view.dispatch(view.state.update(tool.run(view.state), { scrollIntoView: true, userEvent: 'input' }))
     view.focus()
