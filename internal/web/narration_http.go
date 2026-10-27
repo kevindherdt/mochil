@@ -65,6 +65,8 @@ func (m *multiServer) narrationAPI(w http.ResponseWriter, r *http.Request) {
 		})
 	case rest == "speak" && r.Method == http.MethodPost:
 		m.narrationSpeak(w, r)
+	case strings.HasPrefix(rest, "book/"):
+		m.narrationBook(w, r, rest)
 	case rest == "warm" && r.Method == http.MethodPost:
 		m.narrationWarm(w, r)
 	case rest == "voices" && r.Method == http.MethodPost:

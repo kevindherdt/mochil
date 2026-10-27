@@ -273,6 +273,8 @@ func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {
 		forwardURL.Path = "/covers/" + strings.TrimPrefix(r.URL.Path, "/api/android/v1/covers/")
 		forward.URL = &forwardURL
 		m.cover(w, forward)
+	case strings.HasPrefix(r.URL.Path, "/api/android/v1/narration/"):
+		forwardAndroidPath(r, "/api/android/v1/narration/", "/api/narration/", m.narrationAPI, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/publications/"):
 		m.androidPublication(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/reading/"):
