@@ -49,6 +49,7 @@ func (m *multiServer) recordKoSyncProgress(username string, progress koSyncProgr
 	}
 	libraryID, bookID, ok := m.koSyncBook(account, progress.Document)
 	if !ok {
+		m.noteUnmatchedKoSync(progress)
 		return
 	}
 	_, _ = m.readingSync.Record(account, libraryID, bookID, readingProgress(progress), m.anchorForKoReader(libraryID, bookID, progress.Progress))

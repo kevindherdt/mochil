@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"io"
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -15,6 +16,7 @@ type koSyncDigests struct {
 	byBook    map[string]koSyncDigest // "library/book" -> hash of that revision
 	running   bool
 	refreshed time.Time
+	told      map[string]time.Time
 }
 
 type koSyncDigest struct {
@@ -101,4 +103,29 @@ func (m *multiServer) refreshKoSyncDigests() {
 			_ = acquired.Reader.Close()
 		}
 	}
+}
+
+// noteUnmatchedKoSync says once an hour why a KOReader update did not reach the
+// web reader: the document id belongs to no file the server has, which happens
+// when the device holds a different copy of the book than the library does.
+func (m *multiServer) noteUnmatchedKoSync(progress koSyncProgress) {
+	d := &m.koSyncContent
+	d.mu.Lock()
+	if d.told == nil {
+		d.told = make(map[string]time.Time)
+	}
+	recent := time.Since(d.told[progress.Document]) < time.Hour
+	if !recent {
+		d.told[progress.Document] = time.Now()
+	}
+	indexed := len(d.byBook)
+	building := d.running
+	d.mu.Unlock()
+	if recent || m.root == nil || m.root.log == nil {
+		return
+	}
+	m.root.log.Info("KOReader progress not linked to a library book",
+		slog.String("document", progress.Document), slog.String("device", progress.Device),
+		slog.Int("indexed_books", indexed), slog.Bool("index_building", building),
+		slog.String("hint", "the device's copy differs from the server's file; download the book from BoboBooks or use filename matching"))
 }
