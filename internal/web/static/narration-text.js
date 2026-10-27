@@ -2,6 +2,8 @@
 // the page so it can be spoken, marked and scrolled to. It only reads text nodes
 // and their parents, so it can be tested without a browser.
 
+import { worthReading } from './narration-clean.js?v=1'
+
 const BLOCKS = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'TD', 'TH', 'DT', 'DD', 'SECTION', 'ARTICLE', 'FIGCAPTION', 'PRE', 'BODY'])
 const SKIPPED = new Set(['SCRIPT', 'STYLE', 'RT', 'RP', 'NOSCRIPT', 'SVG', 'MATH'])
 const ABBREVIATION = /\b(?:Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|etc|e\.g|i\.e|dhr|mevr)$/i
@@ -101,7 +103,7 @@ export function chapterSentences(doc) {
       while (start < end && /\s/.test(block.text[start])) start++
       while (end > start && /\s/.test(block.text[end - 1])) end--
       const text = block.text.slice(start, end).replace(/\s+/g, ' ')
-      if (!/\w/.test(text)) continue
+      if (!/\w/.test(text) || !worthReading(text)) continue
       const first = locate(start, false), last = locate(end, true)
       sentences.push({ text, startNode: first.node, startOffset: first.offset, endNode: last.node, endOffset: last.offset })
     }

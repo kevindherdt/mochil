@@ -2,8 +2,11 @@
 // sentences while the current one plays, marks the sentence being read, keeps
 // it on screen, and carries on into the next chapter. Everything that touches
 // the page or the network is passed in, so the logic can be tested on its own.
-export const narrationRates = [0.8, 1, 1.15, 1.3, 1.5, 1.75, 2]
-const AHEAD = 3
+// The voice is made a little faster than it is spoken at 1×, so faster playback would run out of audio.
+import { createSleepTimer } from './narration-sleep.js?v=1'
+
+export const narrationRates = [0.8, 1, 1.15, 1.3, 1.5]
+const AHEAD = 5
 
 // A fraction of a second of silence, played inside the tap that starts narration
 // so phones allow the real audio, which only arrives after the model has spoken.
@@ -20,6 +23,8 @@ export function createNarrationPlayer({
   let cache = new Map() // sentence index -> Promise<url>
   let controller = new AbortController()
   let wake = null // resolves the wait for the current sentence to finish
+  let sleepAtChapterEnd = false
+  const sleepTimer = createSleepTimer({ audio, onExpire: () => player.pause() })
   let voice = storage?.getItem('bobobooks-narration-voice') || ''
   const saved = Number(storage?.getItem('bobobooks-narration-rate'))
   let rate = narrationRates.includes(saved) ? saved : 1
@@ -79,6 +84,7 @@ export function createNarrationPlayer({
         if (index >= sentences.length) {
           const more = await nextChapter()
           if (token !== run) return
+          if (sleepAtChapterEnd) { stop(); return } // narration stays at the start of the next chapter
           if (!more) break
           sentences = await loadSentences()
           index = 0
@@ -132,6 +138,8 @@ export function createNarrationPlayer({
   }
 
   function stop() {
+    sleepTimer.set(0)
+    sleepAtChapterEnd = false
     abandon()
     setState('idle')
   }
@@ -162,6 +170,13 @@ export function createNarrationPlayer({
       wake?.('jump')
       if (state === 'paused') setState('loading')
     },
+    /** Pauses after this many minutes (0 for never), or at 'chapter' end. */
+    setSleep(mode) {
+      sleepAtChapterEnd = mode === 'chapter'
+      sleepTimer.set(typeof mode === 'number' ? mode : 0)
+    },
+    get sleepAtChapterEnd() { return sleepAtChapterEnd },
+    sleepRemainingMs() { return sleepTimer.remainingMs() },
     setRate(next) {
       if (!narrationRates.includes(next)) return
       rate = next

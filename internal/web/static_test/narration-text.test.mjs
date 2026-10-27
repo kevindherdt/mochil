@@ -61,3 +61,8 @@ test('an empty or break-only chapter gives nothing to read', () => {
   assert.deepEqual(chapterSentences(documentOf(['P', '* * *'], ['P', '   '])), [])
   assert.deepEqual(chapterSentences(null), [])
 })
+
+test('boilerplate sentences are left out of what is read', () => {
+  const doc = documentOf(['P', 'Copyright © Wilbur Smith 2014'], ['P', 'The lantern swung over the harbour.'], ['P', 'Visit www.example.com for more.'])
+  assert.deepEqual(chapterSentences(doc).map(s => s.text), ['The lantern swung over the harbour.'])
+})

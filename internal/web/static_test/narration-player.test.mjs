@@ -144,3 +144,42 @@ test('nothing to read reports it instead of hanging', async () => {
   assert.match(log.errors[0], /no text/i)
   assert.equal(player.state, 'idle')
 })
+
+test('the sleep timer pauses narration where it stopped, and resuming carries on', async () => {
+  const { audio, player } = setup(['One.', 'Two.', 'Three.'])
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first')
+  player.setSleep(0.001) // about 60 ms
+  await until(() => player.state === 'paused', 'paused by the timer')
+  assert.equal(audio.paused, true)
+  assert.equal(audio.volume ?? 1, 1, 'volume is restored for the next time')
+  player.resume()
+  await until(() => player.state === 'playing', 'playing again')
+  audio.end()
+  await until(() => audio.played.length === 2, 'continues with the next sentence')
+})
+
+test('"end of chapter" stops after the chapter, positioned at the start of the next one', async () => {
+  let moved = 0
+  const { audio, player } = setup(['Last sentence.'], { nextChapter: async () => { moved++; return true } })
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first')
+  player.setSleep('chapter')
+  assert.equal(player.sleepAtChapterEnd, true)
+  audio.end()
+  await until(() => player.state === 'idle', 'stopped')
+  assert.equal(moved, 1, 'the next chapter is opened so resuming starts there')
+  assert.equal(audio.played.length, 1, 'nothing more is spoken')
+  assert.equal(player.sleepAtChapterEnd, false)
+})
+
+test('stopping cancels a running sleep timer', async () => {
+  const { audio, player } = setup(['One.', 'Two.'])
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first')
+  player.setSleep(0.001)
+  player.stop()
+  await new Promise(resolve => setTimeout(resolve, 700))
+  assert.equal(player.state, 'idle')
+  assert.equal(audio.volume ?? 1, 1)
+})

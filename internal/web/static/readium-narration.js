@@ -3,11 +3,12 @@
 // is on screen (which sentence is showing, marking it, turning pages, moving
 // on to the next chapter).
 import { chapterSentences } from './narration-text.js?v=1'
-import { createNarrationPlayer, narrationRates } from './narration-player.js?v=1'
+import { createNarrationPlayer, narrationRates } from './narration-player.js?v=2'
+import { isMatterTitle } from './narration-clean.js?v=1'
 
 const MARK = 'bobo-narration'
 
-export async function mountReadiumNarration({ $, navigator, order, step, Locator, title, storage = localStorage }) {
+export async function mountReadiumNarration({ $, navigator, order, step, Locator, title, publication, storage = localStorage }) {
   let status
   try {
     const response = await fetch('/api/narration/status', { credentials: 'same-origin' })
@@ -39,6 +40,11 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
     return { box, visible: box.left >= -1 && box.left < (win?.innerWidth || 0) - 8, after: box.left >= (win?.innerWidth || 0) - 8 }
   }
 
+  // Chapter titles from the table of contents, to tell the story from the pages around it.
+  const titles = new Map()
+  const collect = links => { for (const link of links || []) { titles.set(String(link.href).split('#')[0], titles.get(String(link.href).split('#')[0]) ?? link.title); collect(link.children?.items ?? link.children) } }
+  collect(publication?.manifest?.toc?.items ?? publication?.manifest?.toc)
+  let preparing = null, wasActive = false
   const audio = new Audio()
   audio.preload = 'auto'
   const player = createNarrationPlayer({
@@ -80,8 +86,11 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
       }
     },
     nextChapter: async () => {
+      // Copyright pages, "also by" lists and the like are skipped; if only those are left, the book is done.
       const here = navigator.currentLocator?.href?.split('#')[0]
-      const next = order[order.findIndex(link => link.href === here) + 1]
+      let at = order.findIndex(link => link.href === here) + 1
+      while (order[at] && isMatterTitle(titles.get(order[at].href))) at++
+      const next = order[at]
       const before = frame()?.document
       if (!here || !next) return false
       await new Promise(resolve => navigator.go(Locator.deserialize({ href: next.href, type: next.type || 'application/xhtml+xml', locations: { progression: 0 } }), false, resolve))
@@ -92,8 +101,13 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
       }
       return false
     },
-    onState: () => {
+    onState: state => {
       paint()
+      // Starting takes a few seconds while the voice wakes up; say so instead of seeming stuck.
+      const line = $('#location')
+      if (state === 'loading' && preparing === null && !wasActive) { preparing = line.textContent; line.textContent = 'Preparing narration…' }
+      if (state !== 'loading' && preparing !== null) { if (line.textContent === 'Preparing narration…') line.textContent = preparing; preparing = null }
+      wasActive = state !== 'idle'
       if (player.state === 'playing' && globalThis.MediaMetadata && globalThis.navigator?.mediaSession) {
         globalThis.navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: 'BoboBooks narration' })
       }
@@ -115,10 +129,19 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   speedSelect.innerHTML = narrationRates.map(rate => `<option value="${rate}">${rate}×</option>`).join('')
   speedSelect.value = String(player.rate)
   options.textContent = `${player.rate}×`
-  options.onclick = () => dialog.showModal()
   $('#close-narration').onclick = () => dialog.close()
   voiceSelect.onchange = () => player.setVoice(voiceSelect.value)
   speedSelect.onchange = () => { player.setRate(Number(speedSelect.value)); options.textContent = `${player.rate}×` }
+  const sleepSelect = $('#narration-sleep'), sleepLeft = $('#narration-sleep-left')
+  const showSleep = () => {
+    const ms = player.sleepRemainingMs()
+    sleepLeft.textContent = ms ? `Pauses in ${Math.ceil(ms / 60000)} min` : player.sleepAtChapterEnd ? 'Pauses at the end of this chapter' : ''
+    options.title = ms ? `Read aloud · sleeps in ${Math.ceil(ms / 60000)} min` : 'Narration voice and speed'
+    if (!ms && !player.sleepAtChapterEnd) sleepSelect.value = '0'
+  }
+  sleepSelect.onchange = () => { player.setSleep(sleepSelect.value === 'chapter' ? 'chapter' : Number(sleepSelect.value)); showSleep() }
+  setInterval(showSleep, 15000)
+  options.onclick = () => { showSleep(); dialog.showModal() }
   paint()
   return { player, dialog }
 }

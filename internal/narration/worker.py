@@ -27,11 +27,15 @@ MAX_MODELS = 2
 def speakable(text):
     """One sentence of book text, made safe for a model trained on punctuated sentences."""
     text = ''.join(ch for ch in text if unicodedata.category(ch) not in ('So', 'Cs', 'Co', 'Cc') or ch in '\n\t')
-    text = re.sub(r'\s+[—–-]\s+|—|–', ', ', text)
+    text = re.sub(r'\s*-{2,}\s*|\s+[—–-]\s+|—|–', ', ', text)
     text = re.sub(r'[*_`#~|>\[\]{}]+', ' ', text)
     text = re.sub(r'\s+', ' ', text).strip(' ,;')
     if not re.search(r'\w', text):
         return ''
+    letters = re.sub(r'[^A-Za-z]', '', text)
+    if len(letters) >= 4 and letters.isupper() and len(text.split()) >= 2:
+        # A heading in capitals is read as a heading, not spelled out letter by letter.
+        text = text.lower().capitalize()
     core = text.rstrip('"\'”’»)')
     if core and core[-1] in ':;,':
         text = core[:-1].rstrip() + '.' + text[len(core):]
