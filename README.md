@@ -377,10 +377,10 @@ podman run --rm -p 8080:8080 \
 
 ### Editing a notes folder (Wiki)
 
-BoboBooks runs as an unprivileged user (UID 65532 by default). To let the Wiki
-create and edit pages in a notes folder owned by someone else — for example an
-Obsidian vault synced to your account — run it as that folder's owner so the
-pages it writes stay editable elsewhere. Find the owner with `ls -ln`, then set
-`OPDSHELF_UID` and `OPDSHELF_GID` for the container (`environment:` in
-`compose.override.yaml`). On the next start BoboBooks hands its own `/config` and
+BoboBooks runs as an unprivileged user: UID/GID 1000 with the provided Compose
+file (65532 in the bare image). To let the Wiki create and edit pages in a notes
+folder owned by someone else — for example an Obsidian vault synced to another
+account — run it as that folder's owner so the pages it writes stay editable
+elsewhere. Find the owner with `ls -ln`, then set `OPDSHELF_UID` and
+`OPDSHELF_GID` (in `.env` or `environment:` in `compose.override.yaml`). On the next start BoboBooks hands its own `/config` and
 `/data` folders to that user; your media is never touched.

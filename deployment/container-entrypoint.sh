@@ -16,16 +16,15 @@ esac
 if [ "$uid" = 0 ] || [ "$gid" = 0 ]; then
   echo "OPDSHELF_UID and OPDSHELF_GID must not be root (0)" >&2; exit 2
 fi
-install -d -m 0750 -o "$uid" -g "$gid" /config /data
 # These two folders hold only BoboBooks' own files. When the user it runs as
-# changes, hand everything in them over so its state stays readable.
+# changes, hand everything in them over so its state stays readable. Look at the
+# owner before creating or re-owning anything.
 for owned in /config /data; do
-  if [ "$(stat -c %u "$owned")" != "$uid" ]; then
+  if [ -d "$owned" ] && [ "$(stat -c %u "$owned")" != "$uid" ]; then
     chown -R "$uid:$gid" "$owned"
-  else
-    chown "$uid:$gid" "$owned"
   fi
 done
+install -d -m 0750 -o "$uid" -g "$gid" /config /data
 
 # Restores and host-side editors can replace this private file with a new
 # owner. Repair only the conventional application config, never media trees

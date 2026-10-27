@@ -17,6 +17,10 @@ services:
     environment:
       OPDSHELF_USERNAME: "${OPDSHELF_USERNAME:-}"
       OPDSHELF_PASSWORD: "${OPDSHELF_PASSWORD:-}"
+      # Run as the usual first user of the host so notes and media it writes stay
+      # yours. Change these if your files belong to someone else.
+      OPDSHELF_UID: "${OPDSHELF_UID:-1000}"
+      OPDSHELF_GID: "${OPDSHELF_GID:-1000}"
       OPDSHELF_KOSYNC_USERNAME: "${OPDSHELF_KOSYNC_USERNAME:-}"
       OPDSHELF_KOSYNC_PASSWORD: "${OPDSHELF_KOSYNC_PASSWORD:-}"
       OPDSHELF_VAAPI_DEVICE: "${OPDSHELF_VAAPI_DEVICE:-/dev/dri/renderD128}"

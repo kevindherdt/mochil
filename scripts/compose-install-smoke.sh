@@ -35,7 +35,7 @@ while [ "$attempt" -lt 30 ]; do
       exit 1
     fi
     runtime_uid="$(docker exec "$container_id" awk '/^Uid:/{print $2}' /proc/1/status)"
-    if [ "$runtime_uid" -ne 65532 ]; then
+    if [ "$runtime_uid" -ne 1000 ]; then
       printf '%s\n' "BoboBooks did not drop to its unprivileged runtime user." >&2
       exit 1
     fi
@@ -74,7 +74,7 @@ while [ "$attempt" -lt 30 ]; do
     restart_count="$(docker inspect --format '{{.RestartCount}}' "$container_id")"
     if [ "$restart_count" -eq 0 ]; then
       config_mode="$(docker exec "$container_id" stat -c '%u:%g:%a' /config/config.json)"
-      if [ "$config_mode" != '65532:65532:600' ]; then
+      if [ "$config_mode" != '1000:1000:600' ]; then
         printf '%s\n' "Restored config ownership or privacy was not preserved: $config_mode" >&2
         exit 1
       fi
