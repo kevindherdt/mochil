@@ -9,11 +9,19 @@ import (
 
 // moduleOn reports whether an optional module is running. A nil module map
 // means everything is on.
-func (m *multiServer) moduleOn(id string) bool {
-	if m.cfg.Modules == nil {
+func (m *multiServer) moduleOn(id string) bool { return m.cfg.moduleOn(id) }
+
+func (cfg MultiConfig) moduleOn(id string) bool {
+	if cfg.Modules == nil {
 		return true
 	}
-	return m.cfg.Modules[id]
+	return cfg.Modules[id]
+}
+
+// androidRoute reports whether a path belongs to the Android module itself:
+// pairing, sign-in, the APK and the app API.
+func androidRoute(path string) bool {
+	return strings.HasPrefix(path, androidPrefix) || path == "/pair" || path == "/api/android/app.apk"
 }
 
 // androidPrefix is where the Android app reaches the same features the website
@@ -62,6 +70,7 @@ type moduleView struct {
 	Description string   `json:"description"`
 	Kinds       []string `json:"kinds"`
 	Enabled     bool     `json:"enabled"`
+	DefaultOn   bool     `json:"default_on"`
 }
 
 func (m *multiServer) apiModules(w http.ResponseWriter, r *http.Request) {
@@ -72,7 +81,7 @@ func (m *multiServer) apiModules(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	out := make([]moduleView, 0, len(appconfig.Modules))
 	for _, module := range appconfig.Modules {
-		out = append(out, moduleView{ID: module.ID, Name: module.Name, Description: module.Description, Kinds: module.Kinds, Enabled: m.moduleOn(module.ID)})
+		out = append(out, moduleView{ID: module.ID, Name: module.Name, Description: module.Description, Kinds: module.Kinds, Enabled: m.moduleOn(module.ID), DefaultOn: module.DefaultOn})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

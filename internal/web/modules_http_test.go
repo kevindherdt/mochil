@@ -48,3 +48,22 @@ func TestSwitchedOffModulesAreNotThere(t *testing.T) {
 		t.Fatalf("modules view: %s", view.Body.String())
 	}
 }
+
+func TestAndroidModuleOwnsItsRoutesAndDefaultsOn(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/api/android/v1/login": true, "/api/android/v1/books": true, "/pair": true, "/api/android/app.apk": true,
+		"/api/books": false, "/read/a/b": false, "/api/koreader/x": false,
+	} {
+		if androidRoute(path) != want {
+			t.Errorf("androidRoute(%q) = %v, want %v", path, !want, want)
+		}
+	}
+	m := &multiServer{cfg: MultiConfig{Modules: map[string]bool{"android": false}}}
+	for _, path := range []string{"/api/android/v1/login", "/pair", "/api/android/app.apk"} {
+		w := httptest.NewRecorder()
+		m.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s with the module off: %d", path, w.Code)
+		}
+	}
+}

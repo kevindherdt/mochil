@@ -191,27 +191,29 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		return nil, errors.New("username and password must be configured together")
 	}
 	m := &multiServer{
-		cfg:                    cfg,
-		libraries:              append([]Library(nil), libraries...),
-		handlers:               make(map[string]http.Handler, len(libraries)),
-		root:                   &Server{cfg: Config{PublicURL: strings.TrimRight(cfg.PublicURL, "/"), BasePath: "/opds"}, log: logger},
-		coverSlots:             make(chan struct{}, 3),
-		subtitles:              cfg.SubtitleExtractor,
-		hls:                    cfg.HLS,
-		videoArtwork:           cfg.VideoArtwork,
-		videoPreviews:          cfg.VideoPreviews,
-		audioArtwork:           cfg.AudioArtwork,
-		audioHLS:               cfg.AudioHLS,
-		audioAnalysis:          cfg.AudioAnalysis,
-		backgroundJobs:         jobs.New(2, 64),
-		runtimeJobs:            cfg.RuntimeJobs,
-		scanLibrary:            cfg.ScanLibrary,
-		openLibrary:            enrichment.NewOpenLibrary(nil),
-		tmdb:                   enrichment.NewTMDB(cfg.TMDBToken, nil),
-		hardcover:              enrichment.NewHardcover(cfg.HardcoverToken, nil),
-		metadataArtwork:        enrichment.NewArtworkCache(cfg.VideoMetadataArtworkCache, cfg.VideoMetadataArtworkBytes, nil),
-		managedIngest:          cfg.ManagedIngest,
-		androidDiagnosticStore: newAndroidDiagnosticStore(cfg.AndroidDiagnosticsState, 2<<20),
+		cfg:             cfg,
+		libraries:       append([]Library(nil), libraries...),
+		handlers:        make(map[string]http.Handler, len(libraries)),
+		root:            &Server{cfg: Config{PublicURL: strings.TrimRight(cfg.PublicURL, "/"), BasePath: "/opds"}, log: logger},
+		coverSlots:      make(chan struct{}, 3),
+		subtitles:       cfg.SubtitleExtractor,
+		hls:             cfg.HLS,
+		videoArtwork:    cfg.VideoArtwork,
+		videoPreviews:   cfg.VideoPreviews,
+		audioArtwork:    cfg.AudioArtwork,
+		audioHLS:        cfg.AudioHLS,
+		audioAnalysis:   cfg.AudioAnalysis,
+		backgroundJobs:  jobs.New(2, 64),
+		runtimeJobs:     cfg.RuntimeJobs,
+		scanLibrary:     cfg.ScanLibrary,
+		openLibrary:     enrichment.NewOpenLibrary(nil),
+		tmdb:            enrichment.NewTMDB(cfg.TMDBToken, nil),
+		hardcover:       enrichment.NewHardcover(cfg.HardcoverToken, nil),
+		metadataArtwork: enrichment.NewArtworkCache(cfg.VideoMetadataArtworkCache, cfg.VideoMetadataArtworkBytes, nil),
+		managedIngest:   cfg.ManagedIngest,
+	}
+	if cfg.moduleOn("android") {
+		m.androidDiagnosticStore = newAndroidDiagnosticStore(cfg.AndroidDiagnosticsState, 2<<20)
 	}
 	built := false
 	defer func() {

@@ -10,6 +10,9 @@ type Module struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	Kinds       []string `json:"-"`
+	// DefaultOn keeps a module running when nothing is set and no library
+	// needs it, for parts that existing installs already rely on.
+	DefaultOn bool `json:"default_on"`
 }
 
 // Modules lists every optional module in display order.
@@ -17,6 +20,7 @@ var Modules = []Module{
 	{ID: "video", Name: "Video", Description: "Movies, TV and anime with streaming, subtitles and resume.", Kinds: []string{"movies", "tv", "anime"}},
 	{ID: "audio", Name: "Audio", Description: "Audiobooks, podcasts and music with queue, playlists and chapters.", Kinds: []string{"audiobooks", "podcasts", "music"}},
 	{ID: "documents", Name: "Documents", Description: "Documents and the wiki vault.", Kinds: []string{"documents", "vault"}},
+	{ID: "android", Name: "Android app", Description: "Pairing, APK download and the API the Android app talks to.", DefaultOn: true},
 }
 
 // ModuleForKind returns the module a library kind belongs to, or "" for the core.
@@ -37,6 +41,11 @@ func ModuleForKind(kind string) string {
 func (cfg Config) ModuleEnabled(id string) bool {
 	if enabled, ok := cfg.Modules[id]; ok {
 		return enabled
+	}
+	for _, module := range Modules {
+		if module.ID == id && module.DefaultOn {
+			return true
+		}
 	}
 	for _, library := range cfg.Libraries {
 		if ModuleForKind(library.Kind) == id {

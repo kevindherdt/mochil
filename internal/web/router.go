@@ -11,6 +11,10 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !m.authorizeAdministrator(w, r) {
 		return
 	}
+	if androidRoute(r.URL.Path) && !m.moduleOn("android") {
+		http.NotFound(w, r)
+		return
+	}
 	if module := moduleForPath(r.URL.Path); module != "" && !m.moduleOn(module) {
 		m.moduleOffResponse(w, r)
 		return

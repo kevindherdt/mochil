@@ -1,5 +1,5 @@
 import { createAccountsSettings } from "./accounts-settings.js?v=2";
-import { createModulesSettings } from "./modules-settings.js?v=1";
+import { createModulesSettings } from "./modules-settings.js?v=2";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=1";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
 import { createLibrarySettings } from "./library-settings.js?v=4";

@@ -19,15 +19,16 @@ export function mountModulesSettings(document) {
 export function effectiveModuleState(module, settings) {
   const explicit = settings?.modules?.[module.id];
   if (typeof explicit === "boolean") return explicit;
-  return (settings?.libraries || []).some((library) => module.kinds.includes(library.kind));
+  if (module.default_on) return true;
+  return (settings?.libraries || []).some((library) => (module.kinds || []).includes(library.kind));
 }
 
 export function moduleLibraryCount(module, settings) {
-  return (settings?.libraries || []).filter((library) => module.kinds.includes(library.kind)).length;
+  return (settings?.libraries || []).filter((library) => (module.kinds || []).includes(library.kind)).length;
 }
 
 export function moduleRowHTML(module, enabled, count) {
-  const usage = count === 0 ? "No libraries use it yet" : `${count} ${count === 1 ? "library" : "libraries"}${enabled ? "" : " hidden while off"}`;
+  const usage = !(module.kinds || []).length ? (enabled ? "Running" : "Off") : count === 0 ? "No libraries use it yet" : `${count} ${count === 1 ? "library" : "libraries"}${enabled ? "" : " hidden while off"}`;
   return `<div class="module-row"><div><strong>${escapeHTML(module.name)}</strong><span>${escapeHTML(module.description)}</span><small>${usage}</small></div><button type="button" class="module-switch" role="switch" aria-checked="${enabled}" aria-label="${escapeHTML(module.name)}" data-module="${escapeHTML(module.id)}"></button></div>`;
 }
 

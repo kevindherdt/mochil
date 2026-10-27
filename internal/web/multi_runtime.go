@@ -37,11 +37,13 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		if err != nil {
 			return fmt.Errorf("open KOReader device store: %w", err)
 		}
-		m.androidDevices, err = newAndroidDeviceStore(filepath.Join(filepath.Dir(cfg.ReadingState), "android-devices.json"))
-		if err != nil {
-			return fmt.Errorf("open Android device store: %w", err)
+		if cfg.moduleOn("android") {
+			m.androidDevices, err = newAndroidDeviceStore(filepath.Join(filepath.Dir(cfg.ReadingState), "android-devices.json"))
+			if err != nil {
+				return fmt.Errorf("open Android device store: %w", err)
+			}
+			m.androidPairings = newAndroidPairingStore()
 		}
-		m.androidPairings = newAndroidPairingStore()
 		m.wiki, err = wiki.Open(filepath.Join(filepath.Dir(cfg.ReadingState), "wiki.json"))
 		if err != nil {
 			return fmt.Errorf("open wiki store: %w", err)
