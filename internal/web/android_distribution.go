@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.16.87"
-	androidAppVersionCode = 248
+	androidAppVersion     = "0.17.0"
+	androidAppVersionCode = 249
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -26,15 +26,10 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"version_code": androidAppVersionCode,
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
-			"fixes": {
-				"Reading positions reach the server when you close a book, so other devices open on the same page.",
-				"Positions saved without selected text now carry a text quote, so web and KOReader land on the same sentence.",
-				"Android TV: the book reader's menu opens with the remote, and Back closes it before leaving the book.",
-				"Android TV: opening a library or series puts focus on the first item once it has loaded.",
-				"Android TV: the video player takes remote focus so seeking works with the controls hidden.",
-			},
 			"improvements": {
-				"Comic and PDF readers open their controls with the remote.",
+				"Read aloud in the book reader: a voice reads the book from your page, keeps going with the screen off, and shows the sentence it is on.",
+				"Choose the voice and speed, and set a sleep timer (minutes, or the end of the chapter). Needs the narration module on the server.",
+				"Android TV and the music, video and comic players are unchanged.",
 			},
 		},
 	})

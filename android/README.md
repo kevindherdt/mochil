@@ -37,6 +37,12 @@ catalogue, authentication, streaming, and synchronization authority.
   view that remains available using cached shelf and track metadata offline.
 - Media3 background playback with audio focus, headset-disconnect protection,
   notification/lock-screen controls, and a persistent in-app mini player.
+- Native EPUB reader on Readium with search, bookmarks, highlights and notes,
+  fonts, and reading-position sync with the server and KOReader.
+- Read aloud in the EPUB reader (server narration module): a separate media
+  service plays one server-made sentence at a time, so it keeps going with the
+  screen off; the reader draws the sentence being read and offers voice, speed
+  and a sleep timer. It is not offered on Android TV.
 - Adaptive BoboBooks launcher icon using the warm parchment/apricot identity.
 - Source contracts separate catalogue, content, and reading progress. Supported
   sources are bounded first-party adapters for BoboBooks, local media, OPDS,

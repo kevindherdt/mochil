@@ -100,6 +100,7 @@ internal fun EpubReaderChrome(
     syncMessageIsError: Boolean,
     onDismiss: () -> Unit,
     onClose: () -> Unit,
+    narrationControls: @Composable () -> Unit = {},
 ) {
     var settingsExpanded by remember { mutableStateOf(false) }
     var fontsExpanded by remember { mutableStateOf(false) }
@@ -133,6 +134,7 @@ internal fun EpubReaderChrome(
                     }
                     ReaderChromeTextButton("Aa", chromeContent) { settingsExpanded = !settingsExpanded }
                 }
+                narrationControls()
                 ReaderSyncIndicator(readingSyncStatus, chromeContent)
                 AnimatedVisibility(searchExpanded) {
                     OutlinedTextField(

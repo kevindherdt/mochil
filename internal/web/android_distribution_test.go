@@ -52,7 +52,7 @@ func TestAndroidAppInfo(t *testing.T) {
 	if strings.Contains(response.Body.String(), "intentional seeks") || strings.Contains(response.Body.String(), "redundant encrypted writes") || strings.Contains(response.Body.String(), "progress outboxes") {
 		t.Fatalf("release notes contain changes from an older release: %s", response.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), "reach the server when you close a book") || !strings.Contains(response.Body.String(), "book reader's menu opens with the remote") || !strings.Contains(response.Body.String(), "video player takes remote focus") || strings.Contains(response.Body.String(), "reuse unchanged cached images") || strings.Contains(response.Body.String(), "Sleep timers pause pending playback") {
+	if !strings.Contains(response.Body.String(), "Read aloud in the book reader") || !strings.Contains(response.Body.String(), "Android TV and the music, video and comic players are unchanged") || strings.Contains(response.Body.String(), "reach the server when you close a book") || strings.Contains(response.Body.String(), "video player takes remote focus") || strings.Contains(response.Body.String(), "reuse unchanged cached images") || strings.Contains(response.Body.String(), "Sleep timers pause pending playback") {
 		t.Fatalf("release notes do not describe only the current release: %s", response.Body.String())
 	}
 }

@@ -35,6 +35,9 @@ import net.kdhmedia.bobobooks.ui.theme.AppPalette
 import net.kdhmedia.bobobooks.ui.theme.AppThemePreferences
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.diagnostics.PerformanceDiagnostics
+import net.kdhmedia.bobobooks.narration.NarrationClient
+import net.kdhmedia.bobobooks.narration.NarrationController
+import net.kdhmedia.bobobooks.narration.NarrationPreferences
 
 @OptIn(ExperimentalReadiumApi::class)
 class EpubReaderActivity : FragmentActivity() {
@@ -48,6 +51,8 @@ class EpubReaderActivity : FragmentActivity() {
     private var readerPreferences by mutableStateOf(ReaderPreferences())
     private lateinit var fontRuntime: EpubFontRuntime
     private var navigator: EpubNavigatorFragment? = null
+    private var narration by mutableStateOf<NarrationController?>(null)
+    private lateinit var narrationFollower: EpubNarrationFollower
     private var chapters by mutableStateOf(emptyList<EpubChapter>())
     private var searchState by mutableStateOf(EpubSearchState())
     private var bookmarks by mutableStateOf(emptyList<EpubBookmark>())
@@ -92,6 +97,7 @@ class EpubReaderActivity : FragmentActivity() {
         bookmarks = bookmarkStore.list(publicationKey)
         annotationSession = EpubAnnotationSession(EpubAnnotationController(AnnotationStateStore(this), publicationKey))
         readerSurface = EpubReaderSurface(this)
+        narrationFollower = EpubNarrationFollower({ navigator }, { publication }, { readerPreferences.theme }, lifecycle)
         selectionController = EpubSelectionActionController(
             scope = lifecycleScope,
             navigator = { navigator },
@@ -189,6 +195,21 @@ class EpubReaderActivity : FragmentActivity() {
                     syncMessageIsError = syncMessageIsError,
                     onDismiss = ::hideChrome,
                     onClose = ::finish,
+                    narrationControls = {
+                        narration?.takeIf { it.ui.voices.isNotEmpty() }?.let { reading ->
+                            EpubNarrationControls(
+                                ui = reading.ui,
+                                onToggle = {
+                                    val here = navigator?.currentLocator?.value ?: currentLocator
+                                    reading.toggle(here?.href?.toString().orEmpty(), here?.locations?.progression ?: 0.0)
+                                },
+                                onVoice = reading::setVoice,
+                                onSpeed = reading::setSpeed,
+                                onSleep = reading::setSleep,
+                                onStop = reading::stop,
+                            )
+                        }
+                    },
                 )
             },
         )
@@ -256,6 +277,7 @@ class EpubReaderActivity : FragmentActivity() {
         val externalTitleId = intent.getStringExtra(EXTRA_EXTERNAL_TITLE_ID).orEmpty()
         progressCoordinator = EpubProgressCoordinator(locatorStore, publicationKey, credential, libraryId, bookId, externalTitleId)
         readingSyncStatus = progressCoordinator.initialStatus()
+        setUpNarration(credential, libraryId, bookId, publicationKey)
         var initialLocator = locatorStore.load(publicationKey)
         if (initialLocator != null && opened.readingOrder.none { it.url() == initialLocator.href }) {
             initialLocator = null
@@ -315,6 +337,24 @@ class EpubReaderActivity : FragmentActivity() {
                 },
             ),
         )
+    }
+
+    /** Reading aloud is offered for books from the server when its narration module is on. */
+    private fun setUpNarration(credential: net.kdhmedia.bobobooks.auth.DeviceCredential?, libraryId: String, bookId: String, progressKey: String) {
+        if (credential == null || libraryId.isEmpty() || bookId.isEmpty()) return
+        // The television reader is left exactly as it was.
+        if (net.kdhmedia.bobobooks.isTelevisionUi(resources.configuration.uiMode, packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK))) return
+        lifecycleScope.launch {
+            val status = runCatching { NarrationClient().status(credential) }.getOrNull() ?: return@launch
+            val reading = NarrationController(
+                context = this@EpubReaderActivity, preferences = NarrationPreferences(this@EpubReaderActivity),
+                bookId = bookId, libraryId = libraryId, progressKey = progressKey,
+                bookTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
+                onPlace = { place -> lifecycleScope.launch { narrationFollower.show(place) } },
+            )
+            reading.connect(status)
+            narration = reading
+        }
     }
 
     private fun applyProgressUpdate(update: EpubProgressUpdate) {
@@ -478,6 +518,11 @@ class EpubReaderActivity : FragmentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        narration?.currentPlace() // catches the page up with what was read while the screen was off
+    }
+
     override fun onPause() {
         if (::locatorStore.isInitialized) navigator?.currentLocator?.value?.let { latest ->
             currentLocator = latest
@@ -490,6 +535,9 @@ class EpubReaderActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
+        // Closing the book ends reading aloud; a reader the system recreates leaves it running.
+        if (isFinishing) narration?.stop()
+        narration?.release()
         super.onDestroy()
         publication?.close()
     }
