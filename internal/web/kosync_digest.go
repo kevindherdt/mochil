@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -150,4 +152,29 @@ func (m *multiServer) noteUnmatchedKoSync(username string, progress koSyncProgre
 		slog.String("document", progress.Document), slog.String("device", progress.Device),
 		slog.Int("indexed_books", indexed), slog.Bool("index_building", building),
 		slog.String("hint", "the device's copy differs from the server's file; download the book from BoboBooks or use filename matching"))
+}
+
+// serveKoSyncLogged answers a KOReader sync request and records what happened, so
+// "it did not sync" can be answered from the log: did the device ask, and what was the reply.
+func (m *multiServer) serveKoSyncLogged(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/healthcheck" || m.root == nil || m.root.log == nil {
+		m.kosync.serveHTTP(w, r)
+		return
+	}
+	recorder := &statusWriter{ResponseWriter: w}
+	started := time.Now()
+	m.kosync.serveHTTP(recorder, r)
+	document := strings.TrimPrefix(r.URL.Path, "/syncs/progress")
+	document = strings.TrimPrefix(document, "/")
+	if len(document) > 8 {
+		document = document[:8]
+	}
+	request := r.Method + " " + r.URL.Path
+	if document != "" {
+		request = r.Method + " /syncs/progress/{document}"
+	}
+	m.root.log.Info("KOReader sync",
+		slog.String("request", request),
+		slog.String("user", r.Header.Get("x-auth-user")), slog.String("document", document),
+		slog.Int("status", recorder.status), slog.Duration("took", time.Since(started).Round(time.Millisecond)))
 }

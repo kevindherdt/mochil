@@ -193,7 +193,7 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/healthz":
 		m.root.health(w, r)
 	case m.kosync != nil && isKoSyncPath(r.URL.Path):
-		m.kosync.serveHTTP(w, r)
+		m.serveKoSyncLogged(w, r)
 	case r.URL.Path == "/opds":
 		m.catalog(w, r)
 	case r.URL.Path == "/opds/continue":
