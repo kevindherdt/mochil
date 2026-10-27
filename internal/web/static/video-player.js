@@ -224,10 +224,28 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
       hlsPlayer.on(Hls.Events.LEVEL_UPDATED, (_event, data) =>
         updateRuntime(item, data.details?.edge || 0),
       );
+      // A hiccup (a slow segment, a decoder stumble) is retried before giving up.
+      let recoveries = 0;
       hlsPlayer.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal)
-          $("#video-message").textContent =
-            "Compatibility playback stopped. Close the player and try again.";
+        if (!data.fatal) return;
+        console.error("Compatibility playback error", data.type, data.details, data.response?.code);
+        if (recoveries < 3 && data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          recoveries += 1;
+          $("#video-message").textContent = "Reconnecting…";
+          setTimeout(() => hlsPlayer?.startLoad(), 1500 * recoveries);
+          return;
+        }
+        if (recoveries < 3 && data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          recoveries += 1;
+          if (recoveries === 2) hlsPlayer.swapAudioCodec();
+          hlsPlayer.recoverMediaError();
+          return;
+        }
+        $("#video-message").textContent =
+          `Compatibility playback stopped (${data.details || data.type}). Close the player and try again.`;
+      });
+      hlsPlayer.on(Hls.Events.FRAG_LOADED, () => {
+        if ($("#video-message").textContent === "Reconnecting…") $("#video-message").textContent = "";
       });
       return;
     }

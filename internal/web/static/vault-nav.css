@@ -107,9 +107,11 @@ a.vault-tag:hover{text-decoration:underline}
 .vault-drag-status{margin:8px 12px 0;padding:8px 10px;border-radius:9px;background:var(--surface);color:var(--text);font-size:.85rem}
 @media (max-width:520px){.vault-properties dl>div{grid-template-columns:1fr;gap:2px}}
 .vault-folder>summary{position:relative}
-.vault-folder-rename{display:none;margin-left:4px;place-items:center;width:26px;height:26px;border:0;border-radius:7px;background:transparent;color:var(--muted);cursor:pointer}
-.vault-workspace[data-writable=true] .vault-folder>summary:hover .vault-folder-rename,.vault-workspace[data-writable=true] .vault-folder-rename:focus-visible{display:grid}
-@media (hover:none){.vault-workspace[data-writable=true] .vault-folder-rename{display:grid}}
+.vault-folder-rename{position:absolute;right:6px;top:50%;display:grid;place-items:center;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:7px;background:var(--surface);color:var(--muted);cursor:pointer;opacity:0;pointer-events:none;transform:translateY(-50%)}
+/* The pencil floats over the page count, so showing it never moves anything. */
+.vault-workspace[data-writable=true] .vault-folder>summary:hover .vault-folder-rename,.vault-workspace[data-writable=true] .vault-folder-rename:focus-visible{opacity:1;pointer-events:auto}
+.vault-workspace[data-writable=true] .vault-folder>summary:hover>small{opacity:0}
+@media (hover:none){.vault-workspace[data-writable=true] .vault-folder-rename{opacity:1;pointer-events:auto}.vault-workspace[data-writable=true] .vault-folder>summary>small{margin-right:30px}}
 .vault-folder-rename:hover{background:var(--surface);color:var(--text)}
 .vault-folder-rename svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .vault-folder-input{flex:1;min-width:0;padding:3px 6px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
