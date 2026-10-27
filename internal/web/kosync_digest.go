@@ -17,7 +17,16 @@ type koSyncDigests struct {
 	running   bool
 	refreshed time.Time
 	told      map[string]time.Time
+	waiting   map[string]waitingKoSync
 }
+
+// waitingKoSync is the newest update for a document that matched no book yet.
+type waitingKoSync struct {
+	username string
+	progress koSyncProgress
+}
+
+const maximumWaitingKoSync = 64
 
 type koSyncDigest struct {
 	hash     string
@@ -64,7 +73,13 @@ func (m *multiServer) refreshKoSyncDigests() {
 		d.mu.Lock()
 		d.running = false
 		d.refreshed = time.Now()
+		waiting := d.waiting
+		d.waiting = nil
 		d.mu.Unlock()
+		// Updates that arrived before their book was indexed can be placed now.
+		for _, update := range waiting {
+			m.recordKoSyncProgress(update.username, update.progress)
+		}
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
@@ -108,9 +123,16 @@ func (m *multiServer) refreshKoSyncDigests() {
 // noteUnmatchedKoSync says once an hour why a KOReader update did not reach the
 // web reader: the document id belongs to no file the server has, which happens
 // when the device holds a different copy of the book than the library does.
-func (m *multiServer) noteUnmatchedKoSync(progress koSyncProgress) {
+func (m *multiServer) noteUnmatchedKoSync(username string, progress koSyncProgress) {
 	d := &m.koSyncContent
 	d.mu.Lock()
+	// The book may simply not be indexed yet: keep the latest update and try again when it is.
+	if d.waiting == nil {
+		d.waiting = make(map[string]waitingKoSync)
+	}
+	if _, known := d.waiting[progress.Document]; known || len(d.waiting) < maximumWaitingKoSync {
+		d.waiting[progress.Document] = waitingKoSync{username: username, progress: progress}
+	}
 	if d.told == nil {
 		d.told = make(map[string]time.Time)
 	}

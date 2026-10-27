@@ -6,7 +6,7 @@ import { fixedLayoutPage, positionFromReaderLocation, readingFractionsEquivalent
 import { createReadAloud } from '/assets/read-aloud.js?v=3'
 import { createRemoteZipFile } from '/assets/remote-zip-file.js?v=1'
 
-import { createReaderSyncOffers } from '/assets/reader-sync-offers.js?v=2'
+import { createReaderSyncOffers } from '/assets/reader-sync-offers.js?v=3'
 import { createReaderPositionHistory } from '/assets/reader-position-history.js?v=1'
 
 const largePublicationBytes = 48 * 1024 * 1024
@@ -230,7 +230,7 @@ try {
       }
     }
   })
-  offerKoSyncPosition(serverPosition).catch(() => { readingSync.applyingRemote = false })
+  offerKoSyncPosition(serverPosition, { auto: true }).catch(() => { readingSync.applyingRemote = false })
   setInterval(() => checkForRemotePosition().catch(() => {}), 30000)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkForRemotePosition().catch(() => {})

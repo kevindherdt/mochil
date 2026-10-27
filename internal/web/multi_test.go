@@ -1351,14 +1351,15 @@ func TestKoSyncFindsBookByContentHashWhenFilenameDiffers(t *testing.T) {
 	document := koSyncPartialMD5(bytes.NewReader([]byte(book.Title)))
 	body := fmt.Sprintf(`{"document":%q,"progress":"/body/DocFragment[2]","percentage":0.42,"device":"KOReader","device_id":"reader-1"}`, document)
 	key := md5.Sum([]byte("secret"))
+	// The content index fills in the background, so this single update may arrive before it
+	// is ready; it must still reach the dashboard once it is, without KOReader sending it again.
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, koSyncRequest(http.MethodPut, "/syncs/progress", "reader", hex.EncodeToString(key[:]), body))
+	if response.Code != http.StatusOK {
+		t.Fatalf("KoSync update returned %d: %s", response.Code, response.Body.String())
+	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		// The content index fills in the background, so the first update may arrive before it is ready.
-		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, koSyncRequest(http.MethodPut, "/syncs/progress", "reader", hex.EncodeToString(key[:]), body))
-		if response.Code != http.StatusOK {
-			t.Fatalf("KoSync update returned %d: %s", response.Code, response.Body.String())
-		}
 		dashboard := httptest.NewRecorder()
 		handler.ServeHTTP(dashboard, httptest.NewRequest(http.MethodGet, "/api/reading", nil))
 		if strings.Contains(dashboard.Body.String(), `"fraction":0.42`) {

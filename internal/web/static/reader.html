@@ -47,7 +47,7 @@
       <label>Pages on screen<select id="reader-spread"><option value="1">One page</option><option value="2">Two pages</option></select></label>
       <label>Reading direction<select id="reader-direction"><option value="auto">Book default</option><option value="ltr">Left to right</option><option value="rtl">Right to left</option></select></label>
       </div></details>
-      <details class="reading-more"><summary>Sync &amp; recovery</summary><div><p>BoboBooks checks for newer positions from your other readers every 30 seconds and always asks before moving.</p><button id="sync-now">Check for updates</button><button id="reading-history">Recent positions</button></div></details>
+      <details class="reading-more"><summary>Sync &amp; recovery</summary><div><p>BoboBooks follows your other readers when you open a book, and checks every 30 seconds while you read, asking before it moves you.</p><button id="sync-now">Check for updates</button><button id="reading-history">Recent positions</button></div></details>
       <button class="finish-book" id="mark-finished">Mark as finished</button>
     </div>
   </dialog>
@@ -63,6 +63,6 @@
     <header><h2>Restore this place?</h2></header>
     <div class="sync-body"><p id="restore-detail"></p><div class="dialog-actions"><button id="restore-cancel">Cancel</button><button class="primary" id="restore-confirm">Restore</button></div></div>
   </dialog>
-  <script type="module" src="/assets/reader.js?v=42"></script>
+  <script type="module" src="/assets/reader.js?v=43"></script>
 </body>
 </html>

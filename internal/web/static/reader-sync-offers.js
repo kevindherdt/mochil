@@ -6,7 +6,32 @@ import { fixedLayoutPage, readingFractionsEquivalent } from '/assets/reader-remo
 export function createReaderSyncOffers({ $, view, library, id, deviceID, readingSync, resolveTextAnchor, resolveKoReaderPosition, currentReaderPosition, fixedLayoutKind, pageCount }) {
   let syncCheckInFlight = false
 
-  async function offerKoSyncPosition(serverPosition) {
+  // A small note at the bottom with one way back, for a jump nobody asked for.
+  function announce(message, undo) {
+    document.querySelector('.sync-toast')?.remove()
+    const toast = Object.assign(document.createElement('div'), { className: 'sync-toast' })
+    toast.setAttribute('role', 'status')
+    toast.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);box-shadow:0 10px 30px rgb(20 16 12/.25);font:600 14px/1.25 "Source Sans","Segoe UI",sans-serif'
+    toast.append(message)
+    const back = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Stay here' })
+    back.style.cssText = 'flex:none;min-height:36px;padding:0 14px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink,#fff);font:inherit;cursor:pointer'
+    back.onclick = () => { toast.remove(); undo() }
+    toast.append(back)
+    document.body.append(toast)
+    setTimeout(() => toast.remove(), 12000)
+  }
+
+  // Goes back to where this device was before a position was followed, and keeps it.
+  async function stayAt(previous) {
+    readingSync.applyingRemote = true
+    try {
+      if (previous?.cfi) await view.goTo(previous.cfi)
+      else if (Number.isFinite(previous?.fraction)) await view.goToFraction(previous.fraction)
+    } finally { readingSync.applyingRemote = false }
+    $('#sync-stay').onclick()
+  }
+
+  async function offerKoSyncPosition(serverPosition, { auto = false } = {}) {
     const dialog = $('#sync-position')
     if (dialog.open) return
     const response = await fetch(`/api/books/${encodeURIComponent(library)}/${encodeURIComponent(id)}/sync`)
@@ -15,6 +40,8 @@ export function createReaderSyncOffers({ $, view, library, id, deviceID, reading
     const remote = sync.remote || sync.candidate
     if (!remote || remote.device_id === deviceID || !Number.isFinite(remote.percentage)) return
     if (serverPosition?.kosync_seen_at && remote.timestamp <= serverPosition.kosync_seen_at) return
+    // Following without asking is only right when the other device really is ahead in time.
+    if (auto && Number(serverPosition?.updated_at) >= remote.timestamp * 1000) return
     const resolved = await resolveTextAnchor(serverPosition?.web_anchor) || await resolveKoReaderPosition(remote.progress)
     const markSeen = async accepted => {
       const response = await fetch(`/api/reading/${encodeURIComponent(library)}/${encodeURIComponent(id)}/kosync-seen`, {
@@ -62,6 +89,13 @@ export function createReaderSyncOffers({ $, view, library, id, deviceID, reading
         readingSync.claimLocal(position)
         readingSync.save(position).catch(() => {})
       }
+    }
+    // Opening a book follows the other device without asking; there is always a way back.
+    if (auto && !needsLink) {
+      const previous = currentReaderPosition()
+      await $('#sync-open').onclick()
+      announce(`Continued from ${remote.device || 'KOReader'}`, () => stayAt(previous))
+      return
     }
     dialog.showModal()
   }
