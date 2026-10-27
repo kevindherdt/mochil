@@ -10,7 +10,7 @@
     <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
   <script src="/assets/reader-engine-redirect.js"></script>
-  <link rel="stylesheet" href="/assets/reader.css?v=10">
+  <link rel="stylesheet" href="/assets/reader.css?v=11">
 </head>
 <body class="controls-visible">
   <div id="loading" role="status"><span class="loading-mark">B</span><strong>Opening book…</strong><small id="loading-detail">Fetching it from your shelf</small></div>
@@ -19,6 +19,7 @@
   <header id="chrome">
     <a class="reader-button" id="reader-back" href="/" aria-label="Back to BoboBooks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
     <div class="reader-title"><strong id="title">BoboBooks</strong><span id="location">Opening…</span></div>
+    <button class="reader-button" id="search-open" aria-label="Search in this book" title="Search (Ctrl+F)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>
     <button class="reader-button" id="reader-settings" aria-label="Reading settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h7m4 0h5M4 17h5m4 0h7"/><circle cx="13" cy="7" r="2"/><circle cx="11" cy="17" r="2"/></svg></button>
     <button class="reader-button" id="fullscreen" aria-label="Enter full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5"/></svg></button>
   </header>
@@ -32,6 +33,12 @@
   <dialog id="contents">
     <header><h2>Contents</h2><button class="reader-button" id="close-toc" aria-label="Close contents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
     <div id="toc-list"></div>
+  </dialog>
+  <dialog id="book-search">
+    <header><h2>Search</h2><button class="reader-button" id="close-search" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+    <form id="book-search-form" class="book-search-form"><input id="book-search-input" type="search" placeholder="Search in this book" autocomplete="off" enterkeyhint="search" aria-label="Search in this book"><button class="primary" type="submit">Search</button><button type="button" id="clear-search">Clear</button></form>
+    <p id="book-search-status" role="status"></p>
+    <div id="book-search-results"></div>
   </dialog>
   <dialog id="reading-options">
     <header><h2>Reading</h2><button class="reader-button" id="close-settings" aria-label="Close reading settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
@@ -63,6 +70,6 @@
     <header><h2>Restore this place?</h2></header>
     <div class="sync-body"><p id="restore-detail"></p><div class="dialog-actions"><button id="restore-cancel">Cancel</button><button class="primary" id="restore-confirm">Restore</button></div></div>
   </dialog>
-  <script type="module" src="/assets/reader.js?v=43"></script>
+  <script type="module" src="/assets/reader.js?v=45"></script>
 </body>
 </html>

@@ -6,6 +6,7 @@ import { fixedLayoutPage, positionFromReaderLocation, readingFractionsEquivalent
 import { createReadAloud } from '/assets/read-aloud.js?v=3'
 import { createRemoteZipFile } from '/assets/remote-zip-file.js?v=1'
 
+import { createReaderSearch } from '/assets/reader-search.js?v=2'
 import { createReaderSyncOffers } from '/assets/reader-sync-offers.js?v=3'
 import { createReaderPositionHistory } from '/assets/reader-position-history.js?v=1'
 
@@ -245,25 +246,29 @@ try {
   const dialog = $('#contents')
   const list = $('#toc-list')
   const toc = view.book?.toc || []
+  // Goes to a place (a contents entry or a search hit) and keeps it as the saved position.
+  const jumpTo = async target => {
+    const relocated = new Promise(resolve => {
+      const timeout = setTimeout(() => resolve(null), 1500)
+      view.addEventListener('relocate', event => { clearTimeout(timeout); resolve(event) }, { once: true })
+    })
+    await view.goTo(target)
+    await relocated
+    readingSync.cancelScheduled()
+    if (view.lastLocation?.fraction != null) {
+      const position = currentReaderPosition()
+      if (!position) return
+      positionStore.save(position)
+      await saveReadingPosition(position)
+    }
+  }
   for (const item of toc) {
     const button = document.createElement('button')
     button.textContent = item.label
     button.onclick = async () => {
       button.disabled = true
-      const relocated = new Promise(resolve => {
-        const timeout = setTimeout(() => resolve(null), 1500)
-        view.addEventListener('relocate', event => { clearTimeout(timeout); resolve(event) }, { once: true })
-      })
       try {
-        await view.goTo(item.href)
-        await relocated
-        readingSync.cancelScheduled()
-        if (view.lastLocation?.fraction != null) {
-          const position = currentReaderPosition()
-          if (!position) return
-          positionStore.save(position)
-          await saveReadingPosition(position)
-        }
+        await jumpTo(item.href)
         dialog.close()
       } finally {
         button.disabled = false
@@ -272,6 +277,23 @@ try {
     list.append(button)
   }
   if (!toc.length) list.textContent = 'This book does not provide a table of contents.'
+  if (publicationFormat === 'epub') {
+    $('#search-open').hidden = false
+    // The classic engine searches itself; its hits are CFIs, which goTo understands.
+    const search = createReaderSearch({
+      $, jumpTo,
+      source: {
+        async * search(query) {
+          for await (const result of view.search({ query })) {
+            yield result.subitems ? { label: result.label, subitems: result.subitems.map(({ cfi, excerpt }) => ({ target: cfi, excerpt })) } : result
+          }
+        },
+        clear: () => view.clearSearch(),
+      },
+    })
+    view.addEventListener('load', event => search.attachDocument(event.detail?.doc))
+    for (const { doc } of view.renderer?.getContents?.() || []) search.attachDocument(doc)
+  }
   $('#toc').onclick = () => dialog.showModal()
   $('#close-toc').onclick = () => dialog.close()
   $('#fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()

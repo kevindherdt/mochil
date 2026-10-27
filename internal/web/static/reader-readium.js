@@ -7,6 +7,8 @@ import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=4'
 import { selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=2'
 import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosition } from '/assets/readium-sync.js?v=2'
 import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
+import { createReaderSearch } from '/assets/reader-search.js?v=2'
+import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js'
 
 const $ = selector => document.querySelector(selector)
@@ -54,6 +56,7 @@ let fontSize = Number(localStorage.getItem(sizeKey)) || 1
 let navigator
 let dialog
 let readAlong
+let bookSearch
 
 function handleKey(event) {
   if (event.key === 'ArrowRight' || event.key === 'PageDown') step(1)
@@ -174,6 +177,7 @@ try {
       try {
         frameWindow.document.addEventListener('pointermove', wake, { passive: true })
         frameWindow.document.addEventListener('keydown', handleKey)
+        bookSearch?.attachDocument(frameWindow.document)
         frameWindow.document.addEventListener('pointerdown', () => timing?.begin('tap'), { passive: true })
         readAlong?.frameLoaded(frameWindow)
         timing?.add(`frame ready ${frameWindow.document.body?.innerText.length ?? 0} chars`)
@@ -261,6 +265,43 @@ try {
     list.append(button)
   }
   if (!entries.length) list.textContent = 'This book does not provide a table of contents.'
+  // Search: chapters are read from the same URLs the reader shows, and the hit is marked once it is on screen.
+  const titles = new Map(entries.map(({ link }) => [link.href.split('#')[0], link.title]))
+  const chapterFrame = () => navigator._cframes?.[0]?.window
+  bookSearch = createReaderSearch({
+    $,
+    source: createReadiumSearch({
+      order,
+      titleFor: href => titles.get(href),
+      chapterWindow: chapterFrame,
+      fetchDocument: async href => {
+        const response = await fetch(new URL(href, base).href, { credentials: 'same-origin' })
+        if (!response.ok) throw new Error(`chapter returned ${response.status}`)
+        return new DOMParser().parseFromString(await response.text(), 'text/html')
+      },
+    }),
+    jumpTo: target => new Promise(resolve => {
+      const locator = Locator.deserialize({ href: target.href, type: target.type, locations: { progression: target.ratio } })
+      navigator.go(locator, false, () => {
+        // The new page's frame needs a moment before its text can be marked. A position inside a
+        // chapter is only close, so page on from there until the hit itself is showing.
+        setTimeout(async () => {
+          try {
+            const frame = chapterFrame()
+            const range = highlightNear(frame, target.query, target.ratio)
+            for (let tries = 0; range && tries < 8 && chapterFrame() === frame; tries++) {
+              const box = range.getBoundingClientRect()
+              if (box.right > 0 && box.left < frame.innerWidth) break
+              await step(box.left >= frame.innerWidth ? 1 : -1)
+              await new Promise(done => setTimeout(done, 200))
+            }
+          } catch {}
+          resolve()
+        }, 250)
+      })
+    }),
+  })
+  bookSearch.attachDocument(chapterFrame()?.document)
   $('#toc').onclick = () => dialog.showModal()
   $('#close-toc').onclick = () => dialog.close()
 
