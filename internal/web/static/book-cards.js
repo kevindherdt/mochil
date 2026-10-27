@@ -1,5 +1,6 @@
 import { createBoundedImageLoader } from './bounded-image-loader.js?v=3'
 import { bookReadingState } from './book-progress.js?v=1'
+import { readAlongMarkup } from './read-along-badge.js?v=1'
 
 export function createBookCards({ escapeHTML }) {
 const bookmarkIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.8L6 21V4.5Z"/></svg>'
@@ -22,15 +23,6 @@ function progressMarkup(book, kind) {
   if (!state.label) return ''
   if (kind === 'cover') return `<span class="book-reading-bar${state.finished ? ' is-finished' : ''}" style="--progress:${state.percentage}%" aria-label="${escapeHTML(state.label)}"></span>`
   return `<small class="book-reading-label${state.finished ? ' is-finished' : ''}">${escapeHTML(state.label)}</small>`
-}
-
-// A book that carries its own recording says so, on the cover and in list rows.
-const headphones = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8v6a3 3 0 0 0 3 3h1v-7H6v-2a6 6 0 0 1 12 0v2h-2v7h1a3 3 0 0 0 3-3v-6a8 8 0 0 0-8-8z"/></svg>'
-function readAlongMarkup(book, kind) {
-  if (!book.read_along) return ''
-  const label = 'Has its own recording'
-  if (kind === 'cover') return `<span class="book-read-along" title="${label}" aria-label="${label}">${headphones}</span>`
-  return `<small class="book-read-along-label">${headphones}Read-along</small>`
 }
 
 // A typographic cover for books whose artwork is missing, broken, or tiny:

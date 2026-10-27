@@ -201,6 +201,9 @@ internal fun EpubReaderChrome(
                                 onPreferences(preferences.copy(showBookTimeRemaining = !preferences.showBookTimeRemaining))
                             }
                         }
+                        ReaderChromeTextButton("Sharper text: ${preferences.sharpness.label}", chromeContent) {
+                            onPreferences(preferences.copy(sharpness = preferences.sharpness.next()))
+                        }
                         ReaderChromeTextButton(if (preferences.showSystemStatusBar) "Status icons: on" else "Status icons: off", chromeContent) {
                             onPreferences(preferences.copy(showSystemStatusBar = !preferences.showSystemStatusBar))
                         }

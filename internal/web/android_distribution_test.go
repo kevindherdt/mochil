@@ -52,7 +52,7 @@ func TestAndroidAppInfo(t *testing.T) {
 	if strings.Contains(response.Body.String(), "intentional seeks") || strings.Contains(response.Body.String(), "redundant encrypted writes") || strings.Contains(response.Body.String(), "progress outboxes") {
 		t.Fatalf("release notes contain changes from an older release: %s", response.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), "headphones badge") || !strings.Contains(response.Body.String(), "no longer drops back to the chapter") || strings.Contains(response.Body.String(), "download as text only") || strings.Contains(response.Body.String(), "only when you press play") || strings.Contains(response.Body.String(), "reach the server when you close a book") || strings.Contains(response.Body.String(), "video player takes remote focus") || strings.Contains(response.Body.String(), "reuse unchanged cached images") || strings.Contains(response.Body.String(), "Sleep timers pause pending playback") {
+	if !strings.Contains(response.Body.String(), "marked on Home too") || !strings.Contains(response.Body.String(), "Sharper text") || strings.Contains(response.Body.String(), "no longer drops back to the chapter") || strings.Contains(response.Body.String(), "download as text only") || strings.Contains(response.Body.String(), "only when you press play") || strings.Contains(response.Body.String(), "reach the server when you close a book") || strings.Contains(response.Body.String(), "video player takes remote focus") || strings.Contains(response.Body.String(), "reuse unchanged cached images") || strings.Contains(response.Body.String(), "Sleep timers pause pending playback") {
 		t.Fatalf("release notes do not describe only the current release: %s", response.Body.String())
 	}
 }

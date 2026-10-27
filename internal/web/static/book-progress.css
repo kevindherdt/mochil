@@ -1,4 +1,4 @@
-.book .cover-frame { position: relative; }
+.book .cover-frame, .recent-card .cover-frame { position: relative; }
 .book-reading-bar {
   position: absolute;
   z-index: 2;

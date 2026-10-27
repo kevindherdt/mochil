@@ -1,4 +1,5 @@
 import { mountDashboard } from './dashboard-template.js?v=5'
+import { readAlongMarkup } from './read-along-badge.js?v=1'
 
 export function dashboardReadingTitle(item) {
   const title = String(item?.title || '').trim() || 'Untitled'
@@ -65,7 +66,7 @@ async function loadReadingRail(showFinished = readingFinished) {
     $('#reading-track').innerHTML = items.map((item, index) => {
       const displayTitle = dashboardReadingTitle(item)
       return `<article class="reading-item">
-      <a href="${item.read_url}" aria-label="${readingFinished ? 'Open' : 'Continue'} ${escapeHTML(displayTitle)}"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(displayTitle)}" alt=""><span><strong>${escapeHTML(displayTitle)}</strong><small>${readingFinished ? 'Finished' : `${Math.round(item.fraction * 100)}% · ${relativeTime(item.updated_at)}`}</small><i aria-hidden="true" style="--progress:${Math.round(item.fraction * 100)}%"></i></span></a>
+      <a href="${item.read_url}" aria-label="${readingFinished ? 'Open' : 'Continue'} ${escapeHTML(displayTitle)}"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(displayTitle)}" alt=""><span><strong>${escapeHTML(displayTitle)}</strong>${readAlongMarkup(item, 'label')}<small>${readingFinished ? 'Finished' : `${Math.round(item.fraction * 100)}% · ${relativeTime(item.updated_at)}`}</small><i aria-hidden="true" style="--progress:${Math.round(item.fraction * 100)}%"></i></span></a>
       ${readingFinished ? `<button class="reading-restore" data-library="${escapeHTML(item.library_id)}" data-book="${escapeHTML(item.id)}">Restore</button>` : `<button class="reading-dismiss" data-index="${index}" aria-label="Remove ${escapeHTML(displayTitle)} from Continue reading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>`}
     </article>`
     }).join('')

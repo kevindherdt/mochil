@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.1"
-	androidAppVersionCode = 252
+	androidAppVersion     = "0.18.2"
+	androidAppVersionCode = 253
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,9 +27,9 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"Books that carry their own recording are marked with a headphones badge on the shelf.",
-				"Read-along starts from the sentence at the top of the page you are on, and carries on from the page you turned to if you paused.",
-				"The page only moves when the sentence being read is off screen, and no longer drops back to the chapter's first page.",
+				"Read-along books are marked on Home too, so a plain EPUB and a Storyteller copy of the same title can be told apart.",
+				"New Reduce animations switch in Settings (on by default on e-ink screens): panels and lists open at once.",
+				"New Sharper text setting in the book reader menu (off, light, medium, strong) for e-ink screens: pure black on white and slightly heavier strokes.",
 			},
 		},
 	})

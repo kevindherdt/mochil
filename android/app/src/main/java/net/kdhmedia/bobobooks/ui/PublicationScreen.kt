@@ -1,7 +1,6 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -131,7 +130,7 @@ private fun PublicationBrowse(
         PublicationControls(state, onGrouping, onLayout, searchExpanded, state.query.isNotBlank() || state.bucket.isNotBlank() || state.downloadedOnly) {
             onToggleSearch()
         }
-        AnimatedVisibility(searchExpanded && state.grouping != PublicationGrouping.Collections) {
+        MotionVisibility(searchExpanded && state.grouping != PublicationGrouping.Collections) {
             Column {
                 PublicationSearch(state, onSearch) { if (searchExpanded) onToggleSearch() }
                 if (state.grouping !in setOf(PublicationGrouping.Continue, PublicationGrouping.Collections, PublicationGrouping.Recent)) AlphabetRail(state.bucket, onBucket)

@@ -140,15 +140,21 @@ internal fun BookRow(book: BookSummary, coverUrl: String?, header: String?, onRe
         Column(Modifier.weight(1f)) {
             Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (showAuthors && book.authors.isNotEmpty()) Text(book.authors.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (book.readAlong) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Read-along", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            }
+            if (book.readAlong) ReadAlongLabel(Modifier.padding(top = 2.dp))
             if (book.readingFraction != null || book.finished) LinearProgressIndicator(
                 progress = { if (book.finished) 1f else book.readingFraction?.toFloat() ?: 0f },
                 modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(3.dp),
             )
         }
+    }
+}
+
+/** The words "Read-along" with the headphones, for rows where there is no cover corner to mark. */
+@Composable
+internal fun ReadAlongLabel(modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+        Text("Read-along", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
 }
 

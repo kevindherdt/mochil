@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -203,6 +204,13 @@ private fun AppearanceSettings(selection: AppThemeSelection, onSelection: (AppTh
         AppThemeMode.entries.forEach { mode -> FilterChip(selected = selection.mode == mode, onClick = { onSelection(selection.copy(mode = mode)) }, label = { Text(mode.label) }) }
     }
     Text("E-ink uses maximum contrast and restrained surfaces. Material uses your device colors on Android 12 and newer.", modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Reduce animations", style = MaterialTheme.typography.bodyLarge)
+            Text("Lists, panels and search open at once instead of sliding. On by default on e-ink screens.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = selection.reduceMotion, onCheckedChange = { onSelection(selection.copy(reduceMotion = it)) })
+    }
     SectionTitle("Video subtitles")
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { SubtitleAppearanceSettings() }
 }

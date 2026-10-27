@@ -17,3 +17,10 @@ test('a plain book is not marked', () => {
   assert.doesNotMatch(bookMarkup(book({})), /read-along/)
   assert.doesNotMatch(bookMarkup(book({}), 'list'), /read-along/)
 })
+
+test('the home page rows mark a read-along book too', async () => {
+  const { readAlongMarkup } = await import('../static/read-along-badge.js')
+  assert.match(readAlongMarkup({ read_along: true }, 'cover'), /book-read-along/)
+  assert.match(readAlongMarkup({ read_along: true }, 'label'), /Read-along/)
+  assert.equal(readAlongMarkup({}, 'cover'), '')
+})

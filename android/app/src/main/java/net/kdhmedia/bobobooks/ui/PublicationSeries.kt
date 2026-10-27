@@ -1,6 +1,5 @@
 package net.kdhmedia.bobobooks.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,7 +74,7 @@ internal fun SeriesList(state: LibraryState, coverUrl: (BookSummary) -> String?,
                         Text(seriesCaption(series), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                AnimatedVisibility(expanded) { ExpandedSeries(state, coverUrl, header, onReadBook, collectionActions.book, onMore, onRetrySeries) }
+                MotionVisibility(expanded) { ExpandedSeries(state, coverUrl, header, onReadBook, collectionActions.book, onMore, onRetrySeries) }
             }
         }
         publicationPaging(state, onMore, onRetry)

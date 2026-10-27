@@ -55,10 +55,11 @@ internal fun MobileLibraryRail(
         containerColor = MaterialTheme.colorScheme.background,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
     )
+    val still = net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion.current
     val selectedIndex = mobileRailSelectedIndex(destination, selectedLibrary?.id, libraries, showSaved, showSources)
     LaunchedEffect(selectedIndex, libraries.size) {
         if (selectedIndex >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == selectedIndex })
-            state.animateScrollToItem((selectedIndex - 1).coerceAtLeast(0))
+            state.scrollTo((selectedIndex - 1).coerceAtLeast(0), still)
     }
     Box(Modifier.fillMaxWidth().height(MOBILE_LIBRARY_RAIL_HEIGHT)) {
         LazyRow(

@@ -58,3 +58,24 @@ test("theme controls persist palette and explicit brightness", () => {
   assert.equal(state.root.dataset.theme, "dark");
   assert.equal(state.saved["bobobooks-vault-width"], "wide");
 });
+
+function motionFixture(values = {}) {
+  const saved = { ...values };
+  const storage = { getItem: (key) => saved[key] ?? null, setItem: (key, value) => { saved[key] = value; } };
+  const motionToggle = {};
+  const root = { dataset: {} };
+  createThemeController({ root, paletteSelect: {}, modeSelect: {}, vaultWidthSelect: {}, motionToggle, storage, media: { matches: false, addEventListener() {} } });
+  return { saved, motionToggle, root };
+}
+
+test("animations are on by default, off by default with the E-ink theme, and the choice is kept", () => {
+  assert.equal(motionFixture().root.dataset.motion, "full");
+  assert.equal(motionFixture({ "bobobooks-palette": "eink" }).root.dataset.motion, "reduced");
+  const choice = motionFixture({ "bobobooks-palette": "eink" });
+  choice.motionToggle.onchange({ target: { checked: false } });
+  assert.equal(choice.saved["bobobooks-reduce-motion"], "0");
+  assert.equal(choice.root.dataset.motion, "full");
+  const stored = motionFixture({ "bobobooks-reduce-motion": "1" });
+  assert.equal(stored.root.dataset.motion, "reduced");
+  assert.equal(stored.motionToggle.checked, true);
+});

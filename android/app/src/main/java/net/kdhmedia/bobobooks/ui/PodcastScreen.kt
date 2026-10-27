@@ -1,7 +1,6 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -145,7 +144,7 @@ private fun PodcastBrowse(
                 Icon(if (state.layout == PodcastLayout.Covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = if (state.layout == PodcastLayout.Covers) "Use list view" else "Use cover view")
             }
         }
-        AnimatedVisibility(searchExpanded) { PodcastSearch(state.query, onSearch) { if (searchExpanded) onToggleSearch() } }
+        MotionVisibility(searchExpanded) { PodcastSearch(state.query, onSearch) { if (searchExpanded) onToggleSearch() } }
         state.message?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = if (state.messageIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
         if (state.offlineOnly) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Downloaded episodes remain available", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)

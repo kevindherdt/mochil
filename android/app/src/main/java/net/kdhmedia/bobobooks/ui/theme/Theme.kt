@@ -9,6 +9,8 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -67,6 +69,9 @@ private val UbuntuLight = light(0xFFC64114, 0xFFF8F2F0, 0xFFFFFFFF, 0xFFEFE1DC, 
 private val MaterialDark = dark(0xFFADC6FF, 0xFF111318, 0xFF191C22, 0xFF252932, 0xFFE4E6EE, 0xFFC2C6D0)
 private val MaterialLight = light(0xFF3F5F90, 0xFFF9F9FF, 0xFFFFFFFF, 0xFFE8EAF2, 0xFF1A1B20, 0xFF5F636C)
 
+/** Whether animations are switched off (the default on e-ink screens). Screens use [MotionVisibility] and [scrollTo] instead of animating directly. */
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
 @Composable
 fun BoboBooksTheme(selection: AppThemeSelection? = null, content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -79,5 +84,5 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, content: @Composable ()
         AppPalette.Ubuntu -> if (isDark) UbuntuDark else UbuntuLight
         AppPalette.Material -> when { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDark -> dynamicDarkColorScheme(context); Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context); isDark -> MaterialDark; else -> MaterialLight }
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    CompositionLocalProvider(LocalReduceMotion provides chosen.reduceMotion) { MaterialTheme(colorScheme = colors, content = content) }
 }

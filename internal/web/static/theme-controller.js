@@ -1,4 +1,4 @@
-import { mountThemeSettings } from "./theme-settings-template.js?v=1";
+import { mountThemeSettings } from "./theme-settings-template.js?v=2";
 import { mountVaultSettings } from "./vault-settings-template.js?v=1";
 import { mountReaderEngine } from "./reader-engine.js?v=2";
 
@@ -19,6 +19,7 @@ export function createThemeController({
   paletteSelect,
   modeSelect,
   vaultWidthSelect,
+  motionToggle,
   storage,
   media,
 }) {
@@ -29,6 +30,7 @@ export function createThemeController({
     paletteSelect ??= document.querySelector("#theme-palette");
     modeSelect ??= document.querySelector("#theme-mode");
     vaultWidthSelect ??= document.querySelector("#vault-width");
+    motionToggle ??= document.querySelector("#reduce-motion");
   }
   let palette = storage.getItem("bobobooks-palette") || "bobobooks";
   let mode =
@@ -41,11 +43,18 @@ export function createThemeController({
   let vaultWidth = storage.getItem("bobobooks-vault-width") || "centered";
   if (!vaultWidths.has(vaultWidth)) vaultWidth = "centered";
 
+  // Animations are off when asked for here; until then, with the E-ink theme or a device that asks for less motion.
+  const deviceWantsLessMotion = () => Boolean(document?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  const motionChoice = () => storage.getItem("bobobooks-reduce-motion");
+  const reduceMotion = () => (motionChoice() === null ? palette === "eink" || deviceWantsLessMotion() : motionChoice() === "1");
+
   function apply() {
     const resolved =
       mode === "system" ? (media.matches ? "dark" : "light") : mode;
     root.dataset.palette = palette;
     root.dataset.theme = resolved;
+    root.dataset.motion = reduceMotion() ? "reduced" : "full";
+    if (motionToggle) motionToggle.checked = reduceMotion();
     toggle?.setAttribute(
       "aria-label",
       resolved === "dark" ? "Use light theme" : "Use dark theme",
@@ -75,6 +84,11 @@ export function createThemeController({
     modeSelect.onchange = (event) => {
       mode = event.target.value;
       save();
+    };
+  if (motionToggle)
+    motionToggle.onchange = (event) => {
+      storage.setItem("bobobooks-reduce-motion", event.target.checked ? "1" : "0");
+      apply();
     };
   if (vaultWidthSelect)
     vaultWidthSelect.onchange = (event) => {

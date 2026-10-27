@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.*
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -128,7 +127,7 @@ private fun MusicBrowse(
 ) {
     Column(Modifier.fillMaxSize()) {
         MusicViewControls(state, onGrouping, onLayout, onDownloadedOnly, onFavoritesOnly, onShowAllTracks, searchExpanded || state.query.isNotBlank(), onToggleSearch)
-        AnimatedVisibility(searchExpanded) {
+        MotionVisibility(searchExpanded) {
             MusicSearch(state.query, state.libraryKind == "audiobooks", { query ->
                 if (state.grouping == MusicGrouping.Discover || state.grouping == MusicGrouping.Playlists) onGrouping(MusicGrouping.Tracks)
                 onSearch(query)

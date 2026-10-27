@@ -46,6 +46,7 @@ class EpubReaderActivity : FragmentActivity() {
     private var readerPreferences by mutableStateOf(ReaderPreferences())
     private lateinit var fontRuntime: EpubFontRuntime
     private var navigator: EpubNavigatorFragment? = null
+    private val textSharpener = EpubTextSharpener(lifecycleScope)
     private val readAloud = EpubReadAloudHost(this, { navigator }, { publication }, { readerPreferences.theme })
     private var chapters by mutableStateOf(emptyList<EpubChapter>())
     private var searchState by mutableStateOf(EpubSearchState())
@@ -145,6 +146,7 @@ class EpubReaderActivity : FragmentActivity() {
                         applyReaderSystemBars(updated.showSystemStatusBar)
                         lifecycleScope.launch {
                             fontRuntime.apply(navigator, updated)
+                            textSharpener.apply(navigator, updated.sharpness)
                             navigator?.submitPreferences(updated.toReadium(fontRuntime.family(updated)))
                             applyAnnotationDecorations()
                         }
@@ -284,6 +286,7 @@ class EpubReaderActivity : FragmentActivity() {
         navigator = epubNavigator
         currentLocator = initialLocator
         fontRuntime.apply(navigator, readerPreferences)
+        textSharpener.apply(epubNavigator, readerPreferences.sharpness)
         annotationSession.repairStableLocators(opened)
         synchronizeAnnotations()
         applyAnnotationDecorations()

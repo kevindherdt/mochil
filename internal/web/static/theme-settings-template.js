@@ -6,6 +6,8 @@ export const themeSettingsHTML = `
       <small>E-ink removes decorative shadows and uses maximum contrast.</small>
       <label>Brightness<select id="theme-mode"><option value="system">Follow device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
       <small>Saved only in this browser. The header button still gives you a quick light/dark switch.</small>
+      <label class="check-row"><input type="checkbox" id="reduce-motion"> Reduce animations</label>
+      <small>Panels, lists and page changes happen at once instead of sliding or fading. On by default with the E-ink theme and when your device asks for less motion.</small>
     </div>
   </section>`;
 

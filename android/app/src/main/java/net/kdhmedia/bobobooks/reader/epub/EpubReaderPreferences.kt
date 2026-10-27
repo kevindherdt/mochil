@@ -2,12 +2,23 @@ package net.kdhmedia.bobobooks.reader.epub
 
 import android.content.Context
 import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.preferences.Color
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.shared.ExperimentalReadiumApi
 
 enum class ReaderFont(val label: String) {
     Publisher("Publisher font"), Serif("Serif"), SansSerif("Sans serif"), Monospace("Monospace"), OpenDyslexic("OpenDyslexic"), Accessible("Accessible"), Custom("Custom")
+}
+
+/**
+ * Darker, heavier text for screens that show thin strokes faintly (e-ink). Anything above Off draws
+ * text in pure black on pure white (or white on black) and thickens each stroke by [stroke] pixels.
+ */
+enum class TextSharpness(val label: String, val stroke: Double) {
+    Off("off", 0.0), Light("light", 0.12), Medium("medium", 0.2), Strong("strong", 0.3);
+
+    fun next(): TextSharpness = entries[(ordinal + 1) % entries.size]
 }
 
 data class ReaderPreferences(
@@ -20,12 +31,15 @@ data class ReaderPreferences(
     val showChapterTimeRemaining: Boolean = false,
     val showBookTimeRemaining: Boolean = false,
     val showSystemStatusBar: Boolean = false,
+    val sharpness: TextSharpness = TextSharpness.Off,
 ) {
     @OptIn(ExperimentalReadiumApi::class)
     fun toReadium(customFontFamily: String? = null) = EpubPreferences(
         fontSize = fontSize,
         theme = theme,
         scroll = scroll,
+        textColor = sharpColor(text = true),
+        backgroundColor = sharpColor(text = false),
         publisherStyles = font == ReaderFont.Publisher,
         fontFamily = when (font) {
             ReaderFont.Publisher -> null
@@ -37,6 +51,16 @@ data class ReaderPreferences(
             ReaderFont.Custom -> customFontFamily?.let(::FontFamily)
         },
     )
+
+    private fun sharpColor(text: Boolean): Color? =
+        sharpTextColors(sharpness, dark = theme == Theme.DARK, sepia = theme == Theme.SEPIA)?.let { Color(if (text) it.first else it.second) }
+}
+
+/** Text and background (ARGB) for sharp text: pure black on white, or white on black. Null when colours stay the theme's own (Off, or sepia). */
+internal fun sharpTextColors(sharpness: TextSharpness, dark: Boolean, sepia: Boolean): Pair<Int, Int>? = when {
+    sharpness == TextSharpness.Off || sepia -> null
+    dark -> 0xFFFFFFFF.toInt() to 0xFF000000.toInt()
+    else -> 0xFF000000.toInt() to 0xFFFFFFFF.toInt()
 }
 
 class EpubReaderPreferencesStore(context: Context) {
@@ -52,6 +76,7 @@ class EpubReaderPreferencesStore(context: Context) {
         showChapterTimeRemaining = preferences.getBoolean("show_chapter_time_remaining", false),
         showBookTimeRemaining = preferences.getBoolean("show_book_time_remaining", false),
         showSystemStatusBar = preferences.getBoolean("show_system_status_bar", false),
+        sharpness = runCatching { TextSharpness.valueOf(preferences.getString("text_sharpness", TextSharpness.Off.name)!!) }.getOrDefault(TextSharpness.Off),
     )
 
     fun save(value: ReaderPreferences) {
@@ -65,6 +90,7 @@ class EpubReaderPreferencesStore(context: Context) {
             .putBoolean("show_chapter_time_remaining", value.showChapterTimeRemaining)
             .putBoolean("show_book_time_remaining", value.showBookTimeRemaining)
             .putBoolean("show_system_status_bar", value.showSystemStatusBar)
+            .putString("text_sharpness", value.sharpness.name)
             .apply()
     }
 }
