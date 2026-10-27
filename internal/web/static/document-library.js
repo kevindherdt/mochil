@@ -10,6 +10,7 @@ import { createVaultTree } from "./vault-tree.js?v=1";
 import { bindCodeCopy } from "./code-copy.js?v=1";
 import { mountDocumentLibrary } from "./document-library-template.js?v=2";
 import { mountVaultCreate } from "./vault-create.js?v=1";
+import { vaultNoteHTML, mountVaultOutline, dropRepeatedTitle } from "./vault-note.js?v=2";
 import { mountVaultEditor } from "./vault-editor.js?v=1";
 
 export function createDocumentLibrary({
@@ -232,7 +233,9 @@ export function createDocumentLibrary({
         const pane = $("#documents .vault-pane");
         pane.className = "vault-pane document-reader vault-document";
         const canEdit = result.data.writable === true && item.format === "md";
-        pane.innerHTML = `<header><div><h1>${escapeHTML(item.title)}</h1><p>${escapeHTML(folder(item))}</p></div><div class="vault-page-actions">${canEdit ? '<button type="button" data-vault-edit>Edit</button>' : ""}<a href="${escapeHTML(item.download_url)}" download>Download</a></div></header><article>${content}</article>`;
+        pane.innerHTML = vaultNoteHTML({ item, libraryName: item.library_name, content, canEdit, escapeHTML });
+        dropRepeatedTitle(pane, item.title);
+        mountVaultOutline(pane);
         pane.scrollTop = scrollTop;
         bindCodeCopy(pane);
         bindVaultTasks({pane, item:{...item, library_id:library}, content:result.data.content,

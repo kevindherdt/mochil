@@ -23,7 +23,7 @@ function fixture() {
     localStorage:{getItem(){return null},setItem(){}}, matchMedia:()=>({matches:false}),
     CSS:{escape:String}, renderMarkdown:String, bindCodeCopy(){}, mountDocumentLibrary(){},
     createVaultMarkdownRenderer:()=>String,
-    bindVaultTasks(){},
+    bindVaultTasks(){}, vaultNoteHTML:()=>'', mountVaultOutline(){}, dropRepeatedTitle(){},
     mountVaultCreate(){}, mountVaultEditor(){}, createVaultTree:()=>()=>'',
     createContinuousPager:()=>({refresh(){}}), createBoundedWindow:()=>({reset(){}}),
     document:{body:{classList:{toggle(){}}}}, $, escapeHTML:String,
