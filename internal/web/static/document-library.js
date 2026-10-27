@@ -12,6 +12,9 @@ import { mountDocumentLibrary } from "./document-library-template.js?v=2";
 import { mountVaultCreate } from "./vault-create.js?v=1";
 import { vaultNoteHTML, mountVaultOutline, dropRepeatedTitle } from "./vault-note.js?v=2";
 import { mountVaultEditor } from "./vault-editor.js?v=1";
+import { mountBacklinks } from "./vault-backlinks.js?v=1";
+import { mountVaultSwitcher } from "./vault-switcher.js?v=1";
+import { newPagePath } from "./vault-find.js?v=1";
 
 export function createDocumentLibrary({
   document,
@@ -125,7 +128,7 @@ export function createDocumentLibrary({
     const message = visible.some(isVaultPage)
       ? "Choose a page from the vault."
       : search ? "No matching vault pages found." : "No pages yet.";
-    return `<section class="vault-workspace" data-sidebar="${sidebar ? "open" : "closed"}" data-width="${vaultWidth()}">${sidebarToggle(false)}<aside><header class="vault-sidebar-tools">${sidebarToggle(true)}<strong class="vault-sidebar-title">Pages</strong>${vaultCreateActions()}</header>${renderVaultTree(visible, activeVaultItem)}</aside><main class="vault-pane"><p class="vault-empty">${message}</p></main></section>`;
+    return `<section class="vault-workspace" data-sidebar="${sidebar ? "open" : "closed"}" data-width="${vaultWidth()}">${sidebarToggle(false)}<aside><header class="vault-sidebar-tools">${sidebarToggle(true)}<strong class="vault-sidebar-title">Pages</strong><button type="button" class="vault-switch" data-vault-switch aria-label="Jump to page" title="Jump to page (Ctrl+O)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>${vaultCreateActions()}</header>${renderVaultTree(visible, activeVaultItem)}</aside><main class="vault-pane"><p class="vault-empty">${message}</p></main></section>`;
   }
   function render(newItems = items, mode = "rerender") {
     if (kind === "vault") {
@@ -236,6 +239,7 @@ export function createDocumentLibrary({
         pane.innerHTML = vaultNoteHTML({ item, libraryName: item.library_name, content, canEdit, escapeHTML });
         dropRepeatedTitle(pane, item.title);
         mountVaultOutline(pane);
+        mountBacklinks({ pane, item, library, requestJSON, escapeHTML, isCurrent: () => textRequest === current });
         pane.scrollTop = scrollTop;
         bindCodeCopy(pane);
         bindVaultTasks({pane, item:{...item, library_id:library}, content:result.data.content,
@@ -257,10 +261,11 @@ export function createDocumentLibrary({
             revision: result.data.edit_revision,
             escapeHTML,
             requestJSON,
+            pages: vaultPageEntries(vaultEntries).filter(isVaultPage),
           };
           try {
             // The live editor loads on first use; the plain-text one stays as the safety net.
-            const { mountLiveEditor } = await import("./vault-live-editor.js?v=2");
+            const { mountLiveEditor } = await import("./vault-live-editor.js?v=3");
             mountLiveEditor({ ...editing, libraryName: item.library_name, onClose: () => openText(item) });
           } catch (error) {
             console.error("Live editor failed to load", error);
@@ -439,6 +444,10 @@ export function createDocumentLibrary({
         });
       return;
     }
+    if (event.target.closest("[data-vault-switch]")) {
+      switcher.open();
+      return;
+    }
     const sidebar = event.target.closest("[data-vault-sidebar]");
     const workspace = $("#documents .vault-workspace");
     // On a phone the sidebar is a drawer: the dimmed page behind it closes it.
@@ -477,6 +486,25 @@ export function createDocumentLibrary({
       openText(item);
     }
   };
+  const switcher = mountVaultSwitcher({
+    document,
+    escapeHTML,
+    source: () =>
+      kind === "vault" && document.body?.classList.contains("vault-reading")
+        ? { pages: vaultEntries.filter(isVaultPage), writable: vaultWritable }
+        : null,
+    onOpen: (page) => openText(items.find((entry) => entry.id === page.id) || page),
+    onCreate: async (path) => {
+      await requestJSON(`/api/vaults/${encodeURIComponent(library)}/pages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: newPagePath(path), content: "" }),
+      });
+      await load(library, search, true);
+      const created = items.find((entry) => entry.path === path);
+      if (created) openText(created);
+    },
+  });
   const pager = createContinuousPager({
     sentinel: $("#document-sentinel"),
     button: $("#document-load-more"),

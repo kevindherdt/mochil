@@ -3,10 +3,11 @@
 // when someone edits; if it cannot load, the plain-text editor takes over.
 import {
   EditorState, EditorView, Decoration, ViewPlugin, keymap, history, historyKeymap, defaultKeymap,
-  indentWithTab, markdown, markdownLanguage, syntaxTree,
+  indentWithTab, markdown, markdownLanguage, syntaxTree, autocompletion,
 } from '/assets/vendor/codemirror/codemirror.js'
 import { previewSpecs } from './vault-live-preview.js?v=3'
 import { formatTools } from './vault-live-commands.js?v=1'
+import { wikiLinkSource } from './vault-link-complete.js?v=1'
 import { vaultMutationCommitted } from './vault-mutation-error.js?v=1'
 
 const AUTOSAVE_MS = 1100
@@ -37,7 +38,7 @@ const livePreview = ViewPlugin.fromClass(class {
   }
 }, { decorations: plugin => plugin.decorations })
 
-export function mountLiveEditor({ pane, item, content, revision, libraryName, escapeHTML, requestJSON, onClose }) {
+export function mountLiveEditor({ pane, item, content, revision, libraryName, escapeHTML, requestJSON, onClose, pages = [] }) {
   const folders = String(item.path || '').split('/').filter(Boolean).slice(0, -1)
   const crumbs = [libraryName || 'Vault', ...folders].map(part => `<span>${escapeHTML(part)}</span>`).join('<i aria-hidden="true">/</i>')
   pane.classList.add('vault-live-pane')
@@ -114,7 +115,8 @@ export function mountLiveEditor({ pane, item, content, revision, libraryName, es
     state: EditorState.create({
       doc: content,
       extensions: [
-        history(), markdown({ base: markdownLanguage }), livePreview, EditorView.lineWrapping,
+        history(), markdown({ base: markdownLanguage }), livePreview,
+        autocompletion({ override: [wikiLinkSource(() => pages)], icons: false }), EditorView.lineWrapping,
         keymap.of([...keys, { key: 'Mod-s', preventDefault: true, run: () => { save(); return true } }, indentWithTab, ...historyKeymap, ...defaultKeymap]),
         EditorView.contentAttributes.of({ 'aria-label': `Edit ${item.title}`, spellcheck: 'true', autocapitalize: 'sentences' }),
         EditorView.updateListener.of(update => { if (update.docChanged && !halted) queue() }),

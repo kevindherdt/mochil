@@ -13,6 +13,7 @@ await build({
       export { EditorView, Decoration, ViewPlugin, WidgetType, keymap, placeholder, drawSelection } from '@codemirror/view'
       export { history, historyKeymap, defaultKeymap, indentWithTab } from '@codemirror/commands'
       export { syntaxTree, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+      export { autocompletion, completionKeymap, closeCompletion } from '@codemirror/autocomplete'
       export { markdown, markdownLanguage, markdownKeymap } from '@codemirror/lang-markdown'
     `,
     resolveDir: process.cwd(),
@@ -22,4 +23,4 @@ await build({
 })
 await cp('node_modules/@codemirror/view/LICENSE', `${out}/LICENSE`)
 const version = async name => JSON.parse(await readFile(`node_modules/@codemirror/${name}/package.json`, 'utf8')).version
-await writeFile(`${out}/VERSION`, `state ${await version('state')}, view ${await version('view')}, commands ${await version('commands')}, language ${await version('language')}, lang-markdown ${await version('lang-markdown')}\n`)
+await writeFile(`${out}/VERSION`, `state ${await version('state')}, view ${await version('view')}, commands ${await version('commands')}, language ${await version('language')}, lang-markdown ${await version('lang-markdown')}, autocomplete ${await version('autocomplete')}\n`)

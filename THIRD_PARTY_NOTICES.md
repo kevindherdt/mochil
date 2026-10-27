@@ -18,7 +18,7 @@ dependencies) under the BSD-3-Clause license. The license text is in
 `node scripts/vendor-readium.mjs`.
 
 The wiki note editor bundles CodeMirror 6 (`@codemirror/state`, `view`,
-`commands`, `language`, `lang-markdown` and their Lezer dependencies) under the
+`commands`, `language`, `lang-markdown`, `autocomplete` and their Lezer dependencies) under the
 MIT license. The license text is in
 `internal/web/static/vendor/codemirror/LICENSE`; rebuild the bundle with
 `node scripts/vendor-codemirror.mjs`.
