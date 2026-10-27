@@ -46,19 +46,39 @@ class NarrationController(
     private var defaultVoice = ""
     private var lastPlace: NarrationPlace? = null
 
-    /** Connects to the service. [status] is null when narration is off or not set up, and the reader then shows nothing. */
+    private var sleepChoice: NarrationSleep = NarrationSleep.Off
+    private var connecting = false
+    private val waiting = mutableListOf<(MediaController) -> Unit>()
+
+    /**
+     * Shows the controls when narration is on. [status] is null when it is off or not set up, and the
+     * reader then shows nothing. The player service is only started when reading begins, or at once
+     * when this book is already being read, so opening a book never depends on it.
+     */
     fun connect(status: NarrationStatus?) {
-        if (status == null || controller != null) return
+        if (status == null) return
         defaultVoice = status.defaultVoice
         val saved = preferences.voice()
         val voice = if (status.voices.any { it.id == saved }) saved else status.defaultVoice
         ui = ui.copy(voices = status.voices, voice = voice, speed = preferences.speed())
+        if (preferences.activeBook() == "$libraryId/$bookId") withController { }
+    }
+
+    /** Runs [action] once the player is reachable, reaching it first if need be. If it cannot be reached, nothing happens. */
+    private fun withController(action: (MediaController) -> Unit) {
+        controller?.let { action(it); return }
+        waiting += action
+        if (connecting) return
+        connecting = true
         // Reading aloud is an extra: if the player cannot be reached the reader simply goes without it.
         val future = runCatching {
             MediaController.Builder(context, SessionToken(context, ComponentName(context, NarrationService::class.java))).buildAsync()
-        }.getOrNull() ?: return
+        }.getOrNull()
+        if (future == null) { connecting = false; waiting.clear(); return }
         future.addListener({
-            val connected = runCatching { future.get() }.getOrNull() ?: return@addListener
+            connecting = false
+            val connected = runCatching { future.get() }.getOrNull()
+            if (connected == null) { waiting.clear(); return@addListener }
             controller = connected
             connected.addListener(object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { follow(mediaItem) }
@@ -68,6 +88,9 @@ class NarrationController(
             // The service may already be reading this book: the reader came back to it.
             if (belongsHere(connected.currentMediaItem)) follow(connected.currentMediaItem)
             refresh()
+            val pending = waiting.toList()
+            waiting.clear()
+            pending.forEach { it(connected) }
         }, ContextCompat.getMainExecutor(context))
     }
 
@@ -93,19 +116,20 @@ class NarrationController(
 
     /** Starts reading at this page, or pauses and resumes what is already being read. */
     fun toggle(href: String, progression: Double) {
-        val c = controller ?: return
-        if (belongsHere(c.currentMediaItem) && c.playbackState != Player.STATE_IDLE && c.playbackState != Player.STATE_ENDED) {
-            if (c.isPlaying) c.pause() else c.play()
-        } else start(href, progression)
+        withController { c ->
+            if (belongsHere(c.currentMediaItem) && c.playbackState != Player.STATE_IDLE && c.playbackState != Player.STATE_ENDED) {
+                if (c.isPlaying) c.pause() else c.play()
+            } else start(c, href, progression)
+        }
     }
 
-    private fun start(href: String, progression: Double) {
-        val c = controller ?: return
+    private fun start(c: MediaController, href: String, progression: Double) {
         val args = Bundle().apply {
             putString(NarrationService.LIBRARY, libraryId); putString(NarrationService.BOOK, bookId)
             putString(NarrationService.TITLE, bookTitle); putString(NarrationService.PROGRESS_KEY, progressKey)
             putString(NarrationService.HREF, href); putDouble(NarrationService.PROGRESSION, if (progression.isFinite()) progression else 0.0)
             putString(NarrationService.VOICE, ui.voice.ifEmpty { defaultVoice }); putFloat(NarrationService.SPEED, ui.speed)
+            putAll(sleepArguments(sleepChoice))
         }
         c.sendCustomCommand(NarrationService.START, args)
     }
@@ -122,24 +146,18 @@ class NarrationController(
         preferences.saveVoice(id)
         ui = ui.copy(voice = id)
         val place = lastPlace
-        if (ui.active && place != null) start(place.href, place.progression)
+        if (ui.active && place != null) withController { start(it, place.href, place.progression) }
     }
 
     fun setSpeed(speed: Float) {
         preferences.saveSpeed(speed)
         ui = ui.copy(speed = speed)
-        controller?.setPlaybackSpeed(speed)
+        controller?.setPlaybackSpeed(speed) // otherwise it is sent when reading starts
     }
 
     fun setSleep(sleep: NarrationSleep) {
-        val args = Bundle().apply {
-            when (sleep) {
-                NarrationSleep.Off -> putString(NarrationService.SLEEP_KIND, "off")
-                is NarrationSleep.After -> { putString(NarrationService.SLEEP_KIND, "after"); putInt(NarrationService.SLEEP_MINUTES, sleep.minutes) }
-                NarrationSleep.EndOfChapter -> putString(NarrationService.SLEEP_KIND, "chapter")
-            }
-        }
-        controller?.sendCustomCommand(NarrationService.SLEEP, args)
+        sleepChoice = sleep
+        controller?.takeIf { ui.active }?.sendCustomCommand(NarrationService.SLEEP, sleepArguments(sleep)) // otherwise it is sent when reading starts
         ui = ui.copy(sleepText = when (sleep) {
             NarrationSleep.Off -> ""
             is NarrationSleep.After -> "Sleep timer: ${sleep.minutes} min"
@@ -147,8 +165,16 @@ class NarrationController(
         })
     }
 
+    private fun sleepArguments(sleep: NarrationSleep) = Bundle().apply {
+        when (sleep) {
+            NarrationSleep.Off -> putString(NarrationService.SLEEP_KIND, "off")
+            is NarrationSleep.After -> { putString(NarrationService.SLEEP_KIND, "after"); putInt(NarrationService.SLEEP_MINUTES, sleep.minutes) }
+            NarrationSleep.EndOfChapter -> putString(NarrationService.SLEEP_KIND, "chapter")
+        }
+    }
+
     /** The place being read right now, for catching the reader up after it was away. */
-    fun currentPlace() { follow(controller?.currentMediaItem) }
+    fun currentPlace() { controller?.let { follow(it.currentMediaItem) } }
 
     fun release() {
         controller?.release()

@@ -68,7 +68,14 @@ class NarrationService : MediaSessionService() {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .build()
-        session = MediaSession.Builder(this, player).setCallback(SessionCallback()).build()
+        // The music player has a session in the same process, so this one needs an id of its own.
+        // Failing to make it must never take the app down: narration just does not start.
+        session = runCatching { MediaSession.Builder(this, player).setId(SESSION_ID).setCallback(SessionCallback()).build() }.getOrNull()
+        if (session == null) {
+            player.release()
+            stopSelf()
+            return
+        }
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val extras = mediaItem?.mediaMetadata?.extras ?: return
@@ -80,6 +87,9 @@ class NarrationService : MediaSessionService() {
                 queueMoreIfLow()
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) failures = 0 }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) NarrationPreferences(this@NarrationService).saveActiveBook("")
+            }
             override fun onPlayerError(error: PlaybackException) {
                 // One sentence that cannot be made is skipped; a server that is gone ends narration.
                 if (++failures > MAX_FAILURES) { player.stop(); return }
@@ -105,6 +115,7 @@ class NarrationService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        NarrationPreferences(this).saveActiveBook("")
         scope.cancel()
         session?.run { player.release(); release() }
         session = null
@@ -167,10 +178,12 @@ class NarrationService : MediaSessionService() {
         }
         if (items.isEmpty()) return SessionResult.RESULT_ERROR_BAD_VALUE
         book = queue
+        NarrationPreferences(this).saveActiveBook("$libraryId/$bookId")
         sleep = NarrationSleep.Off
         player.volume = 1f
         player.setMediaItems(items, 0, 0)
         player.setPlaybackSpeed(args.getFloat(SPEED, 1f))
+        setSleep(args) // a timer chosen before pressing play counts from here
         player.prepare()
         player.play()
         queueMoreIfLow()
@@ -257,6 +270,7 @@ class NarrationService : MediaSessionService() {
     }
 
     companion object {
+        private const val SESSION_ID = "bobobooks-narration"
         const val ACTION_START = "net.kdhmedia.bobobooks.narration.START"
         const val ACTION_SLEEP = "net.kdhmedia.bobobooks.narration.SLEEP"
         val START = SessionCommand(ACTION_START, Bundle.EMPTY)

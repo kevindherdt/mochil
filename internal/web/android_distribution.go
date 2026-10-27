@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.17.0"
-	androidAppVersionCode = 249
+	androidAppVersion     = "0.17.1"
+	androidAppVersionCode = 250
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -26,10 +26,11 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"version_code": androidAppVersionCode,
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
+			"fixes": {
+				"Opening a book in the reader no longer closes the app (0.17.0 could, when the narration service started).",
+			},
 			"improvements": {
-				"Read aloud in the book reader: a voice reads the book from your page, keeps going with the screen off, and shows the sentence it is on.",
-				"Choose the voice and speed, and set a sleep timer (minutes, or the end of the chapter). Needs the narration module on the server.",
-				"Android TV and the music, video and comic players are unchanged.",
+				"Read aloud starts its player only when you press play, so opening a book never depends on it.",
 			},
 		},
 	})
