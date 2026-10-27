@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png" />
   <link rel="stylesheet" href="/assets/reader.css?v=11">
   <link rel="stylesheet" href="/assets/reader-readium.css?v=7">
+  <link rel="stylesheet" href="/assets/motion.css?v=1">
 </head>
 <body class="controls-visible">
   <div id="loading" role="status"><span class="loading-mark">B</span><strong>Opening book…</strong><small id="loading-detail">Readium preview</small></div>
@@ -30,6 +31,7 @@
     <button class="reader-button" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
     <button id="toc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Contents</span></button>
     <button class="reader-button" id="next" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    <button class="reader-button" id="tap-zones" aria-label="Tap zones">Taps: edges</button>
     <button class="reader-button" id="larger" aria-label="Larger text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 10 5l6 14M6.5 14h7M19 9v6M16 12h6"/></svg></button>
   </nav>
   <dialog id="contents">
@@ -50,6 +52,6 @@
     <p id="book-search-status" role="status"></p>
     <div id="book-search-results"></div>
   </dialog>
-  <script type="module" src="/assets/reader-readium.js?v=33"></script>
+  <script type="module" src="/assets/reader-readium.js?v=35"></script>
 </body>
 </html>

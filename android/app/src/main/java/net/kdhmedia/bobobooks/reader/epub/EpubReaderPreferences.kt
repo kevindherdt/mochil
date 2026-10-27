@@ -21,6 +21,13 @@ enum class TextSharpness(val label: String, val stroke: Double) {
     fun next(): TextSharpness = entries[(ordinal + 1) % entries.size]
 }
 
+/** Which parts of the page turn it when tapped; a tap in the middle always opens the menu. */
+enum class TapZones(val label: String) {
+    Off("off"), Edges("edges"), OneHand("one hand");
+
+    fun next(): TapZones = entries[(ordinal + 1) % entries.size]
+}
+
 data class ReaderPreferences(
     val fontSize: Double = 1.0,
     val theme: Theme = Theme.LIGHT,
@@ -32,6 +39,7 @@ data class ReaderPreferences(
     val showBookTimeRemaining: Boolean = false,
     val showSystemStatusBar: Boolean = false,
     val sharpness: TextSharpness = TextSharpness.Off,
+    val tapZones: TapZones = TapZones.Off,
 ) {
     @OptIn(ExperimentalReadiumApi::class)
     fun toReadium(customFontFamily: String? = null) = EpubPreferences(
@@ -77,6 +85,7 @@ class EpubReaderPreferencesStore(context: Context) {
         showBookTimeRemaining = preferences.getBoolean("show_book_time_remaining", false),
         showSystemStatusBar = preferences.getBoolean("show_system_status_bar", false),
         sharpness = runCatching { TextSharpness.valueOf(preferences.getString("text_sharpness", TextSharpness.Off.name)!!) }.getOrDefault(TextSharpness.Off),
+        tapZones = runCatching { TapZones.valueOf(preferences.getString("tap_zones", TapZones.Off.name)!!) }.getOrDefault(TapZones.Off),
     )
 
     fun save(value: ReaderPreferences) {
@@ -91,6 +100,7 @@ class EpubReaderPreferencesStore(context: Context) {
             .putBoolean("show_book_time_remaining", value.showBookTimeRemaining)
             .putBoolean("show_system_status_bar", value.showSystemStatusBar)
             .putString("text_sharpness", value.sharpness.name)
+            .putString("tap_zones", value.tapZones.name)
             .apply()
     }
 }

@@ -20,6 +20,8 @@ internal data class EpubSelectionCallbacks(
     val onShowChrome: () -> Unit,
     val onApplyDecorations: suspend () -> Boolean,
     val onSynchronize: () -> Unit,
+    val canReadAloud: () -> Boolean = { false },
+    val onReadAloud: (Locator) -> Unit = {},
 )
 
 /** Owns Android's transient text-selection actions and stable highlight creation. */
@@ -48,6 +50,17 @@ internal class EpubSelectionActionController(
                         callbacks.onDeleteRequested(existing.id)
                     }
                     true
+                }
+            }
+            if (callbacks.canReadAloud() && mode.menu.findItem(READ_ALOUD_ACTION_ID) == null) {
+                mode.menu.add(Menu.NONE, READ_ALOUD_ACTION_ID, Menu.NONE, "Read from here").apply {
+                    setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+                    setOnMenuItemClickListener {
+                        callbacks.onReadAloud(selection.locator)
+                        reader.clearSelection()
+                        mode.finish()
+                        true
+                    }
                 }
             }
             // Rebuilding WebView's floating action mode duplicates PROCESS_TEXT
@@ -107,6 +120,7 @@ internal class EpubSelectionActionController(
 
     private companion object {
         const val HIGHLIGHT_ACTION_ID = 0x424F424F
+        const val READ_ALOUD_ACTION_ID = 0x424F4252
         const val MAX_ANCHOR_MATCHES = 50
     }
 }

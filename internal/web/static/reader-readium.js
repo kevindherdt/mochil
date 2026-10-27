@@ -10,7 +10,9 @@ import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
 import { mountReadiumNarration } from '/assets/readium-narration.js?v=7'
 import { createReaderSearch } from '/assets/reader-search.js?v=3'
 import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
-import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js'
+import { tapAction, savedTapZones, nextTapZones } from '/assets/tap-zones.js?v=1'
+import { applyMotion } from '/assets/motion-preference.js?v=1'
+import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js?v=2'
 
 const $ = selector => document.querySelector(selector)
 const [, library, id] = location.pathname.split('/').filter(Boolean)
@@ -46,6 +48,7 @@ const sizeKey = 'bobobooks-readium-font-size'
 const savedTheme = localStorage.getItem('bobobooks-theme-mode') || localStorage.getItem('bobobooks-theme') || localStorage.getItem('opdshelf-theme') || 'system'
 const theme = savedTheme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : savedTheme
 document.documentElement.dataset.theme = theme
+try { applyMotion(document.documentElement, localStorage) } catch { /* storage can be blocked; animations then stay on */ }
 const palette = theme === 'light'
   ? { backgroundColor: '#f5efe6', textColor: '#241f1a', linkColor: '#c85d3a', selectionBackgroundColor: '#c85d3a', selectionTextColor: '#fff8f2' }
   : { backgroundColor: '#171513', textColor: '#f4eee6', linkColor: '#f09a72', selectionBackgroundColor: '#f09a72', selectionTextColor: '#2a1510' }
@@ -128,6 +131,7 @@ function wake() {
   wakeTimer = setTimeout(() => document.body.classList.remove('controls-visible'), 2400)
 }
 
+let tapZones = savedTapZones(localStorage)
 const step = (direction) => new Promise(resolve => { timing?.begin(direction > 0 ? 'next page' : 'previous page'); (direction > 0 ? navigator.goForward : navigator.goBackward).call(navigator, true, resolve) })
 
 function applyPreferences() {
@@ -199,10 +203,16 @@ try {
       }
       sync.schedule(position)
     },
-    // The navigator pages on the outer quarters of a tap and reports the middle.
-    tap: () => false,
+    // A tap turns the page by the chosen zones; the navigator is told it was handled so it does not also page.
+    tap: point => {
+      const width = (navigator._cframes?.[0]?.window?.innerWidth || window.innerWidth) * window.devicePixelRatio
+      const action = tapAction(tapZones, point.x, width, navigator.readingProgression === 'rtl')
+      if (action === 'menu') document.body.classList.toggle('controls-visible')
+      else step(action === 'forward' ? 1 : -1)
+      return true
+    },
     click: () => false,
-    miscPointer() { document.body.classList.toggle('controls-visible') },
+    miscPointer(count) { if (count === 1) document.body.classList.toggle('controls-visible') },
     zoom() {}, scroll() {}, customEvent() {}, handleLocator: () => false,
     textSelected() {}, contentProtection() {}, contextMenu() {}, viewportChanged() {}, timelineItemChanged() {},
   }, positions, initial, { preferences: { ...palette, ...comfort, fontSize, scroll: false }, defaults: {} })
@@ -249,6 +259,13 @@ try {
 
   $('#prev').onclick = () => step(-1)
   $('#next').onclick = () => step(1)
+  const tapButton = $('#tap-zones')
+  tapButton.textContent = `Taps: ${tapZones}`
+  tapButton.onclick = () => {
+    tapZones = nextTapZones(tapZones)
+    try { localStorage.setItem('bobobooks-tap-zones', tapZones) } catch { /* not remembered */ }
+    tapButton.textContent = `Taps: ${tapZones}`
+  }
   $('#smaller').onclick = () => { fontSize = Math.max(0.7, +(fontSize - 0.1).toFixed(2)); localStorage.setItem(sizeKey, fontSize); applyPreferences() }
   $('#larger').onclick = () => { fontSize = Math.min(2.4, +(fontSize + 0.1).toFixed(2)); localStorage.setItem(sizeKey, fontSize); applyPreferences() }
   const seek = $('#seek')

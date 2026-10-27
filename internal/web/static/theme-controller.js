@@ -1,6 +1,7 @@
 import { mountThemeSettings } from "./theme-settings-template.js?v=2";
 import { mountVaultSettings } from "./vault-settings-template.js?v=1";
 import { mountReaderEngine } from "./reader-engine.js?v=2";
+import { motionReduced } from "./motion-preference.js?v=1";
 
 const palettes = new Set([
   "bobobooks",
@@ -43,10 +44,8 @@ export function createThemeController({
   let vaultWidth = storage.getItem("bobobooks-vault-width") || "centered";
   if (!vaultWidths.has(vaultWidth)) vaultWidth = "centered";
 
-  // Animations are off when asked for here; until then, with the E-ink theme or a device that asks for less motion.
   const deviceWantsLessMotion = () => Boolean(document?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
-  const motionChoice = () => storage.getItem("bobobooks-reduce-motion");
-  const reduceMotion = () => (motionChoice() === null ? palette === "eink" || deviceWantsLessMotion() : motionChoice() === "1");
+  const reduceMotion = () => motionReduced(storage, palette, deviceWantsLessMotion());
 
   function apply() {
     const resolved =

@@ -44,6 +44,8 @@ class ReadAlongController(
     private val chapterOrder: () -> List<String>,
     /** Which of these elements is the first showing on the page being read, as an index, or -1. */
     private val firstOnPage: suspend (List<String>) -> Int,
+    /** Which of these elements holds the text the reader selected, as an index, or -1. */
+    private val selectedOf: suspend (List<String>) -> Int,
     /** The clip being spoken, and how far through its chapter it is; null when none. */
     private val onClip: (ReadAlongClip?, Double) -> Unit,
 ) : ReadAloud {
@@ -136,7 +138,7 @@ class ReadAlongController(
     /** Pauses what is playing; otherwise plays from the first narrated sentence on the page being read. */
     override fun toggle(href: String, progression: Double) {
         withController { c ->
-            val running = belongsHere(c.currentMediaItem) && c.playbackState != Player.STATE_IDLE && c.playbackState != Player.STATE_ENDED
+            val running = isRunning(c)
             if (running && c.isPlaying) { c.pause(); return@withController }
             scope.launch {
                 val spoken = if (running) clip else -1
@@ -148,6 +150,20 @@ class ReadAlongController(
                     // The page was turned while paused, or nothing was playing: read from this page.
                     else -> start(c, onPage ?: overlay.startClipFrom(chapterOrder(), href, progression), running)
                 }
+            }
+        }
+    }
+
+    private fun isRunning(c: MediaController) =
+        belongsHere(c.currentMediaItem) && c.playbackState != Player.STATE_IDLE && c.playbackState != Player.STATE_ENDED
+
+    /** Reads from the sentence the reader long-pressed, whether or not something is already being read. */
+    override fun readFromSelection(href: String, progression: Double) {
+        withController { c ->
+            scope.launch {
+                val own = overlay.clipsOf(href)
+                val picked = own.getOrNull(selectedOf(own.map { overlay.clips[it].id }))
+                start(c, picked ?: overlay.startClipFrom(chapterOrder(), href, progression), isRunning(c))
             }
         }
     }

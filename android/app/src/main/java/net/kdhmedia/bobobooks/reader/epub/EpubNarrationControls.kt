@@ -11,6 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,8 @@ internal fun EpubNarrationControls(
     onSpeed: (Float) -> Unit,
     onSleep: (NarrationSleep) -> Unit,
     onStop: () -> Unit,
+    /** Set while the reader has turned away from the sentence being read: takes the page back to it. */
+    onBackToReading: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     Row {
@@ -46,6 +49,7 @@ internal fun EpubNarrationControls(
                 contentDescription = if (ui.playing) "Pause reading aloud" else "Read aloud",
             )
         }
+        onBackToReading?.let { TextButton(onClick = it) { Text("Back to reading") } }
         IconButton(onClick = { menu = true }) { Icon(Icons.Default.Tune, contentDescription = "Read aloud settings") }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (ui.active) {

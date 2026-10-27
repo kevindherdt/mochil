@@ -40,6 +40,8 @@ interface ReadAloud {
     fun setVoice(id: String)
     fun setSpeed(speed: Float)
     fun setSleep(sleep: NarrationSleep)
+    /** Starts, or moves on to, reading from where the reader selected text. */
+    fun readFromSelection(href: String, progression: Double)
     /** Catches the reader up with what is being read after it was away. */
     fun currentPlace()
     fun release()
@@ -160,6 +162,10 @@ class NarrationController(
     }
 
     /** Changes voice: the sentence being read is read again in the new voice. */
+    override fun readFromSelection(href: String, progression: Double) {
+        withController { start(it, href, progression) }
+    }
+
     override fun setVoice(id: String) {
         preferences.saveVoice(id)
         ui = ui.copy(voice = id)

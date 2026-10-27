@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.2"
-	androidAppVersionCode = 253
+	androidAppVersion     = "0.18.3"
+	androidAppVersionCode = 254
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,9 +27,9 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"Read-along books are marked on Home too, so a plain EPUB and a Storyteller copy of the same title can be told apart.",
-				"New Reduce animations switch in Settings (on by default on e-ink screens): panels and lists open at once.",
-				"New Sharper text setting in the book reader menu (off, light, medium, strong) for e-ink screens: pure black on white and slightly heavier strokes.",
+				"With Reduce animations on, swiping a page now turns it at once too, not only the page buttons.",
+				"New Tap zones setting in the book reader menu: tap the page edges, or the whole page but the left fifth, to turn it. The middle still opens the menu.",
+				"Select a sentence and choose Read from here to start reading aloud from it, in recorded and server-voice books. Turning pages while it reads no longer pulls you back; Back to reading returns you.",
 			},
 		},
 	})

@@ -65,7 +65,7 @@ internal class EpubReadAloudHost(
                     context = activity, preferences = preferences, credential = credential, overlay = recording,
                     libraryId = libraryId, bookId = bookId, progressKey = progressKey, bookTitle = title, scope = scope,
                     chapterOrder = { publication()?.readingOrder?.map { it.url().toString() }.orEmpty() },
-                    firstOnPage = follower::firstOnPage,
+                    firstOnPage = follower::firstOnPage, selectedOf = follower::selected,
                     onClip = { clip, progression -> scope.launch { follower.show(clip, progression) } },
                 )
                 return@launch
@@ -79,6 +79,14 @@ internal class EpubReadAloudHost(
             reading.connect(status)
             current = reading
         }
+    }
+
+    /** Whether reading aloud is on offer, so the text-selection menu can offer to read from the selection. */
+    val available: Boolean get() = current?.ui?.available == true
+
+    /** Reads aloud from the selected text. Only reached by long-pressing and choosing it, never by a tap. */
+    fun readFromSelection(selection: Locator) {
+        current?.readFromSelection(selection.href.toString(), selection.locations.progression ?: 0.0)
     }
 
     /** The play button and its menu, once reading aloud is on offer. [page] is where the reader is now. */
@@ -95,6 +103,7 @@ internal class EpubReadAloudHost(
                 onSpeed = reading::setSpeed,
                 onSleep = reading::setSleep,
                 onStop = reading::stop,
+                onBackToReading = if (follower.browsing) ({ activity.lifecycleScope.launch { follower.showCurrent() } }) else null,
             )
         }
     }

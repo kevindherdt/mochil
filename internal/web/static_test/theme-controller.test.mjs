@@ -79,3 +79,15 @@ test("animations are on by default, off by default with the E-ink theme, and the
   assert.equal(stored.root.dataset.motion, "reduced");
   assert.equal(stored.motionToggle.checked, true);
 });
+
+test("the reader page and the settings page agree on whether animations are off", async () => {
+  const { motionReduced, applyMotion } = await import("../static/motion-preference.js");
+  const storage = (values) => ({ getItem: (key) => values[key] ?? null });
+  assert.equal(motionReduced(storage({}), "bobobooks", false), false);
+  assert.equal(motionReduced(storage({}), "eink", false), true);
+  assert.equal(motionReduced(storage({}), "bobobooks", true), true);
+  assert.equal(motionReduced(storage({ "bobobooks-reduce-motion": "0" }), "eink", true), false);
+  const root = { dataset: {} };
+  applyMotion(root, storage({ "bobobooks-palette": "eink" }), { matchMedia: () => ({ matches: false }) });
+  assert.equal(root.dataset.motion, "reduced");
+});

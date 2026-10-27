@@ -201,6 +201,9 @@ internal fun EpubReaderChrome(
                                 onPreferences(preferences.copy(showBookTimeRemaining = !preferences.showBookTimeRemaining))
                             }
                         }
+                        ReaderChromeTextButton("Tap zones: ${preferences.tapZones.label}", chromeContent) {
+                            onPreferences(preferences.copy(tapZones = preferences.tapZones.next()))
+                        }
                         ReaderChromeTextButton("Sharper text: ${preferences.sharpness.label}", chromeContent) {
                             onPreferences(preferences.copy(sharpness = preferences.sharpness.next()))
                         }

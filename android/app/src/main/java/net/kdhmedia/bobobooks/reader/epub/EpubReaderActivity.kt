@@ -23,8 +23,6 @@ import kotlinx.coroutines.CancellationException
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.html.HtmlDecorationTemplates
-import org.readium.r2.navigator.input.InputListener
-import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.Link
@@ -47,6 +45,8 @@ class EpubReaderActivity : FragmentActivity() {
     private lateinit var fontRuntime: EpubFontRuntime
     private var navigator: EpubNavigatorFragment? = null
     private val textSharpener = EpubTextSharpener(lifecycleScope)
+    private val instantPages = EpubInstantPages(lifecycleScope)
+    private val reduceMotion by lazy { net.kdhmedia.bobobooks.ui.theme.AppThemePreferences(this).load().reduceMotion }
     private val readAloud = EpubReadAloudHost(this, { navigator }, { publication }, { readerPreferences.theme })
     private var chapters by mutableStateOf(emptyList<EpubChapter>())
     private var searchState by mutableStateOf(EpubSearchState())
@@ -106,6 +106,8 @@ class EpubReaderActivity : FragmentActivity() {
                 onShowChrome = ::showChrome,
                 onApplyDecorations = ::applyAnnotationDecorations,
                 onSynchronize = ::synchronizeAnnotations,
+                canReadAloud = { readAloud.available },
+                onReadAloud = readAloud::readFromSelection,
             ),
         )
 
@@ -290,12 +292,8 @@ class EpubReaderActivity : FragmentActivity() {
         annotationSession.repairStableLocators(opened)
         synchronizeAnnotations()
         applyAnnotationDecorations()
-        epubNavigator.addInputListener(object : InputListener {
-            override fun onTap(event: TapEvent): Boolean {
-                showChrome()
-                return false
-            }
-        })
+        epubNavigator.addInputListener(EpubTapZones({ navigator }, { readerPreferences.tapZones }, { !reduceMotion }, ::showChrome))
+        if (reduceMotion) instantPages.apply(epubNavigator)
         locatorObserver = EpubLocatorObserver(opened, epubNavigator, publicationKey, locatorStore, readingStatisticsStore, progressCoordinator)
         locatorObserver?.start(
             scope = lifecycleScope,
