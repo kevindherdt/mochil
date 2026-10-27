@@ -17,6 +17,9 @@ import sys, os, json, base64, struct, time
 print(json.dumps({"ready": True, "load_seconds": 0, "sample_rate": 8000}), flush=True)
 for line in sys.stdin:
     r = json.loads(line)
+    if r.get("op") == "warm":
+        print(json.dumps({"id": r["id"], "ok": True}), flush=True)
+        continue
     if r.get("op") == "encode":
         if os.path.exists(os.path.join(os.path.dirname(__file__), "noclone")):
             print(json.dumps({"id": r["id"], "ok": False, "code": "cloning_unavailable"}), flush=True)
@@ -145,5 +148,15 @@ func TestWAVHasAValidHeader(t *testing.T) {
 	}
 	if got := (Audio{SampleRate: 24000, PCM: make([]byte, 48000)}).Seconds(); got != 1 {
 		t.Fatalf("seconds = %v", got)
+	}
+}
+
+func TestWarmLoadsTheModelWithoutSpeaking(t *testing.T) {
+	e := newFake(t, 60)
+	if err := e.Warm(context.Background(), "alba", "english"); err != nil {
+		t.Fatal(err)
+	}
+	if !e.Loaded() {
+		t.Fatal("warming should leave the worker loaded")
 	}
 }

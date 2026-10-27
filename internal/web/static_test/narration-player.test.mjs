@@ -183,3 +183,14 @@ test('stopping cancels a running sleep timer', async () => {
   assert.equal(player.state, 'idle')
   assert.equal(audio.volume ?? 1, 1)
 })
+
+test('the first sentence is spoken clause by clause so audio starts sooner', async () => {
+  const whole = { text: 'When the old captain came ashore, he counted every rope.', lead: { text: 'When the old captain came ashore,', endNode: {}, endOffset: 33 } }
+  const { audio, log, player } = setup([], { loadSentences: async () => [whole, { text: 'Next.' }] })
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first')
+  assert.deepEqual(log.marked, ['When the old captain came ashore,'])
+  audio.end()
+  await until(() => audio.played.length === 2, 'second')
+  assert.equal(log.marked.at(-1), 'he counted every rope.')
+})

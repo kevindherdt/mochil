@@ -3,6 +3,7 @@
 // it on screen, and carries on into the next chapter. Everything that touches
 // the page or the network is passed in, so the logic can be tested on its own.
 // The voice is made a little faster than it is spoken at 1×, so faster playback would run out of audio.
+import { splitLead } from './narration-text.js?v=2'
 import { createSleepTimer } from './narration-sleep.js?v=1'
 
 export const narrationRates = [0.8, 1, 1.15, 1.3, 1.5]
@@ -134,6 +135,8 @@ export function createNarrationPlayer({
     if (token !== run) return
     if (!sentences.length) { setState('idle'); onError(new Error('There is no text to read here.')); return }
     index = Math.max(0, firstOnPage(sentences))
+    // Speech starts as soon as the opening clause of the first sentence is ready.
+    sentences.splice(index, 1, ...splitLead(sentences[index]))
     reading(token)
   }
 

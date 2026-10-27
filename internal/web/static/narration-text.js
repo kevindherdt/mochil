@@ -12,6 +12,16 @@ const SENTENCE_END = /[.!?…]["'”’»)\]]*(?:\s+|$)/g
 const MIN_WORDS = 3
 const MAX_CHARS = 400
 
+// Where a long sentence can be cut so its opening clause is spoken first: after a comma, semicolon or colon.
+const LEAD = /[,;:]\s/g
+const LEAD_MIN = 25, LEAD_MAX = 90, REST_MIN = 30
+
+function leadEnd(raw) {
+  LEAD.lastIndex = LEAD_MIN
+  const match = LEAD.exec(raw)
+  return match && match.index < LEAD_MAX && raw.length - match.index > REST_MIN ? match.index + 1 : 0
+}
+
 const wordCount = text => text.trim().split(/\s+/).filter(Boolean).length
 
 function blockOf(node) {
@@ -105,8 +115,30 @@ export function chapterSentences(doc) {
       const text = block.text.slice(start, end).replace(/\s+/g, ' ')
       if (!/\w/.test(text) || !worthReading(text)) continue
       const first = locate(start, false), last = locate(end, true)
-      sentences.push({ text, startNode: first.node, startOffset: first.offset, endNode: last.node, endOffset: last.offset })
+      const sentence = { text, startNode: first.node, startOffset: first.offset, endNode: last.node, endOffset: last.offset }
+      const cut = leadEnd(block.text.slice(start, end))
+      if (cut) {
+        const lead = locate(start + cut, true)
+        sentence.lead = { text: block.text.slice(start, start + cut).replace(/\s+/g, ' ').trim(), endNode: lead.node, endOffset: lead.offset }
+      }
+      sentences.push(sentence)
     }
   }
   return sentences
+}
+
+/**
+ * Cuts a sentence into its opening clause and the rest, so speech can begin as soon as the
+ * clause is ready. A sentence without a clause to cut at comes back whole.
+ */
+export function splitLead(sentence) {
+  const { lead } = sentence
+  if (!lead) return [sentence]
+  const rest = sentence.text.slice(lead.text.length).trim()
+  if (!rest) return [sentence]
+  const { lead: _, ...whole } = sentence
+  return [
+    { ...whole, text: lead.text, endNode: lead.endNode, endOffset: lead.endOffset },
+    { ...whole, text: rest, startNode: lead.endNode, startOffset: lead.endOffset },
+  ]
 }

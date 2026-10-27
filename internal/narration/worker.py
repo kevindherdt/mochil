@@ -3,6 +3,7 @@
 Protocol: one JSON object per line on stdin, one per line on stdout. The real
 stdout is reserved for replies; anything a library prints goes to stderr.
   speak:    {"id": 1, "text": "...", "voice": "alba" | "/path/state.safetensors", "language": "english" | "dutch"}
+  warm:     {"id": 3, "op": "warm", "voice": "alba", "language": "english"}  loads the model and voice, says nothing
   encode:   {"id": 2, "op": "encode", "reference": "/path/reference.wav", "state": "/path/state.safetensors", "language": "english"}
   reply:    {"id": 1, "ok": true, "sample_rate": 24000, "pcm": "<base64 int16 LE>", "seconds": 1.2, "took": 0.5}
             {"id": 1, "ok": false, "code": "..."}
@@ -94,6 +95,14 @@ def main():
         language = request.get('language') if request.get('language') in ('english', 'dutch') else 'english'
         try:
             model = model_for(language)
+            if request.get('op') == 'warm':
+                key = str(request.get('voice') or 'alba')
+                if (language, key) not in voices:
+                    if len(voices) >= MAX_VOICES:
+                        voices.pop(next(iter(voices)))
+                    voices[(language, key)] = model.get_state_for_audio_prompt(key)
+                send({'id': identifier, 'ok': True, 'took': time.perf_counter() - began})
+                continue
             if request.get('op') == 'encode':
                 # Turn a prepared recording into a saved voice. Needs the model that can clone.
                 if not model.has_voice_cloning:

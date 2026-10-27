@@ -141,6 +141,13 @@ func (e *Engine) Speak(ctx context.Context, text, voice, language string) (Audio
 	return Audio{SampleRate: r.SampleRate, PCM: pcm}, nil
 }
 
+// Warm starts the worker and loads the model and voice, so the first sentence
+// is not spoken from a cold start. It says nothing.
+func (e *Engine) Warm(ctx context.Context, voice, language string) error {
+	_, err := e.call(ctx, map[string]any{"op": "warm", "voice": voice, "language": language})
+	return err
+}
+
 // Encode turns a prepared recording into a saved voice state file.
 func (e *Engine) Encode(ctx context.Context, reference, state, language string) error {
 	_, err := e.call(ctx, map[string]any{"op": "encode", "reference": reference, "state": state, "language": language})

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chapterSentences, sentenceSpans } from '../static/narration-text.js'
+import { chapterSentences, sentenceSpans, splitLead } from '../static/narration-text.js'
 
 // A document is a body with blocks that hold text nodes; that is all the extractor reads.
 function documentOf(...blocks) {
@@ -65,4 +65,19 @@ test('an empty or break-only chapter gives nothing to read', () => {
 test('boilerplate sentences are left out of what is read', () => {
   const doc = documentOf(['P', 'Copyright © Wilbur Smith 2014'], ['P', 'The lantern swung over the harbour.'], ['P', 'Visit www.example.com for more.'])
   assert.deepEqual(chapterSentences(doc).map(s => s.text), ['The lantern swung over the harbour.'])
+})
+
+test('a long sentence knows where its opening clause ends, and splits there', () => {
+  const doc = documentOf(['P', 'When the old captain finally came ashore at dusk, he counted every rope twice before he spoke.'], ['P', 'Short one, really.'])
+  const [long, short] = chapterSentences(doc)
+  assert.equal(long.lead.text, 'When the old captain finally came ashore at dusk,')
+  assert.equal(short.lead, undefined, 'a short sentence is not cut')
+  const [first, rest] = splitLead(long)
+  assert.equal(first.text, 'When the old captain finally came ashore at dusk,')
+  assert.equal(rest.text, 'he counted every rope twice before he spoke.')
+  assert.equal(first.startNode, long.startNode)
+  assert.equal(first.endNode, long.lead.endNode)
+  assert.equal(rest.startOffset, long.lead.endOffset, 'the second part starts where the first ends')
+  assert.equal(rest.endOffset, long.endOffset)
+  assert.deepEqual(splitLead(short), [short])
 })

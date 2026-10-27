@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"opdshelf/internal/narration"
 )
@@ -229,5 +230,27 @@ func TestCloningRefusesAnUploadWithoutAName(t *testing.T) {
 	m.ServeHTTP(w, request)
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("got %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestWarmAnswersAtOnceAndLoadsTheVoiceInTheBackground(t *testing.T) {
+	m := narrationServer(t, map[string]bool{"narration": true}, narration.Config{Python: fakeNarrationRuntime(t)})
+	t.Cleanup(m.narration.Close)
+	warm := func(body string) int {
+		w := httptest.NewRecorder()
+		m.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/narration/warm", strings.NewReader(body)))
+		return w.Code
+	}
+	if code := warm(`{"voice":"cosette"}`); code != http.StatusAccepted {
+		t.Fatalf("warm: %d", code)
+	}
+	for i := 0; i < 100 && !m.narration.Loaded(); i++ {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !m.narration.Loaded() {
+		t.Fatal("the worker should have been started by the warm-up")
+	}
+	if code := warm(`{"voice":"../../etc/passwd"}`); code != http.StatusAccepted {
+		t.Fatalf("an unknown voice is ignored, not an error: %d", code)
 	}
 }

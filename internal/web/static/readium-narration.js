@@ -2,8 +2,8 @@
 // adds the play button, and connects the narration player to the chapter that
 // is on screen (which sentence is showing, marking it, turning pages, moving
 // on to the next chapter).
-import { chapterSentences } from './narration-text.js?v=1'
-import { createNarrationPlayer, narrationRates } from './narration-player.js?v=2'
+import { chapterSentences } from './narration-text.js?v=2'
+import { createNarrationPlayer, narrationRates } from './narration-player.js?v=3'
 import { isMatterTitle } from './narration-clean.js?v=1'
 
 const MARK = 'bobo-narration'
@@ -108,6 +108,7 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
       if (state === 'loading' && preparing === null && !wasActive) { preparing = line.textContent; line.textContent = 'Preparing narration…' }
       if (state !== 'loading' && preparing !== null) { if (line.textContent === 'Preparing narration…') line.textContent = preparing; preparing = null }
       wasActive = state !== 'idle'
+      if (state === 'playing') { try { storage.setItem(usedKey, '1') } catch {} }
       if (player.state === 'playing' && globalThis.MediaMetadata && globalThis.navigator?.mediaSession) {
         globalThis.navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: 'BoboBooks narration' })
       }
@@ -115,6 +116,13 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
     onError: error => { paint(); notify(error?.message || 'Narration stopped.') },
   })
 
+  // Loading the voice takes seconds, so it starts before play is pressed: when the book
+  // opens (for readers who have used narration), and when the menu or the voice changes.
+  const warm = () => { fetch('/api/narration/warm', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice: player.voice }) }).catch(() => {}) }
+  const usedKey = 'bobo.narration.used'
+  let used = false
+  try { used = storage.getItem(usedKey) === '1' } catch {}
+  if (used && !status.loaded) warm()
   button.hidden = false
   options.hidden = false
   button.onclick = () => player.toggle()
@@ -130,7 +138,7 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   speedSelect.value = String(player.rate)
   options.textContent = `${player.rate}×`
   $('#close-narration').onclick = () => dialog.close()
-  voiceSelect.onchange = () => player.setVoice(voiceSelect.value)
+  voiceSelect.onchange = () => { player.setVoice(voiceSelect.value); warm() }
   speedSelect.onchange = () => { player.setRate(Number(speedSelect.value)); options.textContent = `${player.rate}×` }
   const sleepSelect = $('#narration-sleep'), sleepLeft = $('#narration-sleep-left')
   const showSleep = () => {
@@ -141,7 +149,7 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   }
   sleepSelect.onchange = () => { player.setSleep(sleepSelect.value === 'chapter' ? 'chapter' : Number(sleepSelect.value)); showSleep() }
   setInterval(showSleep, 15000)
-  options.onclick = () => { showSleep(); dialog.showModal() }
+  options.onclick = () => { showSleep(); dialog.showModal(); warm() }
   paint()
   return { player, dialog }
 }

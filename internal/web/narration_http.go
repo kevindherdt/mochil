@@ -1,11 +1,13 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"opdshelf/internal/narration"
 )
@@ -63,6 +65,8 @@ func (m *multiServer) narrationAPI(w http.ResponseWriter, r *http.Request) {
 		})
 	case rest == "speak" && r.Method == http.MethodPost:
 		m.narrationSpeak(w, r)
+	case rest == "warm" && r.Method == http.MethodPost:
+		m.narrationWarm(w, r)
 	case rest == "voices" && r.Method == http.MethodPost:
 		m.narrationClone(w, r)
 	case strings.HasPrefix(rest, "voices/"):
@@ -123,6 +127,35 @@ func (m *multiServer) narrationSpeak(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Audio-Seconds", strconv.FormatFloat(audio.Seconds(), 'f', 2, 64))
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(wav)
+}
+
+// narrationWarm loads the model and voice ahead of the first sentence. It answers
+// at once and carries on in the background; a busy or missing engine is not an error.
+func (m *multiServer) narrationWarm(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Voice string `json:"voice"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
+	_ = json.NewDecoder(r.Body).Decode(&request)
+	w.WriteHeader(http.StatusAccepted)
+	if m.narration == nil || !m.narration.Available() {
+		return
+	}
+	key, language, ok := m.narrationVoiceRef(request.Voice)
+	if !ok {
+		return
+	}
+	select {
+	case narrationQueue <- struct{}{}:
+	default:
+		return
+	}
+	go func() {
+		defer m.narrationRelease()
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
+		_ = m.narration.Warm(ctx, key, language)
+	}()
 }
 
 func (m *multiServer) narrationAcquire(w http.ResponseWriter) bool {
