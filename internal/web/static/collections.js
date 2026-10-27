@@ -52,7 +52,8 @@ async function openCollectionDialog() {
 }
 async function loadCollections() {
   abortBrowse(); $('#series-index').hidden = true; $('#book-catalog').hidden = true; $('#collection-index').hidden = false; $('#alphabet').hidden = true; $('#status').textContent = 'Opening collections…'
-  try { await refreshCollections(); $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = collections.length ? `<div class="collection-list">${collections.map(c => `<button data-id="${escapeHTML(c.id)}"><strong>${escapeHTML(c.name)}</strong><span>${c.count} ${c.count === 1 ? 'book' : 'books'}</span></button>`).join('')}</div>` : '<p class="empty-state">Save a book or series to create your first collection.</p>'; $$('.collection-list button').forEach(button => button.onclick = () => openCollection(button.dataset.id)) } catch (error) { $('#status').textContent = `Could not open collections: ${error.message}` }
+  const library = getSelectedLibrary()
+  try { await refreshCollections(library); if (library !== getSelectedLibrary() || !isActive()) return; $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = collections.length ? `<div class="collection-list">${collections.map(c => `<button data-id="${escapeHTML(c.id)}"><strong>${escapeHTML(c.name)}</strong><span>${c.count} ${c.count === 1 ? 'book' : 'books'}</span></button>`).join('')}</div>` : '<p class="empty-state">Save a book or series to create your first collection.</p>'; $$('.collection-list button').forEach(button => button.onclick = () => openCollection(button.dataset.id)) } catch (error) { $('#status').textContent = `Could not open collections: ${error.message}` }
 }
 async function openCollection(id) {
   const collection = collections.find(c => c.id === id); $('#status').textContent = `Opening ${collection.name}…`

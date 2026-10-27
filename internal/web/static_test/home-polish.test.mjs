@@ -75,3 +75,49 @@ test("Recently added fills Home from visible shelves and hides the empty note", 
   assert.match(nodes["#recent-track"].innerHTML, /One &lt;b>/);
   assert.doesNotMatch(nodes["#recent-track"].innerHTML, /Two/);
 });
+
+test("Collections tab follows the open library, not the one a slow reply was for", async () => {
+  const tab = { hidden: false };
+  const handlers = {};
+  let current = "books";
+  const replies = { books: 0, "light-novels": 3 };
+  let releaseBooks;
+  const slowBooks = new Promise((resolve) => (releaseBooks = resolve));
+  const tabApi = createCollectionsTab({
+    document: { querySelector: () => tab, addEventListener: (type, fn) => (handlers[type] = fn) },
+    select: { addEventListener: (type, fn) => (handlers[`select:${type}`] = fn) },
+    requestJSON: async (url) => {
+      const library = new URL(url, "http://x").searchParams.get("library");
+      if (library === "books") await slowBooks;
+      return { data: Array.from({ length: replies[library] }) };
+    },
+    getLibrary: () => current,
+    isSelected: () => false,
+  });
+  const pendingBooks = tabApi.refresh();
+  current = "light-novels";
+  handlers["select:change"]();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(tab.hidden, false, "light novels has collections");
+  releaseBooks();
+  await pendingBooks;
+  assert.equal(tab.hidden, false, "the late reply for books must not hide the light-novels tab");
+});
+
+test("Collections tab keeps trying while the library list is still loading", async () => {
+  const tab = { hidden: false };
+  let current = "";
+  const tabApi = createCollectionsTab({
+    document: { querySelector: () => tab, addEventListener() {} },
+    select: { addEventListener() {} },
+    requestJSON: async () => ({ data: [] }),
+    getLibrary: () => current,
+    isSelected: () => false,
+    retryMs: 5,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 12));
+  current = "books";
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(tab.hidden, true);
+  void tabApi;
+});

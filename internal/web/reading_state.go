@@ -87,6 +87,12 @@ func (m *multiServer) koSyncBook(account, document string) (libraryID, bookID st
 			}
 		}
 	}
+	if matches == 0 {
+		// KOReader's default document id is a hash of the file's content.
+		if found := m.koSyncDigestMatches(document); len(found) == 1 {
+			return found[0][0], found[0][1], true
+		}
+	}
 	return libraryID, bookID, matches == 1
 }
 

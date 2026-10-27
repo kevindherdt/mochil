@@ -1337,3 +1337,36 @@ func TestSettingsUsesLiveApplyWhenAvailable(t *testing.T) {
 		t.Fatalf("live apply response: %d %s", response.Code, response.Body.String())
 	}
 }
+
+func TestKoSyncFindsBookByContentHashWhenFilenameDiffers(t *testing.T) {
+	book := catalog.Book{ID: "one", Path: "Series/One.epub", Title: "One", Authors: []string{"Author"}, MediaType: "application/epub+zip", Modified: time.Unix(10, 0)}
+	handler, err := NewMulti(MultiConfig{
+		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
+		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
+	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// KOReader names the document by hashing the file's content, not its (possibly renamed) filename.
+	document := koSyncPartialMD5(bytes.NewReader([]byte(book.Title)))
+	body := fmt.Sprintf(`{"document":%q,"progress":"/body/DocFragment[2]","percentage":0.42,"device":"KOReader","device_id":"reader-1"}`, document)
+	key := md5.Sum([]byte("secret"))
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		// The content index fills in the background, so the first update may arrive before it is ready.
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, koSyncRequest(http.MethodPut, "/syncs/progress", "reader", hex.EncodeToString(key[:]), body))
+		if response.Code != http.StatusOK {
+			t.Fatalf("KoSync update returned %d: %s", response.Code, response.Body.String())
+		}
+		dashboard := httptest.NewRecorder()
+		handler.ServeHTTP(dashboard, httptest.NewRequest(http.MethodGet, "/api/reading", nil))
+		if strings.Contains(dashboard.Body.String(), `"fraction":0.42`) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("content-hash KoSync book never reached the dashboard: %s", dashboard.Body.String())
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}

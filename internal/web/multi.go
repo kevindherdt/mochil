@@ -122,6 +122,7 @@ type multiServer struct {
 	root                   *Server
 	covers                 *coverCache
 	publications           *acquisition.PublicationCache
+	koSyncContent          koSyncDigests
 	kosync                 *koSyncStore
 	kosyncRemote           *koSyncRemote
 	reading                *reading.Store

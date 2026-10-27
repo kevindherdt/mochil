@@ -142,9 +142,10 @@ func TestKoSyncRegistrationPolicyAndUnknownProgress(t *testing.T) {
 func TestKoSyncPartialMD5MatchesKOReaderSampling(t *testing.T) {
 	data := make([]byte, 6_000_000)
 	for index := range data {
-		data[index] = byte(index*37 + 11)
+		data[index] = byte(index*37 + 11 + index>>8) // not periodic, so a wrong offset changes the hash
 	}
-	if got := koSyncPartialMD5(bytes.NewReader(data)); got != "1daee1dda42da9fda27309a6e824a846" {
+	// Expected value computed independently with KOReader's sampling: offsets 0, 1024<<2i.
+	if got := koSyncPartialMD5(bytes.NewReader(data)); got != "20d18c291f21dcefabdd77e220629893" {
 		t.Fatalf("partial MD5 = %s", got)
 	}
 }
