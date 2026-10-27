@@ -1,5 +1,5 @@
 import { renderMarkdown } from "./markdown-renderer.js?v=1";
-import { createVaultMarkdownRenderer } from "./vault-markdown.js?v=1";
+import { createVaultMarkdownRenderer } from "./vault-markdown.js?v=3";
 import { parseVaultReference, jumpToVaultHeading } from "./vault-heading.js?v=1";
 import { createVaultPageResolver } from "./vault-page-resolver.js?v=1";
 import { bindVaultTasks } from "./vault-task.js?v=1";
@@ -10,11 +10,10 @@ import { createVaultTree } from "./vault-tree.js?v=1";
 import { bindCodeCopy } from "./code-copy.js?v=1";
 import { mountDocumentLibrary } from "./document-library-template.js?v=2";
 import { mountVaultCreate } from "./vault-create.js?v=1";
-import { vaultNoteHTML, mountVaultOutline, dropRepeatedTitle } from "./vault-note.js?v=2";
+import { vaultNoteHTML, mountVaultOutline, dropRepeatedTitle } from "./vault-note.js?v=3";
 import { mountVaultEditor } from "./vault-editor.js?v=1";
 import { mountBacklinks } from "./vault-backlinks.js?v=1";
-import { mountVaultSwitcher } from "./vault-switcher.js?v=1";
-import { newPagePath } from "./vault-find.js?v=1";
+import { mountVaultExtras } from "./vault-extras.js?v=1";
 
 export function createDocumentLibrary({
   document,
@@ -445,7 +444,13 @@ export function createDocumentLibrary({
       return;
     }
     if (event.target.closest("[data-vault-switch]")) {
-      switcher.open();
+      extras.openSwitcher();
+      return;
+    }
+    const tagLink = event.target.closest('a[href^="#tag:"]');
+    if (tagLink) {
+      event.preventDefault();
+      extras.showTag(decodeURIComponent(tagLink.getAttribute("href").slice(5)));
       return;
     }
     const sidebar = event.target.closest("[data-vault-sidebar]");
@@ -486,24 +491,15 @@ export function createDocumentLibrary({
       openText(item);
     }
   };
-  const switcher = mountVaultSwitcher({
-    document,
-    escapeHTML,
-    source: () =>
-      kind === "vault" && document.body?.classList.contains("vault-reading")
-        ? { pages: vaultEntries.filter(isVaultPage), writable: vaultWritable }
-        : null,
-    onOpen: (page) => openText(items.find((entry) => entry.id === page.id) || page),
-    onCreate: async (path) => {
-      await requestJSON(`/api/vaults/${encodeURIComponent(library)}/pages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: newPagePath(path), content: "" }),
-      });
-      await load(library, search, true);
-      const created = items.find((entry) => entry.path === path);
-      if (created) openText(created);
-    },
+  const extras = mountVaultExtras({
+    document, $, escapeHTML, requestJSON,
+    library: () => library,
+    items: () => items,
+    entries: () => vaultEntries,
+    writable: () => vaultWritable,
+    active: () => activeVaultItem,
+    openText,
+    reload: () => load(library, search, true),
   });
   const pager = createContinuousPager({
     sentinel: $("#document-sentinel"),

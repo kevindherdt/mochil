@@ -35,7 +35,7 @@ export function createVaultTree({ escapeHTML }) {
     return false;
   }
 
-  function renderBranch(node, depth = 0, activeID = "") {
+  function renderBranch(node, depth = 0, activeID = "", prefix = "") {
     const folders = [...node.folders.entries()].sort(([a], [b]) =>
       naturalName(a, b),
     );
@@ -48,12 +48,12 @@ export function createVaultTree({ escapeHTML }) {
     return `${folders
       .map(
         ([name, child]) =>
-          `<details class="vault-folder" ${depth === 0 || holds(child, activeID) ? "open" : ""}><summary style="--vault-indent:${depth * 14}px"><svg class="vault-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg><span>${escapeHTML(name)}</span><small>${countPages(child).toLocaleString()}</small></summary><div>${renderBranch(child, depth + 1, activeID)}</div></details>`,
+          `<details class="vault-folder" data-vault-folder="${escapeHTML(prefix + name)}" ${depth === 0 || holds(child, activeID) ? "open" : ""}><summary style="--vault-indent:${depth * 14}px"><svg class="vault-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg><span>${escapeHTML(name)}</span><small>${countPages(child).toLocaleString()}</small></summary><div>${renderBranch(child, depth + 1, activeID, `${prefix}${name}/`)}</div></details>`,
       )
       .join("")}${pages
       .map(
         (item) =>
-          `<button class="vault-page" data-document="${escapeHTML(item.id)}" style="--vault-indent:${depth * 14}px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v5h5"/></svg><span>${escapeHTML(item.title)}</span></button>`,
+          `<button class="vault-page" draggable="true" data-document="${escapeHTML(item.id)}" style="--vault-indent:${depth * 14}px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7zM14 3v5h5"/></svg><span>${escapeHTML(item.title)}</span></button>`,
       )
       .join("")}`;
   }
@@ -65,5 +65,5 @@ export function createVaultTree({ escapeHTML }) {
   }
 
   return (items, activeID = "") =>
-    `<nav class="vault-tree" aria-label="Vault pages">${renderBranch(build(items), 0, activeID).replace(`<button class="vault-page" data-document="${escapeHTML(activeID)}"`, `<button class="vault-page active" aria-current="page" data-document="${escapeHTML(activeID)}"`)}</nav>`;
+    `<nav class="vault-tree" aria-label="Vault pages">${renderBranch(build(items), 0, activeID).replace(`<button class="vault-page" draggable="true" data-document="${escapeHTML(activeID)}"`, `<button class="vault-page active" aria-current="page" draggable="true" data-document="${escapeHTML(activeID)}"`)}</nav>`;
 }

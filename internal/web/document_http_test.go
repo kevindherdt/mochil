@@ -159,6 +159,11 @@ func TestVaultTreeReturnsCompleteReadOnlyHierarchy(t *testing.T) {
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"path":"Projects/BoboBooks.md"`) {
 		t.Fatalf("vault backlinks = %d %s", response.Code, response.Body.String())
 	}
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/documents/vault/tags", nil))
+	if response.Code != http.StatusOK || !strings.HasPrefix(strings.TrimSpace(response.Body.String()), "[") {
+		t.Fatalf("vault tags = %d %s", response.Code, response.Body.String())
+	}
 }
 
 func writeWebTestDOCX(t *testing.T, path, xml string) {

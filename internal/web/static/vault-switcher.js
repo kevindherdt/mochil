@@ -1,7 +1,8 @@
 // Quick switcher: jump to any page by typing part of its name, or create one.
 import { rankPages, pageName, newPagePath, hasPageNamed } from './vault-find.js?v=1'
+import { rankTags } from './vault-tags.js?v=1'
 
-export function mountVaultSwitcher({ document, escapeHTML, source, onOpen, onCreate }) {
+export function mountVaultSwitcher({ document, escapeHTML, source, onOpen, onCreate, onTag }) {
   let overlay = null
 
   function close() {
@@ -18,23 +19,31 @@ export function mountVaultSwitcher({ document, escapeHTML, source, onOpen, onCre
     const node = document.createElement('div')
     node.className = 'vault-switcher'
     node.innerHTML = `<div class="vault-switcher-box" role="dialog" aria-modal="true" aria-label="Jump to page">
-      <input type="text" role="combobox" aria-expanded="true" aria-controls="vault-switcher-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Jump to a page…" />
+      <input type="text" role="combobox" aria-expanded="true" aria-controls="vault-switcher-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Jump to a page, or type # for tags…" />
       <ul id="vault-switcher-list" role="listbox"></ul>
       <p class="vault-switcher-hint" role="status"></p></div>`
     document.body.append(node)
     overlay = { node, returnTo: document.activeElement }
     const input = node.querySelector('input'), list = node.querySelector('ul'), hint = node.querySelector('p')
-    let rows = [], chosen = 0, busy = false
+    let rows = [], chosen = 0, busy = false, tagGroups = null
     const defaultHint = 'Enter opens · Esc closes'
 
     function draw() {
       const typed = input.value
-      rows = rankPages(context.pages, typed).map(entry => ({ entry }))
-      if (context.writable && typed.trim() && !hasPageNamed(context.pages, typed) && newPagePath(typed)) rows.push({ create: newPagePath(typed) })
+      if (typed.startsWith('#')) {
+        if (!tagGroups) {
+          tagGroups = []
+          context.tags().then(groups => { tagGroups = groups; draw() }).catch(() => { hint.textContent = 'Could not load tags.' })
+        }
+        rows = rankTags(tagGroups, typed).map(group => ({ tag: group }))
+      } else rows = rankPages(context.pages, typed).map(entry => ({ entry }))
+      if (!typed.startsWith('#') && context.writable && typed.trim() && !hasPageNamed(context.pages, typed) && newPagePath(typed)) rows.push({ create: newPagePath(typed) })
       chosen = Math.min(chosen, Math.max(rows.length - 1, 0))
       list.innerHTML = rows.length ? rows.map((row, index) => {
         const selected = index === chosen
-        const body = row.create
+        const body = row.tag
+          ? `<span>#${escapeHTML(row.tag.tag)}</span><small>${row.tag.ids.length} ${row.tag.ids.length === 1 ? 'page' : 'pages'}</small>`
+          : row.create
           ? `<span>Create “${escapeHTML(row.create.replace(/\.md$/i, ''))}”</span><small>New page</small>`
           : `<span>${escapeHTML(row.entry.title)}</span><small>${escapeHTML(pageName(row.entry).split('/').slice(0, -1).join(' / '))}</small>`
         return `<li role="option" id="vault-switcher-${index}" data-row="${index}" aria-selected="${selected}"${row.create ? ' class="create"' : ''}>${body}</li>`
@@ -46,6 +55,7 @@ export function mountVaultSwitcher({ document, escapeHTML, source, onOpen, onCre
     async function choose(index) {
       const row = rows[index]
       if (!row || busy) return
+      if (row.tag) { close(); onTag(row.tag.tag); return }
       if (!row.create) { close(); onOpen(row.entry); return }
       busy = true
       hint.textContent = 'Creating…'

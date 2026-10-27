@@ -1,6 +1,6 @@
 import {renderMarkdown} from './markdown-renderer.js?v=1'
 import {createVaultAssetResolver} from './vault-assets.js?v=1'
-import {splitVaultFrontmatter} from './vault-frontmatter.js?v=1'
+import {splitVaultFrontmatter, parseProperties} from './vault-frontmatter.js?v=2'
 
 const escapeHTML = value => String(value).replace(/[&<>"']/g, character => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
@@ -10,13 +10,34 @@ function imageHTML(image, alt, width = 0) {
   return `<img class="vault-embed-image" src="${escapeHTML(image.url)}" alt="${escapeHTML(alt)}" loading="lazy" decoding="async"${width > 0 ? ` width="${Math.min(width, 4096)}"` : ''}>`
 }
 
+const tagPill = tag => `<a class="vault-tag" href="#tag:${encodeURIComponent(tag.toLowerCase())}">#${escapeHTML(tag)}</a>`
+
+function propertyValue(key, value) {
+  const wiki = /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(value)
+  if (wiki) return `<a href="#vault:${encodeURIComponent(wiki[1].trim())}">${escapeHTML((wiki[2] || wiki[1]).trim())}</a>`
+  if (/^tags?$/i.test(key)) return tagPill(value.replace(/^#/, ''))
+  return escapeHTML(value)
+}
+
+function propertiesHTML(text) {
+  const rows = parseProperties(text)
+  if (!rows) return `<details class="vault-properties"><summary>Properties</summary><pre><code>${escapeHTML(text)}</code></pre></details>`
+  const body = rows.map(row => `<div><dt>${escapeHTML(row.key)}</dt><dd>${row.values.map(value => `<span${row.list ? ' class="vault-chip"' : ''}>${propertyValue(row.key, value)}</span>`).join('')}</dd></div>`).join('')
+  return `<details class="vault-properties"><summary>Properties</summary><dl>${body}</dl></details>`
+}
+
+// A #tag starts a word and is not digits only; headings ("# Title") never match.
+const inlineTag = /(^|[\s(])#([\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)/gu
+function withTags(html) {
+  return html.replace(inlineTag, (_all, lead, tag) => `${lead}${tagPill(tag)}`)
+}
+
 /** Preserve code examples; interpret wiki references only in normal inline text. */
 export function createVaultMarkdownRenderer(entries, libraryId) {
   const resolve = createVaultAssetResolver(entries, libraryId)
   return (value, pagePath, {writable = false} = {}) => {
     const {properties, body} = splitVaultFrontmatter(value)
-    const metadata = properties?.trim()
-      ? `<details class="vault-properties"><summary>Properties</summary><pre><code>${escapeHTML(properties)}</code></pre></details>` : ''
+    const metadata = properties?.trim() ? propertiesHTML(properties) : ''
     return metadata + renderMarkdown(body, {
     tables: true,
     renderTask(text, offset, renderInline) {
@@ -44,7 +65,7 @@ export function createVaultMarkdownRenderer(entries, libraryId) {
     const token = /(!?)\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g
     let result = '', offset = 0
     for (const match of text.matchAll(token)) {
-      result += escapeHTML(text.slice(offset, match.index))
+      result += withTags(escapeHTML(text.slice(offset, match.index)))
       const target = match[2].trim(), label = (match[3] || target).trim()
       const image = match[1] ? resolve(pagePath, target) : null
       if (image) {
@@ -56,7 +77,7 @@ export function createVaultMarkdownRenderer(entries, libraryId) {
       }
       offset = match.index + match[0].length
     }
-    return result + escapeHTML(text.slice(offset))
+    return result + withTags(escapeHTML(text.slice(offset)))
   }})
   }
 }

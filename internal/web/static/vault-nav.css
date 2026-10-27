@@ -91,3 +91,18 @@ body.vault-reading .shell-context{display:none}
 .vault-backlinks button{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;padding:11px 2px;border:0;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .vault-backlinks button:hover span{color:var(--accent)}
 .vault-backlinks small{color:var(--muted)}
+.vault-properties{margin:0 0 22px;border:1px solid var(--line);border-radius:12px;padding:2px 14px}
+.vault-properties>summary{padding:10px 0;cursor:pointer;color:var(--muted);font-size:.78rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.vault-properties dl{display:grid;gap:2px;margin:0 0 10px}
+.vault-properties dl>div{display:grid;grid-template-columns:minmax(5rem,9rem) 1fr;gap:12px;align-items:baseline;padding:5px 0}
+.vault-properties dt{color:var(--muted);font-size:.9rem}
+.vault-properties dd{display:flex;flex-wrap:wrap;gap:6px;margin:0;min-width:0;overflow-wrap:anywhere}
+.vault-properties .vault-chip{padding:1px 9px;border-radius:99px;background:var(--surface)}
+a.vault-tag{padding:1px 8px;border-radius:99px;background:var(--surface);color:var(--accent);font-size:.92em;text-decoration:none}
+a.vault-tag:hover{text-decoration:underline}
+.vault-tag-pages{margin-top:24px}
+.vault-tree .drop-target{border-radius:9px;background:color-mix(in srgb,var(--accent) 14%,transparent);outline:1.5px dashed var(--accent);outline-offset:-2px}
+.vault-tree.drop-target{outline-offset:-4px}
+.vault-page.dragging{opacity:.45}
+.vault-drag-status{margin:8px 12px 0;padding:8px 10px;border-radius:9px;background:var(--surface);color:var(--text);font-size:.85rem}
+@media (max-width:520px){.vault-properties dl>div{grid-template-columns:1fr;gap:2px}}

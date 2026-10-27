@@ -41,6 +41,9 @@ type TextIndex struct {
 	cache           string
 	buildMu         sync.Mutex
 	backlinkMu      sync.Mutex
+	tagMu           sync.Mutex
+	tags            []TagGroup
+	tagVersion      uint64
 	mu              sync.RWMutex
 	version         uint64
 	entries         map[string]textEntry

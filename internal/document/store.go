@@ -97,6 +97,29 @@ func (s *Store) Backlinks(item Item) ([]Item, error) {
 	return items, nil
 }
 
+// Tags lists every tag used by a Markdown page, with the pages that carry it.
+func (s *Store) Tags() ([]TagGroup, error) {
+	groups, err := s.text.Tags()
+	if err != nil {
+		return nil, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]TagGroup, 0, len(groups))
+	for _, group := range groups {
+		ids := make([]string, 0, len(group.IDs))
+		for _, id := range group.IDs {
+			if item, ok := s.byID[id]; ok && item.Format == "md" {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			out = append(out, TagGroup{Tag: group.Tag, IDs: ids})
+		}
+	}
+	return out, nil
+}
+
 func (s *Store) uniqueMarkdownTitle(item Item) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

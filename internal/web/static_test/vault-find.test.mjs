@@ -46,3 +46,34 @@ test('backlinks render escaped titles and nothing when empty', () => {
   assert.ok(html.includes('data-document="a"') && html.includes('&lt;b>') && !html.includes('<b>'))
   assert.ok(html.includes('Linked from'))
 })
+
+import { parseProperties } from '../static/vault-frontmatter.js'
+import { movedPath } from '../static/vault-dnd.js'
+import { rankTags } from '../static/vault-tags.js'
+import { createVaultMarkdownRenderer } from '../static/vault-markdown.js'
+
+test('properties parse simple front matter and decline anything fancier', () => {
+  const rows = parseProperties('title: "My Plan"\nstatus: draft\ntags: [a, b]\naliases:\n  - One\n  - Two\n')
+  assert.deepEqual(rows.map(r => [r.key, r.values]), [['title', ['My Plan']], ['status', ['draft']], ['tags', ['a', 'b']], ['aliases', ['One', 'Two']]])
+  assert.equal(parseProperties('a:\n  b: 1\n'), null)
+  assert.equal(parseProperties('text: |\n  multi\n'), null)
+})
+
+test('pages dropped on folders keep their name; the top of the vault is ""', () => {
+  assert.equal(movedPath('A/B/Plan.md', 'Work'), 'Work/Plan.md')
+  assert.equal(movedPath('A/Plan.md', ''), 'Plan.md')
+})
+
+test('tag search puts prefix matches and busy tags first', () => {
+  const groups = [{ tag: 'old-project', ids: ['1'] }, { tag: 'project', ids: ['1', '2'] }, { tag: 'idea', ids: ['1'] }]
+  assert.deepEqual(rankTags(groups, '#proj').map(g => g.tag), ['project', 'old-project'])
+})
+
+test('the page view shows properties as rows and #tags as links, never inside code', () => {
+  const render = createVaultMarkdownRenderer([], 'v')
+  const html = render('---\ntags: [work]\nstatus: open\n---\n# T\nText #idea and `#code` and a # heading', 'T.md')
+  assert.match(html, /<dt>status<\/dt><dd><span>open<\/span>/)
+  assert.match(html, /href="#tag:work"/)
+  assert.match(html, /href="#tag:idea"/)
+  assert.doesNotMatch(html, /href="#tag:code"/)
+})

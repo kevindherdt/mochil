@@ -41,7 +41,10 @@ export function mountVaultOutline(pane, { document: doc = pane.ownerDocument } =
 
 /** A note that opens with its own title heading would show the title twice. */
 export function dropRepeatedTitle(pane, title) {
-  const first = pane.querySelector('article')?.firstElementChild
+  // Properties sit above the title in the file, so skip past them.
+  const article = pane.querySelector('article')
+  let first = article?.firstElementChild
+  if (first?.classList?.contains('vault-properties')) first = first.nextElementSibling
   const same = value => String(value).normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
   if (first?.tagName === 'H1' && same(first.textContent) === same(title)) first.remove()
 }
