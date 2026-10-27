@@ -7,7 +7,7 @@ import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=4'
 import { selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=2'
 import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosition } from '/assets/readium-sync.js?v=2'
 import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
-import { createReaderSearch } from '/assets/reader-search.js?v=2'
+import { createReaderSearch } from '/assets/reader-search.js?v=3'
 import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js'
 

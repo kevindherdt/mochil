@@ -85,3 +85,21 @@ export function createReaderSearch({ $, source, jumpTo, document: doc = document
   attachDocument(doc)
   return { open, search, attachDocument }
 }
+
+/** The classic reader's engine searches by itself; its hits are CFIs, which goTo understands. */
+export function mountClassicSearch({ $, view, jumpTo }) {
+  const search = createReaderSearch({
+    $, jumpTo,
+    source: {
+      async * search(query) {
+        for await (const result of view.search({ query })) {
+          yield result.subitems ? { label: result.label, subitems: result.subitems.map(({ cfi, excerpt }) => ({ target: cfi, excerpt })) } : result
+        }
+      },
+      clear: () => view.clearSearch(),
+    },
+  })
+  view.addEventListener('load', event => search.attachDocument(event.detail?.doc))
+  for (const { doc } of view.renderer?.getContents?.() || []) search.attachDocument(doc)
+  return search
+}
