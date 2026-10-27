@@ -144,3 +144,73 @@ func TestPositionWithoutAQuoteGetsOneFromItsKoReaderLocation(t *testing.T) {
 		t.Fatalf("a quote the client supplied must be kept: %d %s", own.Code, own.Body.String())
 	}
 }
+
+// The Boox reports only the start of a chapter (/body/DocFragment[N].0). That
+// must replace a web position that was saved earlier, not leave its old text
+// anchor behind, or the web reader reopens at the old place while Home shows
+// the new percentage.
+func TestChapterLevelKoSyncPositionReplacesTheWebPosition(t *testing.T) {
+	root := t.TempDir()
+	writeTestEPUB(t, filepath.Join(root, "One.epub"),
+		`<p>The first chapter has plenty of distinctive words so that its place can be found again later.</p>`,
+		`<p>Chapter two says something entirely different about lanterns, harbours and the sea at night.</p>`,
+		`<p>Chapter three closes the story with a calm paragraph that nothing else in the book repeats.</p>`)
+	store := catalog.NewFilesystemStore(root, filepath.Join(t.TempDir(), "cache.json"), catalog.FilesystemOptions{})
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	book := store.Books()[0]
+	handler, err := NewMulti(MultiConfig{
+		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
+		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
+	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := koSyncFilenameMD5("One.epub")
+	sum := md5.Sum([]byte("secret"))
+	key := hex.EncodeToString(sum[:])
+	type position struct {
+		Fraction  float64         `json:"fraction"`
+		Revision  int64           `json:"revision"`
+		WebAnchor json.RawMessage `json:"web_anchor"`
+		CFI       string          `json:"cfi"`
+	}
+	read := func() position {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/reading/books/"+book.ID, nil))
+		var got position
+		if recorder.Code != http.StatusOK || json.Unmarshal(recorder.Body.Bytes(), &got) != nil {
+			t.Fatalf("read = %d %s", recorder.Code, recorder.Body.String())
+		}
+		return got
+	}
+
+	web := `{"fraction":0.1,"base_revision":0,"device_id":"web","cfi":"epubcfi(/6/2)","web_anchor":{"version":2,"prefix":"","exact":"The first chapter has plenty of distinctive words so that its place can be found again later.","suffix":"","spine_index":0,"progress":0.1}}`
+	save := httptest.NewRecorder()
+	handler.ServeHTTP(save, httptest.NewRequest(http.MethodPut, "/api/reading/books/"+book.ID, strings.NewReader(web)))
+	if save.Code != http.StatusOK {
+		t.Fatalf("web save = %d %s", save.Code, save.Body.String())
+	}
+	if got := read(); len(got.WebAnchor) == 0 || string(got.WebAnchor) == "null" {
+		t.Fatalf("web position lost its anchor: %+v", got)
+	}
+
+	time.Sleep(1100 * time.Millisecond)
+	body := fmt.Sprintf(`{"document":%q,"progress":"/body/DocFragment[3].0","percentage":0.66,"device":"Boox","device_id":"boox-1"}`, document)
+	put := httptest.NewRecorder()
+	handler.ServeHTTP(put, koSyncRequest(http.MethodPut, "/syncs/progress", "reader", key, body))
+	if put.Code != http.StatusOK {
+		t.Fatalf("progress put = %d %s", put.Code, put.Body.String())
+	}
+	got := read()
+	if got.Fraction < 0.65 || got.Fraction > 0.67 {
+		t.Fatalf("KOReader percentage was not taken: %+v", got)
+	}
+	if got.CFI != "" {
+		t.Fatalf("the old web CFI survived a KOReader move: %q", got.CFI)
+	}
+	if len(got.WebAnchor) != 0 && string(got.WebAnchor) != "null" && strings.Contains(string(got.WebAnchor), "The first chapter") {
+		t.Fatalf("the old web anchor survived a KOReader move: %s", got.WebAnchor)
+	}
+}
