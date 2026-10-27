@@ -8,6 +8,22 @@ data class ReadAlongClip(val href: String, val id: String, val audio: Int, val b
 
 /** The narration of a read-along EPUB (EPUB 3 Media Overlays, as Storyteller makes them), in reading order. */
 class ReadAlongOverlay(val audio: List<String>, val clips: List<ReadAlongClip>) {
+    /** The clips of one chapter, as indexes, in reading order. */
+    fun clipsOf(href: String): List<Int> = clips.indices.filter { sameChapter(clips[it].href, href) }
+
+    /**
+     * Where to start reading from [href]: that chapter's clip at [progression] of the way through, or, for a
+     * chapter with no narration (a cover, a title page), the start of the next chapter that has some.
+     */
+    fun startClipFrom(order: List<String>, href: String, progression: Double): Int {
+        val here = startClip(href, progression)
+        if (here >= 0) return here
+        val at = order.indexOfFirst { sameChapter(it, href) }
+        if (at < 0) return 0
+        order.drop(at + 1).forEach { next -> clipsOf(next).firstOrNull()?.let { return it } }
+        return 0
+    }
+
     /** The clip to start from for a page: the chapter's clip at that share of the way through it. */
     fun startClip(href: String, progression: Double): Int {
         val own = clips.indices.filter { sameChapter(clips[it].href, href) }

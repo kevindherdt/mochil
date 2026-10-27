@@ -22,6 +22,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -115,6 +118,7 @@ private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRe
     Column(Modifier.combinedClickable(onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) }, onLongClickLabel = "Add ${book.title} to collection", onLongClick = { onCollect(book) }), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
             PublicationArtwork(coverUrl, header, "Cover of ${book.title}", Modifier.fillMaxWidth().aspectRatio(0.67f))
+            if (book.readAlong) ReadAlongBadge(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp))
             if (book.readingFraction != null || book.finished) LinearProgressIndicator(
                 progress = { if (book.finished) 1f else book.readingFraction?.toFloat() ?: 0f },
                 modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.BottomCenter),
@@ -136,11 +140,23 @@ internal fun BookRow(book: BookSummary, coverUrl: String?, header: String?, onRe
         Column(Modifier.weight(1f)) {
             Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (showAuthors && book.authors.isNotEmpty()) Text(book.authors.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (book.readAlong) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("Read-along", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
             if (book.readingFraction != null || book.finished) LinearProgressIndicator(
                 progress = { if (book.finished) 1f else book.readingFraction?.toFloat() ?: 0f },
                 modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(3.dp),
             )
         }
+    }
+}
+
+/** Marks a book that carries its own recording, so it can be told from a plain one at a glance. */
+@Composable
+internal fun ReadAlongBadge(modifier: Modifier = Modifier) {
+    Box(modifier.size(24.dp).background(Color.Black.copy(alpha = 0.62f), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(Icons.Default.Headphones, contentDescription = "Has its own recording", modifier = Modifier.size(15.dp), tint = Color.White)
     }
 }
 

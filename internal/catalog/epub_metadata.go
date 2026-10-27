@@ -38,6 +38,27 @@ type packageXML struct {
 			Value    string `xml:",chardata"`
 		} `xml:"meta"`
 	} `xml:"metadata"`
+	Manifest struct {
+		Items []struct {
+			Overlay string `xml:"media-overlay,attr"`
+		} `xml:"item"`
+	} `xml:"manifest"`
+}
+
+// epubReadAlong reports whether the book carries its own recorded narration (EPUB 3 Media Overlays,
+// as Storyteller makes them): a chapter that names an overlay, or a declared narration duration.
+func epubReadAlong(pkg packageXML) bool {
+	for _, item := range pkg.Manifest.Items {
+		if item.Overlay != "" {
+			return true
+		}
+	}
+	for _, meta := range pkg.Metadata.Metas {
+		if strings.EqualFold(meta.Property, "media:duration") && strings.TrimSpace(meta.Refines) == "" {
+			return true
+		}
+	}
+	return false
 }
 
 func epubCreators(pkg packageXML) ([]string, []string) {
@@ -106,7 +127,7 @@ func readEPUB(path, rel string, info os.FileInfo) (Book, error) {
 	authors, authorSort := epubCreators(pkg)
 	series, index := epubSeries(pkg)
 	return Book{ID: bookID(rel), Path: rel, Title: clean(title), Authors: authors, AuthorSort: authorSort, Series: series, SeriesIndex: index, Format: "epub", MediaType: "application/epub+zip",
-		Language: clean(first(pkg.Metadata.Languages)), Description: truncate(clean(first(pkg.Metadata.Descriptions)), 4000), Identifier: clean(first(pkg.Metadata.Identifiers)), Size: info.Size(), Modified: info.ModTime()}, nil
+		Language: clean(first(pkg.Metadata.Languages)), Description: truncate(clean(first(pkg.Metadata.Descriptions)), 4000), Identifier: clean(first(pkg.Metadata.Identifiers)), ReadAlong: epubReadAlong(pkg), Size: info.Size(), Modified: info.ModTime()}, nil
 }
 
 func epubSeries(pkg packageXML) (string, *float64) {

@@ -1,4 +1,4 @@
-import { createBookCards } from "./book-cards.js?v=7";
+import { createBookCards } from "./book-cards.js?v=8";
 import { createCollections } from "./collections.js?v=3";
 import { createReadingDashboard } from "./reading-dashboard.js?v=9";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=2";

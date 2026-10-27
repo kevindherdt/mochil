@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.0"
-	androidAppVersionCode = 251
+	androidAppVersion     = "0.18.1"
+	androidAppVersionCode = 252
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,12 +27,9 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"Books with their own recorded narration (Storyteller) now play it in the book reader: press play and the recording follows your page, highlights the sentence and keeps going with the screen off.",
-				"Opening a book shows how much has arrived, on the shelf and on the dashboard.",
-				"Read-along books download as text only (about 1 MB instead of hundreds), and the audio streams as you listen.",
-			},
-			"fixes": {
-				"Opening a read-along book no longer looks like nothing happened.",
+				"Books that carry their own recording are marked with a headphones badge on the shelf.",
+				"Read-along starts from the sentence at the top of the page you are on, and carries on from the page you turned to if you paused.",
+				"The page only moves when the sentence being read is off screen, and no longer drops back to the chapter's first page.",
 			},
 		},
 	})

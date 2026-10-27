@@ -39,6 +39,7 @@ type Book struct {
 	Modified        time.Time       `json:"modified"`
 	CoverModified   time.Time       `json:"cover_modified,omitempty"`
 	MetadataRead    bool            `json:"metadata_read,omitempty"`
+	ReadAlong       bool            `json:"read_along,omitempty"` // an EPUB with its own recorded narration
 }
 
 type cacheFile struct {
@@ -50,7 +51,7 @@ type cacheFile struct {
 	Scanned     time.Time        `json:"scanned"`
 }
 
-const catalogCacheVersion = 7
+const catalogCacheVersion = 8
 
 type Stats struct {
 	Books, Read, Reused, Errors int

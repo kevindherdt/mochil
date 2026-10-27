@@ -24,6 +24,15 @@ function progressMarkup(book, kind) {
   return `<small class="book-reading-label${state.finished ? ' is-finished' : ''}">${escapeHTML(state.label)}</small>`
 }
 
+// A book that carries its own recording says so, on the cover and in list rows.
+const headphones = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a8 8 0 0 0-8 8v6a3 3 0 0 0 3 3h1v-7H6v-2a6 6 0 0 1 12 0v2h-2v7h1a3 3 0 0 0 3-3v-6a8 8 0 0 0-8-8z"/></svg>'
+function readAlongMarkup(book, kind) {
+  if (!book.read_along) return ''
+  const label = 'Has its own recording'
+  if (kind === 'cover') return `<span class="book-read-along" title="${label}" aria-label="${label}">${headphones}</span>`
+  return `<small class="book-read-along-label">${headphones}Read-along</small>`
+}
+
 // A typographic cover for books whose artwork is missing, broken, or tiny:
 // the title wrapped and centred on a deterministic warm colour.
 function wrapTitle(title, width = 13, maxLines = 6) {
@@ -87,7 +96,7 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
       <span class="book-check" aria-hidden="true">${selectIcon}</span>
       <a class="book-open" href="${book.read_url}">
         <span class="book-list-cover"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt=""></span>
-        <span class="book-list-copy${showListAuthor ? '' : ' book-list-copy--title-only'}"><strong>${escapeHTML(book.title)}</strong>${showListAuthor ? `<small>${escapeHTML(author(book))}</small>` : ''}${progressMarkup(book, 'label')}</span>
+        <span class="book-list-copy${showListAuthor ? '' : ' book-list-copy--title-only'}"><strong>${escapeHTML(book.title)}</strong>${showListAuthor ? `<small>${escapeHTML(author(book))}</small>` : ''}${readAlongMarkup(book, 'label')}${progressMarkup(book, 'label')}</span>
       </a>
       ${bookMenu(book)}
     </article>`
@@ -96,7 +105,7 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
       <span class="book-check" aria-hidden="true">${selectIcon}</span>
       ${bookMenu(book, true)}
       <a class="book-open" href="${book.read_url}" aria-label="Read ${escapeHTML(book.title)}">
-        <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${progressMarkup(book, 'cover')}</span>
+        <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${readAlongMarkup(book, 'cover')}${progressMarkup(book, 'cover')}</span>
         <strong>${escapeHTML(book.title)}</strong>
       </a>
       <div class="book-meta"><small>${escapeHTML(author(book))}</small>${progressMarkup(book, 'label')}</div>

@@ -55,5 +55,18 @@ class ReadAlongOverlayTest {
         assertEquals(0.5, overlay.progressionOf(5), 0.0)
     }
 
+    @Test fun aPageWithNoNarrationStartsAtTheNextChapterThatHasSome() {
+        val order = listOf("OEBPS/Cover.html", "OEBPS/Title.html", "OEBPS/One.html", "OEBPS/Two .html")
+        assertEquals(0, overlay.startClipFrom(order, "OEBPS/Cover.html", 0.0))
+        assertEquals(4, overlay.startClipFrom(order.reversed().drop(0), "OEBPS/Two .html", 0.0))
+        assertEquals(0, overlay.startClipFrom(listOf("OEBPS/One.html"), "OEBPS/Unknown.html", 0.0), "an unknown page starts at the beginning, not at random")
+    }
+
+    @Test fun listsTheClipsOfOneChapterInOrder() {
+        assertEquals(listOf(0, 1, 2, 3), overlay.clipsOf("OEBPS/One.html#top"))
+        assertEquals(emptyList<Int>(), overlay.clipsOf("OEBPS/Nothing.html"))
+    }
+
+    private fun <T> assertEquals(expected: List<T>, actual: List<T>) = org.junit.Assert.assertEquals(expected, actual)
     private fun assertEquals(expected: Int, actual: Int, message: String) = org.junit.Assert.assertEquals(message, expected, actual)
 }

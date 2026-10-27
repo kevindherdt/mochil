@@ -20,8 +20,6 @@ import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.html.HtmlDecorationTemplates
@@ -35,12 +33,6 @@ import net.kdhmedia.bobobooks.ui.theme.AppPalette
 import net.kdhmedia.bobobooks.ui.theme.AppThemePreferences
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.diagnostics.PerformanceDiagnostics
-import net.kdhmedia.bobobooks.narration.NarrationClient
-import net.kdhmedia.bobobooks.narration.NarrationController
-import net.kdhmedia.bobobooks.narration.ReadAloud
-import net.kdhmedia.bobobooks.readalong.ReadAlongClient
-import net.kdhmedia.bobobooks.readalong.ReadAlongController
-import net.kdhmedia.bobobooks.narration.NarrationPreferences
 
 @OptIn(ExperimentalReadiumApi::class)
 class EpubReaderActivity : FragmentActivity() {
@@ -54,8 +46,7 @@ class EpubReaderActivity : FragmentActivity() {
     private var readerPreferences by mutableStateOf(ReaderPreferences())
     private lateinit var fontRuntime: EpubFontRuntime
     private var navigator: EpubNavigatorFragment? = null
-    private var narration by mutableStateOf<ReadAloud?>(null)
-    private lateinit var narrationFollower: EpubNarrationFollower
+    private val readAloud = EpubReadAloudHost(this, { navigator }, { publication }, { readerPreferences.theme })
     private var chapters by mutableStateOf(emptyList<EpubChapter>())
     private var searchState by mutableStateOf(EpubSearchState())
     private var bookmarks by mutableStateOf(emptyList<EpubBookmark>())
@@ -100,7 +91,6 @@ class EpubReaderActivity : FragmentActivity() {
         bookmarks = bookmarkStore.list(publicationKey)
         annotationSession = EpubAnnotationSession(EpubAnnotationController(AnnotationStateStore(this), publicationKey))
         readerSurface = EpubReaderSurface(this)
-        narrationFollower = EpubNarrationFollower({ navigator }, { publication }, { readerPreferences.theme }, lifecycle)
         selectionController = EpubSelectionActionController(
             scope = lifecycleScope,
             navigator = { navigator },
@@ -198,21 +188,7 @@ class EpubReaderActivity : FragmentActivity() {
                     syncMessageIsError = syncMessageIsError,
                     onDismiss = ::hideChrome,
                     onClose = ::finish,
-                    narrationControls = {
-                        narration?.takeIf { it.ui.available }?.let { reading ->
-                            EpubNarrationControls(
-                                ui = reading.ui,
-                                onToggle = {
-                                    val here = navigator?.currentLocator?.value ?: currentLocator
-                                    reading.toggle(here?.href?.toString().orEmpty(), here?.locations?.progression ?: 0.0)
-                                },
-                                onVoice = reading::setVoice,
-                                onSpeed = reading::setSpeed,
-                                onSleep = reading::setSleep,
-                                onStop = reading::stop,
-                            )
-                        }
-                    },
+                    narrationControls = { readAloud.Controls { navigator?.currentLocator?.value ?: currentLocator } },
                 )
             },
         )
@@ -280,13 +256,13 @@ class EpubReaderActivity : FragmentActivity() {
         val externalTitleId = intent.getStringExtra(EXTRA_EXTERNAL_TITLE_ID).orEmpty()
         progressCoordinator = EpubProgressCoordinator(locatorStore, publicationKey, credential, libraryId, bookId, externalTitleId)
         readingSyncStatus = progressCoordinator.initialStatus()
-        setUpNarration(credential, libraryId, bookId, publicationKey)
+        readAloud.setUp(credential, libraryId, bookId, publicationKey, intent.getStringExtra(EXTRA_TITLE).orEmpty())
         var initialLocator = locatorStore.load(publicationKey)
         if (initialLocator != null && opened.readingOrder.none { it.url() == initialLocator.href }) {
             initialLocator = null
             locatorStore.clear(publicationKey)
         }
-        val initialProgress = progressCoordinator.resolveInitial(opened, initialLocator, ::confirmRemotePosition)
+        val initialProgress = progressCoordinator.resolveInitial(opened, initialLocator, { confirmRemotePosition(it) })
         initialLocator = initialProgress.locator
         applyProgressUpdate(initialProgress)
         progression = initialLocator?.locations?.totalProgression ?: Double.NaN
@@ -340,35 +316,6 @@ class EpubReaderActivity : FragmentActivity() {
                 },
             ),
         )
-    }
-
-    /** Reading aloud is offered for books from the server when its narration module is on. */
-    private fun setUpNarration(credential: net.kdhmedia.bobobooks.auth.DeviceCredential?, libraryId: String, bookId: String, progressKey: String) {
-        if (credential == null || libraryId.isEmpty() || bookId.isEmpty()) return
-        // The television reader is left exactly as it was.
-        if (net.kdhmedia.bobobooks.isTelevisionUi(resources.configuration.uiMode, packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK))) return
-        lifecycleScope.launch {
-            val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
-            // A book that carries its own recording (a Storyteller book) plays that; any other is read by the server's voice.
-            val recording = runCatching { ReadAlongClient().overlay(credential, libraryId, bookId) }.getOrNull()
-            if (recording != null) {
-                narration = ReadAlongController(
-                    context = this@EpubReaderActivity, preferences = NarrationPreferences(this@EpubReaderActivity),
-                    credential = credential, overlay = recording, libraryId = libraryId, bookId = bookId,
-                    progressKey = progressKey, bookTitle = title,
-                    onClip = { clip -> lifecycleScope.launch { narrationFollower.show(clip) } },
-                )
-                return@launch
-            }
-            val status = runCatching { NarrationClient().status(credential) }.getOrNull() ?: return@launch
-            val reading = NarrationController(
-                context = this@EpubReaderActivity, preferences = NarrationPreferences(this@EpubReaderActivity),
-                bookId = bookId, libraryId = libraryId, progressKey = progressKey, bookTitle = title,
-                onPlace = { place -> lifecycleScope.launch { narrationFollower.show(place) } },
-            )
-            reading.connect(status)
-            narration = reading
-        }
     }
 
     private fun applyProgressUpdate(update: EpubProgressUpdate) {
@@ -473,18 +420,6 @@ class EpubReaderActivity : FragmentActivity() {
         }
     }
 
-    private suspend fun confirmRemotePosition(position: ServerReadingPosition): Boolean = suspendCancellableCoroutine { continuation ->
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Newer reading position")
-            .setMessage(readingPositionPromptMessage(position))
-            .setPositiveButton("Go there") { _, _ -> if (continuation.isActive) continuation.resume(true) }
-            .setNegativeButton("Keep this position") { _, _ -> if (continuation.isActive) continuation.resume(false) }
-            .setOnCancelListener { if (continuation.isActive) continuation.resume(false) }
-            .create()
-        continuation.invokeOnCancellation { dialog.dismiss() }
-        dialog.show()
-    }
-
     private fun validatedPublication(): File? {
         val requested = intent.getStringExtra(EXTRA_PATH)?.let(::File)?.canonicalFile ?: return null
         val root = File(filesDir, "publications").canonicalFile
@@ -532,11 +467,6 @@ class EpubReaderActivity : FragmentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        narration?.currentPlace() // catches the page up with what was read while the screen was off
-    }
-
     override fun onPause() {
         if (::locatorStore.isInitialized) navigator?.currentLocator?.value?.let { latest ->
             currentLocator = latest
@@ -549,9 +479,6 @@ class EpubReaderActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
-        // Closing the book ends reading aloud; a reader the system recreates leaves it running.
-        if (isFinishing) narration?.stop()
-        narration?.release()
         super.onDestroy()
         publication?.close()
     }

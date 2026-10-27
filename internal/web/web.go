@@ -266,6 +266,11 @@ func (s *Server) bookEntry(b catalog.Book, showIndex bool) Entry {
 	if mediaType == "" {
 		mediaType = "application/octet-stream"
 	}
+	if b.ReadAlong {
+		// An e-reader's list shows only titles, so a book with its own recording says so there.
+		title += " (read-along)"
+		detail = strings.TrimSpace("Has its own recording. " + detail)
+	}
 	entry := Entry{ID: "urn:opdshelf:book:" + b.ID, Title: title, Updated: b.Modified.UTC().Format(time.RFC3339), Authors: authors, Content: Content{Type: "text", Text: detail}, Links: []Link{{Rel: acquisitionRel, Href: href, Type: mediaType, Title: "Download"}}}
 	if s.cfg.PageStreaming && b.PageCount > 0 && b.PageMediaType != "" {
 		if _, ok := catalog.PageCapability(s.store); ok {

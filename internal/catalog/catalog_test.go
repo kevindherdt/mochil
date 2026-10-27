@@ -211,3 +211,33 @@ func writeTestEPUBFiles(t *testing.T, path string, files map[string]string) {
 		t.Fatal(err)
 	}
 }
+
+func TestScanMarksEPUBsThatCarryTheirOwnRecording(t *testing.T) {
+	library := t.TempDir()
+	container := `<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OPS/package.opf"/></rootfiles></container>`
+	writeTestEPUBFiles(t, filepath.Join(library, "Narrated.epub"), map[string]string{
+		"META-INF/container.xml": container,
+		"OPS/package.opf": `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Narrated</dc:title></metadata>
+			<manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml" media-overlay="o1"/><item id="o1" href="c1.smil" media-type="application/smil+xml"/></manifest></package>`,
+	})
+	writeTestEPUBFiles(t, filepath.Join(library, "Timed.epub"), map[string]string{
+		"META-INF/container.xml": container,
+		"OPS/package.opf": `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Timed</dc:title><meta property="media:duration">1:02:03</meta></metadata></package>`,
+	})
+	writeTestEPUBFiles(t, filepath.Join(library, "Plain.epub"), map[string]string{
+		"META-INF/container.xml": container,
+		"OPS/package.opf": `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Plain</dc:title></metadata>
+			<manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest></package>`,
+	})
+	store := NewStore(library, filepath.Join(t.TempDir(), "catalog.json"))
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, book := range store.Books() {
+		got[book.Title] = book.ReadAlong
+	}
+	if !got["Narrated"] || !got["Timed"] || got["Plain"] || len(got) != 3 {
+		t.Fatalf("read-along flags = %v", got)
+	}
+}

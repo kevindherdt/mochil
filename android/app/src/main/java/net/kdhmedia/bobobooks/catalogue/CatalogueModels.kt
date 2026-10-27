@@ -25,6 +25,8 @@ data class BookSummary(
     val size: Long,
     val readingFraction: Double? = null,
     val finished: Boolean = false,
+    /** An EPUB that carries its own recorded narration. */
+    val readAlong: Boolean = false,
 ) : java.io.Serializable
 
 data class SeriesSummary(
@@ -75,6 +77,7 @@ internal fun JSONObject.toBookSummary(): BookSummary {
         format = optString("format"), mediaType = optString("media_type", "application/octet-stream"),
         language = optString("language"), description = optString("description"), size = optLong("size"),
         readingFraction = fraction, finished = progress?.optBoolean("finished") ?: optBoolean("finished"),
+        readAlong = optBoolean("read_along"),
     )
 }
 

@@ -12,6 +12,8 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.media3.session.SessionToken
 import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.narration.NarrationPreferences
@@ -37,7 +39,13 @@ class ReadAlongController(
     private val bookId: String,
     private val progressKey: String,
     private val bookTitle: String,
-    private val onClip: (ReadAlongClip?) -> Unit,
+    private val scope: CoroutineScope,
+    /** The chapters in reading order, for finding where to start from a page that has no narration. */
+    private val chapterOrder: () -> List<String>,
+    /** Which of these elements is the first showing on the page being read, as an index, or -1. */
+    private val firstOnPage: suspend (List<String>) -> Int,
+    /** The clip being spoken, and how far through its chapter it is; null when none. */
+    private val onClip: (ReadAlongClip?, Double) -> Unit,
 ) : ReadAloud {
     override var ui by mutableStateOf(
         NarrationUi(available = true, speeds = recordingSpeeds, chapterSleep = false, speed = preferences.recordingSpeed()),
@@ -104,14 +112,14 @@ class ReadAlongController(
     private fun follow() {
         val c = controller ?: return
         if (!belongsHere(c.currentMediaItem)) {
-            if (clip != -1) { clip = -1; onClip(null) }
+            if (clip != -1) { clip = -1; onClip(null, 0.0) }
             return
         }
         val found = overlay.clipAt(c.currentMediaItemIndex, c.currentPosition / 1000.0, clip.coerceAtLeast(0))
         if (found == clip || found < 0) return
         clip = found
         val spoken = overlay.clips[found]
-        onClip(spoken.takeIf { it.end - it.begin <= ReadAlongOverlay.MAX_SENTENCE_SECONDS })
+        onClip(spoken.takeIf { it.end - it.begin <= ReadAlongOverlay.MAX_SENTENCE_SECONDS }, overlay.progressionOf(found))
         rememberPlace(found)
     }
 
@@ -125,21 +133,37 @@ class ReadAlongController(
         }
     }
 
+    /** Pauses what is playing; otherwise plays from the first narrated sentence on the page being read. */
     override fun toggle(href: String, progression: Double) {
         withController { c ->
-            if (belongsHere(c.currentMediaItem) && c.playbackState != Player.STATE_IDLE && c.playbackState != Player.STATE_ENDED) {
-                if (c.isPlaying) c.pause() else c.play()
-            } else start(c, href, progression)
+            val running = belongsHere(c.currentMediaItem) && c.playbackState != Player.STATE_IDLE && c.playbackState != Player.STATE_ENDED
+            if (running && c.isPlaying) { c.pause(); return@withController }
+            scope.launch {
+                val spoken = if (running) clip else -1
+                val own = overlay.clipsOf(href)
+                val onPage = own.getOrNull(firstOnPage(own.map { overlay.clips[it].id }))
+                when {
+                    // Paused where the page still is: carry on.
+                    running && spoken >= 0 && own.contains(spoken) && onPage != null && onPage == spoken -> c.play()
+                    // The page was turned while paused, or nothing was playing: read from this page.
+                    else -> start(c, onPage ?: overlay.startClipFrom(chapterOrder(), href, progression), running)
+                }
+            }
         }
     }
 
-    private fun start(c: MediaController, href: String, progression: Double) {
-        val from = overlay.clips.getOrNull(overlay.startClip(href, progression)) ?: overlay.clips.first()
+    private fun start(c: MediaController, from: Int, running: Boolean) {
+        val first = overlay.clips[from]
+        if (running) {
+            c.seekTo(first.audio, (first.begin * 1000).toLong())
+            c.play()
+            return
+        }
         val args = Bundle().apply {
             putString(NarrationService.LIBRARY, libraryId); putString(NarrationService.BOOK, bookId)
             putString(NarrationService.TITLE, bookTitle)
             putStringArrayList(NarrationService.URLS, ArrayList(overlay.audio.map { ReadAlongClient.audioUrl(credential, libraryId, bookId, it) }))
-            putInt(NarrationService.ITEM, from.audio); putLong(NarrationService.POSITION_MS, (from.begin * 1000).toLong())
+            putInt(NarrationService.ITEM, first.audio); putLong(NarrationService.POSITION_MS, (first.begin * 1000).toLong())
             putFloat(NarrationService.SPEED, ui.speed)
             putAll(sleepArguments(sleepChoice))
         }
@@ -149,7 +173,7 @@ class ReadAlongController(
     override fun stop() {
         controller?.run { if (belongsHere(currentMediaItem)) { stop(); clearMediaItems() } }
         clip = -1
-        onClip(null)
+        onClip(null, 0.0)
         refresh()
     }
 

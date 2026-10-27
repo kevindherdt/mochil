@@ -94,3 +94,15 @@ func TestBasicAuth(t *testing.T) {
 		t.Fatalf("status %d", w.Code)
 	}
 }
+
+func TestOPDSEntryTellsAReadAlongBookApart(t *testing.T) {
+	server := &Server{cfg: Config{AcquisitionPath: "/download"}}
+	plain := server.bookEntry(catalog.Book{ID: "a", Title: "Plain", Path: "plain.epub"}, false)
+	narrated := server.bookEntry(catalog.Book{ID: "b", Title: "Narrated", Path: "narrated.epub", ReadAlong: true, Description: "A story."}, false)
+	if plain.Title != "Plain" || strings.Contains(plain.Content.Text, "recording") {
+		t.Fatalf("plain book was marked: %+v", plain)
+	}
+	if narrated.Title != "Narrated (read-along)" || !strings.HasPrefix(narrated.Content.Text, "Has its own recording.") || !strings.Contains(narrated.Content.Text, "A story.") {
+		t.Fatalf("read-along book was not marked: %+v", narrated)
+	}
+}
