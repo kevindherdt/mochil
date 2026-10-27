@@ -43,6 +43,16 @@ export function createDocumentLibrary({
       : "centered";
   let vaultSidebarOpen =
     localStorage.getItem("bobobooks-vault-sidebar") !== "closed";
+  const phoneLayout = () => globalThis.matchMedia?.("(max-width: 760px)").matches === true;
+  function setVaultSidebar(workspace, open, remember = true) {
+    workspace.dataset.sidebar = open ? "open" : "closed";
+    vaultSidebarOpen = open;
+    if (remember) localStorage.setItem("bobobooks-vault-sidebar", open ? "open" : "closed");
+    workspace.querySelectorAll("[data-vault-sidebar]").forEach((button) => {
+      button.setAttribute("aria-expanded", String(open));
+      button.setAttribute("aria-label", `${open ? "Collapse" : "Open"} vault sidebar`);
+    });
+  }
   const pageSize = 120;
   const documentWindow = createBoundedWindow({
     container: $("#documents"),
@@ -114,7 +124,7 @@ export function createDocumentLibrary({
     const message = visible.some(isVaultPage)
       ? "Choose a page from the vault."
       : search ? "No matching vault pages found." : "No pages yet.";
-    return `<section class="vault-workspace" data-sidebar="${sidebar ? "open" : "closed"}" data-width="${vaultWidth()}">${sidebarToggle(false)}<aside><header class="vault-sidebar-tools">${sidebarToggle(true)}${vaultCreateActions()}</header>${renderVaultTree(visible, activeVaultItem)}</aside><main class="vault-pane"><p class="vault-empty">${message}</p></main></section>`;
+    return `<section class="vault-workspace" data-sidebar="${sidebar ? "open" : "closed"}" data-width="${vaultWidth()}">${sidebarToggle(false)}<aside><header class="vault-sidebar-tools">${sidebarToggle(true)}<strong class="vault-sidebar-title">Pages</strong>${vaultCreateActions()}</header>${renderVaultTree(visible, activeVaultItem)}</aside><main class="vault-pane"><p class="vault-empty">${message}</p></main></section>`;
   }
   function render(newItems = items, mode = "rerender") {
     if (kind === "vault") {
@@ -421,21 +431,11 @@ export function createDocumentLibrary({
       return;
     }
     const sidebar = event.target.closest("[data-vault-sidebar]");
-    if (sidebar) {
-      const workspace = $("#documents .vault-workspace");
-      const open = workspace.dataset.sidebar !== "open";
-      workspace.dataset.sidebar = open ? "open" : "closed";
-      vaultSidebarOpen = open;
-      localStorage.setItem("bobobooks-vault-sidebar", open ? "open" : "closed");
-      workspace
-        .querySelectorAll("[data-vault-sidebar]")
-        .forEach((button) => {
-          button.setAttribute("aria-expanded", String(open));
-          button.setAttribute(
-            "aria-label",
-            `${open ? "Collapse" : "Open"} vault sidebar`,
-          );
-        });
+    const workspace = $("#documents .vault-workspace");
+    // On a phone the sidebar is a drawer: the dimmed page behind it closes it.
+    const scrim = workspace && event.target === workspace && phoneLayout();
+    if (sidebar || scrim) {
+      setVaultSidebar(workspace, scrim ? false : workspace.dataset.sidebar !== "open", !scrim);
       return;
     }
     const link = event.target.closest('a[href^="#vault:"]');
@@ -461,7 +461,12 @@ export function createDocumentLibrary({
     const item = items.find(
       (candidate) => candidate.id === button.dataset.document,
     );
-    if (item) openText(item);
+    if (item) {
+      // Choosing a page on a phone puts the drawer away so the page is what you see.
+      const workspace = $("#documents .vault-workspace");
+      if (workspace && phoneLayout() && workspace.dataset.sidebar === "open") setVaultSidebar(workspace, false, false);
+      openText(item);
+    }
   };
   const pager = createContinuousPager({
     sentinel: $("#document-sentinel"),
