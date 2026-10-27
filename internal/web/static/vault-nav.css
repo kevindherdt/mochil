@@ -115,3 +115,32 @@ a.vault-tag:hover{text-decoration:underline}
 .vault-folder-rename:hover{background:var(--surface);color:var(--text)}
 .vault-folder-rename svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .vault-folder-input{flex:1;min-width:0;padding:3px 6px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
+.vault-tabs{position:sticky;top:0;z-index:6;grid-column:1/-1;display:flex;align-items:stretch;height:38px;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--bg);scrollbar-width:none}
+.vault-tabs::-webkit-scrollbar{display:none}
+.vault-tab{flex:none;display:flex;align-items:center;max-width:15rem;border-right:1px solid var(--line);color:var(--muted)}
+.vault-tab>button{border:0;background:transparent;color:inherit;font:500 13px/1 "Source Sans","Segoe UI",sans-serif;cursor:pointer}
+.vault-tab>button[data-tab-path]{min-width:0;overflow:hidden;padding:0 4px 0 14px;height:100%;text-overflow:ellipsis;white-space:nowrap}
+.vault-tab .vault-tab-close{width:26px;height:26px;margin-right:6px;border-radius:6px;font-size:16px;opacity:.55}
+.vault-tab .vault-tab-close:hover{background:var(--surface);opacity:1}
+.vault-tab:hover{color:var(--text)}
+.vault-tab.active{background:var(--surface);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+.vault-pane.has-tabs>header.vault-notebar{top:38px}
+.vault-graph-pane{display:flex;flex-direction:column}
+.vault-graph-host{position:relative;flex:1;min-height:60vh;overflow:hidden}
+.vault-graph-host canvas{display:block;touch-action:none;cursor:grab}
+.vault-graph-empty{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;color:var(--muted);text-align:center}
+.vault-graph-note{color:var(--muted);font:500 13px/1 "Source Sans","Segoe UI",sans-serif;white-space:nowrap}
+.vault-graph-modes{display:flex;padding:3px;border-radius:10px;background:var(--surface)}
+.vault-graph-modes button{min-height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 13px/1 "Source Sans","Segoe UI",sans-serif;cursor:pointer}
+.vault-graph-modes button[aria-pressed=true]{background:var(--bg);color:var(--text);box-shadow:0 1px 3px rgb(20 16 12/.15)}
+@media (max-width:520px){.vault-graph-note{display:none}}
+.vault-sidebar-tools .vault-graph-open{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
+.vault-sidebar-tools .vault-graph-open:hover{background:var(--surface);color:var(--text)}
+.vault-sidebar-tools .vault-graph-open svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.vault-sidebar-tools .vault-sidebar-title{display:none}
+.vault-graph-modes{flex:none}
+.vault-graph-modes button{white-space:nowrap}
+.vault-notebar .vault-page-actions>.vault-graph-modes{min-width:0;min-height:0;padding:3px;gap:0;border-radius:10px;background:var(--surface);color:var(--text)}
+.vault-notebar .vault-page-actions>.vault-graph-modes:hover{background:var(--surface)}
+.vault-notebar .vault-page-actions>.vault-graph-note{min-width:0;min-height:0;padding:0 8px;background:transparent}
+.vault-notebar .vault-graph-modes>button{display:block;width:auto;height:32px;min-width:0;min-height:0;padding:0 12px;white-space:nowrap}

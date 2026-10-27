@@ -150,10 +150,19 @@ func (m *multiServer) apiDocumentText(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/documents/"), "/")
-	if len(parts) == 2 && parts[1] == "tags" {
+	if len(parts) == 2 && (parts[1] == "tags" || parts[1] == "graph") {
 		library, ok := m.library(parts[0])
 		if !ok || library.Documents == nil || library.Kind != "vault" {
 			http.NotFound(w, r)
+			return
+		}
+		if parts[1] == "graph" {
+			graph, err := library.Documents.Graph()
+			if err != nil {
+				http.Error(w, "Could not inspect vault links", http.StatusInternalServerError)
+				return
+			}
+			writeJSON(w, http.StatusOK, graph)
 			return
 		}
 		groups, err := library.Documents.Tags()

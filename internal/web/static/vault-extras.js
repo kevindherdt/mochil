@@ -4,8 +4,11 @@ import { mountVaultSwitcher } from './vault-switcher.js?v=3'
 import { mountVaultDrag } from './vault-dnd.js?v=1'
 import { openTagPage, loadTags } from './vault-tags.js?v=1'
 import { newPagePath } from './vault-find.js?v=1'
+import { createVaultTabs } from './vault-tabs.js?v=1'
 import { isVaultPage } from './vault-pages.js?v=1'
 import { dailyPath, defaultDaily, dailyTemplate, templatePages, expandTemplate, formatDate, DAILY_FOLDER } from './vault-daily.js?v=1'
+
+export const graphButtonHTML = '<button type="button" class="vault-graph-open" data-vault-graph aria-label="Graph view" title="Graph view"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="m8 7.6 8-1.2M7 9l4 7m6-8-4 8"/></svg></button>'
 
 export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library, items, entries, writable, active, openText, reload, expandFolder = () => {} }) {
   const inVault = () => document.body?.classList.contains('vault-reading')
@@ -144,5 +147,50 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
     },
   })
   pickTemplate.available = () => templatePages(entries()).length > 0
-  return { openSwitcher: switcher.open, showTag, openDaily, pickTemplate }
+
+  // Tabs: a plain click replaces the current tab, Ctrl/Cmd-click or middle-click opens a new one.
+  const tabs = createVaultTabs({ escapeHTML })
+  const pane = () => $('#documents .vault-pane')
+  const pageByPath = path => items().find(entry => entry.path === path)
+  const pointer = event => { if (event.target.closest?.('[data-document], a[href^="#vault:"]')) tabs.intent(event) }
+  root.addEventListener('click', pointer, true)
+  root.addEventListener('auxclick', event => {
+    const button = event.target.closest?.('[data-document]')
+    if (event.button !== 1 || !button) return
+    event.preventDefault()
+    tabs.intent(event)
+    const page = pageById(button.dataset.document)
+    if (page) openText(page)
+  })
+  root.addEventListener('click', event => {
+    const close = event.target.closest?.('[data-tab-close]')
+    const tab = event.target.closest?.('[data-tab-path]')
+    if (close) {
+      const wasActive = tabs.active === close.dataset.tabClose
+      const next = tabs.close(close.dataset.tabClose)
+      if (wasActive && next && pageByPath(next)) openText(pageByPath(next))
+      else if (wasActive) { pane().innerHTML = '<p class="vault-empty">Choose a page from the vault.</p>'; tabs.mount(pane()) }
+      else tabs.mount(pane())
+    } else if (tab && pageByPath(tab.dataset.tabPath)) openText(pageByPath(tab.dataset.tabPath))
+  })
+  /** Called by the library each time a page is shown. */
+  function noteOpened(page, shownPane) {
+    tabs.use(library())
+    tabs.reconcile(entries().filter(isVaultPage))
+    tabs.visit(page)
+    tabs.mount(shownPane)
+  }
+  async function openGraph() {
+    const target = pane()
+    if (!target) return
+    const { openGraph: draw } = await import('./vault-graph.js?v=3')
+    tabs.use(library())
+    await draw({
+      pane: target, library: library(), libraryName: items()[0]?.library_name, activeId: active(), requestJSON, escapeHTML,
+      onOpen: node => { const page = pageById(node.id); if (page) openText(page) },
+      onTabs: shown => tabs.mount(shown),
+    })
+  }
+  root.addEventListener('click', event => { if (event.target.closest?.('[data-vault-graph]')) openGraph() })
+  return { openSwitcher: switcher.open, showTag, openDaily, pickTemplate, noteOpened, openGraph }
 }
