@@ -60,7 +60,7 @@ test('pausing holds the place and resuming carries on', async () => {
   player.resume()
   await until(() => player.state === 'playing', 'playing again')
   audio.end()
-  await until(() => audio.played.length === 2, 'second sentence')
+  await until(() => audio.played.at(-1) === 'speech:Two.', 'second sentence')
   assert.equal(log.errors.length, 0)
 })
 
@@ -156,7 +156,7 @@ test('the sleep timer pauses narration where it stopped, and resuming carries on
   player.resume()
   await until(() => player.state === 'playing', 'playing again')
   audio.end()
-  await until(() => audio.played.length === 2, 'continues with the next sentence')
+  await until(() => audio.played.at(-1) === 'speech:Two.', 'continues with the next sentence')
 })
 
 test('"end of chapter" stops after the chapter, positioned at the start of the next one', async () => {
@@ -193,4 +193,35 @@ test('the first sentence is spoken clause by clause so audio starts sooner', asy
   audio.end()
   await until(() => audio.played.length === 2, 'second')
   assert.equal(log.marked.at(-1), 'he counted every rope.')
+})
+
+test('the next sentence starts inside the "ended" event, with nothing awaited in between', async () => {
+  // A locked phone stops the page once nothing is playing and holds back page work,
+  // so the hand-over to the next sentence must not wait for either.
+  let release
+  const slowScroll = new Promise(resolve => { release = resolve })
+  const { audio, log, player } = setup(['One.', 'Two.', 'Three.'], { ensureVisible: async sentence => { log.visible.push(sentence.text); if (sentence.text !== 'One.') await slowScroll } })
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first')
+  await until(() => log.fetched.length === 3, 'next sentences prepared') // prefetch must be done
+  await tick()
+  audio.end()
+  assert.equal(audio.played.at(-1), 'speech:Two.', 'started synchronously, before any other task ran')
+  await until(() => player.state === 'playing', 'still playing')
+  audio.end() // the page work for sentence two never finished, and narration goes on anyway
+  assert.equal(audio.played.at(-1), 'speech:Three.')
+  release()
+})
+
+test('a sentence that is not ready when the last one ends is waited for', async () => {
+  let ready
+  const late = new Promise(resolve => { ready = resolve })
+  const { audio, player } = setup(['One.', 'Two.'], { fetchAudio: async text => (text === 'Two.' ? late : `speech:${text}`) })
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first')
+  audio.end()
+  await tick()
+  assert.equal(audio.played.length, 1)
+  ready('speech:Two.')
+  await until(() => audio.played.at(-1) === 'speech:Two.', 'plays once it arrives')
 })

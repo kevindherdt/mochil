@@ -3,7 +3,7 @@
 // is on screen (which sentence is showing, marking it, turning pages, moving
 // on to the next chapter).
 import { chapterSentences } from './narration-text.js?v=2'
-import { createNarrationPlayer, narrationRates } from './narration-player.js?v=3'
+import { createNarrationPlayer, narrationRates } from './narration-player.js?v=4'
 import { isMatterTitle } from './narration-clean.js?v=1'
 
 const MARK = 'bobo-narration'

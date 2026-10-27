@@ -22,6 +22,8 @@ export function createNarrationPlayer({
   let index = 0
   let run = 0 // changes whenever the current reading is abandoned
   let cache = new Map() // sentence index -> Promise<url>
+  const ready = new Map() // sentence index -> url, once its audio has arrived
+  let chained = -1 // a sentence whose audio the 'ended' handler has already started
   let controller = new AbortController()
   let wake = null // resolves the wait for the current sentence to finish
   let sleepAtChapterEnd = false
@@ -42,6 +44,7 @@ export function createNarrationPlayer({
       if (at < keepFrom) {
         pending.then(url => URL.revokeObjectURL?.(url)).catch(() => {})
         cache.delete(at)
+        ready.delete(at)
       }
     }
   }
@@ -49,7 +52,7 @@ export function createNarrationPlayer({
   function audioFor(at) {
     if (!cache.has(at)) {
       const pending = fetchAudio(sentences[at].text, voice, controller.signal)
-      pending.catch(() => cache.get(at) === pending && cache.delete(at))
+      pending.then(url => { if (cache.get(at) === pending) ready.set(at, url) }, () => cache.get(at) === pending && cache.delete(at))
       cache.set(at, pending)
     }
     return cache.get(at)
@@ -70,9 +73,23 @@ export function createNarrationPlayer({
     unmark()
   }
 
-  const finished = token => new Promise(resolve => {
+  function startAudio(url) {
+    audio.src = url
+    audio.playbackRate = rate
+    return audio.play()
+  }
+
+  // When a sentence ends, the next one starts inside the same event, before anything else
+  // runs. A locked phone stops the page as soon as nothing is playing, and page work such as
+  // scrolling is held back, so waiting for either between sentences would end the narration.
+  const finished = (token, at) => new Promise(resolve => {
     wake = result => { wake = null; resolve(result) }
-    const done = () => { audio.removeEventListener('ended', done); audio.removeEventListener('error', failed); wake?.('ended') }
+    const done = () => {
+      audio.removeEventListener('ended', done); audio.removeEventListener('error', failed)
+      const url = token === run && at + 1 < sentences.length && !sleepAtChapterEnd ? ready.get(at + 1) : undefined
+      if (url) { chained = at + 1; startAudio(url)?.catch?.(() => {}) }
+      wake?.('ended')
+    }
     const failed = () => { audio.removeEventListener('ended', done); audio.removeEventListener('error', failed); wake?.('error') }
     audio.addEventListener('ended', done)
     audio.addEventListener('error', failed)
@@ -94,24 +111,35 @@ export function createNarrationPlayer({
           continue
         }
         const at = index
-        setState('loading')
-        let url
-        try { url = await audioFor(at) } catch (error) {
+        let waiting
+        if (chained === at) {
+          // Already playing: the page catches up with it rather than the other way round.
+          chained = -1
+          waiting = finished(token, at)
+          prefetch(at + 1)
+          forgetAudio(at - 1)
+          mark(sentences[at])
+          ensureVisible(sentences[at]).catch(() => {})
+          setState('playing')
+        } else {
+          chained = -1
+          setState('loading')
+          let url
+          try { url = await audioFor(at) } catch (error) {
+            if (token !== run) return
+            throw error
+          }
           if (token !== run) return
-          throw error
+          prefetch(at + 1)
+          forgetAudio(at - 1)
+          await ensureVisible(sentences[at])
+          if (token !== run) return
+          mark(sentences[at])
+          waiting = finished(token, at)
+          await startAudio(url)
+          if (token !== run) return
+          setState('playing')
         }
-        if (token !== run) return
-        prefetch(at + 1)
-        forgetAudio(at - 1)
-        await ensureVisible(sentences[at])
-        if (token !== run) return
-        mark(sentences[at])
-        audio.src = url
-        audio.playbackRate = rate
-        const waiting = finished(token)
-        await audio.play()
-        if (token !== run) return
-        setState('playing')
         const outcome = await waiting
         if (outcome === 'stop') return
         if (outcome === 'error') throw new Error('The audio could not be played.')
