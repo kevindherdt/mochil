@@ -254,7 +254,7 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 				if prober, probeErr := video.NewFFProber(env("OPDSHELF_FFPROBE", "ffprobe"), 8*time.Second); probeErr == nil {
 					videoStore.SetProber(prober)
 				}
-			} else if supportsAudioLibrary(library.Kind) {
+			} else if supportsAudioLibrary(library.Kind) && !(library.Kind == "audiobooks" && holdsOnlyNarratedBooks(library.Source.Path)) {
 				audioStore = audio.NewStore(library.ID, library.Source.Path, filepath.Join(cfg.CacheDirectory, library.ID+"-audio.json"))
 				if prober, probeErr := audio.NewFFProber(env("OPDSHELF_FFPROBE", "ffprobe"), 8*time.Second); probeErr == nil {
 					audioStore.SetProber(prober)
@@ -282,10 +282,15 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 			return runtimeConfig{}, fmt.Errorf("library %q has unsupported backend %q", library.ID, library.Source.Type)
 		}
 		backend = catalog.PreferFormats(backend, library.PreferredFormats)
+		kind := library.Kind
+		if backend != nil && kind == "audiobooks" {
+			slog.Info("audiobook library holds narrated EPUBs only; serving it as books", "library", library.ID)
+			kind = "books"
+		}
 		libraries = append(libraries, web.Library{
 			ID:               library.ID,
 			Name:             library.Name,
-			Kind:             library.Kind,
+			Kind:             kind,
 			SourceType:       library.Source.Type,
 			SourcePath:       library.Source.Path,
 			MetadataWrites:   library.MetadataWrites,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clipIndexAt, firstClipOnPage, flattenOverlay, loadReadAlong } from '../static/read-along.js'
+import { clipIndexAt, firstClipOnPage, flattenOverlay, isCoarse, loadReadAlong } from '../static/read-along.js'
 
 const overlay = {
   audio: ['a.mp3', 'b.mp3'],
@@ -37,4 +37,10 @@ test('a book without narration or a failed request offers no read-along', async 
   assert.equal(await loadReadAlong('x', async () => ({ ok: true, json: async () => ({ audio: [], chapters: [] }) })), null)
   assert.equal(await loadReadAlong('x', async () => { throw new Error('offline') }), null)
   assert.equal((await loadReadAlong('x', async () => ({ ok: true, json: async () => overlay }))).length, 3)
+})
+
+test('a stretch the aligner could not split is not treated as one sentence', () => {
+  assert.equal(isCoarse({ begin: 0, end: 12 }), false)
+  assert.equal(isCoarse({ begin: 100, end: 190 }), false)
+  assert.equal(isCoarse({ begin: 119.292, end: 2338.13 }), true)
 })

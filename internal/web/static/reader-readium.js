@@ -6,7 +6,7 @@ import { createReaderTiming } from '/assets/reader-timing.js?v=1'
 import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=4'
 import { selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=2'
 import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosition } from '/assets/readium-sync.js?v=2'
-import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=10'
+import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js'
 
 const $ = selector => document.querySelector(selector)

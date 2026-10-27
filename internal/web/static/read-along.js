@@ -5,7 +5,9 @@
 import { highlightColor, highlightCSS } from './read-along-colors.js?v=1'
 
 const ACTIVE = 'bobo-read-along-active'
-const MAX_TAP_CLIP = 90
+// A sentence read for longer than this is a stretch the aligner could not split: the audio is
+// right but the highlighted words are not, so it is played without a highlight or tap target.
+const MAX_SENTENCE = 90
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 0.85]
 
 /** Flattens the overlay into one list of clips in reading order. */
@@ -18,6 +20,9 @@ export function flattenOverlay(overlay) {
   }
   return clips
 }
+
+/** True for a clip too long to be one sentence. */
+export const isCoarse = clip => clip.end - clip.begin > MAX_SENTENCE
 
 /** Index of the clip that is speaking at `time` within the clip's own audio file; the clip after a gap otherwise. */
 export function clipIndexAt(clips, audio, time, hint = 0) {
@@ -82,7 +87,7 @@ export function createReadAlong({ clips, base, order = [], currentFrame, current
     if (!frameDoc) return
     ensureStyle(currentFrame())
     frameDoc.querySelectorAll(`.${ACTIVE}`).forEach(element => element.classList.remove(ACTIVE))
-    frameDoc.getElementById(clip.id)?.classList.add(ACTIVE)
+    if (!isCoarse(clip)) frameDoc.getElementById(clip.id)?.classList.add(ACTIVE)
   }
 
   // Turning the page can fail or never call back; narration must not wait on it.
@@ -210,7 +215,7 @@ export function createReadAlong({ clips, base, order = [], currentFrame, current
         if (!inTapZone(event)) return -1
         for (let node = event.target; node && node.nodeType === 1; node = node.parentElement) {
           const found = node.id ? clipIndexByKey.get(`${currentHref()}#${node.id}`) : undefined
-          if (found !== undefined && clips[found].end - clips[found].begin <= MAX_TAP_CLIP) return found
+          if (found !== undefined && !isCoarse(clips[found])) return found
         }
         return -1
       }
