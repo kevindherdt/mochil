@@ -100,13 +100,6 @@ internal fun ReaderDefaultSettings(customFonts: CustomFontViewModel = viewModel(
             )
         }
     }
-    Text("Tap zones", Modifier.padding(start = 8.dp, top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(TapZones.entries, key = TapZones::name) { zones ->
-            FilterChip(selected = preferences.tapZones == zones, onClick = { update { copy(tapZones = zones) } }, label = { Text(zones.label.replaceFirstChar(Char::uppercase)) })
-        }
-    }
-    Text("Edges turns the page at the outer quarters. One hand goes back from the left fifth and forward from the rest. The middle always opens the menu, except with Off, where every tap does.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("Sharper text", Modifier.padding(start = 8.dp, top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(TextSharpness.entries, key = TextSharpness::name) { level ->
@@ -119,7 +112,8 @@ internal fun ReaderDefaultSettings(customFonts: CustomFontViewModel = viewModel(
 
 @Composable
 internal fun ReaderHardwareSettings(volumePageTurn: Boolean, onVolumePageTurn: (Boolean) -> Unit) {
-    SectionTitle("Page buttons")
+    SectionTitle("Turning pages")
+    TapZoneSettings()
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text("Use volume buttons to turn pages", style = MaterialTheme.typography.bodyLarge)
@@ -127,4 +121,18 @@ internal fun ReaderHardwareSettings(volumePageTurn: Boolean, onVolumePageTurn: (
         }
         Switch(checked = volumePageTurn, onCheckedChange = onVolumePageTurn)
     }
+}
+
+@Composable
+private fun TapZoneSettings() {
+    val context = LocalContext.current
+    val store = remember(context) { EpubReaderPreferencesStore(context) }
+    var preferences by remember { mutableStateOf(store.load()) }
+    Text("Tap zones", Modifier.padding(start = 8.dp, top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(TapZones.entries, key = TapZones::name) { zones ->
+            FilterChip(selected = preferences.tapZones == zones, onClick = { preferences = preferences.copy(tapZones = zones).also(store::save) }, label = { Text(zones.label.replaceFirstChar(Char::uppercase)) })
+        }
+    }
+    Text("Edges turns the page at the outer quarters. One hand goes back from the left fifth and forward from the rest. The middle always opens the menu, except with Off, where every tap does.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
