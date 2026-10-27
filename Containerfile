@@ -1,0 +1,22 @@
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+RUN apk add --no-cache ca-certificates
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+# Bundle the web shell (hashed script + stylesheet); the server falls back to
+# the plain sources when this output is absent.
+RUN CGO_ENABLED=0 go run ./cmd/assetbuild
+RUN GOMAXPROCS=1 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/opdshelf ./cmd/opdshelf \
+    && mkdir -p /out/data \
+    && chown 65532:65532 /out/data
+
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates ffmpeg mesa-dri-gallium mesa-va-gallium su-exec
+COPY --from=build /out/opdshelf /opdshelf
+COPY --from=build --chown=65532:65532 /out/data /data
+COPY --chmod=0755 deployment/container-entrypoint.sh /container-entrypoint.sh
+EXPOSE 8080
+VOLUME ["/books", "/config", "/data"]
+ENTRYPOINT ["/container-entrypoint.sh"]
+CMD ["-library", "/books", "-cache", "/data/catalog.json", "-listen", "0.0.0.0:8080"]

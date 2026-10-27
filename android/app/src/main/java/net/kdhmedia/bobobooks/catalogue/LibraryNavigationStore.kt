@@ -1,0 +1,56 @@
+package net.kdhmedia.bobobooks.catalogue
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Owns durable publication navigation and the last-known library directory. */
+internal class LibraryNavigationStore(context: Context) {
+    private val preferences = context.getSharedPreferences("library_navigation", Context.MODE_PRIVATE)
+
+    fun grouping(): PublicationGrouping = preferences.enumValue("grouping", PublicationGrouping.Series)
+    fun seriesLayout(): PublicationLayout = preferences.enumValue("series_layout", PublicationLayout.Covers)
+    fun booksLayout(): PublicationLayout = preferences.enumValue("books_layout", PublicationLayout.Covers)
+
+    fun selected(libraries: List<LibrarySummary>): LibrarySummary? =
+        libraries.firstOrNull { it.id == preferences.getString("library", null) }
+            ?: libraries.firstOrNull { it.isPublicationLibrary() }
+            ?: libraries.firstOrNull()
+
+    fun select(libraryId: String) {
+        preferences.edit().putString("library", libraryId).apply()
+    }
+
+    fun setGrouping(grouping: PublicationGrouping) {
+        preferences.edit().putString("grouping", grouping.name).apply()
+    }
+
+    fun setLayout(grouping: PublicationGrouping, layout: PublicationLayout) {
+        preferences.edit().putString(if (grouping.isGrouped()) "series_layout" else "books_layout", layout.name).apply()
+    }
+
+    fun saveLibraries(libraries: List<LibrarySummary>) {
+        preferences.edit().putString("libraries", LibraryDirectoryCodec.encode(libraries)).apply()
+    }
+
+    fun cachedLibraries(): List<LibrarySummary> = LibraryDirectoryCodec.decode(preferences.getString("libraries", "[]"))
+}
+
+internal object LibraryDirectoryCodec {
+    fun encode(libraries: List<LibrarySummary>): String = JSONArray().apply {
+        libraries.forEach { library ->
+            put(JSONObject().put("id", library.id).put("name", library.name).put("kind", library.kind).put("count", library.count))
+        }
+    }.toString()
+
+    fun decode(raw: String?): List<LibrarySummary> = runCatching {
+        val values = JSONArray(raw ?: "[]")
+        List(values.length()) { index ->
+            values.getJSONObject(index).run { LibrarySummary(getString("id"), getString("name"), optString("kind"), optInt("count")) }
+        }.filter { it.id.isNotBlank() && it.name.isNotBlank() }
+    }.getOrDefault(emptyList())
+}
+
+private inline fun <reified T : Enum<T>> SharedPreferences.enumValue(key: String, fallback: T): T =
+    runCatching { enumValueOf<T>(getString(key, fallback.name) ?: fallback.name) }.getOrDefault(fallback)

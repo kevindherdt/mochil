@@ -1,0 +1,17 @@
+/* Covers stay invisible until decoded, then fade in over a quiet placeholder.
+   Alt text is never shown as a loading state. */
+.cover-frame{background:var(--raised)}
+img.cover{transition:opacity .28s ease;font-size:0;color:transparent}
+img.cover[data-src],img.cover.cover-pending,img.cover.cover-failed{opacity:0}
+.cover-frame:has(img.cover[data-src]),.cover-frame:has(img.cover.cover-pending){
+  background:linear-gradient(110deg,var(--raised) 30%,color-mix(in srgb,var(--raised) 82%,var(--text)) 50%,var(--raised) 70%) 0 0/220% 100%;
+  animation:cover-sheen 1.6s ease-in-out infinite}
+@keyframes cover-sheen{to{background-position:-120% 0}}
+@media (prefers-reduced-motion:reduce){.cover-frame:has(img.cover[data-src]),.cover-frame:has(img.cover.cover-pending){animation:none}}
+
+/* Cards stay clean: the collection bookmark appears on hover or focus
+   (always present on touch screens, which have no hover). */
+@media (hover:hover) and (pointer:fine){
+  .series-card .series-save{opacity:0;transition:opacity .18s ease}
+  .series-card:hover .series-save,.series-card:focus-within .series-save,.series-save:focus-visible{opacity:1}
+}

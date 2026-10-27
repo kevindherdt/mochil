@@ -1,0 +1,380 @@
+import { createVideoProgress } from "./video-progress.js?v=1";
+import { loadHLSClient } from "./hls-client.js?v=1";
+import { mountVideoPlayer } from "./video-player-template.js?v=1";
+import { effectivePlaybackQuality, qualityHLSURL } from "./playback-quality.js?v=1";
+import { createMediaSeekOrigin } from "./media-seek-origin.js?v=1";
+import {
+  preferredVideoTrack,
+  videoTimeLabel as timeLabel,
+  videoTrackLabel as trackLabel,
+} from "./video-format.js?v=1";
+
+export function videoHLSURL(item, audioIndex, quality = 'high') {
+  return `${qualityHLSURL(`/api/video-hls/${encodeURIComponent(item.library_id)}/${encodeURIComponent(item.id)}/${encodeURIComponent(audioIndex)}/index.m3u8`, quality)}?v=${encodeURIComponent(item.revision || "current")}-7`;
+}
+
+export function videoResumePosition(duration, requested) {
+  const knownDuration = Number(duration);
+  const position = Number(requested);
+  return Number.isFinite(position) &&
+    position > 0 &&
+    position < knownDuration - 5
+    ? position
+    : 0;
+}
+
+export function videoProgressPayload(item, position, duration, deviceID, finished, explicitSeek) {
+  return {
+    libraryID: item.library_id,
+    itemID: item.id,
+    position_seconds: position,
+    duration_seconds: duration,
+    device_id: deviceID,
+    finished,
+    explicit_seek: explicitSeek === true,
+  };
+}
+
+export function retryVideoProgressConflict(payload, passiveRetry) {
+  return payload?.explicit_seek === true || passiveRetry;
+}
+
+export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
+  mountVideoPlayer(document);
+  const player = $("#video-player");
+  const video = $("#video-element");
+  const preview = $("#video-preview");
+  const previewImage = $("#video-preview-image");
+  let previewPosition = -1;
+  let previewRequest = 0;
+  const audioSelect = $("#audio-track");
+  const subtitleSelect = $("#subtitle-track");
+  let hlsPlayer;
+  let activeItem;
+  const seekOrigin = createMediaSeekOrigin();
+
+  function hidePreview() {
+    preview.hidden = true;
+    previewPosition = -1;
+    previewRequest++;
+  }
+
+  function showPreview(event) {
+    if (!activeItem || event.pointerType === "touch") return;
+    const duration = Number(activeItem.duration_seconds || video.duration);
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    const bounds = video.getBoundingClientRect();
+    if (event.clientY < bounds.bottom - 92 || event.clientY > bounds.bottom) {
+      hidePreview();
+      return;
+    }
+    const fraction = Math.max(
+      0,
+      Math.min(1, (event.clientX - bounds.left) / bounds.width),
+    );
+    const seconds = Math.floor((fraction * duration) / 10) * 10;
+    preview.style.setProperty("--preview-x", `${fraction * 100}%`);
+    $("#video-preview-time").textContent = timeLabel(seconds) || "0:00";
+    if (seconds === previewPosition) {
+      preview.hidden = false;
+      return;
+    }
+    previewPosition = seconds;
+    const requestID = ++previewRequest;
+    preview.hidden = true;
+    previewImage.style.backgroundImage = "";
+    const image = new Image();
+    image.onload = () => {
+      if (requestID !== previewRequest) return;
+      previewImage.style.backgroundImage = `url(${JSON.stringify(image.src)})`;
+      preview.hidden = false;
+    };
+    image.onerror = () => {
+      if (requestID === previewRequest) hidePreview();
+    };
+    image.src = `/api/video-previews/${encodeURIComponent(activeItem.library_id)}/${encodeURIComponent(activeItem.id)}/${seconds}.jpg?v=${encodeURIComponent(activeItem.revision || "")}`;
+  }
+
+  video.addEventListener("pointermove", showPreview);
+  video.addEventListener("pointerleave", hidePreview);
+
+  function updateRuntime(item, prepared = 0) {
+    const total = Number(item?.duration_seconds);
+    const totalText = timeLabel(total);
+    $("#video-runtime").textContent =
+      prepared > 0 && prepared < total - 6
+        ? `${totalText} total · ${timeLabel(prepared)} ready`
+        : totalText;
+  }
+
+  function removeSubtitleTracks() {
+    video
+      .querySelectorAll("track[data-bobobooks]")
+      .forEach((track) => track.remove());
+  }
+
+  function setSubtitle(value) {
+    const selected = String(value || "");
+    subtitleSelect.value = selected;
+    video.querySelectorAll("track[data-bobobooks]").forEach((track) => {
+      track.track.mode =
+        track.dataset.stream === selected ? "showing" : "disabled";
+    });
+  }
+
+  function installSubtitleTracks(item, subtitles) {
+    removeSubtitleTracks();
+    subtitles.forEach((trackInfo) => {
+      const track = document.createElement("track");
+      track.dataset.bobobooks = "true";
+      track.dataset.stream = String(trackInfo.index);
+      track.kind = "subtitles";
+      track.label = trackLabel(trackInfo, `Subtitle ${trackInfo.index}`);
+      if (trackInfo.language) track.srclang = trackInfo.language;
+      track.src = `/api/video-subtitles/${encodeURIComponent(item.library_id)}/${encodeURIComponent(item.id)}/${encodeURIComponent(trackInfo.index)}.vtt?v=${encodeURIComponent(item.revision || "")}`;
+      track.onload = () => setSubtitle(subtitleSelect.value);
+      track.onerror = () => {
+        $("#video-message").textContent =
+          "These subtitles could not be prepared.";
+      };
+      video.append(track);
+    });
+  }
+
+  function prepareTrackMenu(item) {
+    const audio = item.audio_streams || [];
+    const subtitles = (item.subtitle_streams || []).filter(
+      (track) => track.text,
+    );
+    $("#track-menu").hidden = audio.length < 2 && subtitles.length === 0;
+    $("#track-menu").open = false;
+    $("#audio-track-field").hidden = audio.length < 2;
+    $("#subtitle-track-field").hidden = subtitles.length === 0;
+    audioSelect.innerHTML = audio
+      .map(
+        (track, order) =>
+          `<option value="${track.index}">${escapeHTML(trackLabel(track, `Audio ${order + 1}`))}</option>`,
+      )
+      .join("");
+    audioSelect.value = String(
+      (
+        preferredVideoTrack(audio, item.playback_preferences?.audio_language) ||
+        audio.find((track) => track.default) ||
+        audio[0]
+      )?.index ?? "",
+    );
+    audioSelect.disabled = audio.length < 2 || !item.hls_url;
+    subtitleSelect.innerHTML = `<option value="">Off</option>${subtitles.map((track) => `<option value="${track.index}">${escapeHTML(trackLabel(track, `Subtitle ${track.index}`))}${track.forced ? " · Forced" : ""}</option>`).join("")}`;
+    installSubtitleTracks(item, subtitles);
+    const subtitlePreference = item.playback_preferences?.subtitle_language;
+    const subtitle =
+      subtitlePreference && subtitlePreference !== "off"
+        ? preferredVideoTrack(subtitles, subtitlePreference)
+        : undefined;
+    setSubtitle(String(subtitle?.index ?? ""));
+  }
+
+  function enableNativeAudioTracks() {
+    const tracks = video.audioTracks;
+    if (!tracks || tracks.length < 2) return;
+    audioSelect.disabled = false;
+    const selected = (activeItem?.audio_streams || []).findIndex(
+      (track) => track.index === Number(audioSelect.value),
+    );
+    for (let index = 0; index < tracks.length; index++)
+      tracks[index].enabled = index === selected;
+  }
+
+  function destroyHLS() {
+    hlsPlayer?.destroy();
+    hlsPlayer = undefined;
+  }
+
+  async function attachHLS(item, audioIndex, resumeAt = 0, quality = effectivePlaybackQuality()) {
+    $("#video-playback-mode").textContent = ` · Transcoding · ${quality[0].toUpperCase()}${quality.slice(1)}`;
+    destroyHLS();
+    video.removeAttribute("src");
+    video.load();
+    const source = videoHLSURL(item, audioIndex, quality === 'maximum' ? 'high' : quality);
+    const knownDuration = Number(item.duration_seconds);
+    const resumePosition = videoResumePosition(knownDuration, resumeAt);
+    if (resumePosition) seekOrigin.expectAutomatic(resumePosition);
+    const begin = () =>
+      video.play().catch(() => {
+        $("#video-message").textContent = "Press play to start this video.";
+      });
+    let Hls;
+    try {
+      Hls = await loadHLSClient();
+    } catch (error) {
+      if (!video.canPlayType("application/vnd.apple.mpegurl")) throw error;
+    }
+    if (Hls?.isSupported()) {
+      hlsPlayer = new Hls({
+        maxBufferLength: 30,
+        backBufferLength: 30,
+        maxBufferSize: 60 * 1024 * 1024,
+        startPosition: resumePosition || -1,
+      });
+      hlsPlayer.attachMedia(video);
+      hlsPlayer.on(Hls.Events.MEDIA_ATTACHED, () =>
+        hlsPlayer?.loadSource(source),
+      );
+      hlsPlayer.on(Hls.Events.MANIFEST_PARSED, begin);
+      hlsPlayer.on(Hls.Events.LEVEL_UPDATED, (_event, data) =>
+        updateRuntime(item, data.details?.edge || 0),
+      );
+      hlsPlayer.on(Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal)
+          $("#video-message").textContent =
+            "Compatibility playback stopped. Close the player and try again.";
+      });
+      return;
+    }
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = source;
+      video.onloadedmetadata = () => {
+        if (resumePosition && resumePosition < video.duration - 5) {
+          seekOrigin.expectAutomatic(resumePosition);
+          video.currentTime = resumePosition;
+        }
+        begin();
+      };
+      return;
+    }
+    throw new Error("Compatibility playback is not supported by this browser");
+  }
+
+  audioSelect.onchange = () => {
+    if (!activeItem) return;
+    const tracks = video.audioTracks;
+    if (tracks?.length >= 2 && !hlsPlayer) {
+      enableNativeAudioTracks();
+      return;
+    }
+    const position = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    $("#video-message").textContent = "Switching audio…";
+    attachHLS(activeItem, Number(audioSelect.value), position)
+      .then(() => {
+        $("#video-message").textContent = "";
+      })
+      .catch((error) => {
+        $("#video-message").textContent = error.message;
+      });
+  };
+  subtitleSelect.onchange = () => {
+    setSubtitle(subtitleSelect.value);
+    $("#track-menu").open = false;
+  };
+  const deviceID =
+    localStorage.getItem("bobobooks-video-device") ||
+    crypto.randomUUID?.() ||
+    `${Date.now()}-${Math.random()}`;
+  localStorage.setItem("bobobooks-video-device", deviceID);
+  const progress = createVideoProgress({ requestJSON, getActive: () => activeItem, getVideo: () => video, deviceID });
+  function saveProgress(force = false) {
+    return progress.save(force);
+  }
+  function closePlayer() {
+    hidePreview();
+    saveProgress(true);
+    // Relinquish item ownership before pause dispatches. The pause listener
+    // must not enqueue a duplicate final checkpoint for a player the user has
+    // already closed, and later callbacks must not retain a stale item.
+    activeItem = null;
+    video.pause();
+    destroyHLS();
+    removeSubtitleTracks();
+    video.removeAttribute("src");
+    video.load();
+    seekOrigin.clear();
+    if (player.open) player.close();
+  }
+  async function openPlayer(item, title) {
+    activeItem = item;
+    seekOrigin.clear();
+    progress.reset(item);
+    $("#video-title").textContent = title;
+    updateRuntime(item);
+    $("#video-message").textContent = "";
+    try {
+      const query = new URLSearchParams({
+        library: item.library_id,
+        show: item.show || "",
+      });
+      item.playback_preferences = (
+        await requestJSON(`/api/video-preferences?${query}`)
+      ).data.effective;
+    } catch (_) {
+      item.playback_preferences = {};
+    }
+    prepareTrackMenu(item);
+    player.showModal();
+    const beginDirect = () => {
+      const position = Number(item.progress?.position_seconds || 0);
+      if (position > 0 && position < video.duration - 5) {
+        seekOrigin.expectAutomatic(position);
+        video.currentTime = position;
+      }
+      video.play().catch(() => {
+        $("#video-message").textContent = "Press play to start this video.";
+      });
+    };
+    const quality = effectivePlaybackQuality();
+    if (item.stream_url && quality === 'maximum') {
+      $("#video-playback-mode").textContent = " · Direct play";
+      video.src = item.stream_url;
+      video.onloadedmetadata = () => {
+        enableNativeAudioTracks();
+        beginDirect();
+      };
+    } else {
+      $("#video-playback-mode").textContent = " · Transcoding";
+      const audio =
+        (item.audio_streams || []).find(
+          (track) => String(track.index) === audioSelect.value,
+        ) || item.audio_streams?.[0];
+      $("#video-message").textContent = "Preparing compatibility playback…";
+      attachHLS(
+        item,
+        audio?.index,
+        Number(item.progress?.position_seconds || 0),
+        quality,
+      )
+        .then(() => {
+          $("#video-message").textContent = "";
+        })
+        .catch((error) => {
+          $("#video-message").textContent = error.message;
+        });
+    }
+  }
+  $("#video-close").onclick = closePlayer;
+  player.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closePlayer();
+  });
+  player.addEventListener("click", (event) => {
+    if (event.target === player) closePlayer();
+  });
+  video.addEventListener("timeupdate", () => saveProgress(false));
+  video.addEventListener("seeking", () => {
+    if (seekOrigin.isExplicit(video.currentTime)) progress.claim();
+  });
+  video.addEventListener("play", () => {
+    progress.activate();
+  });
+  video.addEventListener("playing", () => seekOrigin.clear());
+  video.addEventListener("pause", () => saveProgress(true));
+  video.addEventListener("ended", () => saveProgress(true));
+  const lockLandscape = () =>
+    screen.orientation?.lock?.("landscape").catch(() => {});
+  const unlockOrientation = () => screen.orientation?.unlock?.();
+  document.addEventListener("fullscreenchange", () =>
+    document.fullscreenElement ? lockLandscape() : unlockOrientation(),
+  );
+  video.addEventListener("webkitbeginfullscreen", lockLandscape);
+  video.addEventListener("webkitendfullscreen", unlockOrientation);
+
+  return { open: openPlayer };
+}

@@ -1,0 +1,119 @@
+package net.kdhmedia.bobobooks.dashboard
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
+import net.kdhmedia.bobobooks.audio.AudioTrack
+import net.kdhmedia.bobobooks.catalogue.BookSummary
+import net.kdhmedia.bobobooks.diagnostics.PerformanceDiagnostics
+import net.kdhmedia.bobobooks.video.VideoClient
+import net.kdhmedia.bobobooks.video.VideoItem
+
+class DashboardViewModel(application: Application) : AndroidViewModel(application) {
+    private val credential = DeviceCredentialStore(application).load()
+    private val client = DashboardClient()
+    private val videoClient = VideoClient()
+    private val mutableState = MutableStateFlow(DashboardState())
+    val state: StateFlow<DashboardState> = mutableState.asStateFlow()
+    private var refreshGeneration = 0L
+    private var refreshInFlight = false
+
+    init { refresh() }
+
+    fun refresh() {
+        if (refreshInFlight) return
+        val saved = credential ?: return run { mutableState.value = DashboardState(loading = false, error = "This device is no longer connected.") }
+        refreshInFlight = true
+        val generation = ++refreshGeneration
+        mutableState.value = mutableState.value.copy(loading = true, error = null)
+        viewModelScope.launch {
+            val snapshot = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) {
+                PerformanceDiagnostics.measure("network", "load_dashboard_home") { client.home(saved) }
+            } }.getOrNull()
+            if (snapshot != null) {
+                refreshInFlight = false
+                if (generation != refreshGeneration) return@launch
+                mutableState.value = snapshot.toDashboardState()
+                return@launch
+            }
+            val reading = async(Dispatchers.IO) { runCatching { client.reading(saved) } }
+            val listening = async(Dispatchers.IO) { runCatching { client.listening(saved) } }
+            val watching = async(Dispatchers.IO) { runCatching { videoClient.continueWatching(saved) } }
+            val readingResult = reading.await()
+            val listeningResult = listening.await()
+            val watchingResult = watching.await()
+            refreshInFlight = false
+            if (generation != refreshGeneration) return@launch
+            mutableState.value = DashboardState(
+                reading = homeItems(readingResult.getOrDefault(emptyList())),
+                listening = homeItems(listeningResult.getOrDefault(emptyList()).filter(::isLongFormListening)),
+                watching = homeItems(watchingResult.getOrDefault(emptyList()).filter { !it.dismissed && it.resumeSeconds > 0 && it.progressFraction < .95f && it.playable }),
+                loading = false,
+                error = if (readingResult.isFailure && listeningResult.isFailure && watchingResult.isFailure) "Could not load your activity." else null,
+            )
+        }
+    }
+
+    fun dismissReading(book: BookSummary) {
+        val saved = credential ?: return
+        refreshGeneration++
+        viewModelScope.launch {
+            runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.dismissReading(saved, book) } }
+                .onSuccess { mutableState.value = mutableState.value.copy(reading = mutableState.value.reading.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id }, loading = false) }
+                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not remove this book from Home.", loading = false) }
+        }
+    }
+
+    fun dismissWatching(item: VideoItem) {
+        val saved = credential ?: return
+        refreshGeneration++
+        viewModelScope.launch {
+            runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { videoClient.dismissContinueWatching(saved, item) } }
+                .onSuccess { mutableState.value = mutableState.value.copy(watching = mutableState.value.watching.filterNot { it.libraryId == item.libraryId && it.id == item.id }, loading = false) }
+                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not remove this video from Home.", loading = false) }
+        }
+    }
+
+    fun dismissListening(item: ContinueListening) = setListeningDismissed(item, true)
+    fun restoreListening(item: ContinueListening) = setListeningDismissed(item, false)
+
+    fun resolveListening(item: ContinueListening, onResolved: (AudioTrack) -> Unit) {
+        val saved = credential ?: return onResolved(item.track)
+        viewModelScope.launch {
+            val latest = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.latestListening(saved, item) } }.getOrNull()
+            onResolved((latest ?: item).track)
+        }
+    }
+
+    private fun setListeningDismissed(item: ContinueListening, dismissed: Boolean) {
+        val saved = credential ?: return
+        refreshGeneration++
+        viewModelScope.launch {
+            runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.setListeningDismissed(saved, item, dismissed) } }
+                .onSuccess {
+                    mutableState.value = mutableState.value.copy(listening = if (dismissed) {
+                        mutableState.value.listening.filterNot { it.track.libraryId == item.track.libraryId && it.track.id == item.track.id }
+                    } else homeItems(listOf(item) + mutableState.value.listening), loading = false)
+                }
+                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not update this item on Home.", loading = false) }
+        }
+    }
+}
+
+private fun DashboardSnapshot.toDashboardState() = DashboardState(
+    reading = homeItems(reading),
+    listening = homeItems(listening.filter(::isLongFormListening)),
+    watching = homeItems(watching.filter { !it.dismissed && it.resumeSeconds > 0 && it.progressFraction < .95f && it.playable }),
+    loading = false,
+)
+
+internal const val HOME_SECTION_LIMIT = 5
+internal fun <T> homeItems(values: List<T>): List<T> = values.take(HOME_SECTION_LIMIT)
+internal fun isLongFormListening(item: ContinueListening): Boolean = item.track.libraryKind == "audiobooks" || item.track.libraryKind == "podcasts"

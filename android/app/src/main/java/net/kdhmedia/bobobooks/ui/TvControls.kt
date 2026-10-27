@@ -1,0 +1,157 @@
+package net.kdhmedia.bobobooks.ui
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import android.view.KeyEvent
+
+internal enum class TvHoldResult { Pass, Trigger, Consume }
+
+/** Shared spatial-focus motion for TV cards; large enough to read at distance without reflow. */
+internal const val TV_CARD_FOCUS_SCALE = 1.035f
+
+/** Avoid graphics/draw modifier nodes on the many idle TV controls. */
+@Composable
+internal fun Modifier.tvFocusVisual(
+    focused: Boolean,
+    shape: Shape,
+    selected: Boolean = false,
+    focusedScale: Float = TV_CARD_FOCUS_SCALE,
+): Modifier = this
+    .then(if (focused && focusedScale != 1f) Modifier.scale(focusedScale).zIndex(1f) else Modifier)
+    .then(
+        when {
+            focused -> Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape)
+            selected -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
+            else -> Modifier
+        },
+    )
+
+internal class TvSelectHoldState {
+    private var triggered = false
+
+    fun handle(select: Boolean, action: Int, repeatCount: Int, longPress: Boolean): TvHoldResult {
+        if (!select) return TvHoldResult.Pass
+        if (action == KeyEvent.ACTION_DOWN && (longPress || repeatCount > 0)) {
+            if (triggered) return TvHoldResult.Consume
+            triggered = true
+            return TvHoldResult.Trigger
+        }
+        if (action == KeyEvent.ACTION_UP && triggered) {
+            triggered = false
+            return TvHoldResult.Consume
+        }
+        return TvHoldResult.Pass
+    }
+
+    /** The popup consumes the opening key-up, so the card must not await it. */
+    fun releaseOwnedByPopup() { triggered = false }
+}
+
+internal class TvContextMenuInputGuard {
+    private var awaitingOpeningRelease = true
+
+    fun consume(select: Boolean, action: Int): Boolean {
+        if (!awaitingOpeningRelease || !select) return false
+        if (action == KeyEvent.ACTION_UP) awaitingOpeningRelease = false
+        return true
+    }
+}
+
+@Composable
+internal fun TvContextDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val guard = remember(expanded) { TvContextMenuInputGuard() }
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = Modifier.onPreviewKeyEvent { event ->
+            val native = event.nativeKeyEvent
+            guard.consume(tvRemoteAction(native.keyCode) == TvRemoteAction.Select, native.action)
+        },
+        content = content,
+    )
+}
+
+@Composable
+internal fun Modifier.tvRemoteLongPress(enabled: Boolean = true, onLongPress: () -> Unit): Modifier {
+    val hold = remember { TvSelectHoldState() }
+    return if (!enabled) this else onPreviewKeyEvent { event ->
+        val native = event.nativeKeyEvent
+        when (hold.handle(tvRemoteAction(native.keyCode) == TvRemoteAction.Select, native.action, native.repeatCount, native.isLongPress)) {
+            TvHoldResult.Pass -> false
+            TvHoldResult.Trigger -> {
+                onLongPress()
+                hold.releaseOwnedByPopup()
+                true
+            }
+            TvHoldResult.Consume -> true
+        }
+    }
+}
+
+/** A compact TV control whose focus position remains obvious from viewing distance. */
+@Composable
+internal fun TvIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    selectedState: Boolean? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(52.dp)
+            .semantics { selectedState?.let { selected = it } }
+            .onFocusChanged { focused = it.isFocused }
+            .tvFocusVisual(focused, shape, focusedScale = 1.06f),
+    ) {
+        Icon(icon, contentDescription, Modifier.size(30.dp), tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** A text-valued transport control for state that cannot be communicated by an icon alone. */
+@Composable
+internal fun TvTextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, active: Boolean = false) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.size(width = 64.dp, height = 52.dp).semantics { selected = active }
+            .onFocusChanged { focused = it.isFocused }
+            .tvFocusVisual(focused, shape, focusedScale = 1.06f),
+    ) {
+        Text(label, color = if (focused || active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+internal fun Modifier.tvFocusBorder(): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    return this.onFocusChanged { focused = it.isFocused }.tvFocusVisual(focused, shape, focusedScale = 1f)
+}

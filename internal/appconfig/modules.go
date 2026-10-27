@@ -1,0 +1,69 @@
+package appconfig
+
+import "fmt"
+
+// Module is an optional part of BoboBooks. The core (books, comics, manga,
+// reading position, sync, accounts) is always on; a module that is off is never
+// constructed: no routes, workers, caches or scans.
+type Module struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Kinds       []string `json:"-"`
+}
+
+// Modules lists every optional module in display order.
+var Modules = []Module{
+	{ID: "video", Name: "Video", Description: "Movies, TV and anime with streaming, subtitles and resume.", Kinds: []string{"movies", "tv", "anime"}},
+	{ID: "audio", Name: "Audio", Description: "Audiobooks, podcasts and music with queue, playlists and chapters.", Kinds: []string{"audiobooks", "podcasts", "music"}},
+	{ID: "documents", Name: "Documents", Description: "Documents and the wiki vault.", Kinds: []string{"documents", "vault"}},
+}
+
+// ModuleForKind returns the module a library kind belongs to, or "" for the core.
+func ModuleForKind(kind string) string {
+	for _, module := range Modules {
+		for _, candidate := range module.Kinds {
+			if candidate == kind {
+				return module.ID
+			}
+		}
+	}
+	return ""
+}
+
+// ModuleEnabled reports whether a module runs. An explicit setting always wins;
+// otherwise a module runs exactly when a library needs it, so an install that
+// only has books never pays for video or audio.
+func (cfg Config) ModuleEnabled(id string) bool {
+	if enabled, ok := cfg.Modules[id]; ok {
+		return enabled
+	}
+	for _, library := range cfg.Libraries {
+		if ModuleForKind(library.Kind) == id {
+			return true
+		}
+	}
+	return false
+}
+
+// EnabledModules returns the effective state of every module.
+func (cfg Config) EnabledModules() map[string]bool {
+	state := make(map[string]bool, len(Modules))
+	for _, module := range Modules {
+		state[module.ID] = cfg.ModuleEnabled(module.ID)
+	}
+	return state
+}
+
+func (cfg Config) validateModules() error {
+	for id := range cfg.Modules {
+		known := false
+		for _, module := range Modules {
+			known = known || module.ID == id
+		}
+		if !known {
+			return fmt.Errorf("modules.%s is not a known module", id)
+		}
+	}
+	return nil
+}

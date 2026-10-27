@@ -1,0 +1,128 @@
+package reading
+
+import "sort"
+
+type ExportEntry struct {
+	Position Position   `json:"position"`
+	History  []Position `json:"history,omitempty"`
+}
+
+type AccountExport struct {
+	Version int           `json:"version"`
+	Items   []ExportEntry `json:"items"`
+}
+
+// ExportAccount returns all current and recent reading positions for one
+// account, including dismissed items that ordinary Continue views omit.
+func (s *Store) ExportAccount(account string) AccountExport {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := AccountExport{Version: 1, Items: make([]ExportEntry, 0, len(s.data.Accounts[account]))}
+	for key, position := range s.data.Accounts[account] {
+		result.Items = append(result.Items, ExportEntry{Position: clonePosition(position), History: clonePositions(s.data.History[account][key])})
+	}
+	sort.Slice(result.Items, func(i, j int) bool {
+		left, right := result.Items[i].Position, result.Items[j].Position
+		if left.LibraryID == right.LibraryID {
+			return left.BookID < right.BookID
+		}
+		return left.LibraryID < right.LibraryID
+	})
+	return result
+}
+
+func (s *Store) History(account, libraryID, bookID string) []Position {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return clonePositions(s.data.History[account][readingKey(libraryID, bookID)])
+}
+
+func (s *Store) Get(account, libraryID, bookID string) (Position, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	position, ok := s.data.Accounts[account][readingKey(libraryID, bookID)]
+	return clonePosition(position), ok
+}
+
+func (s *Store) FindKoSyncDocument(account, document string) (Position, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, position := range s.data.Accounts[account] {
+		if position.KoSyncDocument == document || containsString(position.KoSyncDocuments, document) {
+			return clonePosition(position), true
+		}
+	}
+	return Position{}, false
+}
+
+func (s *Store) List(account string, finished bool) []Position {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return listPositions(s.data.Accounts[account], finished, 0, "")
+}
+
+// ListLimit returns only the newest matching positions. The working set stays
+// bounded by limit, so small navigation surfaces do not clone an entire large
+// account history merely to show its first rows. A non-positive limit means
+// unbounded and retains List's export-oriented behavior.
+func (s *Store) ListLimit(account string, finished bool, limit int) []Position {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return listPositions(s.data.Accounts[account], finished, limit, "")
+}
+
+// ListLibraryLimit returns newest positions for one shelf without cloning or
+// sorting unrelated account history.
+func (s *Store) ListLibraryLimit(account string, finished bool, libraryID string, limit int) []Position {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return listPositions(s.data.Accounts[account], finished, limit, libraryID)
+}
+
+func (s *Store) Has(account string, finished bool) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, position := range s.data.Accounts[account] {
+		if position.Finished == finished && !position.Dismissed {
+			return true
+		}
+	}
+	return false
+}
+
+func listPositions(source map[string]Position, finished bool, limit int, libraryID string) []Position {
+	capacity := len(source)
+	if limit > 0 && capacity > limit {
+		capacity = limit
+	}
+	positions := make([]Position, 0, capacity)
+	for _, position := range source {
+		if position.Finished != finished || position.Dismissed || libraryID != "" && position.LibraryID != libraryID {
+			continue
+		}
+		index := sort.Search(len(positions), func(index int) bool { return positionBefore(position, positions[index]) })
+		if limit > 0 && index >= limit {
+			continue
+		}
+		positions = append(positions, Position{})
+		copy(positions[index+1:], positions[index:])
+		positions[index] = position
+		if limit > 0 && len(positions) > limit {
+			positions = positions[:limit]
+		}
+	}
+	for index := range positions {
+		positions[index] = clonePosition(positions[index])
+	}
+	return positions
+}
+
+func positionBefore(left, right Position) bool {
+	if left.UpdatedAt != right.UpdatedAt {
+		return left.UpdatedAt > right.UpdatedAt
+	}
+	if left.LibraryID != right.LibraryID {
+		return left.LibraryID < right.LibraryID
+	}
+	return left.BookID < right.BookID
+}

@@ -1,0 +1,29 @@
+.book .cover-frame { position: relative; }
+.book-reading-bar {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 0;
+  height: 4px;
+  background: color-mix(in srgb, var(--line) 82%, transparent);
+}
+.book-reading-bar::after {
+  content: "";
+  display: block;
+  width: var(--progress);
+  height: 100%;
+  background: var(--accent);
+}
+.book-reading-bar.is-finished::after { width: 100%; }
+.book-reading-label {
+  flex: 0 0 auto !important;
+  color: var(--accent) !important;
+  font-size: 12px !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.book-reading-label.is-finished { font-weight: 700; }
+.book-list-copy .book-reading-label { margin-top: 2px; }
+@media (max-width: 560px) {
+  .book-meta { flex-wrap: wrap; }
+  .book-reading-bar { height: 3px; }
+}

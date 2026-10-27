@@ -1,0 +1,133 @@
+package net.kdhmedia.bobobooks.reader.comic
+
+import android.os.Bundle
+import android.view.KeyEvent
+import java.io.File
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
+import net.kdhmedia.bobobooks.catalogue.BookSummary
+import net.kdhmedia.bobobooks.catalogue.PublicationOpener
+import net.kdhmedia.bobobooks.ui.theme.BoboBooksTheme
+import net.kdhmedia.bobobooks.reader.ReaderHardwareNavigationPreferences
+import net.kdhmedia.bobobooks.reader.ReaderPageTurn
+import net.kdhmedia.bobobooks.reader.FixedLayoutLocalProgressStore
+import net.kdhmedia.bobobooks.reader.FixedLayoutReaderKind
+import net.kdhmedia.bobobooks.reader.fixedLayoutProgressIdentity
+import net.kdhmedia.bobobooks.reader.fixedLayoutStorageKey
+import net.kdhmedia.bobobooks.reader.opensReaderControls
+import net.kdhmedia.bobobooks.reader.readerPageTurn
+import kotlinx.coroutines.flow.MutableSharedFlow
+import net.kdhmedia.bobobooks.reader.pdf.PdfProgressViewModel
+import net.kdhmedia.bobobooks.reader.pdf.FixedLayoutLocatorKind
+
+class ComicReaderActivity : ComponentActivity() {
+    private val progress: PdfProgressViewModel by viewModels()
+    private val pageTurns = MutableSharedFlow<ReaderPageTurn>(extraBufferCapacity = 1)
+    private val controlRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val hardwarePreferences by lazy { ReaderHardwareNavigationPreferences(this) }
+    private val localProgress by lazy { FixedLayoutLocalProgressStore(this, FixedLayoutReaderKind.Comic) }
+    private var progressKey = ""
+    private var latestPage: Int? = null
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val requested = intent.getStringExtra(EXTRA_PATH)?.let(::File)
+        val root = File(filesDir, "publications").canonicalFile
+        val file = requested?.canonicalFile?.takeIf { it.isFile && it.path.startsWith(root.path + File.separator) }
+        if (file == null) {
+            finish()
+            return
+        }
+        enableEdgeToEdge()
+        @Suppress("DEPRECATION")
+        val nextBook = intent.getSerializableExtra(EXTRA_NEXT_BOOK) as? BookSummary
+        val nextChapter: (() -> Unit)? = nextBook?.let { next ->
+            {
+                val credential = DeviceCredentialStore(this).load()
+                if (credential != null) lifecycleScope.launch {
+                    runCatching { PublicationOpener(this@ComicReaderActivity).prepare(credential, next) }
+                        .onSuccess {
+                            startActivity(it)
+                            finish()
+                        }
+                }
+            }
+        }
+        val legacyProgressKey = intent.getStringExtra(EXTRA_PROGRESS_KEY).orEmpty()
+        val progressIdentity = fixedLayoutProgressIdentity(
+            intent.getStringExtra(EXTRA_LIBRARY_ID).orEmpty(),
+            intent.getStringExtra(EXTRA_BOOK_ID).orEmpty(),
+            legacyProgressKey,
+        )
+        progressKey = progressIdentity?.let { fixedLayoutStorageKey(it.libraryId, it.bookId) } ?: legacyProgressKey
+        localProgress.migrateLegacyKey(legacyProgressKey, progressKey)
+        setContent {
+            BoboBooksTheme {
+                val progressState by progress.state.collectAsStateWithLifecycle()
+                ComicReaderScreen(
+                    file = file,
+                    title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
+                    progressKey = progressKey,
+                    requestedPage = progressState.requestedPage,
+                    onRequestedPageConsumed = progress::consumedRequestedPage,
+                    onReady = { pageCount, localPage -> latestPage = localPage; progressIdentity?.let { progress.open(it.libraryId, it.bookId, pageCount, localPage, FixedLayoutLocatorKind.Comic) } },
+                    onPage = { page -> latestPage = page; progress.pageChanged(page) },
+                    onClose = ::finish,
+                    onNextChapter = nextChapter,
+                    pageTurns = pageTurns,
+                    controlRequests = controlRequests,
+                )
+                progressState.prompt?.let { prompt ->
+                    AlertDialog(
+                        onDismissRequest = {},
+                        title = { Text("Reading position changed") },
+                        text = { Text("Another device is on page ${prompt.remotePage + 1}. This device is on page ${prompt.localPage + 1}.") },
+                        confirmButton = { TextButton(onClick = progress::useRemote) { Text("Go to page ${prompt.remotePage + 1}") } },
+                        dismissButton = { TextButton(onClick = progress::keepLocal) { Text("Keep page ${prompt.localPage + 1}") } },
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (opensReaderControls(keyCode)) {
+            if (event.repeatCount == 0) controlRequests.tryEmit(Unit)
+            return true
+        }
+        val turn = readerPageTurn(keyCode, hardwarePreferences.volumeButtonsEnabled()) ?: return super.onKeyDown(keyCode, event)
+        if (event.repeatCount == 0) pageTurns.tryEmit(turn)
+        return true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        progress.retryPending()
+    }
+
+    override fun onPause() {
+        latestPage?.let { localProgress.saveNow(progressKey, it) }
+        super.onPause()
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        if (readerPageTurn(keyCode, hardwarePreferences.volumeButtonsEnabled()) != null) true else super.onKeyUp(keyCode, event)
+
+    companion object {
+        const val EXTRA_PATH = "publication_path"
+        const val EXTRA_TITLE = "publication_title"
+        const val EXTRA_PROGRESS_KEY = "publication_progress_key"
+        const val EXTRA_LIBRARY_ID = "publication_library_id"
+        const val EXTRA_BOOK_ID = "publication_book_id"
+        const val EXTRA_NEXT_BOOK = "next_publication"
+    }
+}

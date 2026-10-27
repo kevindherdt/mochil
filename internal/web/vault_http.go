@@ -1,0 +1,100 @@
+package web
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"opdshelf/internal/vaultwriter"
+)
+
+type vaultMutationRequest struct {
+	Path     string `json:"path"`
+	Content  string `json:"content"`
+	Revision string `json:"revision"`
+}
+
+func (m *multiServer) apiVaultMutation(w http.ResponseWriter, r *http.Request) {
+	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/vaults/"), "/"), "/")
+	if len(parts) < 2 {
+		http.NotFound(w, r)
+		return
+	}
+	library, ok := m.library(parts[0])
+	if !ok || library.Kind != "vault" || library.Documents == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if library.VaultWriter == nil {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "Wiki editing is disabled for this library"})
+		return
+	}
+	var input vaultMutationRequest
+	if err := decodeJSONRequest(w, r, vaultwriter.MaximumPageBytes+4096, &input, true); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Could not read that Wiki change"})
+		return
+	}
+	var err error
+	status := http.StatusCreated
+	switch {
+	case r.Method == http.MethodPost && len(parts) == 2 && parts[1] == "folders":
+		err = library.VaultWriter.CreateFolder(input.Path)
+	case r.Method == http.MethodPost && len(parts) == 2 && parts[1] == "pages":
+		_, err = library.VaultWriter.CreatePage(input.Path, []byte(input.Content))
+	case r.Method == http.MethodPut && len(parts) == 3 && parts[1] == "pages":
+		item, found := library.Documents.Item(parts[2])
+		if !found || item.Format != "md" {
+			http.NotFound(w, r)
+			return
+		}
+		status = http.StatusOK
+		_, err = library.VaultWriter.UpdatePage(item.Path, input.Revision, []byte(input.Content))
+	case r.Method == http.MethodPatch && len(parts) == 3 && parts[1] == "pages":
+		item, found := library.Documents.Item(parts[2])
+		if !found || item.Format != "md" {
+			http.NotFound(w, r)
+			return
+		}
+		status = http.StatusOK
+		err = library.VaultWriter.MovePage(item.Path, input.Path, input.Revision)
+	case r.Method == http.MethodDelete && len(parts) == 3 && parts[1] == "pages":
+		item, found := library.Documents.Item(parts[2])
+		if !found || item.Format != "md" {
+			http.NotFound(w, r)
+			return
+		}
+		status = http.StatusOK
+		err = library.VaultWriter.TrashPage(item.Path, input.Revision)
+	default:
+		w.Header().Set("Allow", "POST, PUT, PATCH, DELETE")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if err != nil {
+		writeVaultMutationError(w, err)
+		return
+	}
+	if _, err = library.Documents.Scan(); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{
+			"error":           "Your Wiki change was saved, but the library index could not refresh. Refresh the library before making another change; do not repeat this operation.",
+			"code":            "vault_index_refresh_failed",
+			"committed":       true,
+			"index_refreshed": false,
+		})
+		return
+	}
+	writeJSON(w, status, map[string]any{"ok": true, "committed": true, "index_refreshed": true})
+}
+
+func writeVaultMutationError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, vaultwriter.ErrConflict):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "This page changed in Obsidian or another browser. Reload it before saving."})
+	case errors.Is(err, vaultwriter.ErrExists):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "A page or folder with that name already exists"})
+	case errors.Is(err, vaultwriter.ErrInvalidPath):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Choose a valid location inside the vault"})
+	default:
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "BoboBooks could not safely write that Wiki change"})
+	}
+}

@@ -1,0 +1,60 @@
+.dashboard-lanes{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.dashboard-lanes>.dashboard-reading,.dashboard-media-lane{min-width:0}
+.dashboard-lanes .dashboard-reading>header h2{font-family:"Source Sans","Segoe UI",sans-serif;font-weight:720;letter-spacing:-.02em}
+.audio-reading .audio-item{border-bottom:0}
+@media(hover:hover) and (pointer:fine){
+  .dashboard-reading :is(.reading-dismiss,.video-reading-dismiss,.audio-dismiss){opacity:0;transition:opacity .14s ease}
+  .dashboard-reading :is(.reading-item,.video-reading-card,.audio-item):is(:hover,:focus-within) :is(.reading-dismiss,.video-reading-dismiss,.audio-dismiss){opacity:1}
+}
+@media(prefers-reduced-motion:reduce){.dashboard-reading :is(.reading-dismiss,.video-reading-dismiss,.audio-dismiss){transition:none}}
+@media(min-width:1180px){
+  .dashboard-lanes{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(28px,3vw,52px);row-gap:4px;align-items:start}
+  .dashboard-lanes>#reading-rail{grid-column:1}
+  .dashboard-lanes>.dashboard-media-lane{grid-column:2}
+  .dashboard-lanes>.dashboard-reading,
+  .dashboard-media-lane>.dashboard-reading{margin-top:clamp(28px,4vh,44px)}
+  .dashboard-lanes>.dashboard-reading .reading-track{
+    grid-auto-flow:row;
+    grid-auto-columns:auto;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    overflow-x:visible;
+    scroll-snap-type:none;
+  }
+}
+
+/* One card for everything you can resume. Books, shows and audio differ only
+   in the shape of their art; the card, spacing, type and progress bar are shared. */
+.dashboard-reading{--resume-card:136px;--resume-art:120px}
+.dashboard-reading .reading-track{grid-auto-columns:clamp(280px,86vw,340px)}
+.dashboard-reading .reading-item>a,
+.dashboard-reading .video-reading-item,
+.dashboard-reading.audio-reading .audio-open,
+.dashboard-reading.audio-reading .podcast-episode .audio-open{min-height:var(--resume-card);display:grid;align-items:center;gap:14px;padding:8px 42px 8px 8px;border-radius:12px}
+.dashboard-reading .reading-item>a{grid-template-columns:80px minmax(0,1fr)}
+.dashboard-reading .video-reading-item{grid-template-columns:144px minmax(0,1fr)}
+.dashboard-reading.audio-reading .audio-open,
+.dashboard-reading.audio-reading .podcast-episode .audio-open{grid-template-columns:var(--resume-art) minmax(0,1fr)}
+.dashboard-reading .reading-item img{width:80px;height:var(--resume-art);border-radius:8px}
+.dashboard-reading .video-reading-item>.video-art{width:144px;aspect-ratio:16/9;border-radius:8px}
+.dashboard-reading.audio-reading .audio-item{min-height:var(--resume-card);background:var(--surface);border-radius:12px}
+.dashboard-reading.audio-reading .audio-glyph{width:var(--resume-art);height:var(--resume-art);border-radius:8px}
+.dashboard-reading .reading-item strong,
+.dashboard-reading .video-reading-item strong,
+.dashboard-reading.audio-reading .audio-open strong{display:-webkit-box;overflow:hidden;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;font:600 15px/1.25 "Source Sans","Segoe UI",sans-serif}
+.dashboard-reading .reading-item small,
+.dashboard-reading .video-reading-item small,
+.dashboard-reading.audio-reading .audio-open small{font:400 13px/1.3 "Source Sans","Segoe UI",sans-serif}
+.dashboard-reading.audio-reading .podcast-episode-description{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.dashboard-reading .reading-item i,
+.dashboard-reading .video-reading-item i{height:3px;border-radius:2px}
+
+/* Recently added: a quiet row of covers under Continue reading. */
+.recent-rail{margin-top:34px}
+.recent-rail>header h2{margin:0 0 14px;font:720 20px/1.2 "Source Sans","Segoe UI",sans-serif;letter-spacing:-.02em}
+.recent-track{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(88px,8vw,100px);gap:12px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x proximity;scrollbar-width:none}
+.recent-track::-webkit-scrollbar{display:none}
+.recent-card{display:grid;align-content:start;gap:6px;color:var(--text);text-decoration:none;scroll-snap-align:start}
+.recent-card .cover-frame{display:block;width:100%;aspect-ratio:2/3;overflow:hidden;border-radius:10px}
+.recent-card strong{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;line-height:1.25}
+.recent-card small{overflow:hidden;color:var(--muted);font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.recent-rail[hidden]{display:none}

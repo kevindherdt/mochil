@@ -1,0 +1,38 @@
+import { createAuthorCatalogue } from './author-catalogue.js?v=3'
+import { createBookCatalogue } from './book-catalogue.js?v=4'
+import { createContinueCatalogue } from './continue-catalogue.js?v=1'
+import { createSeriesCatalogue } from './series-catalogue.js?v=5'
+
+export function createPublicationCatalogues({
+  $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager,
+  cards, collections, libraryState, getBrowseMode, getSeriesLayout, getItemLayout,
+  getActiveBucket, onNavigationChange, setCurrentBucket,
+}) {
+  let books, series, authors, continuing
+  books = createBookCatalogue({
+    $, requestJSON, createBoundedWindow, createContinuousPager, cards, collections, libraryState,
+    getItemLayout, getSort: () => getBrowseMode() === 'recent' ? 'recent' : '',
+    isActive: () => ['books', 'recent'].includes(getBrowseMode()),
+    abortSeries: () => { series?.abort(); authors?.abort(); continuing?.abort() },
+    onNavigationChange, setCurrentBucket,
+  })
+  series = createSeriesCatalogue({
+    $, document, escapeHTML, requestJSON, createContinuousPager, cards, collections, libraryState,
+    getBrowseMode, getSeriesLayout, getItemLayout, getActiveBucket,
+    abortBooks: () => { books.abort(); authors?.abort(); continuing?.abort() },
+  })
+  authors = createAuthorCatalogue({
+    $, document, escapeHTML, requestJSON, createContinuousPager, cards, collections, libraryState,
+    getBrowseMode, getItemLayout, getGroupLayout: getSeriesLayout, getActiveBucket,
+    abortOthers: () => { books.abort(); series.abort(); continuing?.abort() },
+  })
+  continuing = createContinueCatalogue({
+    $, requestJSON, cards, collections, libraryState, getBrowseMode, getItemLayout,
+    abortOthers: () => { books.abort(); series.abort(); authors.abort() },
+  })
+  books.bind()
+  series.bind()
+  authors.bind()
+  const abortAll = () => [books, series, authors, continuing].forEach(catalogue => catalogue.abort())
+  return { books, series, authors, continuing, abortAll }
+}

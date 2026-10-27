@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-palette="bobobooks">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1f1b18" />
+    <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
+    <title>BoboBooks</title>
+    <link rel="stylesheet" href="/assets/app.css?v=98" />
+    <link rel="stylesheet" href="/assets/theme-tokens.css?v=1" />
+    <link rel="stylesheet" href="/assets/activity-panel.css?v=1" />
+    <link rel="stylesheet" href="/assets/dashboard.css?v=12" />
+    <link rel="stylesheet" href="/assets/sticky-shell.css?v=13" />
+    <link rel="stylesheet" href="/assets/destination-rail.css?v=2" />
+    <link rel="stylesheet" href="/assets/viewport-action-menus.css?v=2" />
+    <link rel="stylesheet" href="/assets/book-progress.css?v=1" />
+    <link rel="stylesheet" href="/assets/publication-destinations.css?v=11" />
+    <link rel="stylesheet" href="/assets/book-actions.css?v=8" />
+    <link rel="stylesheet" href="/assets/folder-picker.css?v=1" />
+    <link rel="stylesheet" href="/assets/cover-loading.css?v=2" />
+    <link rel="stylesheet" href="/assets/library-menu.css?v=2" />
+    <link rel="stylesheet" href="/assets/ui-polish.css?v=6" />
+  </head>
+  <body>
+    <nav class="masthead" aria-label="Primary navigation">
+      <label class="shelf-switcher masthead-destination"
+        ><span class="sr-only">Home or library</span
+        ><select id="filters" aria-label="Choose Home or a library"></select
+        ><svg class="shelf-chevron" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m8 10 4 4 4-4" /></svg
+      ></label>
+      <div class="shell-context" id="shell-context" hidden></div>
+      <div class="masthead-actions">
+        <label class="search" id="search-panel" aria-hidden="true" inert
+          ><span class="sr-only">Search books</span
+          ><input
+            id="search"
+            type="search"
+            placeholder="Titles, authors, series"
+            autocomplete="off"
+        /></label>
+        <button
+          class="icon-button"
+          id="search-toggle"
+          aria-label="Search books"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m16 16 4 4" />
+          </svg>
+        </button>
+        <button
+          class="icon-button activity-toggle"
+          id="activity-toggle"
+          aria-label="Activity"
+          aria-expanded="false"
+          aria-controls="activity-panel"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 7v5l3 2" /></svg
+          ><span class="activity-dot"></span>
+        </button>
+        <button
+          class="icon-button"
+          data-view="settings"
+          aria-label="Settings"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h7m4 0h5M4 17h5m4 0h7" />
+            <circle cx="13" cy="7" r="2" />
+            <circle cx="11" cy="17" r="2" />
+          </svg>
+        </button>
+      </div>
+    </nav>
+    <main>
+      <section id="library-view" hidden>
+        <div class="library-tools">
+          <div class="browse-controls">
+            <nav class="publication-destinations" id="publication-destinations" aria-label="Browse publication library"></nav>
+            <div class="layout-toggle" id="view-menu" role="group" aria-label="Layout">
+              <button type="button" data-layout="covers" aria-label="Covers" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" /></svg></button>
+              <button type="button" data-layout="list" aria-label="List" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+            </div>
+            <div hidden>
+              <select id="series-layout"><option value="covers"></option><option value="list"></option></select>
+              <select id="item-layout"><option value="covers"></option><option value="list"></option></select>
+              <select id="video-layout"><option value="covers"></option><option value="list"></option></select>
+              <select id="document-layout"><option value="covers"></option><option value="list"></option></select>
+            </div>
+          </div>
+        </div>
+        <p class="catalog-status" id="status" aria-live="polite">
+          Opening the shelves…
+        </p>
+        <nav
+          class="alphabet"
+          id="alphabet"
+          aria-label="Browse by first character"
+        ></nav>
+        <nav
+          class="alphabet media-alphabet"
+          id="media-alphabet"
+          aria-label="Jump by first character"
+          hidden
+        ></nav>
+
+        <div class="series-index" id="series-index"></div>
+        <div
+          class="pagination-sentinel"
+          id="series-sentinel"
+          aria-hidden="true"
+        ></div>
+        <button class="load-more" id="series-load-more" hidden>
+          Load more series
+        </button>
+        <div class="catalog" id="book-catalog" hidden>
+          <div
+            class="virtual-spacer"
+            id="book-top-spacer"
+            aria-hidden="true"
+          ></div>
+          <div
+            class="pagination-sentinel"
+            id="book-start-sentinel"
+            aria-hidden="true"
+          ></div>
+          <button class="load-more" id="book-load-previous" hidden>
+            Load previous books
+          </button>
+          <div class="grid book-grid" id="books"></div>
+          <div
+            class="pagination-sentinel"
+            id="book-sentinel"
+            aria-hidden="true"
+          ></div>
+          <button class="load-more" id="load-more" hidden>
+            Load more books
+          </button>
+          <div
+            class="virtual-spacer"
+            id="book-bottom-spacer"
+            aria-hidden="true"
+          ></div>
+        </div>
+        <div class="collection-index" id="collection-index" hidden></div>
+      </section>
+
+      <section id="settings-view" hidden>
+        <header class="settings-head">
+          <div><h1>Settings</h1></div>
+          <div class="settings-save">
+            <p id="settings-status" role="status"></p>
+            <button class="primary" id="save">Save changes</button>
+          </div>
+        </header>
+        <nav class="settings-nav" aria-label="Settings sections">
+          <button
+            class="active"
+            data-settings-tab="libraries"
+            aria-pressed="true"
+          >
+            Libraries
+          </button>
+          <button data-settings-tab="modules" aria-pressed="false">Modules</button>
+          <button data-settings-tab="sync" aria-pressed="false">
+            Devices &amp; sync
+          </button>
+          <button data-settings-tab="playback" aria-pressed="false">
+            Playback
+          </button>
+          <button data-settings-tab="metadata" aria-pressed="false">
+            Metadata
+          </button>
+          <button data-settings-tab="appearance" aria-pressed="false">
+            Appearance
+          </button>
+          <button data-settings-tab="accounts" aria-pressed="false">
+            Accounts
+          </button>
+        </nav>
+        <section class="settings-panel" data-settings-panel="libraries">
+          <header>
+            <h2>Libraries</h2>
+            <p>
+              Choose what appears here, then manage the server shelves below.
+            </p>
+          </header>
+          <details class="settings-accordion library-visibility-settings">
+            <summary>
+              <span
+                ><strong>Visible in this browser</strong
+                ><small>Choose the shelves shown on this device.</small></span
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m8 10 4 4 4-4" />
+              </svg>
+            </summary>
+            <div class="settings-accordion-body">
+              <p>
+                Hidden shelves stay on the server and can always be restored
+                here.
+              </p>
+              <div
+                class="library-visibility-list"
+                id="library-visibility-list"
+              ></div>
+            </div>
+          </details>
+          <details class="settings-accordion server-library-settings">
+            <summary>
+              <span
+                ><strong>Server libraries</strong
+                ><small
+                  >Folders and storage connected for everyone.</small
+                ></span
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m8 10 4 4 4-4" />
+              </svg>
+            </summary>
+            <div class="settings-accordion-body">
+              <div id="library-settings"></div>
+              <button class="add" id="add-library">Add library</button>
+            </div>
+          </details>
+        </section>
+      </section>
+    </main>
+    <script type="module" src="/assets/app.js?v=296"></script>
+  </body>
+</html>

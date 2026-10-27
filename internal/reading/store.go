@@ -1,0 +1,423 @@
+package reading
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"opdshelf/internal/statefile"
+)
+
+const maximumStateBytes int64 = 64 << 20
+
+type SyncProgress struct {
+	Document   string
+	Progress   string
+	Percentage float64
+	Device     string
+	DeviceID   string
+	Timestamp  int64
+}
+
+type storeData struct {
+	Version  int                              `json:"version"`
+	Accounts map[string]map[string]Position   `json:"accounts"`
+	History  map[string]map[string][]Position `json:"history,omitempty"`
+}
+
+type Store struct {
+	path string
+	mu   sync.RWMutex
+	data storeData
+}
+
+func Open(path string) (*Store, error) {
+	store := &Store{path: path, data: storeData{Version: 1, Accounts: map[string]map[string]Position{}, History: map[string]map[string][]Position{}}}
+	if path != "" {
+		err := statefile.DecodeJSON(path, maximumStateBytes, &store.data)
+		if err == nil {
+			if store.data.Version != 1 {
+				return nil, fmt.Errorf("unsupported reading-state version %d", store.data.Version)
+			}
+			if store.data.Accounts == nil {
+				store.data.Accounts = map[string]map[string]Position{}
+			}
+			if store.data.History == nil {
+				store.data.History = map[string]map[string][]Position{}
+			}
+		} else if !os.IsNotExist(err) {
+			return nil, err
+		}
+	}
+	return store, nil
+}
+
+func readingKey(libraryID, bookID string) string { return libraryID + "\x00" + bookID }
+
+func (s *Store) appendHistoryLocked(account, key string, position Position) {
+	if position.Revision == 0 {
+		return
+	}
+	if s.data.History[account] == nil {
+		s.data.History[account] = map[string][]Position{}
+	}
+	history := s.data.History[account][key]
+	if len(history) > 0 {
+		latest := history[0]
+		if latest.CFI == position.CFI && latest.KoReaderLocator == position.KoReaderLocator && math.Abs(latest.Fraction-position.Fraction) < 1e-9 && latest.UpdatedAt == position.UpdatedAt {
+			return
+		}
+	}
+	history = append([]Position{clonePosition(position)}, history...)
+	if len(history) > 5 {
+		history = history[:5]
+	}
+	s.data.History[account][key] = history
+}
+
+func (s *Store) RestoreHistory(account, libraryID, bookID string, updatedAt int64) (Position, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := cloneStoreData(s.data)
+	key := readingKey(libraryID, bookID)
+	positions := s.data.Accounts[account]
+	current, exists := positions[key]
+	if !exists {
+		return Position{}, os.ErrNotExist
+	}
+	for _, snapshot := range s.data.History[account][key] {
+		if snapshot.UpdatedAt != updatedAt {
+			continue
+		}
+		s.appendHistoryLocked(account, key, current)
+		snapshot = clonePosition(snapshot)
+		snapshot.Revision = current.Revision + 1
+		snapshot.UpdatedAt = time.Now().UnixMilli()
+		snapshot.DeviceID = "history"
+		snapshot.DeviceName = "History restore"
+		positions[key] = snapshot
+		s.appendHistoryLocked(account, key, snapshot)
+		return clonePosition(snapshot), s.persistLocked(previous)
+	}
+	return Position{}, os.ErrNotExist
+}
+
+func (s *Store) saveLocked() error {
+	if s.path == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
+		return err
+	}
+	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".reading-state-*")
+	if err != nil {
+		return err
+	}
+	name := temporary.Name()
+	defer os.Remove(name)
+	if err := temporary.Chmod(0o600); err != nil {
+		temporary.Close()
+		return err
+	}
+	if err := statefile.EncodeJSON(temporary, maximumStateBytes, s.data, true); err != nil {
+		temporary.Close()
+		return err
+	}
+	if err := temporary.Sync(); err != nil {
+		temporary.Close()
+		return err
+	}
+	if err := temporary.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, s.path)
+}
+
+func (s *Store) persistLocked(previous storeData) error {
+	if err := s.saveLocked(); err != nil {
+		s.data = previous
+		return err
+	}
+	return nil
+}
+
+func (s *Store) SetDismissed(account, libraryID, bookID string, dismissed bool) (Position, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	positions := s.data.Accounts[account]
+	key := readingKey(libraryID, bookID)
+	position, exists := positions[key]
+	if !exists {
+		return Position{}, os.ErrNotExist
+	}
+	if position.Dismissed == dismissed {
+		return clonePosition(position), nil
+	}
+	previous := cloneStoreData(s.data)
+	position.Dismissed = dismissed
+	position.Revision++
+	positions[key] = position
+	return clonePosition(position), s.persistLocked(previous)
+}
+
+func (s *Store) Put(account string, next Position, baseRevision int64) (Position, error) {
+	if account == "" || !ValidUpdate(next) {
+		return Position{}, ErrInvalid
+	}
+	next = clonePosition(next)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	positions := s.data.Accounts[account]
+	key := readingKey(next.LibraryID, next.BookID)
+	current := positions[key]
+	if current.Revision != baseRevision {
+		// A renderer can report a slightly different fraction for the same
+		// visible page. A stale client saving that same effective position is
+		// idempotent: acknowledge the authoritative value without replacing its
+		// newer locators, device attribution, timestamps, or revision.
+		if current.Revision > 0 && EquivalentPosition(current, next) {
+			return clonePosition(current), nil
+		}
+		return clonePosition(current), ErrConflict
+	}
+	// Only accepted mutations need a rollback snapshot of the whole store.
+	previous := cloneStoreData(s.data)
+	if positions == nil {
+		positions = map[string]Position{}
+		s.data.Accounts[account] = positions
+	}
+	next.Revision = current.Revision + 1
+	next.KoSyncSeenAt = current.KoSyncSeenAt
+	next.KoSyncDocument = current.KoSyncDocument
+	next.KoSyncDocuments = append([]string(nil), current.KoSyncDocuments...)
+	if next.KoReaderLocator == "" {
+		next.KoReaderLocator = current.KoReaderLocator
+	}
+	// A client without EPUB CFIs (Android, KOReader, the Readium preview) moves the
+	// reader without a new CFI. Keeping the old one would send the web reader back
+	// to where the book used to be, so keep it only while the position has not
+	// meaningfully moved; the text anchor and fraction place the reader instead.
+	if next.CFI == "" && math.Abs(next.Fraction-current.Fraction) <= 0.002 {
+		next.CFI = current.CFI
+	}
+	mergedLocators := make(map[string]string, len(current.Locators)+len(next.Locators))
+	for kind, locator := range current.Locators {
+		mergedLocators[kind] = locator
+	}
+	for kind, locator := range next.Locators {
+		mergedLocators[kind] = locator
+	}
+	if len(mergedLocators) > 0 {
+		next.Locators = mergedLocators
+	}
+	// Likewise a text anchor describes the place it was taken from.
+	if next.WebAnchor == nil && math.Abs(next.Fraction-current.Fraction) <= 0.002 {
+		next.WebAnchor = current.WebAnchor
+	}
+	next.UpdatedAt = time.Now().UnixMilli()
+	if next.Fraction >= .98 {
+		next.Finished = true
+		if current.FinishedAt != 0 {
+			next.FinishedAt = current.FinishedAt
+		} else {
+			next.FinishedAt = next.UpdatedAt
+		}
+	}
+	positions[key] = next
+	s.appendHistoryLocked(account, key, next)
+	return clonePosition(next), s.persistLocked(previous)
+}
+
+func (s *Store) SetFinished(account, libraryID, bookID string, finished bool) (Position, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := cloneStoreData(s.data)
+	positions := s.data.Accounts[account]
+	if positions == nil {
+		positions = map[string]Position{}
+		s.data.Accounts[account] = positions
+	}
+	key := readingKey(libraryID, bookID)
+	position := positions[key]
+	position.LibraryID, position.BookID = libraryID, bookID
+	position.Finished = finished
+	position.Revision++
+	position.UpdatedAt = time.Now().UnixMilli()
+	if finished {
+		position.FinishedAt = position.UpdatedAt
+	} else {
+		position.FinishedAt = 0
+		if position.Fraction >= .98 {
+			position.Fraction = .97
+		}
+	}
+	positions[key] = position
+	return clonePosition(position), s.persistLocked(previous)
+}
+
+func (s *Store) MarkKoSyncSeen(account, libraryID, bookID string, timestamp int64) (Position, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := cloneStoreData(s.data)
+	positions := s.data.Accounts[account]
+	if positions == nil {
+		positions = map[string]Position{}
+		s.data.Accounts[account] = positions
+	}
+	key := readingKey(libraryID, bookID)
+	position := positions[key]
+	position.LibraryID, position.BookID = libraryID, bookID
+	if timestamp > position.KoSyncSeenAt {
+		position.KoSyncSeenAt = timestamp
+	}
+	position.Revision++
+	positions[key] = position
+	return clonePosition(position), s.persistLocked(previous)
+}
+
+func (s *Store) AcceptKoSync(account, libraryID, bookID string, timestamp int64, accepted Position) (Position, error) {
+	accepted = clonePosition(accepted)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := cloneStoreData(s.data)
+	positions := s.data.Accounts[account]
+	if positions == nil {
+		positions = map[string]Position{}
+		s.data.Accounts[account] = positions
+	}
+	key := readingKey(libraryID, bookID)
+	position := clonePosition(positions[key])
+	position.LibraryID, position.BookID = libraryID, bookID
+	position.CFI, position.Fraction, position.WebAnchor = accepted.CFI, accepted.Fraction, accepted.WebAnchor
+	for kind, locator := range accepted.Locators {
+		if position.Locators == nil {
+			position.Locators = map[string]string{}
+		}
+		position.Locators[kind] = locator
+	}
+	if timestamp > position.KoSyncSeenAt {
+		position.KoSyncSeenAt = timestamp
+	}
+	// Keep UpdatedAt unchanged: this is an accepted KOReader location, not a
+	// newer web-originated edit that should be echoed back to KOReader.
+	position.Revision++
+	positions[key] = position
+	return clonePosition(position), s.persistLocked(previous)
+}
+
+func (s *Store) LinkKoSync(account, libraryID, bookID, document string) (Position, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := cloneStoreData(s.data)
+	positions := s.data.Accounts[account]
+	if positions == nil {
+		positions = map[string]Position{}
+		s.data.Accounts[account] = positions
+	}
+	key := readingKey(libraryID, bookID)
+	position := clonePosition(positions[key])
+	position.LibraryID, position.BookID = libraryID, bookID
+	position = addKoSyncDocument(position, document)
+	position.Revision++
+	positions[key] = position
+	return clonePosition(position), s.persistLocked(previous)
+}
+
+func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncProgress, anchor *Anchor) (Position, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := cloneStoreData(s.data)
+	positions := s.data.Accounts[account]
+	if positions == nil {
+		positions = map[string]Position{}
+		s.data.Accounts[account] = positions
+	}
+	key := readingKey(libraryID, bookID)
+	position := clonePosition(positions[key])
+	updatedAt := progress.Timestamp * 1000
+	// KoSync timestamps have one-second precision. Do not replace a genuinely
+	// newer browser location that was saved later in the same sync cycle.
+	if position.UpdatedAt > updatedAt+999 {
+		return clonePosition(position), nil
+	}
+	position.LibraryID, position.BookID = libraryID, bookID
+	position.Fraction = progress.Percentage
+	position.UpdatedAt = updatedAt
+	position.DeviceID = progress.DeviceID
+	position.DeviceName = progress.Device
+	position = addKoSyncDocument(position, progress.Document)
+	position.KoReaderLocator = progress.Progress
+	if anchor != nil {
+		anchorCopy := *anchor
+		position.WebAnchor = &anchorCopy
+	}
+	position.Dismissed = false
+	position.Finished = progress.Percentage >= .98
+	if position.Finished {
+		position.FinishedAt = updatedAt
+	} else {
+		position.FinishedAt = 0
+	}
+	position.Revision++
+	positions[key] = position
+	s.appendHistoryLocked(account, key, position)
+	return clonePosition(position), s.persistLocked(previous)
+}
+
+func addKoSyncDocument(position Position, document string) Position {
+	if document == "" {
+		return position
+	}
+	if position.KoSyncDocument != "" && position.KoSyncDocument != document && !containsString(position.KoSyncDocuments, position.KoSyncDocument) {
+		position.KoSyncDocuments = append(position.KoSyncDocuments, position.KoSyncDocument)
+	}
+	position.KoSyncDocument = document
+	if !containsString(position.KoSyncDocuments, document) {
+		position.KoSyncDocuments = append(position.KoSyncDocuments, document)
+	}
+	if len(position.KoSyncDocuments) > 8 {
+		position.KoSyncDocuments = append([]string(nil), position.KoSyncDocuments[len(position.KoSyncDocuments)-8:]...)
+	}
+	return position
+}
+
+func containsString(values []string, wanted string) bool {
+	for _, value := range values {
+		if value == wanted {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) Delete(account, libraryID, bookID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := readingKey(libraryID, bookID)
+	if _, exists := s.data.Accounts[account][key]; !exists {
+		return nil
+	}
+	previous := cloneStoreData(s.data)
+	delete(s.data.Accounts[account], key)
+	return s.persistLocked(previous)
+}
+
+func (s *Store) DeleteAccount(account string) error {
+	if account == "" {
+		return ErrInvalid
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, positions := s.data.Accounts[account]; !positions {
+		if _, history := s.data.History[account]; !history {
+			return nil
+		}
+	}
+	previous := cloneStoreData(s.data)
+	delete(s.data.Accounts, account)
+	delete(s.data.History, account)
+	return s.persistLocked(previous)
+}

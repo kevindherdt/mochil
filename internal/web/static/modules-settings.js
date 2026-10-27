@@ -1,0 +1,74 @@
+// Settings → Modules: switch optional parts of BoboBooks on or off. The core
+// (books, comics, manga, reading position, sync, accounts) is always on.
+const escapeHTML = (value) =>
+  String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+
+export const modulesPanelHTML = `
+  <section class="settings-panel" data-settings-panel="modules" hidden>
+    <header><h2>Modules</h2><p>Turn optional features on or off. A module that is off does not run at all.</p></header>
+    <div class="system-card module-list" id="module-list"></div>
+    <p class="module-note">Books, comics and manga, reading sync and accounts are always on. Turning a module off hides its libraries and stops its background work. Nothing is deleted.</p>
+  </section>`;
+
+export function mountModulesSettings(document) {
+  if (document.querySelector('[data-settings-panel="modules"]')) return;
+  document.querySelector("#settings-view").insertAdjacentHTML("beforeend", modulesPanelHTML);
+}
+
+// A module with no explicit setting follows its libraries.
+export function effectiveModuleState(module, settings) {
+  const explicit = settings?.modules?.[module.id];
+  if (typeof explicit === "boolean") return explicit;
+  return (settings?.libraries || []).some((library) => module.kinds.includes(library.kind));
+}
+
+export function moduleLibraryCount(module, settings) {
+  return (settings?.libraries || []).filter((library) => module.kinds.includes(library.kind)).length;
+}
+
+export function moduleRowHTML(module, enabled, count) {
+  const usage = count === 0 ? "No libraries use it yet" : `${count} ${count === 1 ? "library" : "libraries"}${enabled ? "" : " hidden while off"}`;
+  return `<div class="module-row"><div><strong>${escapeHTML(module.name)}</strong><span>${escapeHTML(module.description)}</span><small>${usage}</small></div><button type="button" class="module-switch" role="switch" aria-checked="${enabled}" aria-label="${escapeHTML(module.name)}" data-module="${escapeHTML(module.id)}"></button></div>`;
+}
+
+export function createModulesSettings({ document, $, onDirty = () => {} }) {
+  mountModulesSettings(document);
+  let modules = [];
+  let settings = {};
+  let state = {};
+  const touched = new Set();
+
+  function render() {
+    $("#module-list").innerHTML = modules
+      .map((module) => moduleRowHTML(module, state[module.id], moduleLibraryCount(module, settings)))
+      .join("");
+  }
+
+  return {
+    bind() {
+      $("#module-list").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-module]");
+        if (!button) return;
+        state[button.dataset.module] = !state[button.dataset.module];
+        touched.add(button.dataset.module);
+        render();
+        onDirty();
+        $(`[data-module="${button.dataset.module}"]`)?.focus();
+      });
+    },
+    load(nextModules, nextSettings) {
+      modules = nextModules || [];
+      settings = nextSettings || {};
+      touched.clear();
+      state = Object.fromEntries(modules.map((module) => [module.id, effectiveModuleState(module, settings)]));
+      render();
+    },
+    // Only switches the user actually moved become explicit settings; the rest
+    // keep following their libraries.
+    write(target) {
+      if (!touched.size) return;
+      target.modules = { ...(target.modules || {}) };
+      for (const id of touched) target.modules[id] = state[id];
+    },
+  };
+}

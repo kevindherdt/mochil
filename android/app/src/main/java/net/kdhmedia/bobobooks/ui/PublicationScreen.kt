@@ -1,0 +1,261 @@
+package net.kdhmedia.bobobooks.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import net.kdhmedia.bobobooks.catalogue.BookSummary
+import net.kdhmedia.bobobooks.catalogue.AuthorSummary
+import net.kdhmedia.bobobooks.catalogue.LibraryState
+import net.kdhmedia.bobobooks.catalogue.PublicationGrouping
+import net.kdhmedia.bobobooks.catalogue.PublicationLayout
+import net.kdhmedia.bobobooks.catalogue.SeriesSummary
+import net.kdhmedia.bobobooks.catalogue.currentLayout
+import net.kdhmedia.bobobooks.catalogue.isGrouped
+
+@Composable
+fun PublicationScreen(
+    state: LibraryState,
+    coverUrl: (BookSummary) -> String?,
+    seriesCoverUrl: (SeriesSummary) -> String?,
+    authorCoverUrl: (AuthorSummary) -> String?,
+    authorizationHeader: String?,
+    onGrouping: (PublicationGrouping) -> Unit,
+    onLayout: (PublicationLayout) -> Unit,
+    onOpenSeries: (SeriesSummary) -> Unit,
+    onCloseSeries: () -> Unit,
+    onOpenAuthor: (AuthorSummary) -> Unit,
+    onCloseAuthor: () -> Unit,
+    onOpenCollection: (net.kdhmedia.bobobooks.catalogue.PublicationCollection) -> Unit,
+    onCloseCollection: () -> Unit,
+    onRetrySeries: () -> Unit,
+    onReadBook: (BookSummary) -> Unit,
+    onCloseBook: () -> Unit,
+    onSearch: (String) -> Unit,
+    onBucket: (String) -> Unit,
+    onDownloadedOnly: (Boolean) -> Unit,
+    collectionActions: PublicationCollectionActions,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    var searchExpanded by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val twoPane = usesPublicationTwoPane(maxWidth.value.toInt(), state.selectedBook != null || state.selectedSeries != null || state.selectedAuthor != null)
+        if (twoPane) {
+            BackHandler(onBack = if (state.selectedBook != null) onCloseBook else if (state.selectedAuthor != null) onCloseAuthor else onCloseSeries)
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(.43f)) {
+                    PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, authorizationHeader, onGrouping, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
+                }
+                VerticalDivider()
+                Box(Modifier.weight(.57f)) {
+                    state.selectedBook?.let { BookDetail(it, coverUrl(it), authorizationHeader, onCloseBook) }
+                        ?: state.selectedSeries?.let { SeriesDetail(it, state, coverUrl, authorizationHeader, onCloseSeries, onRetrySeries, onLoadMore, onReadBook, collectionActions) }
+                        ?: state.selectedAuthor?.let { AuthorDetail(it, state, coverUrl, authorizationHeader, onCloseAuthor, onRetrySeries, onLoadMore, onReadBook, collectionActions) }
+                }
+            }
+        } else if (state.selectedBook != null) {
+            BackHandler(onBack = onCloseBook)
+            BookDetail(requireNotNull(state.selectedBook), coverUrl(requireNotNull(state.selectedBook)), authorizationHeader, onCloseBook)
+        } else if (state.selectedSeries != null) {
+            BackHandler(onBack = onCloseSeries)
+            SeriesDetail(requireNotNull(state.selectedSeries), state, coverUrl, authorizationHeader, onCloseSeries, onRetrySeries, onLoadMore, onReadBook, collectionActions)
+        } else if (state.selectedAuthor != null) {
+            BackHandler(onBack = onCloseAuthor)
+            AuthorDetail(requireNotNull(state.selectedAuthor), state, coverUrl, authorizationHeader, onCloseAuthor, onRetrySeries, onLoadMore, onReadBook, collectionActions)
+        } else {
+            PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, authorizationHeader, onGrouping, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
+        }
+    }
+}
+
+@Composable
+private fun PublicationBrowse(
+    state: LibraryState,
+    coverUrl: (BookSummary) -> String?,
+    seriesCoverUrl: (SeriesSummary) -> String?,
+    authorCoverUrl: (AuthorSummary) -> String?,
+    authorizationHeader: String?,
+    onGrouping: (PublicationGrouping) -> Unit,
+    onLayout: (PublicationLayout) -> Unit,
+    searchExpanded: Boolean,
+    onToggleSearch: () -> Unit,
+    onOpenSeries: (SeriesSummary) -> Unit,
+    onOpenAuthor: (AuthorSummary) -> Unit,
+    onOpenCollection: (net.kdhmedia.bobobooks.catalogue.PublicationCollection) -> Unit,
+    onCloseCollection: () -> Unit,
+    onRetrySeries: () -> Unit,
+    onReadBook: (BookSummary) -> Unit,
+    onSearch: (String) -> Unit,
+    onBucket: (String) -> Unit,
+    onDownloadedOnly: (Boolean) -> Unit,
+    collectionActions: PublicationCollectionActions,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        PublicationControls(state, onGrouping, onLayout, searchExpanded, state.query.isNotBlank() || state.bucket.isNotBlank() || state.downloadedOnly) {
+            onToggleSearch()
+        }
+        AnimatedVisibility(searchExpanded && state.grouping != PublicationGrouping.Collections) {
+            Column {
+                PublicationSearch(state, onSearch) { if (searchExpanded) onToggleSearch() }
+                if (state.grouping !in setOf(PublicationGrouping.Continue, PublicationGrouping.Collections, PublicationGrouping.Recent)) AlphabetRail(state.bucket, onBucket)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+                    FilterChip(
+                        selected = state.downloadedOnly,
+                        onClick = { onDownloadedOnly(!state.downloadedOnly) },
+                        label = { Text("Downloaded") },
+                    )
+                }
+            }
+        }
+        if (state.openingBookId != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (state.openError != null) {
+            Text(state.openError, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        when {
+            state.grouping == PublicationGrouping.Series && state.series.isEmpty() -> PublicationEmpty("No series were found on this shelf.")
+            state.grouping == PublicationGrouping.Authors && state.authors.isEmpty() -> PublicationEmpty("No authors were found on this shelf.")
+            publicationGroupingUsesBookEmptyState(state.grouping) && visibleBooks(state).isEmpty() -> PublicationEmpty(if (state.downloadedOnly) "No downloaded books on this shelf." else when (state.grouping) { PublicationGrouping.Continue -> "Books you start will appear here."; PublicationGrouping.Recent -> "No recently added books were found."; else -> "This shelf has no books." })
+            state.grouping == PublicationGrouping.Series && state.currentLayout() == PublicationLayout.Covers -> SeriesGrid(state, seriesCoverUrl, authorizationHeader, onOpenSeries, collectionActions.series, onLoadMore, onRetry)
+            state.grouping == PublicationGrouping.Series -> SeriesList(state, coverUrl, authorizationHeader, onOpenSeries, onReadBook, collectionActions, onLoadMore, onRetry, onRetrySeries)
+            state.grouping == PublicationGrouping.Authors -> AuthorBrowse(state, authorCoverUrl, authorizationHeader, onOpenAuthor, onLoadMore, onRetry)
+            state.grouping == PublicationGrouping.Collections -> PublicationCollections(state, coverUrl, authorizationHeader, onOpenCollection, onCloseCollection, onReadBook, collectionActions.book)
+            state.currentLayout() == PublicationLayout.Covers -> BookGrid(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
+            else -> BookList(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
+        }
+    }
+}
+
+internal fun publicationGroupingUsesBookEmptyState(grouping: PublicationGrouping): Boolean =
+    grouping !in setOf(PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Collections)
+
+@Composable
+private fun PublicationSearch(state: LibraryState, onSearch: (String) -> Unit, onDone: () -> Unit) {
+    var draft by remember(state.selected?.id, state.grouping) { mutableStateOf(state.query) }
+    val focusManager = LocalFocusManager.current
+    OutlinedTextField(
+        value = draft,
+        onValueChange = { draft = it },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+        singleLine = true,
+        label = { Text(when (state.grouping) { PublicationGrouping.Series -> "Search series"; PublicationGrouping.Authors -> "Search authors"; else -> "Search books" }) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = if (draft.isNotEmpty()) {
+            {
+                IconButton(onClick = {
+                    draft = ""
+                    onSearch("")
+                }) { Icon(Icons.Default.Close, contentDescription = "Clear search") }
+            }
+        } else null,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            onSearch(draft)
+            focusManager.clearFocus()
+            onDone()
+        }),
+    )
+}
+
+@Composable
+private fun AlphabetRail(selected: String, onSelect: (String) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(listOf("") + listOf("#") + ('A'..'Z').map(Char::toString), key = { if (it.isEmpty()) "all" else it }) { bucket ->
+            FilterChip(
+                selected = selected == bucket,
+                onClick = { onSelect(bucket) },
+                label = { Text(if (bucket.isEmpty()) "All" else bucket) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGrouping) -> Unit, onLayout: (PublicationLayout) -> Unit, searchExpanded: Boolean, filterActive: Boolean, onToggleSearch: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BrowseModeMenu(state.grouping, PublicationGrouping.entries.map { BrowseModeOption(it, publicationGroupingLabel(it)) }, "Publication", onGrouping)
+        Box(Modifier.weight(1f))
+        if (state.grouping != PublicationGrouping.Collections) {
+            IconButton(onClick = onToggleSearch) {
+                Icon(
+                    Icons.Default.Search,
+                    contentDescription = if (searchExpanded) "Close search and filters" else "Search and filter",
+                    tint = if (searchExpanded || filterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        IconButton(onClick = { onLayout(if (state.currentLayout() == PublicationLayout.Covers) PublicationLayout.List else PublicationLayout.Covers) }) {
+            Icon(
+                if (state.currentLayout() == PublicationLayout.Covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                contentDescription = if (state.currentLayout() == PublicationLayout.Covers) "Use list view" else "Use cover view",
+            )
+        }
+    }
+}
+
+internal fun publicationGroupingLabel(grouping: PublicationGrouping) = when (grouping) {
+    PublicationGrouping.Continue -> "Continue"
+    PublicationGrouping.Series -> "Series"
+    PublicationGrouping.Authors -> "Authors"
+    PublicationGrouping.Collections -> "Collections"
+    PublicationGrouping.Books -> "All books"
+    PublicationGrouping.Recent -> "Recently added"
+}
+
+private fun visibleBooks(state: LibraryState): List<BookSummary> {
+    if (!state.downloadedOnly) return state.books
+    val query = state.query.trim().lowercase()
+    return state.downloadedBooks.asSequence()
+        .filter { it.libraryId == state.selected?.id }
+        .filter { query.isEmpty() || it.title.lowercase().contains(query) || it.authors.any { author -> author.lowercase().contains(query) } }
+        .filter { book ->
+            state.bucket.isEmpty() || when (state.bucket) {
+                "#" -> book.title.firstOrNull()?.isLetter() != true
+                else -> book.title.trim().firstOrNull()?.uppercase() == state.bucket
+            }
+        }
+        .toList()
+}

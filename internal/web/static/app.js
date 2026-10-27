@@ -1,0 +1,343 @@
+import { createBookCards } from "./book-cards.js?v=7";
+import { createCollections } from "./collections.js?v=2";
+import { createReadingDashboard } from "./reading-dashboard.js?v=9";
+import { createDeferredVideoController } from "./deferred-video-controller.js?v=2";
+import { createDeferredAudioController } from "./deferred-audio-controller.js?v=11";
+import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=7";
+import { createContinuousPager } from "./continuous-pager.js?v=4";
+import { createLibraryViewRouter } from "./library-view-router.js?v=1";
+import { createBookSelection } from "./book-selection.js?v=2";
+import { createCatalogAlphabet } from "./catalog-alphabet.js?v=3";
+import { createMediaSectionNavigator } from "./media-section-navigator.js?v=2";
+import { createBoundedWindow } from "./bounded-window.js?v=1";
+import { requestJSON } from "./http-json.js?v=2";
+import { loadPlaybackQualityPolicy } from "./playback-quality.js?v=1";
+import { createLibraryVisibility } from "./library-visibility.js?v=2";
+import { createActivityMonitor } from "./activity-monitor.js?v=4";
+import { createThemeController } from "./theme-controller.js?v=4";
+import { createSearchController } from "./search-controller.js?v=2";
+import { bindPopupDismissal } from "./popup-controller.js?v=1";
+import { createShellLayout } from "./shell-layout.js?v=2";
+import { createAppViewController } from "./app-view-controller.js?v=2";
+import { createViewRoute } from "./view-route.js?v=1";
+import { registerServiceWorker } from "./register-sw.js?v=1";
+import { errorSpec, renderStatePanel } from "./state-panel.js?v=1";
+import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=12";
+import { createLibraryLoader } from "./library-loader.js?v=4";
+import { createLibraryState } from "./library-state.js?v=2";
+import { createPublicationCatalogues } from "./publication-catalogues.js?v=7";
+import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
+import { createCollectionsTab } from "./collections-tab.js?v=1";
+import { createRecentRail } from "./recent-rail.js?v=1";
+import { createStatusToast } from "./status-toast.js?v=1";
+import { createLibraryMenu } from "./library-menu.js?v=3";
+import { createAlphabetPeek } from "./alphabet-peek.js?v=1";
+import { createPublicationDestinations } from "./publication-destinations.js?v=7";
+import { escapeHTML } from "./html.js?v=1";
+import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
+
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+$("#shell-context").append($(".library-tools"));
+
+const libraryState = createLibraryState();
+let browseMode = localStorage.getItem("bobobooks-browse-by") || "series";
+if (!["series", "authors", "books"].includes(browseMode)) browseMode = "series";
+let seriesLayout = localStorage.getItem("bobobooks-series-layout") || "covers";
+let itemLayout = localStorage.getItem("bobobooks-item-layout") || "covers";
+let collectionMode = false;
+let activeBucket = "";
+let bookCatalogue;
+let seriesCatalogue, authorCatalogue, continueCatalogue;
+createActivityMonitor({ document, $, escapeHTML, requestJSON });
+installViewportActionMenus({ document, window });
+
+const {
+  author,
+  bookmarkIcon,
+  bookMarkup,
+  installCoverFallbacks,
+  releaseCovers,
+} = createBookCards({ escapeHTML });
+const collectionsController = createCollections({
+  document,
+  $,
+  $$,
+  escapeHTML,
+  requestJSON,
+  bookMarkup,
+  installCoverFallbacks,
+  getSelectedLibrary: libraryState.selected,
+  getItemLayout: () => itemLayout,
+  isActive: () => collectionMode,
+  abortBrowse: () => {
+    bookCatalogue?.abort();
+    seriesCatalogue?.abort();
+    authorCatalogue?.abort();
+    continueCatalogue?.abort();
+  },
+});
+collectionsController.bind();
+createBookSelection({ document, collections: collectionsController });
+loadPlaybackQualityPolicy(requestJSON);
+
+let libraryLoader;
+const libraryVisibility = createLibraryVisibility({
+  onChange: (visibleLibraries) => libraryLoader.applyVisible(visibleLibraries),
+});
+libraryVisibility.bind($("#library-visibility-list"));
+function activateLibraries(ids) {
+  if (typeof libraryVisibility.show === "function") {
+    libraryVisibility.show(ids);
+    return;
+  }
+  // A browser or reverse proxy may briefly retain an older dependency during
+  // a rolling deploy. Saving must still succeed; reloading discovery exposes
+  // newly created libraries because they cannot already be hidden locally.
+  libraryLoader?.load();
+}
+const recentRail = createRecentRail({
+  $, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks,
+  isLibraryVisible: libraryVisibility.isVisible,
+});
+const readingDashboard = createReadingDashboard({
+  document,
+  $,
+  $$,
+  escapeHTML,
+  requestJSON,
+  releaseCovers,
+  installCoverFallbacks,
+  isLibraryVisible: libraryVisibility.isVisible,
+});
+// Home loads Continue reading and Recently added together.
+const loadContinueReading = readingDashboard.load;
+readingDashboard.load = (...args) => {
+  recentRail.load();
+  return loadContinueReading(...args);
+};
+const mediaNavigator = createMediaSectionNavigator($("#media-alphabet"));
+const videoLibrary = createDeferredVideoController({
+  document,
+  $,
+  escapeHTML,
+  requestJSON,
+  isLibraryVisible: libraryVisibility.isVisible,
+  setNavigation: (...args) => {
+    if (!$("#video-index").hidden) mediaNavigator.show(...args);
+  },
+});
+const audioLibrary = createDeferredAudioController({
+  document,
+  $,
+  escapeHTML,
+  requestJSON,
+  isLibraryVisible: libraryVisibility.isVisible,
+  setNavigation: (...args) => {
+    if (!$("#audio-index").hidden) mediaNavigator.show(...args);
+  },
+});
+const deferredRoutes = createDeferredRouteControllers({
+  document, $, $$, escapeHTML, requestJSON,
+  setDocumentNavigation: (...args) => {
+    if (!$("#document-index").hidden) mediaNavigator.show(...args);
+  },
+  onLibraryActivated: activateLibraries,
+  onSettingsSaved: () => libraryLoader.load(),
+});
+createSpatialNavigation({container:$("#books"),selector:".book-open"});
+createSpatialNavigation({container:$("#series-index"),selector:".series-card>button:first-child,.series-row>summary"});
+createSpatialNavigation({container:$("#videos"),selector:".video-open,.video-show>summary,.video-season>summary"});
+const selectedLibraryKind = () => libraryState.selectedRecord()?.kind || "";
+const selectedMetadataProvider = () =>
+  libraryState.selectedRecord()?.metadata_provider || "";
+const isVideoLibrary = () =>
+  ["movies", "tv", "anime"].includes(selectedLibraryKind());
+const isPlannedAudioLibrary = () =>
+  ["audiobooks", "podcasts", "music"].includes(selectedLibraryKind());
+const isDocumentLibrary = () =>
+  ["documents", "vault"].includes(selectedLibraryKind());
+
+const catalogAlphabet = createCatalogAlphabet({
+  element: $("#alphabet"),
+  onFilter: (bucket) => {
+    activeBucket = bucket;
+    renderAlphabet();
+    $(`.letter[data-bucket="${CSS.escape(activeBucket)}"]`)?.focus();
+    loadCurrentView();
+  },
+  onJump: (bucket) => {
+    if (browseMode === "books") {
+      bookCatalogue.jump(bucket);
+      return;
+    }
+    activeBucket = bucket;
+    renderAlphabet();
+    loadCurrentView();
+  },
+});
+
+function renderAlphabet() {
+  const seriesNavigation = [..."#ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((bucket) => ({
+    bucket,
+  }));
+  catalogAlphabet.configure({
+    jump: !collectionMode,
+    active: activeBucket,
+    navigation:
+      browseMode === "books" ? bookCatalogue.navigation() : seriesNavigation,
+  });
+}
+
+const publicationCatalogues = createPublicationCatalogues({
+  $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager,
+  cards: { markup: bookMarkup, bookmarkIcon, installCoverFallbacks, releaseCovers },
+  collections: collectionsController, libraryState,
+  getBrowseMode: () => browseMode, getSeriesLayout: () => seriesLayout,
+  getItemLayout: () => itemLayout, getActiveBucket: () => activeBucket,
+  onNavigationChange: renderAlphabet,
+  setCurrentBucket: bucket => catalogAlphabet.setCurrent(bucket),
+});
+({ books: bookCatalogue, series: seriesCatalogue, authors: authorCatalogue, continuing: continueCatalogue } = publicationCatalogues);
+
+const loadCurrentView = createLibraryViewRouter({
+  $, libraryState, mediaNavigator, videoLibrary, audioLibrary, deferredRoutes, collections: collectionsController,
+  catalogues: publicationCatalogues,
+  getBrowseMode: () => browseMode, isCollectionMode: () => collectionMode,
+  isVideoLibrary, isPlannedAudioLibrary, isDocumentLibrary, selectedLibraryKind, selectedMetadataProvider,
+});
+
+createAlphabetPeek({ document, window });
+createStatusToast({ element: $("#status"), window });
+createLibraryMenu({ document, select: $("#filters") });
+const searchToggle = $("#search-toggle");
+const searchController = createSearchController({
+  masthead: $(".masthead"),
+  panel: $("#search-panel"),
+  toggle: searchToggle,
+  input: $("#search"),
+  label: () => (isDocumentLibrary() ? "Search documents" : "Search books"),
+  onSearch: loadCurrentView,
+});
+let shellLayout, catalogueToolbar;
+const publicationDestinations = createPublicationDestinations({
+  element: $("#publication-destinations"), gestureSurface: $("#library-view"),
+  getBrowseMode: () => browseMode, getCollectionMode: () => collectionMode,
+  onSelect: destination => {
+    collectionMode = destination === "collections";
+    if (!collectionMode) { browseMode = destination; activeBucket = ""; localStorage.setItem("bobobooks-browse-by", destination); }
+    renderAlphabet(); catalogueToolbar?.render(); loadCurrentView();
+  },
+});
+createCollectionsTab({
+  document, requestJSON, select: $("#filters"),
+  getLibrary: libraryState.selected, isSelected: () => collectionMode,
+});
+createThemeController({
+  document,
+  root: document.documentElement,
+  toggle: $("#theme-toggle"),
+  storage: localStorage,
+  media: matchMedia("(prefers-color-scheme: dark)"),
+});
+let viewRoute;
+const viewController = createAppViewController({
+  $,
+  mediaNavigator,
+  searchController,
+  searchToggle,
+  hasLibraries: () => libraryState.visible().length > 0,
+  openSettings: deferredRoutes.openSettings,
+  loadLibrary: loadCurrentView,
+  loadDashboard: () => {
+    readingDashboard.load();
+    videoLibrary.loadContinue?.();
+    audioLibrary.loadContinue?.();
+  },
+  onViewChanged: () => { catalogueToolbar?.render(); viewRoute?.write(); },
+  updateLayout: () => shellLayout.updateStickyMetrics(),
+});
+viewController.bind();
+viewRoute = createViewRoute({
+  window,
+  getView: () => viewController.current(),
+  getLibrary: libraryState.selected,
+  hasLibrary: (id) => libraryState.visible().some((library) => library.id === id),
+  showHome: () => viewController.show("dashboard"),
+  showSettings: () => viewController.show("settings"),
+  showLibrary: (id) => {
+    collectionMode = false;
+    libraryState.select(id);
+    viewController.show("library");
+  },
+});
+
+catalogueToolbar = createCatalogueToolbar({
+  $,
+  $$,
+  escapeHTML,
+  libraryState,
+  getCollectionMode: () => collectionMode,
+  setCollectionMode: (value) => (collectionMode = value),
+  getBrowseMode: () => browseMode,
+  getSeriesLayout: () => seriesLayout,
+  setSeriesLayout: (value) => (seriesLayout = value),
+  getItemLayout: () => itemLayout,
+  setItemLayout: (value) => (itemLayout = value),
+  isVideoLibrary,
+  isAudioLibrary: isPlannedAudioLibrary,
+  isDocumentLibrary,
+  isVaultLibrary: () => selectedLibraryKind() === "vault",
+  renderAlphabet,
+  loadCurrentView,
+  getActiveView: () => viewController.current(),
+  openHome: () => viewController.show("dashboard"),
+  openLibrary: () => viewController.show("library"),
+  onRendered: () => publicationDestinations.sync(),
+});
+catalogueToolbar.bind();
+libraryLoader = createLibraryLoader({
+  requestJSON,
+  libraryVisibility,
+  readingDashboard,
+  videoLibrary,
+  audioLibrary,
+  libraryState,
+  renderToolbar: () => catalogueToolbar.render(),
+  renderAlphabet,
+  isLibraryView: () => viewController.current() === "library",
+  loadCurrentView,
+  setStatus: (message) => ($("#status").textContent = message),
+  onFirstRun: () => viewController.show("settings"),
+  showProblem: (error, retry) => {
+    const target = $("#app-problem");
+    renderStatePanel(target, errorSpec(error, "your library"), { retry });
+    target.hidden = false;
+  },
+  clearProblem: () => { $("#app-problem").hidden = true; },
+});
+$("#finished-toggle").onclick = () => readingDashboard.toggle();
+
+bindPopupDismissal({
+  document,
+  podcastPanel: $("#podcast-manage"),
+  podcastToggle: $("#podcast-manage-toggle"),
+});
+shellLayout = createShellLayout({
+  window,
+  root: document.documentElement,
+  body: document.body,
+  masthead: $(".masthead"),
+  tools: $(".library-tools"),
+  libraryView: $("#library-view"),
+  ResizeObserver,
+  onScroll: (top) => {
+    if (collectionMode) return;
+    if (browseMode === "books" && !$("#book-catalog").hidden) bookCatalogue.updateCurrentFromScroll(top);
+    else if (browseMode === "authors" && !$("#series-index").hidden) authorCatalogue.updateCurrentFromScroll(top, bucket => catalogAlphabet.setCurrent(bucket));
+    else if (browseMode === "series" && !$("#series-index").hidden) seriesCatalogue.updateCurrentFromScroll(top, bucket => catalogAlphabet.setCurrent(bucket));
+  },
+});
+
+libraryLoader.load().then(() => viewRoute.restore());
+registerServiceWorker();

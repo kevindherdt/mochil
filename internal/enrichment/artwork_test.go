@@ -1,0 +1,47 @@
+package enrichment
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestArtworkCacheOnlyFetchesBoundedTMDBImages(t *testing.T) {
+	calls := 0
+	client := &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"image/jpeg"}}, Body: io.NopCloser(strings.NewReader("jpeg")), ContentLength: 4}, nil
+	})}
+	cache := NewArtworkCache(t.TempDir(), 1024, client)
+	for range 2 {
+		path, contentType, err := cache.Fetch(context.Background(), "https://image.tmdb.org/t/p/w342/poster.jpg")
+		if err != nil || contentType != "image/jpeg" {
+			t.Fatalf("path=%q type=%q err=%v", path, contentType, err)
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != "jpeg" {
+			t.Fatalf("cached data=%q err=%v", data, err)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("requests=%d, want cached single request", calls)
+	}
+	if _, _, err := cache.Fetch(context.Background(), "http://127.0.0.1/private.jpg"); err == nil {
+		t.Fatal("private artwork URL was accepted")
+	}
+}
+
+func TestProviderArtworkURLValidation(t *testing.T) {
+	for _, value := range []string{"https://image.tmdb.org/t/p/w342/poster.jpg", "https://assets.hardcover.app/books/cover.webp", "https://covers.openlibrary.org/b/id/12345-M.jpg?default=false"} {
+		if !ValidProviderArtworkURL(value) {
+			t.Fatalf("approved artwork URL rejected: %s", value)
+		}
+	}
+	for _, value := range []string{"http://assets.hardcover.app/cover.jpg", "https://assets.hardcover.app.evil.test/cover.jpg", "https://assets.hardcover.app:443/cover.jpg", "https://assets.hardcover.app/cover.jpg?redirect=x", "https://127.0.0.1/cover.jpg", "https://covers.openlibrary.org/b/id/not-a-number-M.jpg?default=false", "https://covers.openlibrary.org/b/id/12345-L.jpg?default=false", "https://covers.openlibrary.org/b/id/12345-M.jpg", "https://covers.openlibrary.org/b/id/12345-M.jpg?default=true", "https://covers.openlibrary.org.evil.test/b/id/12345-M.jpg?default=false"} {
+		if ValidProviderArtworkURL(value) {
+			t.Fatalf("unsafe artwork URL accepted: %s", value)
+		}
+	}
+}

@@ -1,0 +1,82 @@
+package web
+
+import (
+	"fmt"
+	"math"
+	"net/http"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"opdshelf/internal/catalog"
+)
+
+func (m *multiServer) catalog(w http.ResponseWriter, r *http.Request) {
+	var allBooks []catalog.Book
+	for _, library := range m.libraries {
+		if library.Store != nil {
+			allBooks = append(allBooks, library.Store.Books()...)
+		}
+	}
+	feed := m.root.feed("BoboBooks", "urn:opdshelf:root", allBooks)
+	if m.reading != nil && m.reading.Has(m.readingAccount(r), false) {
+		feed.Entries = append(feed.Entries, navEntry("Continue Reading", "Your recently opened books", m.root.href("/opds/continue"), updated(allBooks), "continue-reading"))
+	}
+	if m.collections != nil && len(m.collections.list(m.readingAccount(r))) > 0 {
+		feed.Entries = append(feed.Entries, navEntry("Collections", "Curated books and series", m.root.href("/opds/collections"), updated(allBooks), "collections"))
+	}
+	for _, library := range m.libraries {
+		if library.Store == nil {
+			continue
+		}
+		books := library.Store.Books()
+		href := m.root.href("/opds/libraries/" + url.PathEscape(library.ID))
+		description := fmt.Sprintf("%d items", len(books))
+		if library.Kind != "" {
+			description += " - " + library.Kind
+		}
+		feed.Entries = append(feed.Entries, navEntry(library.Name, description, href, updated(books), "library:"+library.ID))
+	}
+	m.root.writeFeed(w, feed, "navigation")
+}
+
+func (m *multiServer) opdsContinue(w http.ResponseWriter, r *http.Request) {
+	if m.reading == nil {
+		http.Error(w, "Not found", http.StatusNotFound)
+		return
+	}
+	positions := m.reading.ListLimit(m.readingAccount(r), false, 100)
+	books := make([]catalog.Book, 0, len(positions))
+	type item struct {
+		library  Library
+		book     catalog.Book
+		position readingPosition
+	}
+	items := make([]item, 0, len(positions))
+	for _, position := range positions {
+		library, book, ok := m.findBook(position.LibraryID + "/" + position.BookID)
+		if !ok {
+			continue
+		}
+		books = append(books, book)
+		items = append(items, item{library: library, book: book, position: position})
+	}
+	feed := m.root.feed("Continue Reading", "urn:bobobooks:continue-reading", books)
+	for _, current := range items {
+		authors := make([]Person, 0, len(current.book.Authors))
+		for _, author := range current.book.Authors {
+			authors = append(authors, Person{Name: author})
+		}
+		name := filepath.Base(filepath.FromSlash(current.book.Path))
+		href := m.root.href("/books/" + url.PathEscape(current.library.ID) + "/" + current.book.ID + "/" + url.PathEscape(name))
+		progress := strconv.Itoa(int(math.Round(current.position.Fraction*100))) + "% read"
+		feed.Entries = append(feed.Entries, Entry{
+			ID: "urn:bobobooks:book:" + current.library.ID + ":" + current.book.ID, Title: current.book.Title,
+			Updated: time.UnixMilli(current.position.UpdatedAt).UTC().Format(time.RFC3339), Authors: authors,
+			Content: Content{Type: "text", Text: progress},
+			Links:   []Link{{Rel: acquisitionRel, Href: href, Type: current.book.MediaType, Title: "Download"}},
+		})
+	}
+	m.root.writeFeed(w, feed, "acquisition")
+}

@@ -1,0 +1,381 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+
+	"opdshelf/internal/accounts"
+	"opdshelf/internal/acquisition"
+	"opdshelf/internal/annotations"
+	"opdshelf/internal/audio"
+	"opdshelf/internal/catalog"
+	"opdshelf/internal/document"
+	"opdshelf/internal/enrichment"
+	"opdshelf/internal/externallibrary"
+	"opdshelf/internal/health"
+	"opdshelf/internal/ingest"
+	"opdshelf/internal/jobs"
+	"opdshelf/internal/metadata"
+	"opdshelf/internal/podcast"
+	catalogquery "opdshelf/internal/query"
+	"opdshelf/internal/reading"
+	settingssvc "opdshelf/internal/settings"
+	"opdshelf/internal/vaultwriter"
+	"opdshelf/internal/video"
+	"opdshelf/internal/wiki"
+)
+
+type Library struct {
+	ID               string
+	Name             string
+	Kind             string
+	SourceType       string
+	SourcePath       string
+	MetadataWrites   bool
+	MetadataProvider string
+	Store            catalog.Backend
+	Video            *video.Store
+	Audio            *audio.Store
+	Documents        *document.Store
+	VaultWriter      *vaultwriter.Writer
+	PageStreaming    bool
+}
+
+type MultiConfig struct {
+	PublicURL  string
+	Username   string
+	Password   string
+	Sessions   *SessionContinuity
+	ConfigJSON func() ([]byte, error)
+	// Modules is the effective on/off state of each optional module. Nil means
+	// every module is on, which keeps single-library and test setups unchanged.
+	Modules                map[string]bool
+	SaveConfig             func([]byte) error
+	ApplyConfig            func([]byte) (SettingsApplyResult, error)
+	ScanLibrary            func(string) (string, error)
+	Restart                func()
+	CoverCache             string
+	CoverCacheMaximumBytes int64
+	CoverMaximumWidth      int
+	CoverMaximumHeight     int
+	CoverJPEGQuality       int
+	// BrowseRoots limits the folders administrators can browse when choosing a library location.
+	BrowseRoots                  []string
+	PublicationCache             string
+	PublicationCacheBytes        int64
+	PublicationCacheExpiry       time.Duration
+	KoSyncEnabled                bool
+	DisableKoSyncWebReaderBridge bool
+	KoSyncDatabase               string
+	KoSyncRegistration           bool
+	KoSyncProvider               string
+	KoSyncServerURL              string
+	KoSyncUsername               string
+	KoSyncPassword               string
+	ReadingState                 string
+	VideoState                   string
+	AudioState                   string
+	AudioQueueState              string
+	AudioFavoritesState          string
+	AudioPlaylistsState          string
+	PodcastState                 string
+	PodcastDownloads             string
+	PodcastDownloadBytes         int64
+	VideoPreferences             string
+	VideoMetadataState           string
+	VideoMetadataArtworkCache    string
+	VideoMetadataArtworkBytes    int64
+	DefaultVideoPreferences      video.LanguagePreferences
+	TMDBToken                    string
+	HardcoverToken               string
+	SubtitleExtractor            video.SubtitleExtractor
+	HLS                          *video.HLSStore
+	VideoArtwork                 *video.ArtworkStore
+	VideoPreviews                *video.PreviewStore
+	AudioArtwork                 *audio.ArtworkStore
+	AudioHLS                     *audio.HLSStore
+	AudioAnalysis                *audio.AnalysisQueue
+	RuntimeJobs                  *jobs.Pool
+	CollectionsState             string
+	MetadataReviewState          string
+	MetadataOverrideState        string
+	MetadataBackupDirectory      string
+	CalibreDBCommand             string
+	AndroidAPK                   string
+	AndroidDiagnosticsState      string
+	ManagedIngest                *ingest.Executor
+	AccountsState                string
+}
+
+type SettingsApplyResult = settingssvc.ApplyResult
+
+type multiServer struct {
+	cfg                    MultiConfig
+	libraries              []Library
+	handlers               map[string]http.Handler
+	root                   *Server
+	covers                 *coverCache
+	publications           *acquisition.PublicationCache
+	kosync                 *koSyncStore
+	kosyncRemote           *koSyncRemote
+	reading                *reading.Store
+	readingSync            *reading.SyncCoordinator
+	annotations            *annotations.Store
+	videoProgress          *video.ProgressStore
+	audioProgress          *audio.ProgressStore
+	audioQueue             *audio.QueueStore
+	audioFavorites         *audio.QueueStore
+	audioPlaylists         *audio.PlaylistStore
+	podcasts               *podcast.Store
+	podcastDownloads       *podcast.Downloader
+	videoPreferences       *video.PreferenceStore
+	videoMetadata          *video.MetadataStore
+	metadataArtwork        *enrichment.ArtworkCache
+	subtitles              video.SubtitleExtractor
+	hls                    *video.HLSStore
+	videoArtwork           *video.ArtworkStore
+	videoPreviews          *video.PreviewStore
+	audioArtwork           *audio.ArtworkStore
+	audioHLS               *audio.HLSStore
+	audioAnalysis          *audio.AnalysisQueue
+	collections            *collectionStore
+	externalLibrary        *externallibrary.Store
+	metadataJobs           *metadata.JobStore
+	metadataOverrides      *catalog.OverrideStore
+	metadataApplyMu        sync.Mutex
+	ingestPreviewMu        sync.Mutex
+	ingestPreviews         map[string]cachedIngestPreview
+	managedIngest          *ingest.Executor
+	openLibrary            *enrichment.OpenLibrary
+	tmdb                   *enrichment.TMDB
+	hardcover              *enrichment.Hardcover
+	calibre                metadata.CalibreRunner
+	calibreError           string
+	devices                *koReaderDeviceStore
+	androidDevices         *androidDeviceStore
+	jellyfinDevices        *androidDeviceStore
+	androidPairings        *androidPairingStore
+	androidDiagnosticStore *androidDiagnosticStore
+	accounts               *accounts.Store
+	accountMutationMu      sync.Mutex
+	coverSlots             chan struct{}
+	query                  *catalogquery.Service
+	wiki                   *wiki.Store
+	settingsService        settingssvc.Service
+	health                 *health.Service
+	backgroundJobs         *jobs.Pool
+	runtimeJobs            *jobs.Pool
+	scanLibrary            func(string) (string, error)
+}
+
+type managedHandler struct {
+	http.Handler
+	close func()
+}
+
+func (h *managedHandler) Close() {
+	if h.close != nil {
+		h.close()
+	}
+}
+
+func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.Handler, error) {
+	if (cfg.Username == "") != (cfg.Password == "") {
+		return nil, errors.New("username and password must be configured together")
+	}
+	m := &multiServer{
+		cfg:                    cfg,
+		libraries:              append([]Library(nil), libraries...),
+		handlers:               make(map[string]http.Handler, len(libraries)),
+		root:                   &Server{cfg: Config{PublicURL: strings.TrimRight(cfg.PublicURL, "/"), BasePath: "/opds"}, log: logger},
+		coverSlots:             make(chan struct{}, 3),
+		subtitles:              cfg.SubtitleExtractor,
+		hls:                    cfg.HLS,
+		videoArtwork:           cfg.VideoArtwork,
+		videoPreviews:          cfg.VideoPreviews,
+		audioArtwork:           cfg.AudioArtwork,
+		audioHLS:               cfg.AudioHLS,
+		audioAnalysis:          cfg.AudioAnalysis,
+		backgroundJobs:         jobs.New(2, 64),
+		runtimeJobs:            cfg.RuntimeJobs,
+		scanLibrary:            cfg.ScanLibrary,
+		openLibrary:            enrichment.NewOpenLibrary(nil),
+		tmdb:                   enrichment.NewTMDB(cfg.TMDBToken, nil),
+		hardcover:              enrichment.NewHardcover(cfg.HardcoverToken, nil),
+		metadataArtwork:        enrichment.NewArtworkCache(cfg.VideoMetadataArtworkCache, cfg.VideoMetadataArtworkBytes, nil),
+		managedIngest:          cfg.ManagedIngest,
+		androidDiagnosticStore: newAndroidDiagnosticStore(cfg.AndroidDiagnosticsState, 2<<20),
+	}
+	built := false
+	defer func() {
+		if !built {
+			m.close()
+		}
+	}()
+	effectiveUsername := cfg.KoSyncUsername
+	passwordConfigured := cfg.KoSyncPassword != ""
+	if effectiveUsername == "" && cfg.KoSyncProvider != "external" {
+		effectiveUsername = cfg.Username
+		passwordConfigured = cfg.Password != ""
+	}
+	m.settingsService = settingssvc.Service{ReadSource: cfg.ConfigJSON, SaveSource: cfg.SaveConfig, ApplySource: cfg.ApplyConfig, EffectiveUser: effectiveUsername, PasswordConfigured: passwordConfigured}
+	if command, err := metadata.FindCalibreCommand(cfg.CalibreDBCommand); err != nil {
+		m.calibreError = err.Error()
+	} else {
+		m.calibre = command
+	}
+	if cfg.CoverCache != "" {
+		m.covers = newCoverCache(cfg.CoverCache, cfg.CoverCacheMaximumBytes, cfg.CoverMaximumWidth, cfg.CoverMaximumHeight, cfg.CoverJPEGQuality, logger)
+		m.scheduleCoverMaintenance()
+	}
+	if cfg.PublicationCache != "" {
+		m.publications = acquisition.NewPublicationCache(cfg.PublicationCache, cfg.PublicationCacheBytes, cfg.PublicationCacheExpiry, logger)
+		m.schedulePublicationMaintenance()
+	}
+	if err := m.configurePersistentStores(cfg); err != nil {
+		return nil, err
+	}
+	if err := m.configureKoSync(cfg); err != nil {
+		return nil, err
+	}
+	if err := m.configureLibraries(cfg, logger); err != nil {
+		return nil, err
+	}
+	var handler http.Handler = m
+	if cfg.Username != "" {
+		sessions := cfg.Sessions
+		if sessions == nil {
+			sessions = NewSessionContinuity()
+		}
+		handler = sessions.wrap(cfg.Username, cfg.Password, m.authenticateAccount, m.resolveAccountIdentity, handler, func(r *http.Request) bool {
+			return r.URL.Path == "/healthz" || r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest" || strings.HasPrefix(r.URL.Path, "/assets/") || (m.kosync != nil && isKoSyncPath(r.URL.Path)) || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/") || (strings.HasPrefix(r.URL.Path, "/api/android/v1/") && r.URL.Path != "/api/android/v1/login") || isJellyfinPath(r.URL.Path)
+		})
+	}
+	built = true
+	return &managedHandler{Handler: handler, close: m.close}, nil
+}
+
+func (m *multiServer) close() {
+	if m.podcastDownloads != nil {
+		m.podcastDownloads.Close()
+	}
+	if m.backgroundJobs != nil {
+		m.backgroundJobs.Close()
+	}
+	if m.videoArtwork != nil {
+		m.videoArtwork.Close()
+	}
+	if m.videoPreviews != nil {
+		m.videoPreviews.Close()
+	}
+	if m.audioArtwork != nil {
+		m.audioArtwork.Close()
+	}
+	if m.audioHLS != nil {
+		m.audioHLS.Close()
+	}
+	if m.audioAnalysis != nil {
+		m.audioAnalysis.Close()
+	}
+	if m.hls != nil {
+		m.hls.Close()
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func (m *multiServer) serveAcquisition(w http.ResponseWriter, r *http.Request) {
+	remainder := strings.TrimPrefix(r.URL.Path, "/books/")
+	parts := strings.SplitN(remainder, "/", 2)
+	if len(parts) > 0 {
+		id, err := url.PathUnescape(parts[0])
+		if err == nil {
+			if _, ok := m.handlers[id]; ok {
+				m.serveLibrary(w, r, "/books/", false)
+				return
+			}
+		}
+	}
+	if len(m.libraries) == 1 {
+		serveRewritten(m.handlers[m.libraries[0].ID], w, r, r.URL.Path)
+		return
+	}
+	http.NotFound(w, r)
+}
+
+func (m *multiServer) serveStream(w http.ResponseWriter, r *http.Request) {
+	remainder := strings.TrimPrefix(r.URL.Path, "/stream/")
+	parts := strings.SplitN(remainder, "/", 2)
+	if len(parts) != 2 {
+		http.NotFound(w, r)
+		return
+	}
+	id, err := url.PathUnescape(parts[0])
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	handler, ok := m.handlers[id]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	serveRewritten(handler, w, r, "/stream/"+parts[1])
+}
+
+func (m *multiServer) serveLibrary(w http.ResponseWriter, r *http.Request, prefix string, catalogRoute bool) {
+	remainder := strings.TrimPrefix(r.URL.Path, prefix)
+	parts := strings.SplitN(remainder, "/", 2)
+	id, err := url.PathUnescape(parts[0])
+	if err != nil || id == "" {
+		http.NotFound(w, r)
+		return
+	}
+	handler, ok := m.handlers[id]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	suffix := ""
+	if len(parts) == 2 {
+		suffix = "/" + parts[1]
+	}
+	if suffix == "/" {
+		suffix = ""
+	}
+	internalPath := "/books" + suffix
+	if catalogRoute {
+		if suffix == "/opensearch.xml" {
+			internalPath = "/opensearch.xml"
+		} else {
+			internalPath = "/opds" + suffix
+		}
+	}
+	serveRewritten(handler, w, r, internalPath)
+}
+
+func (m *multiServer) serveLegacy(w http.ResponseWriter, r *http.Request) {
+	library := m.libraries[0]
+	handler := m.handlers[library.ID]
+	serveRewritten(handler, w, r, r.URL.Path)
+}
+
+func serveRewritten(handler http.Handler, w http.ResponseWriter, r *http.Request, path string) {
+	clone := r.Clone(r.Context())
+	clonedURL := *r.URL
+	clonedURL.Path = path
+	clonedURL.RawPath = ""
+	clone.URL = &clonedURL
+	handler.ServeHTTP(w, clone)
+}

@@ -1,0 +1,36 @@
+services:
+  opdshelf:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: opdshelf:local
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    command: ["-config", "/config/config.json", "-config-template", "/bootstrap/config.json"]
+    ports:
+      - "${OPDSHELF_PORT:-8099}:8080"
+    environment:
+      OPDSHELF_USERNAME: "${OPDSHELF_USERNAME:-}"
+      OPDSHELF_PASSWORD: "${OPDSHELF_PASSWORD:-}"
+      OPDSHELF_KOSYNC_USERNAME: "${OPDSHELF_KOSYNC_USERNAME:-}"
+      OPDSHELF_KOSYNC_PASSWORD: "${OPDSHELF_KOSYNC_PASSWORD:-}"
+      OPDSHELF_VAAPI_DEVICE: "${OPDSHELF_VAAPI_DEVICE:-/dev/dri/renderD128}"
+      XDG_CACHE_HOME: /data/.cache
+      OPDSHELF_HLS_MAX_HEIGHT: "${OPDSHELF_HLS_MAX_HEIGHT:-1080}"
+      OPDSHELF_HLS_CACHE_MB: "${OPDSHELF_HLS_CACHE_MB:-4096}"
+      OPDSHELF_VIDEO_ARTWORK_CACHE_MB: "${OPDSHELF_VIDEO_ARTWORK_CACHE_MB:-1024}"
+      OPDSHELF_VIDEO_PREVIEW_CACHE_MB: "${OPDSHELF_VIDEO_PREVIEW_CACHE_MB:-512}"
+      OPDSHELF_AUDIO_ARTWORK_CACHE_MB: "${OPDSHELF_AUDIO_ARTWORK_CACHE_MB:-512}"
+      OPDSHELF_PODCAST_DOWNLOAD_CACHE_MB: "${OPDSHELF_PODCAST_DOWNLOAD_CACHE_MB:-20480}"
+    volumes:
+      - ${BOBOBOOKS_CONFIG_PATH:-./config}:/config
+      - ./deployment/bootstrap.json:/bootstrap/config.json:ro
+      - opdshelf-data:/data
+      - ${BOBOBOOKS_MEDIA_PATH:-./media}:/media
+volumes:
+  opdshelf-data:

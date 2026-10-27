@@ -1,0 +1,134 @@
+import { visibleCatalogueBucket } from './catalog-scroll-position.js?v=1'
+import { emptySpec, errorSpec, renderStatePanel } from './state-panel.js?v=1'
+
+const stateHandlers = (retry) => ({
+  retry,
+  settings: () => { location.hash = "#/settings"; },
+  "clear-search": () => {
+    const input = document.querySelector("#search");
+    if (!input) return;
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+  },
+});
+
+export function createAuthorCatalogue({
+  $, document, escapeHTML, requestJSON, createContinuousPager, cards, collections,
+  libraryState, getBrowseMode, getItemLayout, getGroupLayout, abortOthers, getActiveBucket,
+  AbortController: AbortControllerClass = AbortController,
+}) {
+  let request
+  let authors = []
+  let total = 0
+  let loading = false
+  let pager
+  const index = $('#series-index')
+
+  function installActions(search) {
+    cards.installCoverFallbacks(index)
+    collections.installActions(index)
+    index.querySelectorAll('.author-card button[data-index]:not([data-ready]), .author-row[data-index]:not([data-ready])').forEach(button => {
+      button.dataset.ready = 'true'
+      button.onclick = () => open(authors[Number(button.dataset.index)], search)
+    })
+  }
+
+  async function open(author, search) {
+    if (!author) return
+    cards.releaseCovers(index)
+    index.innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to authors"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(author.name)}</h2><p>${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</p></div></div><div class="series-focus-books"><p>Loading books…</p></div>`
+    index.querySelector('.back-button').onclick = () => load()
+    const params = new URLSearchParams({ library: author.library_id, author: author.name, limit: 500 })
+    if (search) params.set('q', search)
+    const target = index.querySelector('.series-focus-books')
+    try {
+      const result = await requestJSON(`/api/books?${params}`)
+      const layout = getItemLayout()
+      target.innerHTML = `<div class="grid ${layout === 'list' ? 'book-list' : ''}">${result.data.map(book => cards.markup(book, layout, false)).join('')}</div>`
+      cards.installCoverFallbacks(target)
+      collections.installActions(target)
+    } catch {
+      target.innerHTML = '<p role="alert">Could not load this author. Please go back and try again.</p>'
+    }
+  }
+
+  function render(items, append, search) {
+    const start = authors.length
+    authors.push(...items)
+    if (!authors.length) {
+      renderStatePanel(index, emptySpec({ noun: 'authors', query: $('#search')?.value || '', bucket: getActiveBucket() }), stateHandlers(() => load(false)))
+      return
+    }
+    if (getGroupLayout() === 'list') {
+      if (!append) index.innerHTML = '<div class="series-list author-list"></div>'
+      index.querySelector('.author-list').insertAdjacentHTML('beforeend', items.map((author, position) => `<button class="author-row" data-index="${start + position}" data-bucket="${escapeHTML(author.bucket || '#')}"><span><strong>${escapeHTML(author.name)}</strong>${!libraryState.selected() && author.library_name ? `<small>${escapeHTML(author.library_name)}</small>` : ''}</span><span class="series-count">${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</span></button>`).join(''))
+      installActions(search)
+      return
+    }
+    if (!append) index.innerHTML = '<div class="series-cover-grid author-cover-grid"></div>'
+    index.querySelector('.author-cover-grid').insertAdjacentHTML('beforeend', items.map((author, position) => {
+      const context = !libraryState.selected() && author.library_name ? `<p>${escapeHTML(author.library_name)}</p>` : ''
+      return `<article class="series-card author-card" data-bucket="${escapeHTML(author.bucket || '#')}"><button data-index="${start + position}" aria-label="Open books by ${escapeHTML(author.name)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(author.cover_url)}" data-title="${escapeHTML(author.name)}" alt="Representative cover for ${escapeHTML(author.name)}"><span class="series-count-badge">${author.count.toLocaleString()}</span></span><h2>${escapeHTML(author.name)}</h2>${context}</button></article>`
+    }).join(''))
+    installActions(search)
+  }
+
+  async function load(append = false) {
+    if (loading && append) return false
+    abortOthers()
+    if (!append) request?.abort()
+    const currentRequest = new AbortControllerClass()
+    request = currentRequest
+    loading = true
+    $('#book-catalog').hidden = true
+    $('#collection-index').hidden = true
+    index.hidden = false
+    if (!append) {
+      cards.releaseCovers(index)
+      index.innerHTML = ''
+      authors = []
+      total = 0
+      $('#status').textContent = 'Opening authors…'
+    }
+    const params = new URLSearchParams({ limit: 80 })
+    if (libraryState.selected()) params.set('library', libraryState.selected())
+    if (getActiveBucket()) params.set('bucket', getActiveBucket())
+    const search = $('#search').value.trim()
+    if (search) params.set('q', search)
+    if (append) params.set('offset', authors.length)
+    try {
+      const result = await requestJSON(`/api/authors?${params}`, { signal: currentRequest.signal })
+      if (getBrowseMode() !== 'authors' || request !== currentRequest) return false
+      total = Number(result.response.headers.get('X-Total-Count')) || result.data.length
+      $('#status').textContent = ''
+      render(result.data, append, search)
+      return true
+    } catch (error) {
+      if (error.status === 409 && append && request === currentRequest) return load(false)
+      if (error.name !== 'AbortError' && request === currentRequest) {
+        if (append) $('#status').textContent = `Could not load more authors: ${error.message}`
+        else { $('#status').textContent = ''; renderStatePanel(index, errorSpec(error, 'your authors'), stateHandlers(() => load(false))) }
+      }
+      return false
+    } finally {
+      if (request === currentRequest) loading = false
+      pager?.refresh()
+    }
+  }
+
+  function bind() {
+    pager = createContinuousPager({
+      sentinel: $('#series-sentinel'), button: $('#series-load-more'), label: 'authors',
+      canLoad: () => !index.hidden && getBrowseMode() === 'authors' && !loading && authors.length < total,
+      load: () => load(true),
+    })
+  }
+
+  function abort() { request?.abort() }
+  function updateCurrentFromScroll(top, setCurrentBucket) {
+    const bucket = visibleCatalogueBucket(index.querySelectorAll('.author-card[data-bucket], .author-row[data-bucket]'), top)
+    if (bucket) setCurrentBucket(bucket)
+  }
+  return { abort, bind, load, open, updateCurrentFromScroll }
+}

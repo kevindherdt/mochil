@@ -1,0 +1,96 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"opdshelf/internal/catalog"
+)
+
+func TestEmptyCatalogIsValidAtom(t *testing.T) {
+	dir := t.TempDir()
+	cache := filepath.Join(t.TempDir(), "cache.json")
+	store := catalog.NewStore(dir, cache)
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	h, err := New(Config{}, store, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("GET", "/opds", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("status %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), `xmlns="http://www.w3.org/2005/Atom"`) {
+		t.Fatalf("not Atom: %s", w.Body.String())
+	}
+}
+
+type streamingBackend struct{ book catalog.Book }
+
+func (b streamingBackend) Scan() (catalog.Stats, error)        { return catalog.Stats{Books: 1}, nil }
+func (b streamingBackend) Books() []catalog.Book               { return []catalog.Book{b.book} }
+func (b streamingBackend) Book(id string) (catalog.Book, bool) { return b.book, id == b.book.ID }
+func (b streamingBackend) Acquire(context.Context, catalog.Book) (catalog.Acquisition, error) {
+	return catalog.Acquisition{}, nil
+}
+func (b streamingBackend) Page(context.Context, catalog.Book, int) (catalog.Page, error) {
+	return catalog.Page{Reader: io.NopCloser(bytes.NewReader([]byte("page"))), MediaType: "image/jpeg", Size: 4}, nil
+}
+
+func TestFeedAdvertisesPageStreaming(t *testing.T) {
+	backend := streamingBackend{book: catalog.Book{
+		ID: "comic", Path: "Comic.cbz", Title: "Comic", Authors: []string{"Writer"},
+		Format: "cbz", MediaType: "application/vnd.comicbook+zip", PageCount: 3,
+		PageMediaType: "image/jpeg", Modified: time.Unix(1, 0),
+	}}
+	handler, err := New(Config{PageStreaming: true}, backend, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest("GET", "/opds/titles?bucket=C", nil)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	body := response.Body.String()
+	if !strings.Contains(body, `xmlns:pse="http://vaemendis.net/opds-pse/ns"`) || !strings.Contains(body, `pse:count="3"`) {
+		t.Fatalf("missing OPDS-PSE metadata: %s", body)
+	}
+}
+
+func TestBookViewAdvertisesUsablePageStreaming(t *testing.T) {
+	book := catalog.Book{ID: "comic", Path: "Comic.cbz", Title: "Comic", Format: "cbz", PageCount: 3, PageMediaType: "image/jpeg"}
+	backend := streamingBackend{book: book}
+	server := &multiServer{}
+	view := server.bookView(Library{ID: "manga", Name: "Manga", PageStreaming: true, Store: backend}, book)
+	if view.PageStreamURL != "/stream/manga/comic?page={pageNumber}" {
+		t.Fatalf("page stream URL = %q", view.PageStreamURL)
+	}
+	view = server.bookView(Library{ID: "manga", Name: "Manga", PageStreaming: false, Store: backend}, book)
+	if view.PageStreamURL != "" {
+		t.Fatalf("disabled page streaming leaked URL %q", view.PageStreamURL)
+	}
+}
+
+func TestBasicAuth(t *testing.T) {
+	dir := t.TempDir()
+	store := catalog.NewStore(dir, filepath.Join(t.TempDir(), "c.json"))
+	_, _ = store.Scan()
+	h, _ := New(Config{Username: "reader", Password: "secret"}, store, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	r := httptest.NewRequest("GET", "/healthz", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != 401 {
+		t.Fatalf("status %d", w.Code)
+	}
+}

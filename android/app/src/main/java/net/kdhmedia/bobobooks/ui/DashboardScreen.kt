@@ -1,0 +1,194 @@
+package net.kdhmedia.bobobooks.ui
+
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import net.kdhmedia.bobobooks.audio.AudioTrack
+import net.kdhmedia.bobobooks.catalogue.BookSummary
+import net.kdhmedia.bobobooks.catalogue.LibrarySummary
+import net.kdhmedia.bobobooks.dashboard.ContinueListening
+import net.kdhmedia.bobobooks.dashboard.ContinueReading
+import net.kdhmedia.bobobooks.dashboard.DashboardState
+import net.kdhmedia.bobobooks.video.VideoItem
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DashboardScreen(
+    state: DashboardState,
+    coverUrl: (BookSummary) -> String,
+    artworkUrl: (AudioTrack) -> String,
+    videoArtworkUrl: (VideoItem) -> String,
+    authorizationHeader: String?,
+    onRead: (BookSummary) -> Unit,
+    onDismissReading: (BookSummary) -> Unit,
+    onListen: (AudioTrack) -> Unit,
+    onDismissListening: (ContinueListening) -> Unit,
+    onWatch: (VideoItem) -> Unit,
+    onDismissWatching: (VideoItem) -> Unit,
+    onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit,
+    libraries: List<LibrarySummary>,
+    selectedLibrary: LibrarySummary?,
+    showSaved: Boolean,
+    showSources: Boolean,
+    onOpenSaved: () -> Unit,
+    onOpenSources: () -> Unit,
+    onSelectLibrary: (LibrarySummary) -> Unit,
+) {
+  Column(Modifier.fillMaxSize()) {
+    if (!LocalExpandedMobileNavigation.current) Row(Modifier.fillMaxWidth().padding(horizontal = MOBILE_CONTENT_GUTTER)) {
+        MobileLibraryRail(libraries, selectedLibrary, MobileShellDestination.Home, {}, showSaved, showSources, onOpenSaved, onOpenSources, onOpenSettings, onSelectLibrary)
+    }
+    PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
+      LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.loading && state.reading.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
+            item { AccessibleLoadingIndicator("Loading Home", Modifier.fillMaxWidth().height(180.dp), size = 30.dp) }
+        } else if (state.error != null) {
+            item {
+                Column(
+                    Modifier.fillMaxWidth().padding(20.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(state.error, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = onRefresh) { Text("Try again") }
+                }
+            }
+        } else if (state.reading.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
+            item { Text("Media you start will wait for you here.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else {
+            if (state.reading.isNotEmpty()) {
+                item { DashboardSectionTitle("Continue reading") }
+                items(state.reading, key = { "book:${it.book.libraryId}:${it.book.id}" }) { item ->
+                    ReadingRow(item, coverUrl(item.book), authorizationHeader, { onRead(item.book) }) { onDismissReading(item.book) }
+                }
+            }
+            if (state.listening.isNotEmpty()) {
+                item { DashboardSectionTitle("Continue listening") }
+                items(state.listening, key = { "audio:${it.track.libraryId}:${it.track.id}" }) { item ->
+                    ListeningRow(item, artworkUrl(item.track), authorizationHeader, { onListen(item.track) }) { onDismissListening(item) }
+                }
+            }
+            if (state.watching.isNotEmpty()) {
+                item { DashboardSectionTitle("Continue watching") }
+                items(state.watching, key = { "video:${it.libraryId}:${it.id}" }) { item ->
+                    WatchingRow(item, videoArtworkUrl(item), authorizationHeader, { onWatch(item) }) { onDismissWatching(item) }
+                }
+            }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun WatchingRow(item: VideoItem, artworkUrl: String, authorizationHeader: String?, onClick: () -> Unit, onDismiss: () -> Unit) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box {
+    Row(
+        Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Continue watching ${item.displayTitle}", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
+            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AuthenticatedArtwork(artworkUrl, authorizationHeader, item.displayTitle, Modifier.size(width = 72.dp, height = 44.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(item.displayTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val context = listOfNotNull(item.show.takeIf(String::isNotBlank), item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" }).joinToString(" · ")
+            if (context.isNotBlank()) Text(context, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${(item.progressFraction * 100).toInt()}% watched", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+            DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
+        }
+    }
+}
+
+@Composable
+private fun DashboardSectionTitle(title: String) {
+    Text(title, Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun ReadingRow(item: ContinueReading, coverUrl: String, authorizationHeader: String?, onClick: () -> Unit, onDismiss: () -> Unit) {
+    val fraction = item.fraction.takeIf(Double::isFinite)?.coerceIn(0.0, 1.0) ?: 0.0
+    val title = dashboardReadingTitle(item.book)
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box {
+    Row(
+        Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Continue reading $title", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
+            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AuthenticatedArtwork(coverUrl, authorizationHeader, item.book.title, Modifier.size(width = 40.dp, height = 56.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${(fraction * 100).toInt()}% read", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+            DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
+        }
+    }
+}
+
+internal fun dashboardReadingTitle(book: BookSummary): String {
+    val title = book.title.trim().ifBlank { "Untitled" }
+    val series = book.series.trim()
+    return if (series.isNotBlank() && title.startsWith("chapter ", ignoreCase = true)) "$series — $title" else title
+}
+
+@Composable
+private fun ListeningRow(item: ContinueListening, artworkUrl: String, authorizationHeader: String?, onClick: () -> Unit, onDismiss: () -> Unit) {
+    val fraction = if (item.durationSeconds.isFinite() && item.durationSeconds > 0 && item.positionSeconds.isFinite()) (item.positionSeconds / item.durationSeconds).coerceIn(0.0, 1.0) else 0.0
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box {
+    Row(
+        Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Continue listening to ${item.track.title}", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
+            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AuthenticatedArtwork(artworkUrl, authorizationHeader, item.track.title, Modifier.size(48.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(item.track.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.track.artist.ifBlank { "Unknown artist" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${(fraction * 100).toInt()}% listened", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+            DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
+        }
+    }
+}

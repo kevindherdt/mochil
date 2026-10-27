@@ -1,0 +1,316 @@
+package transcode
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"opdshelf/internal/jobs"
+)
+
+type Arguments func(startSegment int, directory string) []string
+
+type Request struct {
+	Source    Source
+	Variant   string
+	Arguments Arguments
+}
+
+type Engine struct {
+	root, command         string
+	maxBytes              int64
+	segmentSeconds        int
+	pool                  *jobs.Pool
+	sequence              atomic.Uint64
+	mu                    sync.Mutex
+	sessions              map[string]*session
+	idleAfter, readyAfter time.Duration
+}
+
+type session struct {
+	key, directory  string
+	restartMu       sync.Mutex
+	mu              sync.Mutex
+	jobKey          string
+	lastUsed        time.Time
+	failed          error
+	retryAfter      time.Time
+	failures, start int
+}
+
+func NewEngine(root, command string, maxBytes int64, workers, segmentSeconds int) (*Engine, error) {
+	resolved, err := exec.LookPath(command)
+	if err != nil {
+		return nil, err
+	}
+	if workers < 1 || workers > 8 {
+		workers = 2
+	}
+	if maxBytes <= 0 {
+		maxBytes = 4 << 30
+	}
+	if segmentSeconds < 1 || segmentSeconds > 30 {
+		segmentSeconds = 2
+	}
+	if err := os.MkdirAll(root, 0o750); err != nil {
+		return nil, err
+	}
+	return &Engine{root: root, command: resolved, maxBytes: maxBytes, segmentSeconds: segmentSeconds, pool: jobs.New(workers, 32), sessions: map[string]*session{}, idleAfter: 75 * time.Second, readyAfter: 20 * time.Second}, nil
+}
+
+func (e *Engine) Key(request Request) string { return Key(request.Source, request.Variant) }
+
+func (e *Engine) Start(file *os.File, request Request) (string, error) {
+	return e.start(file, request, 0, false)
+}
+
+func (e *Engine) Ensure(file *os.File, request Request, segment int) error {
+	if segment < 0 {
+		closeFile(file)
+		return errors.New("invalid HLS segment")
+	}
+	key := e.Key(request)
+	if key == "" {
+		closeFile(file)
+		return errors.New("invalid HLS source")
+	}
+	directory := filepath.Join(e.root, key)
+	if readyFile(filepath.Join(directory, fmt.Sprintf("seg%05d.m4s", segment))) {
+		closeFile(file)
+		return nil
+	}
+	e.mu.Lock()
+	active := e.sessions[key]
+	e.mu.Unlock()
+	if active != nil {
+		active.mu.Lock()
+		running, start := active.jobKey != "", active.start
+		active.mu.Unlock()
+		if running && segment >= start && segment <= highestSegment(directory, start)+10 {
+			closeFile(file)
+			return nil
+		}
+	}
+	_, err := e.start(file, request, segment, true)
+	return err
+}
+
+func (e *Engine) start(file *os.File, request Request, start int, force bool) (string, error) {
+	key := e.Key(request)
+	if file == nil || key == "" || request.Arguments == nil {
+		closeFile(file)
+		return "", errors.New("invalid HLS source")
+	}
+	directory := filepath.Join(e.root, key)
+	e.mu.Lock()
+	current := e.sessions[key]
+	if current == nil {
+		current = &session{key: key, directory: directory, lastUsed: time.Now()}
+		e.sessions[key] = current
+	}
+	e.mu.Unlock()
+	current.restartMu.Lock()
+	defer current.restartMu.Unlock()
+	current.mu.Lock()
+	current.lastUsed = time.Now()
+	if !force && completeManifest(filepath.Join(directory, "_ffmpeg.m3u8")) {
+		current.failed, current.failures, current.retryAfter = nil, 0, time.Time{}
+		current.mu.Unlock()
+		closeFile(file)
+		return key, nil
+	}
+	if current.failed != nil && time.Now().Before(current.retryAfter) {
+		retry := current.retryAfter
+		current.mu.Unlock()
+		closeFile(file)
+		return "", fmt.Errorf("HLS retry unavailable until %s", retry.UTC().Format(time.RFC3339))
+	}
+	if current.jobKey != "" && !force {
+		current.mu.Unlock()
+		closeFile(file)
+		return key, nil
+	}
+	if force && current.jobKey != "" {
+		previous := current.jobKey
+		current.mu.Unlock()
+		e.pool.Cancel(previous)
+		ctx, cancel := context.WithTimeout(context.Background(), e.readyAfter)
+		err := e.pool.Wait(ctx, previous)
+		cancel()
+		if err != nil && !errors.Is(err, context.Canceled) {
+			closeFile(file)
+			return "", fmt.Errorf("stop previous HLS conversion: %w", err)
+		}
+		current.mu.Lock()
+		if current.jobKey != "" {
+			current.mu.Unlock()
+			closeFile(file)
+			return "", errors.New("previous HLS conversion is still stopping")
+		}
+		if errors.Is(current.failed, context.Canceled) {
+			current.failed = nil
+			current.retryAfter = time.Time{}
+		}
+	}
+	if err := os.MkdirAll(directory, 0o750); err != nil {
+		current.mu.Unlock()
+		closeFile(file)
+		return "", err
+	}
+	jobKey := "hls:" + key + ":" + strconv.Itoa(start) + ":" + strconv.FormatUint(e.sequence.Add(1), 10)
+	current.jobKey, current.failed, current.start = jobKey, nil, start
+	current.mu.Unlock()
+	args := request.Arguments(start, directory)
+	if err := e.pool.Submit(jobKey, func(ctx context.Context) error { return e.run(ctx, current, jobKey, file, args) }); err != nil {
+		closeFile(file)
+		current.mu.Lock()
+		if current.jobKey == jobKey {
+			current.jobKey = ""
+			current.failed = err
+			current.retryAfter = time.Now().Add(time.Second)
+		}
+		current.mu.Unlock()
+		return "", err
+	}
+	go e.stopWhenIdle(current, jobKey)
+	return key, nil
+}
+
+func (e *Engine) run(ctx context.Context, current *session, jobKey string, file *os.File, args []string) error {
+	defer file.Close()
+	command := exec.CommandContext(ctx, e.command, args...)
+	command.ExtraFiles = []*os.File{file}
+	stderr := &boundedBuffer{remaining: 128 << 10}
+	command.Stdout, command.Stderr = io.Discard, stderr
+	err := command.Run()
+	if ctx.Err() != nil {
+		err = ctx.Err()
+	} else if err != nil {
+		message := strings.TrimSpace(stderr.String())
+		if message == "" {
+			message = err.Error()
+		}
+		err = errors.New(message)
+	}
+	e.finish(current, jobKey, err)
+	e.evict(current.key)
+	return err
+}
+
+func (e *Engine) finish(current *session, jobKey string, err error) {
+	current.mu.Lock()
+	defer current.mu.Unlock()
+	if current.jobKey != jobKey {
+		return
+	}
+	current.jobKey = ""
+	current.failed = err
+	if err == nil {
+		current.failures = 0
+		current.retryAfter = time.Time{}
+		return
+	}
+	current.failures++
+	current.retryAfter = time.Now().Add(time.Second * time.Duration(1<<min(current.failures, 5)))
+}
+
+func (e *Engine) stopWhenIdle(current *session, jobKey string) {
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		current.mu.Lock()
+		active := current.jobKey == jobKey
+		idle := time.Since(current.lastUsed)
+		current.mu.Unlock()
+		if !active {
+			return
+		}
+		if idle > e.idleAfter {
+			e.pool.Cancel(jobKey)
+			return
+		}
+	}
+}
+
+func (e *Engine) Open(key, name string) (*os.File, string, error) {
+	if len(key) != 32 || (name != "init.mp4" && !SegmentName.MatchString(name)) {
+		return nil, "", os.ErrNotExist
+	}
+	e.mu.Lock()
+	current := e.sessions[key]
+	e.mu.Unlock()
+	if current == nil {
+		return nil, "", os.ErrNotExist
+	}
+	deadline := time.Now().Add(e.readyAfter)
+	for {
+		current.mu.Lock()
+		current.lastUsed = time.Now()
+		failed := current.failed
+		current.mu.Unlock()
+		file, err := os.Open(filepath.Join(current.directory, name))
+		if err == nil {
+			return file, mapResourceType(name), nil
+		}
+		if failed != nil {
+			return nil, "", fmt.Errorf("HLS conversion failed: %w", failed)
+		}
+		if time.Now().After(deadline) {
+			return nil, "", errors.New("HLS segment is not ready")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func (e *Engine) Jobs() []jobs.State  { return e.pool.Snapshot() }
+func (e *Engine) Close()              { e.pool.Close() }
+func (e *Engine) SegmentSeconds() int { return e.segmentSeconds }
+
+func mapResourceType(name string) string {
+	if name == "init.mp4" {
+		return "audio/mp4"
+	}
+	return "audio/iso.segment"
+}
+func closeFile(file *os.File) {
+	if file != nil {
+		_ = file.Close()
+	}
+}
+func readyFile(name string) bool { info, err := os.Stat(name); return err == nil && info.Size() > 0 }
+func completeManifest(name string) bool {
+	data, err := os.ReadFile(name)
+	return err == nil && strings.Contains(string(data), "#EXT-X-ENDLIST")
+}
+func highestSegment(directory string, start int) int {
+	for segment := start; ; segment++ {
+		if !readyFile(filepath.Join(directory, fmt.Sprintf("seg%05d.m4s", segment))) {
+			return segment - 1
+		}
+	}
+}
+
+type boundedBuffer struct {
+	data      []byte
+	remaining int
+}
+
+func (b *boundedBuffer) Write(data []byte) (int, error) {
+	written := len(data)
+	if b.remaining > 0 {
+		keep := min(len(data), b.remaining)
+		b.data = append(b.data, data[:keep]...)
+		b.remaining -= keep
+	}
+	return written, nil
+}
+func (b *boundedBuffer) String() string { return string(b.data) }

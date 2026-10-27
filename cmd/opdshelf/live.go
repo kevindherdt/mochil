@@ -1,0 +1,406 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"opdshelf/internal/audio"
+	"opdshelf/internal/ingest"
+	"opdshelf/internal/jobs"
+	"opdshelf/internal/video"
+	"opdshelf/internal/web"
+)
+
+// liveApplication owns the process-level runtime boundary. A candidate is
+// fully validated and scanned while the current handler keeps serving, then a
+// single atomic pointer swap publishes every new route and library together.
+type liveApplication struct {
+	ctx             context.Context
+	logger          *slog.Logger
+	configPath      string
+	legacy          web.Config
+	legacyScanEvery time.Duration
+
+	mu       sync.Mutex
+	current  runtimeConfig
+	handler  atomic.Value // http.Handler
+	scans    scanScheduler
+	scanJobs *jobs.Pool
+	sessions *web.SessionContinuity
+}
+
+func (a *liveApplication) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	handler, _ := a.handler.Load().(http.Handler)
+	if handler == nil {
+		http.Error(w, "BoboBooks is still starting", http.StatusServiceUnavailable)
+		return
+	}
+	web.Observe(web.Recover(web.Compress(handler))).ServeHTTP(w, r)
+}
+
+func closeHandler(handler http.Handler) {
+	if closer, ok := handler.(interface{ Close() }); ok {
+		closer.Close()
+	}
+}
+func (a *liveApplication) close() {
+	a.scans.close()
+	if a.scanJobs != nil {
+		a.scanJobs.Close()
+	}
+	handler, _ := a.handler.Load().(http.Handler)
+	closeHandler(handler)
+	closeLibraries(a.current.libraries)
+}
+
+func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
+	if a.sessions == nil {
+		a.sessions = web.NewSessionContinuity()
+	}
+	// Optional modules are only constructed when they are on, so a books-only
+	// install runs no ffmpeg pools, artwork caches or analysis workers.
+	var (
+		subtitles     video.SubtitleExtractor
+		hls           *video.HLSStore
+		videoArtwork  *video.ArtworkStore
+		videoPreviews *video.PreviewStore
+		audioArtwork  *audio.ArtworkStore
+		audioHLS      *audio.HLSStore
+		audioAnalysis *audio.AnalysisQueue
+	)
+	if runtime.modules["video"] {
+		subtitles, _ = video.NewFFmpegSubtitleExtractor(env("OPDSHELF_FFMPEG", "ffmpeg"), 45*time.Second)
+		hls, _ = video.NewHLSStore(filepath.Join(runtime.cacheDirectory, "video-hls"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_HLS_CACHE_MB", 4096))<<20, 2, envInt("OPDSHELF_HLS_MAX_HEIGHT", 1080), env("OPDSHELF_VAAPI_DEVICE", "/dev/dri/renderD128"))
+		videoArtwork, _ = video.NewArtworkStore(filepath.Join(runtime.cacheDirectory, "video-artwork"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_VIDEO_ARTWORK_CACHE_MB", 1024))<<20, 2)
+		videoPreviews, _ = video.NewPreviewStore(filepath.Join(runtime.cacheDirectory, "video-previews"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_VIDEO_PREVIEW_CACHE_MB", 512))<<20, 2)
+	}
+	if runtime.modules["audio"] {
+		audioArtwork, _ = audio.NewArtworkStore(filepath.Join(runtime.cacheDirectory, "audio-artwork"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_AUDIO_ARTWORK_CACHE_MB", 512))<<20, 2)
+		audioHLS, _ = audio.NewHLSStore(filepath.Join(runtime.cacheDirectory, "audio-hls"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_AUDIO_HLS_CACHE_MB", 2048))<<20, 2)
+		audioAnalyzer, _ := audio.NewFFAnalyzer(env("OPDSHELF_FFMPEG", "ffmpeg"))
+		audioAnalysis = audio.NewAnalysisQueue(audioAnalyzer, 1)
+	}
+	var managedIngest *ingest.Executor
+	if runtime.managedIngest.IncomingDirectory != "" {
+		var ingestErr error
+		managedIngest, ingestErr = ingest.NewExecutor(
+			runtime.managedIngest.IncomingDirectory,
+			runtime.managedIngest.ManagedDirectory,
+			ingest.NewJournalStore(filepath.Join(runtime.cacheDirectory, "managed-ingest.json")),
+			runtime.managedIngest.MaximumFileBytes,
+		)
+		if ingestErr != nil {
+			if audioAnalysis != nil {
+				audioAnalysis.Close()
+			}
+			return nil, fmt.Errorf("managed ingest: %w", ingestErr)
+		}
+	}
+	handler, err := web.NewMulti(web.MultiConfig{
+		PublicURL:                    runtime.publicURL,
+		Modules:                      runtime.modules,
+		Username:                     runtime.username,
+		Password:                     runtime.password,
+		Sessions:                     a.sessions,
+		ConfigJSON:                   func() ([]byte, error) { return os.ReadFile(a.configPath) },
+		SaveConfig:                   func(data []byte) error { return saveConfig(a.configPath, data) },
+		ApplyConfig:                  a.apply,
+		ScanLibrary:                  a.requestLibraryScan,
+		Restart:                      func() { _ = terminateForRestart() },
+		CoverCache:                   filepath.Join(runtime.cacheDirectory, "covers"),
+		CoverCacheMaximumBytes:       runtime.coverCacheMaximumBytes,
+		CoverMaximumWidth:            runtime.coverMaximumWidth,
+		CoverMaximumHeight:           runtime.coverMaximumHeight,
+		CoverJPEGQuality:             runtime.coverJPEGQuality,
+		BrowseRoots:                  browseRoots(),
+		PublicationCache:             runtime.publicationCache,
+		PublicationCacheBytes:        runtime.publicationCacheBytes,
+		PublicationCacheExpiry:       runtime.publicationCacheExpiry,
+		KoSyncEnabled:                runtime.kosyncEnabled,
+		DisableKoSyncWebReaderBridge: !runtime.kosyncWebReaderBridge,
+		KoSyncDatabase:               runtime.kosyncDatabase,
+		KoSyncRegistration:           runtime.kosyncRegistration,
+		KoSyncProvider:               runtime.kosyncProvider,
+		KoSyncServerURL:              runtime.kosyncServerURL,
+		KoSyncUsername:               runtime.kosyncUsername,
+		KoSyncPassword:               runtime.kosyncPassword,
+		ReadingState:                 filepath.Join(runtime.cacheDirectory, "reading-state.json"),
+		VideoState:                   filepath.Join(runtime.cacheDirectory, "video-progress.json"),
+		AudioState:                   filepath.Join(runtime.cacheDirectory, "audio-progress.json"),
+		AudioQueueState:              filepath.Join(runtime.cacheDirectory, "audio-queue.json"),
+		AudioFavoritesState:          filepath.Join(runtime.cacheDirectory, "audio-favorites.json"),
+		AudioPlaylistsState:          filepath.Join(runtime.cacheDirectory, "audio-playlists.json"),
+		AndroidDiagnosticsState:      filepath.Join(runtime.cacheDirectory, "android-diagnostics.jsonl"),
+		PodcastState:                 filepath.Join(runtime.cacheDirectory, "podcast-subscriptions.json"),
+		PodcastDownloads:             filepath.Join(runtime.cacheDirectory, "podcast-downloads"),
+		PodcastDownloadBytes:         int64(envInt("OPDSHELF_PODCAST_DOWNLOAD_CACHE_MB", 20480)) << 20,
+		VideoPreferences:             filepath.Join(runtime.cacheDirectory, "video-preferences.json"),
+		VideoMetadataState:           filepath.Join(runtime.cacheDirectory, "video-metadata.json"),
+		VideoMetadataArtworkCache:    filepath.Join(runtime.cacheDirectory, "video-metadata-artwork"),
+		VideoMetadataArtworkBytes:    512 << 20,
+		DefaultVideoPreferences:      video.LanguagePreferences{AudioLanguage: runtime.videoAudioLanguage, SubtitleLanguage: runtime.videoSubtitleLanguage},
+		TMDBToken:                    runtime.tmdbToken,
+		HardcoverToken:               runtime.hardcoverToken,
+		ManagedIngest:                managedIngest,
+		SubtitleExtractor:            subtitles,
+		HLS:                          hls,
+		VideoArtwork:                 videoArtwork,
+		VideoPreviews:                videoPreviews,
+		AudioArtwork:                 audioArtwork,
+		AudioHLS:                     audioHLS,
+		AudioAnalysis:                audioAnalysis,
+		RuntimeJobs:                  a.scanJobs,
+		CollectionsState:             filepath.Join(runtime.cacheDirectory, "collections.json"),
+		MetadataReviewState:          filepath.Join(runtime.cacheDirectory, "metadata-reviews.json"),
+		MetadataBackupDirectory:      filepath.Join(runtime.cacheDirectory, "metadata-backups"),
+		CalibreDBCommand:             env("OPDSHELF_CALIBREDB", "calibredb"),
+		AndroidAPK:                   env("OPDSHELF_ANDROID_APK", ""),
+	}, runtime.libraries, a.logger)
+	if err != nil {
+		if hls != nil {
+			hls.Close()
+		}
+		if videoArtwork != nil {
+			videoArtwork.Close()
+		}
+		if videoPreviews != nil {
+			videoPreviews.Close()
+		}
+		if audioArtwork != nil {
+			audioArtwork.Close()
+		}
+		if audioHLS != nil {
+			audioHLS.Close()
+		}
+		if audioAnalysis != nil {
+			audioAnalysis.Close()
+		}
+		return nil, err
+	}
+	return handler, nil
+}
+
+func (a *liveApplication) apply(data []byte) (web.SettingsApplyResult, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.configPath == "" {
+		return web.SettingsApplyResult{}, errors.New("live settings require a managed config file")
+	}
+	pending := a.configPath + ".live-pending"
+	defer os.Remove(pending)
+	if err := saveConfig(pending, data); err != nil {
+		return web.SettingsApplyResult{}, err
+	}
+	candidate, err := configure(pending, a.legacy, a.legacyScanEvery)
+	if err != nil {
+		return web.SettingsApplyResult{}, err
+	}
+	toScan, reused := reuseUnchangedLibraries(&candidate, a.current)
+	pendingAudio := make([]web.Library, 0)
+	for _, library := range toScan {
+		if library.Audio != nil {
+			pendingAudio = append(pendingAudio, library)
+			continue
+		}
+		if !scanLibraryContext(context.Background(), a.logger, library) {
+			closeLibraries(toScan)
+			return web.SettingsApplyResult{}, fmt.Errorf("library %q could not be activated; the previous configuration remains active", library.ID)
+		}
+	}
+	next, err := a.build(candidate)
+	if err != nil {
+		closeLibraries(toScan)
+		return web.SettingsApplyResult{}, err
+	}
+	if err := saveConfig(a.configPath, data); err != nil {
+		closeHandler(next)
+		closeLibraries(toScan)
+		return web.SettingsApplyResult{}, err
+	}
+	restartRequired := []string(nil)
+	if candidate.listen != a.current.listen {
+		restartRequired = append(restartRequired, "listen address")
+	}
+	previousRuntime := a.current
+	a.current = candidate
+	previous, _ := a.handler.Load().(http.Handler)
+	a.handler.Store(next)
+	closeHandler(previous)
+	a.resetScans(candidate)
+	a.closeReplacedLibraries(previousRuntime, candidate)
+	for _, library := range pendingAudio {
+		a.scheduleLibraryScan(library, candidate.libraryFingerprints[library.ID])
+	}
+	return web.SettingsApplyResult{
+		Saved:            true,
+		Applied:          true,
+		Libraries:        len(candidate.libraries),
+		LibrariesScanned: len(toScan),
+		LibrariesReused:  reused,
+		RestartRequired:  restartRequired,
+	}, nil
+}
+
+func (a *liveApplication) scheduleLibraryScan(library web.Library, fingerprint string) {
+	if a.scanJobs == nil {
+		a.scanJobs = jobs.New(2, 64)
+	}
+	key := libraryScanKey(library.ID, fingerprint)
+	if err := a.scanJobs.Submit(key, func(ctx context.Context) error {
+		if !scanLibraryContext(ctx, a.logger, library) {
+			return fmt.Errorf("library %q scan failed", library.ID)
+		}
+		return nil
+	}); err != nil && !errors.Is(err, jobs.ErrDuplicate) {
+		a.logger.Error("library scan was not queued", "library", library.ID, "error", err)
+	}
+}
+
+func (a *liveApplication) requestLibraryScan(libraryID string) (string, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, library := range a.current.libraries {
+		if library.ID != libraryID {
+			continue
+		}
+		key := libraryScanKey(library.ID, a.current.libraryFingerprints[library.ID])
+		if err := a.scanJobs.Submit(key, func(ctx context.Context) error {
+			if !scanLibraryContext(ctx, a.logger, library) {
+				return fmt.Errorf("library %q scan failed", library.ID)
+			}
+			return nil
+		}); err != nil && !errors.Is(err, jobs.ErrDuplicate) {
+			return "", err
+		}
+		return key, nil
+	}
+	return "", fmt.Errorf("library %q does not exist", libraryID)
+}
+
+func libraryScanKey(libraryID, fingerprint string) string {
+	digest := sha256.Sum256([]byte(fingerprint))
+	return "library-scan:" + libraryID + ":" + hex.EncodeToString(digest[:8])
+}
+
+// reuseUnchangedLibraries retains the published backend and its in-memory
+// catalogue snapshot when every library-affecting setting is identical.
+func reuseUnchangedLibraries(candidate *runtimeConfig, current runtimeConfig) ([]web.Library, int) {
+	currentByID := make(map[string]web.Library, len(current.libraries))
+	for _, library := range current.libraries {
+		currentByID[library.ID] = library
+	}
+	toScan := make([]web.Library, 0, len(candidate.libraries))
+	reused := 0
+	for index := range candidate.libraries {
+		library := &candidate.libraries[index]
+		active, exists := currentByID[library.ID]
+		fingerprint := candidate.libraryFingerprints[library.ID]
+		if exists && fingerprint != "" && fingerprint == current.libraryFingerprints[library.ID] {
+			library.Store = active.Store
+			library.Video = active.Video
+			library.Audio = active.Audio
+			library.Documents = active.Documents
+			reused++
+			continue
+		}
+		toScan = append(toScan, *library)
+	}
+	return toScan, reused
+}
+
+type scanScheduler struct {
+	mu     sync.Mutex
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+func (s *scanScheduler) reset(parent context.Context, interval time.Duration, schedule func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stopLocked()
+	if interval <= 0 {
+		return
+	}
+	ctx, cancel := context.WithCancel(parent)
+	s.cancel = cancel
+	done := make(chan struct{})
+	s.done = done
+	go func() {
+		defer close(done)
+		rescanLoop(ctx, interval, schedule)
+	}()
+}
+
+func (s *scanScheduler) close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stopLocked()
+}
+
+func (s *scanScheduler) stopLocked() {
+	if s.cancel == nil {
+		return
+	}
+	s.cancel()
+	if s.done != nil {
+		<-s.done
+	}
+	s.cancel, s.done = nil, nil
+}
+
+func (a *liveApplication) resetScans(runtime runtimeConfig) {
+	a.scans.reset(a.ctx, runtime.scanEvery, func() {
+		for _, library := range runtime.libraries {
+			a.scheduleLibraryScan(library, runtime.libraryFingerprints[library.ID])
+		}
+	})
+}
+
+func closeLibraries(libraries []web.Library) {
+	for _, library := range libraries {
+		if closer, ok := library.Store.(interface{ Close() }); ok {
+			closer.Close()
+		}
+	}
+}
+
+func (a *liveApplication) closeReplacedLibraries(previous, next runtimeConfig) {
+	for _, library := range previous.libraries {
+		fingerprint := previous.libraryFingerprints[library.ID]
+		if fingerprint != "" && fingerprint == next.libraryFingerprints[library.ID] {
+			continue
+		}
+		if a.scanJobs != nil {
+			key := libraryScanKey(library.ID, fingerprint)
+			if a.scanJobs.Cancel(key) {
+				_ = a.scanJobs.Wait(context.Background(), key)
+			}
+		}
+		closeLibraries([]web.Library{library})
+	}
+}
+
+// browseRoots are the locations administrators may browse when choosing a
+// library folder. OPDSHELF_BROWSE_ROOTS (comma separated) overrides the
+// conventional media mounts.
+func browseRoots() []string {
+	configured := env("OPDSHELF_BROWSE_ROOTS", "/media,/books")
+	roots := make([]string, 0, 4)
+	for _, root := range strings.Split(configured, ",") {
+		if root = strings.TrimSpace(root); root != "" {
+			roots = append(roots, root)
+		}
+	}
+	return roots
+}

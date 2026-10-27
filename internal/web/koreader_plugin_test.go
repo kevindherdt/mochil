@@ -1,0 +1,251 @@
+package web
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"os"
+	"strings"
+	"testing"
+
+	"opdshelf/internal/catalog"
+)
+
+func TestKoReaderDeviceTokensSupportMultipleDevicesAndPersistence(t *testing.T) {
+	path := t.TempDir() + "/devices.json"
+	store, err := newKoReaderDeviceStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tokens []string
+	for range 4 {
+		token, issueErr := store.issue("reader")
+		if issueErr != nil {
+			t.Fatal(issueErr)
+		}
+		tokens = append(tokens, token)
+	}
+	for index, token := range tokens {
+		if account, ok := store.authenticate(token); !ok || account != "reader" {
+			t.Fatalf("device %d token did not authenticate", index+1)
+		}
+	}
+	reloaded, err := newKoReaderDeviceStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, token := range tokens {
+		if account, ok := reloaded.authenticate(token); !ok || account != "reader" {
+			t.Fatalf("device %d token did not survive reload", index+1)
+		}
+	}
+}
+
+func TestKoReaderDeviceStoreMigratesLegacyPairing(t *testing.T) {
+	path := t.TempDir() + "/devices.json"
+	token := "legacy-device-token"
+	hash := sha256.Sum256([]byte(token))
+	legacy, err := json.Marshal(map[string]string{"reader": base64.RawStdEncoding.EncodeToString(hash[:])})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, legacy, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := newKoReaderDeviceStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account, ok := store.authenticate(token); !ok || account != "reader" {
+		t.Fatal("legacy device token was not migrated")
+	}
+}
+
+func TestBuildKoReaderPluginIsPreconfigured(t *testing.T) {
+	data, err := buildKoReaderPlugin("https://books.example", "secret-device-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{}
+	for _, file := range zr.File {
+		r, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := io.ReadAll(r)
+		_ = r.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[file.Name] = string(content)
+	}
+	config := files["bobobooks.koplugin/bobobooks_config.lua"]
+	if !strings.Contains(config, "https://books.example") || !strings.Contains(config, "secret-device-token") {
+		t.Fatal("generated plugin was not configured")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "findAllText") {
+		t.Fatal("text-anchor restore is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "anchor.spine_index") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "util.splitToChars") {
+		t.Fatal("UTF-8-safe same-spine anchor matching is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "text_anchor=self:textAnchor") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "getTextFromXPointers") {
+		t.Fatal("bidirectional text-anchor capture is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "props.display_title") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "props.identifiers") {
+		t.Fatal("durable publication metadata is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "same_native or same_fraction") || !strings.Contains(files["bobobooks.koplugin/main.lua"], `Event:new("GotoXPointer", native)`) {
+		t.Fatal("self-push suppression or exact native restore is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "missing >= 2") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "<= 0.002") {
+		t.Fatal("KOReader highlight deletion guard or equivalent-position tolerance is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "bobobooks_sync_policy") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "onPageUpdate") {
+		t.Fatal("automatic push policies are missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], `resource or "progress"`) || !strings.Contains(files["bobobooks.koplugin/main.lua"], `"annotations"`) {
+		t.Fatal("annotation endpoint support is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "onAnnotationsModified") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "bobobooks_annotation_snapshot") {
+		t.Fatal("debounced revision-aware highlight synchronization is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "annotationAnchor") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "pos0=item.pos0") {
+		t.Fatal("KOReader highlight anchors and native locators are missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "applyRemoteAnnotations") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "self.ui.annotation:addItem(item)") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "item.bobobooks_id") {
+		t.Fatal("Android-to-KOReader highlight import or stable cross-device identity is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "bobobooks_original_id") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "item.pos0 == pos0") {
+		t.Fatal("cross-device highlight deduplication and safe unlinking are missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "pcall(self.request") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "willRerunWhenConnected") {
+		t.Fatal("connection test is not guarded")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], `sorting_hint="tools"`) {
+		t.Fatal("KOReader Tools menu placement is missing")
+	}
+	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "pcall(http.request") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "socketutil:reset_timeout") {
+		t.Fatal("KOReader networking is not crash-guarded")
+	}
+}
+
+func TestPublicationIdentityUsesStrongMetadata(t *testing.T) {
+	index := 2.0
+	book := catalog.Book{Title: "Rebuild World: Volume 01 Part 2", Authors: []string{"Nahuse"}, Series: "Rebuild World", SeriesIndex: &index, Identifier: "urn:isbn:9781718393144"}
+	if !publicationIdentityMatchesBook(publicationIdentityEvidence{Title: book.Title, Authors: "Nahuse"}, book) {
+		t.Fatal("exact title and author did not match")
+	}
+	if !publicationIdentityMatchesBook(publicationIdentityEvidence{Identifiers: "9781718393144"}, book) {
+		t.Fatal("normalized publication identifier did not match")
+	}
+	if publicationIdentityMatchesBook(publicationIdentityEvidence{Title: book.Title}, book) {
+		t.Fatal("title-only evidence was accepted")
+	}
+	if publicationIdentityMatchesBook(publicationIdentityEvidence{Series: book.Series, SeriesIndex: &index, Authors: "Someone Else"}, book) {
+		t.Fatal("series identity with the wrong author was accepted")
+	}
+}
+
+func TestKoReaderFilenameKeyIgnoresCommonRenamePrefixes(t *testing.T) {
+	want := koReaderFilenameKey("Min-Maxing My TRPG Build - Volume 01.epub")
+	for _, filename := range []string{
+		"Unknown - Min-Maxing My TRPG Build - Volume 01.epub",
+		"1.00 - Min-Maxing My TRPG Build - Volume 01.epub",
+		"1.00 - Unknown - Min-Maxing My TRPG Build - Volume 01.epub",
+	} {
+		if got := koReaderFilenameKey(filename); got != want {
+			t.Fatalf("koReaderFilenameKey(%q) = %q, want %q", filename, got, want)
+		}
+	}
+}
+
+func TestKoReaderFilenameMatchAllowsMetadataPrefix(t *testing.T) {
+	catalogue := "Min-Maxing My TRPG Build in Another World - Volume 01 [J-Novel Club][Premium].epub"
+	if !koReaderFilenameMatches("Schuld - "+catalogue, catalogue) {
+		t.Fatal("author-prefixed download did not match catalogue filename")
+	}
+	if !koReaderFilenameMatches("Min-Maxing My TRPG Build in Another World - Volume 01.epub", catalogue) {
+		t.Fatal("OPDS title filename did not match catalogue filename with release tags")
+	}
+	if koReaderFilenameMatches("Volume 01.epub", catalogue) {
+		t.Fatal("short ambiguous suffix matched")
+	}
+}
+
+func TestKoReaderFilenameMatchNormalizesSplitVolumeNames(t *testing.T) {
+	if !koReaderFilenameMatches("Rebuild World - Volume 01 Part 2.epub", "Rebuild World - Volume 01.2 [J-Novel Club][Premium].epub") {
+		t.Fatal("split volume title did not match decimal catalogue title")
+	}
+	if !koReaderFilenameMatches("Rebuild World - Volume 01 Part 2.epub", "Rebuild World: Volume 01 Part 2.epub") {
+		t.Fatal("title punctuation prevented a match")
+	}
+}
+
+func TestKoReaderFilenameMatchUsesUnambiguousCalibreSeriesPosition(t *testing.T) {
+	index := 2.0
+	book := catalog.Book{Title: "Rebuild World: Volume 01 Part 2", Series: "Rebuild World", SeriesIndex: &index, Authors: []string{"Nahuse"}, Path: "Nahuse/book.epub"}
+	if !koReaderFilenameMatchesBook("Nahuse - Rebuild World - Volume 2.epub", book) {
+		t.Fatal("Calibre series-position filename did not match its catalogue book")
+	}
+	if !koReaderFilenameMatchesBook("Rebuild World - Volume 01 Part 2 - Nahuse.epub", book) {
+		t.Fatal("Calibre title-author filename did not match its catalogue book")
+	}
+	fractional := 1.2
+	book.SeriesIndex = &fractional
+	if koReaderFilenameMatchesBook("Nahuse - Rebuild World - Volume 1.epub", book) {
+		t.Fatal("fractional series position was rounded into an unsafe match")
+	}
+}
+
+func TestPreferActiveKoReaderMatchDisambiguatesDuplicateShelves(t *testing.T) {
+	matches := []koReaderBookMatch{
+		{libraryID: "lightnovels", bookID: "seafile-copy"},
+		{libraryID: "calibrelightnovels", bookID: "calibre-copy"},
+	}
+	active := []readingPosition{{LibraryID: "lightnovels", BookID: "seafile-copy"}}
+	got := preferActiveKoReaderMatch(matches, active)
+	if len(got) != 1 || got[0] != matches[0] {
+		t.Fatalf("preferred matches = %#v, want Light Novels copy", got)
+	}
+}
+
+func TestPreferActiveKoReaderMatchKeepsUnsafeAmbiguity(t *testing.T) {
+	matches := []koReaderBookMatch{
+		{libraryID: "lightnovels", bookID: "one"},
+		{libraryID: "calibrelightnovels", bookID: "two"},
+	}
+	if got := preferActiveKoReaderMatch(matches, nil); len(got) != 2 {
+		t.Fatalf("unresolved matches = %#v, want both candidates", got)
+	}
+}
+
+func TestKoReaderPluginPackageIsDeterministicAndVersioned(t *testing.T) {
+	first, err := buildKoReaderPlugin("https://example.test", "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _ := buildKoReaderPlugin("https://example.test", "token")
+	if !bytes.Equal(first, second) {
+		t.Fatal("the plugin zip must be reproducible")
+	}
+	archive, err := zip.NewReader(bytes.NewReader(first), int64(len(first)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if archive.File[0].Name != "bobobooks.koplugin/_meta.lua" {
+		t.Fatalf("unexpected first entry %q", archive.File[0].Name)
+	}
+	rc, _ := archive.File[0].Open()
+	body, _ := io.ReadAll(rc)
+	if !strings.Contains(string(body), koReaderPluginVersion) {
+		t.Fatal("_meta.lua must carry the plugin version")
+	}
+}

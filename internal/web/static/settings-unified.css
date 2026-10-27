@@ -1,0 +1,102 @@
+/* One type scale and one button system for every Settings panel.
+   Scale: 12 labels · 13 help · 15 controls and body · 18 section titles. */
+#settings-view{--control-h:44px;--control-r:10px}
+
+/* Buttons: primary (filled), secondary (outlined), danger (quiet red). */
+#settings-view :is(button,.download-action):where(:not(.settings-nav button):not(summary button)){
+  box-sizing:border-box;min-height:var(--control-h);padding:0 18px;border:1px solid var(--line);border-radius:var(--control-r);
+  background:transparent;color:var(--text);font-family:inherit;font-weight:600;font-size:15px;line-height:1;letter-spacing:0;text-transform:none;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none;
+  transition:border-color .15s,color .15s,background-color .15s}
+#settings-view :is(button,.download-action):where(:not(.settings-nav button):not(summary button)):hover{border-color:var(--accent);color:var(--accent)}
+#settings-view :is(button,.download-action):disabled{opacity:.5;cursor:default}
+#settings-view :is(button.primary,.download-action.primary){border-color:transparent;background:var(--accent);color:var(--accent-ink,#211d1a)}
+#settings-view :is(button.primary,.download-action.primary):hover:not(:disabled){color:var(--accent-ink,#211d1a);filter:brightness(1.06)}
+#settings-view :is(.remove,.text-danger){border-color:transparent;color:#e06b5d}
+#settings-view :is(.remove,.text-danger):hover{border-color:#e06b5d;color:#e06b5d}
+#settings-view label.path-field{position:relative}
+#settings-view label.path-field>input{padding-right:92px}
+#settings-view label.path-field .browse-folder{position:absolute;right:0;bottom:5px;min-height:34px;margin:0;padding:0 12px;border-color:transparent;color:var(--accent);font-size:14px}
+#settings-view label.path-field .browse-folder:hover{border-color:var(--accent)}
+
+/* Fields: small caps label, quiet underline control, readable value. */
+#settings-view :is(.fields,.settings-fields,.system-card)>label:not(.check-field):not(.setting-toggle){
+  display:block;margin:0;font-family:inherit;font-weight:700;font-size:12px;line-height:1.2;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+#settings-view :is(.fields,.settings-fields,.system-card)>label:not(.check-field):not(.setting-toggle) :is(input:not([type=checkbox]),select){
+  display:block;box-sizing:border-box;width:100%;min-height:var(--control-h);margin-top:4px;padding:10px 0;border:0;border-bottom:1px solid var(--line);
+  border-radius:0;background:transparent;color:var(--text);font-family:inherit;font-weight:500;font-size:15px;line-height:1.3;letter-spacing:0;text-transform:none;
+  box-shadow:none;appearance:none;-webkit-appearance:none}
+#settings-view :is(.fields,.settings-fields,.system-card)>label select{
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Cpath d='m8 10 4 4 4-4'/%3E%3C/svg%3E") right 0 center/20px no-repeat;padding-right:24px}
+#settings-view :is(.fields,.settings-fields,.system-card)>label :is(input,select):focus{outline:0;border-bottom-color:var(--accent);box-shadow:0 1px 0 var(--accent)}
+#settings-view :is(.fields,.settings-fields,.system-card)>label select option{color:initial;text-transform:none;letter-spacing:0;font-weight:400}
+#settings-view :is(.fields,.settings-fields,.system-card) small,#settings-view .field-help{font-size:13px;line-height:1.45;font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)}
+#settings-view .settings-fields>small{margin:6px 0 4px}
+#settings-view .settings-fields>label:not(.check-field):not(.setting-toggle){margin-top:18px}
+#settings-view .settings-fields>label:first-child{margin-top:0}
+#settings-view .settings-fields>label+small{display:block}
+
+/* Checkbox rows read like body text, not like labels. */
+#settings-view .check-field strong{font-size:15px;font-weight:600}
+#settings-view .check-field small{font-size:13px}
+
+/* Section titles and subtitles are the same size in every accordion. */
+#settings-view :is(.settings-accordion,.library-form)>summary{min-height:64px}
+#settings-view :is(.settings-accordion,.library-form)>summary strong{font:600 18px/1.2 Newsreader,Georgia,serif}
+#settings-view :is(.settings-accordion,.library-form)>summary small{margin-top:3px;text-transform:none;font-size:13px;color:var(--muted)}
+#settings-view .settings-accordion-body>p,#settings-view .settings-panel>header p{font-size:15px;color:var(--muted)}
+
+/* Library cards: one row of actions, advanced options folded away. */
+#settings-view .library-form-actions{display:flex;justify-content:flex-end;gap:8px;margin:0 0 4px}
+#settings-view .library-scan-status{margin:0 0 6px}
+#settings-view .library-scan-status:empty{display:none}
+#settings-view .library-advanced{margin-top:18px;border-top:1px solid var(--line)}
+#settings-view .library-advanced>summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;list-style:none;cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
+#settings-view .library-advanced>summary::-webkit-details-marker{display:none}
+#settings-view .library-advanced>summary::after{content:"+";color:var(--accent);font:22px/1 Newsreader,Georgia,serif}
+#settings-view .library-advanced[open]>summary::after{content:"−"}
+#settings-view .library-advanced>.fields{margin-top:6px;padding-bottom:6px}
+
+/* Add buttons sit directly under their list, left aligned. */
+#settings-view :is(#add-library,#add-account){margin:16px 0}
+#settings-view .settings-save .primary{min-width:140px}
+
+/* Empty result containers must not draw rules or reserve space. */
+#settings-view .metadata-issues:empty,#settings-view .catalog-status:empty{display:none}
+#settings-view .metadata-toolbar{margin-bottom:20px}
+#settings-view .settings-accordion-body small{display:block;font-size:13px;color:var(--muted)}
+
+/* Modules: one switch per optional feature. */
+#settings-view .module-list{display:grid;gap:0;padding:4px 18px}
+#settings-view .module-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 0;border-bottom:1px solid var(--line)}
+#settings-view .module-row:last-child{border-bottom:0}
+#settings-view .module-row>div{display:grid;gap:2px;min-width:0}
+#settings-view .module-row strong{font-size:16px;font-weight:650}
+#settings-view .module-row span{font-size:14px;color:var(--muted);line-height:1.45}
+#settings-view .module-row small{font-size:13px;color:var(--muted);opacity:.8}
+#settings-view .module-switch{position:relative;flex:0 0 auto;width:52px;height:32px;min-height:44px;padding:0;border:0;border-radius:999px;background:transparent;cursor:pointer}
+#settings-view .module-switch::before{content:"";position:absolute;left:0;top:50%;width:52px;height:30px;transform:translateY(-50%);border:1px solid var(--line);border-radius:999px;background:var(--raised);transition:background .16s ease,border-color .16s ease}
+#settings-view .module-switch::after{content:"";position:absolute;left:4px;top:50%;width:22px;height:22px;transform:translateY(-50%);border-radius:50%;background:var(--muted);transition:transform .16s ease,background .16s ease}
+#settings-view .module-switch[aria-checked=true]::before{background:var(--accent);border-color:transparent}
+#settings-view .module-switch[aria-checked=true]::after{transform:translate(22px,-50%);background:var(--accent-ink,#211d1a)}
+#settings-view .module-note{margin:14px 18px 0;font-size:13px;line-height:1.5;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){#settings-view .module-switch::before,#settings-view .module-switch::after{transition:none}}
+#settings-view #diagnostics{margin-top:18px}
+#settings-view #diagnostics summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:650}
+#settings-view .diagnostics-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;padding:6px 0 14px}
+#settings-view .diagnostics-stats div{display:grid;gap:2px}
+#settings-view .diagnostics-stats strong{font:580 22px/1.1 Newsreader,Georgia,serif;font-variant-numeric:tabular-nums}
+#settings-view .diagnostics-stats span,#settings-view .diagnostics-empty,#settings-view .diagnostics-list small{color:var(--muted);font-size:14px}
+#settings-view #diagnostics h3{margin:14px 0 4px;font-size:15px}
+#settings-view .diagnostics-list{display:grid;margin:0;padding:0;list-style:none}
+#settings-view .diagnostics-list li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+#settings-view .diagnostics-list span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Phone: the title and Save share a row; Save is a normal button, not a banner. */
+@media (max-width:700px){
+  #settings-view .settings-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-top:14px}
+  #settings-view .settings-save{display:contents}
+  #settings-view .settings-head .primary{width:auto;min-width:0;min-height:44px;padding:0 22px}
+  #settings-view #settings-status{order:3;flex-basis:100%;margin:0}
+  #settings-view #settings-status:empty{display:none}
+}

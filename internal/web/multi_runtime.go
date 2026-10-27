@@ -1,0 +1,228 @@
+package web
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"path/filepath"
+
+	"opdshelf/internal/accounts"
+	"opdshelf/internal/annotations"
+	"opdshelf/internal/audio"
+	"opdshelf/internal/catalog"
+	"opdshelf/internal/externallibrary"
+	"opdshelf/internal/health"
+	"opdshelf/internal/metadata"
+	"opdshelf/internal/podcast"
+	catalogquery "opdshelf/internal/query"
+	"opdshelf/internal/reading"
+	"opdshelf/internal/video"
+	"opdshelf/internal/wiki"
+)
+
+func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
+	if cfg.ReadingState != "" {
+		var err error
+		m.reading, err = reading.Open(cfg.ReadingState)
+		if err != nil {
+			return fmt.Errorf("open reading-state store: %w", err)
+		}
+		m.readingSync = reading.NewSyncCoordinator(m.reading)
+		m.annotations, err = annotations.Open(filepath.Join(filepath.Dir(cfg.ReadingState), "annotations.json"))
+		if err != nil {
+			return fmt.Errorf("open annotation store: %w", err)
+		}
+		m.devices, err = newKoReaderDeviceStore(filepath.Join(filepath.Dir(cfg.ReadingState), "koreader-devices.json"))
+		if err != nil {
+			return fmt.Errorf("open KOReader device store: %w", err)
+		}
+		m.androidDevices, err = newAndroidDeviceStore(filepath.Join(filepath.Dir(cfg.ReadingState), "android-devices.json"))
+		if err != nil {
+			return fmt.Errorf("open Android device store: %w", err)
+		}
+		m.androidPairings = newAndroidPairingStore()
+		m.wiki, err = wiki.Open(filepath.Join(filepath.Dir(cfg.ReadingState), "wiki.json"))
+		if err != nil {
+			return fmt.Errorf("open wiki store: %w", err)
+		}
+		m.externalLibrary, err = externallibrary.Open(filepath.Join(filepath.Dir(cfg.ReadingState), "external-library.json"))
+		if err != nil {
+			return fmt.Errorf("open external library store: %w", err)
+		}
+	}
+	if cfg.Username != "" {
+		var err error
+		accountsPath := cfg.AccountsState
+		if accountsPath == "" && cfg.ReadingState != "" {
+			accountsPath = filepath.Join(filepath.Dir(cfg.ReadingState), "accounts.json")
+		}
+		if accountsPath != "" {
+			m.accounts, err = accounts.Open(accountsPath, cfg.Username, cfg.Password)
+			if err != nil {
+				return fmt.Errorf("open account store: %w", err)
+			}
+		}
+		jellyfinPath := ""
+		if cfg.ReadingState != "" {
+			jellyfinPath = filepath.Join(filepath.Dir(cfg.ReadingState), "jellyfin-devices.json")
+		}
+		m.jellyfinDevices, err = newAndroidDeviceStore(jellyfinPath)
+		if err != nil {
+			return fmt.Errorf("open Jellyfin device store: %w", err)
+		}
+	}
+	if cfg.VideoState != "" {
+		var err error
+		m.videoProgress, err = video.OpenProgressStore(cfg.VideoState)
+		if err != nil {
+			return fmt.Errorf("open video progress store: %w", err)
+		}
+	}
+	if cfg.AudioState != "" {
+		var err error
+		m.audioProgress, err = audio.OpenProgressStore(cfg.AudioState)
+		if err != nil {
+			return fmt.Errorf("open audio progress store: %w", err)
+		}
+	}
+	if cfg.AudioQueueState != "" {
+		var err error
+		m.audioQueue, err = audio.OpenQueueStore(cfg.AudioQueueState)
+		if err != nil {
+			return fmt.Errorf("open audio queue store: %w", err)
+		}
+	}
+	if cfg.AudioFavoritesState != "" {
+		var err error
+		m.audioFavorites, err = audio.OpenQueueStore(cfg.AudioFavoritesState)
+		if err != nil {
+			return fmt.Errorf("open audio favorites store: %w", err)
+		}
+	}
+	if cfg.AudioPlaylistsState != "" {
+		var err error
+		m.audioPlaylists, err = audio.OpenPlaylistStore(cfg.AudioPlaylistsState)
+		if err != nil {
+			return fmt.Errorf("open audio playlist store: %w", err)
+		}
+	}
+	if cfg.PodcastState != "" {
+		var err error
+		m.podcasts, err = podcast.Open(cfg.PodcastState, nil)
+		if err != nil {
+			return fmt.Errorf("open podcast store: %w", err)
+		}
+		m.podcastDownloads = podcast.NewDownloader(cfg.PodcastDownloads, nil, cfg.PodcastDownloadBytes)
+	}
+	if cfg.VideoPreferences != "" {
+		var err error
+		m.videoPreferences, err = video.OpenPreferenceStore(cfg.VideoPreferences, cfg.DefaultVideoPreferences)
+		if err != nil {
+			return fmt.Errorf("open video preferences: %w", err)
+		}
+	}
+	if cfg.VideoMetadataState != "" {
+		var err error
+		m.videoMetadata, err = video.OpenMetadataStore(cfg.VideoMetadataState)
+		if err != nil {
+			return fmt.Errorf("open video metadata overrides: %w", err)
+		}
+	}
+	if cfg.CollectionsState != "" {
+		var err error
+		m.collections, err = newCollectionStore(cfg.CollectionsState)
+		if err != nil {
+			return fmt.Errorf("open collection store: %w", err)
+		}
+	}
+	if cfg.MetadataReviewState != "" {
+		var err error
+		m.metadataJobs, err = metadata.OpenJobStore(cfg.MetadataReviewState)
+		if err != nil {
+			return fmt.Errorf("open metadata review store: %w", err)
+		}
+		overridePath := cfg.MetadataOverrideState
+		if overridePath == "" {
+			overridePath = filepath.Join(filepath.Dir(cfg.MetadataReviewState), "metadata-overrides.json")
+		}
+		m.metadataOverrides, err = catalog.OpenOverrideStore(overridePath)
+		if err != nil {
+			return fmt.Errorf("open metadata override store: %w", err)
+		}
+		for index := range m.libraries {
+			if m.libraries[index].Store == nil {
+				continue
+			}
+			m.libraries[index].Store = m.metadataOverrides.Wrap(m.libraries[index].ID, m.libraries[index].Store)
+		}
+	}
+	return nil
+}
+
+func (m *multiServer) configureKoSync(cfg MultiConfig) error {
+	if cfg.KoSyncEnabled && cfg.KoSyncProvider == "external" {
+		m.kosyncRemote = newKoSyncRemote(cfg.KoSyncServerURL, cfg.KoSyncUsername, cfg.KoSyncPassword)
+	} else if cfg.KoSyncEnabled {
+		var err error
+		m.kosync, err = newKoSyncStore(cfg.KoSyncDatabase, cfg.KoSyncRegistration)
+		if err != nil {
+			return fmt.Errorf("open KoSync store: %w", err)
+		}
+		syncUsername, syncPassword := cfg.KoSyncUsername, cfg.KoSyncPassword
+		if syncUsername == "" {
+			syncUsername = cfg.Username
+		}
+		if syncPassword == "" {
+			syncPassword = cfg.Password
+		}
+		if syncUsername != "" {
+			if err := m.kosync.ensureUser(syncUsername, syncPassword); err != nil {
+				return fmt.Errorf("initialize KoSync account: %w", err)
+			}
+		}
+		m.kosync.onProgress = m.recordKoSyncProgress
+		m.kosync.newerProgress = m.koReaderProgressForWeb
+	}
+	return nil
+}
+
+func (m *multiServer) configureLibraries(cfg MultiConfig, logger *slog.Logger) error {
+	seen := make(map[string]bool, len(m.libraries))
+	for libraryIndex := range m.libraries {
+		library := &m.libraries[libraryIndex]
+		if library.ID == "" || library.Name == "" || (library.Store == nil && library.Video == nil && library.Audio == nil && library.Documents == nil) {
+			return errors.New("every library requires an ID, name, and store")
+		}
+		if seen[library.ID] {
+			return fmt.Errorf("duplicate library ID %q", library.ID)
+		}
+		seen[library.ID] = true
+		if library.Store == nil {
+			continue
+		}
+		base := "/opds/libraries/" + url.PathEscape(library.ID)
+		handler, err := New(Config{
+			PublicURL:       cfg.PublicURL,
+			BasePath:        base,
+			AcquisitionPath: "/books/" + url.PathEscape(library.ID),
+			StreamingPath:   "/stream/" + url.PathEscape(library.ID),
+			PageStreaming:   library.PageStreaming,
+			LibraryName:     library.Name,
+		}, library.Store, logger)
+		if err != nil {
+			return err
+		}
+		m.handlers[library.ID] = handler
+	}
+	queryLibraries := make([]catalogquery.Library, 0, len(m.libraries))
+	for _, library := range m.libraries {
+		if library.Store == nil {
+			continue
+		}
+		queryLibraries = append(queryLibraries, catalogquery.Library{ID: library.ID, Name: library.Name, Kind: library.Kind, Store: library.Store})
+	}
+	m.query = catalogquery.New(queryLibraries)
+	m.health = health.New(m.healthSnapshot)
+	return nil
+}

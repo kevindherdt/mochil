@@ -1,0 +1,275 @@
+// Readium preview reader. It opens the same books as the classic reader, but
+// through the Readium navigator and a Web Publication manifest the server
+// builds from the EPUB. Reading position syncs through the same server API as the
+// classic reader, so a book can be continued in either one.
+import { createReaderTiming } from '/assets/reader-timing.js?v=1'
+import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=4'
+import { selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=2'
+import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosition } from '/assets/readium-sync.js?v=2'
+import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=10'
+import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js'
+
+const $ = selector => document.querySelector(selector)
+const [, library, id] = location.pathname.split('/').filter(Boolean)
+const base = `${location.origin}/api/readium/${encodeURIComponent(library)}/${encodeURIComponent(id)}/`
+const positionKey = `bobobooks-readium-position:${library}:${id}`
+const deviceKey = 'bobobooks-device-id'
+const randomDeviceID = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+const deviceID = localStorage.getItem(deviceKey) || randomDeviceID()
+localStorage.setItem(deviceKey, deviceID)
+const deviceName = globalThis.navigator.userAgentData?.platform || globalThis.navigator.platform || 'Web reader'
+const positionStore = {
+  load() { try { return JSON.parse(localStorage.getItem(positionKey) || 'null') } catch { return null } },
+  save(position) { try { localStorage.setItem(positionKey, JSON.stringify({ ...position, updatedAt: Math.floor(Date.now() / 1000), deviceID, pending: true })) } catch {} },
+  markSynced(position) {
+    const current = this.load()
+    if (current && Math.abs(Number(current.fraction) - Number(position?.fraction)) < 1e-9) {
+      try { localStorage.setItem(positionKey, JSON.stringify({ ...current, pending: false })) } catch {}
+    }
+  },
+}
+let syncStatus = ''
+let lastPercent = ''
+const renderLocation = () => { $('#location').textContent = [lastPercent, syncStatus].filter(Boolean).join(' · ') }
+const sync = createReaderPositionSync({
+  endpoint: `/api/reading/${encodeURIComponent(library)}/${encodeURIComponent(id)}`,
+  deviceID, deviceName, positionStore,
+  renderStatus: status => { syncStatus = status; renderLocation() },
+})
+sync.start()
+const sizeKey = 'bobobooks-readium-font-size'
+
+const savedTheme = localStorage.getItem('bobobooks-theme-mode') || localStorage.getItem('bobobooks-theme') || localStorage.getItem('opdshelf-theme') || 'system'
+const theme = savedTheme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : savedTheme
+document.documentElement.dataset.theme = theme
+const palette = theme === 'light'
+  ? { backgroundColor: '#f5efe6', textColor: '#241f1a', linkColor: '#c85d3a', selectionBackgroundColor: '#c85d3a', selectionTextColor: '#fff8f2' }
+  : { backgroundColor: '#171513', textColor: '#f4eee6', linkColor: '#f09a72', selectionBackgroundColor: '#f09a72', selectionTextColor: '#2a1510' }
+
+const timing = new URLSearchParams(location.search).get('debug') ? createReaderTiming({ document }) : null
+let lastHref = ''
+// A readable measure and some air at the page edges; wide windows get a spread only when it stays comfortable.
+const comfort = { pageGutter: 40, lineHeight: 1.6, hyphens: true, optimalLineLength: 70, maximalLineLength: 80 }
+let fontSize = Number(localStorage.getItem(sizeKey)) || 1
+let navigator
+let dialog
+let readAlong
+
+function handleKey(event) {
+  if (event.key === 'ArrowRight' || event.key === 'PageDown') step(1)
+  else if (event.key === 'ArrowLeft' || event.key === 'PageUp') step(-1)
+  else if (event.key === 'Escape' && !dialog?.open) $('#reader-back').click()
+}
+
+// The preview opens EPUBs only. Anything else, or any book it cannot render,
+// goes straight to the classic reader so a book is never stuck on an error.
+function fail(message) {
+  console.warn('Readium preview fell back to the classic reader:', message)
+  $('#loading strong').textContent = 'Opening in the classic reader…'
+  $('#loading-detail').textContent = message
+  location.replace(`${location.pathname}?engine=classic`)
+}
+
+function showProgress(locator) {
+  const fraction = locator?.locations?.totalProgression
+  if (!Number.isFinite(fraction)) return
+  const value = Math.min(1, Math.max(0, fraction))
+  document.documentElement.style.setProperty('--progress', String(value))
+  lastPercent = `${Math.round(value * 100)}%`
+  renderLocation()
+  const seek = $('#seek')
+  if (document.activeElement !== seek) seek.value = String(Math.round(value * 1000))
+}
+
+// Chapters pull in their stylesheets and fonts one round trip at a time. Fetching
+// them once, quietly, after the first page shows keeps later chapter changes fast.
+function prefetchBookParts(publication) {
+  const wanted = (publication.manifest.resources?.items ?? [])
+    .filter(link => /^text\/css|font\//.test(link.type || '') || /\.(css|woff2?|ttf|otf)$/i.test(link.href))
+    .slice(0, 24)
+  const run = () => { for (const link of wanted) fetch(base + link.href, { credentials: 'same-origin', priority: 'low' }).catch(() => {}) }
+  ;(window.requestIdleCallback || (callback => setTimeout(callback, 800)))(run)
+}
+
+// Readium preloads neighbouring chapters only a page or two before a chapter ends,
+// which is too late on a slow link. Warm the HTTP cache with the next chapters and
+// the stylesheets, images and fonts they use as soon as a chapter is reached.
+const warmed = new Set()
+const warmAhead = 2
+async function warm(url, depth = 0) {
+  if (warmed.has(url) || warmed.size > 400) return
+  warmed.add(url)
+  try {
+    const response = await fetch(url, { credentials: 'same-origin', priority: 'low' })
+    if (!response.ok || depth > 0 || !/html/.test(response.headers.get('Content-Type') || '')) return
+    const html = await response.text()
+    const found = new Set()
+    for (const match of html.matchAll(/(?:src|href)\s*=\s*["']([^"'#]+\.(?:css|jpe?g|png|gif|webp|svg|woff2?|ttf|otf))["']/gi)) found.add(match[1])
+    for (const reference of [...found].slice(0, 30)) warm(new URL(reference, url).href, depth + 1)
+  } catch {}
+}
+function warmChaptersAfter(publication, locator) {
+  if (new URLSearchParams(location.search).get('warm') === '0') return
+  const order = publication.readingOrder.items
+  const index = order.findIndex(link => link.href === locator.href.split('#')[0])
+  if (index < 0) return
+  for (const link of order.slice(index + 1, index + 1 + warmAhead)) warm(new URL(link.href, base).href)
+}
+
+let wakeTimer
+function wake() {
+  document.body.classList.add('controls-visible')
+  clearTimeout(wakeTimer)
+  wakeTimer = setTimeout(() => document.body.classList.remove('controls-visible'), 2400)
+}
+
+const step = (direction) => new Promise(resolve => { timing?.begin(direction > 0 ? 'next page' : 'previous page'); (direction > 0 ? navigator.goForward : navigator.goBackward).call(navigator, true, resolve) })
+
+function applyPreferences() {
+  return navigator.submitPreferences({ ...palette, ...comfort, fontSize, scroll: false })
+}
+
+try {
+  const response = await fetch(base + 'manifest.json', { credentials: 'same-origin' })
+  if (!response.ok) throw new Error(response.status === 422 ? 'This EPUB could not be read.' : `The server returned ${response.status}.`)
+  const json = await response.json()
+  const manifest = Manifest.deserialize(json)
+  if (!manifest) throw new Error('The book manifest is invalid.')
+  manifest.setSelfLink?.(base + 'manifest.json')
+  const publication = new Publication({ manifest, fetcher: new HttpFetcher(undefined, base) })
+  $('#title').textContent = manifest.metadata?.title?.getTranslation?.('en') || json.metadata?.title || 'BoboBooks'
+  document.title = `${$('#title').textContent} · BoboBooks`
+
+  const positions = await publication.positionsFromManifest()
+  const order = publication.readingOrder.items.map(link => ({ href: link.href, type: link.type }))
+  const plainPositions = positions.map(position => position.serialize())
+  const parseLocator = encoded => { try { return Locator.deserialize(JSON.parse(encoded)) } catch { return undefined } }
+
+  // Start from whichever is newer, this browser or the server, like the classic reader.
+  const local = positionStore.load()
+  const remote = await sync.load().catch(() => null)
+  const choice = selectInitialReadingPosition(local, remote)
+  let initial = parseLocator(local?.locators?.readium) ?? parseLocator(localStorage.getItem(positionKey) || 'null')
+  let resumed = choice.source
+  if (choice.source === 'remote') {
+    const found = await resolveRemotePosition({
+      remote: choice.position, readingOrder: order, positions: plainPositions,
+      findText: async (href, anchor) => {
+        const response = await fetch(new URL(href, base).href, { credentials: 'same-origin' })
+        if (!response.ok) return null
+        const text = await response.text()
+        return findTextRatio(new DOMParser().parseFromString(text, 'text/html'), anchor)
+      },
+    }).catch(() => null)
+    const locator = found && Locator.deserialize(found.locator)
+    if (locator) initial = locator
+    else resumed = 'local'
+  }
+  let ready = false
+  const spineIndexOf = href => order.findIndex(link => link.href === href.split('#')[0])
+
+  navigator = new EpubNavigator($('#readium-host'), publication, {
+    frameLoaded(frameWindow) {
+      // Pointer movement inside the chapter frame never reaches this document.
+      try {
+        frameWindow.document.addEventListener('pointermove', wake, { passive: true })
+        frameWindow.document.addEventListener('keydown', handleKey)
+        frameWindow.document.addEventListener('pointerdown', () => timing?.begin('tap'), { passive: true })
+        readAlong?.frameLoaded(frameWindow)
+        timing?.add(`frame ready ${frameWindow.document.body?.innerText.length ?? 0} chars`)
+      } catch {}
+    },
+    positionChanged(locator) {
+      showProgress(locator)
+      timing?.land(locator.href !== lastHref ? 'new chapter' : '')
+      lastHref = locator.href
+      warmChaptersAfter(publication, locator)
+      if (!ready) return
+      const position = positionFromLocator(locator)
+      if (!position) return
+      const index = spineIndexOf(locator.href)
+      if (index >= 0 && !locator.href.startsWith('_bobo/')) {
+        try { sync.latestAnchor = anchorFromFrame(navigator._cframes?.[0]?.window, index, position.fraction) } catch {}
+      }
+      sync.schedule(position)
+    },
+    // The navigator pages on the outer quarters of a tap and reports the middle.
+    tap: () => false,
+    click: () => false,
+    miscPointer() { document.body.classList.toggle('controls-visible') },
+    zoom() {}, scroll() {}, customEvent() {}, handleLocator: () => false,
+    textSelected() {}, contentProtection() {}, contextMenu() {}, viewportChanged() {}, timelineItemChanged() {},
+  }, positions, initial, { preferences: { ...palette, ...comfort, fontSize, scroll: false }, defaults: {} })
+  if ((await navigator.load()) === false) throw new Error('The first page could not be displayed.')
+  $('#loading').hidden = true
+  prefetchBookParts(publication)
+  loadReadAlong(base + 'overlay.json').then(clips => {
+    if (!clips) return
+    readAlong = createReadAlong({
+      clips, base, order: order.map(link => link.href), button: $('#read-along'), speedButton: $('#read-along-speed'),
+      currentFrame: () => navigator._cframes?.[0]?.window,
+      currentHref: () => navigator.currentLocator?.href ?? '',
+      title: () => $('#title').textContent,
+      goTo: target => new Promise(resolve => {
+        const [href, fragment] = target.split('#')
+        const locator = Locator.deserialize({ href, type: order.find(link => link.href === href)?.type || 'application/xhtml+xml', locations: { fragments: [fragment], progression: 0 } })
+        navigator.go(locator, false, resolve)
+      }),
+    })
+    window.__readAlong = readAlong
+  })
+  showProgress(navigator.currentLocator)
+  ready = true
+  {
+    const position = positionFromLocator(navigator.currentLocator)
+    if (position && resumed === 'remote') sync.acceptRemote(position, 'Synced')
+    else if (position && resumed === 'local') sync.schedule(position)
+  }
+  const leave = async event => {
+    event?.preventDefault()
+    sync.cancelScheduled()
+    const position = sync.latestPosition
+    if (position) await Promise.race([sync.save(position, true).catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))])
+    location.href = '/'
+  }
+  $('#reader-back').addEventListener('click', leave)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && sync.latestPosition) { sync.cancelScheduled(); sync.save(sync.latestPosition, true).catch(() => {}) }
+  })
+
+  $('#prev').onclick = () => step(-1)
+  $('#next').onclick = () => step(1)
+  $('#smaller').onclick = () => { fontSize = Math.max(0.7, +(fontSize - 0.1).toFixed(2)); localStorage.setItem(sizeKey, fontSize); applyPreferences() }
+  $('#larger').onclick = () => { fontSize = Math.min(2.4, +(fontSize + 0.1).toFixed(2)); localStorage.setItem(sizeKey, fontSize); applyPreferences() }
+  const seek = $('#seek')
+  seek.addEventListener('change', () => {
+    const target = Number(seek.value) / 1000
+    const position = positions[Math.min(positions.length - 1, Math.max(0, Math.round(target * (positions.length - 1))))]
+    timing?.begin('scrubber jump')
+    if (position) navigator.go(position, false, () => {})
+  })
+
+  dialog = $('#contents')
+  const list = $('#toc-list')
+  const flat = (links, depth = 0) => (links || []).flatMap(link => [{ link, depth }, ...flat(link.children?.items ?? link.children, depth + 1)])
+  const entries = flat(publication.manifest.toc?.items ?? publication.manifest.toc)
+  for (const { link, depth } of entries) {
+    const button = document.createElement('button')
+    button.dataset.depth = String(Math.min(depth, 3))
+    button.textContent = link.title || link.href
+    button.onclick = () => { timing?.begin('contents jump'); navigator.goLink(link, false, () => dialog.close()) }
+    list.append(button)
+  }
+  if (!entries.length) list.textContent = 'This book does not provide a table of contents.'
+  $('#toc').onclick = () => dialog.showModal()
+  $('#close-toc').onclick = () => dialog.close()
+
+  for (const event of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(event, wake)
+  document.addEventListener('keydown', handleKey)
+  addEventListener('resize', () => navigator.resizeHandler?.())
+  wake()
+  window.__readium = { navigator, publication }
+} catch (error) {
+  console.error(error)
+  fail(error?.message || 'Something went wrong.')
+}

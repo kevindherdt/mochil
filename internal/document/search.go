@@ -1,0 +1,319 @@
+package document
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"opdshelf/internal/statefile"
+)
+
+const (
+	textIndexVersion   = 1
+	maximumIndexedText = int64(64 << 20)
+	textIndexWorkers   = 4
+)
+
+type TextCoverage struct {
+	Indexed  int  `json:"indexed"`
+	Eligible int  `json:"eligible"`
+	Complete bool `json:"complete"`
+}
+
+type textEntry struct {
+	ID       string `json:"id"`
+	Revision string `json:"revision"`
+	Content  string `json:"content"`
+}
+
+type textIndexFile struct {
+	Version int         `json:"version"`
+	Entries []textEntry `json:"entries"`
+	Built   time.Time   `json:"built"`
+}
+
+type TextIndex struct {
+	store           *Store
+	cache           string
+	buildMu         sync.Mutex
+	backlinkMu      sync.Mutex
+	mu              sync.RWMutex
+	version         uint64
+	entries         map[string]textEntry
+	cover           TextCoverage
+	backlinks       map[string][]string
+	backlinkVersion uint64
+}
+
+func NewTextIndex(store *Store, cache string) *TextIndex {
+	index := &TextIndex{store: store, cache: cache, entries: make(map[string]textEntry)}
+	for _, entry := range index.load() {
+		index.entries[entry.ID] = entry
+	}
+	return index
+}
+
+// Backlinks returns indexed Markdown documents linking to any normalized
+// Obsidian target. The reverse index is built once per published store version
+// and remains bounded by the existing 64 MiB text-index budget.
+func (i *TextIndex) Backlinks(targets ...string) ([]string, error) {
+	if err := i.ensure(); err != nil {
+		return nil, err
+	}
+	i.backlinkMu.Lock()
+	defer i.backlinkMu.Unlock()
+	i.mu.RLock()
+	if i.backlinks == nil || i.backlinkVersion != i.version {
+		reverse := make(map[string][]string)
+		for id, entry := range i.entries {
+			seen := make(map[string]struct{})
+			for _, target := range wikiLinkTargets(entry.Content) {
+				if _, exists := seen[target]; exists {
+					continue
+				}
+				seen[target] = struct{}{}
+				reverse[target] = append(reverse[target], id)
+			}
+		}
+		version := i.version
+		i.mu.RUnlock()
+		i.mu.Lock()
+		if i.version == version {
+			i.backlinks, i.backlinkVersion = reverse, version
+		}
+		i.mu.Unlock()
+		i.mu.RLock()
+	}
+	ids := make(map[string]struct{})
+	for _, target := range targets {
+		for _, id := range i.backlinks[normalizeWikiLinkTarget(target)] {
+			ids[id] = struct{}{}
+		}
+	}
+	i.mu.RUnlock()
+	out := make([]string, 0, len(ids))
+	for id := range ids {
+		out = append(out, id)
+	}
+	return out, nil
+}
+
+func wikiLinkTargets(content string) []string {
+	result := make([]string, 0)
+	for offset := 0; offset < len(content); {
+		start := strings.Index(content[offset:], "[[")
+		if start < 0 {
+			break
+		}
+		start += offset + 2
+		end := strings.Index(content[start:], "]]")
+		if end < 0 {
+			break
+		}
+		end += start
+		target := content[start:end]
+		if separator := strings.IndexAny(target, "|#"); separator >= 0 {
+			target = target[:separator]
+		}
+		if normalized := normalizeWikiLinkTarget(target); normalized != "" {
+			result = append(result, normalized)
+		}
+		offset = end + 2
+	}
+	return result
+}
+
+func normalizeWikiLinkTarget(value string) string {
+	value = strings.TrimSpace(strings.ReplaceAll(value, "\\", "/"))
+	value = strings.TrimSuffix(strings.ToLower(value), ".md")
+	return strings.Trim(value, "/")
+}
+
+func (i *TextIndex) Search(query string) (map[string]string, TextCoverage, error) {
+	if err := i.ensure(); err != nil {
+		return nil, TextCoverage{}, err
+	}
+	needle := strings.ToLower(strings.TrimSpace(query))
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	matches := make(map[string]string)
+	if needle != "" {
+		for id, entry := range i.entries {
+			if position := strings.Index(strings.ToLower(entry.Content), needle); position >= 0 {
+				matches[id] = textSnippet(entry.Content, position, len(needle))
+			}
+		}
+	}
+	return matches, i.cover, nil
+}
+
+func (i *TextIndex) ensure() error {
+	version := i.store.Version()
+	i.mu.RLock()
+	ready := i.version == version
+	i.mu.RUnlock()
+	if ready {
+		return nil
+	}
+	i.buildMu.Lock()
+	defer i.buildMu.Unlock()
+	i.store.scanMu.Lock()
+	defer i.store.scanMu.Unlock()
+	version = i.store.Version()
+	i.mu.RLock()
+	ready = i.version == version
+	i.mu.RUnlock()
+	if ready {
+		return nil
+	}
+	items := i.store.Items()
+	i.mu.RLock()
+	previous := make(map[string]textEntry, len(i.entries))
+	for id, entry := range i.entries {
+		previous[id] = entry
+	}
+	i.mu.RUnlock()
+	entries := make(map[string]textEntry)
+	jobs := make([]Item, 0)
+	var reserved int64
+	coverage := TextCoverage{}
+	for _, item := range items {
+		if !TextReadable(item.Format) {
+			continue
+		}
+		coverage.Eligible++
+		if old, ok := previous[item.ID]; ok && old.Revision == item.Revision && reserved+int64(len(old.Content)) <= maximumIndexedText {
+			entries[item.ID] = old
+			reserved += int64(len(old.Content))
+			continue
+		}
+		reservation := min(item.Size, DefaultTextLimit)
+		if officeTextReadable(item.Format) && item.Size > maximumOfficeContainer {
+			continue
+		}
+		if officeTextReadable(item.Format) {
+			reservation = DefaultTextLimit
+		}
+		if item.Size <= DefaultTextLimit || officeTextReadable(item.Format) {
+			if reserved+reservation > maximumIndexedText {
+				continue
+			}
+			jobs = append(jobs, item)
+			reserved += reservation
+		}
+	}
+	type result struct {
+		entry textEntry
+		err   error
+	}
+	queue := make(chan Item)
+	results := make(chan result)
+	workers := min(textIndexWorkers, len(jobs))
+	var wait sync.WaitGroup
+	for range workers {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			for item := range queue {
+				content, err := readTextContained(i.store, item.ID)
+				results <- result{entry: textEntry{ID: item.ID, Revision: item.Revision, Content: string(content)}, err: err}
+			}
+		}()
+	}
+	go func() {
+		for _, item := range jobs {
+			queue <- item
+		}
+		close(queue)
+		wait.Wait()
+		close(results)
+	}()
+	for result := range results {
+		if result.err == nil {
+			entries[result.entry.ID] = result.entry
+		}
+	}
+	coverage.Indexed = len(entries)
+	coverage.Complete = coverage.Indexed == coverage.Eligible
+	list := make([]textEntry, 0, len(entries))
+	for _, item := range items {
+		if entry, ok := entries[item.ID]; ok {
+			list = append(list, entry)
+		}
+	}
+	if err := i.save(list); err != nil {
+		return err
+	}
+	i.mu.Lock()
+	i.entries, i.cover, i.version = entries, coverage, version
+	i.mu.Unlock()
+	return nil
+}
+
+func textSnippet(content string, bytePosition, needleBytes int) string {
+	if !utf8.ValidString(content) {
+		return ""
+	}
+	before := content[:min(bytePosition, len(content))]
+	startRune := len([]rune(before))
+	needleRunes := len([]rune(content[bytePosition:min(bytePosition+needleBytes, len(content))]))
+	runes := []rune(content)
+	start := max(0, startRune-48)
+	end := min(len(runes), startRune+needleRunes+72)
+	snippet := strings.Join(strings.Fields(string(runes[start:end])), " ")
+	if start > 0 {
+		snippet = "…" + snippet
+	}
+	if end < len(runes) {
+		snippet += "…"
+	}
+	return snippet
+}
+
+func (i *TextIndex) load() []textEntry {
+	var cached textIndexFile
+	if statefile.DecodeJSON(i.cache, statefile.MaximumCatalogueBytes, &cached) != nil || cached.Version != textIndexVersion || len(cached.Entries) > 1_000_000 {
+		return nil
+	}
+	return cached.Entries
+}
+
+func (i *TextIndex) save(entries []textEntry) error {
+	if i.cache == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(i.cache), 0o750); err != nil {
+		return err
+	}
+	temporary, err := os.CreateTemp(filepath.Dir(i.cache), ".document-text-index-*")
+	if err != nil {
+		return err
+	}
+	name := temporary.Name()
+	defer os.Remove(name)
+	if err = statefile.EncodeJSON(temporary, statefile.MaximumCatalogueBytes, textIndexFile{Version: textIndexVersion, Entries: entries, Built: time.Now().UTC()}, false); err == nil {
+		err = temporary.Sync()
+	}
+	if closeErr := temporary.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(name, i.cache)
+}
+
+// readTextContained keeps a parser panic on one malformed document from ending the index.
+func readTextContained(store *Store, id string) (content []byte, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("reading %s panicked: %v", id, recovered)
+		}
+	}()
+	content, _, err = store.ReadText(id, DefaultTextLimit)
+	return content, err
+}

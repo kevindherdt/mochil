@@ -1,0 +1,300 @@
+package net.kdhmedia.bobobooks.ui
+
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import net.kdhmedia.bobobooks.audio.AudioGroup
+import net.kdhmedia.bobobooks.audio.AudioTrack
+import net.kdhmedia.bobobooks.audio.identityKey
+import net.kdhmedia.bobobooks.audio.MusicGrouping
+import net.kdhmedia.bobobooks.audio.MusicLayout
+import net.kdhmedia.bobobooks.audio.MusicState
+import net.kdhmedia.bobobooks.audio.stableKey
+import net.kdhmedia.bobobooks.audio.visibleTracks
+import net.kdhmedia.bobobooks.catalogue.AuthorSummary
+import net.kdhmedia.bobobooks.catalogue.BookSummary
+import net.kdhmedia.bobobooks.catalogue.LibraryState
+import net.kdhmedia.bobobooks.catalogue.PublicationGrouping
+import net.kdhmedia.bobobooks.catalogue.SeriesSummary
+import net.kdhmedia.bobobooks.podcast.PodcastShow
+import net.kdhmedia.bobobooks.podcast.PodcastState
+import net.kdhmedia.bobobooks.video.VideoItem
+import net.kdhmedia.bobobooks.video.VideoShow
+import net.kdhmedia.bobobooks.video.VideoState
+
+private fun podcastShowFocusKey(value: PodcastShow) = "podcast-show:${value.id}"
+private fun podcastEpisodeFocusKey(value: AudioTrack) = "podcast-episode:${value.id}"
+private fun bookFocusKey(value: BookSummary) = "book:${value.id}"
+private fun authorFocusKey(value: AuthorSummary) = "author:${value.name}"
+private fun seriesFocusKey(value: SeriesSummary) = "series:${value.name}"
+private fun videoShowFocusKey(value: VideoShow) = "video-show:${value.name}"
+private fun videoFocusKey(value: VideoItem) = "video:${value.id}"
+private fun audioGroupFocusKey(value: AudioGroup) = "audio-group:${value.stableKey()}"
+private fun audioTrackFocusKey(value: AudioTrack) = "audio-track:${value.id}"
+
+internal fun tvVisibleFocusKeys(library: LibraryState, music: MusicState, video: VideoState, podcasts: PodcastState, visibleMusicTracks: List<AudioTrack> = music.visibleTracks()): Set<String> = when (library.selected?.kind) {
+    "podcasts" -> if (podcasts.selectedShow == null) podcasts.shows.mapTo(mutableSetOf(), ::podcastShowFocusKey) else podcasts.episodes.mapTo(mutableSetOf(), ::podcastEpisodeFocusKey)
+    "movies", "tv", "anime" -> if (video.selectedShow == null && video.shows.isNotEmpty()) video.shows.mapTo(mutableSetOf(), ::videoShowFocusKey) else video.items.mapTo(mutableSetOf(), ::videoFocusKey)
+    "music", "audiobooks" -> {
+        val groups = tvAudioGroups(music)
+        if (music.selectedGroup == null && groups.isNotEmpty() && music.grouping != MusicGrouping.Discover) groups.mapTo(mutableSetOf(), ::audioGroupFocusKey)
+        else (if (music.grouping == MusicGrouping.Discover) tvDiscoveryTracks(music) else visibleMusicTracks).mapTo(mutableSetOf(), ::audioTrackFocusKey)
+    }
+    else -> {
+        val showingBooks = tvPublicationShowsBooks(library)
+        when {
+            showingBooks -> tvPublicationBooks(library).mapTo(mutableSetOf(), ::bookFocusKey)
+            library.grouping == PublicationGrouping.Authors -> library.authors.mapTo(mutableSetOf(), ::authorFocusKey)
+            else -> library.series.mapTo(mutableSetOf(), ::seriesFocusKey)
+        }
+    }
+}
+
+internal fun tvHasVisibleFocusKey(
+    key: String?,
+    library: LibraryState,
+    music: MusicState,
+    video: VideoState,
+    podcasts: PodcastState,
+    visibleMusicTracks: List<AudioTrack> = music.visibleTracks(),
+): Boolean {
+    if (key.isNullOrBlank()) return false
+    return when (library.selected?.kind) {
+        "podcasts" -> if (podcasts.selectedShow == null)
+            podcasts.shows.any { podcastShowFocusKey(it) == key }
+        else podcasts.episodes.any { podcastEpisodeFocusKey(it) == key }
+        "movies", "tv", "anime" -> if (video.selectedShow == null && video.shows.isNotEmpty())
+            video.shows.any { videoShowFocusKey(it) == key }
+        else video.items.any { videoFocusKey(it) == key }
+        "music", "audiobooks" -> {
+            val groups = tvAudioGroups(music)
+            if (music.selectedGroup == null && groups.isNotEmpty() && music.grouping != MusicGrouping.Discover)
+                groups.any { audioGroupFocusKey(it) == key }
+            else (if (music.grouping == MusicGrouping.Discover) tvDiscoveryTracks(music) else visibleMusicTracks)
+                .any { audioTrackFocusKey(it) == key }
+        }
+        else -> when {
+            tvPublicationShowsBooks(library) -> tvPublicationBooks(library).any { bookFocusKey(it) == key }
+            library.grouping == PublicationGrouping.Authors -> library.authors.any { authorFocusKey(it) == key }
+            else -> library.series.any { seriesFocusKey(it) == key }
+        }
+    }
+}
+
+internal fun tvPublicationInsideGroup(state: LibraryState): Boolean =
+    state.selectedCollection != null || state.selectedSeries != null || state.selectedAuthor != null
+
+internal fun tvPublicationShowsBooks(state: LibraryState): Boolean =
+    tvPublicationInsideGroup(state) || state.grouping in setOf(PublicationGrouping.Continue, PublicationGrouping.Books, PublicationGrouping.Recent)
+
+internal fun tvPublicationBooks(state: LibraryState): List<BookSummary> =
+    if (tvPublicationInsideGroup(state)) state.seriesBooks else state.books
+
+@Composable
+internal fun TvPodcastGrid(state: PodcastState, auth: String?, showArt: (PodcastShow) -> String, episodeArt: (AudioTrack) -> String, onShow: (PodcastShow) -> Unit, onEpisode: (AudioTrack) -> Unit, onSetPlayed: (AudioTrack, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore) {
+    val paging = TvPagingState(state.nextCursor != null || state.nextOffset != null, state.loadingMore, onMore)
+    if (state.selectedShow == null) {
+        TvMediaGrid(paging, positionKey = positionKey, positions = positions) {
+            items(state.shows, key = PodcastShow::id, contentType = { "podcast-show" }) { value -> TvMediaCard(value.title, "${value.episodeCount} episodes", showArt(value), auth, TvArtworkRatio.Square, { onShow(value) }, focusIdentity = TvGridFocusIdentity(positionKey, podcastShowFocusKey(value), positions)) { onFocus(TvFocusDetail(value.title, "${value.episodeCount} episodes", tvFocusDescription(value.description))) } }
+        }
+    } else {
+        TvMediaGrid(paging, minColumnWidth = 270.dp, positionKey = positionKey, positions = positions) {
+            items(state.episodes, key = AudioTrack::id, contentType = { "podcast-episode-row" }) { value ->
+                var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
+                val updating = value.identityKey in state.updatingPlayedIds
+                val resolvingPlayback = state.resolvingPlaybackId == value.identityKey
+                val progress = tvPodcastProgress(value)
+                Box {
+                    TvWideMediaCard(
+                        value.title,
+                        if (resolvingPlayback) "Opening from synced position…" else if (value.finished) "Played" else value.artist,
+                        episodeArt(value), auth,
+                        { onEpisode(value) },
+                        progress = progress.fraction,
+                        completed = progress.completed,
+                        onLongClick = { menu = true },
+                        focusIdentity = TvGridFocusIdentity(positionKey, podcastEpisodeFocusKey(value), positions),
+                    ) { onFocus(TvFocusDetail(value.title, audioFocusContext(value))) }
+                    TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(tvPodcastPlayedActionLabel(value.finished, updating)) },
+                            enabled = !updating,
+                            onClick = { menu = false; onSetPlayed(value, !value.finished) },
+                            modifier = androidx.compose.ui.Modifier.tvFocusBorder(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun tvPodcastPlayedActionLabel(finished: Boolean, updating: Boolean): String = when {
+    updating -> "Updating…"
+    finished -> "Mark as unplayed"
+    else -> "Mark as played"
+}
+
+@Composable
+internal fun TvPublicationGrid(state: LibraryState, auth: String?, bookArt: (BookSummary) -> String, seriesArt: (SeriesSummary) -> String, authorArt: (AuthorSummary) -> String, onSeries: (SeriesSummary) -> Unit, onAuthor: (AuthorSummary) -> Unit, onBook: (BookSummary) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore) {
+    val showingBooks = tvPublicationShowsBooks(state)
+    val books = tvPublicationBooks(state)
+    val insideGroup = tvPublicationInsideGroup(state)
+    TvMediaGrid(TvPagingState(if (insideGroup) state.groupNextCursor != null else state.nextCursor != null, if (insideGroup) state.groupLoadingMore else state.loadingMore, onMore), positionKey = positionKey, positions = positions) {
+        if (showingBooks) items(books, key = BookSummary::id, contentType = { "publication-cover" }) { value -> TvMediaCard(value.title, value.authors.joinToString(), bookArt(value), auth, TvArtworkRatio.Portrait, { onBook(value) }, progress = value.readingFraction?.toFloat() ?: 0f, completed = value.finished, focusIdentity = TvGridFocusIdentity(positionKey, bookFocusKey(value), positions)) { onFocus(TvFocusDetail(value.title, publicationFocusContext(value), tvFocusDescription(value.description))) } }
+        else if (state.grouping == PublicationGrouping.Authors) items(state.authors, key = AuthorSummary::name, contentType = { "publication-group-cover" }) { value -> TvMediaCard(value.name, "${value.count} books", authorArt(value), auth, TvArtworkRatio.Portrait, { onAuthor(value) }, focusIdentity = TvGridFocusIdentity(positionKey, authorFocusKey(value), positions)) { onFocus(TvFocusDetail(value.name, "${value.count} books")) } }
+        else items(state.series, key = SeriesSummary::name, contentType = { "publication-group-cover" }) { value -> TvMediaCard(value.name, "${value.count} books", seriesArt(value), auth, TvArtworkRatio.Portrait, { onSeries(value) }, focusIdentity = TvGridFocusIdentity(positionKey, seriesFocusKey(value), positions)) { onFocus(TvFocusDetail(value.name, listOfNotNull("${value.count} books", value.authors.joinToString().takeIf(String::isNotBlank)).joinToString(" · "))) } }
+    }
+}
+
+@Composable
+internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore) {
+    val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
+    TvMediaGrid(paging, positionKey = positionKey, positions = positions) {
+        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(value.name, value.watchLabel, artwork(value.artworkPath), auth, TvArtworkRatio.Portrait, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onFocus(TvFocusDetail(value.name, "${value.watchLabel} · ${value.seasons.size} ${if (value.seasons.size == 1) "season" else "seasons"}")) } }
+        else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
+            var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
+            Box {
+                TvMediaCard(
+                    value.displayTitle,
+                    listOfNotNull(value.show.takeIf(String::isNotBlank), value.episode.takeIf { it > 0 }?.let { "S${value.season}E$it" }).joinToString(" · "),
+                    artwork(value.artworkPath), auth,
+                    if (state.selectedShow != null) TvArtworkRatio.Landscape else TvArtworkRatio.Portrait,
+                    { onVideo(value) },
+                    progress = value.progressFraction,
+                    completed = value.finished,
+                    onLongClick = { menu = true },
+                    focusIdentity = TvGridFocusIdentity(positionKey, videoFocusKey(value), positions),
+                ) { onFocus(TvFocusDetail(value.displayTitle, videoFocusContext(value))) }
+                TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (value.finished) "Mark as unwatched" else "Mark as watched") },
+                        onClick = { menu = false; onSetWatched(value, !value.finished) },
+                        modifier = androidx.compose.ui.Modifier.tvFocusBorder(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TvAudioGrid(state: MusicState, visibleTracks: List<AudioTrack>, auth: String?, groupArt: (AudioGroup) -> String, trackArt: (AudioTrack) -> String, onGroup: (AudioGroup) -> Unit, onTrack: (AudioTrack) -> Unit, onPlayNext: (AudioTrack) -> Unit, onAddToQueue: (AudioTrack) -> Unit, onToggleFavorite: (AudioTrack) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore) {
+    val paging = TvPagingState(state.nextCursor != null || state.nextOffset != null, state.loadingMore, onMore)
+    val visibleGroups = tvAudioGroups(state)
+    if (state.selectedGroup == null && visibleGroups.isNotEmpty() && state.grouping != MusicGrouping.Discover) {
+        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 140.dp, positionKey = positionKey, positions = positions) {
+            items(visibleGroups, key = AudioGroup::stableKey, contentType = { if (state.layout == MusicLayout.List) "audio-group-row" else "audio-group-cover" }) { value ->
+                val focused = { onFocus(TvFocusDetail(value.name, listOf(value.subtitle, "${value.count} items").filter(String::isNotBlank).joinToString(" · "))) }
+                val focusIdentity = TvGridFocusIdentity(positionKey, audioGroupFocusKey(value), positions)
+                if (state.layout == MusicLayout.List) TvWideMediaCard(value.name, value.subtitle, groupArt(value), auth, { onGroup(value) }, focusIdentity = focusIdentity, onFocused = focused)
+                else TvMediaCard(value.name, value.subtitle, groupArt(value), auth, TvArtworkRatio.Square, { onGroup(value) }, focusIdentity = focusIdentity, onFocused = focused)
+            }
+        }
+    } else {
+        val tracks = remember(state.grouping, state.discoveryPlayed, state.discoveryRecent, state.favoriteTracks, visibleTracks) {
+            if (state.grouping == MusicGrouping.Discover) tvDiscoveryTracks(state) else visibleTracks
+        }
+        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 140.dp, positionKey = positionKey, positions = positions) {
+            items(tracks, key = AudioTrack::id, contentType = { if (state.layout == MusicLayout.List) "audio-track-row" else "audio-track-cover" }) { value ->
+                var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
+                val focused = { onFocus(TvFocusDetail(value.title, audioFocusContext(value))) }
+                val progress = audiobookProgress(value, state.libraryKind)
+                Box {
+                    val openActions = if (value.libraryKind == "music") ({ menu = true }) else null
+                    val focusIdentity = TvGridFocusIdentity(positionKey, audioTrackFocusKey(value), positions)
+                    if (state.layout == MusicLayout.List) TvWideMediaCard(value.title, value.artist, trackArt(value), auth, { onTrack(value) }, progress.fraction, progress.completed, onLongClick = openActions, focusIdentity = focusIdentity, onFocused = focused)
+                    else TvMediaCard(value.title, value.artist, trackArt(value), auth, TvArtworkRatio.Square, { onTrack(value) }, progress.fraction, progress.completed, onLongClick = openActions, focusIdentity = focusIdentity, onFocused = focused)
+                    TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        tvMusicTrackActions(value, value.identityKey in state.favoriteIds).forEach { action ->
+                            DropdownMenuItem(text = { Text(action.label) }, modifier = androidx.compose.ui.Modifier.tvFocusBorder(), onClick = {
+                                menu = false
+                                when (action.type) {
+                                    TvMusicTrackActionType.PlayNext -> onPlayNext(value)
+                                    TvMusicTrackActionType.AddToQueue -> onAddToQueue(value)
+                                    TvMusicTrackActionType.ToggleFavorite -> onToggleFavorite(value)
+                                }
+                            })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal enum class TvMusicTrackActionType { PlayNext, AddToQueue, ToggleFavorite }
+internal data class TvMusicTrackAction(val type: TvMusicTrackActionType, val label: String)
+
+internal fun tvMusicTrackActions(track: AudioTrack, favorite: Boolean): List<TvMusicTrackAction> = buildList {
+    if (track.libraryKind != "music") return@buildList
+    add(TvMusicTrackAction(TvMusicTrackActionType.PlayNext, "Play next"))
+    add(TvMusicTrackAction(TvMusicTrackActionType.AddToQueue, "Add to queue"))
+    add(TvMusicTrackAction(TvMusicTrackActionType.ToggleFavorite, if (favorite) "Remove from favorites" else "Add to favorites"))
+}
+
+internal fun tvAudioGroups(state: MusicState): List<AudioGroup> =
+    if (state.selectedArtist != null && state.selectedGroup == null) state.artistAlbums else state.groups
+
+/** A dense TV discovery feed: resume familiar music first, then surface new tracks. */
+internal fun tvDiscoveryTracks(state: MusicState): List<AudioTrack> =
+    sequenceOf(state.discoveryPlayed, state.discoveryRecent, state.favoriteTracks)
+        .flatten()
+        .distinctBy(AudioTrack::identityKey)
+        .take(80)
+        .toList()
+
+internal fun tvPlaybackTracks(state: MusicState): List<AudioTrack> =
+    if (state.grouping == MusicGrouping.Discover) tvDiscoveryTracks(state) else state.visibleTracks()
+
+internal data class TvAudioProgress(val fraction: Float, val completed: Boolean)
+
+internal fun tvPodcastProgress(track: AudioTrack): TvAudioProgress {
+    val fraction = if (track.durationSeconds > 0.0)
+        (track.resumePositionSeconds / track.durationSeconds).toFloat().coerceIn(0f, 1f)
+    else 0f
+    return TvAudioProgress(fraction, track.finished)
+}
+
+internal fun audiobookProgress(track: AudioTrack, libraryKind: String): TvAudioProgress {
+    if (libraryKind != "audiobooks") return TvAudioProgress(0f, false)
+    val fraction = if (track.durationSeconds > 0.0)
+        (track.resumePositionSeconds / track.durationSeconds).toFloat().coerceIn(0f, 1f)
+    else 0f
+    return TvAudioProgress(fraction, track.finished)
+}
+
+private fun publicationFocusContext(book: BookSummary): String = listOfNotNull(
+    book.authors.filterNot { it.equals("unknown", ignoreCase = true) }.joinToString().takeIf(String::isNotBlank),
+    book.series.takeIf(String::isNotBlank)?.let { series -> book.seriesIndex?.takeIf { it > 0 }?.let { "$series · Volume ${it.compactNumber()}" } ?: series },
+    book.format.uppercase().takeIf(String::isNotBlank),
+).joinToString(" · ").ifBlank { "Open publication" }
+
+private fun audioFocusContext(track: AudioTrack): String = listOfNotNull(
+    track.artist.takeIf(String::isNotBlank), track.album.takeIf(String::isNotBlank),
+    track.durationSeconds.takeIf { it > 0 }?.let(::formatTvDuration),
+    track.resumePositionSeconds.takeIf { it > 0 && !track.finished }?.let { "Resume at ${formatTvDuration(it)}" },
+).joinToString(" · ").ifBlank { "Play audio" }
+
+private fun videoFocusContext(item: VideoItem): String = listOfNotNull(
+    item.show.takeIf(String::isNotBlank), item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" },
+    item.durationSeconds.takeIf { it > 0 }?.let(::formatTvDuration), item.resumeSeconds.takeIf { it > 0 }?.let { "Resume at ${formatTvDuration(it)}" },
+).joinToString(" · ").ifBlank { "Play video" }
+
+private fun formatTvDuration(seconds: Double): String {
+    val total = seconds.toLong().coerceAtLeast(0)
+    val hours = total / 3600
+    val minutes = total % 3600 / 60
+    val remainingSeconds = total % 60
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, remainingSeconds) else "%d:%02d".format(minutes, remainingSeconds)
+}
+
+private fun Double.compactNumber(): String = if (this % 1.0 == 0.0) toLong().toString() else toString().trimEnd('0').trimEnd('.')

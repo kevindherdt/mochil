@@ -1,0 +1,46 @@
+package web
+
+import (
+	"net/http"
+	"strings"
+)
+
+// administratorOnly identifies global control-plane operations. Personal
+// reading/playback/wiki state deliberately remains outside this policy.
+func administratorOnly(path, method string) bool {
+	if path == "/api/settings" || path == "/api/folders" || path == "/api/library-scan" || path == "/api/metadata/provider-connection" || path == "/api/video-preferences" || path == "/api/source-connection" {
+		return true
+	}
+	if path == "/api/accounts" || strings.HasPrefix(path, "/api/accounts/") {
+		return true
+	}
+	if path == "/api/restart" {
+		return method == http.MethodPost
+	}
+	if path == "/api/audio-analysis" {
+		return method != http.MethodGet && method != http.MethodHead
+	}
+	if path == "/api/jobs" {
+		return method != http.MethodGet && method != http.MethodHead
+	}
+	if strings.HasPrefix(path, "/api/metadata/") || strings.HasPrefix(path, "/api/publication-metadata/") || strings.HasPrefix(path, "/api/video-metadata/") || strings.HasPrefix(path, "/api/video-show-metadata/") {
+		return true
+	}
+	if path == "/api/podcast-feeds" || strings.HasPrefix(path, "/api/podcast-feeds/") || path == "/api/podcast-downloads" || strings.HasPrefix(path, "/api/podcast-downloads/") {
+		return method != http.MethodGet && method != http.MethodHead
+	}
+	return false
+}
+
+func (m *multiServer) authorizeAdministrator(w http.ResponseWriter, r *http.Request) bool {
+	if !administratorOnly(r.URL.Path, r.Method) || m.accounts == nil {
+		return true
+	}
+	identity, ok := identityFromRequest(r)
+	if ok && identity.Administrator() {
+		return true
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusForbidden, map[string]string{"error": "Administrator access is required"})
+	return false
+}

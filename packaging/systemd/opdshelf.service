@@ -1,0 +1,32 @@
+[Unit]
+Description=OPDShelf catalogue server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=opdshelf
+Group=opdshelf
+ExecStart=/usr/local/bin/opdshelf -config /var/lib/opdshelf/config.json -config-template /etc/opdshelf/config.json
+EnvironmentFile=-/etc/opdshelf/environment
+Restart=always
+RestartSec=5s
+StateDirectory=opdshelf
+CacheDirectory=opdshelf
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

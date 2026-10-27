@@ -1,0 +1,281 @@
+import { visibleCatalogueBucket } from './catalog-scroll-position.js?v=1'
+import { emptySpec, errorSpec, renderStatePanel } from './state-panel.js?v=1'
+
+const stateHandlers = (retry) => ({
+  retry,
+  settings: () => { location.hash = "#/settings"; },
+  "clear-search": () => {
+    const input = document.querySelector("#search");
+    if (!input) return;
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+  },
+});
+
+export function seriesContext(item, showLibrary) {
+  const authors = (item.authors || []).filter(
+    (name) => name && name.toLowerCase() !== "unknown",
+  );
+  const details = authors.length ? [authors.join(", ")] : [];
+  if (showLibrary && item.library_name) details.push(item.library_name);
+  return details.join(" · ");
+}
+
+export function createSeriesCatalogue({
+  $,
+  document,
+  escapeHTML,
+  requestJSON,
+  createContinuousPager,
+  cards,
+  collections,
+  libraryState,
+  getBrowseMode,
+  getSeriesLayout,
+  getItemLayout,
+  getActiveBucket,
+  abortBooks,
+  AbortController: AbortControllerClass = AbortController,
+}) {
+  let request;
+  let groups = [];
+  let total = 0;
+  let loading = false;
+  let pager;
+  const detailPagers = new Set();
+  const index = $("#series-index");
+
+  const context = (item) => seriesContext(item, !libraryState.selected());
+
+  function disconnectDetailPagers() {
+    detailPagers.forEach((detailPager) => detailPager.disconnect());
+    detailPagers.clear();
+  }
+
+  function installDetailPager(target, loaded, itemTotal, load) {
+    target._seriesPager?.disconnect();
+    if (target._seriesPager) detailPagers.delete(target._seriesPager);
+    target.querySelector(".series-continuation")?.remove();
+    if (loaded >= itemTotal) {
+      target._seriesPager = null;
+      return;
+    }
+    const continuation = document.createElement("div");
+    continuation.className = "series-continuation";
+    continuation.innerHTML =
+      '<div class="pagination-sentinel" aria-hidden="true"></div><button class="load-more series-more" hidden>Load more books</button>';
+    target.append(continuation);
+    const disclosure = target.closest("details");
+    const detailPager = createContinuousPager({
+      sentinel: continuation.firstElementChild,
+      button: continuation.lastElementChild,
+      label: "books",
+      canLoad: () =>
+        target.isConnected &&
+        (!disclosure || disclosure.open) &&
+        loaded < itemTotal,
+      load,
+    });
+    target._seriesPager = detailPager;
+    detailPagers.add(detailPager);
+  }
+
+  async function loadBooksPage(item, target, search, offset = 0, cursor = "") {
+    const params = new URLSearchParams({
+      library: item.library_id,
+      series: item.unsorted ? "" : item.name,
+      limit: 500,
+    });
+    cursor ? params.set("cursor", cursor) : params.set("offset", offset);
+    if (search) params.set("q", search);
+    const result = await requestJSON(`/api/books?${params}`);
+    let grid = target.querySelector(".grid");
+    if (!grid) {
+      target.innerHTML = '<div class="grid"></div>';
+      grid = target.querySelector(".grid");
+    }
+    const layout = getItemLayout();
+    grid.classList.toggle("book-list", layout === "list");
+    grid.insertAdjacentHTML(
+      "beforeend",
+      result.data.map((book) => cards.markup(book, layout, false)).join(""),
+    );
+    cards.installCoverFallbacks(grid);
+    collections.installActions(grid);
+    const itemTotal =
+      Number(result.response.headers.get("X-Total-Count")) ||
+      result.data.length;
+    const loaded = offset + result.data.length;
+    const next = result.response.headers.get("X-Next-Cursor") || "";
+    installDetailPager(target, loaded, itemTotal, () =>
+      loadBooksPage(item, target, search, loaded, next),
+    );
+  }
+
+  async function open(item, search) {
+    if (!item) return;
+    disconnectDetailPagers();
+    cards.releaseCovers(index);
+    index.innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to series"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(item.name)}</h2><p>${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}</p></div></div><div class="series-focus-books"><p>Loading books…</p></div>`;
+    index.querySelector(".back-button").onclick = () => load();
+    const target = index.querySelector(".series-focus-books");
+    try {
+      target.innerHTML = "";
+      await loadBooksPage(item, target, search);
+    } catch {
+      target.innerHTML =
+        '<p role="alert">Could not load this series. Please go back and try again.</p>';
+    }
+  }
+
+  function bindCoverActions(search) {
+    cards.installCoverFallbacks(index);
+    collections.installActions(index);
+    index
+      .querySelectorAll(".series-card button[data-index]:not([data-ready])")
+      .forEach((button) => {
+        button.dataset.ready = "true";
+        button.onclick = () =>
+          open(groups[Number(button.dataset.index)], search);
+      });
+  }
+
+  function bindListActions(search) {
+    collections.installActions(index);
+    index
+      .querySelectorAll(".series-row:not([data-ready])")
+      .forEach((details) => {
+        details.dataset.ready = "true";
+        details.addEventListener("toggle", async () => {
+          if (!details.open || details.dataset.loaded) return;
+          details.dataset.loaded = "true";
+          const item = groups[Number(details.dataset.index)];
+          const target = details.querySelector(".series-books");
+          try {
+            await loadBooksPage(item, target, search);
+          } catch {
+            details.dataset.loaded = "";
+            target.innerHTML =
+              '<p role="alert">Could not load this series. Collapse and reopen it to retry.</p>';
+          }
+        });
+      });
+  }
+
+  function renderPage(series, append, search) {
+    const start = groups.length;
+    groups.push(...series);
+    const bucket = getActiveBucket();
+    $("#status").textContent = bucket ? `Series under ${bucket}` : "";
+    if (!groups.length) {
+      renderStatePanel(index, emptySpec({ noun: "series", query: $("#search")?.value || "", bucket }), stateHandlers(() => load(false)));
+      return;
+    }
+    if (getSeriesLayout() === "covers") {
+      if (!append) index.innerHTML = '<div class="series-cover-grid"></div>';
+      // A late page must not clobber a series that was opened meanwhile.
+      if (!index.querySelector(".series-cover-grid")) return;
+      index.querySelector(".series-cover-grid").insertAdjacentHTML(
+        "beforeend",
+        series
+          .map((item, position) => {
+            const detail = context(item);
+            const countLabel = `${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}`;
+            return `<article class="series-card" data-bucket="${escapeHTML(item.bucket || '#')}"><button data-index="${start + position}" aria-label="Open ${escapeHTML(item.name)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(item.name)}" alt="Representative cover for ${escapeHTML(item.name)}"><span class="series-count-badge" aria-label="${countLabel}">${item.count.toLocaleString()}</span></span><h2>${escapeHTML(item.name)}</h2>${detail ? `<p>${escapeHTML(detail)}</p>` : ""}</button><button class="collection-save series-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></article>`;
+          })
+          .join(""),
+      );
+      bindCoverActions(search);
+      return;
+    }
+    if (!append) index.innerHTML = '<div class="series-list"></div>';
+    if (!index.querySelector(".series-list")) return;
+    index.querySelector(".series-list").insertAdjacentHTML(
+      "beforeend",
+      series
+        .map((item, position) => {
+          const detail = context(item);
+          return `<details class="series-row" data-index="${start + position}" data-bucket="${escapeHTML(item.bucket || '#')}"><summary><span><strong>${escapeHTML(item.name)}</strong>${detail ? `<small>${escapeHTML(detail)}</small>` : ""}</span><span class="series-count">${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}</span><button class="collection-save series-row-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></summary><div class="series-books"><p>Loading books…</p></div></details>`;
+        })
+        .join(""),
+    );
+    bindListActions(search);
+  }
+
+  async function load(append = false) {
+    if (loading && append) return;
+    abortBooks();
+    if (!append) request?.abort();
+    const currentRequest = new AbortControllerClass();
+    request = currentRequest;
+    loading = true;
+    $("#book-catalog").hidden = true;
+    index.hidden = false;
+    if (!append) {
+      disconnectDetailPagers();
+      cards.releaseCovers(index);
+      index.innerHTML = "";
+      groups = [];
+      total = 0;
+      $("#status").textContent = "Opening the series index…";
+    }
+    const query = new URLSearchParams({ limit: 80 });
+    if (libraryState.selected()) query.set("library", libraryState.selected());
+    if (getActiveBucket()) query.set("bucket", getActiveBucket());
+    const search = $("#search").value.trim();
+    if (search) query.set("q", search);
+    if (append) query.set("offset", groups.length);
+    try {
+      const result = await requestJSON(`/api/series?${query}`, {
+        signal: currentRequest.signal,
+      });
+      if (getBrowseMode() !== "series" || request !== currentRequest)
+        return false;
+      total =
+        Number(result.response.headers.get("X-Total-Count")) ||
+        result.data.length;
+      renderPage(result.data, append, search);
+      return true;
+    } catch (error) {
+      if (error.status === 409 && append && request === currentRequest) {
+        loading = false;
+        return load(false);
+      }
+      if (error.name !== "AbortError" && request === currentRequest) {
+        if (append) $("#status").textContent = `Could not load more series: ${error.message}`;
+        else { $("#status").textContent = ""; renderStatePanel(index, errorSpec(error, "your series"), stateHandlers(() => load(false))); }
+      }
+      return false;
+    } finally {
+      if (request === currentRequest) loading = false;
+      pager?.refresh();
+    }
+  }
+
+  function bind() {
+    pager = createContinuousPager({
+      sentinel: $("#series-sentinel"),
+      button: $("#series-load-more"),
+      label: "series",
+      canLoad: () =>
+        !index.hidden &&
+        getBrowseMode() === "series" &&
+        !loading &&
+        groups.length < total,
+      load: () => load(true),
+    });
+  }
+
+  function abort() {
+    request?.abort();
+    disconnectDetailPagers();
+  }
+
+  function updateCurrentFromScroll(top, setCurrentBucket) {
+    const bucket = visibleCatalogueBucket(index.querySelectorAll('.series-card[data-bucket], .series-row[data-bucket]'), top)
+    if (bucket) setCurrentBucket(bucket)
+  }
+
+  return { abort, bind, load, open, updateCurrentFromScroll };
+}

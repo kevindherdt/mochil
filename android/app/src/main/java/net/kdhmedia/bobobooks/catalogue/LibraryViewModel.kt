@@ -1,0 +1,420 @@
+package net.kdhmedia.bobobooks.catalogue
+
+import android.app.Application
+import android.os.SystemClock
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
+import net.kdhmedia.bobobooks.auth.DeviceSessionEvents
+
+class LibraryViewModel(application: Application) : AndroidViewModel(application) {
+    private val navigation = LibraryNavigationStore(application)
+    private val credential = DeviceCredentialStore(application).load()
+    private val catalogue = PublicationCatalogueRepository()
+    private val opener = PublicationOpener(application)
+    private val downloads = PublicationDownloadStore(application)
+    private val visibility = LibraryVisibilityStore(application)
+    private val contentRequests = LibraryRequestGeneration()
+    private val mutableState = MutableStateFlow(LibraryState())
+    val state: StateFlow<LibraryState> = mutableState.asStateFlow()
+	private var lastLibraryRefreshAt = 0L
+
+    init {
+        updateDownloadedBooks()
+        refresh()
+    }
+
+    fun refresh() {
+        val saved = credential ?: return update { copy(initialLoading = false, error = "This device is no longer connected.") }
+        val generation = contentRequests.advanceShelf()
+        contentRequests.advanceGroup()
+        update { copy(initialLoading = true, error = null, books = emptyList(), series = emptyList(), authors = emptyList(), collections = emptyList(), selectedCollection = null, nextCursor = null) }
+        viewModelScope.launch {
+            runCatching { catalogue.libraries(saved) }
+                .onSuccess { libraries ->
+                    if (!contentRequests.isCurrentShelf(generation)) return@onSuccess
+                    lastLibraryRefreshAt = SystemClock.elapsedRealtime()
+                    navigation.saveLibraries(libraries)
+                    val visibleLibraries = visibility.filter(libraries)
+                    val selected = navigation.selected(visibleLibraries)
+                    val grouping = navigation.grouping()
+                    val seriesLayout = navigation.seriesLayout()
+                    val booksLayout = navigation.booksLayout()
+                    update { copy(allLibraries = libraries, libraries = visibleLibraries, selected = selected, grouping = grouping, seriesLayout = seriesLayout, booksLayout = booksLayout, initialLoading = false, offlineOnly = false) }
+                    if (selected?.isPublicationLibrary() == true) loadFirstPage(selected)
+                }
+                .onFailure { failure ->
+                    if (!contentRequests.isCurrentShelf(generation)) return@onFailure
+                    if (failure.isExpiredDeviceSession()) {
+                        DeviceSessionEvents.expired()
+                        return@onFailure update { copy(initialLoading = false, error = failure.userMessage()) }
+                    }
+                    val cached = navigation.cachedLibraries()
+                    if (cached.isEmpty()) update { copy(initialLoading = false, error = failure.userMessage()) }
+                    else {
+                        val visibleLibraries = visibility.filter(cached)
+                        val selected = navigation.selected(visibleLibraries)
+                        val offlineBooks = downloads.list().map(DownloadedPublication::asBookSummary)
+                        val hasOfflinePublications = selected?.isPublicationLibrary() == true && offlineBooks.any { it.libraryId == selected.id }
+                        update { copy(
+                            allLibraries = cached, libraries = visibleLibraries, selected = selected, initialLoading = false, error = null, offlineOnly = true,
+                            downloadedBooks = offlineBooks, downloadedOnly = hasOfflinePublications,
+                            grouping = if (hasOfflinePublications) PublicationGrouping.Books else grouping,
+                        ) }
+                    }
+                }
+        }
+    }
+
+	/** Refreshes server-owned labels and counts without discarding the open view. */
+	fun refreshLibrarySummaries() {
+		if (mutableState.value.initialLoading || SystemClock.elapsedRealtime() - lastLibraryRefreshAt < 15_000L) return
+		val saved = credential ?: return
+		lastLibraryRefreshAt = SystemClock.elapsedRealtime()
+		viewModelScope.launch {
+			runCatching { catalogue.libraries(saved, refresh = true) }
+				.onSuccess { refreshed ->
+				navigation.saveLibraries(refreshed)
+					val visible = visibility.filter(refreshed)
+					val previousID = mutableState.value.selected?.id
+					update { withRefreshedLibraries(refreshed, visible) }
+					val selected = mutableState.value.selected
+					if (previousID != selected?.id && selected?.isPublicationLibrary() == true) loadFirstPage(selected)
+				}
+				.onFailure { failure -> if (failure.isExpiredDeviceSession()) DeviceSessionEvents.expired() }
+		}
+	}
+
+    fun select(library: LibrarySummary) {
+        if (mutableState.value.selected?.id == library.id) return
+        contentRequests.advanceGroup()
+        update {
+            copy(
+                selected = library, books = emptyList(), series = emptyList(), authors = emptyList(), selectedSeries = null, selectedAuthor = null, selectedBook = null,
+                expandedSeries = null, seriesBooks = emptyList(), groupNextCursor = null, query = "", bucket = "", nextCursor = null, error = null,
+            )
+        }
+        navigation.select(library.id)
+        if (mutableState.value.offlineOnly) {
+            val available = downloads.list().map(DownloadedPublication::asBookSummary)
+            update { copy(downloadedBooks = available, downloadedOnly = library.isPublicationLibrary() && available.any { it.libraryId == library.id }, grouping = if (library.isPublicationLibrary()) PublicationGrouping.Books else grouping) }
+            return
+        }
+        if (library.isPublicationLibrary()) loadFirstPage(library)
+    }
+
+    fun setLibraryVisible(library: LibrarySummary, visible: Boolean) {
+        visibility.setVisible(library, visible)
+        val previous = mutableState.value.selected
+        val libraries = visibility.filter(mutableState.value.allLibraries)
+        val selected = previous?.takeIf { current -> libraries.any { it.id == current.id } } ?: navigation.selected(libraries)
+        val selectionChanged = previous?.id != selected?.id
+        if (selectionChanged) {
+            contentRequests.advanceShelf()
+            contentRequests.advanceGroup()
+        }
+        update { copy(libraries = libraries, selected = selected, books = if (selectionChanged) emptyList() else books, series = if (selectionChanged) emptyList() else series) }
+        if (selectionChanged && selected != null) {
+            navigation.select(selected.id)
+            if (!mutableState.value.offlineOnly && selected.isPublicationLibrary()) loadFirstPage(selected)
+        }
+    }
+
+    fun deviceClass(): ClientDeviceClass = visibility.deviceClass
+
+    fun setGrouping(grouping: PublicationGrouping) {
+        val library = mutableState.value.selected ?: return
+        if (mutableState.value.grouping == grouping) return
+        contentRequests.advanceGroup()
+        update { copy(grouping = grouping, selectedSeries = null, selectedAuthor = null, selectedCollection = null, selectedBook = null, expandedSeries = null, seriesBooks = emptyList(), groupNextCursor = null) }
+        navigation.setGrouping(grouping)
+        loadFirstPage(library)
+    }
+
+    fun setLayout(layout: PublicationLayout) {
+        val grouping = mutableState.value.grouping
+        update {
+            if (grouping.isGrouped()) copy(seriesLayout = layout, selectedSeries = null, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupError = null)
+            else copy(booksLayout = layout, selectedSeries = null, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupError = null)
+        }
+        navigation.setLayout(grouping, layout)
+    }
+
+    fun openSeries(series: SeriesSummary) {
+        if (mutableState.value.currentLayout() == PublicationLayout.Covers) {
+            update { copy(selectedSeries = series, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupNextCursor = null) }
+            loadSeriesBooks(series)
+            return
+        }
+        if (mutableState.value.expandedSeries == series.name) {
+            contentRequests.advanceGroup()
+            update { copy(expandedSeries = null, seriesBooks = emptyList(), groupNextCursor = null, groupError = null) }
+        } else {
+            update { copy(expandedSeries = series.name, selectedSeries = null, selectedAuthor = null, seriesBooks = emptyList(), groupNextCursor = null) }
+            loadSeriesBooks(series)
+        }
+    }
+
+    fun openCollection(collection: PublicationCollection) {
+        val saved = credential ?: return
+        val generation = contentRequests.advanceGroup()
+        update { copy(selectedCollection = collection, groupLoading = true, groupError = null, seriesBooks = emptyList()) }
+        viewModelScope.launch {
+            runCatching { catalogue.collectionBooks(saved, collection.id) }
+                .onSuccess { books -> if (contentRequests.isCurrentGroup(generation)) update { copy(seriesBooks = books, groupLoading = false) } }
+                .onFailure { failure -> if (contentRequests.isCurrentGroup(generation)) update { copy(groupLoading = false, groupError = failure.userMessage()) } }
+        }
+    }
+
+    /** Reconciles a picker edit without closing or replacing the active Collections view. */
+    fun refreshCollections(libraryId: String) {
+        val saved = credential ?: return
+        val current = mutableState.value
+        if (!current.acceptsCollectionRefresh(libraryId)) return
+        val selectedId = current.selectedCollection?.id
+        val shelfGeneration = contentRequests.advanceShelf()
+        val groupGeneration = if (selectedId != null) contentRequests.advanceGroup() else contentRequests.captureGroup()
+        viewModelScope.launch {
+            runCatching { catalogue.collectionSnapshot(saved, libraryId, selectedId) }.onSuccess { (collections, books) ->
+                if (!contentRequests.isCurrentShelf(shelfGeneration) || !mutableState.value.acceptsCollectionRefresh(libraryId)) return@onSuccess
+                if (selectedId != null && !contentRequests.isCurrentGroup(groupGeneration)) return@onSuccess
+                val selected = selectedId?.let { id -> collections.firstOrNull { it.id == id } }
+                update { copy(collections = collections, selectedCollection = selected, seriesBooks = books ?: seriesBooks, groupError = null) }
+            }.onFailure { failure ->
+                if (contentRequests.isCurrentShelf(shelfGeneration) && mutableState.value.acceptsCollectionRefresh(libraryId)) {
+                    update { copy(groupError = if (selectedId != null) failure.userMessage() else groupError) }
+                }
+            }
+        }
+    }
+
+    fun closeCollection() {
+        contentRequests.advanceGroup()
+        update { copy(selectedCollection = null, seriesBooks = emptyList(), groupLoading = false, groupError = null) }
+    }
+
+    fun closeSeries() {
+        contentRequests.advanceGroup()
+        update {
+            copy(
+                selectedSeries = null,
+                expandedSeries = null,
+                seriesBooks = emptyList(),
+                groupNextCursor = null,
+                groupError = null,
+            )
+        }
+    }
+
+    fun openAuthor(author: AuthorSummary) {
+        update { copy(selectedAuthor = author, selectedSeries = null, seriesBooks = emptyList(), groupNextCursor = null) }
+        loadAuthorBooks(author)
+    }
+
+    fun closeAuthor() { contentRequests.advanceGroup(); update { copy(selectedAuthor = null, seriesBooks = emptyList(), groupNextCursor = null, groupError = null) } }
+
+    fun showBookDetails(book: BookSummary) = update { copy(selectedBook = book) }
+    fun closeBook() = update { copy(selectedBook = null) }
+
+    fun readBook(book: BookSummary) {
+        val saved = credential ?: return update { copy(openError = "This device is no longer connected.") }
+        if (mutableState.value.openingBookId != null) return
+        update { copy(openingBookId = book.id, openError = null) }
+        viewModelScope.launch {
+            runCatching { opener.prepare(saved, book, nextBookAfter(book)) }
+                .onSuccess { intent ->
+                    updateDownloadedBooks()
+                    runCatching { getApplication<Application>().startActivity(intent) }
+                        .onFailure { update { copy(openError = "No compatible reading app could open this ${book.format.uppercase()} file.") } }
+                    update { copy(openingBookId = null) }
+                }
+                .onFailure { update { copy(openingBookId = null, openError = it.message ?: "Could not open this book.") } }
+        }
+    }
+
+    fun search(query: String) {
+        val library = mutableState.value.selected ?: return
+        val normalized = query.trim()
+        if (mutableState.value.query == normalized && mutableState.value.bucket.isEmpty()) return
+        update { copy(query = normalized, bucket = "", selectedBook = null, selectedSeries = null, selectedAuthor = null, expandedSeries = null) }
+        loadFirstPage(library)
+    }
+
+    fun selectBucket(bucket: String) {
+        val library = mutableState.value.selected ?: return
+        val normalized = bucket.uppercase().takeIf { it == "#" || it.singleOrNull() in 'A'..'Z' }.orEmpty()
+        val selected = toggledPublicationBucket(mutableState.value.bucket, normalized)
+        update { copy(bucket = selected, selectedBook = null, selectedSeries = null, selectedAuthor = null, expandedSeries = null) }
+        loadFirstPage(library)
+    }
+
+    fun setDownloadedOnly(enabled: Boolean) {
+        updateDownloadedBooks()
+        update {
+            copy(
+                downloadedOnly = enabled,
+                grouping = if (enabled) PublicationGrouping.Books else grouping,
+                selectedBook = null,
+                selectedSeries = null, selectedAuthor = null,
+            )
+        }
+    }
+
+    fun retrySeriesBooks() {
+        mutableState.value.selectedAuthor?.let { loadAuthorBooks(it); return }
+        val name = mutableState.value.selectedSeries?.name ?: mutableState.value.expandedSeries ?: return
+        val libraryId = mutableState.value.selected?.id ?: return
+        loadSeriesBooks(SeriesSummary(libraryId, name, emptyList(), 0, null))
+    }
+
+    fun retry() {
+        val current = mutableState.value
+        when (libraryRetryTarget(current.selected != null, current.selectedSeries != null || current.selectedAuthor != null || current.expandedSeries != null)) {
+            LibraryRetryTarget.Group -> retrySeriesBooks()
+            LibraryRetryTarget.Shelf -> current.selected?.let(::loadFirstPage)
+            LibraryRetryTarget.Discovery -> refresh()
+        }
+    }
+
+    fun loadMore() {
+        val current = mutableState.value
+        val saved = credential ?: return
+        val library = current.selected ?: return
+        val cursor = current.nextCursor ?: return
+        val generation = contentRequests.captureShelf()
+        if (current.loadingMore || !library.isPublicationLibrary()) return
+        update { copy(loadingMore = true, error = null) }
+        viewModelScope.launch {
+            if (current.grouping == PublicationGrouping.Series) {
+                runCatching { catalogue.series(saved, library.id, cursor, current.query, current.bucket) }
+                    .onSuccess { page -> if (contentRequests.isCurrentShelf(generation)) update { copy(series = series + page.items, nextCursor = page.nextCursor, loadingMore = false) } }
+                    .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(loadingMore = false, error = failure.userMessage()) } }
+            } else if (current.grouping == PublicationGrouping.Authors) {
+                runCatching { catalogue.authors(saved, library.id, cursor, current.query, current.bucket) }
+                    .onSuccess { page -> if (contentRequests.isCurrentShelf(generation)) update { copy(authors = authors + page.items, nextCursor = page.nextCursor, loadingMore = false) } }
+                    .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(loadingMore = false, error = failure.userMessage()) } }
+            } else {
+                runCatching { catalogue.books(saved, library.id, cursor, current.query, current.bucket, current.bookSort()) }
+                    .onSuccess { page -> if (contentRequests.isCurrentShelf(generation)) update { copy(books = books + page.items, nextCursor = page.nextCursor, loadingMore = false) } }
+                    .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(loadingMore = false, error = failure.userMessage()) } }
+            }
+        }
+    }
+
+    fun loadMoreVisible() {
+        if (mutableState.value.selectedSeries != null || mutableState.value.selectedAuthor != null || mutableState.value.expandedSeries != null) loadMoreGroup()
+        else loadMore()
+    }
+
+    private fun loadMoreGroup() {
+        val current = mutableState.value
+        val saved = credential ?: return
+        val cursor = current.groupNextCursor ?: return
+        val generation = contentRequests.captureGroup()
+        if (current.groupLoading || current.groupLoadingMore) return
+        update { copy(groupLoadingMore = true, groupError = null) }
+        viewModelScope.launch {
+            runCatching {
+                current.selectedAuthor?.let { catalogue.authorBooks(saved, it.libraryId, it.name, cursor) }
+                    ?: (current.selectedSeries?.name ?: current.expandedSeries)?.let { name -> current.selected?.id?.let { id -> catalogue.seriesBooks(saved, id, name, cursor) } }
+                    ?: error("Publication group is no longer open")
+            }
+                .onSuccess { page -> if (contentRequests.isCurrentGroup(generation)) update { copy(seriesBooks = seriesBooks + page.items, groupNextCursor = page.nextCursor, groupLoadingMore = false) } }
+                .onFailure { failure -> if (contentRequests.isCurrentGroup(generation)) update { copy(groupLoadingMore = false, groupError = failure.userMessage()) } }
+        }
+    }
+
+    fun coverUrl(book: BookSummary): String? = credential?.let { catalogue.coverUrl(it, book) }
+    fun seriesCoverUrl(series: SeriesSummary): String? = credential?.let { catalogue.seriesCoverUrl(it, series) }
+    fun authorCoverUrl(author: AuthorSummary): String? = credential?.let { catalogue.authorCoverUrl(it, author) }
+    fun authorizationHeader(): String? = credential?.let { "Bearer ${it.token}" }
+
+    private fun loadFirstPage(library: LibrarySummary) {
+        val saved = credential ?: return
+        val generation = contentRequests.advanceShelf()
+        val grouping = mutableState.value.grouping
+        val query = mutableState.value.query
+        val bucket = mutableState.value.bucket
+        update { copy(initialLoading = true, books = emptyList(), series = emptyList(), authors = emptyList(), collections = emptyList(), selectedCollection = null, nextCursor = null, error = null) }
+        viewModelScope.launch {
+            if (grouping == PublicationGrouping.Continue) {
+                runCatching { catalogue.continuing(saved, library.id, query) }
+                    .onSuccess { items -> if (contentRequests.isCurrentShelf(generation)) update { copy(books = items, nextCursor = null, initialLoading = false) } }
+                    .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }
+            } else if (grouping == PublicationGrouping.Series) {
+                runCatching { catalogue.series(saved, library.id, null, query, bucket) }
+                    .onSuccess { page -> if (contentRequests.isCurrentShelf(generation)) update { copy(series = page.items, nextCursor = page.nextCursor, initialLoading = false) } }
+                    .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }
+            } else if (grouping == PublicationGrouping.Authors) {
+                runCatching { catalogue.authors(saved, library.id, null, query, bucket) }
+                    .onSuccess { page -> if (contentRequests.isCurrentShelf(generation)) update { copy(authors = page.items, nextCursor = page.nextCursor, initialLoading = false) } }
+                    .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }
+            } else if (grouping == PublicationGrouping.Collections) {
+                runCatching { catalogue.collections(saved, library.id) }
+                    .onSuccess { items -> if (contentRequests.isCurrentShelf(generation)) update { copy(collections = items, nextCursor = null, initialLoading = false) } }
+                    .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }
+            } else {
+                runCatching { catalogue.books(saved, library.id, null, query, bucket, mutableState.value.bookSort()) }
+                    .onSuccess { page -> if (contentRequests.isCurrentShelf(generation)) update { copy(books = page.items, nextCursor = page.nextCursor, initialLoading = false) } }
+                    .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }
+            }
+        }
+    }
+
+    private fun loadSeriesBooks(series: SeriesSummary) {
+        val saved = credential ?: return
+        val generation = contentRequests.advanceGroup()
+        update { copy(groupLoading = true, groupLoadingMore = false, groupNextCursor = null, groupError = null, seriesBooks = emptyList()) }
+        viewModelScope.launch {
+            runCatching { catalogue.seriesBooks(saved, series.libraryId, series.name) }
+                .onSuccess { page -> if (contentRequests.isCurrentGroup(generation)) update { copy(seriesBooks = page.items, groupNextCursor = page.nextCursor, groupLoading = false) } }
+                .onFailure { failure -> if (contentRequests.isCurrentGroup(generation)) update { copy(groupLoading = false, groupError = failure.userMessage()) } }
+        }
+    }
+
+    private fun loadAuthorBooks(author: AuthorSummary) {
+        val saved = credential ?: return
+        val generation = contentRequests.advanceGroup()
+        update { copy(groupLoading = true, groupLoadingMore = false, groupNextCursor = null, groupError = null, seriesBooks = emptyList()) }
+        viewModelScope.launch {
+            runCatching { catalogue.authorBooks(saved, author.libraryId, author.name) }
+                .onSuccess { page -> if (contentRequests.isCurrentGroup(generation)) update { copy(seriesBooks = page.items, groupNextCursor = page.nextCursor, groupLoading = false) } }
+                .onFailure { failure -> if (contentRequests.isCurrentGroup(generation)) update { copy(groupLoading = false, groupError = failure.userMessage()) } }
+        }
+    }
+
+    private fun update(transform: LibraryState.() -> LibraryState) {
+        mutableState.value = mutableState.value.transform()
+    }
+
+    private fun updateDownloadedBooks() = update {
+        copy(downloadedBooks = downloads.list().map(DownloadedPublication::asBookSummary))
+    }
+
+    private fun nextBookAfter(book: BookSummary): BookSummary? {
+        if (book.series.isBlank()) return null
+        val current = mutableState.value
+        val candidates = current.seriesBooks.takeIf { books -> books.any { it.id == book.id } } ?: current.books
+        val ordered = candidates.filter { it.libraryId == book.libraryId && it.series == book.series }
+            .sortedWith(compareBy<BookSummary> { it.seriesIndex ?: Double.MAX_VALUE }.thenBy { it.title.lowercase() })
+        return ordered.getOrNull(ordered.indexOfFirst { it.id == book.id } + 1)
+    }
+}
+
+private fun Throwable.userMessage(): String {
+    if (isExpiredDeviceSession()) DeviceSessionEvents.expired()
+    return when (this) {
+        is CatalogueException -> when (status) {
+            401 -> "This device connection has expired. Sign in again."
+            409 -> "This shelf changed while loading. Refresh it and try again."
+            else -> message ?: "Could not load this shelf."
+        }
+        else -> "Could not reach the server. Check your connection and try again."
+    }
+}
+
+internal fun Throwable.isExpiredDeviceSession(): Boolean = this is CatalogueException && status == 401
