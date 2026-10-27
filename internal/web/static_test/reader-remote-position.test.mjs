@@ -19,6 +19,12 @@ test('newer unsent local progress remains authoritative while offline', () => {
   assert.deepEqual(selectInitialReadingPosition(local, remote), { position: local, source: 'local' })
 })
 
+test('a copy kept after the server refused it does not beat the newer server position', () => {
+  const local = { fraction: 0.7, pending: true, conflicted: true, updatedAt: 30 }
+  const remote = { fraction: 0.26, revision: 9, updated_at: 20_000 }
+  assert.deepEqual(selectInitialReadingPosition(local, remote), { position: remote, source: 'remote' })
+})
+
 test('equivalent server progress acknowledges without replacing the exact local page', () => {
   const local = { fraction: 0.5, cfi: 'epubcfi(exact-local-page)', pending: true, updatedAt: 30 }
   const remote = { fraction: 0.5015, cfi: 'epubcfi(adjacent-remote-page)', revision: 4, updated_at: 20_000 }

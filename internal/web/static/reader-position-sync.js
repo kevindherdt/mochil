@@ -43,11 +43,13 @@ export function createReaderPositionSync({
     if (nextSignature === signature(latestPosition)) return false
     latestPosition = normalized
     generation++
-    positionStore.save(normalized)
+    // Moving on purpose after a conflict takes ownership back; until then what is
+    // saved here is only a passive copy of a place the server has since replaced.
     if (blocked && readerPositionMoved(blockedAtPosition, normalized)) {
       blocked = false
       blockedAtPosition = null
     }
+    positionStore.save(normalized, { conflicted: blocked })
     return true
   }
 
@@ -92,6 +94,7 @@ export function createReaderPositionSync({
           if (saved?.revision) revision = saved.revision
           blocked = true
           blockedAtPosition = { ...latestPosition }
+          positionStore.markConflicted?.()
           renderStatus('Changed elsewhere')
           return 'blocked'
         }

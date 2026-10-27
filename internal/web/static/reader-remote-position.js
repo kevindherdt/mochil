@@ -3,7 +3,9 @@ const POSITION_EQUIVALENCE = 0.002
 export function selectInitialReadingPosition(local, remote) {
   const localUpdatedAt = Number(local?.updatedAt) * 1000
   const remoteUpdatedAt = Number(remote?.updated_at)
-  const localPendingIsNewer = Boolean(local?.pending && Number.isFinite(localUpdatedAt) && localUpdatedAt > remoteUpdatedAt)
+  // A copy kept after the server refused it as out of date is not unsynced reading:
+  // another device has written since, so the server's place is the one to resume.
+  const localPendingIsNewer = Boolean(local?.pending && !local.conflicted && Number.isFinite(localUpdatedAt) && localUpdatedAt > remoteUpdatedAt)
   // Equivalent fractions can render as adjacent pages on different viewport
   // sizes. Keep this browser's exact CFI/page while acknowledging the newer
   // server revision instead of visibly moving backward or echoing a write.

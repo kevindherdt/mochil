@@ -1,4 +1,4 @@
-import { fixedLayoutPage, readingFractionsEquivalent } from '/assets/reader-remote-position.js?v=2'
+import { fixedLayoutPage, readingFractionsEquivalent } from '/assets/reader-remote-position.js?v=3'
 
 // The dialogs that offer a position another device saved: the server's own
 // position, or one KOReader pushed through KOSync. The reader decides nothing

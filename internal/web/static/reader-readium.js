@@ -3,8 +3,8 @@
 // builds from the EPUB. Reading position syncs through the same server API as the
 // classic reader, so a book can be continued in either one.
 import { createReaderTiming } from '/assets/reader-timing.js?v=1'
-import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=4'
-import { selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=2'
+import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=5'
+import { selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=3'
 import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosition } from '/assets/readium-sync.js?v=2'
 import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
 import { createReaderSearch } from '/assets/reader-search.js?v=3'
@@ -22,7 +22,8 @@ localStorage.setItem(deviceKey, deviceID)
 const deviceName = globalThis.navigator.userAgentData?.platform || globalThis.navigator.platform || 'Web reader'
 const positionStore = {
   load() { try { return JSON.parse(localStorage.getItem(positionKey) || 'null') } catch { return null } },
-  save(position) { try { localStorage.setItem(positionKey, JSON.stringify({ ...position, updatedAt: Math.floor(Date.now() / 1000), deviceID, pending: true })) } catch {} },
+  save(position, extra = {}) { try { localStorage.setItem(positionKey, JSON.stringify({ ...position, updatedAt: Math.floor(Date.now() / 1000), deviceID, pending: true, ...extra })) } catch {} },
+  markConflicted() { const current = this.load(); if (current) try { localStorage.setItem(positionKey, JSON.stringify({ ...current, conflicted: true })) } catch {} },
   markSynced(position) {
     const current = this.load()
     if (current && Math.abs(Number(current.fraction) - Number(position?.fraction)) < 1e-9) {

@@ -11,14 +11,16 @@ function fixture(fetchImpl) {
   const saved = []
   const synced = []
   const statuses = []
+  const conflicts = []
   const sync = createReaderPositionSync({
     endpoint: '/api/reading/books/one',
     deviceID: 'web-one',
     deviceName: 'Browser',
     fetchImpl,
     positionStore: {
-      save: value => saved.push({ ...value }),
+      save: (value, extra) => saved.push({ ...value, ...extra }),
       markSynced: value => synced.push({ ...value }),
+      markConflicted: () => conflicts.push(true),
     },
     renderStatus: value => statuses.push(value),
     setTimer: callback => { timers.push(callback); return timers.length },
@@ -28,7 +30,7 @@ function fixture(fetchImpl) {
     addOnlineListener() {},
     removeOnlineListener() {},
   })
-  return { sync, timers, saved, synced, statuses }
+  return { sync, timers, saved, synced, statuses, conflicts }
 }
 
 test('scheduled saves coalesce to the newest exact position and anchor', async () => {
@@ -175,4 +177,16 @@ test('staying on the local page explicitly reclaims write ownership', async () =
   assert.equal(requests.length, 1)
   assert.equal(requests[0].base_revision, 3)
   assert.equal(requests[0].fraction, 0.25)
+})
+
+test('what is kept while blocked is marked conflicted, and moving on purpose clears it', async () => {
+  const { sync, timers, saved, conflicts } = fixture(async (_url, options) =>
+    JSON.parse(options.body).cfi === 'one' ? response(409, { revision: 9 }) : response(200, { ...JSON.parse(options.body), revision: 10 }))
+  await sync.save({ cfi: 'one', fraction: 0.4 })
+  assert.equal(conflicts.length, 1, 'the refused copy is marked')
+  sync.schedule({ cfi: 'one', fraction: 0.400001 })
+  assert.equal(saved.at(-1).conflicted, true, 'a passive copy while blocked stays marked')
+  sync.schedule({ cfi: 'two', fraction: 0.5 })
+  assert.equal(saved.at(-1).conflicted, false, 'a deliberate move is a fresh claim')
+  await timers.at(-1)()
 })

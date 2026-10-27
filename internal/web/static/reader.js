@@ -1,14 +1,14 @@
 import '/assets/vendor/foliate-js/view.js'
-import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=4'
+import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=5'
 import { createReaderLocator } from '/assets/reader-locator.js?v=2'
 import { bindReaderNavigation } from '/assets/reader-navigation.js?v=4'
-import { fixedLayoutPage, positionFromReaderLocation, readingFractionsEquivalent, selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=2'
+import { fixedLayoutPage, positionFromReaderLocation, readingFractionsEquivalent, selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=3'
 import { createReadAloud } from '/assets/read-aloud.js?v=3'
 import { createRemoteZipFile } from '/assets/remote-zip-file.js?v=1'
 
 import { createReaderJump } from '/assets/reader-jump.js?v=1'
 import { mountClassicSearch } from '/assets/reader-search.js?v=3'
-import { createReaderSyncOffers } from '/assets/reader-sync-offers.js?v=3'
+import { createReaderSyncOffers } from '/assets/reader-sync-offers.js?v=4'
 import { createReaderPositionHistory } from '/assets/reader-position-history.js?v=1'
 
 const largePublicationBytes = 48 * 1024 * 1024
@@ -56,7 +56,8 @@ delete savedPreferences.direction
 const preferences = { fontSize: 100, lineHeight: 1.6, pageWidth: 720, margin: 24, flow: 'paginated', spread: 1, ...savedPreferences, direction: localStorage.getItem(directionKey) || 'auto' }
 const positionStore = {
   load() { try { return JSON.parse(localStorage.getItem(positionKey) || 'null') } catch { return null } },
-  save(position) { localStorage.setItem(positionKey, JSON.stringify({ ...position, updatedAt: Math.floor(Date.now() / 1000), deviceID, pending: true })) },
+  save(position, extra = {}) { localStorage.setItem(positionKey, JSON.stringify({ ...position, updatedAt: Math.floor(Date.now() / 1000), deviceID, pending: true, ...extra })) },
+  markConflicted() { const current = this.load(); if (current) try { localStorage.setItem(positionKey, JSON.stringify({ ...current, conflicted: true })) } catch {} },
   markSynced(position) {
     const current = this.load()
     if (current?.cfi === position?.cfi && readingFractionsEquivalent(current?.fraction, position?.fraction)) {
