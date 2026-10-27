@@ -41,6 +41,7 @@ object ResumableHttpDownload {
         directory: File,
         maximumBytes: Long,
         request: DownloadResumeRequest,
+        onProgress: (Long) -> Unit = {},
     ): Long {
         val mode = downloadResponseMode(connection.responseCode, request.offset, connection.getHeaderField("Content-Range"))
         val offset = if (mode == DownloadResponseMode.Append) request.offset else 0L
@@ -57,7 +58,7 @@ object ResumableHttpDownload {
         try {
             connection.inputStream.use { input ->
                 FileOutputStream(partial, mode == DownloadResponseMode.Append).buffered().use { output ->
-                    DownloadSpacePolicy.copyBounded(input, output, directory, maximumBytes - offset)
+                    DownloadSpacePolicy.copyBounded(input, output, directory, maximumBytes - offset) { onProgress(offset + it) }
                 }
             }
             if (partial.length() <= 0) throw IOException("The downloaded file is empty.")

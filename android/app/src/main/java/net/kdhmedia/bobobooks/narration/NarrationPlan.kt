@@ -40,6 +40,7 @@ sealed interface NarrationSleep {
 }
 
 /** Speeds the voice can keep up with: it speaks only a little faster than it is heard at 1×. */
+val recordingSpeeds = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 val narrationSpeeds = listOf(0.8f, 1f, 1.15f, 1.3f, 1.5f)
 
 /** Volume while the voice fades out before a sleep timer pauses it. */

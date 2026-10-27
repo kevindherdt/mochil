@@ -37,6 +37,9 @@ import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.diagnostics.PerformanceDiagnostics
 import net.kdhmedia.bobobooks.narration.NarrationClient
 import net.kdhmedia.bobobooks.narration.NarrationController
+import net.kdhmedia.bobobooks.narration.ReadAloud
+import net.kdhmedia.bobobooks.readalong.ReadAlongClient
+import net.kdhmedia.bobobooks.readalong.ReadAlongController
 import net.kdhmedia.bobobooks.narration.NarrationPreferences
 
 @OptIn(ExperimentalReadiumApi::class)
@@ -51,7 +54,7 @@ class EpubReaderActivity : FragmentActivity() {
     private var readerPreferences by mutableStateOf(ReaderPreferences())
     private lateinit var fontRuntime: EpubFontRuntime
     private var navigator: EpubNavigatorFragment? = null
-    private var narration by mutableStateOf<NarrationController?>(null)
+    private var narration by mutableStateOf<ReadAloud?>(null)
     private lateinit var narrationFollower: EpubNarrationFollower
     private var chapters by mutableStateOf(emptyList<EpubChapter>())
     private var searchState by mutableStateOf(EpubSearchState())
@@ -196,7 +199,7 @@ class EpubReaderActivity : FragmentActivity() {
                     onDismiss = ::hideChrome,
                     onClose = ::finish,
                     narrationControls = {
-                        narration?.takeIf { it.ui.voices.isNotEmpty() }?.let { reading ->
+                        narration?.takeIf { it.ui.available }?.let { reading ->
                             EpubNarrationControls(
                                 ui = reading.ui,
                                 onToggle = {
@@ -345,11 +348,22 @@ class EpubReaderActivity : FragmentActivity() {
         // The television reader is left exactly as it was.
         if (net.kdhmedia.bobobooks.isTelevisionUi(resources.configuration.uiMode, packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK))) return
         lifecycleScope.launch {
+            val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
+            // A book that carries its own recording (a Storyteller book) plays that; any other is read by the server's voice.
+            val recording = runCatching { ReadAlongClient().overlay(credential, libraryId, bookId) }.getOrNull()
+            if (recording != null) {
+                narration = ReadAlongController(
+                    context = this@EpubReaderActivity, preferences = NarrationPreferences(this@EpubReaderActivity),
+                    credential = credential, overlay = recording, libraryId = libraryId, bookId = bookId,
+                    progressKey = progressKey, bookTitle = title,
+                    onClip = { clip -> lifecycleScope.launch { narrationFollower.show(clip) } },
+                )
+                return@launch
+            }
             val status = runCatching { NarrationClient().status(credential) }.getOrNull() ?: return@launch
             val reading = NarrationController(
                 context = this@EpubReaderActivity, preferences = NarrationPreferences(this@EpubReaderActivity),
-                bookId = bookId, libraryId = libraryId, progressKey = progressKey,
-                bookTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
+                bookId = bookId, libraryId = libraryId, progressKey = progressKey, bookTitle = title,
                 onPlace = { place -> lifecycleScope.launch { narrationFollower.show(place) } },
             )
             reading.connect(status)

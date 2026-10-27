@@ -9,6 +9,8 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"opdshelf/internal/catalog"
+	"opdshelf/internal/webpub"
 	"os"
 	"path/filepath"
 	"strings"
@@ -277,6 +279,9 @@ func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {
 		forwardAndroidPath(r, "/api/android/v1/narration/", "/api/narration/", m.narrationAPI, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/publications/"):
 		m.androidPublication(w, r)
+	case strings.HasPrefix(r.URL.Path, "/api/android/v1/readium/"):
+		// A read-along book's overlay and its audio, which the app streams instead of storing.
+		forwardAndroidPath(r, "/api/android/v1/readium/", "/api/readium/", m.readiumBook, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/reading/"):
 		forwardAndroidPath(r, "/api/android/v1/reading/", "/api/reading/", m.apiReadingBook, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/annotations/"):
@@ -357,6 +362,9 @@ func (m *multiServer) androidPublication(w http.ResponseWriter, r *http.Request)
 		http.NotFound(w, r)
 		return
 	}
+	if r.URL.Query().Get("text") == "1" && isEPUB(book) && m.writeTextOnlyEPUB(w, r, library, book) {
+		return
+	}
 	forward := r.Clone(r.Context())
 	forwardURL := *r.URL
 	forwardURL.Path = "/read/" + url.PathEscape(library.ID) + "/" + url.PathEscape(book.ID)
@@ -397,5 +405,27 @@ func (m *multiServer) authorizeAndroid(w http.ResponseWriter, r *http.Request) b
 		}
 	}
 	*r = *r.WithContext(contextWithIdentity(r.Context(), identity))
+	return true
+}
+
+// writeTextOnlyEPUB sends a read-along book without its audio, which the app streams instead.
+// It reports false when the book has no audio or cannot be read that way, and the whole book is sent.
+func (m *multiServer) writeTextOnlyEPUB(w http.ResponseWriter, r *http.Request, library Library, book catalog.Book) bool {
+	if library.Store == nil {
+		return false
+	}
+	epub, closeEPUB, err := openEPUBFile(library, book)
+	if err != nil {
+		return false
+	}
+	defer closeEPUB()
+	if overlay, err := webpub.BuildOverlay(epub.reader, epub.size); err != nil || len(overlay.Chapters) == 0 {
+		return false
+	}
+	w.Header().Set("Content-Type", "application/epub+zip")
+	w.Header().Set("Cache-Control", "private, no-store")
+	if _, err := webpub.WriteTextOnly(w, epub.reader, epub.size); err != nil {
+		panic(http.ErrAbortHandler) // the response has begun; cut the connection so the app sees an incomplete download
+	}
 	return true
 }

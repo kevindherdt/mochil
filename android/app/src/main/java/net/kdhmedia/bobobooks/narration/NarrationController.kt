@@ -16,6 +16,11 @@ import net.kdhmedia.bobobooks.auth.DeviceCredential
 
 /** What the reader shows of narration. */
 data class NarrationUi(
+    /** Whether reading aloud is on offer for this book; otherwise the reader shows nothing. */
+    val available: Boolean = false,
+    val speeds: List<Float> = narrationSpeeds,
+    /** Whether "end of chapter" makes sense: a recording has no chapters of its own to stop at. */
+    val chapterSleep: Boolean = true,
     val voices: List<NarrationVoice> = emptyList(),
     val voice: String = "",
     val speed: Float = 1f,
@@ -26,6 +31,19 @@ data class NarrationUi(
 
 /** The sentence being read, as the reader needs it to draw and follow it. */
 data class NarrationPlace(val href: String, val progression: Double, val before: String, val text: String, val after: String)
+
+/** What the reader needs from whatever is reading the book aloud: the server's voice, or the book's own recording. */
+interface ReadAloud {
+    val ui: NarrationUi
+    fun toggle(href: String, progression: Double)
+    fun stop()
+    fun setVoice(id: String)
+    fun setSpeed(speed: Float)
+    fun setSleep(sleep: NarrationSleep)
+    /** Catches the reader up with what is being read after it was away. */
+    fun currentPlace()
+    fun release()
+}
 
 /**
  * The reader's end of narration: it asks the service to read this book from the current page and
@@ -39,8 +57,8 @@ class NarrationController(
     private val progressKey: String,
     private val bookTitle: String,
     private val onPlace: (NarrationPlace?) -> Unit,
-) {
-    var ui by mutableStateOf(NarrationUi())
+) : ReadAloud {
+    override var ui by mutableStateOf(NarrationUi())
         private set
     private var controller: MediaController? = null
     private var defaultVoice = ""
@@ -60,7 +78,7 @@ class NarrationController(
         defaultVoice = status.defaultVoice
         val saved = preferences.voice()
         val voice = if (status.voices.any { it.id == saved }) saved else status.defaultVoice
-        ui = ui.copy(voices = status.voices, voice = voice, speed = preferences.speed())
+        ui = ui.copy(available = true, voices = status.voices, voice = voice, speed = preferences.speed())
         if (preferences.activeBook() == "$libraryId/$bookId") withController { }
     }
 
@@ -115,7 +133,7 @@ class NarrationController(
     }
 
     /** Starts reading at this page, or pauses and resumes what is already being read. */
-    fun toggle(href: String, progression: Double) {
+    override fun toggle(href: String, progression: Double) {
         withController { c ->
             if (belongsHere(c.currentMediaItem) && c.playbackState != Player.STATE_IDLE && c.playbackState != Player.STATE_ENDED) {
                 if (c.isPlaying) c.pause() else c.play()
@@ -134,7 +152,7 @@ class NarrationController(
         c.sendCustomCommand(NarrationService.START, args)
     }
 
-    fun stop() {
+    override fun stop() {
         controller?.run { if (belongsHere(currentMediaItem)) { stop(); clearMediaItems() } }
         lastPlace = null
         onPlace(null)
@@ -142,20 +160,20 @@ class NarrationController(
     }
 
     /** Changes voice: the sentence being read is read again in the new voice. */
-    fun setVoice(id: String) {
+    override fun setVoice(id: String) {
         preferences.saveVoice(id)
         ui = ui.copy(voice = id)
         val place = lastPlace
         if (ui.active && place != null) withController { start(it, place.href, place.progression) }
     }
 
-    fun setSpeed(speed: Float) {
+    override fun setSpeed(speed: Float) {
         preferences.saveSpeed(speed)
         ui = ui.copy(speed = speed)
         controller?.setPlaybackSpeed(speed) // otherwise it is sent when reading starts
     }
 
-    fun setSleep(sleep: NarrationSleep) {
+    override fun setSleep(sleep: NarrationSleep) {
         sleepChoice = sleep
         controller?.takeIf { ui.active }?.sendCustomCommand(NarrationService.SLEEP, sleepArguments(sleep)) // otherwise it is sent when reading starts
         ui = ui.copy(sleepText = when (sleep) {
@@ -174,9 +192,9 @@ class NarrationController(
     }
 
     /** The place being read right now, for catching the reader up after it was away. */
-    fun currentPlace() { controller?.let { follow(it.currentMediaItem) } }
+    override fun currentPlace() { controller?.let { follow(it.currentMediaItem) } }
 
-    fun release() {
+    override fun release() {
         controller?.release()
         controller = null
     }

@@ -125,7 +125,7 @@ class NarrationService : MediaSessionService() {
     private inner class SessionCallback : MediaSession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             return MediaSession.ConnectionResult.accept(
-                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(START).add(SLEEP).build(),
+                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(START).add(START_AUDIO).add(SLEEP).build(),
                 MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
             )
         }
@@ -133,6 +133,7 @@ class NarrationService : MediaSessionService() {
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> =
             when (customCommand.customAction) {
                 ACTION_START -> startReading(args)
+                ACTION_START_AUDIO -> startRecording(args)
                 ACTION_SLEEP -> { setSleep(args); Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS)) }
                 else -> Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
             }
@@ -151,6 +152,42 @@ class NarrationService : MediaSessionService() {
             done.set(SessionResult(code))
         }
         return done
+    }
+
+    /**
+     * Plays a book's own recorded narration (a read-along EPUB): one item per audio file, which the
+     * server streams out of the book. The reader works out which sentence is speaking from the
+     * position, so this only has to play, keep going with the screen off and honour the sleep timer.
+     */
+    private fun startRecording(args: Bundle): ListenableFuture<SessionResult> {
+        val player = session?.player ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_UNKNOWN))
+        val urls = args.getStringArrayList(URLS).orEmpty()
+        if (urls.isEmpty()) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+        queueing?.cancel()
+        book = null
+        val libraryId = args.getString(LIBRARY).orEmpty()
+        val bookId = args.getString(BOOK).orEmpty()
+        val items = urls.mapIndexed { i, url ->
+            MediaItem.Builder()
+                .setMediaId("recording:$i")
+                .setUri(url)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(args.getString(TITLE).orEmpty())
+                        .setExtras(Bundle().apply { putString(BOOK, bookId); putString(LIBRARY, libraryId) })
+                        .build(),
+                )
+                .build()
+        }
+        NarrationPreferences(this).saveActiveBook("$libraryId/$bookId")
+        sleep = NarrationSleep.Off
+        player.volume = 1f
+        player.setMediaItems(items, args.getInt(ITEM, 0).coerceIn(0, items.lastIndex), args.getLong(POSITION_MS, 0L))
+        player.setPlaybackSpeed(args.getFloat(SPEED, 1f))
+        setSleep(args)
+        player.prepare()
+        player.play()
+        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
 
     private suspend fun begin(credential: DeviceCredential, args: Bundle): Int {
@@ -272,9 +309,14 @@ class NarrationService : MediaSessionService() {
     companion object {
         private const val SESSION_ID = "bobobooks-narration"
         const val ACTION_START = "net.kdhmedia.bobobooks.narration.START"
+        const val ACTION_START_AUDIO = "net.kdhmedia.bobobooks.narration.START_AUDIO"
         const val ACTION_SLEEP = "net.kdhmedia.bobobooks.narration.SLEEP"
         val START = SessionCommand(ACTION_START, Bundle.EMPTY)
+        val START_AUDIO = SessionCommand(ACTION_START_AUDIO, Bundle.EMPTY)
         val SLEEP = SessionCommand(ACTION_SLEEP, Bundle.EMPTY)
+        const val URLS = "urls"
+        const val ITEM = "item"
+        const val POSITION_MS = "position_ms"
 
         const val LIBRARY = "library"
         const val BOOK = "book"

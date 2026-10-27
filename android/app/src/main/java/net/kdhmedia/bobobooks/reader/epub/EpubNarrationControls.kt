@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import net.kdhmedia.bobobooks.narration.NarrationSleep
 import net.kdhmedia.bobobooks.narration.NarrationUi
-import net.kdhmedia.bobobooks.narration.narrationSpeeds
 
 private val sleepChoices = listOf(
     "Off" to NarrationSleep.Off,
@@ -53,14 +52,14 @@ internal fun EpubNarrationControls(
                 DropdownMenuItem(text = { Text("Stop reading aloud") }, onClick = { menu = false; onStop() })
             }
             MenuHeading("Speed")
-            narrationSpeeds.forEach { speed ->
+            ui.speeds.forEach { speed ->
                 DropdownMenuItem(text = { Text(choice("${speed}×".replace(".0×", "×"), speed == ui.speed)) }, onClick = { onSpeed(speed) })
             }
             MenuHeading(if (ui.sleepText.isEmpty()) "Sleep timer" else ui.sleepText)
-            sleepChoices.forEach { (label, sleep) ->
+            sleepChoices.filter { ui.chapterSleep || it.second != NarrationSleep.EndOfChapter }.forEach { (label, sleep) ->
                 DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; onSleep(sleep) })
             }
-            MenuHeading("Voice")
+            if (ui.voices.isNotEmpty()) MenuHeading("Voice")
             ui.voices.forEach { voice ->
                 val name = voice.name + if (voice.language == "dutch") " (Dutch)" else ""
                 DropdownMenuItem(text = { Text(choice(name, voice.id == ui.voice)) }, onClick = { menu = false; onVoice(voice.id) })

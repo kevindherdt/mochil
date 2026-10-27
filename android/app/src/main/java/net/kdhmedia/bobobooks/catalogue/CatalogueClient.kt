@@ -110,8 +110,12 @@ class CatalogueClient {
         return coverPath.takeIf(String::isNotBlank)?.let { "${credential.serverUrl}/api/android/v1/covers/$it" }
     }
 
-    fun publicationUrl(credential: DeviceCredential, book: BookSummary): String =
-        "${credential.serverUrl}/api/android/v1/publications/${encodePath(book.libraryId)}/${encodePath(book.id)}"
+    /**
+     * [textOnly] asks for an EPUB without its recorded narration, which the app streams instead: a read-along
+     * book can be hundreds of megabytes of audio around a small amount of text. A book without narration is sent whole.
+     */
+    fun publicationUrl(credential: DeviceCredential, book: BookSummary, textOnly: Boolean = false): String =
+        "${credential.serverUrl}/api/android/v1/publications/${encodePath(book.libraryId)}/${encodePath(book.id)}" + if (textOnly) "?text=1" else ""
 
     private fun request(credential: DeviceCredential, path: String): CatalogueResponse {
         val connection = openAndroidApiGet(credential, path)

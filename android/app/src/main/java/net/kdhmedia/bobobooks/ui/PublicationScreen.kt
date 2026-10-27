@@ -144,7 +144,7 @@ private fun PublicationBrowse(
                 }
             }
         }
-        if (state.openingBookId != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+        OpeningBanner(state)
         if (state.openError != null) {
             Text(state.openError, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }

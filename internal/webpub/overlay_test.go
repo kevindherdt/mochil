@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"io"
+	"strings"
 	"testing"
 )
 
@@ -112,6 +113,59 @@ func TestMalformedOverlaysNeverPanic(t *testing.T) {
 		}
 		if len(overlay.Chapters) != 0 {
 			t.Errorf("%s: expected no playable chapters, got %+v", name, overlay.Chapters)
+		}
+	}
+}
+
+func TestWriteTextOnlyDropsAudioAndKeepsTheRest(t *testing.T) {
+	var source bytes.Buffer
+	archive := zip.NewWriter(&source)
+	add := func(name, body string, method uint16) {
+		entry, _ := archive.CreateHeader(&zip.FileHeader{Name: name, Method: method})
+		_, _ = entry.Write([]byte(body))
+	}
+	add("mimetype", "application/epub+zip", zip.Store)
+	add("META-INF/container.xml", `<container><rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>`, zip.Deflate)
+	add("OEBPS/content.opf", `<package><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/><item id="a1" href="../Audio/one.mp4" media-type="audio/mp4"/></manifest><spine><itemref idref="c1"/></spine></package>`, zip.Deflate)
+	add("OEBPS/c1.xhtml", "<p>Hello</p>", zip.Deflate)
+	add("Audio/one.mp4", strings.Repeat("sound", 1000), zip.Store)
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var lite bytes.Buffer
+	skipped, err := WriteTextOnly(&lite, bytes.NewReader(source.Bytes()), int64(source.Len()))
+	if err != nil || skipped != 1 {
+		t.Fatalf("skipped=%d err=%v", skipped, err)
+	}
+	read, err := zip.NewReader(bytes.NewReader(lite.Bytes()), int64(lite.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, file := range read.File {
+		names = append(names, file.Name)
+	}
+	if strings.Join(names, ",") != "mimetype,META-INF/container.xml,OEBPS/content.opf,OEBPS/c1.xhtml" {
+		t.Fatalf("entries = %v", names)
+	}
+	chapter, _ := read.File[3].Open()
+	text, _ := io.ReadAll(chapter)
+	if string(text) != "<p>Hello</p>" || lite.Len() >= source.Len() {
+		t.Fatalf("chapter=%q lite=%d source=%d", text, lite.Len(), source.Len())
+	}
+}
+
+func TestWriteTextOnlyAlsoDropsAudioOnlyTheNarrationNames(t *testing.T) {
+	data := readAlongEPUB(t) // its audio is not declared in the manifest
+	var lite bytes.Buffer
+	skipped, err := WriteTextOnly(&lite, bytes.NewReader(data), int64(len(data)))
+	if err != nil || skipped != 1 {
+		t.Fatalf("skipped=%d err=%v", skipped, err)
+	}
+	read, _ := zip.NewReader(bytes.NewReader(lite.Bytes()), int64(lite.Len()))
+	for _, file := range read.File {
+		if file.Name == "OEBPS/Audio/one.mp3" {
+			t.Fatal("the narration audio was kept")
 		}
 	}
 }

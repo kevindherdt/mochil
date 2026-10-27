@@ -223,9 +223,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun readBook(book: BookSummary) {
         val saved = credential ?: return update { copy(openError = "This device is no longer connected.") }
         if (mutableState.value.openingBookId != null) return
-        update { copy(openingBookId = book.id, openError = null) }
+        update { copy(openingBookId = book.id, openingTitle = book.title, openingDone = 0, openingTotal = 0, openError = null) }
         viewModelScope.launch {
-            runCatching { opener.prepare(saved, book, nextBookAfter(book)) }
+            var reported = 0L
+            runCatching {
+                opener.prepare(saved, book, nextBookAfter(book)) { done, total ->
+                    // A few updates a second are plenty for a progress line.
+                    val now = System.currentTimeMillis()
+                    if (now - reported >= 250) { reported = now; update { copy(openingDone = done, openingTotal = total) } }
+                }
+            }
                 .onSuccess { intent ->
                     updateDownloadedBooks()
                     runCatching { getApplication<Application>().startActivity(intent) }

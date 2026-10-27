@@ -20,13 +20,21 @@ class PublicationOpener(
     private val context: Context,
     private val client: CatalogueClient = CatalogueClient(),
 ) {
-    suspend fun prepare(credential: DeviceCredential, book: BookSummary, nextBook: BookSummary? = null): Intent = withContext(Dispatchers.IO) {
+    suspend fun prepare(
+        credential: DeviceCredential,
+        book: BookSummary,
+        nextBook: BookSummary? = null,
+        onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
+    ): Intent = withContext(Dispatchers.IO) {
         val directory = File(context.filesDir, "publications").apply { mkdirs() }
         val extension = book.format.lowercase().takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
         val baseName = book.title.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().take(80).ifBlank { "publication" }
         val target = File(directory, "$baseName-${book.id.hashCode().toUInt().toString(16)}.$extension")
         val newlyDownloaded = !target.isFile || target.length() == 0L
-        if (newlyDownloaded) download(credential, client.publicationUrl(credential, book), target, book.size)
+        if (newlyDownloaded) {
+            val textOnly = book.format.equals("epub", true)
+            download(credential, client.publicationUrl(credential, book, textOnly), target, if (textOnly) 0L else book.size, onProgress)
+        }
         val downloadStore = PublicationDownloadStore(context)
         val previous = downloadStore.find(book.libraryId, book.id)
         val locationStore = DownloadLocationStore(context)
@@ -95,7 +103,7 @@ class PublicationOpener(
         }
     }
 
-    private fun download(credential: DeviceCredential, initialUrl: String, target: File, catalogueSize: Long) {
+    private fun download(credential: DeviceCredential, initialUrl: String, target: File, catalogueSize: Long, onProgress: (Long, Long) -> Unit) {
         val origin = URI(credential.serverUrl)
         var current = URI(initialUrl)
         val temporary = File(target.parentFile, ".${target.name}.part")
@@ -120,7 +128,7 @@ class PublicationOpener(
                 if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode} while opening this book.")
                 val expected = connection.contentLengthLong.takeIf { it > 0 } ?: catalogueSize
                 if (resume.offset == 0L) DownloadSpacePolicy.requireCapacity(requireNotNull(target.parentFile), expected, MAX_PUBLICATION_BYTES)
-                ResumableHttpDownload.copyResponse(connection, temporary, requireNotNull(target.parentFile), MAX_PUBLICATION_BYTES, resume)
+                ResumableHttpDownload.copyResponse(connection, temporary, requireNotNull(target.parentFile), MAX_PUBLICATION_BYTES, resume) { onProgress(it, expected) }
                 runCatching { java.nio.file.Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING) }
                     .recoverCatching { java.nio.file.Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING) }
                     .getOrElse { error("Could not finish caching the publication.") }

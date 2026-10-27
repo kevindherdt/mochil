@@ -42,7 +42,7 @@ catalogue, authentication, streaming, and synchronization authority.
 - Read aloud in the EPUB reader (server narration module): a separate media
   service plays one server-made sentence at a time, so it keeps going with the
   screen off; the reader draws the sentence being read and offers voice, speed
-  and a sleep timer. It is not offered on Android TV.
+  and a sleep timer. It is not offered on Android TV. A read-along EPUB (Storyteller) plays its own recording instead, streamed from the server and highlighted the same way; such a book downloads as text only.
 - Adaptive BoboBooks launcher icon using the warm parchment/apricot identity.
 - Source contracts separate catalogue, content, and reading progress. Supported
   sources are bounded first-party adapters for BoboBooks, local media, OPDS,

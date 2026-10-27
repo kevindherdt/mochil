@@ -15,7 +15,7 @@ object DownloadSpacePolicy {
         validate(expectedBytes, directory.usableSpace, maximumBytes)?.let { throw it }
     }
 
-    fun copyBounded(input: InputStream, output: OutputStream, directory: File, maximumBytes: Long): Long {
+    fun copyBounded(input: InputStream, output: OutputStream, directory: File, maximumBytes: Long, onProgress: (Long) -> Unit = {}): Long {
         var written = 0L
         var nextSpaceCheck = 0L
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -29,6 +29,7 @@ object DownloadSpacePolicy {
                 nextSpaceCheck = written + SPACE_CHECK_INTERVAL_BYTES
             }
             output.write(buffer, 0, count)
+            onProgress(written)
         }
         return written
     }
