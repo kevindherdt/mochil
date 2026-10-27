@@ -42,7 +42,8 @@ Then add to `config.json` and switch the module on in Settings:
   "python": "/opt/bobobooks-voice/bin/python",
   "cache": "/opt/bobobooks-voice/hf-cache",
   "threads": 6,
-  "offline": false
+  "offline": false,
+  "token": ""
 }
 ```
 
@@ -51,6 +52,26 @@ are downloaded to stop the worker contacting Hugging Face).
 
 On Docker, the standard image is Alpine and cannot run PyTorch; use the narration
 image variant instead (`compose.narration.yaml`).
+
+## Voices
+
+Settings → Modules → Narration voices lists the voices you made and is where new
+ones are made: upload a recording, or record one in the browser. Use 3 to 30
+seconds of clear, continuous speech (10 to 20 is a good start) and pick English or
+Dutch, because a voice belongs to the language model that made it. The recording
+stays on the server. Saved voices appear first in the reader's Read aloud menu,
+and each can be tried, renamed or deleted from Settings.
+
+Voices are folders (`voice.json`, `sample.wav`, `state.safetensors`) in
+`<cache directory>/narration/voices` (`voice_directory` changes it). This is the
+layout [Mochi](../../mochi2) writes, so Mochi's voices can be copied in as they are:
+copy each folder's three files, then fix their owner to the user the server runs as.
+
+Cloning needs the Pocket weights that include voice cloning, which Hugging Face
+gates behind an access agreement. Either set `narration.token` to a read token from
+an account that accepted it, or copy the downloaded `models--kyutai--pocket-tts`
+folder into the cache and set `"offline": true`. Never copy the two 24-layer models
+(`*24l*`); they are large and not used.
 
 ## Speed
 
@@ -61,5 +82,4 @@ few seconds longer because the model has to load. With 2 threads it is about
 
 ## Not yet
 
-Voice cloning and importing saved voices, a sleep timer, narration in the classic
-reader, and reading documents aloud.
+A sleep timer, narration in the classic reader, and reading documents aloud.
