@@ -396,3 +396,34 @@ func TestStoreDropsATextAnchorOnceThePositionMovesWithoutANewOne(t *testing.T) {
 		t.Fatalf("a nudge inside the equivalence threshold keeps the anchor: %#v %v", nudged, err)
 	}
 }
+
+func TestKoSyncUpdateWithoutTextDropsTheOldPlace(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "reading.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.Put("reader", Position{
+		LibraryID: "books", BookID: "one", Fraction: .10, CFI: "epubcfi(/6/4)",
+		WebAnchor: &Anchor{Exact: "an old place", SpineIndex: 3}, Locators: map[string]string{"readium": "old"},
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A chapter-start position from KOReader cannot be turned into text, so it carries no anchor.
+	got, err := s.RecordKoSync("reader", "books", "one", SyncProgress{
+		Document: "doc", Progress: "/body/DocFragment[15].0", Percentage: .26, Device: "boox", Timestamp: first.UpdatedAt/1000 + 60,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Fraction != .26 || got.WebAnchor != nil || got.CFI != "" || len(got.Locators) != 0 {
+		t.Fatalf("stale place survived a newer KOReader position: %#v", got)
+	}
+	exact := &Anchor{Exact: "the new place", SpineIndex: 14}
+	got, err = s.RecordKoSync("reader", "books", "one", SyncProgress{
+		Document: "doc", Progress: "/body/DocFragment[15]/body/p[2]/text().0", Percentage: .27, Device: "boox", Timestamp: first.UpdatedAt/1000 + 120,
+	}, exact)
+	if err != nil || got.WebAnchor == nil || got.WebAnchor.Exact != "the new place" {
+		t.Fatalf("text anchor not stored: %#v %v", got, err)
+	}
+}

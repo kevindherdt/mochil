@@ -350,6 +350,10 @@ func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncPro
 	position.DeviceName = progress.Device
 	position = addKoSyncDocument(position, progress.Document)
 	position.KoReaderLocator = progress.Progress
+	// The text anchor, CFI and locators describe wherever the reader was before. When
+	// KOReader's position cannot be turned into text (a chapter start, say), keeping them
+	// would open the book at that old place while the percentage shows the new one.
+	position.WebAnchor, position.CFI, position.Locators = nil, "", nil
 	if anchor != nil {
 		anchorCopy := *anchor
 		position.WebAnchor = &anchorCopy
