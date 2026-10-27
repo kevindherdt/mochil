@@ -13,10 +13,17 @@ import (
 // fakeWorker speaks the worker protocol without a model: every request answers
 // with two samples per character, and "crash" kills the process.
 const fakeWorker = `
-import sys, json, base64, struct, time
+import sys, os, json, base64, struct, time
 print(json.dumps({"ready": True, "load_seconds": 0, "sample_rate": 8000}), flush=True)
 for line in sys.stdin:
     r = json.loads(line)
+    if r.get("op") == "encode":
+        if os.path.exists(os.path.join(os.path.dirname(__file__), "noclone")):
+            print(json.dumps({"id": r["id"], "ok": False, "code": "cloning_unavailable"}), flush=True)
+            continue
+        open(r["state"], "wb").write(b"state:" + r["language"].encode())
+        print(json.dumps({"id": r["id"], "ok": True}), flush=True)
+        continue
     if r["text"] == "crash":
         sys.exit(3)
     if r["text"] == "slow":
@@ -44,7 +51,7 @@ func TestSpeakReturnsAudioAndKeepsTheModelLoaded(t *testing.T) {
 	if e.Loaded() {
 		t.Fatal("nothing should be loaded before the first request")
 	}
-	audio, err := e.Speak(context.Background(), "Hello there.", "alba")
+	audio, err := e.Speak(context.Background(), "Hello there.", "alba", "english")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,30 +61,30 @@ func TestSpeakReturnsAudioAndKeepsTheModelLoaded(t *testing.T) {
 	if !e.Loaded() {
 		t.Fatal("the worker should stay loaded between sentences")
 	}
-	if _, err := e.Speak(context.Background(), "Again.", "alba"); err != nil {
+	if _, err := e.Speak(context.Background(), "Again.", "alba", "english"); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestAWorkerFailureIsReportedAndTheNextRequestStillWorks(t *testing.T) {
 	e := newFake(t, 60)
-	if _, err := e.Speak(context.Background(), "bad", "alba"); !errors.Is(err, ErrFailed) {
+	if _, err := e.Speak(context.Background(), "bad", "alba", "english"); !errors.Is(err, ErrFailed) {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := e.Speak(context.Background(), "fine", "alba"); err != nil {
+	if _, err := e.Speak(context.Background(), "fine", "alba", "english"); err != nil {
 		t.Fatalf("the engine did not recover: %v", err)
 	}
 }
 
 func TestACrashedWorkerIsRestarted(t *testing.T) {
 	e := newFake(t, 60)
-	if _, err := e.Speak(context.Background(), "crash", "alba"); !errors.Is(err, ErrFailed) {
+	if _, err := e.Speak(context.Background(), "crash", "alba", "english"); !errors.Is(err, ErrFailed) {
 		t.Fatalf("got %v", err)
 	}
 	if e.Loaded() {
 		t.Fatal("a dead worker must not be kept")
 	}
-	if _, err := e.Speak(context.Background(), "back again", "alba"); err != nil {
+	if _, err := e.Speak(context.Background(), "back again", "alba", "english"); err != nil {
 		t.Fatalf("no restart: %v", err)
 	}
 }
@@ -87,20 +94,20 @@ func TestCancellingDropsAbandonedWork(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	if _, err := e.Speak(ctx, "slow", "alba"); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := e.Speak(ctx, "slow", "alba", "english"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("got %v", err)
 	}
 	if time.Since(started) > 5*time.Second {
 		t.Fatal("cancel did not return promptly")
 	}
-	if _, err := e.Speak(context.Background(), "quick", "alba"); err != nil {
+	if _, err := e.Speak(context.Background(), "quick", "alba", "english"); err != nil {
 		t.Fatalf("the next request was stuck behind abandoned work: %v", err)
 	}
 }
 
 func TestTheModelIsUnloadedWhenIdle(t *testing.T) {
 	e := newFake(t, 1)
-	if _, err := e.Speak(context.Background(), "hi", "alba"); err != nil {
+	if _, err := e.Speak(context.Background(), "hi", "alba", "english"); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(4 * time.Second)
@@ -110,7 +117,7 @@ func TestTheModelIsUnloadedWhenIdle(t *testing.T) {
 	if e.Loaded() {
 		t.Fatal("the worker should be unloaded after the idle period")
 	}
-	if _, err := e.Speak(context.Background(), "hi again", "alba"); err != nil {
+	if _, err := e.Speak(context.Background(), "hi again", "alba", "english"); err != nil {
 		t.Fatalf("it should start again on demand: %v", err)
 	}
 }
@@ -120,10 +127,10 @@ func TestLimitsAndAvailability(t *testing.T) {
 	if e.Available() {
 		t.Fatal("no interpreter configured")
 	}
-	if _, err := e.Speak(context.Background(), "hi", "alba"); !errors.Is(err, ErrUnavailable) {
+	if _, err := e.Speak(context.Background(), "hi", "alba", "english"); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("got %v", err)
 	}
-	if _, err := newFake(t, 60).Speak(context.Background(), strings.Repeat("a", MaxTextBytes+1), "alba"); !errors.Is(err, ErrTooLong) {
+	if _, err := newFake(t, 60).Speak(context.Background(), strings.Repeat("a", MaxTextBytes+1), "alba", "english"); !errors.Is(err, ErrTooLong) {
 		t.Fatalf("got %v", err)
 	}
 	if New(Config{Python: "/definitely/not/here"}).Available() {

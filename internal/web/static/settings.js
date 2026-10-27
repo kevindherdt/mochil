@@ -1,5 +1,6 @@
 import { createAccountsSettings } from "./accounts-settings.js?v=2";
 import { createModulesSettings } from "./modules-settings.js?v=2";
+import { createNarrationVoices } from "./narration-voices-settings.js?v=2";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=1";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
 import { createLibrarySettings } from "./library-settings.js?v=4";
@@ -51,6 +52,7 @@ export function createSettings({
     onDirty: markSettingsDirty,
   });
   const modulesSettings = createModulesSettings({ document, $, onDirty: markSettingsDirty });
+  const narrationVoices = createNarrationVoices({ document, $ });
   mountDiagnostics(document);
   let moduleList = [];
   const storageSettings = createStorageSettings({
@@ -92,6 +94,7 @@ export function createSettings({
     librarySettings.load(settings.libraries);
     storageSettings.load(settings);
     modulesSettings.load(moduleList, settings);
+    narrationVoices.load(moduleList).catch(() => {});
     playbackSettings.load(settings.playback);
     readingSyncSettings.load(settings.kosync, settings.public_url);
     metadataProviderSettings.load(

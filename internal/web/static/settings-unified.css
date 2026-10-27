@@ -100,3 +100,16 @@
   #settings-view #settings-status{order:3;flex-basis:100%;margin:0}
   #settings-view #settings-status:empty{display:none}
 }
+#settings-view .nv{padding:18px;display:grid;gap:14px;margin-top:14px}
+#settings-view .nv h3{margin:0;font-size:17px}#settings-view .nv header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+#settings-view .nv-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+#settings-view .nv-row:last-child{border-bottom:0}#settings-view .nv-row>div:first-child{display:grid;gap:2px;min-width:0}
+#settings-view .nv-row small,#settings-view .nv-hint,#settings-view .nv-empty,#settings-view #nv-status{color:var(--muted);font-size:14px}
+#settings-view .nv-actions{display:flex;gap:6px;flex-wrap:wrap}#settings-view .nv button{min-height:44px}
+#settings-view .nv-new summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+#settings-view .nv-form{display:grid;gap:12px;padding-top:6px}#settings-view .nv-form label{display:grid;gap:6px;font-size:14px;color:var(--muted)}
+#settings-view .nv-form input,#settings-view .nv-form select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+#settings-view .nv-source{display:flex;gap:10px;align-items:end;flex-wrap:wrap}#settings-view .nv-file{flex:1;min-width:200px}
+#settings-view #nv-preview{width:100%}
+#settings-view .nv-list{max-height:min(460px,60vh);overflow-y:auto;overscroll-behavior:contain}
+#settings-view .nv-row[hidden]{display:none}#settings-view #nv-filter{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}

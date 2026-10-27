@@ -44,9 +44,12 @@ type Narration struct {
 	Python      string `json:"python,omitempty"`
 	Cache       string `json:"cache,omitempty"`
 	Threads     int    `json:"threads,omitempty"`
-	Language    string `json:"language,omitempty"`
 	Offline     bool   `json:"offline,omitempty"`
 	IdleSeconds int    `json:"idle_seconds,omitempty"`
+	// Token is an optional Hugging Face token for the gated voice-cloning weights.
+	Token string `json:"token,omitempty"`
+	// VoiceDirectory holds saved voices; it defaults to a folder in the cache directory.
+	VoiceDirectory string `json:"voice_directory,omitempty"`
 }
 
 // ManagedIngest is disabled unless both roots are configured. Incoming files
@@ -198,6 +201,9 @@ func applyDefaults(cfg *Config, configDir string) {
 		if cfg.ManagedIngest.MaximumFileBytes == 0 {
 			cfg.ManagedIngest.MaximumFileBytes = 8 << 30
 		}
+	}
+	if cfg.Narration.VoiceDirectory == "" {
+		cfg.Narration.VoiceDirectory = filepath.Join(cfg.CacheDirectory, "narration", "voices")
 	}
 	if cfg.KoSync.Database == "" {
 		cfg.KoSync.Database = filepath.Join(cfg.CacheDirectory, "kosync.json")

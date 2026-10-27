@@ -110,6 +110,7 @@ type MultiConfig struct {
 	CalibreDBCommand             string
 	AndroidAPK                   string
 	Narration                    narration.Config
+	NarrationVoices              string
 	AndroidDiagnosticsState      string
 	ManagedIngest                *ingest.Executor
 	AccountsState                string
@@ -166,6 +167,7 @@ type multiServer struct {
 	androidPairings        *androidPairingStore
 	androidDiagnosticStore *androidDiagnosticStore
 	narration              *narration.Engine
+	narrationVoices        *narration.Voices
 	accounts               *accounts.Store
 	accountMutationMu      sync.Mutex
 	coverSlots             chan struct{}
@@ -217,6 +219,9 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 	}
 	if cfg.Modules != nil && cfg.Modules["narration"] {
 		m.narration = narration.New(cfg.Narration)
+		if cfg.NarrationVoices != "" {
+			m.narrationVoices = narration.NewVoices(cfg.NarrationVoices)
+		}
 	}
 	if cfg.moduleOn("android") {
 		m.androidDiagnosticStore = newAndroidDiagnosticStore(cfg.AndroidDiagnosticsState, 2<<20)

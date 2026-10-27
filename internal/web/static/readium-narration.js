@@ -105,9 +105,13 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   options.hidden = false
   button.onclick = () => player.toggle()
   const voiceSelect = $('#narration-voice'), speedSelect = $('#narration-speed')
-  voiceSelect.innerHTML = (status.voices || []).map(voice => `<option value="${voice.id}">${voice.name}</option>`).join('')
-  voiceSelect.value = player.voice || status.voice
-  if (!player.voice) player.setVoice(status.voice)
+  // Voices you made come first, then the built-in ones.
+  const option = voice => `<option value="${voice.id}">${voice.name.replace(/</g, '&lt;')}${voice.language === 'dutch' ? ' (Dutch)' : ''}</option>`
+  const mine = (status.voices || []).filter(voice => voice.custom), builtIn = (status.voices || []).filter(voice => !voice.custom)
+  voiceSelect.innerHTML = (mine.length ? `<optgroup label="Your voices">${mine.map(option).join('')}</optgroup>` : '') + `<optgroup label="Built in">${builtIn.map(option).join('')}</optgroup>`
+  const known = id => (status.voices || []).some(voice => voice.id === id)
+  voiceSelect.value = known(player.voice) ? player.voice : status.voice
+  if (player.voice !== voiceSelect.value) player.setVoice(voiceSelect.value)
   speedSelect.innerHTML = narrationRates.map(rate => `<option value="${rate}">${rate}×</option>`).join('')
   speedSelect.value = String(player.rate)
   options.textContent = `${player.rate}×`
