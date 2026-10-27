@@ -11,7 +11,7 @@ const tag = /(^|[\s(])#([\p{L}_][\p{L}\p{N}_/-]*)/gu
  * @param {{tree: {iterate: Function}, doc: object, ranges: {from:number,to:number}[], visible?: {from:number,to:number}}} input
  * @returns {{kind: 'hide'|'mark'|'line', from: number, to: number, className?: string}[]}
  */
-export function previewSpecs({ tree, doc, ranges, visible = { from: 0, to: doc.length } }) {
+export function previewSpecs({ tree, doc, ranges, visible = { from: 0, to: doc.length }, isImage = () => false }) {
   const specs = []
   const touches = (from, to) => ranges.some(range => range.from <= to && range.to >= from)
   const lineTouched = position => { const line = doc.lineAt(position); return touches(line.from, line.to) }
@@ -46,6 +46,12 @@ export function previewSpecs({ tree, doc, ranges, visible = { from: 0, to: doc.l
     const open = from + 2, close = to - 2
     const aliasStart = match[3] ? close - match[3].length : close
     const active = touches(from, to)
+    // ![[picture.png]] shows the picture until the cursor comes near it.
+    if (doc.sliceString(from - 1, from) === '!' && !active && isImage(match[1].trim())) {
+      const width = /^\d{1,4}$/.test(match[3]?.slice(1) || '') ? Number(match[3].slice(1)) : 0
+      specs.push({ kind: 'image', from: from - 1, to, target: match[1].trim(), width })
+      continue
+    }
     mark(open, close, 'cm-md-wiki')
     if (!active) {
       hide(from, open)

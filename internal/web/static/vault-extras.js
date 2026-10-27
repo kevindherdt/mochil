@@ -58,5 +58,49 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
     },
     onError: say,
   })
+
+  // Folder rename: the pencil on a folder swaps its name for a text box.
+  root.addEventListener('click', event => {
+    const pencil = event.target.closest?.('[data-vault-rename]')
+    if (!pencil || !writable()) return
+    event.preventDefault()
+    const summary = pencil.closest('summary')
+    const label = summary.querySelector('span')
+    const path = pencil.dataset.vaultRename
+    const parent = path.split('/').slice(0, -1).join('/')
+    const input = Object.assign(document.createElement('input'), { value: path.split('/').at(-1), className: 'vault-folder-input', maxLength: 120 })
+    input.setAttribute('aria-label', 'Folder name')
+    label.replaceWith(input)
+    input.focus()
+    input.select()
+    let finished = false
+    const finish = async commit => {
+      if (finished) return
+      finished = true
+      const name = input.value.trim()
+      if (!commit || !name || name === path.split('/').at(-1)) { input.replaceWith(label); return }
+      const target = parent ? `${parent}/${name}` : name
+      try {
+        await requestJSON(`/api/vaults/${encodeURIComponent(library())}/folders`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: path, path: target }),
+        })
+      } catch (error) {
+        input.replaceWith(label)
+        say(error.message || 'Could not rename that folder.')
+        return
+      }
+      const open = items().find(entry => entry.id === active())
+      await reload()
+      const moved = open?.path.startsWith(`${path}/`) && items().find(entry => entry.path === target + open.path.slice(path.length))
+      if (moved) openText(moved)
+    }
+    input.addEventListener('keydown', key => {
+      if (key.key === 'Enter') { key.preventDefault(); finish(true) }
+      else if (key.key === 'Escape') { key.preventDefault(); finish(false) }
+      else key.stopPropagation()
+    })
+    input.addEventListener('blur', () => finish(true))
+    input.addEventListener('click', click => { click.preventDefault(); click.stopPropagation() })
+  })
   return { openSwitcher: switcher.open, showTag }
 }

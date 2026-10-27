@@ -9,10 +9,6 @@
 .vault-live-pane .vault-notebar .vault-page-actions>button.vault-done:hover{filter:brightness(1.08)}
 .vault-live-pane .vault-notebar .vault-page-actions>button.vault-done:disabled{opacity:.6}
 
-.vault-live-pane .vault-format{position:sticky;top:48px;z-index:4;display:flex;align-items:center;gap:4px;overflow-x:auto;min-height:52px;margin-top:6px;padding-block:6px;background:var(--bg);scrollbar-width:none}
-.vault-live-pane .vault-format::-webkit-scrollbar{display:none}
-.vault-live-pane .vault-format button{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:600 13px/1 "Source Sans","Segoe UI",sans-serif;cursor:pointer}
-.vault-live-pane .vault-format button:hover,.vault-live-pane .vault-format button:focus-visible{background:var(--surface);color:var(--text)}
 
 .vault-live-host{padding-bottom:30vh}
 .vault-live-host .cm-editor{background:transparent;color:var(--text);font:400 17px/1.68 Newsreader,Georgia,serif}
@@ -53,3 +49,12 @@
 .cm-tooltip-autocomplete>ul>li{display:flex;justify-content:space-between;gap:14px;padding:7px 12px;color:var(--text)}
 .cm-tooltip-autocomplete>ul>li[aria-selected]{background:var(--surface);color:var(--text)}
 .cm-tooltip-autocomplete .cm-completionDetail{margin:0;font-style:normal;color:var(--muted)}
+.vault-live-pane .vault-format{position:sticky;top:48px;z-index:4;display:flex;align-items:center;gap:2px;overflow-x:auto;min-height:48px;margin-top:6px;padding-block:6px;border-bottom:1px solid var(--line);background:var(--bg);scrollbar-width:none}
+.vault-live-pane .vault-format::-webkit-scrollbar{display:none}
+.vault-live-pane .vault-format button{flex:none;display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.vault-live-pane .vault-format button:hover,.vault-live-pane .vault-format button:focus-visible{background:var(--surface);color:var(--text)}
+.vault-live-pane .vault-format button:active{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.vault-live-pane .vault-format svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.vault-live-pane .vault-format b{font:700 13px/1 "Source Sans","Segoe UI",sans-serif;letter-spacing:-.01em}
+.vault-live-pane .vault-format .vault-format-divider{flex:none;width:1px;height:20px;margin:0 6px;background:var(--line)}
+.vault-live-host .cm-md-img{display:block;max-width:100%;max-height:30rem;margin:.4em 0;border-radius:8px}

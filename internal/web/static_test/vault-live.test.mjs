@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { EditorState, markdown, markdownLanguage, syntaxTree } from '../static/vendor/codemirror/codemirror.js'
 import { previewSpecs, frontmatterEnd } from '../static/vault-live-preview.js'
-import { insertLink, toggleLinePrefix, toggleWrap } from '../static/vault-live-commands.js'
+import { insertLink, toggleLinePrefix, toggleWrap, setHeading, toggleNumbered, toolbarHTML } from '../static/vault-live-commands.js'
 
 const stateOf = (doc, anchor = 0, head = anchor) =>
   EditorState.create({ doc, selection: { anchor, head }, extensions: [markdown({ base: markdownLanguage })] })
@@ -89,4 +89,41 @@ test('blank lines between blocks are slimmed, except where the cursor is and ins
   const blanks = specsOf(doc, 0).filter(spec => spec.className === 'cm-md-blank').map(spec => spec.from)
   assert.deepEqual(blanks, [4, 9, 24], 'the blank inside the code fence at 14 is kept')
   assert.deepEqual(specsOf(doc, 4).filter(spec => spec.className === 'cm-md-blank').map(spec => spec.from), [9, 24])
+})
+
+const apply = (state, spec) => state.update(spec).state.doc.toString()
+
+test('heading buttons replace the old level instead of stacking', () => {
+  assert.equal(apply(stateOf('## Title'), setHeading(stateOf('## Title'), 1)), '# Title')
+  assert.equal(apply(stateOf('Title'), setHeading(stateOf('Title'), 3)), '### Title')
+  assert.equal(apply(stateOf('# Title'), setHeading(stateOf('# Title'), 1)), 'Title')
+})
+
+test('numbered lists count up and toggle off', () => {
+  const doc = 'a\nb\nc'
+  const on = apply(stateOf(doc, 0, doc.length), toggleNumbered(stateOf(doc, 0, doc.length)))
+  assert.equal(on, '1. a\n2. b\n3. c')
+  assert.equal(apply(stateOf(on, 0, on.length), toggleNumbered(stateOf(on, 0, on.length))), doc)
+})
+
+test('the toolbar is icon buttons in labelled groups', () => {
+  const html = toolbarHTML()
+  assert.match(html, /aria-label="Bold"/)
+  assert.match(html, /title="Bold \(Ctrl\+b\)"/)
+  assert.equal((html.match(/vault-format-divider/g) || []).length, 3)
+  assert.ok(!html.includes('>Bold<'), 'no text pills')
+})
+
+test('![[picture]] becomes an image only when it resolves and the cursor is elsewhere', () => {
+  const doc = 'Hello\n![[shot.png|300]]\n'
+  const state = stateOf(doc, 0)
+  const run = (cursor, isImage) => {
+    const at = stateOf(doc, cursor)
+    return previewSpecs({ tree: syntaxTree(at), doc: at.doc, ranges: [{ from: cursor, to: cursor }], isImage })
+  }
+  const image = run(0, target => target === 'shot.png').find(spec => spec.kind === 'image')
+  assert.deepEqual([image.from, image.to, image.target, image.width], [6, 23, 'shot.png', 300])
+  assert.ok(!run(10, () => true).some(spec => spec.kind === 'image'), 'cursor inside shows the text')
+  assert.ok(!run(0, () => false).some(spec => spec.kind === 'image'), 'unknown picture stays text')
+  assert.ok(state)
 })

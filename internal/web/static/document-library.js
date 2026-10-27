@@ -13,7 +13,8 @@ import { mountVaultCreate } from "./vault-create.js?v=1";
 import { vaultNoteHTML, mountVaultOutline, dropRepeatedTitle } from "./vault-note.js?v=3";
 import { mountVaultEditor } from "./vault-editor.js?v=1";
 import { mountBacklinks } from "./vault-backlinks.js?v=1";
-import { mountVaultExtras } from "./vault-extras.js?v=1";
+import { mountVaultExtras } from "./vault-extras.js?v=2";
+import { createVaultAssetResolver } from "./vault-assets.js?v=1";
 
 export function createDocumentLibrary({
   document,
@@ -127,7 +128,7 @@ export function createDocumentLibrary({
     const message = visible.some(isVaultPage)
       ? "Choose a page from the vault."
       : search ? "No matching vault pages found." : "No pages yet.";
-    return `<section class="vault-workspace" data-sidebar="${sidebar ? "open" : "closed"}" data-width="${vaultWidth()}">${sidebarToggle(false)}<aside><header class="vault-sidebar-tools">${sidebarToggle(true)}<strong class="vault-sidebar-title">Pages</strong><button type="button" class="vault-switch" data-vault-switch aria-label="Jump to page" title="Jump to page (Ctrl+O)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>${vaultCreateActions()}</header>${renderVaultTree(visible, activeVaultItem)}</aside><main class="vault-pane"><p class="vault-empty">${message}</p></main></section>`;
+    return `<section class="vault-workspace" data-writable="${vaultWritable}" data-sidebar="${sidebar ? "open" : "closed"}" data-width="${vaultWidth()}">${sidebarToggle(false)}<aside><header class="vault-sidebar-tools">${sidebarToggle(true)}<strong class="vault-sidebar-title">Pages</strong><button type="button" class="vault-switch" data-vault-switch aria-label="Jump to page" title="Jump to page (Ctrl+O)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>${vaultCreateActions()}</header>${renderVaultTree(visible, activeVaultItem)}</aside><main class="vault-pane"><p class="vault-empty">${message}</p></main></section>`;
   }
   function render(newItems = items, mode = "rerender") {
     if (kind === "vault") {
@@ -261,10 +262,11 @@ export function createDocumentLibrary({
             escapeHTML,
             requestJSON,
             pages: vaultPageEntries(vaultEntries).filter(isVaultPage),
+            resolveImage: ((find) => (target) => find(item.path, target)?.url ?? null)(createVaultAssetResolver(vaultEntries, library)),
           };
           try {
             // The live editor loads on first use; the plain-text one stays as the safety net.
-            const { mountLiveEditor } = await import("./vault-live-editor.js?v=3");
+            const { mountLiveEditor } = await import("./vault-live-editor.js?v=5");
             mountLiveEditor({ ...editing, libraryName: item.library_name, onClose: () => openText(item) });
           } catch (error) {
             console.error("Live editor failed to load", error);

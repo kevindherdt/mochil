@@ -3,16 +3,34 @@
 // when someone edits; if it cannot load, the plain-text editor takes over.
 import {
   EditorState, EditorView, Decoration, ViewPlugin, keymap, history, historyKeymap, defaultKeymap,
-  indentWithTab, markdown, markdownLanguage, syntaxTree, autocompletion,
+  indentWithTab, markdown, markdownLanguage, syntaxTree, autocompletion, WidgetType,
 } from '/assets/vendor/codemirror/codemirror.js'
-import { previewSpecs } from './vault-live-preview.js?v=3'
-import { formatTools } from './vault-live-commands.js?v=1'
+import { previewSpecs } from './vault-live-preview.js?v=4'
+import { formatTools, toolbarHTML } from './vault-live-commands.js?v=2'
 import { wikiLinkSource } from './vault-link-complete.js?v=1'
 import { vaultMutationCommitted } from './vault-mutation-error.js?v=1'
 
 const AUTOSAVE_MS = 1100
 const RETRY_MS = 4000
 const margin = 2000
+
+// A picture shown in place of its ![[embed]] text.
+class ImageWidget extends WidgetType {
+  constructor(url, alt, width) { super(); this.url = url; this.alt = alt; this.width = width }
+  eq(other) { return other.url === this.url && other.width === this.width }
+  toDOM() {
+    const image = document.createElement('img')
+    image.className = 'cm-md-img'
+    image.src = this.url
+    image.alt = this.alt
+    image.loading = 'lazy'
+    if (this.width) image.style.width = `${Math.min(this.width, 4096)}px`
+    return image
+  }
+}
+
+// Set by mountLiveEditor: finds the address of an image by the name written in the note.
+let imageAddress = () => null
 
 function decorations(view) {
   const { state } = view
@@ -21,10 +39,12 @@ function decorations(view) {
   const visible = { from: Math.max(0, first.from - margin), to: Math.min(state.doc.length, last.to + margin) }
   const ranges = state.selection.ranges.map(range => ({ from: range.from, to: range.to }))
   const built = []
-  for (const spec of previewSpecs({ tree: syntaxTree(state), doc: state.doc, ranges, visible })) {
+  for (const spec of previewSpecs({ tree: syntaxTree(state), doc: state.doc, ranges, visible, isImage: target => imageAddress(target) !== null })) {
     if (spec.kind === 'hide') {
       // Hidden text never spans a line break.
       if (!state.doc.sliceString(spec.from, spec.to).includes('\n')) built.push(Decoration.replace({}).range(spec.from, spec.to))
+    } else if (spec.kind === 'image') {
+      built.push(Decoration.replace({ widget: new ImageWidget(imageAddress(spec.target), spec.target, spec.width) }).range(spec.from, spec.to))
     } else if (spec.kind === 'mark') built.push(Decoration.mark({ class: spec.className }).range(spec.from, spec.to))
     else built.push(Decoration.line({ class: spec.className }).range(spec.from))
   }
@@ -38,13 +58,13 @@ const livePreview = ViewPlugin.fromClass(class {
   }
 }, { decorations: plugin => plugin.decorations })
 
-export function mountLiveEditor({ pane, item, content, revision, libraryName, escapeHTML, requestJSON, onClose, pages = [] }) {
+export function mountLiveEditor({ pane, item, content, revision, libraryName, escapeHTML, requestJSON, onClose, pages = [], resolveImage = () => null }) {
   const folders = String(item.path || '').split('/').filter(Boolean).slice(0, -1)
   const crumbs = [libraryName || 'Vault', ...folders].map(part => `<span>${escapeHTML(part)}</span>`).join('<i aria-hidden="true">/</i>')
   pane.classList.add('vault-live-pane')
   pane.innerHTML = `<header class="vault-notebar"><nav class="vault-crumbs" aria-label="Location">${crumbs}</nav><div class="vault-page-actions"><span class="vault-edit-state" role="status" aria-live="polite">Saved</span><button type="button" data-vault-done class="vault-done">Done</button></div></header>
     <h1 class="vault-title">${escapeHTML(item.title)}</h1>
-    <div class="vault-format" role="toolbar" aria-label="Formatting">${formatTools.map(tool => `<button type="button" data-format="${tool.id}" title="${tool.label}${tool.key ? ` (${tool.key.replace('Mod', 'Ctrl')})` : ''}">${tool.label}</button>`).join('')}</div>
+    <div class="vault-format" role="toolbar" aria-label="Formatting">${toolbarHTML()}</div><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden data-vault-image-input>
     <div class="vault-live-host"></div>`
   const host = pane.querySelector('.vault-live-host')
   const state = pane.querySelector('.vault-edit-state')
@@ -94,6 +114,31 @@ export function mountLiveEditor({ pane, item, content, revision, libraryName, es
     })().finally(() => { saving = null })
     return saving
   }
+  // Pictures are stored in the vault; the note keeps an ![[embed]] of each.
+  const uploaded = new Map()
+  imageAddress = target => uploaded.get(target.toLowerCase()) ?? resolveImage(target)
+  const imageFiles = transfer => [...(transfer?.files || [])].filter(file => /^image\/(png|jpeg|gif|webp)$/.test(file.type))
+  async function addImages(files) {
+    for (const file of files) {
+      const generic = !file.name || /^image\.(png|jpe?g|gif|webp)$/i.test(file.name)
+      const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14)
+      const name = generic ? `Pasted image ${stamp}.${file.type.split('/')[1].replace('jpeg', 'jpg')}` : file.name
+      say('Adding image…')
+      try {
+        const { data } = await requestJSON(`/api/vaults/${encodeURIComponent(item.library_id)}/attachments?name=${encodeURIComponent(name)}`, {
+          method: 'POST', headers: { 'Content-Type': file.type }, body: file,
+        })
+        if (data.url) uploaded.set(data.name.toLowerCase(), data.url)
+        const { from, to } = view.state.selection.main
+        const own = from > 0 && view.state.sliceDoc(from - 1, from) !== '\n' ? '\n' : ''
+        const embed = `${own}![[${data.name}]]\n`
+        view.dispatch({ changes: { from, to, insert: embed }, selection: { anchor: from + embed.length }, userEvent: 'input.paste' })
+      } catch (error) {
+        say(error.message || 'Could not add that image.', 'error')
+        return
+      }
+    }
+  }
   const queue = () => { dirty = true; say('Editing…'); clearTimeout(timer); timer = setTimeout(save, AUTOSAVE_MS) }
 
   function showConflict(mine) {
@@ -120,7 +165,11 @@ export function mountLiveEditor({ pane, item, content, revision, libraryName, es
         keymap.of([...keys, { key: 'Mod-s', preventDefault: true, run: () => { save(); return true } }, indentWithTab, ...historyKeymap, ...defaultKeymap]),
         EditorView.contentAttributes.of({ 'aria-label': `Edit ${item.title}`, spellcheck: 'true', autocapitalize: 'sentences' }),
         EditorView.updateListener.of(update => { if (update.docChanged && !halted) queue() }),
-        EditorView.domEventHandlers({ blur: () => { if (dirty) save() } }),
+        EditorView.domEventHandlers({
+          blur: () => { if (dirty) save() },
+          paste: event => { const files = imageFiles(event.clipboardData); if (!files.length || halted) return false; event.preventDefault(); addImages(files); return true },
+          drop: event => { const files = imageFiles(event.dataTransfer); if (!files.length || halted) return false; event.preventDefault(); addImages(files); return true },
+        }),
       ],
     }),
   })
@@ -130,9 +179,13 @@ export function mountLiveEditor({ pane, item, content, revision, libraryName, es
   pane.querySelector('.vault-format').addEventListener('click', event => {
     const tool = formatTools.find(candidate => candidate.id === event.target.closest('[data-format]')?.dataset.format)
     if (!tool || halted) return
+    if (tool.action === 'image') { pane.querySelector('[data-vault-image-input]').click(); return }
     view.dispatch(view.state.update(tool.run(view.state), { scrollIntoView: true, userEvent: 'input' }))
     view.focus()
   })
+
+  const picker = pane.querySelector('[data-vault-image-input]')
+  picker.addEventListener('change', () => { addImages(imageFiles({ files: picker.files })); picker.value = '' })
 
   const leaving = event => { if (dirty || saving) { event.preventDefault(); event.returnValue = '' } }
   const hidden = () => { if (document.visibilityState === 'hidden') save() }

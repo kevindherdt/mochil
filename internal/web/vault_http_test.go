@@ -168,3 +168,38 @@ func TestVaultPermissionFailureExplainsItself(t *testing.T) {
 		t.Fatalf("unexpected failures stay generic: %d %s", other.Code, other.Body.String())
 	}
 }
+
+func TestVaultFolderRenameAndImageUpload(t *testing.T) {
+	root := t.TempDir()
+	store := document.NewVaultStore("vault", root, "")
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	writer, err := vaultwriter.New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := NewMulti(MultiConfig{}, []Library{{ID: "vault", Name: "Vault", Kind: "vault", SourceType: "filesystem", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	requestJSONBody(t, handler, http.MethodPost, "/api/vaults/vault/folders", `{"path":"Old"}`, http.StatusCreated)
+	requestJSONBody(t, handler, http.MethodPost, "/api/vaults/vault/pages", `{"path":"Old/A.md","content":"# A"}`, http.StatusCreated)
+	requestJSONBody(t, handler, http.MethodPatch, "/api/vaults/vault/folders", `{"from":"Old","path":"New"}`, http.StatusOK)
+	requestJSONBody(t, handler, http.MethodPatch, "/api/vaults/vault/folders", `{"from":"New","path":"New"}`, http.StatusBadRequest)
+	if _, err := os.Stat(filepath.Join(root, "New", "A.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89")
+	upload := httptest.NewRecorder()
+	handler.ServeHTTP(upload, httptest.NewRequest(http.MethodPost, "/api/vaults/vault/attachments?name=Pasted%20image.png", bytes.NewReader(png)))
+	if upload.Code != http.StatusCreated || !strings.Contains(upload.Body.String(), `"name":"Pasted image.png"`) || !strings.Contains(upload.Body.String(), `"url":"/documents/vault/`) {
+		t.Fatalf("upload = %d %s", upload.Code, upload.Body.String())
+	}
+	bad := httptest.NewRecorder()
+	handler.ServeHTTP(bad, httptest.NewRequest(http.MethodPost, "/api/vaults/vault/attachments?name=x.png", strings.NewReader("not an image")))
+	if bad.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("fake image = %d %s", bad.Code, bad.Body.String())
+	}
+}

@@ -48,7 +48,7 @@ export function createVaultTree({ escapeHTML }) {
     return `${folders
       .map(
         ([name, child]) =>
-          `<details class="vault-folder" data-vault-folder="${escapeHTML(prefix + name)}" ${depth === 0 || holds(child, activeID) ? "open" : ""}><summary style="--vault-indent:${depth * 14}px"><svg class="vault-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg><span>${escapeHTML(name)}</span><small>${countPages(child).toLocaleString()}</small></summary><div>${renderBranch(child, depth + 1, activeID, `${prefix}${name}/`)}</div></details>`,
+          `<details class="vault-folder" data-vault-folder="${escapeHTML(prefix + name)}" ${depth === 0 || holds(child, activeID) ? "open" : ""}><summary style="--vault-indent:${depth * 14}px"><svg class="vault-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg><span>${escapeHTML(name)}</span><small>${countPages(child).toLocaleString()}</small><button type="button" class="vault-folder-rename" data-vault-rename="${escapeHTML(prefix + name)}" aria-label="Rename ${escapeHTML(name)}" title="Rename folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button></summary><div>${renderBranch(child, depth + 1, activeID, `${prefix}${name}/`)}</div></details>`,
       )
       .join("")}${pages
       .map(
