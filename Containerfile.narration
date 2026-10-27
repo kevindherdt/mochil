@@ -23,6 +23,8 @@ RUN apt-get update \
 RUN python -m venv /opt/voice \
     && /opt/voice/bin/pip install --no-cache-dir 'torch==2.14.1+cpu' --index-url https://download.pytorch.org/whl/cpu \
     && /opt/voice/bin/pip install --no-cache-dir 'pocket-tts==3.3.0' 'torchao==0.13.0'
+# The compose health check uses wget, which Alpine has built in and Debian does not.
+RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/opdshelf /opdshelf
 COPY --from=build --chown=65532:65532 /out/data /data
 COPY --chmod=0755 deployment/container-entrypoint.sh /container-entrypoint.sh
