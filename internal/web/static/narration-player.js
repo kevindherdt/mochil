@@ -9,9 +9,21 @@ import { createSleepTimer } from './narration-sleep.js?v=1'
 export const narrationRates = [0.8, 1, 1.15, 1.3, 1.5]
 const AHEAD = 5
 
-// A fraction of a second of silence, played inside the tap that starts narration
-// so phones allow the real audio, which only arrives after the model has spoken.
-const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+// A second of silence. It is played inside the tap that starts narration, so phones allow the
+// real audio later, and it is looped whenever the next sentence is not ready yet: a phone
+// stops a page that is not playing anything, which would end narration at the first wait.
+function silence(seconds = 1, rate = 8000) {
+  const samples = seconds * rate, bytes = new Uint8Array(44 + samples * 2), view = new DataView(bytes.buffer)
+  const text = (at, value) => { for (let i = 0; i < value.length; i++) bytes[at + i] = value.charCodeAt(i) }
+  text(0, 'RIFF'); view.setUint32(4, 36 + samples * 2, true); text(8, 'WAVEfmt ')
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true)
+  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true)
+  text(36, 'data'); view.setUint32(40, samples * 2, true)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return 'data:audio/wav;base64,' + btoa(binary)
+}
+const SILENCE = silence()
 
 export function createNarrationPlayer({
   audio, loadSentences, fetchAudio, mark, unmark, ensureVisible, firstOnPage, nextChapter,
@@ -35,7 +47,8 @@ export function createNarrationPlayer({
 
   const setState = next => {
     state = next
-    if (mediaSession) mediaSession.playbackState = next === 'playing' ? 'playing' : next === 'paused' ? 'paused' : 'none'
+    // Waiting between sentences still counts as playing: silence is being played to keep the page alive.
+    if (mediaSession) mediaSession.playbackState = next === 'playing' || next === 'loading' ? 'playing' : next === 'paused' ? 'paused' : 'none'
     onState(next)
   }
 
@@ -62,8 +75,16 @@ export function createNarrationPlayer({
     for (let at = from; at < Math.min(sentences.length, from + AHEAD); at++) audioFor(at).catch(() => {})
   }
 
+  // Plays silence until real audio replaces it.
+  function holdWithSilence() {
+    audio.loop = true
+    audio.src = SILENCE
+    audio.play?.().catch?.(() => {})
+  }
+
   function abandon() {
     run++
+    audio.loop = false
     controller.abort()
     controller = new AbortController()
     wake?.('stop')
@@ -74,6 +95,7 @@ export function createNarrationPlayer({
   }
 
   function startAudio(url) {
+    audio.loop = false
     audio.src = url
     audio.playbackRate = rate
     return audio.play()
@@ -88,6 +110,7 @@ export function createNarrationPlayer({
       audio.removeEventListener('ended', done); audio.removeEventListener('error', failed)
       const url = token === run && at + 1 < sentences.length && !sleepAtChapterEnd ? ready.get(at + 1) : undefined
       if (url) { chained = at + 1; startAudio(url)?.catch?.(() => {}) }
+      else if (token === run && !sleepAtChapterEnd) holdWithSilence() // also covers the wait for the next chapter
       wake?.('ended')
     }
     const failed = () => { audio.removeEventListener('ended', done); audio.removeEventListener('error', failed); wake?.('error') }
@@ -132,12 +155,11 @@ export function createNarrationPlayer({
           if (token !== run) return
           prefetch(at + 1)
           forgetAudio(at - 1)
-          await ensureVisible(sentences[at])
-          if (token !== run) return
           mark(sentences[at])
           waiting = finished(token, at)
           await startAudio(url)
           if (token !== run) return
+          ensureVisible(sentences[at]).catch(() => {})
           setState('playing')
         }
         const outcome = await waiting
@@ -184,8 +206,7 @@ export function createNarrationPlayer({
       if (state === 'paused') return player.resume()
       if (state === 'idle') {
         // Inside the tap: let the page play audio later, once the first sentence is ready.
-        audio.src = SILENCE
-        audio.play?.().catch?.(() => {})
+        holdWithSilence()
         return start()
       }
       return stop() // pressing while it is still preparing cancels
