@@ -6,14 +6,14 @@ import { bindVaultTasks } from "./vault-task.js?v=1";
 import { isVaultPage, vaultPageEntries } from "./vault-pages.js?v=1";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
-import { createVaultTree } from "./vault-tree.js?v=1";
+import { createVaultTree } from "./vault-tree.js?v=3";
 import { bindCodeCopy } from "./code-copy.js?v=1";
 import { mountDocumentLibrary } from "./document-library-template.js?v=2";
 import { mountVaultCreate } from "./vault-create.js?v=1";
 import { vaultNoteHTML, mountVaultOutline, dropRepeatedTitle } from "./vault-note.js?v=3";
 import { mountVaultEditor } from "./vault-editor.js?v=1";
 import { mountBacklinks } from "./vault-backlinks.js?v=1";
-import { mountVaultExtras } from "./vault-extras.js?v=3";
+import { mountVaultExtras } from "./vault-extras.js?v=4";
 import { createVaultAssetResolver } from "./vault-assets.js?v=1";
 
 export function createDocumentLibrary({
@@ -504,6 +504,7 @@ export function createDocumentLibrary({
     active: () => activeVaultItem,
     openText,
     reload: () => load(library, search, true),
+    expandFolder: renderVaultTree.expand,
   });
   const pager = createContinuousPager({
     sentinel: $("#document-sentinel"),

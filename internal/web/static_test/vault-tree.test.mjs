@@ -36,7 +36,25 @@ test("vault tree preserves nested folders and root pages", () => {
   assert.match(html, /data-document="root"/);
   assert.match(html, />Books</);
   assert.match(html, />Novel</);
-  assert.match(html, /data-document="child"/);
+  assert.doesNotMatch(html, /data-document="child"/, "a closed folder is drawn empty until it is opened");
+  const box = { childElementCount: 0, innerHTML: "" };
+  render.expand({ dataset: { vaultFolder: "Books/Novel" }, querySelector: () => box });
+  assert.match(box.innerHTML, /data-document="child"/);
+  box.childElementCount = 1;
+  box.innerHTML = "kept";
+  render.expand({ dataset: { vaultFolder: "Books/Novel" }, querySelector: () => box });
+  assert.equal(box.innerHTML, "kept", "opening it again does not redraw");
+});
+
+test("folders holding the open page, and small top-level folders, start open", () => {
+  const render = createVaultTree({ escapeHTML });
+  const entries = [
+    { id: "a", title: "A", path: "Top/Deep/A.md" },
+    { id: "b", title: "B", path: "Top/Other/B.md" },
+  ];
+  const html = render(entries, "a");
+  assert.match(html, /data-document="a"/);
+  assert.doesNotMatch(html, /data-document="b"/);
 });
 
 test("vault tree escapes vault-controlled names", () => {

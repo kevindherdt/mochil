@@ -43,12 +43,14 @@ type TextIndex struct {
 	backlinkMu      sync.Mutex
 	tagMu           sync.Mutex
 	tags            []TagGroup
+	tagCache        map[string]cachedTags
 	tagVersion      uint64
 	mu              sync.RWMutex
 	version         uint64
 	entries         map[string]textEntry
 	cover           TextCoverage
 	backlinks       map[string][]string
+	linkCache       map[string]cachedLinks
 	backlinkVersion uint64
 }
 
@@ -58,6 +60,12 @@ func NewTextIndex(store *Store, cache string) *TextIndex {
 		index.entries[entry.ID] = entry
 	}
 	return index
+}
+
+// cachedLinks is the distinct wiki-link targets of one page at one revision.
+type cachedLinks struct {
+	revision string
+	targets  []string
 }
 
 // Backlinks returns indexed Markdown documents linking to any normalized
@@ -72,16 +80,25 @@ func (i *TextIndex) Backlinks(targets ...string) ([]string, error) {
 	i.mu.RLock()
 	if i.backlinks == nil || i.backlinkVersion != i.version {
 		reverse := make(map[string][]string)
+		links := make(map[string]cachedLinks, len(i.entries))
 		for id, entry := range i.entries {
-			seen := make(map[string]struct{})
-			for _, target := range wikiLinkTargets(entry.Content) {
-				if _, exists := seen[target]; exists {
-					continue
+			known, ok := i.linkCache[id]
+			if !ok || known.revision != entry.Revision {
+				known = cachedLinks{revision: entry.Revision}
+				seen := make(map[string]struct{})
+				for _, target := range wikiLinkTargets(entry.Content) {
+					if _, exists := seen[target]; !exists {
+						seen[target] = struct{}{}
+						known.targets = append(known.targets, target)
+					}
 				}
-				seen[target] = struct{}{}
+			}
+			links[id] = known
+			for _, target := range known.targets {
 				reverse[target] = append(reverse[target], id)
 			}
 		}
+		i.linkCache = links
 		version := i.version
 		i.mu.RUnlock()
 		i.mu.Lock()

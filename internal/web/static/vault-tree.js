@@ -35,6 +35,12 @@ export function createVaultTree({ escapeHTML }) {
     return false;
   }
 
+  // Folders that start closed are drawn empty and filled in when first opened, so a
+  // vault with thousands of pages does not put every page in the document at once.
+  let lazy = new Map();
+  let smallVault = true;
+  const OPEN_ROOT_LIMIT = 400;
+
   function renderBranch(node, depth = 0, activeID = "", prefix = "") {
     const folders = [...node.folders.entries()].sort(([a], [b]) =>
       naturalName(a, b),
@@ -47,8 +53,11 @@ export function createVaultTree({ escapeHTML }) {
     // Note 10), matching the default name ordering users see in a vault.
     return `${folders
       .map(
-        ([name, child]) =>
-          `<details class="vault-folder" data-vault-folder="${escapeHTML(prefix + name)}" ${depth === 0 || holds(child, activeID) ? "open" : ""}><summary style="--vault-indent:${depth * 14}px"><svg class="vault-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg><span>${escapeHTML(name)}</span><small>${countPages(child).toLocaleString()}</small><button type="button" class="vault-folder-rename" data-vault-rename="${escapeHTML(prefix + name)}" aria-label="Rename ${escapeHTML(name)}" title="Rename folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button></summary><div>${renderBranch(child, depth + 1, activeID, `${prefix}${name}/`)}</div></details>`,
+        ([name, child]) => {
+          const open = (depth === 0 && smallVault) || holds(child, activeID);
+          if (!open) lazy.set(prefix + name, { node: child, depth: depth + 1 });
+          return `<details class="vault-folder" data-vault-folder="${escapeHTML(prefix + name)}" ${open ? "open" : ""}><summary style="--vault-indent:${depth * 14}px"><svg class="vault-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg><span>${escapeHTML(name)}</span><small>${countPages(child).toLocaleString()}</small><button type="button" class="vault-folder-rename" data-vault-rename="${escapeHTML(prefix + name)}" aria-label="Rename ${escapeHTML(name)}" title="Rename folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button></summary><div>${open ? renderBranch(child, depth + 1, activeID, `${prefix}${name}/`) : ""}</div></details>`;
+        },
       )
       .join("")}${pages
       .map(
@@ -64,6 +73,22 @@ export function createVaultTree({ escapeHTML }) {
     return total;
   }
 
-  return (items, activeID = "") =>
-    `<nav class="vault-tree" aria-label="Vault pages">${renderBranch(build(items), 0, activeID).replace(`<button class="vault-page" draggable="true" data-document="${escapeHTML(activeID)}"`, `<button class="vault-page active" aria-current="page" draggable="true" data-document="${escapeHTML(activeID)}"`)}</nav>`;
+  /** Draws the contents of a folder that was rendered closed; call when it is opened. */
+  function expand(details) {
+    const path = details.dataset.vaultFolder;
+    const entry = lazy.get(path);
+    const box = details.querySelector(":scope > div");
+    if (!entry || !box || box.childElementCount) return;
+    lazy.delete(path);
+    box.innerHTML = renderBranch(entry.node, entry.depth, "", `${path}/`);
+  }
+
+  const render = (items, activeID = "") => {
+    lazy = new Map();
+    const tree = build(items);
+    smallVault = countPages(tree) <= OPEN_ROOT_LIMIT;
+    return `<nav class="vault-tree" aria-label="Vault pages">${renderBranch(tree, 0, activeID).replace(`<button class="vault-page" draggable="true" data-document="${escapeHTML(activeID)}"`, `<button class="vault-page active" aria-current="page" draggable="true" data-document="${escapeHTML(activeID)}"`)}</nav>`;
+  };
+  render.expand = expand;
+  return render;
 }

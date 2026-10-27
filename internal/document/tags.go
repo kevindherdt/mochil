@@ -10,6 +10,13 @@ import (
 // letters, digits, "_", "-" and "/", and cannot be digits only.
 var inlineTag = regexp.MustCompile(`(?:^|[\s(])#([\p{L}\p{N}_/-]+)`)
 
+// cachedTags remembers the tags of one page for the revision they were read from,
+// so a save only costs the page that changed, not the whole vault.
+type cachedTags struct {
+	revision string
+	tags     []string
+}
+
 // TagGroup lists the pages carrying one tag.
 type TagGroup struct {
 	Tag string   `json:"tag"`
@@ -98,6 +105,9 @@ func pageTags(content string) []string {
 		if fenced {
 			continue
 		}
+		if strings.IndexByte(line, '#') < 0 {
+			continue
+		}
 		// Inline code never carries tags.
 		parts := strings.Split(line, "`")
 		for part := 0; part < len(parts); part += 2 {
@@ -123,11 +133,18 @@ func (i *TextIndex) Tags() ([]TagGroup, error) {
 		return i.tags, nil
 	}
 	grouped := make(map[string][]string)
+	cache := make(map[string]cachedTags, len(i.entries))
 	for id, entry := range i.entries {
-		for _, tag := range pageTags(entry.Content) {
+		known, ok := i.tagCache[id]
+		if !ok || known.revision != entry.Revision {
+			known = cachedTags{revision: entry.Revision, tags: pageTags(entry.Content)}
+		}
+		cache[id] = known
+		for _, tag := range known.tags {
 			grouped[tag] = append(grouped[tag], id)
 		}
 	}
+	i.tagCache = cache
 	groups := make([]TagGroup, 0, len(grouped))
 	for tag, ids := range grouped {
 		sort.Strings(ids)

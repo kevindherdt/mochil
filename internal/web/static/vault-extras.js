@@ -7,7 +7,7 @@ import { newPagePath } from './vault-find.js?v=1'
 import { isVaultPage } from './vault-pages.js?v=1'
 import { dailyPath, defaultDaily, dailyTemplate, templatePages, expandTemplate, formatDate, DAILY_FOLDER } from './vault-daily.js?v=1'
 
-export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library, items, entries, writable, active, openText, reload }) {
+export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library, items, entries, writable, active, openText, reload, expandFolder = () => {} }) {
   const inVault = () => document.body?.classList.contains('vault-reading')
   const pageById = id => items().find(entry => entry.id === id)
 
@@ -38,6 +38,8 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
   })
 
   const root = $('#documents')
+  // <details> toggles do not bubble, so listen while the event travels down.
+  root.addEventListener('toggle', event => { if (event.target.open && event.target.matches?.('.vault-folder')) expandFolder(event.target) }, true)
   const say = message => {
     const aside = root.querySelector('.vault-workspace aside')
     if (!aside) return
