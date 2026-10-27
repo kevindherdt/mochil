@@ -9,7 +9,15 @@ test("edges turn the page at the outer quarters only", () => {
 });
 test("one hand goes back from the left fifth and forward elsewhere", () => {
   assert.equal(tapAction("one hand", 100, 1000), "back");
-  assert.equal(tapAction("one hand", 500, 1000), "forward");
+  assert.equal(tapAction("one hand", 300, 1000), "forward");
+  assert.equal(tapAction("one hand", 900, 1000), "forward");
+});
+test("every choice keeps a way to the menu", () => {
+  for (const zones of ["edges", "one hand", "off"]) {
+    const seen = new Set(Array.from({ length: 101 }, (_, i) => tapAction(zones, i * 10, 1000)));
+    assert.ok(seen.has("menu"), zones);
+  }
+  assert.equal(tapAction("one hand", 500, 1000), "menu");
 });
 test("off never turns the page, and right-to-left swaps the sides", () => {
   assert.equal(tapAction("off", 900, 1000), "menu");

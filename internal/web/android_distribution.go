@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.3"
-	androidAppVersionCode = 254
+	androidAppVersion     = "0.18.4"
+	androidAppVersionCode = 255
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,9 +27,8 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"With Reduce animations on, swiping a page now turns it at once too, not only the page buttons.",
-				"New Tap zones setting in the book reader menu: tap the page edges, or the whole page but the left fifth, to turn it. The middle still opens the menu.",
-				"Select a sentence and choose Read from here to start reading aloud from it, in recorded and server-voice books. Turning pages while it reads no longer pulls you back; Back to reading returns you.",
+				"Fixed: with Tap zones set to One hand there was no way to open the menu. The middle strip of the page now opens it.",
+				"Tap zones and Sharper text can now be chosen for all books in the Reading settings, not only inside a book.",
 			},
 		},
 	})

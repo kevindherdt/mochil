@@ -18,7 +18,7 @@ internal fun tapAction(zones: TapZones, x: Float, width: Float, rightToLeft: Boo
     val share = (x / width).coerceIn(0f, 1f)
     val side = when (zones) {
         TapZones.Edges -> when { share < 0.25f -> TapAction.Back; share > 0.75f -> TapAction.Forward; else -> TapAction.Menu }
-        else -> if (share < 0.2f) TapAction.Back else TapAction.Forward
+        else -> when { share < 0.2f -> TapAction.Back; share in 0.4f..0.6f -> TapAction.Menu; else -> TapAction.Forward }
     }
     if (!rightToLeft || side == TapAction.Menu) return side
     return if (side == TapAction.Back) TapAction.Forward else TapAction.Back

@@ -10,7 +10,7 @@ import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
 import { mountReadiumNarration } from '/assets/readium-narration.js?v=7'
 import { createReaderSearch } from '/assets/reader-search.js?v=3'
 import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
-import { tapAction, savedTapZones, nextTapZones } from '/assets/tap-zones.js?v=1'
+import { tapAction, savedTapZones, nextTapZones } from '/assets/tap-zones.js?v=2'
 import { applyMotion } from '/assets/motion-preference.js?v=1'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js?v=2'
 

@@ -1,6 +1,7 @@
-import { mountThemeSettings } from "./theme-settings-template.js?v=2";
+import { mountThemeSettings } from "./theme-settings-template.js?v=3";
 import { mountVaultSettings } from "./vault-settings-template.js?v=1";
 import { mountReaderEngine } from "./reader-engine.js?v=2";
+import { savedTapZones } from "./tap-zones.js?v=2";
 import { motionReduced } from "./motion-preference.js?v=1";
 
 const palettes = new Set([
@@ -89,6 +90,11 @@ export function createThemeController({
       storage.setItem("bobobooks-reduce-motion", event.target.checked ? "1" : "0");
       apply();
     };
+  const tapZonesSelect = document?.querySelector("#tap-zones-default");
+  if (tapZonesSelect) {
+    tapZonesSelect.value = savedTapZones(storage);
+    tapZonesSelect.onchange = (event) => storage.setItem("bobobooks-tap-zones", event.target.value);
+  }
   if (vaultWidthSelect)
     vaultWidthSelect.onchange = (event) => {
       vaultWidth = vaultWidths.has(event.target.value) ? event.target.value : "centered";

@@ -20,8 +20,15 @@ class TapZonesTest {
 
     @Test fun oneHandGoesBackFromTheLeftFifthAndForwardEverywhereElse() {
         assertEquals(TapAction.Back, at(TapZones.OneHand, 0.1f))
-        assertEquals(TapAction.Forward, at(TapZones.OneHand, 0.2f))
+        assertEquals(TapAction.Forward, at(TapZones.OneHand, 0.3f))
         assertEquals(TapAction.Forward, at(TapZones.OneHand, 0.95f))
+    }
+
+    @Test fun everyChoiceKeepsAWayToTheMenu() {
+        TapZones.entries.forEach { zones ->
+            val actions = (0..100).map { at(zones, it / 100f) }.toSet()
+            assertEquals("$zones can reach the menu", true, TapAction.Menu in actions)
+        }
     }
 
     @Test fun aBookReadRightToLeftSwapsTheSides() {

@@ -35,6 +35,8 @@ import net.kdhmedia.bobobooks.reader.epub.CustomFontViewModel
 import net.kdhmedia.bobobooks.reader.epub.EpubReaderPreferencesStore
 import net.kdhmedia.bobobooks.reader.epub.ReaderFont
 import net.kdhmedia.bobobooks.reader.epub.ReaderPreferences
+import net.kdhmedia.bobobooks.reader.epub.TapZones
+import net.kdhmedia.bobobooks.reader.epub.TextSharpness
 
 @Composable
 internal fun ReaderDefaultSettings(customFonts: CustomFontViewModel = viewModel()) {
@@ -98,6 +100,20 @@ internal fun ReaderDefaultSettings(customFonts: CustomFontViewModel = viewModel(
             )
         }
     }
+    Text("Tap zones", Modifier.padding(start = 8.dp, top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(TapZones.entries, key = TapZones::name) { zones ->
+            FilterChip(selected = preferences.tapZones == zones, onClick = { update { copy(tapZones = zones) } }, label = { Text(zones.label.replaceFirstChar(Char::uppercase)) })
+        }
+    }
+    Text("Edges turns the page at the outer quarters. One hand goes back from the left fifth and forward from the rest. The middle always opens the menu, except with Off, where every tap does.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Sharper text", Modifier.padding(start = 8.dp, top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(TextSharpness.entries, key = TextSharpness::name) { level ->
+            FilterChip(selected = preferences.sharpness == level, onClick = { update { copy(sharpness = level) } }, label = { Text(level.label.replaceFirstChar(Char::uppercase)) })
+        }
+    }
+    Text("For e-ink screens: pure black on white with slightly heavier strokes.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("Publisher font preserves the EPUB's own typography. Imported fonts are copied into private app storage so they remain available offline.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

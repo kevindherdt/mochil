@@ -8,6 +8,8 @@ export const themeSettingsHTML = `
       <small>Saved only in this browser. The header button still gives you a quick light/dark switch.</small>
       <label class="check-row"><input type="checkbox" id="reduce-motion"> Reduce animations</label>
       <small>Panels, lists and page changes happen at once instead of sliding or fading. On by default with the E-ink theme and when your device asks for less motion.</small>
+      <label>Tap zones in books<select id="tap-zones-default"><option value="edges">Edges</option><option value="one hand">One hand</option><option value="off">Off</option></select></label>
+      <small>Edges turns the page at the outer quarters. One hand goes back from the left fifth and forward from the rest. The middle always shows the menu, except with Off, where every tap does.</small>
     </div>
   </section>`;
 
