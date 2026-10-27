@@ -1,0 +1,50 @@
+/* The note editor: it looks like the page it will become. */
+.vault-workspace .vault-pane.vault-live-pane>:is(.vault-format,.vault-live-host){box-sizing:border-box;width:min(46rem,100%);margin-inline:auto;padding-inline:clamp(18px,4vw,44px)}
+.vault-workspace[data-width=wide] .vault-pane.vault-live-pane>:is(.vault-format,.vault-live-host){width:100%;margin-inline:0}
+.vault-live-pane .vault-edit-state{color:var(--muted);font:500 13px/1 "Source Sans","Segoe UI",sans-serif;white-space:nowrap}
+.vault-live-pane .vault-edit-state[data-kind=error]{color:var(--accent)}
+.vault-live-pane .vault-edit-state[data-kind=warn]{color:var(--text)}
+.vault-live-pane .vault-page-actions{gap:8px}
+.vault-live-pane .vault-notebar .vault-page-actions>button.vault-done{min-width:72px;background:var(--accent);color:#fff}
+.vault-live-pane .vault-notebar .vault-page-actions>button.vault-done:hover{filter:brightness(1.08)}
+.vault-live-pane .vault-notebar .vault-page-actions>button.vault-done:disabled{opacity:.6}
+
+.vault-live-pane .vault-format{position:sticky;top:48px;z-index:4;display:flex;align-items:center;gap:4px;overflow-x:auto;min-height:52px;margin-top:6px;padding-block:6px;background:var(--bg);scrollbar-width:none}
+.vault-live-pane .vault-format::-webkit-scrollbar{display:none}
+.vault-live-pane .vault-format button{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:600 13px/1 "Source Sans","Segoe UI",sans-serif;cursor:pointer}
+.vault-live-pane .vault-format button:hover,.vault-live-pane .vault-format button:focus-visible{background:var(--surface);color:var(--text)}
+
+.vault-live-host{padding-bottom:30vh}
+.vault-live-host .cm-editor{background:transparent;color:var(--text);font:400 17px/1.68 Newsreader,Georgia,serif}
+.vault-live-host .cm-editor.cm-focused{outline:none}
+.vault-live-host .cm-scroller{overflow:visible;font:inherit;line-height:inherit}
+.vault-live-host .cm-content{padding:10px 0;caret-color:var(--accent)}
+.vault-live-host .cm-line{padding:0}
+.vault-live-host .cm-cursor{border-left-color:var(--accent)}
+.vault-live-host ::selection{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+
+.vault-live-host .cm-line.cm-md-h{font-weight:600;line-height:1.22;padding-top:.7em}
+.vault-live-host .cm-line.cm-md-h1{font-size:30px}
+.vault-live-host .cm-line.cm-md-h2{font-size:25px}
+.vault-live-host .cm-line.cm-md-h3{font-size:21px}
+.vault-live-host .cm-line.cm-md-h4,.vault-live-host .cm-line.cm-md-h5,.vault-live-host .cm-line.cm-md-h6{font-size:18px}
+.vault-live-host .cm-md-strong{font-weight:700}
+.vault-live-host .cm-md-em{font-style:italic}
+.vault-live-host .cm-md-strike{text-decoration:line-through;opacity:.7}
+.vault-live-host .cm-md-code{padding:1px 4px;border-radius:4px;background:var(--surface);font:400 .86em/1.4 ui-monospace,SFMono-Regular,monospace}
+.vault-live-host .cm-md-link,.vault-live-host .cm-md-wiki{color:var(--accent)}
+.vault-live-host .cm-md-link{text-decoration:underline;text-underline-offset:.2em}
+.vault-live-host .cm-md-wiki{text-decoration:underline dotted;text-underline-offset:.22em}
+.vault-live-host .cm-md-image{color:var(--muted);font-style:italic}
+.vault-live-host .cm-md-tag{padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font:600 .86em/1.5 "Source Sans","Segoe UI",sans-serif}
+.vault-live-host .cm-line.cm-md-quote{padding-inline-start:14px;border-inline-start:3px solid var(--line);color:var(--muted)}
+.vault-live-host .cm-md-listmark{color:var(--accent);font-weight:700}
+.vault-live-host .cm-md-task{color:var(--accent);font:600 .86em/1.4 ui-monospace,SFMono-Regular,monospace}
+.vault-live-host .cm-line.cm-md-done{color:var(--muted);text-decoration:line-through}
+.vault-live-host .cm-line.cm-md-fence{padding-inline:14px;background:var(--surface);font:400 13.5px/1.6 ui-monospace,SFMono-Regular,monospace}
+.vault-live-host .cm-line.cm-md-fence-mark{color:var(--muted)}
+.vault-live-host .cm-line.cm-md-hr{border-bottom:1px solid var(--line)}
+.vault-live-host .cm-line.cm-md-frontmatter{color:var(--muted);font:400 13px/1.6 ui-monospace,SFMono-Regular,monospace}
+@media (prefers-reduced-motion:no-preference){.vault-live-pane .vault-edit-state{transition:color .15s}}
+
+.vault-live-host .cm-line.cm-md-blank{height:.6em;line-height:.6em;overflow:hidden}

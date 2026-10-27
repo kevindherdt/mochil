@@ -249,17 +249,23 @@ export function createDocumentLibrary({
           },
         });
         if (heading) jumpToVaultHeading(pane, heading);
-        pane.querySelector("[data-vault-edit]")?.addEventListener("click", () => {
-          mountVaultEditor({
+        pane.querySelector("[data-vault-edit]")?.addEventListener("click", async () => {
+          const editing = {
             pane,
             item: { ...item, library_id: library },
             content: result.data.content,
             revision: result.data.edit_revision,
             escapeHTML,
             requestJSON,
-            onCancel: () => openText(item),
-            onSaved: () => openText(item),
-          });
+          };
+          try {
+            // The live editor loads on first use; the plain-text one stays as the safety net.
+            const { mountLiveEditor } = await import("./vault-live-editor.js?v=2");
+            mountLiveEditor({ ...editing, libraryName: item.library_name, onClose: () => openText(item) });
+          } catch (error) {
+            console.error("Live editor failed to load", error);
+            mountVaultEditor({ ...editing, onCancel: () => openText(item), onSaved: () => openText(item) });
+          }
         });
         return current;
       }

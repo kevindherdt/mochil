@@ -35,6 +35,7 @@ func (m *multiServer) apiVaultMutation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var err error
+	var revision string
 	status := http.StatusCreated
 	switch {
 	case r.Method == http.MethodPost && len(parts) == 2 && parts[1] == "folders":
@@ -48,7 +49,7 @@ func (m *multiServer) apiVaultMutation(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		status = http.StatusOK
-		_, err = library.VaultWriter.UpdatePage(item.Path, input.Revision, []byte(input.Content))
+		revision, err = library.VaultWriter.UpdatePage(item.Path, input.Revision, []byte(input.Content))
 	case r.Method == http.MethodPatch && len(parts) == 3 && parts[1] == "pages":
 		item, found := library.Documents.Item(parts[2])
 		if !found || item.Format != "md" {
@@ -83,7 +84,8 @@ func (m *multiServer) apiVaultMutation(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	writeJSON(w, status, map[string]any{"ok": true, "committed": true, "index_refreshed": true})
+	// A save returns the page's new revision so the editor can keep saving without reloading.
+	writeJSON(w, status, map[string]any{"ok": true, "committed": true, "index_refreshed": true, "revision": revision})
 }
 
 func writeVaultMutationError(w http.ResponseWriter, err error) {

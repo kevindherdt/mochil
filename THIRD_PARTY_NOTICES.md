@@ -17,6 +17,12 @@ dependencies) under the BSD-3-Clause license. The license text is in
 `internal/web/static/vendor/readium/LICENSE`; rebuild the bundle with
 `node scripts/vendor-readium.mjs`.
 
+The wiki note editor bundles CodeMirror 6 (`@codemirror/state`, `view`,
+`commands`, `language`, `lang-markdown` and their Lezer dependencies) under the
+MIT license. The license text is in
+`internal/web/static/vendor/codemirror/LICENSE`; rebuild the bundle with
+`node scripts/vendor-codemirror.mjs`.
+
 The interface embeds Newsreader Variable 5.2.8 and Source Sans 3 Variable
 5.2.8, both under the SIL Open Font License 1.1. Complete license texts are in
 `internal/web/static/vendor/licenses/` and are embedded in the distributed

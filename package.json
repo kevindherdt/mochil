@@ -16,6 +16,13 @@
     "test:browser:reader": "node scripts/browser-reader-smoke.mjs"
   },
   "devDependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-markdown": "^6.5.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.1",
     "@readium/navigator": "^2.14.0",
     "@readium/shared": "^2.8.0",
     "esbuild": "^0.25.9",

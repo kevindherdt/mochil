@@ -55,7 +55,16 @@ func TestVaultMutationCreatesAndConflictChecksMarkdown(t *testing.T) {
 	}
 
 	update := `{"revision":"` + textPayload.EditRevision + `","content":"# Updated\n[[Home]]"}`
-	requestJSONBody(t, handler, http.MethodPut, "/api/vaults/vault/pages/"+item.ID, update, http.StatusOK)
+	saved := httptest.NewRecorder()
+	saveRequest := httptest.NewRequest(http.MethodPut, "/api/vaults/vault/pages/"+item.ID, bytes.NewBufferString(update))
+	saveRequest.Header.Set("Content-Type", "application/json")
+	handler.ServeHTTP(saved, saveRequest)
+	var savedPayload struct {
+		Revision string `json:"revision"`
+	}
+	if saved.Code != http.StatusOK || json.Unmarshal(saved.Body.Bytes(), &savedPayload) != nil || savedPayload.Revision != vaultwriter.Revision([]byte("# Updated\n[[Home]]")) {
+		t.Fatalf("save = %d %s; the response must carry the new revision so the editor can keep saving", saved.Code, saved.Body.String())
+	}
 	requestJSONBody(t, handler, http.MethodPut, "/api/vaults/vault/pages/"+item.ID, update, http.StatusConflict)
 	content, err := os.ReadFile(filepath.Join(root, "Projects", "Plan.md"))
 	if err != nil || string(content) != "# Updated\n[[Home]]" {
