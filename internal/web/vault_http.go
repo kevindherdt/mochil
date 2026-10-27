@@ -2,6 +2,8 @@ package web
 
 import (
 	"errors"
+	"io/fs"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -96,7 +98,11 @@ func writeVaultMutationError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "A page or folder with that name already exists"})
 	case errors.Is(err, vaultwriter.ErrInvalidPath):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Choose a valid location inside the vault"})
+	case errors.Is(err, fs.ErrPermission):
+		slog.Error("vault write refused by the file system", "error", err)
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "BoboBooks is not allowed to write to this vault folder. Run it as the folder's owner (set OPDSHELF_UID and OPDSHELF_GID) or make the folder writable for it. Nothing was changed."})
 	default:
+		slog.Error("vault write failed", "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "BoboBooks could not safely write that Wiki change"})
 	}
 }

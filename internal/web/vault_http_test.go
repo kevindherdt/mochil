@@ -3,7 +3,10 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -150,5 +153,18 @@ func requestJSONBody(t *testing.T, handler http.Handler, method, path, body stri
 	handler.ServeHTTP(response, request)
 	if response.Code != want {
 		t.Fatalf("%s %s = %d, want %d: %s", method, path, response.Code, want, response.Body.String())
+	}
+}
+
+func TestVaultPermissionFailureExplainsItself(t *testing.T) {
+	response := httptest.NewRecorder()
+	writeVaultMutationError(response, fmt.Errorf("prepare vault save: %w", fs.ErrPermission))
+	if response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), "OPDSHELF_UID") {
+		t.Fatalf("permission failure = %d %s", response.Code, response.Body.String())
+	}
+	other := httptest.NewRecorder()
+	writeVaultMutationError(other, errors.New("disk on fire"))
+	if other.Code != http.StatusInternalServerError || strings.Contains(other.Body.String(), "disk on fire") {
+		t.Fatalf("unexpected failures stay generic: %d %s", other.Code, other.Body.String())
 	}
 }
