@@ -176,6 +176,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.apiFolders(w, r)
 	case r.URL.Path == "/api/accounts" || strings.HasPrefix(r.URL.Path, "/api/accounts/"):
 		m.accountAPI(w, r)
+	case strings.HasPrefix(r.URL.Path, "/api/narration/"):
+		m.narrationAPI(w, r)
 	case r.URL.Path == "/api/video-preferences":
 		m.apiVideoPreferences(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/koreader/"):

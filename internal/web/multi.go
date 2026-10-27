@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"opdshelf/internal/narration"
 	"strings"
 	"sync"
 	"time"
@@ -108,6 +109,7 @@ type MultiConfig struct {
 	MetadataBackupDirectory      string
 	CalibreDBCommand             string
 	AndroidAPK                   string
+	Narration                    narration.Config
 	AndroidDiagnosticsState      string
 	ManagedIngest                *ingest.Executor
 	AccountsState                string
@@ -163,6 +165,7 @@ type multiServer struct {
 	jellyfinDevices        *androidDeviceStore
 	androidPairings        *androidPairingStore
 	androidDiagnosticStore *androidDiagnosticStore
+	narration              *narration.Engine
 	accounts               *accounts.Store
 	accountMutationMu      sync.Mutex
 	coverSlots             chan struct{}
@@ -211,6 +214,9 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		hardcover:       enrichment.NewHardcover(cfg.HardcoverToken, nil),
 		metadataArtwork: enrichment.NewArtworkCache(cfg.VideoMetadataArtworkCache, cfg.VideoMetadataArtworkBytes, nil),
 		managedIngest:   cfg.ManagedIngest,
+	}
+	if cfg.Modules != nil && cfg.Modules["narration"] {
+		m.narration = narration.New(cfg.Narration)
 	}
 	if cfg.moduleOn("android") {
 		m.androidDiagnosticStore = newAndroidDiagnosticStore(cfg.AndroidDiagnosticsState, 2<<20)
@@ -265,6 +271,9 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 }
 
 func (m *multiServer) close() {
+	if m.narration != nil {
+		m.narration.Close()
+	}
 	if m.podcastDownloads != nil {
 		m.podcastDownloads.Close()
 	}

@@ -13,3 +13,10 @@
 #read-along svg{fill:currentColor;stroke:currentColor}
 #read-along-speed{width:auto;min-width:44px;padding:0 8px;font:600 13px/1 "Source Sans","Segoe UI",sans-serif}
 #read-along[hidden],#read-along-speed[hidden]{display:none}
+#narrate .ra-pause,#narrate[data-state="playing"] .ra-play{display:none}
+#narrate[data-state="playing"] .ra-pause{display:block}
+#narrate[data-state="loading"]{opacity:.6}
+#narrate svg{fill:currentColor}
+#narrate-options{width:auto;min-width:44px;padding:0 8px;font:600 13px/1 "Source Sans","Segoe UI",sans-serif}
+#narrate[hidden],#narrate-options[hidden]{display:none}
+.narration-options{display:grid;gap:14px;padding-top:6px}.narration-options label{display:grid;gap:6px;color:var(--muted);font-size:14px}.narration-options select{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line,#8884);background:var(--bg);color:var(--text)}

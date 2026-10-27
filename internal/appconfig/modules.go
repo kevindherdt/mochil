@@ -20,6 +20,7 @@ var Modules = []Module{
 	{ID: "video", Name: "Video", Description: "Movies, TV and anime with streaming, subtitles and resume.", Kinds: []string{"movies", "tv", "anime"}},
 	{ID: "audio", Name: "Audio", Description: "Audiobooks, podcasts and music with queue, playlists and chapters.", Kinds: []string{"audiobooks", "podcasts", "music"}},
 	{ID: "documents", Name: "Documents", Description: "Documents and the wiki vault.", Kinds: []string{"documents", "vault"}},
+	{ID: "narration", Name: "Narration", Description: "Read any book aloud with a local Pocket TTS voice. Needs the voice runtime installed.", Kinds: nil},
 	{ID: "android", Name: "Android app", Description: "Pairing, APK download and the API the Android app talks to.", DefaultOn: true},
 }
 

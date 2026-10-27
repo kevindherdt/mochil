@@ -29,6 +29,7 @@ import (
 
 type runtimeConfig struct {
 	modules                map[string]bool
+	narration              appconfig.Narration
 	listen                 string
 	publicURL              string
 	username               string
@@ -314,6 +315,7 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 	}
 	return runtimeConfig{
 		modules:                modules,
+		narration:              cfg.Narration,
 		listen:                 env("OPDSHELF_LISTEN", cfg.Listen),
 		publicURL:              env("OPDSHELF_PUBLIC_URL", cfg.PublicURL),
 		username:               username,

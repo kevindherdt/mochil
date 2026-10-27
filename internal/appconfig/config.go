@@ -34,6 +34,19 @@ type Config struct {
 	// Modules overrides which optional modules run. Absent means automatic:
 	// a module runs when a library of its kind exists.
 	Modules map[string]bool `json:"modules,omitempty"`
+	// Narration configures the optional Narration module: a local Pocket TTS
+	// runtime that reads books aloud. Nothing starts until a book is narrated.
+	Narration Narration `json:"narration,omitempty"`
+}
+
+// Narration points at an installed runtime; see docs/NARRATION.md.
+type Narration struct {
+	Python      string `json:"python,omitempty"`
+	Cache       string `json:"cache,omitempty"`
+	Threads     int    `json:"threads,omitempty"`
+	Language    string `json:"language,omitempty"`
+	Offline     bool   `json:"offline,omitempty"`
+	IdleSeconds int    `json:"idle_seconds,omitempty"`
 }
 
 // ManagedIngest is disabled unless both roots are configured. Incoming files

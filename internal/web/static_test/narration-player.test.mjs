@@ -1,0 +1,146 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createNarrationPlayer } from '../static/narration-player.js'
+
+function fakeAudio() {
+  const target = new EventTarget()
+  Object.assign(target, {
+    src: '', playbackRate: 1, played: [], paused: true,
+    async play() { this.paused = false; if (this.src.startsWith('speech:')) this.played.push(this.src) },
+    pause() { this.paused = true },
+    end() { this.dispatchEvent(new Event('ended')) },
+  })
+  return target
+}
+const tick = () => new Promise(resolve => setTimeout(resolve, 5))
+async function until(check, label) {
+  for (let i = 0; i < 200; i++) { if (check()) return; await tick() }
+  assert.fail('timed out waiting for ' + label)
+}
+
+function setup(texts, extra = {}) {
+  const audio = fakeAudio()
+  const log = { fetched: [], marked: [], visible: [], states: [], errors: [] }
+  let sentences = texts.map(text => ({ text }))
+  const player = createNarrationPlayer({
+    audio,
+    loadSentences: async () => sentences,
+    fetchAudio: async (text, voice) => { log.fetched.push(`${voice}|${text}`); return `speech:${text}` },
+    mark: sentence => log.marked.push(sentence.text),
+    unmark: () => log.marked.push('-'),
+    ensureVisible: async sentence => { log.visible.push(sentence.text) },
+    firstOnPage: () => 0,
+    nextChapter: async () => false,
+    onState: state => log.states.push(state),
+    onError: error => log.errors.push(error.message),
+    ...extra,
+  })
+  return { audio, log, player, set sentences(value) { sentences = value } }
+}
+
+test('reads sentences in order, marking each one and fetching a few ahead', async () => {
+  const { audio, log, player } = setup(['One.', 'Two.', 'Three.', 'Four.', 'Five.'])
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first sentence')
+  assert.deepEqual(log.marked, ['One.'])
+  assert.deepEqual(log.fetched.slice(0, 4), ['|One.', '|Two.', '|Three.', '|Four.'], 'three ahead of the current one')
+  audio.end()
+  await until(() => audio.played.length === 2, 'second sentence')
+  assert.deepEqual(audio.played, ['speech:One.', 'speech:Two.'])
+  assert.deepEqual(log.visible.slice(0, 2), ['One.', 'Two.'])
+})
+
+test('pausing holds the place and resuming carries on', async () => {
+  const { audio, log, player } = setup(['One.', 'Two.'])
+  player.toggle()
+  await until(() => player.state === 'playing', 'playing')
+  player.pause()
+  assert.equal(player.state, 'paused')
+  assert.equal(audio.paused, true)
+  player.resume()
+  await until(() => player.state === 'playing', 'playing again')
+  audio.end()
+  await until(() => audio.played.length === 2, 'second sentence')
+  assert.equal(log.errors.length, 0)
+})
+
+test('running out of text with no next chapter stops cleanly', async () => {
+  const { audio, log, player } = setup(['Only one.'])
+  player.toggle()
+  await until(() => audio.played.length === 1, 'sentence')
+  audio.end()
+  await until(() => player.state === 'idle', 'idle')
+  assert.equal(log.marked.at(-1), '-', 'the highlight is removed')
+})
+
+test('carries on into the next chapter', async () => {
+  let hasNext = true
+  const ctx = setup(['Chapter one ends.'], { nextChapter: async () => { const had = hasNext; hasNext = false; return had } })
+  ctx.player.toggle()
+  await until(() => ctx.audio.played.length === 1, 'first')
+  ctx.sentences = ['Chapter two starts.', 'It goes on.'].map(text => ({ text }))
+  ctx.audio.end()
+  await until(() => ctx.audio.played.length === 2, 'second chapter')
+  assert.equal(ctx.audio.played[1], 'speech:Chapter two starts.')
+})
+
+test('skipping moves by sentences', async () => {
+  const { audio, player } = setup(['A one.', 'B two.', 'C three.', 'D four.'])
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first')
+  player.skip(2)
+  await until(() => audio.played.length === 2, 'after skip')
+  assert.equal(audio.played[1], 'speech:C three.')
+  player.skip(-1)
+  await until(() => audio.played.length === 3, 'after back')
+  assert.equal(audio.played[2], 'speech:B two.')
+})
+
+test('stopping while a sentence is still being prepared plays nothing', async () => {
+  let release
+  const slow = new Promise(resolve => { release = resolve })
+  const { audio, player } = setup(['One.'], { fetchAudio: async () => { await slow; return 'speech:One.' } })
+  player.toggle()
+  await until(() => player.state === 'loading', 'loading')
+  player.toggle()
+  assert.equal(player.state, 'idle')
+  release()
+  await tick(); await tick()
+  assert.deepEqual(audio.played, [])
+})
+
+test('a failed fetch stops narration and says why', async () => {
+  const { player, log } = setup(['One.'], { fetchAudio: async () => { throw new Error('Narration is not set up on this server.') } })
+  player.toggle()
+  await until(() => log.errors.length === 1, 'error')
+  assert.equal(log.errors[0], 'Narration is not set up on this server.')
+  assert.equal(player.state, 'idle')
+})
+
+test('changing the voice re-reads the current sentence in the new voice', async () => {
+  const { audio, log, player } = setup(['One.', 'Two.'])
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first')
+  player.setVoice('cosette')
+  await until(() => audio.played.length === 2, 'again')
+  assert.ok(log.fetched.includes('cosette|One.'))
+})
+
+test('speed is kept and applied; unknown speeds are refused', () => {
+  const store = new Map()
+  const storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) }
+  const { audio, player } = setup(['One.'], { storage })
+  player.setRate(1.5)
+  assert.equal(audio.playbackRate, 1.5)
+  assert.equal(store.get('bobobooks-narration-rate'), '1.5')
+  player.setRate(9)
+  assert.equal(player.rate, 1.5)
+})
+
+test('nothing to read reports it instead of hanging', async () => {
+  const { player, log } = setup([])
+  player.toggle()
+  await until(() => log.errors.length === 1, 'error')
+  assert.match(log.errors[0], /no text/i)
+  assert.equal(player.state, 'idle')
+})

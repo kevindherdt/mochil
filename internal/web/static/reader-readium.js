@@ -7,6 +7,7 @@ import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=5'
 import { selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=3'
 import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosition } from '/assets/readium-sync.js?v=2'
 import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
+import { mountReadiumNarration } from '/assets/readium-narration.js?v=2'
 import { createReaderSearch } from '/assets/reader-search.js?v=3'
 import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js'
@@ -209,7 +210,11 @@ try {
   $('#loading').hidden = true
   prefetchBookParts(publication)
   loadReadAlong(base + 'overlay.json').then(clips => {
-    if (!clips) return
+    if (!clips) {
+      // Books without recorded narration can be read by the server's voice instead.
+      mountReadiumNarration({ $, navigator, order, step, Locator, title: () => $('#title').textContent }).catch(() => {})
+      return
+    }
     readAlong = createReadAlong({
       clips, base, order: order.map(link => link.href), button: $('#read-along'), speedButton: $('#read-along-speed'),
       currentFrame: () => navigator._cframes?.[0]?.window,

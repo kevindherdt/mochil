@@ -1,0 +1,195 @@
+// Speaks a book one sentence at a time. It asks for the audio of the next few
+// sentences while the current one plays, marks the sentence being read, keeps
+// it on screen, and carries on into the next chapter. Everything that touches
+// the page or the network is passed in, so the logic can be tested on its own.
+export const narrationRates = [0.8, 1, 1.15, 1.3, 1.5, 1.75, 2]
+const AHEAD = 3
+
+// A fraction of a second of silence, played inside the tap that starts narration
+// so phones allow the real audio, which only arrives after the model has spoken.
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+
+export function createNarrationPlayer({
+  audio, loadSentences, fetchAudio, mark, unmark, ensureVisible, firstOnPage, nextChapter,
+  onState = () => {}, onError = () => {}, storage, mediaSession, mediaMetadata = () => null,
+}) {
+  let state = 'idle'
+  let sentences = []
+  let index = 0
+  let run = 0 // changes whenever the current reading is abandoned
+  let cache = new Map() // sentence index -> Promise<url>
+  let controller = new AbortController()
+  let wake = null // resolves the wait for the current sentence to finish
+  let voice = storage?.getItem('bobobooks-narration-voice') || ''
+  const saved = Number(storage?.getItem('bobobooks-narration-rate'))
+  let rate = narrationRates.includes(saved) ? saved : 1
+  if ('preservesPitch' in audio) audio.preservesPitch = true
+
+  const setState = next => {
+    state = next
+    if (mediaSession) mediaSession.playbackState = next === 'playing' ? 'playing' : next === 'paused' ? 'paused' : 'none'
+    onState(next)
+  }
+
+  function forgetAudio(keepFrom = Infinity) {
+    for (const [at, pending] of cache) {
+      if (at < keepFrom) {
+        pending.then(url => URL.revokeObjectURL?.(url)).catch(() => {})
+        cache.delete(at)
+      }
+    }
+  }
+
+  function audioFor(at) {
+    if (!cache.has(at)) {
+      const pending = fetchAudio(sentences[at].text, voice, controller.signal)
+      pending.catch(() => cache.get(at) === pending && cache.delete(at))
+      cache.set(at, pending)
+    }
+    return cache.get(at)
+  }
+
+  function prefetch(from) {
+    for (let at = from; at < Math.min(sentences.length, from + AHEAD); at++) audioFor(at).catch(() => {})
+  }
+
+  function abandon() {
+    run++
+    controller.abort()
+    controller = new AbortController()
+    wake?.('stop')
+    wake = null
+    audio.pause()
+    forgetAudio()
+    unmark()
+  }
+
+  const finished = token => new Promise(resolve => {
+    wake = result => { wake = null; resolve(result) }
+    const done = () => { audio.removeEventListener('ended', done); audio.removeEventListener('error', failed); wake?.('ended') }
+    const failed = () => { audio.removeEventListener('ended', done); audio.removeEventListener('error', failed); wake?.('error') }
+    audio.addEventListener('ended', done)
+    audio.addEventListener('error', failed)
+    if (token !== run) resolve('stop')
+  })
+
+  async function reading(token) {
+    try {
+      while (token === run) {
+        if (index >= sentences.length) {
+          const more = await nextChapter()
+          if (token !== run) return
+          if (!more) break
+          sentences = await loadSentences()
+          index = 0
+          forgetAudio()
+          if (!sentences.length) continue
+          continue
+        }
+        const at = index
+        setState('loading')
+        let url
+        try { url = await audioFor(at) } catch (error) {
+          if (token !== run) return
+          throw error
+        }
+        if (token !== run) return
+        prefetch(at + 1)
+        forgetAudio(at - 1)
+        await ensureVisible(sentences[at])
+        if (token !== run) return
+        mark(sentences[at])
+        audio.src = url
+        audio.playbackRate = rate
+        const waiting = finished(token)
+        await audio.play()
+        if (token !== run) return
+        setState('playing')
+        const outcome = await waiting
+        if (outcome === 'stop') return
+        if (outcome === 'error') throw new Error('The audio could not be played.')
+        if (outcome !== 'jump') index = at + 1
+      }
+      if (token === run) { stop() }
+    } catch (error) {
+      if (token === run) {
+        stop()
+        onError(error)
+      }
+    }
+  }
+
+  async function start() {
+    const token = ++run
+    setState('loading')
+    try {
+      sentences = await loadSentences()
+    } catch (error) { if (token === run) { stop(); onError(error) } return }
+    if (token !== run) return
+    if (!sentences.length) { setState('idle'); onError(new Error('There is no text to read here.')); return }
+    index = Math.max(0, firstOnPage(sentences))
+    reading(token)
+  }
+
+  function stop() {
+    abandon()
+    setState('idle')
+  }
+
+  const player = {
+    get state() { return state },
+    get rate() { return rate },
+    get voice() { return voice },
+    toggle() {
+      if (state === 'playing') return player.pause()
+      if (state === 'paused') return player.resume()
+      if (state === 'idle') {
+        // Inside the tap: let the page play audio later, once the first sentence is ready.
+        audio.src = SILENCE
+        audio.play?.().catch?.(() => {})
+        return start()
+      }
+      return stop() // pressing while it is still preparing cancels
+    },
+    pause() { if (state === 'playing') { audio.pause(); setState('paused') } },
+    resume() { if (state === 'paused') { audio.play().then(() => setState('playing')).catch(() => {}) } },
+    stop,
+    /** Jumps by whole sentences while narration is on. */
+    skip(delta) {
+      if (state === 'idle' || !sentences.length) return
+      index = Math.min(sentences.length - 1, Math.max(0, index + delta))
+      audio.pause()
+      wake?.('jump')
+      if (state === 'paused') setState('loading')
+    },
+    setRate(next) {
+      if (!narrationRates.includes(next)) return
+      rate = next
+      storage?.setItem('bobobooks-narration-rate', String(next))
+      audio.playbackRate = rate
+    },
+    setVoice(next) {
+      if (next === voice) return
+      voice = next
+      storage?.setItem('bobobooks-narration-voice', next)
+      if (state === 'idle') return
+      // Audio already prepared is in the old voice; read this sentence again in the new one.
+      controller.abort()
+      controller = new AbortController()
+      forgetAudio()
+      audio.pause()
+      wake?.('jump')
+    },
+  }
+
+  if (mediaSession) {
+    const handlers = {
+      play: player.resume, pause: player.pause, stop: player.stop,
+      previoustrack: () => player.skip(-1), nexttrack: () => player.skip(1),
+    }
+    for (const [action, handler] of Object.entries(handlers)) {
+      try { mediaSession.setActionHandler(action, handler) } catch { /* not every browser has every action */ }
+    }
+  }
+  return player
+}

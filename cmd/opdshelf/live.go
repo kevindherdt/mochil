@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"opdshelf/internal/narration"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,6 +111,7 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 	handler, err := web.NewMulti(web.MultiConfig{
 		PublicURL:                    runtime.publicURL,
 		Modules:                      runtime.modules,
+		Narration:                    narration.Config{Python: runtime.narration.Python, Cache: runtime.narration.Cache, Threads: runtime.narration.Threads, Language: runtime.narration.Language, Offline: runtime.narration.Offline, IdleSecs: runtime.narration.IdleSeconds},
 		Username:                     runtime.username,
 		Password:                     runtime.password,
 		Sessions:                     a.sessions,
