@@ -427,3 +427,28 @@ func TestKoSyncUpdateWithoutTextDropsTheOldPlace(t *testing.T) {
 		t.Fatalf("text anchor not stored: %#v %v", got, err)
 	}
 }
+
+func TestOpenDropsAnAnchorThatDisagreesWithThePercentage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "reading.json")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := Position{LibraryID: "books", BookID: "stale", Fraction: .26, CFI: "epubcfi(/6/4)", WebAnchor: &Anchor{Exact: "old", SpineIndex: 6, Progress: .096}, Locators: map[string]string{"readium": "old"}}
+	fine := Position{LibraryID: "books", BookID: "fine", Fraction: .26, WebAnchor: &Anchor{Exact: "here", SpineIndex: 14, Progress: .25}}
+	for _, p := range []Position{stale, fine} {
+		if _, err = s.Put("reader", p, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := reopened.Get("reader", "books", "stale"); got.WebAnchor != nil || got.CFI != "" || len(got.Locators) != 0 {
+		t.Fatalf("stale place kept: %#v", got)
+	}
+	if got, _ := reopened.Get("reader", "books", "fine"); got.WebAnchor == nil {
+		t.Fatalf("a matching anchor was dropped: %#v", got)
+	}
+}

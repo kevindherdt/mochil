@@ -48,11 +48,30 @@ func Open(path string) (*Store, error) {
 			if store.data.History == nil {
 				store.data.History = map[string]map[string][]Position{}
 			}
+			dropStalePlaces(store.data.Accounts)
 		} else if !os.IsNotExist(err) {
 			return nil, err
 		}
 	}
 	return store, nil
+}
+
+// staleAnchorGap is how far a text anchor's own place in the book may sit from the
+// saved percentage before the anchor is taken to describe somewhere else.
+const staleAnchorGap = 0.15
+
+// dropStalePlaces repairs positions saved before a KOReader update replaced the
+// percentage but left the old text anchor, CFI and locators behind: the reader
+// followed the anchor and opened far from where the percentage said.
+func dropStalePlaces(accounts map[string]map[string]Position) {
+	for _, positions := range accounts {
+		for key, position := range positions {
+			if position.WebAnchor != nil && position.WebAnchor.Progress > 0 && math.Abs(position.WebAnchor.Progress-position.Fraction) > staleAnchorGap {
+				position.WebAnchor, position.CFI, position.Locators = nil, "", nil
+				positions[key] = position
+			}
+		}
+	}
 }
 
 func readingKey(libraryID, bookID string) string { return libraryID + "\x00" + bookID }
