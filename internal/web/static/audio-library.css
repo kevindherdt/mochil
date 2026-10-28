@@ -41,3 +41,6 @@
   height: 18px;
   flex: 0 0 auto;
 }
+
+/* The subtitle sits right under the title; a one-line title no longer leaves a gap shaped like a second line. */
+.audiobook-book-card .audio-open>strong,.audiobook-series-card strong{min-height:0}

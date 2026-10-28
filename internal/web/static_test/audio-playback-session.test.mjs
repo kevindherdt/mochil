@@ -78,3 +78,19 @@ test('the original file failing is still handled by the normal retries, not by t
   assert.match(statuses.at(-1), /Reconnecting/)
   session.close()
 })
+
+test('after playback gives up a retry starts the same item again with a fresh set of attempts', async () => {
+  const item = { id: 'd' }
+  const audio = fakeAudio('/api/audio-stream/music/d/audio')
+  const terminal = [], statuses = []
+  const session = createAudioPlaybackSession({ setStatus: value => statuses.push(value), isActive: value => value === item, updateTimeline() {}, resumeGain() {}, onTerminal: failed => terminal.push(failed) })
+  session.open({ identity: 'music:d', item, audio })
+  for (let i = 0; i < 4; i++) audio.onerror()
+  assert.equal(terminal.at(-1), true, 'the player is told it has given up, so it can offer Try again')
+  assert.match(statuses.at(-1), /lost its connection/)
+  session.retry()
+  assert.equal(terminal.at(-1), false)
+  audio.onerror()
+  assert.match(statuses.at(-1), /Reconnecting… 1 of 3/, 'a retry gets the full set of attempts again')
+  session.close()
+})

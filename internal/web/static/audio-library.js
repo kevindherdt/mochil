@@ -8,7 +8,7 @@ import { createAudioProgress, startPosition } from './audio-progress.js?v=4'
 import { createContinuousPager } from './continuous-pager.js?v=4'
 import { createBoundedWindow } from './bounded-window.js?v=1'
 import { relativePublishedDate } from './date-format.js?v=1'
-import { mountAudioPlayer } from './audio-player-template.js?v=3'
+import { mountAudioPlayer } from './audio-player-template.js?v=4'
 import { mountAudioLibrary } from './audio-library-template.js?v=11'
 import { createMusicDestinations } from './music-destinations.js?v=8'
 import { createAudiobookDestinations } from './audiobook-destinations.js?v=3'
@@ -26,7 +26,7 @@ import { createAudioPlaybackOrder } from './audio-playback-order.js?v=1'
 import { createAudioPlayerChrome } from './audio-player-chrome.js?v=2'
 import { createMusicPlayerQueue } from './audio-player-queue.js?v=3'
 import { createLazyAudiobookCatalogue, createLazyPodcastCatalogue } from './lazy-spoken-catalogues.js?v=1'
-import { createAudioPlaybackSession } from './audio-playback-session.js?v=5'
+import { createAudioPlaybackSession } from './audio-playback-session.js?v=6'
 import { createSpatialNavigation } from './spatial-navigation.js?v=1'
 import { createMusicDiscoveryLoader } from './music-discovery-loader.js?v=2'
 import { bindAudioTransport } from './audio-transport-bindings.js?v=3'
@@ -67,7 +67,8 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
   const gapless = createGaplessPlayback({ primary: primaryAudio, secondary: secondaryAudio, key })
   const replayGain = createReplayGain({ audios: [primaryAudio, secondaryAudio], select: $('#audio-replaygain') })
   const progress=createAudioProgress({requestJSON,getActive:()=>active,getAudio:()=>audio})
-  const playbackSession=createAudioPlaybackSession({setStatus:value=>{$('#audio-context').textContent=value??(active?context(active):'')},isActive:item=>item===active,updateTimeline:()=>playerChrome.updateTimeline(audio,active),resumeGain:()=>replayGain.resume(),onMode:(mode,quality)=>{$('#audio-source-facts').textContent=mode==='converted'?`AAC · ${{high:192,medium:128,low:80}[quality]||192} kbps · Converted`:active?`${musicSourceFacts(active)}${musicSourceFacts(active)?' · ':''}Original`:''}})
+  const playbackSession=createAudioPlaybackSession({setStatus:value=>{$('#audio-context').textContent=value??(active?context(active):'')},isActive:item=>item===active,updateTimeline:()=>playerChrome.updateTimeline(audio,active),resumeGain:()=>replayGain.resume(),onTerminal:failed=>{$('#audio-retry').hidden=!failed},onMode:(mode,quality)=>{$('#audio-source-facts').textContent=mode==='converted'?`AAC · ${{high:192,medium:128,low:80}[quality]||192} kbps · Converted`:active?`${musicSourceFacts(active)}${musicSourceFacts(active)?' · ':''}Original`:''}})
+  $('#audio-retry').addEventListener('click',()=>playbackSession.retry())
   const natural = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'})
   function artwork(el,url,immediate=false){if(!el||!url)return;el.dataset.artwork=url;artworkLoader.load(el,url,immediate)}
   const groupLabel=item=>audioGroupLabel(item,activeKind,$('#music-browse').value)

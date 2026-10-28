@@ -176,3 +176,7 @@
   .audio-player.expanded{grid-template-rows:minmax(60px,auto) minmax(0,1fr) auto auto 76px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
   .audio-player.expanded .audio-expanded-transport #audio-play-large{width:60px;height:60px}
 }
+
+/* Shown only after playback has given up: a plain button to start the same track again where it stopped. */
+.audio-retry{display:none}
+.audio-player.expanded .audio-retry:not([hidden]){display:inline-flex;grid-column:1/-1;grid-row:2;align-self:end;margin-bottom:6px;justify-self:center;align-items:center;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:var(--accent);color:var(--accent-ink);font:650 15px/1 "Source Sans","Segoe UI",sans-serif;cursor:pointer;z-index:2}

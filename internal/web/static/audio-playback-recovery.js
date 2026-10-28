@@ -34,6 +34,11 @@ export function createAudioPlaybackRecovery({ retryLimit = 3 } = {}) {
     transition,
     onError: failure,
     onStall: failure,
+    // A fresh start for the same item, used when the person presses Try again.
+    reset() {
+      attempts = 0;
+      fallbackAttempted = false;
+    },
     ready() {
       attempts = 0;
     },
