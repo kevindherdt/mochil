@@ -69,14 +69,19 @@ func (s *hardcoverLinkStore) saveLocked() error {
 	if s.path == "" {
 		return nil
 	}
-	data, err := json.MarshalIndent(map[string]any{"links": s.ids}, "", "  ")
+	return writeJSONFile(s.path, map[string]any{"links": s.ids}, ".hardcover-links-*")
+}
+
+// writeJSONFile replaces a small state file in one step, so a crash never leaves half of it.
+func writeJSONFile(path string, value any, tempPattern string) error {
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(filepath.Dir(s.path), ".hardcover-links-*")
+	temp, err := os.CreateTemp(filepath.Dir(path), tempPattern)
 	if err != nil {
 		return err
 	}
@@ -90,12 +95,13 @@ func (s *hardcoverLinkStore) saveLocked() error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(temp.Name(), s.path)
+	return os.Rename(temp.Name(), path)
 }
 
 // hardcoverSkipped lists the books the sync could not match lately, so the reader can link them by hand.
 type hardcoverSkipped struct {
 	mu    sync.Mutex
+	path  string // empty keeps the list in memory only
 	items []skippedBook
 }
 
@@ -109,6 +115,35 @@ type skippedBook struct {
 
 const maximumSkippedBooks = 30
 
+// open keeps the list in a file, so saving a setting (which restarts the server's workers) does not empty it.
+func (s *hardcoverSkipped) open(path string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.path = path
+	if path == "" {
+		return nil
+	}
+	var stored struct {
+		Items []skippedBook `json:"items"`
+	}
+	if err := statefile.DecodeJSON(path, 1<<20, &stored); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	s.items = stored.Items
+	if len(s.items) > maximumSkippedBooks {
+		s.items = s.items[:maximumSkippedBooks]
+	}
+	return nil
+}
+
+func (s *hardcoverSkipped) saveLocked() {
+	if s.path == "" {
+		return
+	}
+	// Losing this list only costs the reader a book to read again, so a failed write is not worth failing the sync.
+	_ = writeJSONFile(s.path, map[string]any{"items": s.items}, ".hardcover-skipped-*")
+}
+
 func (s *hardcoverSkipped) add(item skippedBook) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -117,12 +152,17 @@ func (s *hardcoverSkipped) add(item skippedBook) {
 	if len(s.items) > maximumSkippedBooks {
 		s.items = s.items[:maximumSkippedBooks]
 	}
+	s.saveLocked()
 }
 
 func (s *hardcoverSkipped) remove(libraryID, bookID string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	before := len(s.items)
 	s.removeLocked(libraryID, bookID)
+	if len(s.items) != before {
+		s.saveLocked()
+	}
 }
 
 func (s *hardcoverSkipped) removeLocked(libraryID, bookID string) {

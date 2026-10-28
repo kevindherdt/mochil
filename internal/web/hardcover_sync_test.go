@@ -259,3 +259,22 @@ func TestHardcoverLinkingNeedsTheModule(t *testing.T) {
 		t.Fatal("the skipped list claims the module is on")
 	}
 }
+
+func TestTheSkippedListSurvivesARestart(t *testing.T) {
+	dir := t.TempDir()
+	first, _ := browseTestServer(t)
+	if err := first.startHardcoverSync(filepath.Join(dir, "hardcover-links.json")); err != nil {
+		t.Fatal(err)
+	}
+	first.hardcoverSkipped.add(skippedBook{Library: "books", Book: "n1", Title: "Neuromancer", Authors: []string{"William Gibson"}, At: 1})
+	first.hardcoverSkipped.add(skippedBook{Library: "books", Book: "a1", Title: "Dune", At: 2})
+	first.hardcoverSkipped.remove("books", "a1")
+	// saving a setting rebuilds the server: a new one starts from the same files
+	second, _ := browseTestServer(t)
+	if err := second.startHardcoverSync(filepath.Join(dir, "hardcover-links.json")); err != nil {
+		t.Fatal(err)
+	}
+	if items := second.hardcoverSkipped.list(); len(items) != 1 || items[0].Title != "Neuromancer" {
+		t.Fatalf("after a restart the list is %+v, want just Neuromancer", items)
+	}
+}

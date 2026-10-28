@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -27,6 +28,13 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 		return err
 	}
 	m.hardcoverLinks = links
+	skippedPath := ""
+	if linksPath != "" {
+		skippedPath = filepath.Join(filepath.Dir(linksPath), "hardcover-skipped.json")
+	}
+	if err := m.hardcoverSkipped.open(skippedPath); err != nil {
+		return err
+	}
 	jobs := make(chan hardcoverJob, 64)
 	slog.Info("Hardcover shelf sync is on")
 	// "Reading" repeats with every page turn, so each book is announced once per run (and again after a failure).
