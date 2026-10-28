@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"opdshelf/internal/ingest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -226,5 +229,81 @@ func TestEditorEditsTheCalibreStyleFields(t *testing.T) {
 	}
 	if got := listEditor(t, server, "&sort=publisher&dir=desc").Items[0].ID; got != "a1" {
 		t.Fatalf("sorting by publisher, got %s first", got)
+	}
+}
+
+func TestEditorImportShowsWhatIsNewAndPagesThroughAFilter(t *testing.T) {
+	server := editorTestServer(t)
+	root := t.TempDir()
+	incoming := filepath.Join(root, "incoming")
+	for _, name := range []string{"Dune/Dune - Volume 01.epub", "Dune/Dune - Volume 02.epub", "Dune/Dune - Volume 03.epub", "Fresh/Fresh - Volume 01.epub", "Fresh/Fresh - Volume 02.epub"} {
+		path := filepath.Join(incoming, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	executor, err := ingest.NewExecutor(incoming, filepath.Join(root, "managed"), ingest.NewJournalStore(filepath.Join(root, "journal.json")), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.managedIngest = executor
+	type reply struct {
+		Enabled bool        `json:"enabled"`
+		Items   []importRow `json:"items"`
+		Next    string      `json:"next_cursor"`
+	}
+	get := func(query string) (int, reply) {
+		response := editorCall(server, http.MethodGet, "/api/metadata/editor/import?"+query, "")
+		var out reply
+		_ = json.Unmarshal(response.Body.Bytes(), &out)
+		return response.Code, out
+	}
+	// the test library holds Dune 1 and Dune 1 (as "Dune Messiah"): volume 1 is there, volumes 2 and 3 are new
+	code, all := get("library=books&naming=kavita")
+	if code != http.StatusOK || len(all.Items) != 5 {
+		t.Fatalf("%d %+v", code, all)
+	}
+	statuses := map[string]string{}
+	for _, row := range all.Items {
+		statuses[row.SourcePath] = row.Status
+	}
+	if statuses["Dune/Dune - Volume 01.epub"] != importInLibrary || statuses["Dune/Dune - Volume 02.epub"] != importNewVolume || statuses["Fresh/Fresh - Volume 01.epub"] != importNew {
+		t.Fatalf("%v", statuses)
+	}
+	if all.Items[0].SuggestedTarget == "" || !strings.Contains(all.Items[0].SuggestedTarget, "Vol 0") {
+		t.Fatalf("the kavita layout was not used: %q", all.Items[0].SuggestedTarget)
+	}
+	_, onlyNew := get("library=books&status=new,new_volume&limit=2")
+	if len(onlyNew.Items) != 2 || onlyNew.Next == "" {
+		t.Fatalf("filtered page = %+v", onlyNew)
+	}
+	for _, row := range onlyNew.Items {
+		if row.Status == importInLibrary {
+			t.Fatalf("an existing book got through the filter: %+v", row)
+		}
+	}
+	_, rest := get("library=books&status=new,new_volume&limit=2&cursor=" + url.QueryEscape(onlyNew.Next))
+	seen := map[string]bool{}
+	for _, row := range append(onlyNew.Items, rest.Items...) {
+		if seen[row.SourcePath] {
+			t.Fatalf("%s came back twice across pages", row.SourcePath)
+		}
+		seen[row.SourcePath] = true
+	}
+	if len(seen) != 4 {
+		t.Fatalf("paging lost books: %v", seen)
+	}
+	if code, _ = get("library=nope"); code != http.StatusNotFound {
+		t.Fatalf("unknown library = %d", code)
+	}
+	if code, _ = get("naming=../x"); code != http.StatusBadRequest {
+		t.Fatalf("bad naming = %d", code)
+	}
+	server.managedIngest = nil
+	if _, off := get("library=books"); off.Enabled || len(off.Items) != 0 {
+		t.Fatalf("import should report itself off: %+v", off)
 	}
 }

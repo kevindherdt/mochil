@@ -110,6 +110,14 @@ func inferPublication(parts []string, base string, p *Proposal) {
 		p.add("authors", p.Authors[0], "author folder", Low)
 		p.add("series", p.Series, "series folder", Medium)
 	}
+	if p.Series == "" && len(parts) == 2 {
+		// Series/Book.epub: the folder is the series when the book's name starts with it
+		folder := display(parts[0])
+		if key := normalize(folder); len(key) >= 3 && strings.HasPrefix(normalize(base), key) {
+			p.Series = cleanYear(folder, p)
+			p.add("series", p.Series, "folder named at the start of the filename", High)
+		}
+	}
 	if match := volume.FindStringSubmatch(base); len(match) == 2 {
 		if value, err := strconv.ParseFloat(match[1], 64); err == nil && value > 0 {
 			p.SeriesIndex = &value

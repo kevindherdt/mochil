@@ -133,3 +133,16 @@ func TestPunctuationOnlyTitlesAndYearInSeriesAreNotConflicts(t *testing.T) {
 		t.Fatalf("a different series should still conflict: %v", got.Conflicts)
 	}
 }
+
+func TestAFolderNamedAtTheStartOfTheFilenameIsTheSeries(t *testing.T) {
+	got := InferPath(Publication, "Dune/Dune - Volume 02.epub")
+	if got.Series != "Dune" || got.SeriesIndex == nil || *got.SeriesIndex != 2 || len(got.Authors) != 0 || got.Title != "" && got.Title == "Dune - Volume 02" {
+		t.Fatalf("%+v", got)
+	}
+	if got := InferPath(Publication, "Random Folder/Something Else.epub"); got.Series != "" {
+		t.Fatalf("an unrelated folder became a series: %+v", got)
+	}
+	if got := InferPath(Publication, "ab/abc.epub"); got.Series != "" {
+		t.Fatalf("a very short folder name is not evidence: %+v", got)
+	}
+}

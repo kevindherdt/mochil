@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"opdshelf/internal/catalog"
+	"opdshelf/internal/ingest"
 )
 
 const (
@@ -158,6 +159,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorEdit(w, r)
 	case "undo":
 		m.editorUndoRequest(w, r)
+	case "import":
+		m.editorImport(w, r)
 	default:
 		http.NotFound(w, r)
 	}
@@ -576,4 +579,71 @@ func editorFieldProblem(field, value string) string {
 		}
 	}
 	return ""
+}
+
+const importScanPages = 60
+
+// editorImport lists the books waiting in the incoming folder, each compared with the library they would join. With a
+// status filter it keeps reading pages until it has a full page of matches, so "only new" does not mean fifty requests.
+func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if m.managedIngest == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": false, "items": []importRow{}})
+		return
+	}
+	query := r.URL.Query()
+	naming := query.Get("naming")
+	if !ingest.ValidNamingPreset(naming) {
+		http.Error(w, "Naming must be default, calibre or kavita", http.StatusBadRequest)
+		return
+	}
+	var books []catalog.Book
+	if id := query.Get("library"); id != "" {
+		lib, ok := m.library(id)
+		if !ok || lib.Store == nil || !publicationKind(lib.Kind) {
+			http.Error(w, "That library has no books to compare with.", http.StatusNotFound)
+			return
+		}
+		books = lib.Store.Books()
+	}
+	wanted := map[string]bool{}
+	for _, status := range strings.Split(query.Get("status"), ",") {
+		if status = strings.TrimSpace(status); status != "" {
+			wanted[status] = true
+		}
+	}
+	limit, _ := strconv.Atoi(query.Get("limit"))
+	if limit < 1 || limit > ingest.MaximumDiscoveryItems {
+		limit = ingest.MaximumDiscoveryItems
+	}
+	cursor := query.Get("cursor")
+	items := make([]importRow, 0, limit)
+	scanned := 0
+	for page := 0; page < importScanPages && len(items) < limit; page++ {
+		found, err := m.managedIngest.DiscoverNamed(r.Context(), ingest.Publication, cursor, ingest.MaximumDiscoveryItems, naming)
+		if err != nil {
+			http.Error(w, "Could not inspect the incoming folder", http.StatusBadRequest)
+			return
+		}
+		scanned += len(found.Items)
+		for _, row := range matchImports(found.Items, books) {
+			if len(wanted) == 0 || wanted[row.Status] {
+				items = append(items, row)
+			}
+		}
+		cursor = found.NextCursor
+		if cursor == "" {
+			break
+		}
+	}
+	next := cursor
+	if len(items) > limit {
+		// a page of discovery can overshoot the limit; resume right after the last row that is returned
+		next = items[limit-1].SourcePath
+		items = items[:limit]
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned})
 }
