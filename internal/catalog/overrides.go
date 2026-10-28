@@ -21,6 +21,7 @@ const maximumOverrideStateBytes int64 = 64 << 20
 type MetadataOverride struct {
 	Title       string   `json:"title,omitempty"`
 	Authors     []string `json:"authors,omitempty"`
+	Series      string   `json:"series,omitempty"`
 	SeriesIndex *float64 `json:"series_index,omitempty"`
 	ArtworkURL  string   `json:"artwork_url,omitempty"`
 	Provider    string   `json:"provider,omitempty"`
@@ -146,6 +147,8 @@ func (s *OverrideStore) ApplyWithUndo(libraryID string, changes map[string]map[s
 				value.Title = raw
 			case "authors":
 				value.Authors = splitOverrideAuthors(raw)
+			case "series":
+				value.Series = raw
 			case "series_index":
 				number, err := strconv.ParseFloat(raw, 64)
 				if err != nil || math.IsNaN(number) || math.IsInf(number, 0) {
@@ -180,6 +183,68 @@ func (s *OverrideStore) ApplyWithUndo(libraryID string, changes map[string]map[s
 	return undo, nil
 }
 
+// Reset forgets the named edits of one book (title, authors, series, series_index), so it reads from its files
+// again. No fields means every edit of the book except its artwork. It returns an undo like ApplyWithUndo.
+func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func() error, error) {
+	for _, field := range fields {
+		switch field {
+		case "title", "authors", "series", "series_index":
+		default:
+			return nil, fmt.Errorf("unsupported metadata override field %q", field)
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	value, ok := s.data.Libraries[libraryID][bookID]
+	if !ok {
+		return func() error { return nil }, nil
+	}
+	previous := cloneOverrideLibraries(s.data.Libraries)
+	all := len(fields) == 0
+	has := func(name string) bool {
+		for _, field := range fields {
+			if field == name {
+				return true
+			}
+		}
+		return all
+	}
+	if has("title") {
+		value.Title = ""
+	}
+	if has("authors") {
+		value.Authors = nil
+	}
+	if has("series") {
+		value.Series = ""
+	}
+	if has("series_index") {
+		value.SeriesIndex = nil
+	}
+	if value.Title == "" && len(value.Authors) == 0 && value.Series == "" && value.SeriesIndex == nil && value.ArtworkURL == "" && value.Provider == "" && value.ProviderID == "" {
+		delete(s.data.Libraries[libraryID], bookID)
+	} else {
+		s.data.Libraries[libraryID][bookID] = value
+	}
+	if err := s.saveLocked(); err != nil {
+		s.data.Libraries = previous
+		return nil, err
+	}
+	s.generation++
+	return func() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		current := s.data.Libraries
+		s.data.Libraries = cloneOverrideLibraries(previous)
+		if err := s.saveLocked(); err != nil {
+			s.data.Libraries = current
+			return err
+		}
+		s.generation++
+		return nil
+	}, nil
+}
+
 func splitOverrideAuthors(value string) []string {
 	parts := strings.Split(value, " & ")
 	authors := make([]string, 0, len(parts))
@@ -204,6 +269,9 @@ func (s *OverrideStore) apply(libraryID string, book Book) Book {
 	if len(value.Authors) != 0 {
 		book.Authors = append([]string(nil), value.Authors...)
 		book.AuthorSort = append([]string(nil), value.Authors...)
+	}
+	if value.Series != "" {
+		book.Series = value.Series
 	}
 	if value.SeriesIndex != nil {
 		number := *value.SeriesIndex

@@ -97,3 +97,43 @@ func TestOverrideStorePersistsReversibleArtwork(t *testing.T) {
 		t.Fatalf("artwork override was not removed: %#v", value)
 	}
 }
+
+func TestOverrideCanSetASeriesAndResetItBackToTheFiles(t *testing.T) {
+	store, err := OpenOverrideStore(filepath.Join(t.TempDir(), "o.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend := store.Wrap("books", &overrideTestBackend{book: Book{ID: "one", Title: "Original", Series: "Old", Authors: []string{"A"}}})
+	if err := store.Apply("books", map[string]map[string]string{"one": {"series": "New Series", "title": "Edited", "series_index": "3"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := backend.Book("one"); got.Series != "New Series" || got.Title != "Edited" || *got.SeriesIndex != 3 {
+		t.Fatalf("%+v", got)
+	}
+	undo, err := store.Reset("books", "one", "series")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := backend.Book("one"); got.Series != "Old" || got.Title != "Edited" {
+		t.Fatalf("only the series should be reset: %+v", got)
+	}
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := backend.Book("one"); got.Series != "New Series" {
+		t.Fatalf("undo did not restore the edit: %+v", got)
+	}
+	if _, err := store.Reset("books", "one"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := backend.Book("one"); got.Title != "Original" || got.Series != "Old" || got.SeriesIndex != nil {
+		t.Fatalf("a full reset left edits behind: %+v", got)
+	}
+	if _, err := store.Reset("books", "one", "colour"); err == nil {
+		t.Fatal("an unknown field was accepted")
+	}
+	reopened, _ := OpenOverrideStore(store.path)
+	if _, ok := reopened.Get("books", "one"); ok {
+		t.Fatal("a reset book still has a stored override")
+	}
+}
