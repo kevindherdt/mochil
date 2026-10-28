@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { COLUMNS, FIELDS, defaultColumns, fieldValue, merge, shown, stars, visibleColumns, pendingCount, renumber, replaceText, request, setAll, stage, validate, withPending } from "../static/editor-model.js";
+import { matchChanges, matchFields, scoreText, COLUMNS, FIELDS, defaultColumns, fieldValue, merge, shown, stars, visibleColumns, pendingCount, renumber, replaceText, request, setAll, stage, validate, withPending } from "../static/editor-model.js";
 
 const dune = { id: "a", title: "Dune - Vol 1", authors: ["Frank Herbert"], series: "Dune", series_index: 1 };
 const messiah = { id: "b", title: "Dune - Vol 2", authors: ["Frank Herbert"], series: "Dune", series_index: null };
@@ -87,4 +87,22 @@ test("a publication date shows as a date, not a timestamp", () => {
   assert.equal(shown({ published: "2021-05-04T00:00:00+00:00" }, "published"), "2021-05-04");
   assert.equal(shown({ published: "1965" }, "published"), "1965");
   assert.equal(fieldValue({ published: "2021-05-04T00:00:00+00:00" }, "published"), "2021-05-04T00:00:00+00:00", "editing keeps the stored value");
+});
+
+test("a match offers only the fields where it differs, and a link without losing other identifiers", () => {
+  const row = { title: "Dune", authors: "Frank Herbert", published: "", description: "", identifiers: "isbn:1, hardcover:old" };
+  const candidate = { title: "Dune", authors: ["Frank Herbert"], year: 1965, overview: "Spice.", provider: "Hardcover", provider_id: "42" };
+  const fields = matchFields(row, candidate);
+  assert.deepEqual(fields.map((f) => f.field), ["published", "description", "identifiers"]);
+  assert.equal(fields[2].to, "isbn:1, hardcover:42");
+  assert.deepEqual(matchChanges(fields, ["published", "identifiers"]), { published: "1965", identifiers: "isbn:1, hardcover:42" });
+  assert.deepEqual(matchChanges(fields, []), {});
+  assert.deepEqual(matchFields({ ...row, title: "Dune!" }, { title: "Dune" }).map((f) => f.field), ["title"]);
+  assert.equal(scoreText(0.876), "88%");
+  assert.equal(scoreText(2), "100%");
+});
+
+test("a publication date in the same year is not offered as a change", () => {
+  const fields = matchFields({ title: "A", authors: "B", published: "1949-01-01T00:00:00+00:00", description: "x", identifiers: "" }, { title: "A", authors: ["B"], year: 1949, overview: "x" });
+  assert.deepEqual(fields, []);
 });

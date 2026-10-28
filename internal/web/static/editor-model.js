@@ -157,3 +157,26 @@ export const FILTERS = [
   ["side_story", "Side stories"],
   ["edited", "Edited"],
 ];
+
+// ---- matching a book to a candidate from a metadata source -------------------------------------------------------
+
+const withIdentifier = (current, scheme, id) => [...String(current || "").split(",").map((part) => part.trim()).filter((part) => part && !part.toLowerCase().startsWith(`${scheme}:`)), `${scheme}:${id}`].join(", ");
+
+// matchFields lists what a candidate could change on a book: only fields where it says something different. The person
+// ticks which to take; nothing is taken for them except a link, which is never wrong to add.
+export function matchFields(row, candidate) {
+  const fields = [];
+  const add = (field, label, from, to) => { if (to && to !== from) fields.push({ field, label, from: from || "", to }); };
+  add("title", "Title", row.title, candidate.title);
+  add("authors", "Author", row.authors, (candidate.authors || []).join(" & "));
+  if (!(candidate.year && String(row.published || "").startsWith(String(candidate.year)))) add("published", "Published", row.published, candidate.year ? String(candidate.year) : "");
+  add("description", "Description", row.description, candidate.overview);
+  if (candidate.provider === "Hardcover" || candidate.provider === "hardcover") {
+    add("identifiers", "Hardcover link", row.identifiers, candidate.provider_id ? withIdentifier(row.identifiers, "hardcover", candidate.provider_id) : "");
+  }
+  return fields;
+}
+
+export const matchChanges = (fields, chosen) => Object.fromEntries(fields.filter((f) => chosen.includes(f.field)).map((f) => [f.field, f.to]));
+
+export const scoreText = (score) => `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%`;

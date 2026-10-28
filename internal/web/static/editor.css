@@ -99,3 +99,9 @@ dialog p{color:var(--muted)}
 .ed-tabs{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .ed-tabs a{padding:6px 14px;text-decoration:none;color:var(--text)}
 .ed-tabs a[aria-current=page]{background:var(--accent);color:var(--accent-ink);font-weight:650}
+
+.ed-candidates{display:grid;gap:6px;max-height:50vh;overflow:auto}
+.ed-candidate,.ed-field-pick{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--surface)}
+.ed-candidate:has(input:checked){border-color:var(--accent)}
+.ed-candidate em{margin-left:auto;font-style:normal;font-weight:650}
+.ed-selection button:disabled{opacity:.45}

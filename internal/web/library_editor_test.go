@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"opdshelf/internal/enrichment"
 	"opdshelf/internal/ingest"
 	"os"
 	"path/filepath"
@@ -325,5 +326,47 @@ func TestEditorImportNamesFollowTheLayoutAndRefuseNamelessBooks(t *testing.T) {
 		if r := editorCall(server, http.MethodPost, "/api/metadata/editor/import-names", bad); r.Code != http.StatusBadRequest {
 			t.Errorf("%s = %d", name, r.Code)
 		}
+	}
+}
+
+func TestMatchCandidatesAreRankedByTitleThenAuthor(t *testing.T) {
+	exact := enrichment.Suggestion{Title: "Dune", Authors: []string{"Frank Herbert"}}
+	sequel := enrichment.Suggestion{Title: "Dune Messiah", Authors: []string{"Frank Herbert"}}
+	namesake := enrichment.Suggestion{Title: "Dune", Authors: []string{"Someone Else"}}
+	other := enrichment.Suggestion{Title: "Neuromancer", Authors: []string{"William Gibson"}}
+	authors := []string{"Frank Herbert"}
+	scores := []float64{matchScore("Dune", authors, exact), matchScore("Dune", authors, namesake), matchScore("Dune", authors, sequel), matchScore("Dune", authors, other)}
+	if scores[0] != 1 || !(scores[0] > scores[1] && scores[1] > scores[3] && scores[2] > scores[3]) {
+		t.Fatalf("scores = %v", scores)
+	}
+	if matchScore("Dune", nil, exact) != 1 {
+		t.Fatal("a book with no author should be judged on its title alone")
+	}
+}
+
+func TestEditorMatchOffersCandidatesAndNeedsHardcover(t *testing.T) {
+	server := editorTestServer(t)
+	server.hardcover = fakeHardcover(&shelfRecorder{})
+	response := editorCall(server, http.MethodGet, "/api/metadata/editor/match?library=books&book=a1", "")
+	var out struct {
+		Clear      bool `json:"clear"`
+		Candidates []struct {
+			Title      string  `json:"title"`
+			ProviderID string  `json:"provider_id"`
+			Score      float64 `json:"score"`
+		} `json:"candidates"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &out); err != nil || response.Code != http.StatusOK || len(out.Candidates) != 1 {
+		t.Fatalf("%d %s", response.Code, response.Body.String())
+	}
+	if out.Candidates[0].Title != "Dune" || out.Candidates[0].ProviderID == "" || out.Candidates[0].Score != 1 || !out.Clear {
+		t.Fatalf("%+v", out)
+	}
+	if r := editorCall(server, http.MethodGet, "/api/metadata/editor/match?library=books&book=nope", ""); r.Code != http.StatusNotFound {
+		t.Fatalf("unknown book = %d", r.Code)
+	}
+	server.cfg.Modules = map[string]bool{"hardcover": false}
+	if r := editorCall(server, http.MethodGet, "/api/metadata/editor/match?library=books&book=a1", ""); r.Code != http.StatusConflict {
+		t.Fatalf("module off = %d", r.Code)
 	}
 }

@@ -1,4 +1,4 @@
-import { COLUMNS, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=2";
+import { COLUMNS, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=4";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -105,6 +105,7 @@ function render() {
   const count = state.selected.size;
   $("#ed-selection").hidden = count === 0;
   $("#ed-selected-count").textContent = `${count} selected`;
+  $("#ed-match").disabled = count !== 1;
   const edits = pendingCount(state.pending) + state.resets.size;
   $("#ed-save").hidden = edits === 0;
   $("#ed-save-text").textContent = `${edits} unsaved ${edits === 1 ? "change" : "changes"}`;
@@ -241,6 +242,7 @@ const actions = {
     if (problem) return problem;
     apply(setAll(selectedRows(), field, value)); return "";
   }),
+  match: () => findMatches(),
   reset: () => { for (const id of state.selected) { state.resets.add(id); delete state.pending[id]; } render(); },
   clear: () => { state.selected = new Set(); render(); },
 };
@@ -345,3 +347,33 @@ async function start() {
   await loadRows();
 }
 start();
+
+
+// ---- find matches ---------------------------------------------------------------------------------------------
+// Looks the one selected book up on Hardcover. Nothing is applied for the person: they pick the candidate and tick the
+// fields to take, which then wait as ordinary pending edits to review and save (or discard).
+async function findMatches() {
+  const [row] = selectedRows();
+  if (!row) return;
+  status(`Looking up “${row.title}”…`);
+  let reply;
+  try {
+    reply = await api(`/api/metadata/editor/match?library=${encodeURIComponent(state.library)}&book=${encodeURIComponent(row.id)}`);
+  } catch (error) { status(error.message); return; }
+  status("");
+  if (!reply.candidates.length) { await ask("No matches", `<p>Hardcover has nothing for “${escapeHTML(row.title)}”. Try correcting the title first.</p>`, "OK", () => ""); return; }
+  const list = reply.candidates.map((c, i) => `<label class="ed-candidate"><input type="radio" name="candidate" value="${i}" ${i === 0 ? "checked" : ""}><span><strong>${escapeHTML(c.title)}</strong><br>${escapeHTML((c.authors || []).join(", "))}${c.year ? ` · ${c.year}` : ""}</span><em>${scoreText(c.score)}</em></label>`).join("");
+  const hint = reply.clear ? "" : `<p class="ed-error">Several are close. Check which one is yours before taking anything.</p>`;
+  const picked = await ask(`Matches for “${row.title}”`, `${hint}<div class="ed-candidates">${list}</div><p class="ed-hint">Next you choose which fields to take.</p>`, "Choose fields", (form) => (form.get("candidate") === null ? "Pick a match." : ""));
+  if (!picked) return;
+  const candidate = reply.candidates[Number($("#ed-dialog-form").elements.candidate?.value ?? 0)] || reply.candidates[0];
+  const fields = matchFields(row, candidate);
+  if (!fields.length) { toast("That match has nothing new for this book."); return; }
+  const rows = fields.map((f) => `<label class="ed-field-pick"><input type="checkbox" name="take" value="${f.field}" ${f.field === "identifiers" ? "checked" : ""}><span><strong>${escapeHTML(f.label)}</strong><br><s>${escapeHTML(String(f.from).slice(0, 120)) || "empty"}</s> → ${escapeHTML(String(f.to).slice(0, 160))}</span></label>`).join("");
+  await ask("Take which fields?", `<div class="ed-candidates">${rows}</div>`, "Add to my changes", (form) => {
+    const chosen = form.getAll("take");
+    if (!chosen.length) return "Tick at least one field.";
+    apply({ [row.id]: matchChanges(fields, chosen) });
+    return "";
+  });
+}

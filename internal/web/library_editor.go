@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"opdshelf/internal/catalog"
+	"opdshelf/internal/enrichment"
 	"opdshelf/internal/ingest"
 )
 
@@ -161,6 +162,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorUndoRequest(w, r)
 	case "import":
 		m.editorImport(w, r)
+	case "match":
+		m.editorMatch(w, r)
 	case "import-names":
 		m.editorImportNames(w, r)
 	default:
@@ -681,4 +684,107 @@ func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) 
 		out = append(out, named{SourcePath: item.SourcePath, Target: target})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+}
+
+type matchCandidate struct {
+	enrichment.Suggestion
+	Score float64 `json:"score"`
+}
+
+// matchScore ranks a candidate against a book: the title counts most, the author confirms it. A book with no known
+// author is judged on its title alone, so a missing author does not push every candidate down.
+func matchScore(title string, authors []string, candidate enrichment.Suggestion) float64 {
+	want, got := importKey(title), importKey(candidate.Title)
+	var titleScore float64
+	switch {
+	case want == "" || got == "":
+	case want == got:
+		titleScore = 1
+	case strings.Contains(got, want) || strings.Contains(want, got):
+		titleScore = 0.7
+	default:
+		titleWords := map[string]bool{}
+		for _, word := range strings.Fields(strings.ToLower(title)) {
+			titleWords[importKey(word)] = true
+		}
+		shared, total := 0, len(titleWords)
+		for _, word := range strings.Fields(strings.ToLower(candidate.Title)) {
+			if key := importKey(word); key != "" && titleWords[key] {
+				shared++
+			} else {
+				total++
+			}
+		}
+		if total > 0 {
+			titleScore = 0.6 * float64(shared) / float64(total)
+		}
+	}
+	if len(authors) == 0 {
+		return titleScore
+	}
+	authorScore := 0.0
+	for _, author := range authors {
+		for _, other := range candidate.Authors {
+			if importKey(author) != "" && importKey(author) == importKey(other) {
+				authorScore = 1
+			}
+		}
+	}
+	return 0.65*titleScore + 0.35*authorScore
+}
+
+// editorMatch finds Hardcover candidates for one book, best first. It only reads: the person chooses the candidate and
+// which of its fields to take, and those go through the ordinary edit flow so they can be reviewed and undone.
+func (m *multiServer) editorMatch(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !m.moduleOn("hardcover") || m.hardcover == nil {
+		http.Error(w, "Turn on the Hardcover module in Settings to find matches.", http.StatusConflict)
+		return
+	}
+	query := r.URL.Query()
+	lib, ok := m.editorLibrary(w, query.Get("library"))
+	if !ok {
+		return
+	}
+	book, found := lib.Store.Book(query.Get("book"))
+	if !found {
+		http.NotFound(w, r)
+		return
+	}
+	title := strings.TrimSpace(query.Get("title"))
+	if title == "" {
+		title = book.Title
+	}
+	author := strings.TrimSpace(query.Get("author"))
+	authors := book.Authors
+	if author != "" {
+		authors = []string{author}
+	}
+	search := enrichment.Query{Title: title}
+	if len(authors) > 0 {
+		search.Author = authors[0]
+	}
+	results, err := m.hardcover.Search(r.Context(), search)
+	if err == nil && len(results) == 0 && search.Author != "" {
+		results, err = m.hardcover.Search(r.Context(), enrichment.Query{Title: title})
+	}
+	if err != nil {
+		status, message := providerConnectionError(err)
+		http.Error(w, message, status)
+		return
+	}
+	candidates := make([]matchCandidate, 0, len(results))
+	for _, result := range results {
+		candidates = append(candidates, matchCandidate{Suggestion: result, Score: matchScore(title, authors, result)})
+	}
+	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].Score > candidates[j].Score })
+	if len(candidates) > 8 {
+		candidates = candidates[:8]
+	}
+	// "clear" means one candidate is well ahead; otherwise the person is asked to pick.
+	clear := len(candidates) > 0 && candidates[0].Score >= 0.9 && (len(candidates) == 1 || candidates[0].Score-candidates[1].Score >= 0.2)
+	writeJSON(w, http.StatusOK, map[string]any{"title": title, "authors": authors, "candidates": candidates, "clear": clear})
 }
