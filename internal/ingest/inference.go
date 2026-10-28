@@ -86,6 +86,23 @@ func InferPath(kind Kind, path string) Proposal {
 }
 
 func inferPublication(parts []string, base string, p *Proposal) {
+	// "!" folders are categories, not authors or series. A side-stories folder keeps its books in the parent series.
+	sideStory := false
+	var kept []string
+	for i, part := range parts {
+		if i < len(parts)-1 && strings.HasPrefix(part, "!") {
+			if name := strings.ToLower(strings.TrimSpace(part[1:])); name == "side stories" || name == "side story" {
+				sideStory = true
+			}
+			continue
+		}
+		kept = append(kept, part)
+	}
+	if len(kept) < len(parts) && len(kept) == 2 {
+		p.Series = cleanYear(display(kept[0]), p)
+		p.add("series", p.Series, "series folder", Medium)
+	}
+	parts = kept
 	if len(parts) >= 3 {
 		p.Authors = []string{display(parts[len(parts)-3])}
 		p.Series = cleanYear(display(parts[len(parts)-2]), p)
@@ -114,6 +131,10 @@ func inferPublication(parts []string, base string, p *Proposal) {
 		}
 	}
 	p.add("title", p.Title, "filename", Medium)
+	if sideStory && !strings.Contains(strings.ToLower(p.Title), "side stor") {
+		p.Title += " (Side Story)"
+		p.add("title", p.Title, "side stories folder", Medium)
+	}
 }
 
 func inferVideo(parts []string, base string, p *Proposal) {

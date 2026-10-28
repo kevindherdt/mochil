@@ -87,3 +87,21 @@ func TestVolumeAndPartBecomeADecimalIndex(t *testing.T) {
 		t.Fatalf("%v", got.SeriesIndex)
 	}
 }
+
+func TestSideStoriesStayInTheirSeriesAndAreMarkedInTheTitle(t *testing.T) {
+	got := InferPath(Publication, "Mushoku Tensei/!Side Stories/Mushoku Tensei - Roxy.epub")
+	if got.Series != "Mushoku Tensei" || got.Title != "Roxy (Side Story)" || got.SeriesIndex != nil {
+		t.Fatalf("%+v", got)
+	}
+	again := InferPath(Publication, "Rifujin/Mushoku Tensei/!Side Stories/Roxy Side Story.epub")
+	if again.Series != "Mushoku Tensei" || again.Authors[0] != "Rifujin" || again.Title != "Roxy Side Story" {
+		t.Fatalf("%+v", again)
+	}
+}
+
+func TestACategoryFolderIsNeverTakenAsTheSeries(t *testing.T) {
+	got := InferPath(Publication, "!Romance/Some Series/Some Series - Vol 2.epub")
+	if got.Series != "Some Series" || len(got.Authors) != 0 {
+		t.Fatalf("%+v", got)
+	}
+}
