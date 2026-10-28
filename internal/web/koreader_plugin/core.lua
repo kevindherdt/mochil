@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.6.0"
+BoboBooks.release = "1.6.1"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -40,6 +40,14 @@ local pack = table.pack or function(...) return {n = select("#", ...), ...} end
 
 function BoboBooks:init()
     BoboBooks.instance = self
+    -- The designed page marks itself "pending" before it is drawn and clears the mark once it has been on screen for a
+    -- moment. A mark still there at start means KOReader went down while drawing it: it stays off from then on.
+    if G_reader_settings:readSetting("bobobooks_page_pending") then
+        G_reader_settings:saveSetting("bobobooks_page_pending", false)
+        G_reader_settings:saveSetting("bobobooks_designed_page", false)
+        G_reader_settings:saveSetting("bobobooks_designed_page_crashed", true)
+        logger.err("BoboBooks: KOReader stopped while showing the designed page; it is switched off")
+    end
     BoboBooks.hookMenus()
     self.device_id = G_reader_settings:readSetting("bobobooks_device_id")
     if not self.device_id then self.device_id = BoboBooks.newDeviceId(); G_reader_settings:saveSetting("bobobooks_device_id", self.device_id) end
@@ -842,6 +850,12 @@ function BoboBooks:menuEntries()
             {text=_("After every page"),radio=true,checked_func=function() return self:syncPolicy()=="page" end,callback=function() self:setSyncPolicy("page") end},
             {text=_("Manual only"),radio=true,checked_func=function() return self:syncPolicy()=="manual" end,callback=function() self:setSyncPolicy("manual") end},
         }},
+        {text=_("Designed home page (experimental)"), checked_func=function() return G_reader_settings:readSetting("bobobooks_designed_page") == true end,
+            callback=function()
+                local on = G_reader_settings:readSetting("bobobooks_designed_page") == true
+                G_reader_settings:saveSetting("bobobooks_designed_page", not on)
+                if not on then G_reader_settings:saveSetting("bobobooks_designed_page_crashed", false) end
+            end},
         {text=_("Pull reading position"),enabled_func=has_book,callback=function() self:pull(true) end},
         {text=_("Push reading position"),enabled_func=has_book,callback=function() self:push(true) end},
         {text=_("Sync highlights"),enabled_func=has_book,callback=function() self:syncAnnotations(true) end},
@@ -1020,13 +1034,28 @@ function BoboBooks:showHome(refresh)
         if not called then failure = home; home = nil
         elseif not home then failure = self.last_error or err or "" end
         if failure == "expired" then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.") end
-        local built, widget = pcall(self.buildHomeWidget, self, home, failure)
-        if not built then
-            logger.err("BoboBooks: home page layout failed, using the list: " .. tostring(widget))
+        local widget
+        if G_reader_settings:readSetting("bobobooks_designed_page") == true then
+            local built, designed = pcall(self.buildHomeWidget, self, home, failure)
+            if built then widget = designed
+            else logger.err("BoboBooks: home page layout failed, using the list: " .. tostring(designed)) end
+        end
+        local pending = widget ~= nil
+        if pending then
+            G_reader_settings:saveSetting("bobobooks_page_pending", true)
+            if G_reader_settings.flush then G_reader_settings:flush() end
+        else
             widget = self:buildHomeList(home, failure)
         end
         self.home_widget = widget
         UIManager:show(widget)
+        if pending then
+            -- Reaching this timer means the page was drawn and KOReader is still running.
+            UIManager:scheduleIn(3, function()
+                G_reader_settings:saveSetting("bobobooks_page_pending", false)
+                if G_reader_settings.flush then G_reader_settings:flush() end
+            end)
+        end
     end
     if NetworkMgr:willRerunWhenConnected(run) then return end
     run()

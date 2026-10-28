@@ -372,7 +372,7 @@ test("tapping the tab closes KOReader's menu and opens the BoboBooks page", func
     tab.callback()
     eq(closed, true, "KOReader's own menu should close first")
     local on_screen = table.concat(H.widgetText(H.shown[#H.shown]), "\n")
-    assert(on_screen:find("Go to", 1, true) and on_screen:find("Continue reading", 1, true), "the home page should be on screen, not another:\n" .. on_screen)
+    assert(on_screen:find("Continue reading", 1, true) and on_screen:find("kevin", 1, true), "the home page should be on screen, not another:\n" .. on_screen)
 end)
 
 
@@ -531,7 +531,10 @@ local function pageText(widget)
     end
     return table.concat(H.widgetText(widget), "\n")
 end
-local function openHome(plugin, respond)
+local function openHome(plugin, respond, plain)
+    -- The tests below are about the designed page unless they ask for the plain list.
+    G_reader_settings:saveSetting("bobobooks_designed_page", not plain)
+    G_reader_settings:saveSetting("bobobooks_page_pending", false)
     H.respond = respond
     plugin:showHome()
     return H.shown[#H.shown]
@@ -661,6 +664,46 @@ test("a layout that fails when measured falls back to the list instead of being 
     package.preload["ui/widget/container/framecontainer"] = real
     package.loaded["ui/widget/container/framecontainer"] = nil
     assert(page.item_table, "the broken layout must not be shown")
+end)
+
+test("the plain list is the default; the designed page has to be switched on", function()
+    local plugin = H.newPlugin()
+    G_reader_settings:saveSetting("bobobooks_designed_page", nil)
+    H.respond = function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end
+    plugin:showHome()
+    assert(H.shown[#H.shown].item_table, "the default page should be the plain list")
+end)
+
+test("the designed page is marked pending while it is drawn and cleared once it has been on screen", function()
+    local plugin = H.newPlugin()
+    openHome(plugin, function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end)
+    eq(G_reader_settings:readSetting("bobobooks_page_pending"), true, "it must be marked before it is drawn")
+    local cleared = false
+    for _, task in ipairs(H.scheduled) do if task.seconds == 3 then task.fn(); cleared = true end end
+    assert(cleared, "nothing clears the mark once the page is up")
+    eq(G_reader_settings:readSetting("bobobooks_page_pending"), false)
+end)
+
+test("after KOReader goes down while drawing the designed page, it is switched off for good", function()
+    G_reader_settings:saveSetting("bobobooks_designed_page", true)
+    G_reader_settings:saveSetting("bobobooks_page_pending", true) -- what a crash leaves behind
+    local plugin = H.newPlugin(); plugin:init()
+    eq(G_reader_settings:readSetting("bobobooks_designed_page"), false)
+    eq(G_reader_settings:readSetting("bobobooks_designed_page_crashed"), true)
+    H.respond = function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end
+    plugin:showHome()
+    assert(H.shown[#H.shown].item_table, "after a crash the plain list must be used")
+end)
+
+test("the plugin settings offer the designed page as a switch", function()
+    local plugin = H.newPlugin()
+    G_reader_settings:saveSetting("bobobooks_designed_page", false)
+    local entry
+    for _, candidate in ipairs(plugin:menuEntries()) do if candidate.text and candidate.text:find("Designed home page", 1, true) then entry = candidate end end
+    assert(entry, "no switch for the designed page")
+    eq(entry.checked_func(), false)
+    entry.callback()
+    eq(entry.checked_func(), true)
 end)
 
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
