@@ -371,7 +371,7 @@ test("tapping the tab closes KOReader's menu and opens the BoboBooks page", func
     assert(tab and tab.callback, "the tab should do something when tapped")
     tab.callback()
     eq(closed, true, "KOReader's own menu should close first")
-    assert(H.shown[#H.shown].is_menu, "the BoboBooks page should be on screen")
+    eq(H.shown[#H.shown].title, "BoboBooks", "the home page should be on screen, not another")
 end)
 
 
