@@ -18,7 +18,7 @@ local config = require("bobobooks_config")
 local loader = ... or {}
 
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
-BoboBooks.version = "1.3.1"
+BoboBooks.version = "1.3.2"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -106,7 +106,7 @@ end
 function BoboBooks:testConnection()
     local run = function()
         UIManager:nextTick(function()
-            local called, body, err = pcall(self.request, self, "GET", nil, true)
+            local called, body, err = pcall(self.request, self, "GET", nil, true, nil, true)
             local text
             if called and body and body.connected then text=_("Connected to BoboBooks as ") .. tostring(body.account) .. "."
             elseif called and err == "expired" then text=_("This pairing has expired. Download and install a new plugin from BoboBooks Settings.")
@@ -558,7 +558,9 @@ function BoboBooks:apply(position)
 end
 
 function BoboBooks:pull(interactive, linked_retry)
-    local body, err = self:request("GET")
+    -- Opening a book must never wait on a slow network: only a button the reader pressed may wait longer.
+    local body, err = self:request("GET", nil, false, nil, not interactive)
+    self.reachable = err ~= "network" and not (err or ""):find("^http_network")
     if (not body or not body.position) and err == "http_404" and not linked_retry then
         self:push(false)
         return self:pull(interactive, true)
@@ -581,12 +583,21 @@ end
 
 function BoboBooks:onReaderReady()
     self.last_fragment = self:currentFragment()
-    -- Let the book finish drawing first, and never pop a Wi-Fi prompt on open.
-    UIManager:scheduleIn(1, function()
-        if not self:isOnline() then return end
-        self:pull(false); self:syncAnnotations(false)
-        self:maybeCheckForUpdate()
-    end)
+    self.reachable = nil
+    -- Let the book finish drawing first, never pop a Wi-Fi prompt on open, and do the network work one short
+    -- step at a time: each step has its own few seconds, and an unreachable server ends the chain after the first.
+    local function step(delay, work)
+        UIManager:scheduleIn(delay, function()
+            if self.reachable == false or not self:isOnline() then return end
+            self.deadline = os.time() + 6
+            local ok, err = pcall(work)
+            self.deadline = nil
+            if not ok then logger.err("BoboBooks: sync step failed: " .. tostring(err)) end
+        end)
+    end
+    step(1, function() self:pull(false) end)
+    step(8, function() self:syncAnnotations(false) end)
+    step(20, function() self:maybeCheckForUpdate() end)
 end
 -- Closing a book or going to sleep must not hold the screen: one short time budget covers everything sent.
 -- Highlights are sent when a book closes; while sleeping only the position goes, edits are already sent after a pause.
@@ -813,15 +824,20 @@ function BoboBooks:menuEntries()
 end
 
 function BoboBooks:addToMainMenu(menu_items)
-    local entries = self:menuEntries()
-    local keys = {}
-    for index = 1, #entries do keys[index] = "bobobooks_" .. index end
-    if BoboBooks.registerTab(keys) then
+    -- Under Tools the entries are always there, so a problem with the top-bar tab can never leave the plugin without a menu.
+    local ok, err = pcall(function()
+        menu_items.bobobooks_tools = {text=_("BoboBooks Sync"),sorting_hint="tools",sub_item_table=self:menuEntries()}
+    end)
+    if not ok then logger.err("BoboBooks: menu failed: " .. tostring(err)) end
+    local tab_ok, tab_err = pcall(function()
+        local entries = self:menuEntries()
+        local keys = {}
+        for index = 1, #entries do keys[index] = "bobobooks_" .. index end
+        if not BoboBooks.registerTab(keys) then return end
         for index, entry in ipairs(entries) do menu_items[keys[index]] = entry end
         menu_items.bobobooks = {icon=BoboBooks.prepareIcon(), text=_("BoboBooks Sync")}
-    else
-        menu_items.bobobooks = {text=_("BoboBooks Sync"),sorting_hint="tools",sub_item_table=entries}
-    end
+    end)
+    if not tab_ok then logger.err("BoboBooks: top-bar tab failed: " .. tostring(tab_err)) end
 end
 
 -- KOReader calls these from its event loop and timers, where an uncaught error ends the reading session.

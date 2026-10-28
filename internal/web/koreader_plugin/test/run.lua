@@ -345,8 +345,8 @@ test("a KOReader without the menu tables keeps the entries under Tools", functio
     local menu = {}
     plugin:addToMainMenu(menu)
     package.preload["ui/elements/filemanager_menu_order"] = function() return H.menuOrders.filemanager end
-    eq(menu.bobobooks.sorting_hint, "tools")
-    assert(#menu.bobobooks.sub_item_table > 3, "the entries should still be reachable")
+    eq(menu.bobobooks_tools.sorting_hint, "tools")
+    assert(#menu.bobobooks_tools.sub_item_table > 3, "the entries should still be reachable")
 end)
 
 test("the icon is installed, and used only once KOReader can see it", function()
@@ -404,6 +404,70 @@ test("the plugin loads and works on a Lua 5.1 runtime without table.pack and tab
     table.pack, table.unpack = pack, unpack51
     rawset(_G, "unpack", nil)
     assert(ok, err)
+end)
+
+local function runOpenSteps()
+    local tasks = {}
+    for _, task in ipairs(H.scheduled) do if task.seconds >= 1 then tasks[#tasks + 1] = task end end
+    table.sort(tasks, function(a, b) return a.seconds < b.seconds end)
+    for _, task in ipairs(tasks) do task.fn() end
+    return tasks
+end
+
+test("opening a book only ever waits a few seconds on the network", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{position = {koreader_locator = "/body/DocFragment[3]/p[2]", updated_at = 1, fraction = 0.25}} end
+    plugin:onReaderReady()
+    runOpenSteps()
+    assert(#H.timeouts >= 1, "the open-time requests should set a timeout")
+    for _, t in ipairs(H.timeouts) do
+        assert(t.total <= 8, "an open-time request may wait " .. tostring(t.total) .. "s; the screen is frozen meanwhile")
+    end
+end)
+
+test("opening a book is spread over several short steps, not one long one", function()
+    local plugin = H.newPlugin()
+    plugin:onReaderReady()
+    local delays = {}
+    for _, task in ipairs(H.scheduled) do delays[#delays + 1] = task.seconds end
+    assert(#delays >= 3, "pull, highlights and the update check should each get their own step")
+end)
+
+test("an unreachable server ends the open-time work after one try", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return nil, "timeout" end
+    plugin:onReaderReady()
+    runOpenSteps()
+    eq(#H.requests, 1, "the other steps should not each wait on a dead network")
+end)
+
+test("test connection never waits longer than a few seconds", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return nil, "timeout" end
+    plugin:testConnection()
+    for _, task in ipairs(H.scheduled) do task.fn() end
+    assert(#H.timeouts >= 1)
+    for _, t in ipairs(H.timeouts) do assert(t.total <= 8, "waited " .. tostring(t.total)) end
+end)
+
+test("the Tools entry is always offered next to the top-bar tab", function()
+    local plugin = H.newPlugin()
+    local menu = {}
+    plugin:addToMainMenu(menu)
+    eq(menu.bobobooks_tools.sorting_hint, "tools")
+    assert(#menu.bobobooks_tools.sub_item_table >= 8)
+    assert(menu.bobobooks and menu.bobobooks.icon, "and the tab")
+end)
+
+test("a failure while building the tab still leaves the Tools entry", function()
+    local plugin = H.newPlugin()
+    package.preload["datastorage"] = function() error("boom") end
+    package.loaded["datastorage"] = nil
+    H.menuOrders.filemanager["KOMenu:menu_buttons"] = "not a list"
+    local menu = {}
+    plugin:addToMainMenu(menu)
+    assert(menu.bobobooks_tools, "the Tools entry must survive")
+    package.preload["datastorage"] = function() return {getDataDir = function() return H.datadir end} end
 end)
 
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
