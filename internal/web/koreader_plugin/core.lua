@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.6.2"
+BoboBooks.release = "1.6.3"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -1003,6 +1003,13 @@ function BoboBooks:buildHomeWidget(home, failure)
     widget[1] = FrameContainer:new{background = Blitbuffer.COLOR_WHITE, bordersize = 0, padding = 0, margin = 0, width = width, height = height, body}
     -- Measuring the page makes KOReader lay every widget out now, where a problem is caught, not while it draws.
     if type(widget[1].getSize) == "function" then widget[1]:getSize() end
+    -- Draw it once into a spare buffer first: a drawing error then becomes a message here instead of ending KOReader.
+    if type(widget.paintTo) == "function" then
+        local spare = Blitbuffer.new(width, height, Screen.bb and Screen.bb.getType and Screen.bb:getType() or nil)
+        local drawn, why = pcall(widget.paintTo, widget, spare, 0, 0)
+        if spare.free then spare:free() end
+        if not drawn then error(why, 0) end
+    end
     widget.key_events = {Close = {{"Back"}, doc = "close"}}
     widget.onClose = function() close(); return true end
     widget.onCloseWidget = function() if self.home_widget == widget then self.home_widget = nil end end
@@ -1074,8 +1081,13 @@ function BoboBooks:showHome(refresh)
         local widget
         if G_reader_settings:readSetting("bobobooks_designed_page") == true then
             local built, designed = pcall(self.buildHomeWidget, self, home, failure)
-            if built then widget = designed
-            else logger.err("BoboBooks: home page layout failed, using the list: " .. tostring(designed)) end
+            if built then
+                widget = designed
+                G_reader_settings:saveSetting("bobobooks_designed_page_error", false)
+            else
+                logger.err("BoboBooks: home page layout failed, using the list: " .. tostring(designed))
+                G_reader_settings:saveSetting("bobobooks_designed_page_error", tostring(designed):sub(1, 400))
+            end
         end
         local pending = widget ~= nil
         if pending then
@@ -1116,6 +1128,9 @@ function BoboBooks:showInstallDetails()
     local lines = {_("Running version ") .. BoboBooks.release, _("Folder: ") .. tostring(loader.dir or "unknown")}
     local installed = G_reader_settings:readSetting("bobobooks_installed_version")
     if installed then lines[#lines + 1] = _("Last update installed: ") .. tostring(installed) end
+    local page_error = G_reader_settings:readSetting("bobobooks_designed_page_error")
+    if page_error then lines[#lines + 1] = _("The designed page could not be drawn: ") .. tostring(page_error) end
+    if G_reader_settings:readSetting("bobobooks_designed_page_crashed") then lines[#lines + 1] = _("KOReader stopped while showing the designed page, so it is off.") end
     if BoboBooks.fallback_error then lines[#lines + 1] = _("The newest version could not start, so the previous one is used: ") .. BoboBooks.fallback_error end
     UIManager:show(InfoMessage:new{text=table.concat(lines, "\n")})
 end

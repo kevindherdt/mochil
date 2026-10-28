@@ -773,6 +773,23 @@ test("a row that is switched off does nothing when tapped", function()
     eq(#H.closed, closed); eq(#H.shown, shown)
 end)
 
+test("a page that cannot be drawn is caught before it is shown, and the reason is kept", function()
+    local plugin = H.newPlugin()
+    local real = H.widgetModules["ui/widget/container/inputcontainer"]
+    package.preload["ui/widget/container/inputcontainer"] = function()
+        return {new = function(_, fields) fields.paintTo = function() error("attempt to index a nil value (drawing)") end; return fields end}
+    end
+    package.loaded["ui/widget/container/inputcontainer"] = nil
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end)
+    package.preload["ui/widget/container/inputcontainer"] = real
+    package.loaded["ui/widget/container/inputcontainer"] = nil
+    assert(page.item_table, "an undrawable page must not be shown")
+    local reason = G_reader_settings:readSetting("bobobooks_designed_page_error")
+    assert(reason and reason:find("drawing", 1, true), "the reason should be kept for the install details")
+    plugin:showInstallDetails()
+    assert(H.shown[#H.shown].text:find("could not be drawn", 1, true) and H.shown[#H.shown].text:find("drawing", 1, true))
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

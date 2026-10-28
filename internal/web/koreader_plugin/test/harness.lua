@@ -90,7 +90,7 @@ for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container
     package.preload[name] = H.widgetModules[name]
 end
 preload("ui/font", {getFace = function(_, name, size) return {name = name, size = size} end})
-preload("ffi/blitbuffer", {COLOR_WHITE = 1})
+preload("ffi/blitbuffer", {COLOR_WHITE = 1, new = function() return {free = function() end} end})
 -- Every piece of text on a widget and everything inside it.
 function H.widgetText(widget, seen, out)
     seen, out = seen or {}, out or {}
