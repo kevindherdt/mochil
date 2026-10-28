@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.6.3"
+BoboBooks.release = "1.6.4"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -974,6 +974,8 @@ function BoboBooks:buildHomeWidget(home, failure)
         -- How many cards fit under what is already there; the same book on the shelf twice is shown once.
         local used = 0
         pcall(function() used = body:getSize().h end)
+        -- Measuring makes the group remember where each item goes; items added afterwards need that forgotten.
+        if body.resetLayout then body:resetLayout() end
         local card_height = Screen:scaleBySize(104)
         local room = math.max(1, math.floor((height - used - Screen:scaleBySize(80)) / (card_height + Screen:scaleBySize(8))))
         local list, seen, shown = type(home.continue) == "table" and home.continue or {}, {}, 0

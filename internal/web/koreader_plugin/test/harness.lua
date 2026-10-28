@@ -87,6 +87,43 @@ for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container
         "ui/widget/verticalspan", "ui/widget/textwidget", "ui/widget/titlebar", "ui/widget/buttontable", "ui/widget/progresswidget", "ui/geometry"} do
     H.widgetModules = H.widgetModules or {}
     H.widgetModules[name] = function() return {new = function(_, fields) return fields or {} end} end
+    if name == "ui/widget/verticalgroup" then
+        -- Like KOReader's: the layout is worked out once and remembered, so items added after that have no position.
+        H.widgetModules[name] = function()
+            local Group = {}
+            Group.__index = Group
+            function Group:new(fields) return setmetatable(fields or {}, Group) end
+            function Group:getSize()
+                if not self._size then
+                    self._size = {w = 0, h = 0}; self._offsets = {}
+                    for i, widget in ipairs(self) do
+                        local size = widget.getSize and widget:getSize() or {w = 0, h = 10}
+                        self._offsets[i] = {x = size.w, y = self._size.h}
+                        self._size.h = self._size.h + size.h
+                    end
+                end
+                return self._size
+            end
+            function Group:resetLayout() self._size = nil; self._offsets = {} end
+            function Group:paintTo(bb, x, y)
+                self:getSize()
+                for i, widget in ipairs(self) do
+                    local at = y + self._offsets[i].y -- fails for an item added after the layout was remembered
+                    if widget.paintTo then widget:paintTo(bb, x, at) end
+                end
+            end
+            return Group
+        end
+    elseif name:find("container") then
+        H.widgetModules[name] = function()
+            return {new = function(_, fields)
+                fields = fields or {}
+                fields.paintTo = function(self, bb, x, y) for _, child in ipairs(self) do if type(child) == "table" and child.paintTo then child:paintTo(bb, x, y) end end end
+                fields.getSize = fields.getSize or function(self) return {w = 0, h = 0} end
+                return fields
+            end}
+        end
+    end
     package.preload[name] = H.widgetModules[name]
 end
 preload("ui/font", {getFace = function(_, name, size) return {name = name, size = size} end})
