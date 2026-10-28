@@ -18,7 +18,7 @@ local config = require("bobobooks_config")
 local loader = ... or {}
 
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
-BoboBooks.version = "1.3.0"
+BoboBooks.version = "1.3.1"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -826,14 +826,17 @@ end
 
 -- KOReader calls these from its event loop and timers, where an uncaught error ends the reading session.
 -- Every entry point therefore catches its own failures, logs them, and (for a button the reader pressed) says so.
+-- KOReader's LuaJIT is Lua 5.1: table.pack and table.unpack exist only if it was built with 5.2 compatibility.
+local unpack = table.unpack or unpack
+local pack = table.pack or function(...) return {n = select("#", ...), ...} end
 local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=true}
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
-        local results = table.pack(pcall(method, self, ...))
-        if results[1] then return table.unpack(results, 2, results.n) end
+        local results = pack(pcall(method, self, ...))
+        if results[1] then return unpack(results, 2, results.n) end
         logger.err("BoboBooks: " .. name .. " failed: " .. tostring(results[2]))
         if INTERACTIVE[name] and (...) == true then
             pcall(function() UIManager:show(InfoMessage:new{text=_("BoboBooks hit a problem. Details are in the KOReader log."), timeout=5}) end)

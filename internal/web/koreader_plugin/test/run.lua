@@ -388,6 +388,24 @@ test("a working connection says who it is connected as", function()
     assert(H.shown[#H.shown].text:find("kevin", 1, true))
 end)
 
+test("the plugin loads and works on a Lua 5.1 runtime without table.pack and table.unpack", function()
+    local pack, unpack51 = table.pack, table.unpack
+    table.pack, table.unpack = nil, nil
+    rawset(_G, "unpack", unpack51)
+    local ok, err = pcall(function()
+        local plugin = H.newPlugin()
+        plugin:init()
+        plugin:push(true)
+        eq(#H.requests, 1, "a push should still be sent")
+        local menu = {}
+        plugin:addToMainMenu(menu)
+        assert(menu.bobobooks, "the menu entry should still be registered")
+    end)
+    table.pack, table.unpack = pack, unpack51
+    rawset(_G, "unpack", nil)
+    assert(ok, err)
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)
