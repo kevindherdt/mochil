@@ -35,6 +35,7 @@ import { createAlphabetPeek } from "./alphabet-peek.js?v=1";
 import { createPublicationDestinations } from "./publication-destinations.js?v=7";
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
+import { showEditorLink } from "./editor-link.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -340,3 +341,4 @@ shellLayout = createShellLayout({
 
 libraryLoader.load().then(() => viewRoute.restore());
 registerServiceWorker();
+void showEditorLink(document, fetch);

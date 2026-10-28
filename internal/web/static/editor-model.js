@@ -1,0 +1,105 @@
+// The editor's rules, apart from the page: what an edit is, and how bulk actions turn a selection into edits.
+// An edit is { [bookId]: { [field]: value } }. An empty value means "back to what the files say".
+
+export const FIELDS = ["title", "authors", "series", "series_index"];
+
+export function fieldValue(row, field) {
+  if (field === "authors") return (row.authors || []).join(" & ");
+  if (field === "series_index") return row.series_index == null ? "" : String(row.series_index);
+  return row[field] || "";
+}
+
+export function validate(field, value) {
+  const text = String(value ?? "").trim();
+  if (field === "title" && !text) return "A title cannot be empty.";
+  if (field === "series_index" && text) {
+    const number = Number(text);
+    if (!Number.isFinite(number) || number <= 0) return "A volume number must be a positive number.";
+  }
+  return "";
+}
+
+// stage records one edit, or forgets it when the value is back to what the row already says.
+export function stage(pending, row, field, value) {
+  const next = { ...pending };
+  const fields = { ...(next[row.id] || {}) };
+  const text = String(value ?? "").trim();
+  if (text === fieldValue(row, field)) delete fields[field];
+  else fields[field] = text;
+  if (Object.keys(fields).length) next[row.id] = fields;
+  else delete next[row.id];
+  return next;
+}
+
+export function merge(pending, changes, rows) {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  let next = pending;
+  for (const [id, fields] of Object.entries(changes)) {
+    const row = byId.get(id);
+    if (!row) continue;
+    for (const [field, value] of Object.entries(fields)) next = stage(next, row, field, value);
+  }
+  return next;
+}
+
+// withPending is the row as it would look once the pending edits are saved.
+export function withPending(row, pending) {
+  const fields = pending[row.id];
+  if (!fields) return row;
+  const out = { ...row };
+  if ("title" in fields) out.title = fields.title;
+  if ("authors" in fields) out.authors = fields.authors ? fields.authors.split(" & ").map((name) => name.trim()).filter(Boolean) : row.authors;
+  if ("series" in fields) out.series = fields.series;
+  if ("series_index" in fields) out.series_index = fields.series_index === "" ? null : Number(fields.series_index);
+  return out;
+}
+
+export const pendingCount = (pending) => Object.values(pending).reduce((total, fields) => total + Object.keys(fields).length, 0);
+
+export function setAll(rows, field, value) {
+  return Object.fromEntries(rows.map((row) => [row.id, { [field]: String(value).trim() }]));
+}
+
+// renumber gives the rows, in the order given, the numbers start, start+step, ...
+export function renumber(rows, start = 1, step = 1) {
+  const clean = (number) => String(Math.round(number * 1000) / 1000);
+  return Object.fromEntries(rows.map((row, index) => [row.id, { series_index: clean(start + index * step) }]));
+}
+
+// replaceText swaps text inside a field. With prefixOnly, only text at the start is removed or swapped, which is what
+// stripping "Series - " from titles needs.
+export function replaceText(rows, field, find, replacement = "", { prefixOnly = false, matchCase = false } = {}) {
+  if (!find) return {};
+  const changes = {};
+  const flags = matchCase ? "g" : "gi";
+  const escaped = find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(prefixOnly ? `^${escaped}` : escaped, prefixOnly ? (matchCase ? "" : "i") : flags);
+  for (const row of rows) {
+    const before = fieldValue(row, field);
+    const after = before.replace(pattern, () => replacement).replace(/\s{2,}/g, " ").trim();
+    if (after !== before) changes[row.id] = { [field]: after };
+  }
+  return changes;
+}
+
+export function request(library, pending, { preview = false, reset = [] } = {}) {
+  return { library, changes: pending, reset, preview };
+}
+
+// A short sentence for a status badge; the order is the order a person should fix things in.
+const ISSUE_TEXT = {
+  duplicate: "Duplicate number",
+  no_author: "No author",
+  no_number: "In a series but has no number",
+  side_story: "Side story",
+};
+export const issueText = (issue) => ISSUE_TEXT[issue] || issue;
+export const FILTERS = [
+  ["all", "All"],
+  ["issues", "Needs review"],
+  ["no_author", "No author"],
+  ["no_number", "No number"],
+  ["duplicate", "Duplicates"],
+  ["side_story", "Side stories"],
+  ["edited", "Edited"],
+];

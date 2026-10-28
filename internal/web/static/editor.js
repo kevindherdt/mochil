@@ -1,0 +1,296 @@
+import { FIELDS, FILTERS, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, stage, validate, withPending } from "./editor-model.js?v=1";
+
+const $ = (selector) => document.querySelector(selector);
+const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
+const PAGE = 200;
+const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (_) {} };
+const recall = (key) => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+
+// The same palette and light/dark choice as the rest of the app.
+const root = document.documentElement;
+const mode = recall("bobobooks-theme-mode") || recall("bobobooks-theme") || "system";
+root.dataset.palette = recall("bobobooks-palette") || "bobobooks";
+root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
+
+const state = {
+  libraries: [], library: "", filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
+  pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
+  density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
+};
+
+async function api(path, options) {
+  const response = await fetch(path, options && { ...options, headers: { "Content-Type": "application/json" }, body: JSON.stringify(options.body) });
+  if (!response.ok) throw new Error((await response.text()).trim() || `HTTP ${response.status}`);
+  return response.json();
+}
+
+const shown = (row) => withPending(row, state.pending);
+const status = (text) => { $("#ed-status").textContent = text; };
+
+async function loadRows(append = false) {
+  const target = append ? state.rows.length + PAGE : Math.max(state.rows.length, PAGE);
+  const rows = [];
+  let reply;
+  try {
+    while (rows.length < target) {
+      const query = new URLSearchParams({ library: state.library, filter: state.filter, q: state.q, offset: String(rows.length), limit: String(PAGE) });
+      reply = await api(`/api/metadata/editor/books?${query}`);
+      rows.push(...reply.items);
+      if (!reply.items.length || rows.length >= reply.total) break;
+    }
+  } catch (error) {
+    status(`Could not load books: ${error.message}`);
+    return;
+  }
+  state.rows = rows;
+  state.total = reply?.total ?? 0;
+  state.counts = reply?.counts ?? {};
+  state.libraryTotal = reply?.library_total ?? 0;
+  const ids = new Set(rows.map((row) => row.id));
+  state.selected = new Set([...state.selected].filter((id) => ids.has(id)));
+  render();
+}
+
+function render() {
+  document.body.classList.toggle("ed-comfortable", state.density === "comfortable");
+  document.querySelectorAll("[data-density]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.density === state.density)));
+  $("#ed-filters").innerHTML = FILTERS.map(([id, label]) => {
+    const count = id === "all" ? state.libraryTotal : id === "issues" ? ["duplicate", "no_author", "no_number"].reduce((n, k) => n + (state.counts[k] || 0), 0) : state.counts[id] || 0;
+    return `<button type="button" data-filter="${id}" aria-pressed="${state.filter === id}">${label}<small>${count}</small></button>`;
+  }).join("");
+  const rows = state.rows.map((row, index) => ({ row, view: shown(row), index }));
+  $("#ed-body").innerHTML = rows.map(({ row, view, index }) => {
+    const changed = state.pending[row.id] || {};
+    const cells = FIELDS.map((field, col) => {
+      const text = field === "authors" ? (view.authors || []).join(" & ") : fieldValue(view, field);
+      const focus = state.focus.row === index && state.focus.col === col;
+      return `<td data-field="${field}" data-row="${index}" data-col="${col}" data-changed="${field in changed}" data-focus="${focus}" class="${field === "series_index" ? "ed-num" : ""}" title="${escapeHTML(text)}">${escapeHTML(text)}</td>`;
+    }).join("");
+    const badges = (row.issues || []).map((issue) => `<span class="ed-badge ${issue === "side_story" ? "" : "warn"}">${escapeHTML(issueText(issue))}</span>`).join("") +
+      (state.resets.has(row.id) ? '<span class="ed-badge edited">Will reset</span>' : row.edited ? '<span class="ed-badge edited">Edited</span>' : "");
+    return `<tr data-id="${escapeHTML(row.id)}" data-selected="${state.selected.has(row.id)}"><td><input type="checkbox" data-select="${escapeHTML(row.id)}" aria-label="Select ${escapeHTML(row.title)}" ${state.selected.has(row.id) ? "checked" : ""}></td>` +
+      `<td>${state.density === "comfortable" ? `<img loading="lazy" alt="" src="/covers/${encodeURIComponent(state.library)}/${encodeURIComponent(row.id)}">` : ""}</td>${cells}<td>${escapeHTML((row.format || "").toUpperCase())}</td><td>${badges}</td></tr>`;
+  }).join("");
+  const more = state.rows.length < state.total;
+  $("#ed-more").hidden = !more;
+  $("#ed-more").textContent = `Load more (${state.total - state.rows.length} left)`;
+  status(state.total ? `Showing ${state.rows.length} of ${state.total} books` : "No books match.");
+  const count = state.selected.size;
+  $("#ed-selection").hidden = count === 0;
+  $("#ed-selected-count").textContent = `${count} selected`;
+  $("#ed-all").checked = count > 0 && count === state.rows.length;
+  const edits = pendingCount(state.pending) + state.resets.size;
+  $("#ed-save").hidden = edits === 0;
+  $("#ed-save-text").textContent = `${edits} unsaved ${edits === 1 ? "change" : "changes"}`;
+}
+
+// ---- editing a cell -------------------------------------------------------------------------------------------
+function cellAt(row, col) { return document.querySelector(`td[data-row="${row}"][data-col="${col}"]`); }
+
+function moveFocus(dRow, dCol) {
+  const row = Math.min(state.rows.length - 1, Math.max(0, state.focus.row + dRow));
+  const col = Math.min(FIELDS.length - 1, Math.max(0, state.focus.col + dCol));
+  state.focus = { row, col };
+  document.querySelectorAll('td[data-focus="true"]').forEach((cell) => { cell.dataset.focus = "false"; });
+  const cell = cellAt(row, col);
+  if (cell) { cell.dataset.focus = "true"; cell.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+}
+
+function startEdit(initial) {
+  const cell = cellAt(state.focus.row, state.focus.col);
+  const row = state.rows[state.focus.row];
+  if (!cell || !row || state.editing) return;
+  const field = FIELDS[state.focus.col];
+  const input = document.createElement("input");
+  input.className = "ed-cell";
+  input.type = "text";
+  input.value = initial ?? fieldValue(shown(row), field);
+  input.setAttribute("aria-label", `Edit ${field.replace("_", " ")}`);
+  if (field === "series_index") input.inputMode = "decimal";
+  cell.textContent = "";
+  cell.append(input);
+  state.editing = true;
+  input.focus();
+  if (initial === undefined) input.select();
+  let finished = false;
+  const finish = (commit, dRow = 0, dCol = 0) => {
+    if (finished) return true;
+    if (commit) {
+      const problem = validate(field, input.value);
+      if (problem) { status(problem); input.focus(); return false; }
+      state.pending = stage(state.pending, row, field, input.value);
+    }
+    finished = true;
+    state.editing = false;
+    render();
+    moveFocus(dRow, dCol);
+    return true;
+  };
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); finish(true, 1, 0); }
+    else if (event.key === "Tab") { event.preventDefault(); finish(true, 0, event.shiftKey ? -1 : 1); }
+    else if (event.key === "Escape") { event.preventDefault(); finish(false); }
+  });
+  input.addEventListener("blur", () => finish(true));
+}
+
+document.addEventListener("keydown", (event) => {
+  if (state.editing || document.querySelector("dialog[open]") || event.target.closest?.("input,select,textarea,button")) return;
+  const move = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
+  if (move) { event.preventDefault(); moveFocus(...move); }
+  else if (event.key === "Enter" || event.key === "F2") { event.preventDefault(); startEdit(); }
+  else if (event.key === " " && state.rows[state.focus.row]) { event.preventDefault(); toggle(state.rows[state.focus.row].id, event.shiftKey); }
+  else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); startEdit(event.key); }
+});
+
+$("#ed-body").addEventListener("click", (event) => {
+  const box = event.target.closest("[data-select]");
+  if (box) { toggle(box.dataset.select, event.shiftKey); return; }
+  const cell = event.target.closest("td[data-field]");
+  if (!cell || state.editing) return;
+  state.focus = { row: Number(cell.dataset.row), col: Number(cell.dataset.col) };
+  moveFocus(0, 0);
+});
+$("#ed-body").addEventListener("dblclick", (event) => { if (event.target.closest("td[data-field]")) startEdit(); });
+
+function toggle(id, range) {
+  const ids = state.rows.map((row) => row.id);
+  if (range && state.anchor && ids.includes(state.anchor)) {
+    const [from, to] = [ids.indexOf(state.anchor), ids.indexOf(id)].sort((a, b) => a - b);
+    for (const between of ids.slice(from, to + 1)) state.selected.add(between);
+  } else if (state.selected.has(id)) state.selected.delete(id);
+  else state.selected.add(id);
+  state.anchor = id;
+  render();
+}
+
+$("#ed-all").addEventListener("change", (event) => {
+  state.selected = event.target.checked ? new Set(state.rows.map((row) => row.id)) : new Set();
+  render();
+});
+
+// ---- dialogs --------------------------------------------------------------------------------------------------
+function ask(title, bodyHTML, okLabel, onOk) {
+  return new Promise((resolve) => {
+    const dialog = $("#ed-dialog");
+    $("#ed-dialog-title").textContent = title;
+    $("#ed-dialog-body").innerHTML = bodyHTML;
+    $("#ed-dialog-error").textContent = "";
+    $("#ed-dialog-ok").textContent = okLabel;
+    $("#ed-dialog-ok").onclick = async (event) => {
+      event.preventDefault();
+      const problem = await onOk(new FormData($("#ed-dialog-form")));
+      if (problem) { $("#ed-dialog-error").textContent = problem; return; }
+      dialog.close("ok");
+    };
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
+    dialog.returnValue = "";
+    dialog.showModal();
+    dialog.querySelector("input,select")?.focus();
+  });
+}
+
+const selectedRows = () => state.rows.filter((row) => state.selected.has(row.id));
+const apply = (changes) => { state.pending = merge(state.pending, changes, state.rows); render(); };
+
+const actions = {
+  series: () => ask("Set series", '<label>Series for the selected books<input type="text" name="value" autocomplete="off"></label><p>Leave it empty to take the series back to what the files say.</p>', "Set series", (form) => { apply(setAll(selectedRows(), "series", form.get("value") || "")); return ""; }),
+  authors: () => ask("Set author", '<label>Author (use " & " between several)<input type="text" name="value" autocomplete="off"></label>', "Set author", (form) => {
+    if (!String(form.get("value") || "").trim()) return "Type an author, or use Reset to files to go back to the book's own.";
+    apply(setAll(selectedRows(), "authors", form.get("value"))); return "";
+  }),
+  renumber: () => ask("Renumber in the order shown", '<label>First number<input type="number" name="start" value="1" step="any" min="0"></label><label>Step<input type="number" name="step" value="1" step="any" min="0"></label><p>The selected books get consecutive numbers in the order they are listed (series, then number).</p>', "Renumber", (form) => {
+    const start = Number(form.get("start")), step = Number(form.get("step"));
+    if (!(start > 0) || !(step > 0)) return "Use a first number and step above zero.";
+    apply(renumber(selectedRows(), start, step)); return "";
+  }),
+  replace: () => ask("Find & replace", '<label>In<select name="field"><option value="title">Title</option><option value="series">Series</option><option value="authors">Author</option></select></label><label>Find<input type="text" name="find" autocomplete="off"></label><label>Replace with (empty removes it)<input type="text" name="replacement" autocomplete="off"></label><label><input type="checkbox" name="prefix"> Only at the start (strips a prefix like “Series - ”)</label><label><input type="checkbox" name="case"> Match case</label>', "Replace", (form) => {
+    if (!form.get("find")) return "Type the text to find.";
+    const changes = replaceText(selectedRows(), form.get("field"), form.get("find"), form.get("replacement") || "", { prefixOnly: Boolean(form.get("prefix")), matchCase: Boolean(form.get("case")) });
+    const blocked = Object.entries(changes).find(([, fields]) => validate("title", fields.title ?? "x"));
+    if (blocked) return "That would leave a title empty.";
+    if (!Object.keys(changes).length) return "Nothing in the selection contains that text.";
+    apply(changes); return "";
+  }),
+  reset: () => { for (const id of state.selected) { state.resets.add(id); delete state.pending[id]; } render(); },
+  clear: () => { state.selected = new Set(); render(); },
+};
+$("#ed-selection").addEventListener("click", (event) => { const name = event.target.closest("[data-action]")?.dataset.action; if (name) actions[name](); });
+
+// ---- saving ---------------------------------------------------------------------------------------------------
+const label = (field) => ({ title: "Title", authors: "Author", series: "Series", series_index: "Number", all: "Everything" })[field] || field;
+
+async function review() {
+  const body = request(state.library, state.pending, { preview: true, reset: [...state.resets] });
+  let preview;
+  try { preview = await api("/api/metadata/editor/edit", { method: "POST", body }); } catch (error) { status(error.message); return; }
+  const rows = preview.changes.map((c) => `<tr><td>${escapeHTML(c.title)}</td><td>${label(c.field)}</td><td><del>${escapeHTML(c.from || "—")}</del></td><td><ins>${escapeHTML(c.to || "from the files")}</ins></td></tr>`).join("");
+  const saved = await ask(`Save ${preview.changes.length} ${preview.changes.length === 1 ? "change" : "changes"}?`,
+    `<div class="ed-changes"><table><thead><tr><th>Book</th><th>Field</th><th>Was</th><th>Becomes</th></tr></thead><tbody>${rows}</tbody></table></div><p>BoboBooks keeps these edits. Your book files are not changed, and you can undo right after saving.</p>`, "Save", async () => {
+      try {
+        const done = await api("/api/metadata/editor/edit", { method: "POST", body: { ...body, preview: false } });
+        state.undo = done.undo;
+        return "";
+      } catch (error) { return error.message; }
+    });
+  if (!saved) return;
+  const count = preview.changes.length;
+  state.pending = {}; state.resets = new Set();
+  await loadRows();
+  toast(`Saved ${count} ${count === 1 ? "change" : "changes"}.`);
+}
+
+function toast(text) {
+  $("#ed-toast-text").textContent = text;
+  $("#ed-toast").hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { $("#ed-toast").hidden = true; }, 15000);
+}
+$("#ed-undo").addEventListener("click", async () => {
+  try {
+    await api("/api/metadata/editor/undo", { method: "POST", body: { token: state.undo } });
+    $("#ed-toast").hidden = true;
+    await loadRows();
+    status("Undone.");
+  } catch (error) { $("#ed-toast-text").textContent = error.message; }
+});
+$("#ed-review").addEventListener("click", review);
+$("#ed-discard").addEventListener("click", () => { state.pending = {}; state.resets = new Set(); render(); });
+window.addEventListener("beforeunload", (event) => { if (pendingCount(state.pending) + state.resets.size) event.preventDefault(); });
+
+// ---- controls -------------------------------------------------------------------------------------------------
+$("#ed-filters").addEventListener("click", (event) => {
+  const filter = event.target.closest("[data-filter]")?.dataset.filter;
+  if (filter) { state.filter = filter; state.rows = []; loadRows(); }
+});
+let searchTimer;
+$("#ed-search").addEventListener("input", (event) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.q = event.target.value.trim(); state.rows = []; loadRows(); }, 250);
+});
+$("#ed-more").addEventListener("click", () => loadRows(true));
+$("#ed-library").addEventListener("change", (event) => {
+  if (pendingCount(state.pending) + state.resets.size && !confirm("You have unsaved changes in this library. Leave them behind?")) { event.target.value = state.library; return; }
+  state.library = event.target.value; state.pending = {}; state.resets = new Set(); state.selected = new Set(); state.rows = []; state.filter = "all";
+  remember("bobobooks-editor-library", state.library);
+  loadRows();
+});
+document.querySelectorAll("[data-density]").forEach((button) => button.addEventListener("click", () => {
+  state.density = button.dataset.density;
+  remember("bobobooks-editor-density", state.density);
+  render();
+}));
+
+async function start() {
+  try {
+    state.libraries = (await api("/api/libraries")).filter((library) => PUBLICATION_KINDS.has(library.kind));
+  } catch (error) { status(`Could not load libraries: ${error.message}`); return; }
+  if (!state.libraries.length) { status("There are no book libraries to edit."); return; }
+  const wanted = new URLSearchParams(location.search).get("library") || recall("bobobooks-editor-library");
+  state.library = state.libraries.some((library) => library.id === wanted) ? wanted : state.libraries[0].id;
+  $("#ed-library").innerHTML = state.libraries.map((library) => `<option value="${escapeHTML(library.id)}">${escapeHTML(library.name)}</option>`).join("");
+  $("#ed-library").value = state.library;
+  await loadRows();
+}
+start();

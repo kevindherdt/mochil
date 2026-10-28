@@ -34,6 +34,12 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.assets(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/readium/"):
 		m.readiumBook(w, r)
+	case r.URL.Path == "/editor":
+		if !m.moduleOn("editor") {
+			http.NotFound(w, r)
+			return
+		}
+		m.serveStatic(w, r, "static/editor.html")
 	case strings.HasPrefix(r.URL.Path, "/reader/"):
 		m.reader(w, r)
 	case strings.HasPrefix(r.URL.Path, "/videos/"):

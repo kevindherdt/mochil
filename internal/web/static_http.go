@@ -75,7 +75,7 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 	if strings.HasPrefix(name, "static/dist/") && name != "static/dist/manifest.json" {
 		// Bundle file names carry a content hash, so they never change.
 		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-	} else if strings.HasPrefix(name, "static/") && name != "static/index.html" && name != "static/reader.html" && name != "static/reader-readium.html" {
+	} else if strings.HasPrefix(name, "static/") && name != "static/index.html" && name != "static/reader.html" && name != "static/reader-readium.html" && name != "static/editor.html" {
 		if path.Ext(name) == ".js" {
 			// ES modules import one another by URL. Revalidate them so a deploy
 			// cannot combine a new parent with an old, immutable dependency.
