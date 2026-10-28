@@ -291,62 +291,81 @@ test("with nothing usable the loader offers a reinstall instead of failing", fun
 end)
 
 -- ===== the top-bar tab =====
--- What KOReader's menu sorter needs for a tab: its id in the button list, an entry with an icon, and an item
--- list in which every id has an entry.
-local function tabIsValid(order, menu_items)
-    local listed = 0
-    for _, name in ipairs(order["KOMenu:menu_buttons"]) do if name == "bobobooks" then listed = listed + 1 end end
-    if listed ~= 1 then return false, "listed " .. listed .. " times" end
-    if not menu_items.bobobooks or not menu_items.bobobooks.icon then return false, "no icon" end
-    if type(order.bobobooks) ~= "table" or #order.bobobooks == 0 then return false, "no items" end
-    for _, key in ipairs(order.bobobooks) do if not menu_items[key] then return false, "missing item " .. key end end
-    return true
+-- KOReader builds its tabs in setUpdateItemTable; the plugin adds one after the search tab once that has run.
+local function freshMenus()
+    local BoboBooks = getmetatable(H.newPlugin()).__index
+    BoboBooks.hooked = nil
+    for module in pairs(H.menus) do H.menus[module] = nil; package.loaded[module] = nil end
+    return BoboBooks
 end
+local function openMenu(module)
+    local menu = setmetatable({}, {__index = require(module)})
+    menu:setUpdateItemTable()
+    return menu
+end
+local function iconsOf(menu) local icons = {} for _, tab in ipairs(menu.tab_item_table) do icons[#icons + 1] = tab.icon end return icons end
 
 test("BoboBooks gets its own tab right after search, in both menus", function()
-    local plugin = H.newPlugin()
-    local menu = {}
-    plugin:addToMainMenu(menu)
-    for _, name in ipairs{"filemanager", "reader"} do
-        local ok, why = tabIsValid(H.menuOrders[name], menu)
-        assert(ok, name .. ": " .. tostring(why))
-        local buttons = H.menuOrders[name]["KOMenu:menu_buttons"]
-        for position, id in ipairs(buttons) do if id == "search" then eq(buttons[position + 1], "bobobooks", name .. ": not next to search") end end
+    freshMenus()
+    local plugin = H.newPlugin(); plugin:init()
+    for module, tabs in pairs{["apps/filemanager/filemanagermenu"] = "appbar.search", ["apps/reader/modules/readermenu"] = "appbar.search"} do
+        local menu = openMenu(module)
+        local icons = iconsOf(menu)
+        for position, icon in ipairs(icons) do
+            if icon == tabs then eq(menu.tab_item_table[position + 1].bobobooks_tab, true, module .. ": not next to search") end
+        end
+        eq(#icons, #H.menuTabs[module] + 1, module .. ": exactly one tab should be added")
     end
 end)
 
-test("opening the menu again does not add a second tab", function()
-    local plugin = H.newPlugin()
-    for _ = 1, 3 do plugin:addToMainMenu({}) end
-    local menu = {}
-    plugin:addToMainMenu(menu)
-    assert(tabIsValid(H.menuOrders.filemanager, menu))
-    assert(tabIsValid(H.menuOrders.reader, menu))
+test("rebuilding the menu does not add a second tab", function()
+    freshMenus()
+    local plugin = H.newPlugin(); plugin:init()
+    local menu = openMenu("apps/filemanager/filemanagermenu")
+    menu:setUpdateItemTable(); menu:setUpdateItemTable()
+    local count = 0
+    for _, tab in ipairs(menu.tab_item_table) do if tab.bobobooks_tab then count = count + 1 end end
+    eq(count, 1)
+    local again = H.newPlugin(); again:init()
+    eq(#iconsOf(openMenu("apps/filemanager/filemanagermenu")), #H.menuTabs["apps/filemanager/filemanagermenu"] + 1, "a second plugin instance must not wrap the menu twice")
 end)
 
-test("every menu entry the tab lists works without a book open", function()
-    local plugin, ui = H.newPlugin()
+test("the tab lists the same entries as the Tools menu, and they work without a book open", function()
+    freshMenus()
+    local plugin, ui = H.newPlugin(); plugin:init()
     ui.document = nil
-    local menu = {}
-    plugin:addToMainMenu(menu)
-    for _, key in ipairs(H.menuOrders.filemanager.bobobooks) do
-        local entry = menu[key]
+    local menu = openMenu("apps/filemanager/filemanagermenu")
+    local tab
+    for _, candidate in ipairs(menu.tab_item_table) do if candidate.bobobooks_tab then tab = candidate end end
+    assert(tab and #tab >= 8, "the tab should hold the plugin's entries")
+    for _, entry in ipairs(tab) do
         if entry.enabled_func then entry.enabled_func() end
         if entry.text_func then entry.text_func() end
         if entry.checked_func then entry.checked_func() end
     end
 end)
 
-test("a KOReader without the menu tables keeps the entries under Tools", function()
-    local plugin = H.newPlugin()
-    H.menuOrders.filemanager = nil
-    package.loaded["ui/elements/filemanager_menu_order"] = nil
-    package.preload["ui/elements/filemanager_menu_order"] = function() error("no such module") end
+test("a KOReader whose menu cannot be wrapped keeps the entries under Tools", function()
+    freshMenus()
+    package.preload["apps/filemanager/filemanagermenu"] = function() error("no such module") end
+    package.loaded["apps/filemanager/filemanagermenu"] = nil
+    local plugin = H.newPlugin(); plugin:init()
     local menu = {}
     plugin:addToMainMenu(menu)
-    package.preload["ui/elements/filemanager_menu_order"] = function() return H.menuOrders.filemanager end
     eq(menu.bobobooks_tools.sorting_hint, "tools")
-    assert(#menu.bobobooks_tools.sub_item_table > 3, "the entries should still be reachable")
+    assert(#menu.bobobooks_tools.sub_item_table > 3)
+    H.installMenus()
+end)
+
+test("a failure while adding the tab leaves KOReader's own menu intact", function()
+    freshMenus()
+    local plugin = H.newPlugin(); plugin:init()
+    package.preload["datastorage"] = function() error("boom") end
+    package.loaded["datastorage"] = nil
+    local menu = openMenu("apps/filemanager/filemanagermenu")
+    assert(#menu.tab_item_table >= #H.menuTabs["apps/filemanager/filemanagermenu"], "KOReader's tabs must all still be there")
+    package.preload["datastorage"] = function() return {getDataDir = function() return H.datadir end} end
+    package.loaded["datastorage"] = nil -- LuaJIT remembers a failed load until this is cleared
 end)
 
 test("the icon is installed, and used only once KOReader can see it", function()
@@ -399,7 +418,7 @@ test("the plugin loads and works on a Lua 5.1 runtime without table.pack and tab
         eq(#H.requests, 1, "a push should still be sent")
         local menu = {}
         plugin:addToMainMenu(menu)
-        assert(menu.bobobooks, "the menu entry should still be registered")
+        assert(menu.bobobooks_tools, "the menu entry should still be registered")
     end)
     table.pack, table.unpack = pack, unpack51
     rawset(_G, "unpack", nil)
@@ -450,25 +469,7 @@ test("test connection never waits longer than a few seconds", function()
     for _, t in ipairs(H.timeouts) do assert(t.total <= 8, "waited " .. tostring(t.total)) end
 end)
 
-test("the Tools entry is always offered next to the top-bar tab", function()
-    local plugin = H.newPlugin()
-    local menu = {}
-    plugin:addToMainMenu(menu)
-    eq(menu.bobobooks_tools.sorting_hint, "tools")
-    assert(#menu.bobobooks_tools.sub_item_table >= 8)
-    assert(menu.bobobooks and menu.bobobooks.icon, "and the tab")
-end)
 
-test("a failure while building the tab still leaves the Tools entry", function()
-    local plugin = H.newPlugin()
-    package.preload["datastorage"] = function() error("boom") end
-    package.loaded["datastorage"] = nil
-    H.menuOrders.filemanager["KOMenu:menu_buttons"] = "not a list"
-    local menu = {}
-    plugin:addToMainMenu(menu)
-    assert(menu.bobobooks_tools, "the Tools entry must survive")
-    package.preload["datastorage"] = function() return {getDataDir = function() return H.datadir end} end
-end)
 
 test("after a server failed to answer, the next book opens do not wait on it again", function()
     local plugin = H.newPlugin()

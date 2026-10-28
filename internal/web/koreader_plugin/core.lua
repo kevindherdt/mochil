@@ -18,7 +18,7 @@ local config = require("bobobooks_config")
 local loader = ... or {}
 
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
-BoboBooks.version = "1.3.3"
+BoboBooks.version = "1.4.0"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -32,7 +32,13 @@ function BoboBooks.newDeviceId()
     return tostring(os.time()) .. "-" .. tostring(math.random(100000000, 999999999))
 end
 
+-- KOReader's LuaJIT is Lua 5.1: table.pack and table.unpack exist only if it was built with 5.2 compatibility.
+local unpack = table.unpack or unpack
+local pack = table.pack or function(...) return {n = select("#", ...), ...} end
+
 function BoboBooks:init()
+    BoboBooks.instance = self
+    BoboBooks.hookMenus()
     self.device_id = G_reader_settings:readSetting("bobobooks_device_id")
     if not self.device_id then self.device_id = BoboBooks.newDeviceId(); G_reader_settings:saveSetting("bobobooks_device_id", self.device_id) end
     self.auto_push_callback = function() if self:isOnline() then self:push(false) end end
@@ -782,24 +788,36 @@ function BoboBooks.prepareIcon()
     return ok and name or FALLBACK_ICON
 end
 
--- Adds a BoboBooks tab to the file manager's and the reader's top menu. Returns false (and the entries then go
--- under Tools, as before) if this KOReader does not have the menu tables the tab needs.
-function BoboBooks.registerTab(keys)
-    local ok = pcall(function()
-        for _index, module in ipairs{"ui/elements/filemanager_menu_order", "ui/elements/reader_menu_order"} do
-            local order = require(module)
-            local buttons = order["KOMenu:menu_buttons"]
-            assert(type(buttons) == "table")
-            order.bobobooks = keys
-            local present, after_search = false, nil
-            for position, name in ipairs(buttons) do
-                if name == "bobobooks" then present = true end
-                if name == "search" then after_search = position end
+-- Adds the BoboBooks tab to a KOReader menu after KOReader has built it, right after the search tab. This does not
+-- depend on KOReader's menu order tables: it only needs the finished list of tabs.
+function BoboBooks.insertTab(menu)
+    local plugin = BoboBooks.instance
+    if not plugin or type(menu.tab_item_table) ~= "table" then return end
+    for _index, tab in ipairs(menu.tab_item_table) do if tab.bobobooks_tab then return end end
+    local tab = {icon = BoboBooks.prepareIcon(), bobobooks_tab = true}
+    for index, entry in ipairs(plugin:menuEntries()) do tab[index] = entry end
+    local at = #menu.tab_item_table
+    for index, existing in ipairs(menu.tab_item_table) do if existing.icon == "appbar.search" then at = index end end
+    table.insert(menu.tab_item_table, at + 1, tab)
+end
+
+-- Wraps the file manager's and the reader's menu builders once, so the tab follows each rebuild of the menu.
+function BoboBooks.hookMenus()
+    if BoboBooks.hooked then return end
+    BoboBooks.hooked = true
+    for _index, module in ipairs{"apps/filemanager/filemanagermenu", "apps/reader/modules/readermenu"} do
+        pcall(function()
+            local Menu = require(module)
+            local original = Menu.setUpdateItemTable
+            if type(original) ~= "function" then return end
+            Menu.setUpdateItemTable = function(self, ...)
+                local results = pack(original(self, ...))
+                local ok, err = pcall(BoboBooks.insertTab, self)
+                if not ok then logger.err("BoboBooks: top-bar tab failed: " .. tostring(err)) end
+                return unpack(results, 1, results.n)
             end
-            if not present then table.insert(buttons, (after_search or #buttons) + 1, "bobobooks") end
-        end
-    end)
-    return ok
+        end)
+    end
 end
 
 function BoboBooks:menuEntries()
@@ -827,27 +845,14 @@ function BoboBooks:menuEntries()
 end
 
 function BoboBooks:addToMainMenu(menu_items)
-    -- Under Tools the entries are always there, so a problem with the top-bar tab can never leave the plugin without a menu.
     local ok, err = pcall(function()
         menu_items.bobobooks_tools = {text=_("BoboBooks Sync"),sorting_hint="tools",sub_item_table=self:menuEntries()}
     end)
     if not ok then logger.err("BoboBooks: menu failed: " .. tostring(err)) end
-    local tab_ok, tab_err = pcall(function()
-        local entries = self:menuEntries()
-        local keys = {}
-        for index = 1, #entries do keys[index] = "bobobooks_" .. index end
-        if not BoboBooks.registerTab(keys) then return end
-        for index, entry in ipairs(entries) do menu_items[keys[index]] = entry end
-        menu_items.bobobooks = {icon=BoboBooks.prepareIcon(), text=_("BoboBooks Sync")}
-    end)
-    if not tab_ok then logger.err("BoboBooks: top-bar tab failed: " .. tostring(tab_err)) end
 end
 
 -- KOReader calls these from its event loop and timers, where an uncaught error ends the reading session.
 -- Every entry point therefore catches its own failures, logs them, and (for a button the reader pressed) says so.
--- KOReader's LuaJIT is Lua 5.1: table.pack and table.unpack exist only if it was built with 5.2 compatibility.
-local unpack = table.unpack or unpack
-local pack = table.pack or function(...) return {n = select("#", ...), ...} end
 local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=true}
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",

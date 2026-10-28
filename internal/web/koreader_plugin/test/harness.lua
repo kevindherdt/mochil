@@ -126,13 +126,31 @@ preload("socket.http", {request = function(req)
     if body then req.sink(body) end
     return 1, code
 end})
-H.menuOrders = {}
-local function menuOrder(name) return function() return H.menuOrders[name] end end
-package.preload["ui/elements/filemanager_menu_order"] = menuOrder("filemanager")
-package.preload["ui/elements/reader_menu_order"] = menuOrder("reader")
+-- KOReader's two menus: each builds its list of top-bar tabs in setUpdateItemTable.
+H.menus = {}
+local function menuClass(name, tabs)
+    return function()
+        local class = H.menus[name]
+        if not class then
+            class = {}
+            class.setUpdateItemTable = function(self)
+                self.tab_item_table = {}
+                for _, icon in ipairs(tabs) do self.tab_item_table[#self.tab_item_table + 1] = {icon = icon, {text = icon .. " item"}} end
+            end
+            H.menus[name] = class
+        end
+        return class
+    end
+end
+H.menuTabs = {
+    ["apps/filemanager/filemanagermenu"] = {"appbar.filebrowser", "appbar.settings", "appbar.tools", "appbar.search", "appbar.menu"},
+    ["apps/reader/modules/readermenu"] = {"appbar.navigation", "appbar.typeset", "appbar.settings", "appbar.tools", "appbar.search", "appbar.menu"},
+}
+function H.installMenus() for module, tabs in pairs(H.menuTabs) do package.preload[module] = menuClass(module, tabs) end end
+H.installMenus()
 preload("datastorage", {getDataDir = function() return H.datadir end})
 preload("libs/libkoreader-lfs", {
-    attributes = function(path, what) if os.execute("test -d '" .. path .. "'") then return what == "mode" and "directory" or {mode = "directory"} end end,
+    attributes = function(path, what) local ran = os.execute("test -d '" .. path .. "'"); if ran == true or ran == 0 then return what == "mode" and "directory" or {mode = "directory"} end end,
     mkdir = function(path) return os.execute("mkdir '" .. path .. "' 2>/dev/null") end,
 })
 preload("bobobooks_config", {server_url = "https://books.test", token = "t0ken"})
@@ -152,11 +170,8 @@ function H.write(path, data) local f = assert(io.open(path, "wb")); f:write(data
 
 function H.reset()
     H.restart = nil
-    H.menuOrders = {
-        filemanager = {["KOMenu:menu_buttons"] = {"filemanager_settings", "setting", "tools", "search", "reader", "plus_menu", "main"}},
-        reader = {["KOMenu:menu_buttons"] = {"navi", "typeset", "setting", "tools", "search", "filemanager", "main"}},
-    }
-    package.loaded["ui/elements/filemanager_menu_order"], package.loaded["ui/elements/reader_menu_order"] = nil, nil
+    for module in pairs(H.menuTabs) do package.loaded[module] = nil; H.menus[module] = nil end
+    H.hooked_reset = true
     H.datadir = os.tmpname(); os.remove(H.datadir); os.execute("mkdir -p " .. H.datadir)
     require("bobobooks_config").server_url = "https://books.test"
     H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events = {}, {}, {}, {}, {}, {}
