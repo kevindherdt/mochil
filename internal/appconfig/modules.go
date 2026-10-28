@@ -22,6 +22,7 @@ var Modules = []Module{
 	{ID: "documents", Name: "Documents", Description: "Documents and the wiki vault.", Kinds: []string{"documents", "vault"}},
 	{ID: "narration", Name: "Narration", Description: "Read any book aloud with a local Pocket TTS voice. Needs the voice runtime installed.", Kinds: nil},
 	{ID: "hardcover", Name: "Hardcover shelf sync", Description: "Mark books as currently reading or read on your Hardcover account. Uses the Hardcover token from the Metadata settings.", Kinds: nil},
+	{ID: "editor", Name: "Library editor", Description: "A spreadsheet-style page to review and edit book titles, authors, series and numbers, one book or many at once. Edits are kept by BoboBooks and never change your files.", Kinds: nil},
 	{ID: "android", Name: "Android app", Description: "Pairing, APK download and the API the Android app talks to.", DefaultOn: true},
 }
 
