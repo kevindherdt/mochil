@@ -5,13 +5,19 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"opdshelf/internal/catalog"
+	"opdshelf/internal/reading"
 )
 
 func TestKoReaderDeviceTokensSupportMultipleDevicesAndPersistence(t *testing.T) {
@@ -86,53 +92,57 @@ func TestBuildKoReaderPluginIsPreconfigured(t *testing.T) {
 		}
 		files[file.Name] = string(content)
 	}
+	core := files["bobobooks.koplugin/bobobooks_core.lua"]
+	if core == "" || !strings.Contains(files["bobobooks.koplugin/main.lua"], "bobobooks_core.lua") {
+		t.Fatal("the loader or the core is missing from the package")
+	}
 	config := files["bobobooks.koplugin/bobobooks_config.lua"]
 	if !strings.Contains(config, "https://books.example") || !strings.Contains(config, "secret-device-token") {
 		t.Fatal("generated plugin was not configured")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "findAllText") {
+	if !strings.Contains(core, "findAllText") {
 		t.Fatal("text-anchor restore is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "anchor.spine_index") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "util.splitToChars") {
+	if !strings.Contains(core, "anchor.spine_index") || !strings.Contains(core, "util.splitToChars") {
 		t.Fatal("UTF-8-safe same-spine anchor matching is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "text_anchor=self:textAnchor") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "getTextFromXPointers") {
+	if !strings.Contains(core, "text_anchor=self:textAnchor") || !strings.Contains(core, "getTextFromXPointers") {
 		t.Fatal("bidirectional text-anchor capture is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "props.display_title") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "props.identifiers") {
+	if !strings.Contains(core, "props.display_title") || !strings.Contains(core, "props.identifiers") {
 		t.Fatal("durable publication metadata is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "same_native or same_fraction") || !strings.Contains(files["bobobooks.koplugin/main.lua"], `Event:new("GotoXPointer", native)`) {
+	if !strings.Contains(core, "same_native or same_fraction") || !strings.Contains(core, `Event:new("GotoXPointer", native)`) {
 		t.Fatal("self-push suppression or exact native restore is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "missing >= 2") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "<= 0.002") {
+	if !strings.Contains(core, "missing >= 2") || !strings.Contains(core, "<= 0.002") {
 		t.Fatal("KOReader highlight deletion guard or equivalent-position tolerance is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "bobobooks_sync_policy") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "onPageUpdate") {
+	if !strings.Contains(core, "bobobooks_sync_policy") || !strings.Contains(core, "onPageUpdate") {
 		t.Fatal("automatic push policies are missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], `resource or "progress"`) || !strings.Contains(files["bobobooks.koplugin/main.lua"], `"annotations"`) {
+	if !strings.Contains(core, `resource or "progress"`) || !strings.Contains(core, `"annotations"`) {
 		t.Fatal("annotation endpoint support is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "onAnnotationsModified") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "bobobooks_annotation_snapshot") {
+	if !strings.Contains(core, "onAnnotationsModified") || !strings.Contains(core, "bobobooks_annotation_snapshot") {
 		t.Fatal("debounced revision-aware highlight synchronization is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "annotationAnchor") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "pos0=item.pos0") {
+	if !strings.Contains(core, "annotationAnchor") || !strings.Contains(core, "pos0=item.pos0") {
 		t.Fatal("KOReader highlight anchors and native locators are missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "applyRemoteAnnotations") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "self.ui.annotation:addItem(item)") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "item.bobobooks_id") {
+	if !strings.Contains(core, "applyRemoteAnnotations") || !strings.Contains(core, "self.ui.annotation:addItem(item)") || !strings.Contains(core, "item.bobobooks_id") {
 		t.Fatal("Android-to-KOReader highlight import or stable cross-device identity is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "bobobooks_original_id") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "item.pos0 == pos0") {
+	if !strings.Contains(core, "bobobooks_original_id") || !strings.Contains(core, "item.pos0 == pos0") {
 		t.Fatal("cross-device highlight deduplication and safe unlinking are missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "pcall(self.request") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "willRerunWhenConnected") {
+	if !strings.Contains(core, "pcall(self.request") || !strings.Contains(core, "willRerunWhenConnected") {
 		t.Fatal("connection test is not guarded")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], `sorting_hint="tools"`) {
+	if !strings.Contains(core, `sorting_hint="tools"`) {
 		t.Fatal("KOReader Tools menu placement is missing")
 	}
-	if !strings.Contains(files["bobobooks.koplugin/main.lua"], "pcall(http.request") || !strings.Contains(files["bobobooks.koplugin/main.lua"], "socketutil:reset_timeout") {
+	if !strings.Contains(core, "pcall(http.request") || !strings.Contains(core, "socketutil:reset_timeout") {
 		t.Fatal("KOReader networking is not crash-guarded")
 	}
 }
@@ -247,5 +257,85 @@ func TestKoReaderPluginPackageIsDeterministicAndVersioned(t *testing.T) {
 	body, _ := io.ReadAll(rc)
 	if !strings.Contains(string(body), koReaderPluginVersion) {
 		t.Fatal("_meta.lua must carry the plugin version")
+	}
+}
+
+func updateTestServer(t *testing.T) (*multiServer, string) {
+	t.Helper()
+	directory := t.TempDir()
+	devices, err := newKoReaderDeviceStore(filepath.Join(directory, "devices.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := reading.Open(filepath.Join(directory, "reading.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := devices.issue("reader")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &multiServer{cfg: MultiConfig{PublicURL: "https://books.example"}, devices: devices, reading: store, kosync: &koSyncStore{}}, token
+}
+
+func pluginUpdateRequest(server *multiServer, method, path, token string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, path, nil)
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	return response
+}
+
+func TestPluginUpdateIsOfferedToPairedDevicesOnly(t *testing.T) {
+	server, token := updateTestServer(t)
+	for _, path := range []string{"/api/koreader/v1/plugin/manifest", "/api/koreader/v1/plugin/core.lua"} {
+		if response := pluginUpdateRequest(server, http.MethodGet, path, ""); response.Code != http.StatusUnauthorized {
+			t.Fatalf("%s without a token = %d", path, response.Code)
+		}
+		if response := pluginUpdateRequest(server, http.MethodGet, path, "not-a-device"); response.Code != http.StatusUnauthorized {
+			t.Fatalf("%s with a wrong token = %d", path, response.Code)
+		}
+		if response := pluginUpdateRequest(server, http.MethodPost, path, token); response.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("%s accepted a POST: %d", path, response.Code)
+		}
+	}
+}
+
+func TestPluginUpdateManifestDescribesTheCoreItServes(t *testing.T) {
+	server, token := updateTestServer(t)
+	var manifest struct {
+		Version   string `json:"version"`
+		SHA256    string `json:"sha256"`
+		Size      int    `json:"size"`
+		LoaderAPI int    `json:"loader_api"`
+	}
+	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/plugin/manifest", token)
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &manifest) != nil {
+		t.Fatalf("manifest = %d %s", response.Code, response.Body.String())
+	}
+	core := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/plugin/core.lua", token)
+	if core.Code != http.StatusOK {
+		t.Fatalf("core = %d", core.Code)
+	}
+	sum := sha256.Sum256(core.Body.Bytes())
+	if manifest.SHA256 != hex.EncodeToString(sum[:]) || manifest.Size != core.Body.Len() || manifest.Version != koReaderPluginVersion || manifest.LoaderAPI != koReaderLoaderAPI {
+		t.Fatalf("manifest does not match the core: %+v", manifest)
+	}
+	if !strings.Contains(core.Body.String(), `BoboBooks.version = "`+koReaderPluginVersion+`"`) {
+		t.Fatal("the core reports a different version than the server advertises; update would loop")
+	}
+}
+
+// The plugin's own behaviour is tested under plain Lua with a stand-in for KOReader.
+func TestPluginRunsItsLuaTests(t *testing.T) {
+	lua, err := exec.LookPath("lua5.4")
+	if err != nil {
+		t.Skip("lua5.4 is not installed")
+	}
+	command := exec.Command(lua, "koreader_plugin/test/run.lua")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("plugin tests failed:\n%s", output)
 	}
 }

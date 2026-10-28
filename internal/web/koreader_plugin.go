@@ -246,7 +246,8 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	}
 	progressRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/progress/")
 	annotationRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/annotations/")
-	if !progressRequest && !annotationRequest {
+	updateRequest := r.URL.Path == "/api/koreader/v1/plugin/manifest" || r.URL.Path == "/api/koreader/v1/plugin/core.lua"
+	if !progressRequest && !annotationRequest && !updateRequest {
 		if r.URL.Path != "/api/koreader/v1/status" || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
@@ -256,6 +257,21 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	account, ok := m.devices.authenticate(token)
 	if !ok {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_device_token"})
+		return
+	}
+	if updateRequest {
+		// Only a paired device may fetch the plugin, and only to replace itself.
+		if r.Method != http.MethodGet {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		if strings.HasSuffix(r.URL.Path, "/manifest") {
+			writeJSON(w, http.StatusOK, koReaderPluginManifest())
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte(koReaderCoreLua))
 		return
 	}
 	if r.URL.Path == "/api/koreader/v1/status" {

@@ -1,0 +1,755 @@
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local ConfirmBox = require("ui/widget/confirmbox")
+local Device = require("device")
+local Event = require("ui/event")
+local InfoMessage = require("ui/widget/infomessage")
+local NetworkMgr = require("ui/network/manager")
+local UIManager = require("ui/uimanager")
+local http = require("socket.http")
+local ltn12 = require("ltn12")
+local rapidjson = require("rapidjson")
+local socketutil = require("socketutil")
+local logger = require("logger")
+local util = require("util")
+local sha2 = require("ffi/sha2")
+local _ = require("gettext")
+local config = require("bobobooks_config")
+
+local loader = ... or {}
+
+local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
+BoboBooks.version = "1.2.0"
+
+-- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
+function BoboBooks.newDeviceId()
+    local file = io.open("/dev/urandom", "rb")
+    local bytes = file and file:read(12)
+    if file then file:close() end
+    if bytes and #bytes == 12 then
+        return (bytes:gsub(".", function(c) return string.format("%02x", c:byte()) end))
+    end
+    math.randomseed(os.time() + math.floor(os.clock() * 1000000))
+    return tostring(os.time()) .. "-" .. tostring(math.random(100000000, 999999999))
+end
+
+function BoboBooks:init()
+    self.device_id = G_reader_settings:readSetting("bobobooks_device_id")
+    if not self.device_id then self.device_id = BoboBooks.newDeviceId(); G_reader_settings:saveSetting("bobobooks_device_id", self.device_id) end
+    self.auto_push_callback = function() if self:isOnline() then self:push(false) end end
+    self.annotation_sync_callback = function() self:syncAnnotations(false) end
+    self.ui.menu:registerToMainMenu(self)
+end
+
+function BoboBooks:digest()
+    local saved = self.ui.doc_settings:readSetting("partial_md5_checksum")
+    if saved then return saved end
+    local ok, value = pcall(util.partialMD5, self.ui.document.file)
+    if ok and value then self.ui.doc_settings:saveSetting("partial_md5_checksum", value); return value end
+end
+
+-- Background pushes (suspend, close, auto-push) must never hold the UI for long.
+function BoboBooks:request(method, body, status_only, resource, quick)
+    local digest = status_only and nil or self:digest(); if not status_only and not digest then return nil, "no_book" end
+    local sink, payload = {}, nil
+    if body then
+        local encoded, value = pcall(rapidjson.encode, body)
+        if not encoded then logger.warn("BoboBooks: JSON encoding failed", value); return nil, "encode_error" end
+        payload = value
+    end
+    local path = status_only and "/api/koreader/v1/status" or ("/api/koreader/v1/" .. (resource or "progress") .. "/" .. digest)
+    local req = {url=config.server_url .. path, method=method, sink=ltn12.sink.table(sink), headers={Authorization="Bearer " .. config.token, Accept="application/json"}}
+    if payload then req.source=ltn12.source.string(payload); req.headers["Content-Type"]="application/json"; req.headers["Content-Length"]=#payload end
+    if quick then
+        local block, total = 4, 8
+        if self.deadline then
+            local remaining = self.deadline - os.time()
+            if remaining <= 0 then return nil, "budget" end
+            block, total = math.min(block, remaining), math.min(total, remaining)
+        end
+        socketutil:set_timeout(block, total)
+    else socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT) end
+    local called, result, code = pcall(http.request, req)
+    socketutil:reset_timeout()
+    if not called then logger.warn("BoboBooks: network request failed", result); return nil, "network" end
+    local raw=table.concat(sink); code=tonumber(code)
+    if code ~= 200 then return nil, code == 401 and "expired" or ("http_" .. tostring(code or "network")) end
+    local ok, decoded = pcall(rapidjson.decode, raw); if ok then return decoded end
+    return nil, "invalid_response"
+end
+
+function BoboBooks:testConnection()
+    local run = function()
+        UIManager:nextTick(function()
+            local called, body, err = pcall(self.request, self, "GET", nil, true)
+            local text
+            if called and body and body.connected then text=_("Connected to BoboBooks as ") .. tostring(body.account) .. "."
+            elseif called and err == "expired" then text=_("This pairing has expired. Download and install a new plugin from BoboBooks Settings.")
+            else text=_("Could not reach BoboBooks. Check Wi-Fi and the server address: ") .. config.server_url end
+            UIManager:show(InfoMessage:new{text=text,timeout=6})
+        end)
+    end
+    if NetworkMgr:willRerunWhenConnected(run) then return end
+    run()
+end
+
+function BoboBooks:isOnline()
+    local ok, connected = pcall(function() return NetworkMgr:isConnected() end)
+    return ok and connected and true or false
+end
+
+function BoboBooks:syncPolicy()
+    return G_reader_settings:readSetting("bobobooks_sync_policy") or "close"
+end
+
+function BoboBooks:setSyncPolicy(policy)
+    G_reader_settings:saveSetting("bobobooks_sync_policy", policy)
+    if policy == "manual" then UIManager:unschedule(self.auto_push_callback) end
+end
+
+function BoboBooks:currentFragment()
+    if not self.ui or not self.ui.document or self.ui.document.info.has_pages or not self.ui.document.getXPointer then return nil end
+    local ok, xpointer = pcall(self.ui.document.getXPointer, self.ui.document)
+    return ok and xpointer and xpointer:match("^/body/DocFragment%[(%d+)%]") or nil
+end
+
+function BoboBooks:scheduleAutoPush()
+    local policy = self:syncPolicy()
+    if policy == "manual" or policy == "close" then return end
+    if policy == "chapter" then
+        local fragment = self:currentFragment()
+        if not fragment or not self.last_fragment then self.last_fragment = fragment; return end
+        if fragment == self.last_fragment then return end
+        self.last_fragment = fragment
+    end
+    UIManager:unschedule(self.auto_push_callback)
+    UIManager:scheduleIn(2, self.auto_push_callback)
+end
+
+local function clean_text(value)
+    if type(value) ~= "string" then return "" end
+    return value:gsub("\194\173", ""):gsub("[\r\n\t ]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function bound_utf8(value, maximum)
+    value = clean_text(value)
+    if #value <= maximum then return value end
+    local out, bytes = {}, 0
+    for _, character in ipairs(util.splitToChars(value)) do
+        if bytes + #character > maximum then break end
+        out[#out + 1], bytes = character, bytes + #character
+    end
+    return table.concat(out)
+end
+
+local function bound_utf8_from_end(value, maximum)
+    value = clean_text(value)
+    if #value <= maximum then return value end
+    local characters, out, bytes = util.splitToChars(value), {}, 0
+    for index = #characters, 1, -1 do
+        local character = characters[index]
+        if bytes + #character > maximum then break end
+        table.insert(out, 1, character); bytes = bytes + #character
+    end
+    return table.concat(out)
+end
+
+local function metadata_text(value)
+    if type(value) == "string" then return clean_text(value):sub(1, 2048) end
+    if type(value) ~= "table" then return "" end
+    local values = {}
+    for _, item in pairs(value) do
+        if type(item) == "string" and item ~= "" then values[#values + 1] = clean_text(item) end
+        if #values >= 16 then break end
+    end
+    return table.concat(values, " | "):sub(1, 2048)
+end
+
+local function move_words(document, xpointer, count, backwards)
+    local position = xpointer
+    for _ = 1, count do
+        local method = backwards and document.getPrevVisibleWordStart or document.getNextVisibleWordEnd
+        local ok, next_position = pcall(method, document, position)
+        if not ok or not next_position then break end
+        position = next_position
+    end
+    return position
+end
+
+local function annotation_key(item)
+    local start_ok, start = pcall(rapidjson.encode, item.pos0 or item.page or "")
+    local finish_ok, finish = pcall(rapidjson.encode, item.pos1 or item.page or "")
+    if type(item.pos0) == "string" then start_ok, start = true, item.pos0 end
+    if type(item.pos1) == "string" then finish_ok, finish = true, item.pos1 end
+    if not start_ok or not finish_ok then return nil end
+    return tostring(start) .. "\0" .. tostring(finish) .. "\0" .. tostring(item.datetime or "")
+end
+
+local function annotation_time(value)
+    if type(value) ~= "string" then return os.time() * 1000 end
+    local year, month, day, hour, minute, second = value:match("^(%d%d%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d):(%d%d)$")
+    if not year then return os.time() * 1000 end
+    return os.time{year=tonumber(year), month=tonumber(month), day=tonumber(day), hour=tonumber(hour), min=tonumber(minute), sec=tonumber(second)} * 1000
+end
+
+function BoboBooks:annotationAnchor(item)
+    if type(item.pos0) ~= "string" or type(item.pos1) ~= "string" then return nil end
+    local document = self.ui and self.ui.document
+    if not document or document.info.has_pages or not document.getTextFromXPointers then return nil end
+    local prefix_start = move_words(document, item.pos0, 24, true)
+    local suffix_end = move_words(document, item.pos1, 24, false)
+    local before_ok, before = pcall(document.getTextFromXPointers, document, prefix_start, item.pos0)
+    local after_ok, after = pcall(document.getTextFromXPointers, document, item.pos1, suffix_end)
+    local fragment = tonumber(item.pos0:match("^/body/DocFragment%[(%d+)%]"))
+    return {version=2, prefix=before_ok and bound_utf8_from_end(before, 2048) or "", exact=bound_utf8(item.text, 2048), suffix=after_ok and bound_utf8(after, 2048) or "", spine_index=fragment and (fragment - 1) or 0, progress=0}
+end
+
+local function annotation_datetime(value)
+    value = tonumber(value)
+    if not value or value <= 0 then return os.date("%Y-%m-%d %H:%M:%S") end
+    return os.date("%Y-%m-%d %H:%M:%S", math.floor(value / 1000))
+end
+
+function BoboBooks:resolveAnnotationLocator(remote)
+    local document = self.ui and self.ui.document
+    if not document or document.info.has_pages then return nil end
+    local encoded = remote.locators and remote.locators.koreader
+    if type(encoded) == "string" and encoded ~= "" then
+        local ok, native = pcall(rapidjson.decode, encoded)
+        if ok and type(native)=="table" and type(native.pos0)=="string" and type(native.pos1)=="string"
+                and document:isXPointerInDocument(native.pos0) and document:isXPointerInDocument(native.pos1) then
+            return native.pos0, native.pos1
+        end
+    end
+    local anchor = remote.anchor
+    local exact = clean_text(anchor and (anchor.exact or anchor.text) or remote.quote)
+    if exact == "" or not document.findAllText then return nil end
+    local ok, hits = pcall(document.findAllText, document, exact, true, 0, 50, false)
+    pcall(document.clearSelection, document)
+    if not ok or type(hits) ~= "table" then return nil end
+    local expected = anchor and anchor.spine_index and ("/body/DocFragment[" .. tostring(anchor.spine_index + 1) .. "]") or nil
+    local best, best_score = nil, -1000
+    for _, hit in ipairs(hits) do
+        local finish = hit["end"] or hit.finish
+        if type(hit.start)=="string" and type(finish)=="string" then
+            local score = expected and hit.start:sub(1, #expected) == expected and 100 or 0
+            local prefix_start = move_words(document, hit.start, 24, true)
+            local suffix_end = move_words(document, finish, 24, false)
+            local before_ok, before = pcall(document.getTextFromXPointers, document, prefix_start, hit.start)
+            local after_ok, after = pcall(document.getTextFromXPointers, document, finish, suffix_end)
+            local wanted_prefix, wanted_suffix = clean_text(anchor and anchor.prefix), clean_text(anchor and anchor.suffix)
+            before, after = clean_text(before_ok and before or ""), clean_text(after_ok and after or "")
+            if wanted_prefix ~= "" and before:sub(-#wanted_prefix) == wanted_prefix then score = score + 35 end
+            if wanted_suffix ~= "" and after:find(wanted_suffix, 1, true) then score = score + 35 end
+            if score > best_score then best, best_score = {hit.start, finish}, score end
+        end
+    end
+    return best and best[1], best and best[2]
+end
+
+function BoboBooks:applyRemoteAnnotations(remotes)
+    if not self.ui or not self.ui.annotation or not self.ui.rolling then return 0 end
+    local annotations, changed = self.ui.annotation.annotations, 0
+    self.annotation_imported_ids = {}
+    for _, remote in ipairs(remotes or {}) do
+        if type(remote.id)=="string" and remote.id ~= "" and not remote.id:match("^koreader:") then
+            local index
+            for candidate, item in ipairs(annotations) do
+                if item.bobobooks_id == remote.id then index = candidate; break end
+            end
+            if remote.deleted then
+                if index then
+                    local item = annotations[index]
+                    if item.bobobooks_original_id then
+                        item.bobobooks_id, item.bobobooks_locators, item.bobobooks_anchor = nil, nil, nil
+                        item.bobobooks_revision, item.bobobooks_original_id = nil, nil
+                    else
+                        -- KOReader's own removal keeps its marks and counters in step; older versions only have the list.
+                        local removed = type(self.ui.annotation.removeItemByIndex) == "function"
+                            and pcall(self.ui.annotation.removeItemByIndex, self.ui.annotation, index)
+                        if not removed then table.remove(annotations, index) end
+                    end
+                    changed = changed + 1
+                end
+            else
+                local remote_revision = tonumber(remote.revision) or 0
+                if not (index and annotations[index].bobobooks_revision == remote_revision) then
+                    local pos0, pos1 = self:resolveAnnotationLocator(remote)
+                    if pos0 and pos1 then
+                        local duplicate_of_existing = false
+                        if not index then
+                            local quote = clean_text(remote.quote)
+                            for candidate, item in ipairs(annotations) do
+                                if item.drawer and item.pos0 == pos0 and item.pos1 == pos1 then
+                                    if item.bobobooks_id and item.bobobooks_id ~= remote.id then
+                                        duplicate_of_existing = true
+                                    elseif clean_text(item.text) == quote then
+                                        index = candidate
+                                        item.bobobooks_original_id = "koreader:" .. sha2.md5(annotation_key(item))
+                                    end
+                                    break
+                                end
+                            end
+                        end
+                        local item = not duplicate_of_existing and (index and annotations[index] or {
+                            page=pos0, pos0=pos0, pos1=pos1, drawer="lighten", color="yellow",
+                            datetime=annotation_datetime(remote.created_at),
+                        }) or nil
+                        if item then
+                            item.page, item.pos0, item.pos1 = pos0, pos0, pos1
+                            item.text, item.note, item.chapter = clean_text(remote.quote), clean_text(remote.note), clean_text(remote.chapter)
+                            if item.note == "" then item.note = nil end
+                            if item.chapter == "" then item.chapter = self.ui.toc:getTocTitleByPage(pos0) end
+                            item.bobobooks_id, item.bobobooks_locators, item.bobobooks_anchor = remote.id, remote.locators, remote.anchor
+                            item.bobobooks_revision = remote_revision
+                            self.annotation_imported_ids[remote.id] = true
+                            if index then changed = changed + 1 else self.ui.annotation:addItem(item); changed = changed + 1 end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if changed > 0 then
+        self.ui.doc_settings:saveSetting("annotations", annotations)
+        if self.ui.view and self.ui.view.footer then self.ui.view.footer:maybeUpdateFooter() end
+        UIManager:setDirty(self.ui.dialog or "all", "ui")
+    end
+    return changed
+end
+
+function BoboBooks:localAnnotations()
+    local result = {}
+    local annotations = self.ui and self.ui.annotation and self.ui.annotation.annotations or {}
+    for _, item in ipairs(annotations) do
+        if item.drawer and clean_text(item.text) ~= "" then
+            local key = annotation_key(item)
+            local locator_ok, native_locator = pcall(rapidjson.encode, {page=item.page, pos0=item.pos0, pos1=item.pos1})
+            if key and locator_ok then
+                local identifier = item.bobobooks_id or ("koreader:" .. sha2.md5(key))
+                if not item.bobobooks_anchor and not item.bobobooks_local_anchor then
+                    item.bobobooks_local_anchor = self:annotationAnchor(item)
+                end
+                local locators = type(item.bobobooks_locators)=="table" and util.tableDeepCopy(item.bobobooks_locators) or {}
+                locators.koreader = native_locator
+                local annotation = {
+                    id=identifier, kind="highlight", quote=bound_utf8(item.text, 8192),
+                    note=bound_utf8(item.note, 16384), color=bound_utf8(tostring(item.color or item.drawer or ""), 32),
+                    chapter=bound_utf8(item.chapter, 1024), created_at=annotation_time(item.datetime),
+                    updated_at=annotation_time(item.datetime_updated or item.datetime), deleted=false, device_id=self.device_id,
+                    locators=locators,
+                    anchor=item.bobobooks_anchor or item.bobobooks_local_anchor,
+                }
+                annotation._signature = sha2.md5(key .. "\0" .. annotation.quote .. "\0" .. annotation.note .. "\0" .. annotation.color .. "\0" .. annotation.chapter)
+                result[identifier] = annotation
+            else
+                logger.warn("BoboBooks: skipped a highlight whose locator could not be encoded")
+            end
+        end
+    end
+    return result
+end
+
+function BoboBooks:syncAnnotations(interactive)
+    if not self.ui or not self.ui.document then return end
+    local revision = self.ui.doc_settings:readSetting("bobobooks_annotation_revision") or 0
+    local snapshot = self.ui.doc_settings:readSetting("bobobooks_annotation_snapshot") or {}
+    local remote_revisions = {}
+    local pulled, pull_err = self:request("GET", nil, false, "annotations", not interactive)
+    if not pulled then
+        if interactive then UIManager:show(InfoMessage:new{text=_("BoboBooks highlight sync failed."), timeout=4}) end
+        return
+    end
+    revision = math.max(revision, tonumber(pulled.revision) or 0)
+    self:applyRemoteAnnotations(pulled.applied)
+    for _, remote in ipairs(pulled.applied or {}) do
+        if type(remote.id) == "string" then
+            remote_revisions[remote.id] = tonumber(remote.revision) or 0
+            local existing = snapshot[remote.id]
+            if remote.deleted then snapshot[remote.id] = nil
+            elseif existing then snapshot[remote.id] = {revision=remote_revisions[remote.id], signature=type(existing)=="table" and existing.signature or nil} end
+        end
+    end
+    local current, changes = self:localAnnotations(), {}
+    for _, remote in ipairs(pulled.applied or {}) do
+        local local_item = type(remote.id)=="string" and current[remote.id] or nil
+        if local_item and not remote.deleted and self.annotation_imported_ids[remote.id] then
+            snapshot[remote.id] = {revision=tonumber(remote.revision) or 0, signature=local_item._signature}
+        end
+    end
+    for identifier, annotation in pairs(current) do
+        local saved = snapshot[identifier]
+        local base = remote_revisions[identifier] or (type(saved)=="table" and (tonumber(saved.revision) or 0) or (tonumber(saved) or 0))
+        local signature = annotation._signature
+        annotation._signature = nil
+        if type(saved)~="table" or saved.signature ~= signature then
+            changes[#changes + 1] = {base_revision=base, annotation=annotation, _signature=signature}
+        elseif saved.missing then
+            snapshot[identifier] = {revision=base, signature=signature}
+        end
+    end
+    for identifier, saved in pairs(snapshot) do
+        if not current[identifier] then
+            local base = type(saved)=="table" and (tonumber(saved.revision) or 0) or (tonumber(saved) or 0)
+            local missing = type(saved)=="table" and (tonumber(saved.missing) or 0) + 1 or 1
+            if missing >= 2 then
+                changes[#changes + 1] = {base_revision=base, annotation={id=identifier, kind="highlight", deleted=true, updated_at=os.time()*1000, device_id=self.device_id}}
+            else
+                snapshot[identifier] = {revision=base, signature=type(saved)=="table" and saved.signature or nil, missing=missing}
+                UIManager:unschedule(self.annotation_sync_callback)
+                UIManager:scheduleIn(3, self.annotation_sync_callback)
+            end
+        end
+    end
+    if #changes > 500 then
+        if interactive then UIManager:show(InfoMessage:new{text=_("Too many changed highlights to sync at once."), timeout=5}) end
+        return
+    end
+    if #changes > 0 then
+        local signatures = {}; for _, change in ipairs(changes) do signatures[change.annotation.id] = change._signature; change._signature = nil end
+        local applied, apply_err = self:request("PUT", {changes=changes}, false, "annotations", not interactive)
+        if not applied then
+            if interactive then UIManager:show(InfoMessage:new{text=_("BoboBooks highlight sync failed."), timeout=4}) end
+            return
+        end
+        revision = math.max(revision, tonumber(applied.revision) or 0)
+        for _, saved in ipairs(applied.applied or {}) do
+            if saved.deleted then snapshot[saved.id] = nil
+            else snapshot[saved.id] = {revision=tonumber(saved.revision) or 0, signature=signatures[saved.id]} end
+        end
+        if #(applied.conflicts or {}) > 0 then
+            UIManager:show(InfoMessage:new{text=_("Some highlights changed elsewhere and were kept for review."), timeout=6})
+        end
+    end
+    self.ui.doc_settings:saveSetting("bobobooks_annotation_revision", revision)
+    self.ui.doc_settings:saveSetting("bobobooks_annotation_snapshot", snapshot)
+    if interactive then UIManager:show(InfoMessage:new{text=_("Highlights synchronized."), timeout=4}) end
+end
+
+function BoboBooks:onAnnotationsModified()
+    UIManager:unschedule(self.annotation_sync_callback)
+    UIManager:scheduleIn(2, self.annotation_sync_callback)
+end
+
+function BoboBooks:textAnchor(progress, percentage)
+    local document = self.ui and self.ui.document
+    if not document or document.info.has_pages or not document.getXPointer or not document.getTextFromXPointers then return nil end
+    local ok, xpointer = pcall(document.getXPointer, document)
+    if not ok or not xpointer then return nil end
+    local prefix_start = move_words(document, xpointer, 24, true)
+    local exact_end = move_words(document, xpointer, 16, false)
+    local suffix_end = move_words(document, exact_end, 32, false)
+    local ok_prefix, prefix = pcall(document.getTextFromXPointers, document, prefix_start, xpointer)
+    local ok_exact, exact = pcall(document.getTextFromXPointers, document, xpointer, exact_end)
+    local ok_suffix, suffix = pcall(document.getTextFromXPointers, document, exact_end, suffix_end)
+    if not ok_exact then return nil end
+    exact = clean_text(exact)
+    if #exact < 24 then return nil end
+    local fragment = tonumber(xpointer:match("^/body/DocFragment%[(%d+)%]"))
+    return {version=2, prefix=ok_prefix and clean_text(prefix) or "", exact=exact, suffix=ok_suffix and clean_text(suffix) or "", spine_index=fragment and (fragment - 1) or 0, progress=percentage or 0}
+end
+
+function BoboBooks:currentPosition()
+    if not self.ui or not self.ui.document then return nil, nil end
+    local rolling = not self.ui.document.info.has_pages
+    local progress = rolling and self.ui.rolling:getLastProgress() or tostring(self.ui.paging:getLastProgress())
+    local percentage = rolling and self.ui.rolling:getLastPercent() or self.ui.paging:getLastPercent()
+    return progress, percentage
+end
+
+function BoboBooks:push(interactive)
+    if not self.ui or not self.ui.document then return end
+	local progress, percentage = self:currentPosition()
+	if not progress then return end
+    local signature = tostring(progress) .. ":" .. string.format("%.6f", percentage or 0)
+    if not interactive and signature == self.last_sent_position then return end
+    local filename = self.ui.document.file and self.ui.document.file:match("([^/]+)$") or ""
+    local props = self.ui.doc_props or {}
+	local timestamp = os.time()
+    local result, err = self:request("PUT", {progress=progress, percentage=percentage, device=Device.model, device_id=self.device_id, timestamp=timestamp, filename=filename, title=metadata_text(props.display_title or props.title):sub(1, 1024), authors=metadata_text(props.authors), identifiers=metadata_text(props.identifiers), series=metadata_text(props.series):sub(1, 1024), series_index=tonumber(props.series_index), text_anchor=self:textAnchor(progress, percentage)}, false, nil, not interactive)
+    if result then
+		self.last_sent_position = signature
+		self.ui.doc_settings:saveSetting("bobobooks_pushed_at", timestamp * 1000)
+		self.ui.doc_settings:saveSetting("bobobooks_seen_at", timestamp * 1000)
+	end
+    if interactive then UIManager:show(InfoMessage:new{text=result and _("Progress sent to BoboBooks.") or (err == "expired" and _("Pairing expired. Install a newly downloaded BoboBooks plugin.") or _("BoboBooks sync failed.")), timeout=4}) end
+end
+
+function BoboBooks:apply(position)
+	local native = position.koreader_locator
+	if type(native) == "string" and native ~= "" then
+		if self.ui.document.info.has_pages then
+			local page = tonumber(native)
+			if page then self.ui:handleEvent(Event:new("GotoPage", page)); return true end
+		else
+			self.ui:handleEvent(Event:new("GotoXPointer", native)); return true
+		end
+	end
+    local anchor = position.web_anchor
+    local anchor_text = anchor and (anchor.exact or anchor.text)
+    if anchor_text and self.ui.document.findAllText then
+        local chars = util.splitToChars(anchor_text)
+        local expected = anchor.spine_index and ("/body/DocFragment[" .. tostring(anchor.spine_index + 1) .. "]") or nil
+        local lengths = anchor.version == 2 and {#chars} or {#chars, 64, 48, 36}
+        local tried = {}
+        for _, length in ipairs(lengths) do
+            length = math.min(length, #chars)
+            local text = table.concat(chars, "", 1, length):gsub("%s+%S*$", ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if #text >= 24 and not tried[text] then
+                tried[text] = true
+                local ok, hits = pcall(self.ui.document.findAllText, self.ui.document, text, true, 0, 50, false)
+                pcall(self.ui.document.clearSelection, self.ui.document)
+                if ok and type(hits)=="table" then
+                    local best, best_score = nil, -1000
+                    for _, hit in ipairs(hits) do
+                        if hit.start then
+                            local score = 0
+                            if expected and hit.start:sub(1, #expected) == expected then score = score + 100 end
+                            if anchor.progress and self.ui.document.getPageFromXPointer and self.ui.document.getPageCount then
+                                local page_ok, page = pcall(self.ui.document.getPageFromXPointer, self.ui.document, hit.start)
+                                local count_ok, count = pcall(self.ui.document.getPageCount, self.ui.document)
+                                if page_ok and count_ok and page and count and count > 0 then score = score - math.abs((page / count) - anchor.progress) * 20 end
+                            end
+                            local prefix_start = move_words(self.ui.document, hit.start, 24, true)
+                            local suffix_end = move_words(self.ui.document, hit.start, 48, false)
+                            local before_ok, before = pcall(self.ui.document.getTextFromXPointers, self.ui.document, prefix_start, hit.start)
+                            local after_ok, after = pcall(self.ui.document.getTextFromXPointers, self.ui.document, hit.start, suffix_end)
+                            before, after = clean_text(before_ok and before or ""), clean_text(after_ok and after or "")
+                            local wanted_prefix, wanted_suffix = clean_text(anchor.prefix), clean_text(anchor.suffix)
+                            if wanted_prefix ~= "" and #before >= #wanted_prefix and before:sub(-#wanted_prefix) == wanted_prefix then score = score + 35 end
+                            if wanted_suffix ~= "" and after:find(wanted_suffix, 1, true) then score = score + 35 end
+                            if score > best_score then best, best_score = hit.start, score end
+                        end
+                    end
+                    if best then self.ui:handleEvent(Event:new("GotoXPointer", best)); return true end
+                end
+            end
+        end
+    end
+    if position.fraction then self.ui:handleEvent(Event:new("GotoPercent", position.fraction * 100)); return true end
+    return false
+end
+
+function BoboBooks:pull(interactive, linked_retry)
+    local body, err = self:request("GET")
+    if (not body or not body.position) and err == "http_404" and not linked_retry then
+        self:push(false)
+        return self:pull(interactive, true)
+    end
+    if not body or not body.position then if interactive then UIManager:show(InfoMessage:new{text=err == "expired" and _("Pairing expired. Install a newly downloaded BoboBooks plugin.") or _("This file could not be matched to the BoboBooks catalogue."),timeout=4}) end; return end
+    local position=body.position; local seen=self.ui.doc_settings:readSetting("bobobooks_seen_at") or 0
+    if not interactive and (position.updated_at or 0) <= seen then return end
+	local local_progress, local_percentage = self:currentPosition()
+	local same_native = type(position.koreader_locator) == "string" and position.koreader_locator ~= "" and position.koreader_locator == tostring(local_progress or "")
+	local same_fraction = type(position.fraction) == "number" and type(local_percentage) == "number" and math.abs(position.fraction - local_percentage) <= 0.002
+	if same_native or same_fraction then
+		self.last_sent_position = tostring(local_progress) .. ":" .. string.format("%.6f", local_percentage or 0)
+		self.ui.doc_settings:saveSetting("bobobooks_seen_at", position.updated_at or 0)
+		return
+	end
+    local go=function() if self:apply(position) then self.ui.doc_settings:saveSetting("bobobooks_seen_at",position.updated_at or 0) end end
+    if interactive then go(); return end
+    UIManager:show(ConfirmBox:new{text=_("BoboBooks has a newer reading position. Continue there?"),ok_callback=go,cancel_callback=function() self.ui.doc_settings:saveSetting("bobobooks_seen_at",position.updated_at or 0) end})
+end
+
+function BoboBooks:onReaderReady()
+    self.last_fragment = self:currentFragment()
+    -- Let the book finish drawing first, and never pop a Wi-Fi prompt on open.
+    UIManager:scheduleIn(1, function()
+        if not self:isOnline() then return end
+        self:pull(false); self:syncAnnotations(false)
+        self:maybeCheckForUpdate()
+    end)
+end
+-- Closing a book or going to sleep must not hold the screen: one short time budget covers everything sent.
+-- Highlights are sent when a book closes; while sleeping only the position goes, edits are already sent after a pause.
+function BoboBooks:backgroundSync(with_highlights)
+    if self:syncPolicy() == "manual" or not self:isOnline() then return end
+    self.deadline = os.time() + 6
+    local ok, err = pcall(function()
+        self:push(false)
+        if with_highlights then self:syncAnnotations(false) end
+    end)
+    self.deadline = nil
+    if not ok then logger.err("BoboBooks: background sync failed: " .. tostring(err)) end
+end
+function BoboBooks:onPageUpdate() self:scheduleAutoPush() end
+function BoboBooks:onPosUpdate() self:scheduleAutoPush() end
+function BoboBooks:onCloseDocument()
+    UIManager:unschedule(self.auto_push_callback); UIManager:unschedule(self.annotation_sync_callback)
+    self:backgroundSync(true)
+end
+function BoboBooks:onSuspend() self:backgroundSync(false) end
+
+-- Updating the plugin from inside KOReader. Only bobobooks_core.lua is replaced (the pairing in
+-- bobobooks_config.lua is untouched), the old core is kept as a fallback, and nothing is written unless the
+-- download matches the server's checksum and compiles.
+local function parse_version(text)
+    local a, b, c = tostring(text or ""):match("^(%d+)%.(%d+)%.(%d+)$")
+    if not a then return nil end
+    return {tonumber(a), tonumber(b), tonumber(c)}
+end
+
+local function is_newer(candidate, current)
+    local new, old = parse_version(candidate), parse_version(current)
+    if not new or not old then return false end
+    for index = 1, 3 do
+        if new[index] ~= old[index] then return new[index] > old[index] end
+    end
+    return false
+end
+BoboBooks.isNewerVersion = is_newer
+
+-- Code is only taken over an encrypted link, or from a server on the local network.
+function BoboBooks.updatesAllowed(url)
+    url = tostring(url or "")
+    if url:match("^https://") then return true end
+    local host = url:match("^http://([^/:]+)")
+    if not host then return false end
+    if host == "localhost" or host:match("^127%.") or host:match("^10%.") or host:match("^192%.168%.") then return true end
+    local second = tonumber(host:match("^172%.(%d+)%."))
+    return second ~= nil and second >= 16 and second <= 31
+end
+
+function BoboBooks:fetchRaw(path, maximum, quick)
+    local sink = {}
+    local req = {url=config.server_url .. path, method="GET", sink=ltn12.sink.table(sink), headers={Authorization="Bearer " .. config.token}}
+    local block, total = 10, 30
+    if quick then
+        block, total = 4, 8
+        if self.deadline then
+            local remaining = self.deadline - os.time()
+            if remaining <= 0 then return nil, "budget" end
+            block, total = math.min(block, remaining), math.min(total, remaining)
+        end
+    end
+    socketutil:set_timeout(block, total)
+    local called, _reply, code = pcall(http.request, req)
+    socketutil:reset_timeout()
+    if not called then return nil, "network" end
+    code = tonumber(code)
+    if code ~= 200 then return nil, code == 401 and "expired" or ("http_" .. tostring(code or "network")) end
+    local raw = table.concat(sink)
+    if #raw > maximum then return nil, "too_large" end
+    return raw
+end
+
+function BoboBooks:installUpdate(manifest)
+    local dir, name = loader.dir, loader.core_file
+    if not dir or not name then return false, "unsupported" end
+    local raw, err = self:fetchRaw("/api/koreader/v1/plugin/core.lua", 512 * 1024)
+    if not raw then return false, err end
+    if #raw ~= manifest.size or sha2.sha256(raw) ~= manifest.sha256 then return false, "checksum" end
+    local chunk = load(raw, "bobobooks_core.lua")
+    if not chunk then return false, "invalid" end
+    local ran, candidate = pcall(chunk, loader)
+    if not ran or type(candidate) ~= "table" or type(candidate.init) ~= "function" then return false, "invalid" end
+    local target, backup, staged = dir .. name, dir .. (loader.backup_file or (name .. ".bak")), dir .. name .. ".new"
+    local file = io.open(staged, "wb"); if not file then return false, "write" end
+    local wrote = file:write(raw); file:close()
+    local check = io.open(staged, "rb"); local back = check and check:read("*a"); if check then check:close() end
+    if not wrote or back ~= raw then os.remove(staged); return false, "write" end
+    os.remove(backup)
+    local kept = os.rename(target, backup)
+    if not os.rename(staged, target) then
+        if kept then os.rename(backup, target) end
+        os.remove(staged)
+        return false, "write"
+    end
+    return true
+end
+
+function BoboBooks:runUpdate(manifest)
+    local ok, err = self:installUpdate(manifest)
+    if not ok then
+        logger.warn("BoboBooks: plugin update failed: " .. tostring(err))
+        UIManager:show(InfoMessage:new{text=_("The update could not be installed. The current version is unchanged."), timeout=6})
+        return
+    end
+    G_reader_settings:saveSetting("bobobooks_update_available", false)
+    local message = _("BoboBooks Sync was updated. Restart KOReader to use the new version.")
+    if type(UIManager.askForRestart) == "function" then UIManager:askForRestart(message)
+    else UIManager:show(InfoMessage:new{text=message, timeout=8}) end
+end
+
+function BoboBooks:checkForUpdate(interactive)
+    local function say(text, timeout) if interactive then UIManager:show(InfoMessage:new{text=text, timeout=timeout or 5}) end end
+    if not BoboBooks.updatesAllowed(config.server_url) then say(_("Updates need an https:// server address.")); return end
+    local raw, err = self:fetchRaw("/api/koreader/v1/plugin/manifest", 4096, not interactive)
+    if not raw then
+        say(err == "expired" and _("Pairing expired. Install a newly downloaded BoboBooks plugin.") or _("Could not check for a plugin update."))
+        return
+    end
+    local ok, manifest = pcall(rapidjson.decode, raw)
+    if not ok or type(manifest) ~= "table" or type(manifest.version) ~= "string" or type(manifest.sha256) ~= "string" or type(manifest.size) ~= "number" then
+        say(_("Could not check for a plugin update.")); return
+    end
+    G_reader_settings:saveSetting("bobobooks_update_checked_at", os.time())
+    if not is_newer(manifest.version, BoboBooks.version) then
+        G_reader_settings:saveSetting("bobobooks_update_available", false)
+        say(_("BoboBooks Sync is up to date: version ") .. BoboBooks.version)
+        return
+    end
+    if (tonumber(manifest.loader_api) or 1) > (loader.api or 1) then
+        say(_("This update needs a fresh install. Download the plugin again from BoboBooks Settings."), 8); return
+    end
+    G_reader_settings:saveSetting("bobobooks_update_available", manifest.version)
+    if interactive then
+        UIManager:show(ConfirmBox:new{text=_("Update BoboBooks Sync to version ") .. manifest.version .. "?", ok_text=_("Update"), ok_callback=function() self:runUpdate(manifest) end})
+    elseif G_reader_settings:readSetting("bobobooks_update_announced") ~= manifest.version then
+        G_reader_settings:saveSetting("bobobooks_update_announced", manifest.version)
+        UIManager:show(InfoMessage:new{text=_("A BoboBooks Sync update is available. Open Tools, then BoboBooks Sync, to install it."), timeout=5})
+    end
+end
+
+-- At most once a day, when online, and never when automatic checks are turned off.
+function BoboBooks:maybeCheckForUpdate()
+    if G_reader_settings:readSetting("bobobooks_auto_update_check") == false then return end
+    local checked = tonumber(G_reader_settings:readSetting("bobobooks_update_checked_at")) or 0
+    if os.time() - checked < 86400 or not self:isOnline() then return end
+    self.deadline = os.time() + 6
+    local ok, err = pcall(self.checkForUpdate, self, false)
+    self.deadline = nil
+    if not ok then logger.err("BoboBooks: update check failed: " .. tostring(err)) end
+end
+
+function BoboBooks:addToMainMenu(menu_items)
+    menu_items.bobobooks={text=_("BoboBooks Sync"),sorting_hint="tools",sub_item_table={
+        {text=_("Test connection"),callback=function() self:testConnection() end},
+        {text=_("Server: ") .. config.server_url, enabled_func=function() return false end},
+        {text=_("Automatic push"),sub_item_table={
+            {text=_("When closing or suspending"),radio=true,checked_func=function() return self:syncPolicy()=="close" end,callback=function() self:setSyncPolicy("close") end},
+            {text=_("After changing chapter"),radio=true,checked_func=function() return self:syncPolicy()=="chapter" end,callback=function() self:setSyncPolicy("chapter") end},
+            {text=_("After every page"),radio=true,checked_func=function() return self:syncPolicy()=="page" end,callback=function() self:setSyncPolicy("page") end},
+            {text=_("Manual only"),radio=true,checked_func=function() return self:syncPolicy()=="manual" end,callback=function() self:setSyncPolicy("manual") end},
+        }},
+        {text=_("Pull reading position"),enabled_func=function() return self.ui and self.ui.document ~= nil end,callback=function() self:pull(true) end},
+        {text=_("Push reading position"),enabled_func=function() return self.ui and self.ui.document ~= nil end,callback=function() self:push(true) end},
+        {text=_("Sync highlights"),enabled_func=function() return self.ui and self.ui.document ~= nil end,callback=function() self:syncAnnotations(true) end},
+        {text=_("Plugin version ") .. BoboBooks.version, enabled_func=function() return false end, separator=true},
+        {text_func=function()
+            local available = G_reader_settings:readSetting("bobobooks_update_available")
+            return available and (_("Update plugin to ") .. available) or _("Check for plugin update")
+        end, callback=function() self:checkForUpdate(true) end},
+        {text=_("Check for updates automatically"), checked_func=function() return G_reader_settings:readSetting("bobobooks_auto_update_check") ~= false end,
+            callback=function() G_reader_settings:saveSetting("bobobooks_auto_update_check", G_reader_settings:readSetting("bobobooks_auto_update_check") == false) end},
+    }}
+end
+
+-- KOReader calls these from its event loop and timers, where an uncaught error ends the reading session.
+-- Every entry point therefore catches its own failures, logs them, and (for a button the reader pressed) says so.
+local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=true}
+for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
+        "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
+        "maybeCheckForUpdate", "runUpdate", "init"} do
+    local method = BoboBooks[name]
+    BoboBooks[name] = function(self, ...)
+        local results = table.pack(pcall(method, self, ...))
+        if results[1] then return table.unpack(results, 2, results.n) end
+        logger.err("BoboBooks: " .. name .. " failed: " .. tostring(results[2]))
+        if INTERACTIVE[name] and (...) == true then
+            pcall(function() UIManager:show(InfoMessage:new{text=_("BoboBooks hit a problem. Details are in the KOReader log."), timeout=5}) end)
+        end
+    end
+end
+
+return BoboBooks

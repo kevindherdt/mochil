@@ -1,0 +1,183 @@
+-- A stand-in for the parts of KOReader the plugin touches, so its logic can run under plain Lua.
+local H = {logs = {}, shown = {}, scheduled = {}, requests = {}, timeouts = {}, events = {}}
+
+-- Just enough JSON for the plugin's requests and the test's replies.
+local function encode(value)
+    local kind = type(value)
+    if kind == "nil" then return "null" end
+    if kind == "boolean" or kind == "number" then return tostring(value) end
+    if kind == "string" then return '"' .. value:gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end) .. '"' end
+    if kind ~= "table" then error("cannot encode " .. kind) end
+    if #value > 0 or next(value) == nil then
+        local out = {}
+        for _, item in ipairs(value) do out[#out + 1] = encode(item) end
+        return "[" .. table.concat(out, ",") .. "]"
+    end
+    local out = {}
+    for key, item in pairs(value) do out[#out + 1] = encode(tostring(key)) .. ":" .. encode(item) end
+    return "{" .. table.concat(out, ",") .. "}"
+end
+local function decode(text)
+    local position = 1
+    local function skip() position = text:find("%S", position) or #text + 1 end
+    local parse
+    function parse()
+        skip()
+        local char = text:sub(position, position)
+        if char == "{" then
+            local result = {}; position = position + 1; skip()
+            if text:sub(position, position) == "}" then position = position + 1; return result end
+            repeat
+                local key = parse(); skip(); assert(text:sub(position, position) == ":"); position = position + 1
+                result[key] = parse(); skip()
+                local sep = text:sub(position, position); position = position + 1
+            until sep == "}"
+            return result
+        elseif char == "[" then
+            local result = {}; position = position + 1; skip()
+            if text:sub(position, position) == "]" then position = position + 1; return result end
+            repeat
+                result[#result + 1] = parse(); skip()
+                local sep = text:sub(position, position); position = position + 1
+            until sep == "]"
+            return result
+        elseif char == '"' then
+            local finish = position + 1
+            while text:sub(finish, finish) ~= '"' do finish = finish + (text:sub(finish, finish) == "\\" and 2 or 1) end
+            local raw = text:sub(position + 1, finish - 1); position = finish + 1
+            return (raw:gsub("\\u(%x%x%x%x)", function(h) return utf8.char(tonumber(h, 16)) end):gsub("\\(.)", "%1"))
+        elseif text:sub(position, position + 3) == "true" then position = position + 4; return true
+        elseif text:sub(position, position + 4) == "false" then position = position + 5; return false
+        elseif text:sub(position, position + 3) == "null" then position = position + 4; return nil
+        end
+        local number = text:match("^-?%d+%.?%d*[eE]?[+-]?%d*", position)
+        assert(number and #number > 0, "bad JSON at " .. position)
+        position = position + #number
+        return tonumber(number)
+    end
+    local value = parse(); skip()
+    assert(position > #text, "trailing JSON")
+    return value
+end
+H.encode, H.decode = encode, decode
+
+local function extend(base, fields)
+    fields = fields or {}
+    fields.__index = fields
+    return setmetatable(fields, {__index = base, __call = function(class, o) return class:new(o) end})
+end
+local Widget = {}
+function Widget:extend(fields) return extend(self, fields) end
+function Widget:new(o)
+    o = o or {}
+    setmetatable(o, {__index = self})
+    if o.init then o:init() end
+    return o
+end
+
+local function preload(name, value) package.preload[name] = function() return value end end
+
+preload("ui/widget/container/widgetcontainer", Widget)
+preload("ui/widget/confirmbox", Widget:extend{})
+preload("ui/widget/infomessage", Widget:extend{})
+preload("device", {model = "TestReader"})
+preload("ui/event", {new = function(_, name, ...) return {name = name, args = {...}} end})
+preload("gettext", function(text) return text end)
+preload("logger", {
+    warn = function(...) H.logs[#H.logs + 1] = {"warn", ...} end,
+    err = function(...) H.logs[#H.logs + 1] = {"err", ...} end,
+    info = function() end, dbg = function() end,
+})
+preload("ui/network/manager", {
+    online = true,
+    isConnected = function(self) return self.online end,
+    willRerunWhenConnected = function() return false end,
+})
+preload("ui/uimanager", {
+    show = function(_, widget) H.shown[#H.shown + 1] = widget end,
+    askForRestart = function(_, message) H.restart = message end,
+    nextTick = function(_, fn) fn() end,
+    scheduleIn = function(_, seconds, fn) H.scheduled[#H.scheduled + 1] = {seconds = seconds, fn = fn} end,
+    unschedule = function(_, fn)
+        for index = #H.scheduled, 1, -1 do if H.scheduled[index].fn == fn then table.remove(H.scheduled, index) end end
+    end,
+    setDirty = function() end,
+})
+preload("ltn12", {
+    sink = {table = function(target) return function(chunk) if chunk then target[#target + 1] = chunk end return 1 end end},
+    source = {string = function(text) local sent; return function() if sent then return nil end sent = true return text end end},
+})
+preload("rapidjson", {encode = encode, decode = decode})
+preload("socketutil", {
+    LARGE_BLOCK_TIMEOUT = 10, LARGE_TOTAL_TIMEOUT = 30,
+    set_timeout = function(_, block, total) H.timeouts[#H.timeouts + 1] = {block = block, total = total} end,
+    reset_timeout = function() end,
+})
+preload("util", {
+    partialMD5 = function(path) return "md5:" .. path end,
+    splitToChars = function(text) local out = {} for ch in text:gmatch(utf8.charpattern) do out[#out + 1] = ch end return out end,
+    tableDeepCopy = function(t) local function copy(v) if type(v) ~= "table" then return v end local c = {} for k, x in pairs(v) do c[k] = copy(x) end return c end return copy(t) end,
+})
+preload("ffi/sha2", {md5 = function(text) return "h" .. #text end, sha256 = function(text) return H.sum(text) end})
+preload("socket.http", {request = function(req)
+    H.requests[#H.requests + 1] = {url = req.url, method = req.method, at = os.time(), body = req.source and req.source() or nil}
+    local code, body = H.respond(req)
+    if body then req.sink(body) end
+    return 1, code
+end})
+preload("bobobooks_config", {server_url = "https://books.test", token = "t0ken"})
+
+-- A stand-in checksum: equal text gives equal sums, which is all the plugin compares.
+function H.sum(text)
+    local total = 0
+    for index = 1, #text do total = (total * 31 + text:byte(index)) % 4294967291 end
+    return string.format("%08x:%d", total, #text)
+end
+
+function H.core_source_for_loader()
+    return H.read((arg[0]:gsub("[^/]*$", "")) .. "../core.lua")
+end
+function H.read(path) local f = io.open(path, "rb"); if not f then return nil end local d = f:read("a"); f:close(); return d end
+function H.write(path, data) local f = assert(io.open(path, "wb")); f:write(data); f:close() end
+
+function H.reset()
+    H.restart = nil
+    require("bobobooks_config").server_url = "https://books.test"
+    H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events = {}, {}, {}, {}, {}, {}
+    H.respond = function() return 200, "{}" end
+end
+
+local store = {}
+_G.G_reader_settings = {
+    readSetting = function(_, key) return store[key] end,
+    saveSetting = function(_, key, value) store[key] = value end,
+}
+
+-- A reader with a reflowable book open. Pass overrides to break parts of it.
+function H.newPlugin(overrides)
+    local settings = {}
+    local ui = {
+        document = {file = "/books/a.epub", info = {has_pages = false}, getXPointer = function() return "/body/DocFragment[1]/p[1]" end,
+            getTextFromXPointers = function() return "some words" end, isXPointerInDocument = function() return true end},
+        doc_settings = {readSetting = function(_, k) return settings[k] end, saveSetting = function(_, k, v) settings[k] = v end},
+        doc_props = {display_title = "A Book", authors = "An Author"},
+        rolling = {getLastProgress = function() return "/body/DocFragment[3]/p[2]" end, getLastPercent = function() return 0.25 end},
+        annotation = {annotations = {}, addItem = function(self, item) self.annotations[#self.annotations + 1] = item end},
+        toc = {getTocTitleByPage = function() return "Chapter" end},
+        menu = {registerToMainMenu = function() end},
+        handleEvent = function(_, event) H.events[#H.events + 1] = event end,
+    }
+    for key, value in pairs(overrides or {}) do ui[key] = value end
+    local here = arg[0]:gsub("[^/]*$", "")
+    -- The plugin folder as KOReader would have it: the core file the updater replaces.
+    H.dir = os.tmpname(); os.remove(H.dir); assert(os.execute("mkdir -p " .. H.dir))
+    H.dir = H.dir .. "/"
+    H.core_source = H.read(here .. "../core.lua")
+    H.write(H.dir .. "bobobooks_core.lua", H.core_source)
+    local loader = {api = 1, dir = H.dir, core_file = "bobobooks_core.lua", backup_file = "bobobooks_core.lua.bak"}
+    local BoboBooks = assert(load(H.core_source, "core.lua"))(loader)
+    local plugin = BoboBooks:new{ui = ui}
+    return plugin, ui, settings
+end
+
+return H

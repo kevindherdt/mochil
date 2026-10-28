@@ -1,0 +1,295 @@
+package.path = (arg[0]:gsub("[^/]*$", "")) .. "?.lua;" .. package.path
+local H = require("harness")
+local failures, passed = {}, 0
+local function test(name, fn)
+    H.reset()
+    local ok, err = xpcall(fn, debug.traceback)
+    if ok then passed = passed + 1 else failures[#failures + 1] = name .. "\n" .. tostring(err) end
+end
+local function eq(actual, expected, message)
+    if actual ~= expected then error((message or "values differ") .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual), 2) end
+end
+local function fired(pattern) for _, line in ipairs(H.requests) do if line.url:find(pattern, 1, true) then return true end end return false end
+
+test("pushing sends the position with the book's identity", function()
+    local plugin = H.newPlugin()
+    plugin:push(true)
+    eq(#H.requests, 1)
+    eq(H.requests[1].method, "PUT")
+    local body = H.decode(H.requests[1].body)
+    eq(body.progress, "/body/DocFragment[3]/p[2]")
+    eq(body.title, "A Book")
+    eq(body.device, "TestReader")
+end)
+
+test("pulling a newer position moves the reader there", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{position = {koreader_locator = "/body/DocFragment[7]/p[1]", updated_at = 50, fraction = 0.6}} end
+    plugin:pull(true)
+    eq(H.events[1] and H.events[1].name, "GotoXPointer")
+    eq(H.events[1].args[1], "/body/DocFragment[7]/p[1]")
+end)
+
+test("a highlight deleted elsewhere is removed through KOReader's own annotation list", function()
+    local removed
+    local plugin, ui = H.newPlugin()
+    ui.annotation.annotations = {{bobobooks_id = "r1", drawer = "lighten", text = "x", pos0 = "a", pos1 = "b"}}
+    ui.annotation.removeItemByIndex = function(self, index) removed = index; table.remove(self.annotations, index) end
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision = 2, applied = {{id = "r1", deleted = true, revision = 2}}} end
+        return 200, H.encode{revision = 2, applied = {}, conflicts = {}}
+    end
+    plugin:syncAnnotations(true)
+    eq(removed, 1, "removeItemByIndex was not used")
+    eq(#ui.annotation.annotations, 0)
+end)
+
+test("a reader without removeItemByIndex still loses the deleted highlight", function()
+    local plugin, ui = H.newPlugin()
+    ui.annotation.annotations = {{bobobooks_id = "r1", drawer = "lighten", text = "x", pos0 = "a", pos1 = "b"}}
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision = 2, applied = {{id = "r1", deleted = true, revision = 2}}} end
+        return 200, H.encode{revision = 2, applied = {}, conflicts = {}}
+    end
+    plugin:syncAnnotations(true)
+    eq(#ui.annotation.annotations, 0)
+end)
+
+test("an error inside the plugin never reaches KOReader", function()
+    local broken = {getLastProgress = function() error("boom") end, getLastPercent = function() return 0 end}
+    local plugin = H.newPlugin({rolling = broken})
+    H.respond = function() return 200, H.encode{position = {koreader_locator = "/body/DocFragment[7]/p[1]", updated_at = 50, fraction = 0.6}} end
+    -- Each of these reaches the failing call from a different entry point, the way KOReader would.
+    plugin:onCloseDocument()
+    plugin:onSuspend()
+    plugin:setSyncPolicy("page")
+    plugin:onPageUpdate()
+    plugin:onPosUpdate()
+    plugin:onReaderReady()
+    for _, task in ipairs({table.unpack(H.scheduled)}) do task.fn() end
+    plugin:pull(false)
+    plugin:push(false)
+    plugin:syncAnnotations(false)
+    plugin:setSyncPolicy("close")
+    local logged = false
+    for _, line in ipairs(H.logs) do if line[1] == "err" and tostring(line[2]):find("boom", 1, true) then logged = true end end
+    eq(logged, true, "the failure should be logged")
+end)
+
+test("an interactive action that fails tells the reader instead of crashing", function()
+    local plugin = H.newPlugin({rolling = {getLastProgress = function() error("boom") end, getLastPercent = function() return 0 end}})
+    plugin:push(true)
+    eq(#H.shown, 1)
+end)
+
+test("a garbled server reply is survived", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, "not json at all" end
+    plugin:pull(true)
+    plugin:syncAnnotations(true)
+    H.respond = function() return 200, H.encode{applied = "oops", revision = "x"} end
+    plugin:syncAnnotations(true)
+end)
+
+test("closing a book stops asking once its time budget is spent", function()
+    local real, now = os.time, 1000
+    os.time = function(t) if t then return real(t) end return now end
+    local plugin, ui = H.newPlugin()
+    ui.annotation.annotations = {{drawer = "lighten", text = "a quote", pos0 = "/body/DocFragment[1]/p[1]", pos1 = "/body/DocFragment[1]/p[2]", datetime = "2026-01-01 10:00:00"}}
+    H.respond = function(req) now = now + 5; return 200, H.encode{revision = 1, applied = {}} end
+    plugin:onCloseDocument()
+    os.time = real
+    assert(#H.requests >= 2, "the position and the highlight check should both be tried")
+    for _, request in ipairs(H.requests) do assert(request.at < 1006, "a request started after the budget: " .. request.method .. " at " .. request.at) end
+    for _, t in ipairs(H.timeouts) do assert(t.total <= 6, "a wait longer than the budget was allowed") end
+end)
+
+test("going to sleep only sends the position", function()
+    local plugin = H.newPlugin()
+    plugin:onSuspend()
+    eq(fired("/progress/"), true)
+    eq(fired("/annotations/"), false)
+end)
+
+test("manual sync mode never syncs in the background", function()
+    local plugin = H.newPlugin()
+    plugin:setSyncPolicy("manual")
+    plugin:onCloseDocument()
+    plugin:onSuspend()
+    eq(#H.requests, 0)
+end)
+
+-- ===== updating the plugin from inside KOReader =====
+local function offer(version, overrides)
+    local core = H.core_source:gsub('BoboBooks.version = "[%d.]+"', 'BoboBooks.version = "' .. version .. '"', 1)
+    local manifest = {version = version, sha256 = H.sum(core), size = #core, loader_api = 1}
+    for key, value in pairs(overrides or {}) do manifest[key] = value end
+    H.respond = function(req)
+        if req.url:find("/plugin/manifest", 1, true) then return 200, H.encode(manifest) end
+        if req.url:find("/plugin/core.lua", 1, true) then return 200, core end
+        return 200, "{}"
+    end
+    return core, manifest
+end
+local function accept(plugin)
+    local box = H.shown[#H.shown]
+    assert(box and box.ok_callback, "no update offer was shown")
+    box.ok_callback()
+end
+
+test("a newer plugin is offered and installed, keeping the old one as a fallback", function()
+    local plugin = H.newPlugin()
+    local core = offer("9.9.9")
+    plugin:checkForUpdate(true)
+    accept(plugin)
+    eq(H.read(H.dir .. "bobobooks_core.lua"), core, "the new core was not written")
+    eq(H.read(H.dir .. "bobobooks_core.lua.bak"), H.core_source, "the old core was not kept")
+    assert(H.restart, "KOReader was not asked to restart")
+    eq(G_reader_settings:readSetting("bobobooks_update_available"), false)
+end)
+
+test("the pairing file is never touched by an update", function()
+    local plugin = H.newPlugin()
+    H.write(H.dir .. "bobobooks_config.lua", "return { token = 'keep-me' }")
+    offer("9.9.9")
+    plugin:checkForUpdate(true); accept(plugin)
+    eq(H.read(H.dir .. "bobobooks_config.lua"), "return { token = 'keep-me' }")
+end)
+
+test("a download that does not match the checksum is refused", function()
+    local plugin = H.newPlugin()
+    offer("9.9.9", {sha256 = "00000000:1"})
+    plugin:checkForUpdate(true); accept(plugin)
+    eq(H.read(H.dir .. "bobobooks_core.lua"), H.core_source, "the core must stay as it was")
+    eq(H.read(H.dir .. "bobobooks_core.lua.bak"), nil)
+    eq(H.restart, nil)
+end)
+
+test("a download that is not valid Lua is refused", function()
+    local plugin = H.newPlugin()
+    local broken = "this is not lua ((("
+    H.respond = function(req)
+        if req.url:find("/plugin/manifest", 1, true) then return 200, H.encode{version = "9.9.9", sha256 = H.sum(broken), size = #broken} end
+        return 200, broken
+    end
+    plugin:checkForUpdate(true); accept(plugin)
+    eq(H.read(H.dir .. "bobobooks_core.lua"), H.core_source)
+end)
+
+test("an update that cannot be written leaves the plugin as it was", function()
+    local plugin = H.newPlugin()
+    offer("9.9.9")
+    os.execute("chmod a-w " .. H.dir); os.execute("rm -f " .. H.dir .. "bobobooks_core.lua.new")
+    local probe = io.open(H.dir .. "probe", "w")
+    if probe then probe:close(); os.remove(H.dir .. "probe"); os.execute("chmod u+w " .. H.dir); return end -- running as root: cannot make a read-only folder
+    plugin:checkForUpdate(true); accept(plugin)
+    os.execute("chmod u+w " .. H.dir)
+    eq(H.read(H.dir .. "bobobooks_core.lua"), H.core_source)
+end)
+
+test("the same or an older version is not offered", function()
+    local plugin = H.newPlugin()
+    offer("1.2.0")
+    plugin:checkForUpdate(true)
+    eq(H.shown[#H.shown].ok_callback, nil, "no install should be offered")
+    offer("0.9.0")
+    plugin:checkForUpdate(true)
+    eq(H.shown[#H.shown].ok_callback, nil)
+end)
+
+test("an update that needs a newer loader asks for a fresh install", function()
+    local plugin = H.newPlugin()
+    offer("9.9.9", {loader_api = 2})
+    plugin:checkForUpdate(true)
+    eq(H.shown[#H.shown].ok_callback, nil)
+    eq(H.read(H.dir .. "bobobooks_core.lua"), H.core_source)
+end)
+
+test("code is only downloaded over https or from the local network", function()
+    local plugin = H.newPlugin()
+    offer("9.9.9")
+    local config = require("bobobooks_config")
+    config.server_url = "http://books.example.com"
+    plugin:checkForUpdate(true)
+    eq(#H.requests, 0, "nothing should be requested over plain http to the internet")
+    config.server_url = "http://192.168.1.20:8099"
+    plugin:checkForUpdate(true)
+    eq(#H.requests, 1)
+    local trusted = plugin.updatesAllowed
+    eq(trusted("http://172.20.0.5"), true); eq(trusted("http://172.40.0.5"), false); eq(trusted("ftp://x"), false)
+end)
+
+test("an automatic check runs at most once a day and can be turned off", function()
+    local plugin = H.newPlugin()
+    offer("9.9.9")
+    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
+    plugin:maybeCheckForUpdate()
+    eq(#H.requests, 1)
+    plugin:maybeCheckForUpdate()
+    eq(#H.requests, 1, "the second check the same day should not ask again")
+    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
+    G_reader_settings:saveSetting("bobobooks_auto_update_check", false)
+    plugin:maybeCheckForUpdate()
+    eq(#H.requests, 1, "turned off")
+    G_reader_settings:saveSetting("bobobooks_auto_update_check", true)
+end)
+
+test("an automatic check announces an update quietly, once", function()
+    local plugin = H.newPlugin()
+    offer("9.9.9")
+    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
+    G_reader_settings:saveSetting("bobobooks_update_announced", nil)
+    plugin:maybeCheckForUpdate()
+    eq(#H.shown, 1); eq(H.shown[1].ok_callback, nil, "it must not interrupt reading with a question")
+    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
+    plugin:maybeCheckForUpdate()
+    eq(#H.shown, 1, "the same version is announced only once")
+end)
+
+test("the version comparison orders releases", function()
+    local newer = H.newPlugin().isNewerVersion
+    eq(newer("1.10.0", "1.9.9"), true); eq(newer("1.2.1", "1.2.0"), true)
+    eq(newer("1.2.0", "1.2.0"), false); eq(newer("1.1.9", "1.2.0"), false); eq(newer("junk", "1.2.0"), false)
+end)
+
+-- ===== the loader that starts the plugin =====
+local function loaderFolder(core, backup)
+    local dir = os.tmpname(); os.remove(dir); assert(os.execute("mkdir -p " .. dir)); dir = dir .. "/"
+    H.write(dir .. "main.lua", H.read(arg[0]:gsub("[^/]*$", "") .. "../main.lua"))
+    if core then H.write(dir .. "bobobooks_core.lua", core) end
+    if backup then H.write(dir .. "bobobooks_core.lua.bak", backup) end
+    return dir
+end
+local function startLoader(dir)
+    local chunk = assert(loadfile(dir .. "main.lua"))
+    return chunk()
+end
+
+test("the loader starts the plugin from its core", function()
+    local class = startLoader(loaderFolder(H.core_source_for_loader()))
+    eq(type(class.push), "function")
+    eq(class.version ~= nil, true)
+end)
+
+test("a broken new core falls back to the previous one and heals itself", function()
+    local dir = loaderFolder("this is not lua (((", H.core_source_for_loader())
+    local class = startLoader(dir)
+    eq(type(class.push), "function", "the previous core should have been used")
+    eq(H.read(dir .. "bobobooks_core.lua"), H.core_source_for_loader(), "the working core was not put back")
+end)
+
+test("a core that loads but is not a plugin falls back too", function()
+    local dir = loaderFolder("return 42", H.core_source_for_loader())
+    eq(type(startLoader(dir).push), "function")
+end)
+
+test("with nothing usable the loader offers a reinstall instead of failing", function()
+    local class = startLoader(loaderFolder("garbage (((", "more garbage ((("))
+    local menu = {}
+    class.addToMainMenu({}, menu)
+    assert(menu.bobobooks and menu.bobobooks.text:find("reinstall", 1, true), "no reinstall entry")
+end)
+
+io.write(string.format("%d passed, %d failed\n", passed, #failures))
+for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
+os.exit(#failures == 0 and 0 or 1)
