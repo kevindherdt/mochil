@@ -1,4 +1,4 @@
-export function railScrollTarget(rail, item, padding = 8) {
+export function railScrollTarget(rail, item, padding = 32) {
   const start = rail.scrollLeft
   const end = start + rail.clientWidth
   const itemStart = item.offsetLeft - padding

@@ -31,8 +31,8 @@ export function createDeferredAudioController({ document, $, escapeHTML, request
 
   const ensure = lazyOnce(() =>
     Promise.all([
-      loadFeatureStyles(document, ["/assets/audio-library.css?v=1", "/assets/audio-player.css?v=6", "/assets/music-discovery.css?v=4", "/assets/music-library.css?v=37"]),
-      import("./audio-library.js?v=133"),
+      loadFeatureStyles(document, ["/assets/audio-library.css?v=1", "/assets/audio-player.css?v=7", "/assets/music-discovery.css?v=4", "/assets/music-library.css?v=38"]),
+      import("./audio-library.js?v=134"),
     ]).then(([, { createAudioLibrary }]) => {
       controller = createAudioLibrary({ document, $, escapeHTML, requestJSON, isLibraryVisible, setNavigation });
       return controller;

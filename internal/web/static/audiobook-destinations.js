@@ -1,4 +1,4 @@
-import { createDestinationRail } from './destination-rail.js?v=2'
+import { createDestinationRail } from './destination-rail.js?v=3'
 
 const destinations = [
   ['continue', 'Continue'],

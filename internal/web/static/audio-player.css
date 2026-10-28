@@ -167,3 +167,12 @@
 .audio-player.expanded .audio-player-favorite.active svg{fill:currentColor}
 /* Status (including "lost its connection") may wrap instead of being cut off. */
 .audio-player.expanded .audio-player-copy #audio-context{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+
+/* Phone: the title block is plain text (no highlighted box), and the main button is never clipped by the bottom edge. */
+.audio-player.expanded .audio-player-copy{background:transparent;box-shadow:none;-webkit-tap-highlight-color:transparent}
+.audio-player.expanded .audio-player-copy:focus{outline:none}
+.audio-player.expanded .audio-player-copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+@media (max-width:680px){
+  .audio-player.expanded{grid-template-rows:minmax(60px,auto) minmax(0,1fr) auto auto 76px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  .audio-player.expanded .audio-expanded-transport #audio-play-large{width:60px;height:60px}
+}

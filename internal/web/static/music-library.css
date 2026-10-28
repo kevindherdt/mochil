@@ -84,3 +84,9 @@
   .audio-browse-head .layout-toggle button[aria-pressed="true"]{display:none}
   .audio-browse-head .layout-toggle button{color:var(--text)}
 }
+
+/* Phone: Play, Shuffle and Download share one full-width row under the album heading. */
+@media(max-width:560px){
+  .music-group-heading.featured .music-group-actions{grid-column:1/-1;margin-top:4px}
+  .music-group-actions>button,.music-group-actions>a{min-width:0;padding:0 8px;white-space:nowrap}
+}
