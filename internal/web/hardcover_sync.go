@@ -21,13 +21,24 @@ type hardcoverJob struct {
 // startHardcoverSync sends "started" and "finished" to the Hardcover shelf, one at a time in the background.
 // It only runs when the module is on and a token is set, and never delays saving a reading position: the
 // store's callback just queues the event, and the worker looks the book up.
-func (m *multiServer) startHardcoverSync() {
+func (m *multiServer) startHardcoverSync(linksPath string) error {
+	links, err := openHardcoverLinks(linksPath)
+	if err != nil {
+		return err
+	}
+	m.hardcoverLinks = links
 	jobs := make(chan hardcoverJob, 64)
 	slog.Info("Hardcover shelf sync is on")
 	// "Reading" repeats with every page turn, so each book is announced once per run (and again after a failure).
 	var mu sync.Mutex
 	announced := map[string]bool{}
 	key := func(job hardcoverJob) string { return job.account + "\x00" + job.library + "\x00" + job.book }
+	m.hardcoverEnqueue = func(job hardcoverJob) {
+		select {
+		case jobs <- job:
+		default:
+		}
+	}
 	m.reading.Observe(func(account string, event reading.Event, position reading.Position) {
 		job := hardcoverJob{account, event, position.LibraryID, position.BookID}
 		if event == reading.Reading {
@@ -60,6 +71,7 @@ func (m *multiServer) startHardcoverSync() {
 			}
 		}
 	}()
+	return nil
 }
 
 // sendToHardcover reports whether it made a request, and how that went.
@@ -90,8 +102,10 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) (bool, error) {
 	switch {
 	case err == nil:
 		slog.Info("Hardcover sync", "title", book.Title, "wanted", status, "result", string(result))
+		m.hardcoverSkipped.remove(lib.ID, book.ID)
 	case errors.Is(err, enrichment.ErrHardcoverNoMatch):
 		slog.Info("Hardcover sync: no matching book, skipped", "title", book.Title, "authors", book.Authors)
+		m.hardcoverSkipped.add(skippedBook{Library: lib.ID, Book: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), At: time.Now().Unix()})
 	default:
 		slog.Warn("Hardcover sync failed", "title", book.Title, "error", err)
 	}
@@ -116,8 +130,14 @@ func publicationKind(kind string) bool {
 	return false
 }
 
-// hardcoverLink returns the Hardcover book id saved when the reader picked a Hardcover suggestion for this book.
+// hardcoverLink returns the Hardcover book id the reader linked by hand, or saved by picking a Hardcover
+// suggestion in Metadata.
 func (m *multiServer) hardcoverLink(libraryID, bookID string) (string, bool) {
+	if m.hardcoverLinks != nil {
+		if id, ok := m.hardcoverLinks.get(libraryID, bookID); ok {
+			return id, true
+		}
+	}
 	if m.metadataOverrides == nil {
 		return "", false
 	}

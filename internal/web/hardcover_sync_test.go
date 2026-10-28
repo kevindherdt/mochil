@@ -1,8 +1,10 @@
 package web
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"opdshelf/internal/accounts"
 	"opdshelf/internal/catalog"
 	"path/filepath"
@@ -76,7 +78,9 @@ func TestReadingABookReachesTheHardcoverShelfInTheBackground(t *testing.T) {
 	server, _ := browseTestServer(t) // "Dune" by Frank Herbert is book a1 in library "books"
 	recorder := &shelfRecorder{}
 	server.hardcover = fakeHardcover(recorder)
-	server.startHardcoverSync()
+	if err := server.startHardcoverSync(""); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := server.reading.Put("reader", reading.Position{LibraryID: "books", BookID: "a1", Fraction: .1}, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +128,9 @@ func TestABookAlreadyInProgressIsAnnouncedOncePerRun(t *testing.T) {
 	}
 	recorder := &shelfRecorder{}
 	server.hardcover = fakeHardcover(recorder)
-	server.startHardcoverSync()
+	if err := server.startHardcoverSync(""); err != nil {
+		t.Fatal(err)
+	}
 	for base := int64(1); base <= 3; base++ {
 		if _, err := server.reading.Put("reader", reading.Position{LibraryID: "books", BookID: "a1", Fraction: .3 + float64(base)/10}, base); err != nil {
 			t.Fatal(err)
@@ -154,5 +160,102 @@ func TestAHardcoverBookChosenInMetadataIsUsedWithoutSearching(t *testing.T) {
 	}
 	if got := recorder.got(); len(got) != 1 || !strings.Contains(got[0], `"book":777`) || recorder.searches != 0 {
 		t.Fatalf("writes=%v searches=%d, want the linked book 777 and no search", got, recorder.searches)
+	}
+}
+
+func hardcoverRequest(server *multiServer, method, target, body string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, target, strings.NewReader(body))
+	response := httptest.NewRecorder()
+	server.apiHardcover(response, request)
+	return response
+}
+
+func TestASkippedBookCanBeLinkedByHandAndThenSyncs(t *testing.T) {
+	server, _ := browseTestServer(t) // "Neuromancer" (n1) is not what the fake Hardcover knows ("Dune")
+	if err := server.startHardcoverSync(filepath.Join(t.TempDir(), "links.json")); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &shelfRecorder{}
+	server.hardcover = fakeHardcover(recorder)
+	account := server.readingAccount(httptest.NewRequest(http.MethodGet, "/", nil))
+	if _, err := server.reading.Put(account, reading.Position{LibraryID: "books", BookID: "n1", Fraction: .3}, 0); err != nil {
+		t.Fatal(err)
+	}
+	var skipped struct {
+		Enabled bool          `json:"enabled"`
+		Items   []skippedBook `json:"items"`
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		_ = json.Unmarshal(hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/skipped", "").Body.Bytes(), &skipped)
+		if len(skipped.Items) > 0 {
+			break
+		}
+	}
+	if !skipped.Enabled || len(skipped.Items) != 1 || skipped.Items[0].Title != "Neuromancer" || skipped.Items[0].Book != "n1" {
+		t.Fatalf("skipped = %+v, want Neuromancer listed", skipped)
+	}
+	if got := recorder.got(); len(got) != 0 {
+		t.Fatalf("an unmatched book was written to Hardcover: %v", got)
+	}
+	recorder.mu.Lock()
+	searchesBeforeLinking := recorder.searches
+	recorder.mu.Unlock()
+	response := hardcoverRequest(server, http.MethodPost, "/api/metadata/hardcover/link", `{"library":"books","book":"n1","provider_id":"313448"}`)
+	if response.Code != http.StatusOK {
+		t.Fatalf("link = %d %s", response.Code, response.Body.String())
+	}
+	got := waitForShelf(t, recorder, 1)
+	if len(got) != 1 || !strings.Contains(got[0], `"book":313448`) || !strings.Contains(got[0], `"status":2`) || recorder.searches != searchesBeforeLinking {
+		t.Fatalf("shelf writes = %v searches=%d, want Neuromancer's linked book 313448 as currently reading", got, recorder.searches)
+	}
+	_ = json.Unmarshal(hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/skipped", "").Body.Bytes(), &skipped)
+	if len(skipped.Items) != 0 {
+		t.Fatalf("a linked book is still listed as skipped: %+v", skipped.Items)
+	}
+	if id, ok := server.hardcoverLink("books", "n1"); !ok || id != "313448" {
+		t.Fatalf("link = %q %v", id, ok)
+	}
+}
+
+func TestHardcoverLinksSurviveARestartAndRefuseBadInput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "links.json")
+	server, _ := browseTestServer(t)
+	if err := server.startHardcoverSync(path); err != nil {
+		t.Fatal(err)
+	}
+	if response := hardcoverRequest(server, http.MethodPost, "/api/metadata/hardcover/link", `{"library":"books","book":"a1","provider_id":"42"}`); response.Code != http.StatusOK {
+		t.Fatalf("link = %d", response.Code)
+	}
+	reopened, err := openHardcoverLinks(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, ok := reopened.get("books", "a1"); !ok || id != "42" {
+		t.Fatalf("after a restart: %q %v", id, ok)
+	}
+	for _, body := range []string{
+		`{"library":"books","book":"a1","provider_id":"4x2"}`,
+		`{"library":"books","book":"a1","provider_id":""}`,
+		`{"library":"books","book":"missing","provider_id":"42"}`,
+		`{"library":"nope","book":"a1","provider_id":"42"}`,
+	} {
+		if response := hardcoverRequest(server, http.MethodPost, "/api/metadata/hardcover/link", body); response.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", body, response.Code)
+		}
+	}
+	if response := hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/link", ""); response.Code != http.StatusMethodNotAllowed {
+		t.Errorf("GET link = %d", response.Code)
+	}
+}
+
+func TestHardcoverLinkingNeedsTheModule(t *testing.T) {
+	server, _ := browseTestServer(t) // the module was never started: no enqueue function, no link store
+	if response := hardcoverRequest(server, http.MethodPost, "/api/metadata/hardcover/link", `{"library":"books","book":"a1","provider_id":"42"}`); response.Code != http.StatusBadRequest {
+		t.Fatalf("link with the module off = %d", response.Code)
+	}
+	var skipped struct{ Enabled bool }
+	_ = json.Unmarshal(hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/skipped", "").Body.Bytes(), &skipped)
+	if skipped.Enabled {
+		t.Fatal("the skipped list claims the module is on")
 	}
 }

@@ -142,6 +142,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.apiManagedIngest(w, r)
 	case r.URL.Path == "/api/metadata/suggestions":
 		m.apiMetadataSuggestions(w, r)
+	case strings.HasPrefix(r.URL.Path, "/api/metadata/hardcover/"):
+		m.apiHardcover(w, r)
 	case r.URL.Path == "/api/metadata/provider-connection":
 		m.apiProviderConnection(w, r)
 	case r.URL.Path == "/api/metadata/suggestion-artwork":

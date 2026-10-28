@@ -167,3 +167,14 @@
 /* Appearance: a checkbox with its explanation beside it, like the library options. */
 #settings-view .appearance-settings>.check-field{display:flex;align-items:flex-start;gap:12px;margin-top:22px;min-height:0;text-transform:none;letter-spacing:0;font-size:inherit;font-weight:inherit;color:var(--text);cursor:pointer}
 #settings-view .appearance-settings>.check-field input{flex:none;width:18px;height:18px;margin:3px 0 0;padding:0;accent-color:var(--accent)}
+
+/* Hardcover shelf: books to link by hand */
+.hardcover-shelf ul{list-style:none;margin:0;padding:0}
+.hardcover-skipped>li{padding:10px 0;border-top:1px solid var(--line)}
+.hardcover-skipped-row,.hardcover-results li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hardcover-skipped-row small,.hardcover-results small{display:block;color:var(--muted);font-size:13px}
+.hardcover-search{display:flex;gap:8px;margin:10px 0 6px}
+.hardcover-search input{flex:1;min-width:0}
+.hardcover-results{margin:8px 0 0}
+.hardcover-results li{padding:8px 0;border-top:1px solid var(--line)}
+.hardcover-results li>span{flex:1;min-width:0}

@@ -152,6 +152,9 @@ type multiServer struct {
 	externalLibrary        *externallibrary.Store
 	metadataJobs           *metadata.JobStore
 	metadataOverrides      *catalog.OverrideStore
+	hardcoverLinks         *hardcoverLinkStore
+	hardcoverSkipped       hardcoverSkipped
+	hardcoverEnqueue       func(hardcoverJob) // set only while the Hardcover module runs
 	metadataApplyMu        sync.Mutex
 	ingestPreviewMu        sync.Mutex
 	ingestPreviews         map[string]cachedIngestPreview

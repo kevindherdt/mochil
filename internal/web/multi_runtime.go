@@ -31,7 +31,9 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		}
 		m.readingSync = reading.NewSyncCoordinator(m.reading)
 		if cfg.moduleOn("hardcover") && strings.TrimSpace(cfg.HardcoverToken) != "" {
-			m.startHardcoverSync()
+			if err := m.startHardcoverSync(filepath.Join(filepath.Dir(cfg.ReadingState), "hardcover-links.json")); err != nil {
+				return fmt.Errorf("open Hardcover link store: %w", err)
+			}
 		}
 		m.annotations, err = annotations.Open(filepath.Join(filepath.Dir(cfg.ReadingState), "annotations.json"))
 		if err != nil {
