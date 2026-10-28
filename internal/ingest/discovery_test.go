@@ -111,3 +111,25 @@ func TestDiscoveryReadsTheBooksOwnMetadataWhenItsNameSaysNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestDiscoveryFollowsTheChosenNamingPreset(t *testing.T) {
+	executor, incoming, _, _ := newTestExecutor(t, 1<<20)
+	path := filepath.Join(incoming, "Rifujin", "Mushoku Tensei", "Mushoku Tensei - Vol 3 - Title.epub")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("book"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	kavita, err := executor.DiscoverNamed(context.Background(), Publication, "", 10, NamingKavita)
+	if err != nil || len(kavita.Items) != 1 || kavita.Items[0].SuggestedTarget != "Mushoku Tensei/Mushoku Tensei - Vol 03.epub" {
+		t.Fatalf("%#v %v", kavita, err)
+	}
+	plain, _ := executor.Discover(context.Background(), Publication, "", 10)
+	if plain.Items[0].SuggestedTarget != "Rifujin/Mushoku Tensei/Mushoku Tensei - Vol 3 - Title.epub" {
+		t.Fatalf("the default layout changed: %q", plain.Items[0].SuggestedTarget)
+	}
+	if _, err := executor.DiscoverNamed(context.Background(), Publication, "", 10, "../etc"); err == nil {
+		t.Fatal("an unknown preset was accepted")
+	}
+}

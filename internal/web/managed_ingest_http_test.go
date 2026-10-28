@@ -162,3 +162,63 @@ func TestManagedIngestPlanRequiresExactConfirmationAndRunsAsJob(t *testing.T) {
 		t.Fatalf("managed target = %q, %v", body, readErr)
 	}
 }
+
+func TestManagedIngestWritesSidecarsPerBookAndNeverReplacesThem(t *testing.T) {
+	root := t.TempDir()
+	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
+	os.MkdirAll(incoming, 0o700)
+	os.MkdirAll(filepath.Join(managed, "Series"), 0o755)
+	os.WriteFile(filepath.Join(managed, "Series", "Series - Vol 01.epub"), []byte("book"), 0o644)
+	executor, err := ingest.NewExecutor(incoming, managed, ingest.NewJournalStore(filepath.Join(root, "journal.json")), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{managedIngest: executor}
+	call := func(body string) (int, string) {
+		response := httptest.NewRecorder()
+		m.apiManagedIngest(response, httptest.NewRequest(http.MethodPost, "/api/metadata/managed-ingest/sidecars", strings.NewReader(body)))
+		return response.Code, response.Body.String()
+	}
+	body := `{"entries":[{"target_path":"Series/Series - Vol 01.epub","metadata":{"title":"Vol 1","authors":["A"],"series":"Series","series_index":1,"rating":4.5,"tags":["x"]}},{"target_path":"../escape.epub","metadata":{"title":"Nope"}}]}`
+	code, text := call(body)
+	if code != http.StatusOK || !strings.Contains(text, `"status":"written"`) || !strings.Contains(text, `"status":"failed"`) {
+		t.Fatalf("%d %s", code, text)
+	}
+	content, err := os.ReadFile(filepath.Join(managed, "Series", "metadata.opf"))
+	if err != nil || !strings.Contains(string(content), `calibre:rating" content="9.0"`) || !strings.Contains(string(content), `calibre:series_index" content="1"`) {
+		t.Fatalf("%v\n%s", err, content)
+	}
+	if _, text = call(strings.Replace(body, "Vol 1", "Changed", 1)); !strings.Contains(text, `"status":"exists"`) {
+		t.Fatalf("a second write should leave the sidecar alone: %s", text)
+	}
+	if again, _ := os.ReadFile(filepath.Join(managed, "Series", "metadata.opf")); string(again) != string(content) {
+		t.Fatal("the sidecar was replaced")
+	}
+	if _, err := os.Stat(filepath.Join(root, "escape.opf")); err == nil {
+		t.Fatal("a sidecar was written outside the library")
+	}
+	if code, _ = call(`{"entries":[]}`); code != http.StatusBadRequest {
+		t.Fatalf("no books = %d", code)
+	}
+	if code, _ = call(`{"entries":[{"target_path":"a.epub","metadata":{}}],"surprise":1}`); code != http.StatusBadRequest {
+		t.Fatalf("unknown field = %d", code)
+	}
+}
+
+func TestManagedIngestDiscoveryAcceptsOnlyKnownNamingPresets(t *testing.T) {
+	root := t.TempDir()
+	incoming := filepath.Join(root, "incoming")
+	os.MkdirAll(incoming, 0o700)
+	executor, err := ingest.NewExecutor(incoming, filepath.Join(root, "managed"), ingest.NewJournalStore(filepath.Join(root, "journal.json")), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{managedIngest: executor}
+	for naming, want := range map[string]int{"kavita": http.StatusOK, "calibre": http.StatusOK, "": http.StatusOK, "../x": http.StatusBadRequest} {
+		response := httptest.NewRecorder()
+		m.apiManagedIngest(response, httptest.NewRequest(http.MethodGet, "/api/metadata/managed-ingest/discover?naming="+naming, nil))
+		if response.Code != want {
+			t.Errorf("naming %q = %d, want %d", naming, response.Code, want)
+		}
+	}
+}

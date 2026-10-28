@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 
 	"opdshelf/internal/ingest"
 	"opdshelf/internal/jobs"
+	"opdshelf/internal/opf"
 )
 
 func (m *multiServer) apiManagedIngest(w http.ResponseWriter, r *http.Request) {
@@ -41,6 +43,10 @@ func (m *multiServer) apiManagedIngest(w http.ResponseWriter, r *http.Request) {
 	}
 	if suffix == "preview" {
 		m.previewManagedIngest(w, r)
+		return
+	}
+	if suffix == "sidecars" {
+		m.writeManagedSidecars(w, r)
 		return
 	}
 	if suffix == "discover" {
@@ -122,7 +128,11 @@ func (m *multiServer) discoverManagedIngest(w http.ResponseWriter, r *http.Reque
 		}
 		limit = value
 	}
-	page, err := m.managedIngest.Discover(r.Context(), ingest.Kind(r.Form.Get("kind")), r.Form.Get("cursor"), limit)
+	if !ingest.ValidNamingPreset(r.Form.Get("naming")) {
+		http.Error(w, "Naming must be default, calibre or kavita", http.StatusBadRequest)
+		return
+	}
+	page, err := m.managedIngest.DiscoverNamed(r.Context(), ingest.Kind(r.Form.Get("kind")), r.Form.Get("cursor"), limit, r.Form.Get("naming"))
 	if err != nil {
 		http.Error(w, "Could not inspect the incoming folder", http.StatusBadRequest)
 		return
@@ -203,4 +213,63 @@ func (m *multiServer) runManagedIngest(w http.ResponseWriter, r *http.Request, i
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusAccepted, map[string]string{"job": key, "transaction_id": id})
+}
+
+type sidecarFields struct {
+	Title       string            `json:"title"`
+	TitleSort   string            `json:"title_sort"`
+	Authors     []string          `json:"authors"`
+	AuthorSort  string            `json:"author_sort"`
+	Series      string            `json:"series"`
+	SeriesIndex *float64          `json:"series_index"`
+	Tags        []string          `json:"tags"`
+	Publisher   string            `json:"publisher"`
+	Published   string            `json:"published"`
+	Language    string            `json:"language"`
+	Rating      float64           `json:"rating"` // stars, 0 to 5
+	Description string            `json:"description"`
+	Identifiers map[string]string `json:"identifiers"`
+}
+
+// writeManagedSidecars writes the metadata.opf of books already in the managed library, one result per book so a single
+// failure does not hide the others. It never replaces a sidecar unless asked to.
+func (m *multiServer) writeManagedSidecars(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var input struct {
+		Entries []struct {
+			TargetPath string        `json:"target_path"`
+			Metadata   sidecarFields `json:"metadata"`
+		} `json:"entries"`
+		Overwrite bool `json:"overwrite"`
+	}
+	if decodeJSONRequest(w, r, 1<<20, &input, true) != nil || len(input.Entries) == 0 || len(input.Entries) > ingest.MaximumBatchPreviewEntries {
+		http.Error(w, "Send between 1 and 100 books", http.StatusBadRequest)
+		return
+	}
+	type result struct {
+		TargetPath string `json:"target_path"`
+		Sidecar    string `json:"sidecar,omitempty"`
+		Status     string `json:"status"` // written, exists, failed
+		Message    string `json:"message,omitempty"`
+	}
+	results := make([]result, 0, len(input.Entries))
+	for _, entry := range input.Entries {
+		fields := entry.Metadata
+		meta := opf.Metadata{Title: fields.Title, TitleSort: fields.TitleSort, Authors: fields.Authors, AuthorSort: fields.AuthorSort, Series: fields.Series, SeriesIndex: fields.SeriesIndex,
+			Tags: fields.Tags, Publisher: fields.Publisher, Published: fields.Published, Language: fields.Language, Rating: int(math.Round(fields.Rating * 2)), Description: fields.Description, Identifiers: fields.Identifiers}
+		written, err := m.managedIngest.WriteSidecar(entry.TargetPath, meta, input.Overwrite)
+		switch {
+		case err == nil:
+			results = append(results, result{TargetPath: entry.TargetPath, Sidecar: written, Status: "written"})
+		case errors.Is(err, opf.ErrExists):
+			results = append(results, result{TargetPath: entry.TargetPath, Status: "exists", Message: "A sidecar is already there and was left alone."})
+		default:
+			results = append(results, result{TargetPath: entry.TargetPath, Status: "failed", Message: err.Error()})
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"results": results})
 }

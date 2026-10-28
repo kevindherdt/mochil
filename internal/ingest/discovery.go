@@ -33,6 +33,14 @@ type DiscoveryPage struct {
 // below the incoming root. Directory symlinks are never followed. Suggestions
 // are previews only and still pass through Plan's confinement checks if used.
 func (e *Executor) Discover(ctx context.Context, requested Kind, after string, limit int) (DiscoveryPage, error) {
+	return e.DiscoverNamed(ctx, requested, after, limit, NamingDefault)
+}
+
+// DiscoverNamed is Discover with the managed-library layout the suggested targets follow.
+func (e *Executor) DiscoverNamed(ctx context.Context, requested Kind, after string, limit int, naming string) (DiscoveryPage, error) {
+	if !ValidNamingPreset(naming) {
+		return DiscoveryPage{}, errors.New("unsupported naming preset")
+	}
 	if requested != "" && requested != Publication && requested != Music && requested != Video {
 		return DiscoveryPage{}, errors.New("unsupported discovery kind")
 	}
@@ -87,7 +95,8 @@ func (e *Executor) Discover(ctx context.Context, requested Kind, after string, l
 				proposal = Combine(proposal, embedded)
 			}
 		}
-		items = append(items, DiscoveryItem{SourcePath: relative, Size: info.Size(), Kind: kind, Proposal: proposal, SuggestedTarget: suggestedTarget(relative, proposal)})
+		target, _ := TargetFor(naming, relative, proposal) // a book that cannot be named is listed without a target, for review
+		items = append(items, DiscoveryItem{SourcePath: relative, Size: info.Size(), Kind: kind, Proposal: proposal, SuggestedTarget: target})
 		if len(items) > limit {
 			return fs.SkipAll
 		}
