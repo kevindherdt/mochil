@@ -371,7 +371,8 @@ test("tapping the tab closes KOReader's menu and opens the BoboBooks page", func
     assert(tab and tab.callback, "the tab should do something when tapped")
     tab.callback()
     eq(closed, true, "KOReader's own menu should close first")
-    eq(H.shown[#H.shown].title, "BoboBooks", "the home page should be on screen, not another")
+    local on_screen = table.concat(H.widgetText(H.shown[#H.shown]), "\n")
+    assert(on_screen:find("Go to", 1, true) and on_screen:find("Continue reading", 1, true), "the home page should be on screen, not another:\n" .. on_screen)
 end)
 
 
@@ -523,9 +524,12 @@ end)
 
 -- ===== the home page =====
 local function pageText(widget)
-    local lines = {}
-    for _, row in ipairs(widget.item_table) do lines[#lines + 1] = row.text .. " " .. tostring(row.mandatory or "") end
-    return table.concat(lines, "\n")
+    if widget.item_table then
+        local lines = {}
+        for _, row in ipairs(widget.item_table) do lines[#lines + 1] = row.text .. " " .. tostring(row.mandatory or "") end
+        return table.concat(lines, "\n")
+    end
+    return table.concat(H.widgetText(widget), "\n")
 end
 local function openHome(plugin, respond)
     H.respond = respond
@@ -538,10 +542,10 @@ test("the home page shows what is in progress and the size of the library", func
     local page = openHome(plugin, function() return 200, H.encode{account = "kevin", server = "https://books.test", books = 5758, series = 1191, authors = 1118, collections = 1,
         continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.05}, {title = "1984", authors = {"George Orwell"}, fraction = 0.34}}} end)
     local text = pageText(page)
-    for _, expected in ipairs{"Neuromancer", "William Gibson", "5%", "1984", "34%", "5758", "1191", "1118", "Collections 1", "Settings"} do
+    for _, expected in ipairs{"Neuromancer", "William Gibson", "5%", "1984", "34%", "5758", "1191", "1118", "Collections   1", "Settings"} do
         assert(text:find(expected, 1, true), "missing '" .. expected .. "' in:\n" .. text)
     end
-    assert(page.subtitle:find("kevin", 1, true) and page.subtitle:find("books.test", 1, true))
+    assert(text:find("kevin", 1, true) and text:find("books.test", 1, true), "the account and server belong in the header:\n" .. text)
 end)
 
 test("the home page still opens when the server cannot be reached, and says why", function()
@@ -588,7 +592,7 @@ test("Settings on the page opens the plugin's settings, and the page works witho
     local plugin, ui = H.newPlugin()
     ui.document = nil
     local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end)
-    for _, row in ipairs(page.item_table) do if row.text == "Settings" then row.callback() end end
+    H.findButton(page, "Settings").callback()
     local settings = H.shown[#H.shown]
     eq(settings.title, "BoboBooks settings")
     assert(#settings.item_table >= 8)
@@ -601,6 +605,62 @@ test("KOReader overwriting the plugin's version field from _meta.lua does not co
     -- the running release is newer than 1.0.1, so no update may be offered even though the old label says 0.0.1
     plugin:checkForUpdate(true)
     assert(H.shown[#H.shown].text:find("up to date", 1, true), "the label from _meta.lua was used instead of the real release: " .. H.shown[#H.shown].text)
+end)
+
+test("the page's buttons: Refresh reopens it, Files closes it", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end)
+    local closed = #H.closed
+    H.findButton(page, "Refresh").callback()
+    eq(#H.closed, closed + 1, "Refresh should close the old page")
+    local again = H.shown[#H.shown]
+    assert(again ~= page, "Refresh should open a new page")
+    closed = #H.closed
+    H.findButton(again, "Files").callback()
+    eq(#H.closed, closed + 1, "Files should close the page and leave KOReader's file browser")
+end)
+
+test("when the server cannot be reached the page offers Try again", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return nil, "timeout" end)
+    local retry = H.findButton(page, "Try again")
+    assert(retry, "no way to try again:\n" .. pageText(page))
+    H.respond = function() return 200, H.encode{account = "kevin", books = 7, series = 1, authors = 1, collections = 0, continue = {}} end
+    retry.callback()
+    assert(pageText(H.shown[#H.shown]):find("Go to", 1, true), "trying again should show the page")
+end)
+
+test("only as many book cards as fit on the screen are shown", function()
+    local plugin = H.newPlugin()
+    local many = {}
+    for index = 1, 30 do many[index] = {title = "Book " .. index, authors = {"Author"}, fraction = 0.1} end
+    local text = pageText(openHome(plugin, function() return 200, H.encode{account = "kevin", books = 30, series = 1, authors = 1, collections = 0, continue = many} end))
+    local _, shown = text:gsub("Book %d+", "")
+    assert(shown >= 1 and shown < 30, "expected the cards to be limited to the screen, got " .. shown)
+end)
+
+test("if the designed layout cannot be built, the plain list is shown instead of nothing", function()
+    local plugin = H.newPlugin()
+    package.preload["ui/widget/titlebar"] = function() error("this KOReader has no such widget") end
+    package.loaded["ui/widget/titlebar"] = nil
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end)
+    package.preload["ui/widget/titlebar"] = H.widgetModules["ui/widget/titlebar"]
+    package.loaded["ui/widget/titlebar"] = nil
+    assert(page.item_table, "the fallback list should be on screen")
+    assert(pageText(page):find("Books", 1, true))
+end)
+
+test("a layout that fails when measured falls back to the list instead of being shown", function()
+    local plugin = H.newPlugin()
+    local real = H.widgetModules["ui/widget/container/framecontainer"]
+    package.preload["ui/widget/container/framecontainer"] = function()
+        return {new = function(_, fields) fields.getSize = function() error("cannot lay this out") end; return fields end}
+    end
+    package.loaded["ui/widget/container/framecontainer"] = nil
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end)
+    package.preload["ui/widget/container/framecontainer"] = real
+    package.loaded["ui/widget/container/framecontainer"] = nil
+    assert(page.item_table, "the broken layout must not be shown")
 end)
 
 io.write(string.format("%d passed, %d failed\n", passed, #failures))

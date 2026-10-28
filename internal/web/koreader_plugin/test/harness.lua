@@ -80,8 +80,41 @@ local function preload(name, value) package.preload[name] = function() return va
 preload("ui/widget/container/widgetcontainer", Widget)
 preload("ui/widget/confirmbox", Widget:extend{})
 preload("ui/widget/infomessage", Widget:extend{})
-preload("device", {model = "TestReader", screen = {getWidth = function() return 600 end, getHeight = function() return 800 end}})
+preload("device", {model = "TestReader", screen = {getWidth = function() return 600 end, getHeight = function() return 800 end, scaleBySize = function(_, n) return n end}})
 -- KOReader's full-screen list: it keeps what it was given and is "shown" through UIManager like any widget.
+-- The widgets the designed page is built from: each keeps what it was given, so a test can read the page back.
+for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container/framecontainer", "ui/widget/verticalgroup",
+        "ui/widget/verticalspan", "ui/widget/textwidget", "ui/widget/titlebar", "ui/widget/buttontable", "ui/widget/progresswidget", "ui/geometry"} do
+    H.widgetModules = H.widgetModules or {}
+    H.widgetModules[name] = function() return {new = function(_, fields) return fields or {} end} end
+    package.preload[name] = H.widgetModules[name]
+end
+preload("ui/font", {getFace = function(_, name, size) return {name = name, size = size} end})
+preload("ffi/blitbuffer", {COLOR_WHITE = 1})
+-- Every piece of text on a widget and everything inside it.
+function H.widgetText(widget, seen, out)
+    seen, out = seen or {}, out or {}
+    if type(widget) ~= "table" or seen[widget] then return out end
+    seen[widget] = true
+    for key, value in pairs(widget) do
+        if (key == "text" or key == "title" or key == "subtitle") and type(value) == "string" then out[#out + 1] = value
+        elseif type(value) == "table" and key ~= "show_parent" then H.widgetText(value, seen, out) end
+    end
+    return out
+end
+-- The first button (anything with a text and a callback) with this text.
+function H.findButton(widget, text, seen)
+    seen = seen or {}
+    if type(widget) ~= "table" or seen[widget] then return nil end
+    seen[widget] = true
+    if widget.text == text and widget.callback then return widget end
+    for key, value in pairs(widget) do
+        if type(value) == "table" and key ~= "show_parent" then
+            local found = H.findButton(value, text, seen)
+            if found then return found end
+        end
+    end
+end
 preload("ui/widget/menu", {new = function(_, fields) fields.is_menu = true; return fields end})
 preload("ui/event", {new = function(_, name, ...) return {name = name, args = {...}} end})
 preload("gettext", function(text) return text end)

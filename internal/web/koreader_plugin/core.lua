@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.5.2"
+BoboBooks.release = "1.6.0"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -904,10 +904,113 @@ function BoboBooks:subtitleFor(home, failure)
     return tostring(home.account or "") .. "  ·  " .. server
 end
 
--- Opens (or refreshes) the page. It always opens: when the server cannot be reached it says why, with a way to retry.
-function BoboBooks:showHome(refresh)
+-- The designed page: a header, three actions, a "Go to" block and Continue reading cards. It is built from KOReader's
+-- own widgets; if anything in building it fails, the plain list is shown instead, so the tab never breaks.
+function BoboBooks:buildHomeWidget(home, failure)
+    local InputContainer = require("ui/widget/container/inputcontainer")
+    local FrameContainer = require("ui/widget/container/framecontainer")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local VerticalSpan = require("ui/widget/verticalspan")
+    local TextWidget = require("ui/widget/textwidget")
+    local TitleBar = require("ui/widget/titlebar")
+    local ButtonTable = require("ui/widget/buttontable")
+    local ProgressWidget = require("ui/widget/progresswidget")
+    local Blitbuffer = require("ffi/blitbuffer")
+    local Geom = require("ui/geometry")
+    local Font = require("ui/font")
+    local Screen = require("device").screen
+    local width, height = Screen:getWidth(), Screen:getHeight()
+    local margin = Screen:scaleBySize(16)
+    local inner = width - 2 * margin
+    local widget = InputContainer:new{covers_fullscreen = true, dimen = Geom:new{x = 0, y = 0, w = width, h = height}}
+    local function close() UIManager:close(widget) end
+    local function section(label)
+        return TextWidget:new{text = label, face = Font:getFace("cfont", 20), bold = true, max_width = inner}
+    end
+    local function tiles(rows) -- a bordered grid of buttons
+        return ButtonTable:new{width = inner, buttons = rows, zero_sep = true, show_parent = widget}
+    end
+    local function count(value) return tostring(tonumber(value) or 0) end
+
+    local body = VerticalGroup:new{align = "left"}
+    local function add(item) body[#body + 1] = item end
+    add(TitleBar:new{width = width, fullscreen = true, title = _("BoboBooks"), subtitle = self:subtitleFor(home, failure),
+        with_bottom_line = true, close_callback = close})
+    add(VerticalSpan:new{width = margin})
+    add(tiles{{
+        {text = _("Refresh"), callback = function() self:showHome(true) end},
+        {text = _("Settings"), callback = function() self:showSettingsPage() end},
+        {text = _("Files"), callback = close},
+    }})
+    add(VerticalSpan:new{width = margin})
+    if failure then
+        add(section(_("Could not reach BoboBooks")))
+        add(TextWidget:new{text = BoboBooks.describeFailure(failure), face = Font:getFace("cfont", 18), max_width = inner})
+        add(VerticalSpan:new{width = margin})
+        add(tiles{{{text = _("Try again"), callback = function() self:showHome(true) end}}})
+    else
+        add(section(_("Go to")))
+        add(tiles{
+            {{text = _("Library") .. "   " .. count(home.books), enabled = false}, {text = _("Authors") .. "   " .. count(home.authors), enabled = false}},
+            {{text = _("Series") .. "   " .. count(home.series), enabled = false}, {text = _("Collections") .. "   " .. count(home.collections), enabled = false}},
+        })
+        add(VerticalSpan:new{width = margin})
+        add(section(_("Continue reading")))
+        add(VerticalSpan:new{width = Screen:scaleBySize(6)})
+        -- How many cards fit under what is already there; the same book on the shelf twice is shown once.
+        local used = 0
+        pcall(function() used = body:getSize().h end)
+        local card_height = Screen:scaleBySize(104)
+        local room = math.max(1, math.floor((height - used - Screen:scaleBySize(80)) / (card_height + Screen:scaleBySize(8))))
+        local list, seen, shown = type(home.continue) == "table" and home.continue or {}, {}, 0
+        if #list == 0 then add(TextWidget:new{text = _("Nothing in progress yet"), face = Font:getFace("cfont", 18), max_width = inner}) end
+        for _index, book in ipairs(list) do
+            local authors = type(book.authors) == "table" and table.concat(book.authors, ", ") or ""
+            local key = tostring(book.title) .. "|" .. authors
+            if not seen[key] and shown < room then
+                seen[key] = true; shown = shown + 1
+                local fraction = math.max(0, math.min(1, tonumber(book.fraction) or 0))
+                add(FrameContainer:new{
+                    bordersize = Screen:scaleBySize(1), radius = Screen:scaleBySize(8), padding = Screen:scaleBySize(8), margin = 0,
+                    background = Blitbuffer.COLOR_WHITE,
+                    VerticalGroup:new{align = "left",
+                        TextWidget:new{text = tostring(book.title or ""), face = Font:getFace("cfont", 20), bold = true, max_width = inner - Screen:scaleBySize(24)},
+                        TextWidget:new{text = authors, face = Font:getFace("cfont", 16), max_width = inner - Screen:scaleBySize(24)},
+                        VerticalSpan:new{width = Screen:scaleBySize(6)},
+                        ProgressWidget:new{width = inner - Screen:scaleBySize(24), height = Screen:scaleBySize(8), percentage = fraction, ticks = nil, last = nil},
+                        TextWidget:new{text = percent(fraction), face = Font:getFace("cfont", 14), max_width = inner - Screen:scaleBySize(24)},
+                    },
+                })
+                add(VerticalSpan:new{width = Screen:scaleBySize(8)})
+            end
+        end
+    end
+    add(TextWidget:new{text = "BoboBooks " .. BoboBooks.release, face = Font:getFace("cfont", 14), max_width = inner})
+    widget[1] = FrameContainer:new{background = Blitbuffer.COLOR_WHITE, bordersize = 0, padding = 0, margin = 0, width = width, height = height, body}
+    -- Measuring the page makes KOReader lay every widget out now, where a problem is caught, not while it draws.
+    if type(widget[1].getSize) == "function" then widget[1]:getSize() end
+    widget.key_events = {Close = {{"Back"}, doc = "close"}}
+    widget.onClose = function() close(); return true end
+    widget.onCloseWidget = function() if self.home_widget == widget then self.home_widget = nil end end
+    return widget
+end
+
+-- The plain list the page falls back to.
+function BoboBooks:buildHomeList(home, failure)
     local Menu = require("ui/widget/menu")
     local Screen = require("device").screen
+    local widget
+    widget = Menu:new{
+        title=_("BoboBooks"), subtitle=self:subtitleFor(home, failure), item_table=self:homeRows(home, failure),
+        is_borderless=true, is_popout=false, covers_fullscreen=true, single_line=true,
+        width=Screen:getWidth(), height=Screen:getHeight(),
+        close_callback=function() UIManager:close(widget); if self.home_widget == widget then self.home_widget = nil end end,
+    }
+    return widget
+end
+
+-- Opens (or refreshes) the page. It always opens: when the server cannot be reached it says why, with a way to retry.
+function BoboBooks:showHome(refresh)
     if self.home_widget then UIManager:close(self.home_widget); self.home_widget = nil end
     local run = function()
         self.deadline = os.time() + 6
@@ -917,13 +1020,11 @@ function BoboBooks:showHome(refresh)
         if not called then failure = home; home = nil
         elseif not home then failure = self.last_error or err or "" end
         if failure == "expired" then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.") end
-        local widget
-        widget = Menu:new{
-            title=_("BoboBooks"), subtitle=self:subtitleFor(home, failure), item_table=self:homeRows(home, failure),
-            is_borderless=true, is_popout=false, covers_fullscreen=true, single_line=true,
-            width=Screen:getWidth(), height=Screen:getHeight(),
-            close_callback=function() UIManager:close(widget); if self.home_widget == widget then self.home_widget = nil end end,
-        }
+        local built, widget = pcall(self.buildHomeWidget, self, home, failure)
+        if not built then
+            logger.err("BoboBooks: home page layout failed, using the list: " .. tostring(widget))
+            widget = self:buildHomeList(home, failure)
+        end
         self.home_widget = widget
         UIManager:show(widget)
     end
