@@ -29,6 +29,8 @@ export function createVideoLibrary({
   mountVideoLibrary(document);
   // Artwork fades in when it arrives (load does not bubble, so it is caught on the way down).
   document.addEventListener("load", (event) => { if (event.target?.classList?.contains("art-img")) event.target.classList.add("loaded"); }, true);
+  // A poster that is missing is dropped, leaving the quiet placeholder (inline handlers are blocked by the CSP).
+  document.addEventListener("error", (event) => { if (event.target?.classList?.contains("art-img")) event.target.remove(); }, true);
   let request;
   let loading = false;
   let activeLibrary = "";
@@ -69,7 +71,7 @@ export function createVideoLibrary({
   const playGlyph =
     '<svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5V7Z"/></svg>';
   const artworkMarkup = (url, className = "video-art") =>
-    `<span class="${className}" aria-hidden="true">${playGlyph}${url ? `<img class="art-img" src="${escapeHTML(url)}" loading="lazy" decoding="async" fetchpriority="low" alt="" onerror="this.remove()">` : ""}</span>`;
+    `<span class="${className}" aria-hidden="true">${playGlyph}${url ? `<img class="art-img" src="${escapeHTML(url)}" loading="lazy" decoding="async" fetchpriority="low" alt="">` : ""}</span>`;
 
   const applyLayout = () => {
     $("#video-layout").value = layout;

@@ -22,7 +22,7 @@ test("Home owns only the bounded audio continuation bootstrap", () => {
 test("Home owns only the bounded video continuation bootstrap", () => {
   assert.doesNotMatch(app, /^import .*video-library\.js/m);
   assert.match(app, /createDeferredVideoController/);
-  assert.match(deferredVideo, /import\("\.\/video-library\.js\?v=50"\)/);
+  assert.match(deferredVideo, /import\("\.\/video-library\.js\?v=51"\)/);
   assert.match(deferredVideo, /createVideoContinueRail/);
   assert.doesNotMatch(videoLibrary, /createVideoContinueRail/);
 });

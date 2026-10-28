@@ -47,3 +47,4 @@
 /* The managed-ingest workflow stays out of layout until a shelf can use it. */
 .metadata-ingest-managed[hidden] { display: none; }
 .settings-panel[data-settings-panel="metadata"] > .metadata-ingest-managed { max-width: 760px; }
+.settings-panel[data-settings-panel="metadata"] > .hardcover-shelf { max-width: 760px; }
