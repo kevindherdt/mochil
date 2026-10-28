@@ -38,3 +38,9 @@ body.vault-reading{position:fixed;inset:0;width:100%}
 .vault-workspace>aside>.vault-tree{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .vault-workspace{grid-template-rows:minmax(0,1fr)}
 .vault-workspace>aside{min-height:0}
+
+/* The wiki is edge to edge: the page has no side padding while it is open, so the panel is exactly the screen wide
+   (the earlier "100vw minus margins" arithmetic was off by the page padding and clipped the sidebar's left edge). */
+body.vault-reading main{padding-inline:0}
+body.vault-reading .vault-library-view .vault-browser{width:100%;margin-inline:0}
+body.vault-reading #document-index{padding-inline:0}
