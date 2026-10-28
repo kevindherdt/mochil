@@ -1,4 +1,4 @@
-import { mountThemeSettings } from "./theme-settings-template.js?v=3";
+import { mountThemeSettings } from "./theme-settings-template.js?v=4";
 import { mountVaultSettings } from "./vault-settings-template.js?v=1";
 import { mountReaderEngine } from "./reader-engine.js?v=2";
 import { savedTapZones } from "./tap-zones.js?v=2";
@@ -10,6 +10,10 @@ const palettes = new Set([
   "manjaro",
   "ubuntu",
   "material",
+  "dusk",
+  "twilight",
+  "tide",
+  "rosewood",
 ]);
 const modes = new Set(["system", "light", "dark"]);
 const vaultWidths = new Set(["centered", "wide"]);
