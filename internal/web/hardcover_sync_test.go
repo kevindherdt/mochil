@@ -98,16 +98,36 @@ func TestOnlyAdministratorsReadingReachesHardcover(t *testing.T) {
 	server.accounts = store
 	recorder := &shelfRecorder{}
 	server.hardcover = fakeHardcover(recorder)
-	if server.sendToHardcover(hardcoverJob{account: reader.ID, event: reading.Started, library: "books", book: "a1"}) {
+	if sent, _ := server.sendToHardcover(hardcoverJob{account: reader.ID, event: reading.Reading, library: "books", book: "a1"}); sent {
 		t.Fatal("a regular user's reading went to the administrator's Hardcover account")
 	}
-	if !server.sendToHardcover(hardcoverJob{account: owner.ID, event: reading.Started, library: "books", book: "a1"}) {
+	if sent, err := server.sendToHardcover(hardcoverJob{account: owner.ID, event: reading.Reading, library: "books", book: "a1"}); !sent || err != nil {
 		t.Fatal("the administrator's reading was not sent")
 	}
 	if got := recorder.got(); len(got) != 1 {
 		t.Fatalf("shelf writes = %v, want exactly the administrator's", got)
 	}
-	if server.sendToHardcover(hardcoverJob{account: owner.ID, event: reading.Started, library: "books", book: "missing"}) {
+	if sent, _ := server.sendToHardcover(hardcoverJob{account: owner.ID, event: reading.Reading, library: "books", book: "missing"}); sent {
 		t.Fatal("a book that is not in any library was sent")
+	}
+}
+
+func TestABookAlreadyInProgressIsAnnouncedOncePerRun(t *testing.T) {
+	server, _ := browseTestServer(t)
+	if _, err := server.reading.Put("reader", reading.Position{LibraryID: "books", BookID: "a1", Fraction: .3}, 0); err != nil {
+		t.Fatal(err) // progress saved before the module was switched on
+	}
+	recorder := &shelfRecorder{}
+	server.hardcover = fakeHardcover(recorder)
+	server.startHardcoverSync()
+	for base := int64(1); base <= 3; base++ {
+		if _, err := server.reading.Put("reader", reading.Position{LibraryID: "books", BookID: "a1", Fraction: .3 + float64(base)/10}, base); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := waitForShelf(t, recorder, 1)
+	time.Sleep(1500 * time.Millisecond)
+	if got = recorder.got(); len(got) != 1 {
+		t.Fatalf("shelf writes = %d, want one even after three page turns", len(got))
 	}
 }

@@ -21,7 +21,7 @@ func observed(t *testing.T) (*Store, *[]seen) {
 	return store, &events
 }
 
-func TestObserverHearsAboutStartingAndFinishingOnce(t *testing.T) {
+func TestObserverHearsAboutReadingAndFinishingOnce(t *testing.T) {
 	store, events := observed(t)
 	put := func(fraction float64, base int64) {
 		if _, err := store.Put("kevin", Position{LibraryID: "books", BookID: "dune", Fraction: fraction}, base); err != nil {
@@ -32,9 +32,14 @@ func TestObserverHearsAboutStartingAndFinishingOnce(t *testing.T) {
 	put(0.4, 1)
 	put(0.99, 2)
 	put(0.995, 3)
-	want := []seen{{"kevin", Started, "dune"}, {"kevin", Finished, "dune"}}
-	if len(*events) != len(want) || (*events)[0] != want[0] || (*events)[1] != want[1] {
-		t.Fatalf("events = %v, want %v (progress in between and after finishing says nothing)", *events, want)
+	want := []seen{{"kevin", Reading, "dune"}, {"kevin", Reading, "dune"}, {"kevin", Finished, "dune"}}
+	if len(*events) != len(want) {
+		t.Fatalf("events = %v, want %v (nothing more once it is finished)", *events, want)
+	}
+	for i := range want {
+		if (*events)[i] != want[i] {
+			t.Fatalf("events = %v, want %v", *events, want)
+		}
 	}
 }
 
@@ -49,14 +54,14 @@ func TestObserverHearsFromKOReaderAndTheFinishButton(t *testing.T) {
 	if _, err := store.SetFinished("kevin", "books", "b", true); err != nil {
 		t.Fatal(err)
 	}
-	if len(*events) != 3 || (*events)[0].event != Started || (*events)[1].event != Finished || (*events)[2] != (seen{"kevin", Finished, "b"}) {
+	if len(*events) != 3 || (*events)[0].event != Reading || (*events)[1].event != Finished || (*events)[2] != (seen{"kevin", Finished, "b"}) {
 		t.Fatalf("events = %v", *events)
 	}
 }
 
 func TestObserverStaysQuietWhenNothingChanged(t *testing.T) {
 	store, events := observed(t)
-	_, _ = store.Put("kevin", Position{LibraryID: "books", BookID: "x", Fraction: 0}, 0) // opened, not read yet
+	_, _ = store.Put("kevin", Position{LibraryID: "books", BookID: "x", Fraction: 0}, 0) // opened, not read yet: not "reading"
 	_, _ = store.SetFinished("kevin", "books", "x", true)
 	_, _ = store.SetFinished("kevin", "books", "x", true) // already finished
 	if len(*events) != 1 || (*events)[0].event != Finished {

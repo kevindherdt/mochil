@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"opdshelf/internal/enrichment"
@@ -23,30 +24,52 @@ type hardcoverJob struct {
 func (m *multiServer) startHardcoverSync() {
 	jobs := make(chan hardcoverJob, 64)
 	slog.Info("Hardcover shelf sync is on")
+	// "Reading" repeats with every page turn, so each book is announced once per run (and again after a failure).
+	var mu sync.Mutex
+	announced := map[string]bool{}
+	key := func(job hardcoverJob) string { return job.account + "\x00" + job.library + "\x00" + job.book }
 	m.reading.Observe(func(account string, event reading.Event, position reading.Position) {
+		job := hardcoverJob{account, event, position.LibraryID, position.BookID}
+		if event == reading.Reading {
+			mu.Lock()
+			seen := announced[key(job)]
+			announced[key(job)] = true
+			mu.Unlock()
+			if seen {
+				return
+			}
+		}
 		select {
-		case jobs <- hardcoverJob{account, event, position.LibraryID, position.BookID}:
+		case jobs <- job:
 		default: // a long backlog means Hardcover is down; dropping beats growing without bound
+			mu.Lock()
+			delete(announced, key(job))
+			mu.Unlock()
 		}
 	})
 	go func() {
 		for job := range jobs {
-			if m.sendToHardcover(job) {
+			requested, err := m.sendToHardcover(job)
+			if err != nil && !errors.Is(err, enrichment.ErrHardcoverNoMatch) {
+				mu.Lock()
+				delete(announced, key(job)) // try again with the next page turn
+				mu.Unlock()
+			}
+			if requested {
 				time.Sleep(time.Second) // Hardcover allows about sixty requests a minute
 			}
 		}
 	}()
 }
 
-// sendToHardcover reports whether it made a request.
-func (m *multiServer) sendToHardcover(job hardcoverJob) bool {
+// sendToHardcover reports whether it made a request, and how that went.
+func (m *multiServer) sendToHardcover(job hardcoverJob) (bool, error) {
 	if !m.hardcoverAccount(job.account) {
-		slog.Info("Hardcover sync: reading by a non-administrator account is not sent")
-		return false
+		return false, nil
 	}
 	lib, book, ok := m.findBook(job.library + "/" + job.book)
 	if !ok || !publicationKind(lib.Kind) {
-		return false
+		return false, nil
 	}
 	status := enrichment.HardcoverReading
 	if job.event == reading.Finished {
@@ -59,11 +82,11 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) bool {
 	case err == nil:
 		slog.Info("Hardcover shelf updated", "title", book.Title, "status", status)
 	case errors.Is(err, enrichment.ErrHardcoverNoMatch):
-		slog.Info("Hardcover sync: no matching book, skipped", "title", book.Title)
+		slog.Info("Hardcover sync: no matching book, skipped", "title", book.Title, "authors", book.Authors)
 	default:
 		slog.Warn("Hardcover sync failed", "title", book.Title, "error", err)
 	}
-	return true
+	return true, err
 }
 
 // hardcoverAccount says whose reading goes to Hardcover. The token belongs to one Hardcover account that an

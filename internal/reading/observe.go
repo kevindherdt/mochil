@@ -4,8 +4,9 @@ package reading
 type Event int
 
 const (
-	// Started: the first progress saved for a book on this account.
-	Started Event = iota + 1
+	// Reading: progress was saved on a book that is not finished. It repeats with every save, so listeners
+	// that only care about "this book is being read" should remember what they have already handled.
+	Reading Event = iota + 1
 	// Finished: a book that was not finished now is, whichever app or device did it.
 	Finished
 )
@@ -25,7 +26,7 @@ func (s *Store) notifyLocked(account string, before, after Position) {
 	switch {
 	case after.Finished && !before.Finished:
 		s.observer(account, Finished, clonePosition(after))
-	case !after.Finished && before.Revision == 0 && after.Fraction > 0:
-		s.observer(account, Started, clonePosition(after))
+	case !after.Finished && after.Fraction > 0:
+		s.observer(account, Reading, clonePosition(after))
 	}
 }
