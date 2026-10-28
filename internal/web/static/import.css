@@ -21,3 +21,23 @@
 
 .im-choices{display:grid;gap:6px;margin:8px 0}.im-choices label{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface)}
 .im-grid th[data-col-id=library]{min-width:150px}
+
+#im-bar{flex-wrap:wrap;justify-content:flex-start;row-gap:8px}
+#im-bar #im-bar-text{flex:1 0 100%;margin:0}
+#im-bar .im-option{margin-right:0;flex:1 1 auto;font-size:13px}
+#im-bar button{white-space:nowrap}
+@media (min-width:900px){#im-bar{flex-wrap:nowrap;justify-content:flex-end}#im-bar #im-bar-text{flex:0 1 auto;margin-right:auto}}
+body{padding-bottom:150px}
+.im-grid tr[data-copied=true]{opacity:.5}
+
+.im-options summary{cursor:pointer;padding:5px 0}
+.im-options .im-option{margin:4px 0}
+@media (min-width:900px){.im-options summary{display:none}.im-options{display:flex;gap:12px}}
+body{padding-bottom:120px}
+@media (max-width:700px){
+  #im-hint{display:none}
+  .ed-top .ed-library{display:flex;align-items:center;gap:8px;flex:1 1 100%}
+  .ed-top .ed-library select{flex:1;min-width:0}
+  #im-destination{font-size:12px;margin:4px 0}
+  .im-hide{margin:2px 0}
+}

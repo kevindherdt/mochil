@@ -16,7 +16,7 @@ const copiedKey = "bobobooks-import-copied";
 const loadCopied = () => { try { return new Set(JSON.parse(recall(copiedKey) || "[]")); } catch (_) { return new Set(); } };
 
 const state = {
-  libraries: [], library: "", naming: recall("bobobooks-import-naming") || "default", into: recall("bobobooks-import-into") || "", destinations: [], dest: {}, filter: "fresh",
+  libraries: [], library: "", naming: recall("bobobooks-import-naming") || "default", into: recall("bobobooks-import-into") || "", destinations: [], dest: {}, hideCopied: recall("bobobooks-import-hide-copied") === "1", filter: "fresh",
   rows: [], cursor: "", scanned: 0, enabled: true, loading: false,
   sort: { key: "", dir: "asc" }, managed: { directory: "", library: null }, selected: new Set(), anchor: "", edits: {}, targets: {}, copied: loadCopied(), focus: { row: 0, col: 0 }, editing: false,
 };
@@ -76,9 +76,11 @@ function render() {
   const selectable = state.rows.filter((row) => !state.copied.has(row.source_path));
   $("#im-all").checked = selectable.length > 0 && selectable.every((row) => state.selected.has(row.source_path));
   $("#im-all").onchange = (event) => { state.selected = event.target.checked ? new Set(selectable.map((row) => row.source_path)) : new Set(); render(); };
+  $("#im-hide-copied").checked = state.hideCopied;
   $("#im-body").innerHTML = state.rows.map((row, index) => {
     const book = view(row, state.edits);
     const done = state.copied.has(row.source_path);
+    if (done && state.hideCopied) return "";
     const target = fullTarget(row);
     const conflicts = (row.proposal.conflicts || []).join("\n");
     const lowAuthor = (row.proposal.evidence || []).some((e) => e.field === "authors" && e.confidence === "low") && !("authors" in (state.edits[row.source_path] || {}));
@@ -90,7 +92,7 @@ function render() {
     }).join("");
     const label = done ? "Copied" : STATUS_TEXT[row.status] || row.status;
     const existing = row.existing && !done ? `<span class="im-note" title="${escapeHTML(row.existing.title)}">${escapeHTML(row.existing.title)}</span>` : "";
-    return `<tr data-source="${escapeHTML(row.source_path)}" data-selected="${state.selected.has(row.source_path)}"><td><input type="checkbox" data-select="${escapeHTML(row.source_path)}" ${done ? "disabled" : ""} ${state.selected.has(row.source_path) ? "checked" : ""} aria-label="Select ${escapeHTML(book.title)}"></td>` +
+    return `<tr data-source="${escapeHTML(row.source_path)}" data-copied="${done}" data-selected="${state.selected.has(row.source_path)}"><td><input type="checkbox" data-select="${escapeHTML(row.source_path)}" ${done ? "disabled" : ""} ${state.selected.has(row.source_path) ? "checked" : ""} aria-label="Select ${escapeHTML(book.title)}"></td>` +
       `<td><span class="im-badge" data-status="${done ? "in_library" : row.status}">${label}</span>${existing}</td>${cells}<td data-library="true">${escapeHTML(destinationName(destinationId(row)))}</td><td title="${escapeHTML(target)}">${target ? escapeHTML(target) : '<span class="im-warn">needs a title</span>'}</td><td title="${escapeHTML(row.source_path)}">${escapeHTML(row.source_path)}</td></tr>`;
   }).join("");
   $("#im-more").hidden = !state.cursor;
@@ -309,6 +311,7 @@ async function copyAll(ready, blocked) {
   const touched = [...new Set(copiedRows.map(destinationId).filter(Boolean))];
   for (const id of touched) { try { await api("/api/library-scan", { method: "POST", body: { library_id: id } }); } catch (_) {} }
   const where = tally(copiedRows, destinationId, destinationName);
+  $("#ed-dialog-title").textContent = copied === total ? "Copied" : copied ? "Partly copied" : "Nothing was copied";
   body.innerHTML = `<p><strong>${copied}</strong> of ${total} ${total === 1 ? "book" : "books"} copied.</p>${where.length ? `<ul>${where.map((t) => `<li>${t.count} into <strong>${escapeHTML(t.name)}</strong></li>`).join("")}</ul>` : ""}` +
     ($("#im-sidecar").checked ? `<p>${written} metadata.opf ${written === 1 ? "file" : "files"} written${kept ? `, ${kept} already there and left alone` : ""}${failedSidecars.length ? `, ${failedSidecars.length} failed` : ""}.</p>` : "") +
     ($("#im-embed").checked ? `<p>${embedded} ${embedded === 1 ? "EPUB" : "EPUBs"} rewritten with the metadata${failedEmbeds.length ? `, ${failedEmbeds.length} left as copied` : ""}.</p>${failedEmbeds.length ? list(failedEmbeds, escapeHTML) : ""}` : "") +
@@ -336,6 +339,7 @@ $("#im-head").addEventListener("click", (event) => {
   render();
 });
 $("#im-copy").addEventListener("click", review);
+$("#im-hide-copied").addEventListener("change", (event) => { state.hideCopied = event.target.checked; remember("bobobooks-import-hide-copied", state.hideCopied ? "1" : "0"); render(); });
 $("#im-clear").addEventListener("click", () => { state.selected = new Set(); render(); });
 $("#im-library").addEventListener("change", (event) => { state.library = event.target.value; remember("bobobooks-import-library", state.library); state.rows = []; state.cursor = ""; state.selected = new Set(); load(); });
 $("#im-into").addEventListener("change", async (event) => {
@@ -388,4 +392,5 @@ async function start() {
   $("#im-library").value = state.library;
   await load();
 }
+$("#im-options").open = matchMedia("(min-width:900px)").matches;
 start();
