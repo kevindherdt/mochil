@@ -77,16 +77,19 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) (bool, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	var err error
+	var (
+		result enrichment.ShelfResult
+		err    error
+	)
 	// A Hardcover book the reader chose in the Metadata suggestions is linked for certain, so no guessing is needed.
 	if linked, ok := m.hardcoverLink(lib.ID, book.ID); ok {
-		err = m.hardcover.SetStatusByID(ctx, linked, status)
+		result, err = m.hardcover.SetStatusByID(ctx, linked, status)
 	} else {
-		err = m.hardcover.SetStatus(ctx, book.Title, book.Authors, status)
+		result, err = m.hardcover.SetStatus(ctx, book.Title, book.Authors, status)
 	}
 	switch {
 	case err == nil:
-		slog.Info("Hardcover shelf updated", "title", book.Title, "status", status)
+		slog.Info("Hardcover sync", "title", book.Title, "wanted", status, "result", string(result))
 	case errors.Is(err, enrichment.ErrHardcoverNoMatch):
 		slog.Info("Hardcover sync: no matching book, skipped", "title", book.Title, "authors", book.Authors)
 	default:

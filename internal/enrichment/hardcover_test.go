@@ -94,7 +94,7 @@ func hardcoverShelf(t *testing.T, shelf string, calls *[]string) *Hardcover {
 
 func TestHardcoverShelfAddsABookNotOnTheShelfYet(t *testing.T) {
 	var calls []string
-	err := hardcoverShelf(t, `[]`, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading)
+	_, err := hardcoverShelf(t, `[]`, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading)
 	if err != nil || len(calls) != 1 || !strings.HasPrefix(calls[0], "insert") || !strings.Contains(calls[0], `"book":5`) || !strings.Contains(calls[0], `"status":2`) {
 		t.Fatalf("err=%v calls=%v", err, calls)
 	}
@@ -103,14 +103,14 @@ func TestHardcoverShelfAddsABookNotOnTheShelfYet(t *testing.T) {
 func TestHardcoverShelfMovesAnExistingEntryAndNeverBackwards(t *testing.T) {
 	var calls []string
 	reading := `[{"id":11,"status_id":2}]`
-	if err := hardcoverShelf(t, reading, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverRead); err != nil || len(calls) != 1 || !strings.HasPrefix(calls[0], "update") || !strings.Contains(calls[0], `"id":11`) || !strings.Contains(calls[0], `"status":3`) {
+	if _, err := hardcoverShelf(t, reading, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverRead); err != nil || len(calls) != 1 || !strings.HasPrefix(calls[0], "update") || !strings.Contains(calls[0], `"id":11`) || !strings.Contains(calls[0], `"status":3`) {
 		t.Fatalf("finishing a book being read: err=%v calls=%v", err, calls)
 	}
 	calls = nil
-	if err := hardcoverShelf(t, `[{"id":11,"status_id":3}]`, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading); err != nil || len(calls) != 0 {
+	if _, err := hardcoverShelf(t, `[{"id":11,"status_id":3}]`, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading); err != nil || len(calls) != 0 {
 		t.Fatalf("a read book was moved back to reading: err=%v calls=%v", err, calls)
 	}
-	if err := hardcoverShelf(t, reading, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading); err != nil || len(calls) != 0 {
+	if _, err := hardcoverShelf(t, reading, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading); err != nil || len(calls) != 0 {
 		t.Fatalf("an unchanged status was written again: err=%v calls=%v", err, calls)
 	}
 }
@@ -122,14 +122,14 @@ func TestHardcoverShelfSkipsABookItCannotMatchClearly(t *testing.T) {
 		title   string
 		authors []string
 	}{{"Dune Messiah", []string{"Frank Herbert"}}, {"Dune", []string{"Someone Else"}}} {
-		if err := provider.SetStatus(context.Background(), book.title, book.authors, HardcoverRead); !errors.Is(err, ErrHardcoverNoMatch) {
+		if _, err := provider.SetStatus(context.Background(), book.title, book.authors, HardcoverRead); !errors.Is(err, ErrHardcoverNoMatch) {
 			t.Fatalf("%s by %v: err=%v, want no match", book.title, book.authors, err)
 		}
 	}
 	if len(calls) != 0 {
 		t.Fatalf("wrote to Hardcover for an unmatched book: %v", calls)
 	}
-	if err := provider.SetStatus(context.Background(), "dune:", nil, HardcoverRead); err != nil {
+	if _, err := provider.SetStatus(context.Background(), "dune:", nil, HardcoverRead); err != nil {
 		t.Fatalf("a book with no author and a punctuation-only difference should match: %v", err)
 	}
 }
@@ -159,7 +159,7 @@ func TestHardcoverShelfFindsTheBookByTitleWhenTheAuthorSearchIsCrowdedOut(t *tes
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response))}, nil
 	})})
-	if err := provider.SetStatus(context.Background(), "Neuromancer", []string{"William Gibson"}, HardcoverReading); err != nil || len(calls) != 1 || !strings.Contains(calls[0], `"book":5`) {
+	if _, err := provider.SetStatus(context.Background(), "Neuromancer", []string{"William Gibson"}, HardcoverReading); err != nil || len(calls) != 1 || !strings.Contains(calls[0], `"book":5`) {
 		t.Fatalf("err=%v calls=%v, want the real novel (5), not the bundle (9)", err, calls)
 	}
 }
@@ -184,10 +184,47 @@ func TestHardcoverShelfUsesAKnownIDWithoutSearching(t *testing.T) {
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response))}, nil
 	})})
-	if err := provider.SetStatusByID(context.Background(), "1643933", HardcoverRead); err != nil || searched || len(calls) != 1 || !strings.Contains(calls[0], `"book":1643933`) {
+	if _, err := provider.SetStatusByID(context.Background(), "1643933", HardcoverRead); err != nil || searched || len(calls) != 1 || !strings.Contains(calls[0], `"book":1643933`) {
 		t.Fatalf("err=%v searched=%v calls=%v", err, searched, calls)
 	}
-	if err := provider.SetStatusByID(context.Background(), "", HardcoverRead); !errors.Is(err, ErrHardcoverNoMatch) {
+	if _, err := provider.SetStatusByID(context.Background(), "", HardcoverRead); !errors.Is(err, ErrHardcoverNoMatch) {
 		t.Fatalf("an empty id: err=%v", err)
+	}
+}
+
+func TestHardcoverShelfReportsWhatItActuallyDid(t *testing.T) {
+	var calls []string
+	ctx := context.Background()
+	if result, _ := hardcoverShelf(t, `[]`, &calls).SetStatus(ctx, "Dune", []string{"Frank Herbert"}, HardcoverReading); result != ShelfAdded {
+		t.Fatalf("new entry: %q", result)
+	}
+	if result, _ := hardcoverShelf(t, `[{"id":1,"status_id":2}]`, &calls).SetStatus(ctx, "Dune", []string{"Frank Herbert"}, HardcoverRead); result != ShelfChanged {
+		t.Fatalf("reading -> read: %q", result)
+	}
+	if result, _ := hardcoverShelf(t, `[{"id":1,"status_id":2}]`, &calls).SetStatus(ctx, "Dune", []string{"Frank Herbert"}, HardcoverReading); result != ShelfUnchanged {
+		t.Fatalf("already reading: %q", result)
+	}
+}
+
+func TestVolumeNumbersCompareTheWayHardcoverWritesThem(t *testing.T) {
+	for _, same := range [][2]string{
+		{"Rebuild World - Volume 01.2", "Rebuild World: Volume 1 Part 2"},
+		{"Rebuild World - Volume 03.1", "Rebuild World: Volume 3 Part 1"},
+		{"Min-Maxing My TRPG Build in Another World - Volume 01", "Min-Maxing My TRPG Build in Another World: Volume 1"},
+		{"Series, Vol. 2", "Series: Volume 2"},
+	} {
+		if !sameTitle(same[0], same[1]) {
+			t.Errorf("%q and %q should be the same book", same[0], same[1])
+		}
+	}
+	for _, different := range [][2]string{
+		{"Rebuild World - Volume 01.2", "Rebuild World: Volume 1 Part 1"},
+		{"Rebuild World - Volume 01.2", "Rebuild World: Volume 1"},
+		{"Rebuild World - Volume 01", "Rebuild World: Volume 10"},
+		{"Rebuild World - Volume 01.2", "Rebuild World: Volume 2 Part 2"},
+	} {
+		if sameTitle(different[0], different[1]) {
+			t.Errorf("%q and %q are different books", different[0], different[1])
+		}
 	}
 }

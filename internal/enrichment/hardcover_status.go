@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -14,19 +15,28 @@ const (
 	HardcoverRead    = 3
 )
 
+// ShelfResult says what a status change did, so the caller can log the truth.
+type ShelfResult string
+
+const (
+	ShelfAdded     ShelfResult = "added to the shelf"
+	ShelfChanged   ShelfResult = "status changed"
+	ShelfUnchanged ShelfResult = "already right, left alone"
+)
+
 // ErrHardcoverNoMatch means Hardcover has no book that is clearly this one. Nothing is written in that case:
 // marking the wrong book as read is worse than skipping one.
 var ErrHardcoverNoMatch = errors.New("Hardcover has no matching book")
 
 // SetStatus marks a book as currently reading or read on the connected Hardcover account.
 // It never moves a finished book back to reading, and does nothing when the status is already right.
-func (h *Hardcover) SetStatus(ctx context.Context, title string, authors []string, status int) error {
+func (h *Hardcover) SetStatus(ctx context.Context, title string, authors []string, status int) (ShelfResult, error) {
 	if status != HardcoverReading && status != HardcoverRead {
-		return fmt.Errorf("unsupported Hardcover status %d", status)
+		return "", fmt.Errorf("unsupported Hardcover status %d", status)
 	}
 	bookID, err := h.findBookID(ctx, title, authors)
 	if err != nil {
-		return err
+		return "", err
 	}
 	return h.SetStatusByID(ctx, bookID, status)
 }
@@ -58,12 +68,12 @@ func (h *Hardcover) findBookID(ctx context.Context, title string, authors []stri
 
 // SetStatusByID is SetStatus for a book whose Hardcover id is already known, for instance one the reader chose
 // in the Metadata suggestions. It never moves a finished book back to reading.
-func (h *Hardcover) SetStatusByID(ctx context.Context, bookID string, status int) error {
+func (h *Hardcover) SetStatusByID(ctx context.Context, bookID string, status int) (ShelfResult, error) {
 	if status != HardcoverReading && status != HardcoverRead {
-		return fmt.Errorf("unsupported Hardcover status %d", status)
+		return "", fmt.Errorf("unsupported Hardcover status %d", status)
 	}
 	if atoi(bookID) <= 0 {
-		return ErrHardcoverNoMatch
+		return "", ErrHardcoverNoMatch
 	}
 	var me struct {
 		Me []struct {
@@ -71,10 +81,10 @@ func (h *Hardcover) SetStatusByID(ctx context.Context, bookID string, status int
 		} `json:"me"`
 	}
 	if err := h.graphql(ctx, `query CurrentUser { me(limit: 1) { id } }`, nil, &me); err != nil {
-		return err
+		return "", err
 	}
 	if len(me.Me) != 1 || me.Me[0].ID <= 0 {
-		return ErrProviderRejected
+		return "", ErrProviderRejected
 	}
 	var existing struct {
 		UserBooks []struct {
@@ -83,7 +93,7 @@ func (h *Hardcover) SetStatusByID(ctx context.Context, bookID string, status int
 		} `json:"user_books"`
 	}
 	if err := h.graphql(ctx, `query ExistingShelfEntry($book: Int!, $user: Int!) { user_books(where: {book_id: {_eq: $book}, user_id: {_eq: $user}}, limit: 1) { id status_id } }`, map[string]any{"book": atoi(bookID), "user": me.Me[0].ID}, &existing); err != nil {
-		return err
+		return "", err
 	}
 	var result struct {
 		Insert *struct {
@@ -95,18 +105,18 @@ func (h *Hardcover) SetStatusByID(ctx context.Context, bookID string, status int
 	}
 	if len(existing.UserBooks) == 0 {
 		if err := h.graphql(ctx, `mutation AddToShelf($book: Int!, $status: Int!) { insert_user_book(object: {book_id: $book, status_id: $status}) { error } }`, map[string]any{"book": atoi(bookID), "status": status}, &result); err != nil {
-			return err
+			return "", err
 		}
-		return mutationError(result.Insert)
+		return ShelfAdded, mutationError(result.Insert)
 	}
 	current := existing.UserBooks[0]
 	if current.StatusID == status || (status == HardcoverReading && current.StatusID == HardcoverRead) {
-		return nil
+		return ShelfUnchanged, nil
 	}
 	if err := h.graphql(ctx, `mutation ChangeShelfEntry($id: Int!, $status: Int!) { update_user_book(id: $id, object: {status_id: $status}) { error } }`, map[string]any{"id": current.ID, "status": status}, &result); err != nil {
-		return err
+		return "", err
 	}
-	return mutationError(result.Update)
+	return ShelfChanged, mutationError(result.Update)
 }
 
 func mutationError(result *struct {
@@ -129,8 +139,16 @@ func atoi(value string) int64 {
 	return n
 }
 
+var (
+	volumePart = regexp.MustCompile(`(?i)\bvol(?:ume|\.)?\s*0*(\d+)\.(\d+)\b`)
+	volumeOnly = regexp.MustCompile(`(?i)\bvol(?:ume|\.)?\s*0*(\d+)\b`)
+)
+
 // words lower-cases and drops punctuation so "Dune: Messiah" and "dune messiah" compare equal.
 func words(text string) string {
+	// Light-novel files say "Volume 01.2" where Hardcover says "Volume 1 Part 2": compare them alike.
+	text = volumePart.ReplaceAllString(text, "volume $1 part $2")
+	text = volumeOnly.ReplaceAllString(text, "volume $1")
 	var out strings.Builder
 	for _, r := range strings.ToLower(text) {
 		if unicode.IsLetter(r) || unicode.IsNumber(r) {
