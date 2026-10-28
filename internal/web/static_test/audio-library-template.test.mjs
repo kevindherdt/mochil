@@ -48,9 +48,9 @@ test("audio library template retains browse, podcast, and paging contracts", () 
     "audio-bottom-spacer",
   ])
     assert.match(audioLibraryHTML, new RegExp(`id="${id}"`));
-  assert.match(audioLibraryHTML, /aria-label="Audio view and sorting"/);
+  assert.match(audioLibraryHTML, /aria-label="Sorting and options"/);
   assert.match(audioLibraryHTML, /M4 5h6v6H4zM14 5h6v6h-6z/);
-  assert.match(audioLibraryHTML, /<\/svg><span>View<\/span>/);
+  assert.match(audioLibraryHTML, /id="audio-layout-toggle"/);
   assert.match(audioLibraryHTML, /aria-label="Search podcast directory"/);
   assert.match(audioLibraryHTML, /value="discover">Discover/);
   assert.match(audioLibraryHTML, /value="recently-played">Recently played/);
