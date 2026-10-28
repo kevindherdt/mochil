@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.6.4"
+BoboBooks.release = "1.6.5"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -948,8 +948,8 @@ function BoboBooks:buildHomeWidget(home, failure)
 
     local body = VerticalGroup:new{align = "left"}
     local function add(item) body[#body + 1] = item end
-    add(TitleBar:new{width = width, fullscreen = true, title = _("BoboBooks"), subtitle = self:subtitleFor(home, failure),
-        with_bottom_line = true, close_callback = close})
+    local titlebar = TitleBar:new{width = width, fullscreen = true, title = _("BoboBooks"), subtitle = self:subtitleFor(home, failure),
+        with_bottom_line = true, close_callback = close}
     add(VerticalSpan:new{width = margin})
     add(tiles{{
         {text = _("Refresh"), callback = function() self:showHome(true) end},
@@ -973,7 +973,7 @@ function BoboBooks:buildHomeWidget(home, failure)
         add(VerticalSpan:new{width = Screen:scaleBySize(6)})
         -- How many cards fit under what is already there; the same book on the shelf twice is shown once.
         local used = 0
-        pcall(function() used = body:getSize().h end)
+        pcall(function() used = titlebar:getSize().h + body:getSize().h end)
         -- Measuring makes the group remember where each item goes; items added afterwards need that forgotten.
         if body.resetLayout then body:resetLayout() end
         local card_height = Screen:scaleBySize(104)
@@ -1002,7 +1002,10 @@ function BoboBooks:buildHomeWidget(home, failure)
         end
     end
     add(TextWidget:new{text = "BoboBooks " .. BoboBooks.release, face = Font:getFace("cfont", 14), max_width = inner})
-    widget[1] = FrameContainer:new{background = Blitbuffer.COLOR_WHITE, bordersize = 0, padding = 0, margin = 0, width = width, height = height, body}
+    -- The title bar spans the screen; everything under it keeps a margin on the left (the widths already leave the right one).
+    local indented = FrameContainer:new{bordersize = 0, padding = 0, margin = 0, padding_left = margin, body}
+    local page = VerticalGroup:new{align = "left", titlebar, indented}
+    widget[1] = FrameContainer:new{background = Blitbuffer.COLOR_WHITE, bordersize = 0, padding = 0, margin = 0, width = width, height = height, page}
     -- Measuring the page makes KOReader lay every widget out now, where a problem is caught, not while it draws.
     if type(widget[1].getSize) == "function" then widget[1]:getSize() end
     -- Draw it once into a spare buffer first: a drawing error then becomes a message here instead of ending KOReader.

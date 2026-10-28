@@ -790,6 +790,23 @@ test("a page that cannot be drawn is caught before it is shown, and the reason i
     assert(H.shown[#H.shown].text:find("could not be drawn", 1, true) and H.shown[#H.shown].text:find("drawing", 1, true))
 end)
 
+test("the page keeps a margin on the left of the cards and buttons", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {{title = "Book", authors = {"A"}, fraction = 0.1}}} end)
+    local function find(widget, predicate, seen)
+        seen = seen or {}
+        if type(widget) ~= "table" or seen[widget] then return nil end
+        seen[widget] = true
+        if predicate(widget) then return widget end
+        for key, child in pairs(widget) do if key ~= "show_parent" then local found = find(child, predicate, seen); if found then return found end end end
+    end
+    local indent = find(page, function(w) return w.padding_left and w.padding_left > 0 end)
+    assert(indent, "the content under the title bar needs a left margin")
+    assert(find(indent, function(w) return w.text == "Refresh" end), "the buttons must be inside the indented area")
+    assert(find(indent, function(w) return w.text == "Book" end), "the cards must be inside the indented area")
+    assert(not find(indent, function(w) return w.subtitle ~= nil end), "the title bar spans the screen, outside the margin")
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)
