@@ -3,7 +3,7 @@ import { createCollections } from "./collections.js?v=6";
 import { createReadingDashboard } from "./reading-dashboard.js?v=10";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=4";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=17";
-import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=22";
+import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=23";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=1";
 import { createBookSelection } from "./book-selection.js?v=2";
@@ -36,6 +36,7 @@ import { createPublicationDestinations } from "./publication-destinations.js?v=7
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
 import { showEditorLink } from "./editor-link.js?v=1";
+import { followKeyboard } from "./keyboard-viewport.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -52,6 +53,7 @@ let bookCatalogue;
 let seriesCatalogue, authorCatalogue, continueCatalogue;
 createActivityMonitor({ document, $, escapeHTML, requestJSON });
 installViewportActionMenus({ document, window });
+followKeyboard(window);
 
 const {
   author,
