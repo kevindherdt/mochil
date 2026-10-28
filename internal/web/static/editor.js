@@ -1,5 +1,7 @@
 import { COLUMNS, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=5";
 
+import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
+
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
 const PAGE = 200;
@@ -18,6 +20,7 @@ const state = {
   sort: "", dir: "asc", pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
   density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
   columns: savedColumns(),
+  transferTo: [], undoRescan: [],
 };
 
 function savedColumns() {
@@ -59,6 +62,7 @@ async function loadRows(append = false) {
   state.total = reply?.total ?? 0;
   state.counts = reply?.counts ?? {};
   state.libraryTotal = reply?.library_total ?? 0;
+  state.transferTo = reply?.transfer_to ?? [];
   const ids = new Set(rows.map((row) => row.id));
   state.selected = new Set([...state.selected].filter((id) => ids.has(id)));
   render();
@@ -107,6 +111,7 @@ function render() {
   const count = state.selected.size;
   $("#ed-selection").hidden = count === 0;
   $("#ed-selected-count").textContent = `${count} selected`;
+  $("#ed-move").hidden = $("#ed-copy").hidden = !state.transferTo.length;
   $("#ed-match").disabled = count !== 1;
   const edits = pendingCount(state.pending) + state.resets.size;
   $("#ed-save").hidden = edits === 0;
@@ -283,6 +288,9 @@ $("#ed-undo").addEventListener("click", async () => {
   try {
     await api("/api/metadata/editor/undo", { method: "POST", body: { token: state.undo } });
     $("#ed-toast").hidden = true;
+    // Undoing a move or copy changed files, so both libraries look at their folders again.
+    for (const id of state.undoRescan || []) { try { await api("/api/library-scan", { method: "POST", body: { library_id: id } }); } catch (_) {} }
+    state.undoRescan = [];
     await loadRows();
     status("Undone.");
   } catch (error) { $("#ed-toast-text").textContent = error.message; }
@@ -410,3 +418,41 @@ $("#ed-columns-list").addEventListener("click", async (event) => {
     await loadRows();
   }
 });
+
+
+// ---- move or copy to another library ----------------------------------------------------------------------------
+// Two steps: choose where (the server checks every book and says what would stop it), then confirm. A move or copy
+// that goes through can be undone from the toast.
+async function transfer(mode) {
+  if (pendingCount(state.pending) + state.resets.size) { status("Save or discard your changes first: a book that moves takes its saved changes with it."); return; }
+  const books = selectedRows();
+  if (!books.length) return;
+  if (!state.transferTo.length) { status("There is no other ordinary folder library to send books to."); return; }
+  const ids = books.map((book) => book.id);
+  const options = state.transferTo.map((library) => `<option value="${escapeHTML(library.id)}">${escapeHTML(library.name)}</option>`).join("");
+  let chosen = null;
+  const picked = await ask(`${mode === "move" ? "Move" : "Copy"} ${books.length} ${books.length === 1 ? "book" : "books"}`, `<label>To library<select name="to">${options}</select></label><p class="ed-hint">Each book keeps its folder and file name in the other library.</p>`, "Check", async (form) => {
+    const to = String(form.get("to") || "");
+    try {
+      const preview = await api("/api/metadata/editor/transfer", { method: "POST", body: transferRequest(state.library, to, ids, mode, true) });
+      if (preview.blocked) return blockedText(preview);
+      chosen = { to, name: preview.to };
+      return "";
+    } catch (error) { return error.message; }
+  });
+  if (!picked || !chosen) return;
+  let result = null;
+  const confirmed = await ask("Are you sure?", `<p>${escapeHTML(confirmText(mode, books.length, chosen.name))}</p>`, mode === "move" ? "Move" : "Copy", async () => {
+    try { result = await api("/api/metadata/editor/transfer", { method: "POST", body: transferRequest(state.library, chosen.to, ids, mode, false) }); return ""; } catch (error) { return error.message; }
+  });
+  if (!confirmed || !result) return;
+  state.undo = result.token;
+  state.undoRescan = result.rescan || [];
+  state.selected = new Set();
+  status("Updating the libraries…");
+  for (const id of result.rescan || []) { try { await api("/api/library-scan", { method: "POST", body: { library_id: id } }); } catch (_) {} }
+  await loadRows();
+  status("");
+  toast(doneText(mode, result.done, result.to));
+}
+Object.assign(actions, { move: () => transfer("move"), copy: () => transfer("copy") });

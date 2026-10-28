@@ -460,3 +460,72 @@ func (s *Store) DeleteAccount(account string) error {
 	delete(s.data.History, account)
 	return s.persistLocked(previous)
 }
+
+// Transfer moves everyone's place in books from one library to the same books in another (ids maps old book ID to
+// new), so a book moved between libraries is still where each reader left it. The returned action restores the
+// previous state.
+func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (func() error, error) {
+	if fromLibrary == "" || toLibrary == "" || fromLibrary == toLibrary {
+		return nil, fmt.Errorf("a transfer needs two different libraries")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := s.snapshotLocked()
+	changed := false
+	for account, places := range s.data.Accounts {
+		for oldID, newID := range ids {
+			oldKey := readingKey(fromLibrary, oldID)
+			position, ok := places[oldKey]
+			if !ok {
+				continue
+			}
+			position.LibraryID, position.BookID = toLibrary, newID
+			places[readingKey(toLibrary, newID)] = position
+			delete(places, oldKey)
+			changed = true
+			if history := s.data.History[account]; history != nil {
+				if entries, ok := history[oldKey]; ok {
+					for i := range entries {
+						entries[i].LibraryID, entries[i].BookID = toLibrary, newID
+					}
+					history[readingKey(toLibrary, newID)] = entries
+					delete(history, oldKey)
+				}
+			}
+		}
+	}
+	if !changed {
+		return func() error { return nil }, nil
+	}
+	if err := s.saveLocked(); err != nil {
+		s.data = previous
+		return nil, err
+	}
+	// Undoing moves the same books back rather than restoring a snapshot, so progress saved since is kept.
+	return func() error {
+		inverse := make(map[string]string, len(ids))
+		for oldID, newID := range ids {
+			inverse[newID] = oldID
+		}
+		_, err := s.Transfer(toLibrary, fromLibrary, inverse)
+		return err
+	}, nil
+}
+
+// snapshotLocked is a deep copy of the stored positions.
+func (s *Store) snapshotLocked() storeData {
+	copied := storeData{Version: s.data.Version, Accounts: map[string]map[string]Position{}, History: map[string]map[string][]Position{}}
+	for account, places := range s.data.Accounts {
+		copied.Accounts[account] = make(map[string]Position, len(places))
+		for key, position := range places {
+			copied.Accounts[account][key] = position
+		}
+	}
+	for account, history := range s.data.History {
+		copied.History[account] = make(map[string][]Position, len(history))
+		for key, entries := range history {
+			copied.History[account][key] = append([]Position(nil), entries...)
+		}
+	}
+	return copied
+}
