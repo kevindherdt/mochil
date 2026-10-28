@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.5"
-	androidAppVersionCode = 256
+	androidAppVersion     = "0.18.6"
+	androidAppVersionCode = 257
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,8 +27,7 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"Settings tidied: Annotations moved to Privacy, Video subtitles to Playback, OPDS catalogues and WebDAV libraries to Libraries, and Tap zones sit with the page buttons.",
-				"New Read aloud settings in Reading: default speed for the server voice and for a book's own recording.",
+				"Music now always starts from the beginning of a track instead of resuming part-way through.",
 			},
 		},
 	})
