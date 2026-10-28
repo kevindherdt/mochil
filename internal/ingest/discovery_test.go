@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"archive/zip"
 	"context"
 	"errors"
 	"os"
@@ -72,5 +73,41 @@ func TestDiscoveryFiltersKindAndNeverFollowsSymlinks(t *testing.T) {
 	cancel()
 	if _, err = executor.Discover(cancelled, "", "", 10); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled discovery = %v", err)
+	}
+}
+
+func TestDiscoveryReadsTheBooksOwnMetadataWhenItsNameSaysNothing(t *testing.T) {
+	executor, incoming, _, _ := newTestExecutor(t, 1<<20)
+	file := filepath.Join(incoming, "misc", "download (7).epub")
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out, _ := os.Create(file)
+	zw := zip.NewWriter(out)
+	w, _ := zw.Create("META-INF/container.xml")
+	w.Write([]byte(`<container><rootfiles><rootfile full-path="content.opf"/></rootfiles></container>`))
+	w, _ = zw.Create("content.opf")
+	w.Write([]byte(calibreOPF))
+	zw.Close()
+	out.Close()
+	// a broken book next to it keeps the guess from its name
+	if err := os.WriteFile(filepath.Join(incoming, "misc", "broken.epub"), []byte("not a zip"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	page, err := executor.Discover(context.Background(), Publication, "", 10)
+	if err != nil || len(page.Items) != 2 {
+		t.Fatalf("%#v %v", page, err)
+	}
+	for _, item := range page.Items {
+		switch item.SourcePath {
+		case "misc/download (7).epub":
+			if item.Proposal.Series != "Mushoku Tensei" || item.Proposal.Authors[0] != "Rifujin na Magonote" {
+				t.Fatalf("embedded metadata was not used: %+v", item.Proposal)
+			}
+		case "misc/broken.epub":
+			if item.Proposal.Title != "broken" {
+				t.Fatalf("broken book lost its guess: %+v", item.Proposal)
+			}
+		}
 	}
 }

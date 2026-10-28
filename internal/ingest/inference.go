@@ -48,6 +48,8 @@ type Proposal struct {
 	Track       int               `json:"track,omitempty"`
 	Identifiers map[string]string `json:"identifiers,omitempty"`
 	Evidence    []Evidence        `json:"evidence"`
+	// Conflicts lists fields where the book and its path disagree, for a person to settle.
+	Conflicts []string `json:"conflicts,omitempty"`
 }
 
 var (
@@ -57,6 +59,7 @@ var (
 	episode      = regexp.MustCompile(`(?i)\bS0*([0-9]{1,3})E0*([0-9]{1,4})\b`)
 	seasonDir    = regexp.MustCompile(`(?i)^season[ ._-]*0*([0-9]{1,3})$`)
 	trackLead    = regexp.MustCompile(`^(?:(\d{1,2})[-.]?)?(\d{1,3})\s*[-_.]\s*(.+)$`)
+	partMarker   = regexp.MustCompile(`(?i)(?:^|[\s._-])(?:part|pt)\.?\s*(\d+)(?:[\s._-]|$)`)
 	separatorRun = regexp.MustCompile(`(?:\s*[-–—:_]\s*){2,}`)
 )
 
@@ -93,6 +96,14 @@ func inferPublication(parts []string, base string, p *Proposal) {
 		if value, err := strconv.ParseFloat(match[1], 64); err == nil && value > 0 {
 			p.SeriesIndex = &value
 			p.add("series_index", match[1], "explicit volume marker", High)
+			// "Volume 1 Part 2" is volume 1.2, as Calibre-style libraries number it.
+			if part := partMarker.FindStringSubmatch(base); len(part) == 2 && !strings.Contains(match[1], ".") {
+				if sub, err := strconv.Atoi(part[1]); err == nil && sub > 0 && sub < 10 {
+					combined, _ := strconv.ParseFloat(match[1]+"."+part[1], 64)
+					p.SeriesIndex = &combined
+					p.add("series_index", strconv.FormatFloat(combined, 'f', -1, 64), "volume and part markers", High)
+				}
+			}
 		}
 	}
 	p.Title = cleanPublicationTitle(base)

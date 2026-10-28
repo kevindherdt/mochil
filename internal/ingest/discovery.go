@@ -81,6 +81,12 @@ func (e *Executor) Discover(ctx context.Context, requested Kind, after string, l
 			return nil
 		}
 		proposal := InferPath(kind, relative)
+		if kind == Publication && strings.EqualFold(filepath.Ext(relative), ".epub") {
+			// the book's own metadata beats a guess from its name; an unreadable book keeps the guess
+			if embedded, err := ReadEmbedded(path); err == nil {
+				proposal = Combine(proposal, embedded)
+			}
+		}
 		items = append(items, DiscoveryItem{SourcePath: relative, Size: info.Size(), Kind: kind, Proposal: proposal, SuggestedTarget: suggestedTarget(relative, proposal)})
 		if len(items) > limit {
 			return fs.SkipAll
