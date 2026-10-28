@@ -18,7 +18,7 @@ local config = require("bobobooks_config")
 local loader = ... or {}
 
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
-BoboBooks.version = "1.4.2"
+BoboBooks.version = "1.5.0"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -67,7 +67,7 @@ function BoboBooks:request(method, body, status_only, resource, quick)
         if not encoded then logger.warn("BoboBooks: JSON encoding failed", value); return nil, "encode_error" end
         payload = value
     end
-    local path = status_only and "/api/koreader/v1/status" or ("/api/koreader/v1/" .. (resource or "progress") .. "/" .. digest)
+    local path = status_only and ("/api/koreader/v1/" .. (resource or "status")) or ("/api/koreader/v1/" .. (resource or "progress") .. "/" .. digest)
     local req = {url=config.server_url .. path, method=method, sink=ltn12.sink.table(sink), headers={Authorization="Bearer " .. config.token, Accept="application/json"}}
     if payload then req.source=ltn12.source.string(payload); req.headers["Content-Type"]="application/json"; req.headers["Content-Length"]=#payload end
     if quick then
@@ -800,8 +800,11 @@ function BoboBooks.insertTab(menu)
     local plugin = BoboBooks.instance
     if not plugin or type(menu.tab_item_table) ~= "table" then return end
     for _index, tab in ipairs(menu.tab_item_table) do if tab.bobobooks_tab then return end end
-    local tab = {icon = BoboBooks.prepareIcon(), bobobooks_tab = true}
-    for index, entry in ipairs(plugin:menuEntries()) do tab[index] = entry end
+    -- Tapping the tab closes KOReader's menu and opens the BoboBooks page, like the "reader" tab opens the last book.
+    local tab = {icon = BoboBooks.prepareIcon(), bobobooks_tab = true, remember = false, callback = function()
+        if menu.onCloseFileManagerMenu then menu:onCloseFileManagerMenu() elseif menu.onCloseReaderMenu then menu:onCloseReaderMenu() end
+        BoboBooks.instance:showHome()
+    end}
     local at = #menu.tab_item_table
     for index, existing in ipairs(menu.tab_item_table) do if existing.icon == "appbar.search" then at = index end end
     table.insert(menu.tab_item_table, at + 1, tab)
@@ -854,6 +857,82 @@ function BoboBooks:menuEntries()
         {text=_("Check for updates automatically"), checked_func=function() return G_reader_settings:readSetting("bobobooks_auto_update_check") ~= false end,
             callback=function() G_reader_settings:saveSetting("bobobooks_auto_update_check", G_reader_settings:readSetting("bobobooks_auto_update_check") == false) end},
     }
+end
+
+-- ===== the home page: a full-screen, text-first list (the page behind the BoboBooks tab) =====
+local function percent(fraction) return string.format("%d%%", math.floor((tonumber(fraction) or 0) * 100 + 0.5)) end
+local function plural(count, one, many) return tostring(count) .. " " .. (count == 1 and one or many) end
+
+-- The rows of the page for what the server said (or why it could not be asked).
+function BoboBooks:homeRows(home, failure)
+    local rows = {}
+    local function add(row) rows[#rows + 1] = row end
+    add({text=_("Refresh"), mandatory=failure and _("Offline") or _("Up to date"), callback=function() self:showHome(true) end})
+    if failure then
+        add({text=_("Could not reach BoboBooks"), mandatory="", dim=true, callback=function() self:testConnection() end})
+        add({text=BoboBooks.describeFailure(failure), mandatory="", dim=true})
+    else
+        add({text=_("Continue reading"), bold=true, mandatory="", dim=true})
+        local list = type(home.continue) == "table" and home.continue or {}
+        if #list == 0 then add({text=_("Nothing in progress yet"), mandatory="", dim=true}) end
+        for _index, book in ipairs(list) do
+            local authors = type(book.authors) == "table" and table.concat(book.authors, ", ") or ""
+            add({text=tostring(book.title or "") .. (authors ~= "" and ("  ·  " .. authors) or ""), mandatory=percent(book.fraction), dim=true})
+        end
+        add({text=_("Your library"), bold=true, mandatory="", dim=true})
+        add({text=_("Books"), mandatory=tostring(tonumber(home.books) or 0), dim=true})
+        add({text=_("Series"), mandatory=tostring(tonumber(home.series) or 0), dim=true})
+        add({text=_("Authors"), mandatory=tostring(tonumber(home.authors) or 0), dim=true})
+        add({text=_("Collections"), mandatory=tostring(tonumber(home.collections) or 0), dim=true})
+    end
+    add({text=_("Settings"), bold=true, mandatory=">", callback=function() self:showSettingsPage() end})
+    add({text=_("Plugin version"), mandatory=BoboBooks.version, callback=function() self:showInstallDetails() end})
+    return rows
+end
+
+function BoboBooks:subtitleFor(home, failure)
+    local server = tostring(config.server_url):gsub("^https?://", "")
+    if failure or not home then return server end
+    return tostring(home.account or "") .. "  ·  " .. server
+end
+
+-- Opens (or refreshes) the page. It always opens: when the server cannot be reached it says why, with a way to retry.
+function BoboBooks:showHome(refresh)
+    local Menu = require("ui/widget/menu")
+    local Screen = require("device").screen
+    if self.home_widget then UIManager:close(self.home_widget); self.home_widget = nil end
+    local run = function()
+        self.deadline = os.time() + 6
+        local called, home, err = pcall(self.request, self, "GET", nil, true, "home", true)
+        self.deadline = nil
+        local failure
+        if not called then failure = home; home = nil
+        elseif not home then failure = self.last_error or err or "" end
+        if failure == "expired" then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.") end
+        local widget
+        widget = Menu:new{
+            title=_("BoboBooks"), subtitle=self:subtitleFor(home, failure), item_table=self:homeRows(home, failure),
+            is_borderless=true, is_popout=false, covers_fullscreen=true, single_line=true,
+            width=Screen:getWidth(), height=Screen:getHeight(),
+            close_callback=function() UIManager:close(widget); if self.home_widget == widget then self.home_widget = nil end end,
+        }
+        self.home_widget = widget
+        UIManager:show(widget)
+    end
+    if NetworkMgr:willRerunWhenConnected(run) then return end
+    run()
+end
+
+-- The plugin's own settings, as a page of the same kind.
+function BoboBooks:showSettingsPage()
+    local Menu = require("ui/widget/menu")
+    local Screen = require("device").screen
+    local widget
+    widget = Menu:new{
+        title=_("BoboBooks settings"), item_table=self:menuEntries(), is_borderless=true, is_popout=false, covers_fullscreen=true,
+        width=Screen:getWidth(), height=Screen:getHeight(), close_callback=function() UIManager:close(widget) end,
+    }
+    UIManager:show(widget)
 end
 
 -- Where this copy of the plugin runs from, and whether the loader had to fall back to the previous version.

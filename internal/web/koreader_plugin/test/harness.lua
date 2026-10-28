@@ -1,5 +1,5 @@
 -- A stand-in for the parts of KOReader the plugin touches, so its logic can run under plain Lua.
-local H = {logs = {}, shown = {}, scheduled = {}, requests = {}, timeouts = {}, events = {}}
+local H = {closed = {}, logs = {}, shown = {}, scheduled = {}, requests = {}, timeouts = {}, events = {}}
 
 -- Just enough JSON for the plugin's requests and the test's replies.
 local function encode(value)
@@ -80,7 +80,9 @@ local function preload(name, value) package.preload[name] = function() return va
 preload("ui/widget/container/widgetcontainer", Widget)
 preload("ui/widget/confirmbox", Widget:extend{})
 preload("ui/widget/infomessage", Widget:extend{})
-preload("device", {model = "TestReader"})
+preload("device", {model = "TestReader", screen = {getWidth = function() return 600 end, getHeight = function() return 800 end}})
+-- KOReader's full-screen list: it keeps what it was given and is "shown" through UIManager like any widget.
+preload("ui/widget/menu", {new = function(_, fields) fields.is_menu = true; return fields end})
 preload("ui/event", {new = function(_, name, ...) return {name = name, args = {...}} end})
 preload("gettext", function(text) return text end)
 preload("logger", {
@@ -95,6 +97,7 @@ preload("ui/network/manager", {
 })
 preload("ui/uimanager", {
     show = function(_, widget) H.shown[#H.shown + 1] = widget end,
+    close = function(_, widget) H.closed[#H.closed + 1] = widget end,
     askForRestart = function(_, message) H.restart = message end,
     nextTick = function(_, fn) fn() end,
     scheduleIn = function(_, seconds, fn) H.scheduled[#H.scheduled + 1] = {seconds = seconds, fn = fn} end,
@@ -174,7 +177,7 @@ function H.reset()
     H.hooked_reset = true
     H.datadir = os.tmpname(); os.remove(H.datadir); os.execute("mkdir -p " .. H.datadir)
     require("bobobooks_config").server_url = "https://books.test"
-    H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events = {}, {}, {}, {}, {}, {}
+    H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events, H.closed = {}, {}, {}, {}, {}, {}, {}
     H.respond = function() return 200, "{}" end
 end
 

@@ -359,20 +359,21 @@ test("rebuilding the menu does not add a second tab", function()
     eq(#iconsOf(openMenu("apps/filemanager/filemanagermenu")), #H.menuTabs["apps/filemanager/filemanagermenu"] + 1, "a second plugin instance must not wrap the menu twice")
 end)
 
-test("the tab lists the same entries as the Tools menu, and they work without a book open", function()
+test("tapping the tab closes KOReader's menu and opens the BoboBooks page", function()
     freshMenus()
-    local plugin, ui = H.newPlugin(); plugin:init()
-    ui.document = nil
+    local plugin = H.newPlugin(); plugin:init()
+    H.respond = function() return 200, H.encode{account = "kevin", books = 5758, series = 1191, authors = 1118, collections = 1, continue = {}} end
     local menu = openMenu("apps/filemanager/filemanagermenu")
+    local closed = false
+    menu.onCloseFileManagerMenu = function() closed = true end
     local tab
     for _, candidate in ipairs(menu.tab_item_table) do if candidate.bobobooks_tab then tab = candidate end end
-    assert(tab and #tab >= 8, "the tab should hold the plugin's entries")
-    for _, entry in ipairs(tab) do
-        if entry.enabled_func then entry.enabled_func() end
-        if entry.text_func then entry.text_func() end
-        if entry.checked_func then entry.checked_func() end
-    end
+    assert(tab and tab.callback, "the tab should do something when tapped")
+    tab.callback()
+    eq(closed, true, "KOReader's own menu should close first")
+    assert(H.shown[#H.shown].is_menu, "the BoboBooks page should be on screen")
 end)
+
 
 test("a KOReader whose menu cannot be wrapped keeps the entries under Tools", function()
     freshMenus()
@@ -518,6 +519,71 @@ test("after a server failed to answer, the next book opens do not wait on it aga
     H.scheduled = {}
     plugin:onReaderReady(); runOpenSteps()
     eq(#H.requests, first, "no request should be made while the server is known to be unreachable")
+end)
+
+-- ===== the home page =====
+local function pageText(widget)
+    local lines = {}
+    for _, row in ipairs(widget.item_table) do lines[#lines + 1] = row.text .. " " .. tostring(row.mandatory or "") end
+    return table.concat(lines, "\n")
+end
+local function openHome(plugin, respond)
+    H.respond = respond
+    plugin:showHome()
+    return H.shown[#H.shown]
+end
+
+test("the home page shows what is in progress and the size of the library", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", server = "https://books.test", books = 5758, series = 1191, authors = 1118, collections = 1,
+        continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.05}, {title = "1984", authors = {"George Orwell"}, fraction = 0.34}}} end)
+    local text = pageText(page)
+    for _, expected in ipairs{"Neuromancer", "William Gibson", "5%", "1984", "34%", "5758", "1191", "1118", "Collections 1", "Settings"} do
+        assert(text:find(expected, 1, true), "missing '" .. expected .. "' in:\n" .. text)
+    end
+    assert(page.subtitle:find("kevin", 1, true) and page.subtitle:find("books.test", 1, true))
+end)
+
+test("the home page still opens when the server cannot be reached, and says why", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return nil, "host or service not found" end)
+    local text = pageText(page)
+    assert(text:find("Could not reach BoboBooks", 1, true), text)
+    assert(text:find("looked up", 1, true), "the reason should be in plain words:\n" .. text)
+    assert(not text:find("Wi%-Fi"))
+    assert(text:find("Refresh", 1, true), "there must be a way to try again")
+end)
+
+test("nothing in progress is said plainly instead of leaving a gap", function()
+    local plugin = H.newPlugin()
+    local text = pageText(openHome(plugin, function() return 200, H.encode{account = "kevin", books = 0, series = 0, authors = 0, collections = 0, continue = {}} end))
+    assert(text:find("Nothing in progress", 1, true), text)
+end)
+
+test("the home page only waits a few seconds for the server", function()
+    local plugin = H.newPlugin()
+    openHome(plugin, function() return nil, "timeout" end)
+    assert(#H.timeouts >= 1)
+    for _, t in ipairs(H.timeouts) do assert(t.total <= 8, "waited " .. tostring(t.total)) end
+end)
+
+test("refreshing replaces the page instead of stacking another on top", function()
+    local plugin = H.newPlugin()
+    local first = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end)
+    local closedBefore = #H.closed
+    plugin:showHome(true)
+    eq(#H.closed, closedBefore + 1, "the previous page should be closed")
+    assert(H.shown[#H.shown] ~= first)
+end)
+
+test("Settings on the page opens the plugin's settings, and the page works without a book", function()
+    local plugin, ui = H.newPlugin()
+    ui.document = nil
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end)
+    for _, row in ipairs(page.item_table) do if row.text == "Settings" then row.callback() end end
+    local settings = H.shown[#H.shown]
+    eq(settings.title, "BoboBooks settings")
+    assert(#settings.item_table >= 8)
 end)
 
 io.write(string.format("%d passed, %d failed\n", passed, #failures))

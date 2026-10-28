@@ -339,3 +339,25 @@ func TestPluginRunsItsLuaTests(t *testing.T) {
 		t.Fatalf("plugin tests failed:\n%s", output)
 	}
 }
+
+func TestPluginHomeIsForPairedDevicesAndNeedsNoCatalogue(t *testing.T) {
+	server, token := updateTestServer(t)
+	if response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/home", ""); response.Code != http.StatusUnauthorized {
+		t.Fatalf("home without a token = %d", response.Code)
+	}
+	if response := pluginUpdateRequest(server, http.MethodPost, "/api/koreader/v1/home", token); response.Code != http.StatusNotFound {
+		t.Fatalf("home accepted a POST: %d", response.Code)
+	}
+	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/home", token)
+	var home struct {
+		Account  string            `json:"account"`
+		Server   string            `json:"server"`
+		Continue []json.RawMessage `json:"continue"`
+	}
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &home) != nil {
+		t.Fatalf("home = %d %s", response.Code, response.Body.String())
+	}
+	if home.Account != "reader" || home.Server != "https://books.example" || home.Continue == nil {
+		t.Fatalf("home = %+v (continue must be a list, not null)", home)
+	}
+}
