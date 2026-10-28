@@ -106,3 +106,14 @@ test("a failed link keeps everything as it was and says why", async () => {
   assert.match(node("#hardcover-shelf-status").textContent, /could not be saved/);
   assert.match(node("#hardcover-shelf-list").innerHTML, /86--EIGHTY-SIX - Volume 01/);
 });
+
+test("a doubtful match is explained and listed before the sure ones", async () => {
+  const sure = { ...matchedBook, book: "s", title: "Sure" };
+  const unsure = { ...matchedBook, book: "u", title: "Unsure", doubt: "Several Hardcover books have this title and author." };
+  const { shelf, node } = fixture({ matches: [sure, unsure] });
+  await shelf.load();
+  const html = node("#hardcover-shelf-list").innerHTML;
+  assert.match(html, /Check this one: Several Hardcover books have this title and author\./);
+  assert.ok(html.indexOf("Unsure") < html.indexOf("Sure<"), "the doubtful one comes first");
+  assert.equal((html.match(/Check this one/g) || []).length, 1, "only the doubtful one is flagged");
+});

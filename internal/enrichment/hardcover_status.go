@@ -29,6 +29,8 @@ const (
 type ShelfOutcome struct {
 	Result ShelfResult
 	Book   Suggestion
+	// Ambiguous: more than one Hardcover book fits the title and author equally well, and the top-ranked one was taken.
+	Ambiguous bool
 }
 
 // ErrHardcoverNoMatch means Hardcover has no book that is clearly this one. Nothing is written in that case:
@@ -41,17 +43,17 @@ func (h *Hardcover) SetStatus(ctx context.Context, title string, authors []strin
 	if status != HardcoverReading && status != HardcoverRead {
 		return ShelfOutcome{}, fmt.Errorf("unsupported Hardcover status %d", status)
 	}
-	book, err := h.findBook(ctx, title, authors)
+	book, ambiguous, err := h.findBook(ctx, title, authors)
 	if err != nil {
 		return ShelfOutcome{}, err
 	}
 	result, err := h.SetStatusByID(ctx, book.ProviderID, status)
-	return ShelfOutcome{Result: result, Book: book}, err
+	return ShelfOutcome{Result: result, Book: book, Ambiguous: ambiguous}, err
 }
 
 // findBookID looks for the one Hardcover book that is clearly this one. The title alone is searched first: adding
 // the author to the search text lets bundles and study guides crowd the real book out of the first results.
-func (h *Hardcover) findBook(ctx context.Context, title string, authors []string) (Suggestion, error) {
+func (h *Hardcover) findBook(ctx context.Context, title string, authors []string) (Suggestion, bool, error) {
 	author := ""
 	if len(authors) > 0 {
 		author = authors[0]
@@ -63,15 +65,19 @@ func (h *Hardcover) findBook(ctx context.Context, title string, authors []string
 	for _, query := range queries {
 		suggestions, err := h.Search(ctx, query)
 		if err != nil {
-			return Suggestion{}, err
+			return Suggestion{}, false, err
 		}
+		var fits []Suggestion
 		for _, suggestion := range suggestions {
 			if sameTitle(suggestion.Title, title) && sharesAuthor(suggestion.Authors, authors) {
-				return suggestion, nil
+				fits = append(fits, suggestion)
 			}
 		}
+		if len(fits) > 0 {
+			return fits[0], len(fits) > 1, nil
+		}
 	}
-	return Suggestion{}, ErrHardcoverNoMatch
+	return Suggestion{}, false, ErrHardcoverNoMatch
 }
 
 // BookByID describes one Hardcover book, for showing the reader what a link points to.

@@ -369,3 +369,12 @@ func TestALinkMadeBeforeRecordsWereKeptStillShowsItsMatch(t *testing.T) {
 		t.Fatalf("match = %s", response.Body.String())
 	}
 }
+
+func TestDoubtIsWordedOnlyForAmbiguousMatches(t *testing.T) {
+	if doubtOf(enrichment.ShelfOutcome{}) != "" {
+		t.Fatal("a clear match was flagged")
+	}
+	if doubtOf(enrichment.ShelfOutcome{Ambiguous: true}) == "" {
+		t.Fatal("an ambiguous match was not flagged")
+	}
+}

@@ -5,7 +5,8 @@ export function hardcoverLine(reply) {
   const match = reply.match;
   if (match) {
     const how = match.how === "linked" ? "linked by you" : "matched by name";
-    return { text: `Hardcover: ${match.hardcover_title || `book ${match.hardcover_id}`} (${how})`, href: match.url || "" };
+    const check = match.doubt ? " · check this match: several Hardcover books fit" : "";
+    return { text: `Hardcover: ${match.hardcover_title || `book ${match.hardcover_id}`} (${how})${check}`, href: match.url || "" };
   }
   if (reply.skipped) return { text: "Hardcover: not matched. Link it in Settings → Metadata → Hardcover shelf.", href: "" };
   return { text: "Hardcover: nothing sent yet. It is sent once you read a page.", href: "" };

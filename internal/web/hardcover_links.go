@@ -124,7 +124,9 @@ type hardcoverMatch struct {
 	URL              string   `json:"url,omitempty"`
 	How              string   `json:"how"` // "matched" by name, or "linked" by hand
 	Result           string   `json:"result"`
-	At               int64    `json:"at"`
+	// Doubt is set when the match deserves a second look, for instance when several Hardcover books fit.
+	Doubt string `json:"doubt,omitempty"`
+	At    int64  `json:"at"`
 }
 
 const maximumHardcoverMatches = 500

@@ -11,6 +11,11 @@ test("the line says what the book is matched to, and how", () => {
   assert.match(hardcoverLine({ enabled: true, match: { hardcover_id: "42", how: "matched" } }).text, /book 42/);
 });
 
+test("a doubtful match asks the reader to check it", () => {
+  assert.match(hardcoverLine({ enabled: true, match: { hardcover_title: "Dune", how: "matched", doubt: "Several Hardcover books have this title and author." } }).text, /check this match/);
+  assert.doesNotMatch(hardcoverLine({ enabled: true, match: { hardcover_title: "Dune", how: "matched" } }).text, /check/);
+});
+
 test("an unmatched or unsent book says so, and nothing shows when the module is off", () => {
   assert.match(hardcoverLine({ enabled: true, match: null, skipped: true }).text, /not matched.*Hardcover shelf/);
   assert.match(hardcoverLine({ enabled: true, match: null, skipped: false }).text, /nothing sent yet/);

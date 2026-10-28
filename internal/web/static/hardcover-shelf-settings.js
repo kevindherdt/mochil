@@ -54,7 +54,8 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
       detail =
         `<small class="hardcover-match">On Hardcover: <strong>${escape(match.hardcover_title || `book ${match.hardcover_id}`)}</strong>${by ? ` by ${escape(by)}` : ""} · ${how}` +
         (match.url ? ` · <a href="${escape(match.url)}" target="_blank" rel="noopener noreferrer">View</a>` : "") +
-        `</small>`;
+        `</small>` +
+        (match.doubt ? `<small class="hardcover-doubt">Check this one: ${escape(match.doubt)}</small>` : "");
     }
     return (
       `<li data-key="${escape(keyOf(item))}"><div class="hardcover-skipped-row"><span><strong>${escape(item.title)}</strong>${authors ? `<small>${escape(authors)}</small>` : ""}${detail}</span>` +
@@ -84,7 +85,8 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
         requestJSON("/api/metadata/hardcover/matches"),
       ]);
       skipped = lacking.data.items || [];
-      matched = found.data.items || [];
+      // matches worth a second look come first
+      matched = [...(found.data.items || [])].sort((a, b) => Boolean(b.doubt) - Boolean(a.doubt));
       root().hidden = !lacking.data.enabled;
       if (lacking.data.enabled) render();
     } catch (_) {

@@ -6,7 +6,7 @@ import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
 import { createLibrarySettings } from "./library-settings.js?v=6";
 import { createPlaybackSettings } from "./playback-settings.js?v=3";
 import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=1";
-import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=2";
+import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=3";
 import { createReadingSyncSettings } from "./reading-sync-settings.js?v=2";
 import { createStorageSettings } from "./storage-settings.js?v=3";
 import {

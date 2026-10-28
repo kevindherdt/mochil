@@ -245,3 +245,34 @@ func TestHardcoverBookByIDDescribesTheBook(t *testing.T) {
 		t.Fatalf("a bad id: err=%v", err)
 	}
 }
+
+func TestHardcoverMatchIsFlaggedWhenSeveralBooksFitEquallyWell(t *testing.T) {
+	var calls []string
+	provider := NewHardcover("private-token", &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		raw, _ := io.ReadAll(request.Body)
+		body := string(raw)
+		response := `{"data":{}}`
+		switch {
+		case strings.Contains(body, "SearchBooks"):
+			response = `{"data":{"search":{"ids":[5,6]}}}`
+		case strings.Contains(body, "BookDetails"):
+			response = `{"data":{"books":[{"id":5,"title":"Dune","slug":"dune","contributions":[{"author":{"name":"Frank Herbert"}}]},{"id":6,"title":"Dune","slug":"dune-2","contributions":[{"author":{"name":"Frank Herbert"}}]}]}}`
+		case strings.Contains(body, "CurrentUser"):
+			response = `{"data":{"me":[{"id":7}]}}`
+		case strings.Contains(body, "ExistingShelfEntry"):
+			response = `{"data":{"user_books":[]}}`
+		case strings.Contains(body, "AddToShelf"):
+			calls = append(calls, body)
+			response = `{"data":{"insert_user_book":{"error":null}}}`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response))}, nil
+	})})
+	outcome, err := provider.SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading)
+	if err != nil || !outcome.Ambiguous || outcome.Book.ProviderID != "5" || len(calls) != 1 {
+		t.Fatalf("outcome=%+v err=%v calls=%d, want the top-ranked book (5), flagged", outcome, err, len(calls))
+	}
+	var plain []string
+	if outcome, err := hardcoverShelf(t, `[]`, &plain).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading); err != nil || outcome.Ambiguous {
+		t.Fatalf("a single fitting book was flagged: %+v %v", outcome, err)
+	}
+}

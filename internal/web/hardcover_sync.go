@@ -121,7 +121,7 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) (bool, error) {
 		m.hardcoverMatches.put(hardcoverMatch{
 			Library: lib.ID, Book: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...),
 			HardcoverID: outcome.Book.ProviderID, HardcoverTitle: outcome.Book.Title, HardcoverAuthors: outcome.Book.Authors, URL: outcome.Book.SourceURL,
-			How: how, Result: string(outcome.Result), At: time.Now().Unix(),
+			How: how, Result: string(outcome.Result), Doubt: doubtOf(outcome), At: time.Now().Unix(),
 		})
 	case errors.Is(err, enrichment.ErrHardcoverNoMatch):
 		slog.Info("Hardcover sync: no matching book, skipped", "title", book.Title, "authors", book.Authors)
@@ -177,4 +177,12 @@ func (m *multiServer) hardcoverBookInfo(ctx context.Context, libraryID, bookID, 
 		return book
 	}
 	return enrichment.Suggestion{ProviderID: hardcoverID}
+}
+
+// doubtOf words why a match by name deserves a second look. A book the reader linked by hand is never in doubt.
+func doubtOf(outcome enrichment.ShelfOutcome) string {
+	if outcome.Ambiguous {
+		return "Several Hardcover books have this title and author. The top-ranked one was taken."
+	}
+	return ""
 }

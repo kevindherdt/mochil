@@ -181,3 +181,4 @@
 .hardcover-shelf h3{margin:14px 0 4px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .hardcover-match{margin-top:3px}
 .hardcover-match strong{color:var(--text)}
+.hardcover-doubt{margin-top:3px;color:var(--error,#b3261e)}
