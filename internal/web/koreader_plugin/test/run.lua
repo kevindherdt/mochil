@@ -265,6 +265,35 @@ local function startLoader(dir)
     return chunk()
 end
 
+test("after an update and a restart, the loader runs the new version", function()
+    local plugin = H.newPlugin()
+    local core = offer("9.9.9")
+    plugin:checkForUpdate(true)
+    accept(plugin)
+    H.write(H.dir .. "main.lua", H.read(arg[0]:gsub("[^/]*$", "") .. "../main.lua"))
+    local class = startLoader(H.dir)
+    eq(class.version, "9.9.9", "the restarted plugin is still the old version")
+end)
+
+test("when the loader had to fall back, the plugin says why", function()
+    local dir = loaderFolder("this is not lua (((", H.core_source_for_loader())
+    local class = startLoader(dir)
+    assert(class.fallback_error and #class.fallback_error > 0, "the reason for the fallback was not kept")
+    local plugin = class:new{ui = {menu = {registerToMainMenu = function() end}}}
+    plugin:showInstallDetails()
+    assert(H.shown[#H.shown].text:find(class.fallback_error, 1, true), "the details should show the reason")
+end)
+
+test("an update that is installed but not running is visible in the menu", function()
+    local plugin = H.newPlugin()
+    G_reader_settings:saveSetting("bobobooks_installed_version", "9.9.9")
+    local entries = plugin:menuEntries()
+    local text
+    for _, entry in ipairs(entries) do if entry.text_func then local t = entry.text_func(); if t:find("not running", 1, true) then text = t end end end
+    assert(text, "a pending update that did not take effect should be noticeable")
+    G_reader_settings:saveSetting("bobobooks_installed_version", nil)
+end)
+
 test("the loader starts the plugin from its core", function()
     local class = startLoader(loaderFolder(H.core_source_for_loader()))
     eq(type(class.push), "function")

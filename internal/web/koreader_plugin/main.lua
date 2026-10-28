@@ -32,7 +32,11 @@ if not core then
     logger.err("BoboBooks: the plugin could not start, trying the previous version:", tostring(err))
     core = load_core(BACKUP)
     -- Put the working copy back so the next start does not need the fallback.
-    if core then pcall(copy_file, DIR .. BACKUP, DIR .. CORE) end
+    if core then
+        pcall(copy_file, DIR .. BACKUP, DIR .. CORE)
+        -- Remember why, so the plugin can say so instead of quietly staying on the old version.
+        core.fallback_error = tostring(err):sub(1, 300)
+    end
 end
 if core then return core end
 

@@ -12,7 +12,7 @@ import (
 
 // koReaderPluginVersion changes whenever main.lua does, so devices can tell
 // which build they run.
-const koReaderPluginVersion = "1.4.0"
+const koReaderPluginVersion = "1.4.1"
 
 // main.lua is a small loader that rarely changes; the plugin itself is the core, which a paired device can
 // replace from inside KOReader (see koReaderPluginManifest).
