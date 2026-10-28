@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -131,5 +132,59 @@ func TestDiscoveryFollowsTheChosenNamingPreset(t *testing.T) {
 	}
 	if _, err := executor.DiscoverNamed(context.Background(), Publication, "", 10, "../etc"); err == nil {
 		t.Fatal("an unknown preset was accepted")
+	}
+}
+
+func TestADefaultNameDoesNotRepeatTheSeriesAndVolumeInTheTitle(t *testing.T) {
+	index := 1.0
+	for title, want := range map[string]string{
+		"7th Time Loop - Volume 01":                  "A/7th Time Loop/7th Time Loop - Vol 1.epub",
+		"7th Time Loop, Vol. 1":                      "A/7th Time Loop/7th Time Loop - Vol 1.epub",
+		"7th Time Loop - Volume 01 - The Villainess": "A/7th Time Loop/7th Time Loop - Vol 1 - The Villainess.epub",
+		"The Final Empire":                           "A/7th Time Loop/7th Time Loop - Vol 1 - The Final Empire.epub",
+	} {
+		got := suggestedTarget("x.epub", Proposal{Kind: Publication, Title: title, Authors: []string{"A"}, Series: "7th Time Loop", SeriesIndex: &index})
+		if got != want {
+			t.Errorf("%q -> %q, want %q", title, got, want)
+		}
+	}
+}
+
+func TestABatchFolderHoldingManySeriesIsNotAnAuthor(t *testing.T) {
+	executor, incoming, _, _ := newTestExecutor(t, 1<<20)
+	write := func(relative string) {
+		path := filepath.Join(incoming, filepath.FromSlash(relative))
+		os.MkdirAll(filepath.Dir(path), 0o700)
+		os.WriteFile(path, []byte("x"), 0o600)
+	}
+	for i := 0; i < 20; i++ {
+		write("batch25/Series " + string(rune('A'+i)) + "/Series " + string(rune('A'+i)) + " - Volume 01.pdf")
+	}
+	write("Brandon Sanderson/Mistborn/Mistborn - Volume 01.pdf")
+	page, err := executor.Discover(context.Background(), Publication, "", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range page.Items {
+		switch {
+		case strings.HasPrefix(item.SourcePath, "batch25/"):
+			if len(item.Proposal.Authors) != 0 || item.Proposal.Series == "" {
+				t.Fatalf("batch folder taken as an author: %+v", item.Proposal)
+			}
+		case strings.HasPrefix(item.SourcePath, "Brandon Sanderson/"):
+			if len(item.Proposal.Authors) != 1 || item.Proposal.Authors[0] != "Brandon Sanderson" {
+				t.Fatalf("a real author folder lost its author: %+v", item.Proposal)
+			}
+		}
+	}
+}
+
+func TestAReleaseTagInAFilenameIsNotPartOfTheTitle(t *testing.T) {
+	got := InferPath(Publication, "A/Battle Royale/Battle Royale - Complete [Nathan Collins, VIZ].epub")
+	if got.Title != "Complete" {
+		t.Fatalf("%q", got.Title)
+	}
+	if got := InferPath(Publication, "A/Spica/[Oshi No Ko] Spica the First Star.epub"); got.Title != "[Oshi No Ko] Spica the First Star" {
+		t.Fatalf("a leading bracket belongs to the title: %q", got.Title)
 	}
 }

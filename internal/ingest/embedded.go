@@ -182,7 +182,7 @@ func Combine(fromPath Proposal, embedded Embedded) Proposal {
 	out := fromPath
 	out.Evidence = append([]Evidence(nil), fromPath.Evidence...)
 	if usable(embedded.Title) {
-		if out.Title != "" && !sameText(out.Title, embedded.Title) {
+		if out.Title != "" && !overlapping(out.Title, embedded.Title) {
 			out.Conflicts = append(out.Conflicts, "title: the book says \""+embedded.Title+"\", its filename says \""+out.Title+"\"")
 		}
 		out.Title = embedded.Title
@@ -195,14 +195,13 @@ func Combine(fromPath Proposal, embedded Embedded) Proposal {
 		}
 	}
 	if len(authors) > 0 {
-		if len(out.Authors) > 0 && !sameText(out.Authors[0], authors[0]) {
-			out.Conflicts = append(out.Conflicts, "author: the book says \""+authors[0]+"\", its folder says \""+out.Authors[0]+"\"")
-		}
+		// A folder's name is a weak guess at an author (it may be a batch or category folder), so the book's own
+		// authors replace it without a fuss; only a folder author the book also names is kept as agreement.
 		out.Authors = authors
 		out.add("authors", strings.Join(authors, ", "), "embedded metadata", High)
 	}
 	if usable(embedded.Series) {
-		if out.Series != "" && !sameText(out.Series, embedded.Series) {
+		if out.Series != "" && !overlapping(out.Series, embedded.Series) {
 			out.Conflicts = append(out.Conflicts, "series: the book says \""+embedded.Series+"\", its folder says \""+out.Series+"\"")
 		}
 		out.Series = embedded.Series
@@ -228,3 +227,11 @@ func Combine(fromPath Proposal, embedded Embedded) Proposal {
 }
 
 func sameText(a, b string) bool { return normalize(a) == normalize(b) }
+
+// overlapping is true when one title contains the other once case and punctuation are ignored: a filename that drops
+// the series prefix does not disagree with the book's full title.
+func overlapping(a, b string) bool {
+	na, nb := normalize(a), normalize(b)
+	// a name that is only punctuation, like "++", has nothing to disagree with
+	return na == "" || nb == "" || na == nb || strings.Contains(na, nb) || strings.Contains(nb, na)
+}

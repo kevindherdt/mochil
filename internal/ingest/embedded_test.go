@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -67,14 +68,12 @@ func TestDisagreementBetweenBookAndPathIsFlaggedNotHidden(t *testing.T) {
 	path := InferPath(Publication, "Someone Else/Mushoku Tensei/Mushoku Tensei - Vol 4.epub")
 	embedded, _ := ParseOPF([]byte(calibreOPF))
 	got := Combine(path, embedded)
-	if len(got.Conflicts) < 2 || *got.SeriesIndex != 3 {
+	if len(got.Conflicts) != 1 || !strings.HasPrefix(got.Conflicts[0], "number:") || *got.SeriesIndex != 3 || got.Authors[0] != "Rifujin na Magonote" {
 		t.Fatalf("conflicts=%v index=%v", got.Conflicts, got.SeriesIndex)
 	}
 	agree := Combine(InferPath(Publication, "Rifujin na Magonote/Mushoku Tensei/Mushoku Tensei - Vol 3.epub"), embedded)
-	for _, c := range agree.Conflicts {
-		if len(c) > 0 && c[:5] == "autho" || c[:5] == "serie" || c[:6] == "number" {
-			t.Fatalf("agreeing sources conflicted: %v", agree.Conflicts)
-		}
+	if len(agree.Conflicts) != 0 {
+		t.Fatalf("agreeing sources conflicted: %v", agree.Conflicts)
 	}
 }
 
@@ -103,5 +102,34 @@ func TestACategoryFolderIsNeverTakenAsTheSeries(t *testing.T) {
 	got := InferPath(Publication, "!Romance/Some Series/Some Series - Vol 2.epub")
 	if got.Series != "Some Series" || len(got.Authors) != 0 {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestABatchFolderIsNotAnAuthorConflictAndAFilenameThatDropsThePrefixIsNotATitleConflict(t *testing.T) {
+	path := InferPath(Publication, "lightnovels25/37C/37C - Complete.epub")
+	embedded, _ := ParseOPF([]byte(`<package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>37C - Complete</dc:title><dc:creator>Rio Sugihara</dc:creator></metadata></package>`))
+	got := Combine(path, embedded)
+	if len(got.Conflicts) != 0 || got.Authors[0] != "Rio Sugihara" || got.Series != "37C" {
+		t.Fatalf("%+v", got)
+	}
+	// with nothing in the book, the folder guess is kept but only as low confidence
+	bare := Combine(path, Embedded{})
+	low := false
+	for _, e := range bare.Evidence {
+		low = low || (e.Field == "authors" && e.Confidence == Low)
+	}
+	if !low {
+		t.Fatalf("a folder author should be low confidence: %+v", bare.Evidence)
+	}
+}
+
+func TestPunctuationOnlyTitlesAndYearInSeriesAreNotConflicts(t *testing.T) {
+	embedded := Embedded{Title: "Grimgar - Volume 14 - ++", Series: "Naruto Shinden (2018)"}
+	path := Proposal{Kind: Publication, Title: "++", Series: "Naruto Shinden"}
+	if got := Combine(path, embedded); len(got.Conflicts) != 0 {
+		t.Fatalf("%v", got.Conflicts)
+	}
+	if got := Combine(Proposal{Kind: Publication, Series: "Other Series"}, embedded); len(got.Conflicts) != 1 {
+		t.Fatalf("a different series should still conflict: %v", got.Conflicts)
 	}
 }

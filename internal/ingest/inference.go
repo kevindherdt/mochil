@@ -53,14 +53,15 @@ type Proposal struct {
 }
 
 var (
-	yearSuffix   = regexp.MustCompile(`\s*\((19\d{2}|20\d{2})\)\s*$`)
-	identifier   = regexp.MustCompile(`(?i)\[(isbn|tmdbid|tvdbid|imdbid)[=:]([^\]]+)\]`)
-	volume       = regexp.MustCompile(`(?i)(?:^|[\s._-])(?:v(?:ol(?:ume)?)?\.?|book|#)\s*(\d+(?:\.\d+)?)(?:[\s._-]|$)`)
-	episode      = regexp.MustCompile(`(?i)\bS0*([0-9]{1,3})E0*([0-9]{1,4})\b`)
-	seasonDir    = regexp.MustCompile(`(?i)^season[ ._-]*0*([0-9]{1,3})$`)
-	trackLead    = regexp.MustCompile(`^(?:(\d{1,2})[-.]?)?(\d{1,3})\s*[-_.]\s*(.+)$`)
-	partMarker   = regexp.MustCompile(`(?i)(?:^|[\s._-])(?:part|pt)\.?\s*(\d+)(?:[\s._-]|$)`)
-	separatorRun = regexp.MustCompile(`(?:\s*[-–—:_]\s*){2,}`)
+	yearSuffix    = regexp.MustCompile(`\s*\((19\d{2}|20\d{2})\)\s*$`)
+	identifier    = regexp.MustCompile(`(?i)\[(isbn|tmdbid|tvdbid|imdbid)[=:]([^\]]+)\]`)
+	volume        = regexp.MustCompile(`(?i)(?:^|[\s._-])(?:v(?:ol(?:ume)?)?\.?|book|#)\s*(\d+(?:\.\d+)?)(?:[\s._-]|$)`)
+	episode       = regexp.MustCompile(`(?i)\bS0*([0-9]{1,3})E0*([0-9]{1,4})\b`)
+	seasonDir     = regexp.MustCompile(`(?i)^season[ ._-]*0*([0-9]{1,3})$`)
+	trackLead     = regexp.MustCompile(`^(?:(\d{1,2})[-.]?)?(\d{1,3})\s*[-_.]\s*(.+)$`)
+	partMarker    = regexp.MustCompile(`(?i)(?:^|[\s._-])(?:part|pt)\.?\s*(\d+)(?:[\s._-]|$)`)
+	bracketSuffix = regexp.MustCompile(`\s+\[[^\]]*\].*$`)
+	separatorRun  = regexp.MustCompile(`(?:\s*[-–—:_]\s*){2,}`)
 )
 
 // InferPath extracts only explicit or structurally strong metadata. Bare
@@ -106,7 +107,7 @@ func inferPublication(parts []string, base string, p *Proposal) {
 	if len(parts) >= 3 {
 		p.Authors = []string{display(parts[len(parts)-3])}
 		p.Series = cleanYear(display(parts[len(parts)-2]), p)
-		p.add("authors", p.Authors[0], "author folder", Medium)
+		p.add("authors", p.Authors[0], "author folder", Low)
 		p.add("series", p.Series, "series folder", Medium)
 	}
 	if match := volume.FindStringSubmatch(base); len(match) == 2 {
@@ -207,6 +208,8 @@ func cleanYear(value string, p *Proposal) string {
 }
 
 func cleanPublicationTitle(value string) string {
+	// a release tag at the end, like " [Translator, Publisher]", is not part of the title
+	value = bracketSuffix.ReplaceAllString(value, "")
 	value = volume.ReplaceAllString(value, " ")
 	value = separatorRun.ReplaceAllString(value, " - ")
 	return display(strings.Trim(value, " -–—:._"))

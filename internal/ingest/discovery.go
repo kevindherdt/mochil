@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -50,6 +52,7 @@ func (e *Executor) DiscoverNamed(ctx context.Context, requested Kind, after stri
 	if limit < 1 || limit > MaximumDiscoveryItems {
 		limit = MaximumDiscoveryItems
 	}
+	containers := map[string]bool{}
 	items := make([]DiscoveryItem, 0, limit+1)
 	visits := 0
 	err := filepath.WalkDir(e.sourceRoot, func(path string, entry fs.DirEntry, walkErr error) error {
@@ -89,6 +92,9 @@ func (e *Executor) DiscoverNamed(ctx context.Context, requested Kind, after stri
 			return nil
 		}
 		proposal := InferPath(kind, relative)
+		if kind == Publication {
+			proposal = dropContainerAuthor(proposal, relative, e.sourceRoot, containers)
+		}
 		if kind == Publication && strings.EqualFold(filepath.Ext(relative), ".epub") {
 			// the book's own metadata beats a guess from its name; an unreadable book keeps the guess
 			if embedded, err := ReadEmbedded(path); err == nil {
@@ -156,7 +162,12 @@ func suggestedTarget(source string, proposal Proposal) string {
 			if proposal.Series != "" {
 				volume = component(proposal.Series) + " - " + volume
 			}
-			name = volume + " - " + name
+			// a title that only repeats the series and volume ("Series - Volume 01") adds nothing to the name
+			if lean := leanTitle(proposal.Series, proposal.Title); lean != "" {
+				name = volume + " - " + component(lean)
+			} else {
+				name = volume
+			}
 		}
 		parts = append(parts, name+extension)
 	case Music:
@@ -187,4 +198,52 @@ func suggestedTarget(source string, proposal Proposal) string {
 		return filepath.ToSlash(filepath.Clean(source))
 	}
 	return strings.Join(clean, "/")
+}
+
+var leadingVolume = regexp.MustCompile(`(?i)^(?:v(?:ol(?:ume)?)?\.?|book|#)\s*\d+(?:\.\d+)?\b`)
+
+// leanTitle removes a leading series name and volume marker from a title, leaving only what is particular to the book.
+func leanTitle(series, title string) string {
+	title = strings.TrimSpace(title)
+	if series = strings.TrimSpace(series); series != "" && len(title) >= len(series) && strings.EqualFold(title[:len(series)], series) {
+		title = strings.TrimLeft(title[len(series):], " ,.:;-–—_")
+	}
+	title = strings.TrimLeft(leadingVolume.ReplaceAllString(title, ""), " ,.:;-–—_")
+	return strings.TrimSpace(title)
+}
+
+// maximumAuthorFolders is how many folders an author's own folder may hold. A folder with more is a batch or category
+// folder (a whole drop of series), and its name is not an author.
+const maximumAuthorFolders = 12
+
+// dropContainerAuthor removes an author that was only guessed from a top-level folder holding many series.
+func dropContainerAuthor(proposal Proposal, relative, root string, cache map[string]bool) Proposal {
+	parts := strings.Split(relative, "/")
+	if len(parts) != 3 || len(proposal.Authors) != 1 || proposal.Authors[0] != display(parts[0]) {
+		return proposal
+	}
+	container, known := cache[parts[0]]
+	if !known {
+		entries, _ := os.ReadDir(filepath.Join(root, parts[0]))
+		folders := 0
+		for _, entry := range entries {
+			if entry.IsDir() {
+				folders++
+			}
+		}
+		container = folders > maximumAuthorFolders
+		cache[parts[0]] = container
+	}
+	if !container {
+		return proposal
+	}
+	proposal.Authors = nil
+	kept := proposal.Evidence[:0:0]
+	for _, evidence := range proposal.Evidence {
+		if evidence.Field != "authors" {
+			kept = append(kept, evidence)
+		}
+	}
+	proposal.Evidence = kept
+	return proposal
 }
