@@ -89,7 +89,7 @@ preload("device", {model = "TestReader", home_dir = "/tmp/bobobooks-test-home", 
 -- KOReader's full-screen list: it keeps what it was given and is "shown" through UIManager like any widget.
 -- The widgets the designed page is built from: each keeps what it was given, so a test can read the page back.
 for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container/framecontainer", "ui/widget/verticalgroup",
-        "ui/widget/verticalspan", "ui/widget/textwidget", "ui/widget/titlebar", "ui/widget/buttontable", "ui/widget/progresswidget", "ui/geometry"} do
+        "ui/widget/verticalspan", "ui/widget/textwidget", "ui/widget/titlebar", "ui/widget/buttontable", "ui/widget/progresswidget", "ui/geometry", "ui/gesturerange"} do
     H.widgetModules = H.widgetModules or {}
     H.widgetModules[name] = function() return {new = function(_, fields) return fields or {} end} end
     if name == "ui/widget/verticalgroup" then

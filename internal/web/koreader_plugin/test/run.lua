@@ -1039,6 +1039,60 @@ test("the download folder and layout are settings; the folder picker saves the c
     G_reader_settings:saveSetting("home_dir", nil)
 end)
 
+-- ===== Continue reading opens the book =====
+local function findAll(widget, predicate, found, seen)
+    found, seen = found or {}, seen or {}
+    if type(widget) ~= "table" or seen[widget] then return found end
+    seen[widget] = true
+    if predicate(widget) then found[#found + 1] = widget end
+    for key, child in pairs(widget) do if key ~= "show_parent" then findAll(child, predicate, found, seen) end end
+    return found
+end
+local continueHome = function(entries)
+    return function() return 200, H.encode{account = "kevin", books = 1, series = 0, authors = 1, collections = 0, continue = entries} end
+end
+local readingBook = {id = "n1", library = "books", title = "Neuromancer", authors = {"William Gibson"}, format = "epub", size = 1048576}
+
+test("tapping Continue reading offers a download, or opens the book when it is already here (both page styles)", function()
+    for _, plain in ipairs{true, false} do
+        local root = downloadFolder()
+        local plugin = H.newPlugin()
+        local page = openHome(plugin, continueHome{{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.3, book = readingBook}}, plain)
+        local function tap()
+            if plain then row(page, "Neuromancer").callback()
+            else
+                local cards = findAll(page, function(w) return type(w.onTapCard) == "function" end)
+                eq(#cards, 1)
+                assert(cards[1].ges_events.TapCard, "the card must listen for taps")
+                assert(cards[1].onTapCard() == true, "the tap is handled")
+            end
+        end
+        tap()
+        local dialog = H.shown[#H.shown]
+        assert(dialog.buttons and H.findButton(dialog.buttons, "Download"), "a book that is not here yet offers Download")
+        os.execute("mkdir -p '" .. root .. "/William Gibson'")
+        H.write(root .. "/William Gibson/Neuromancer.epub", "x")
+        tap()
+        eq(H.opened[#H.opened], root .. "/William Gibson/Neuromancer.epub")
+    end
+end)
+
+test("an entry the server did not name is shown but not tappable", function()
+    local plugin = H.newPlugin()
+    local plain = openHome(plugin, continueHome{{title = "Some Audiobook", authors = {}, fraction = 0.5}}, true)
+    eq(row(plain, "Some Audiobook").callback, nil)
+    local designed = openHome(plugin, continueHome{{title = "Some Audiobook", authors = {}, fraction = 0.5}}, false)
+    eq(#findAll(designed, function(w) return type(w.onTapCard) == "function" end), 0)
+end)
+
+test("a card's tap area is where it was drawn", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, continueHome{{title = "Neuromancer", authors = {}, fraction = 0.3, book = readingBook}}, false)
+    local card = findAll(page, function(w) return type(w.onTapCard) == "function" end)[1]
+    card.dimen = {x = 10, y = 20, w = 100, h = 50}
+    eq(card.ges_events.TapCard[1].range(), card.dimen)
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

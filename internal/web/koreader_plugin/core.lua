@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.7.0"
+BoboBooks.release = "1.7.1"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -904,7 +904,9 @@ function BoboBooks:homeRows(home, failure)
             local key = tostring(book.title) .. "|" .. authors
             if not seen[key] then
                 seen[key] = true
-                add({text=tostring(book.title or "") .. (authors ~= "" and ("  ·  " .. authors) or ""), mandatory=percent(book.fraction)})
+                local detail = type(book.book) == "table" and book.book or nil
+                add({text=tostring(book.title or "") .. (authors ~= "" and ("  ·  " .. authors) or ""), mandatory=percent(book.fraction),
+                    callback=detail and function() self:openBook(detail) end or nil})
             end
         end
         add({text=_("Your library"), bold=true, mandatory=""})
@@ -935,6 +937,7 @@ function BoboBooks:buildHomeWidget(home, failure)
     local TitleBar = require("ui/widget/titlebar")
     local ButtonTable = require("ui/widget/buttontable")
     local ProgressWidget = require("ui/widget/progresswidget")
+    local GestureRange = require("ui/gesturerange")
     local Blitbuffer = require("ffi/blitbuffer")
     local Geom = require("ui/geometry")
     local Font = require("ui/font")
@@ -994,7 +997,7 @@ function BoboBooks:buildHomeWidget(home, failure)
             if not seen[key] and shown < room then
                 seen[key] = true; shown = shown + 1
                 local fraction = math.max(0, math.min(1, tonumber(book.fraction) or 0))
-                add(FrameContainer:new{
+                local card = FrameContainer:new{
                     bordersize = Screen:scaleBySize(1), radius = Screen:scaleBySize(8), padding = Screen:scaleBySize(8), margin = 0,
                     background = Blitbuffer.COLOR_WHITE,
                     VerticalGroup:new{align = "left",
@@ -1004,7 +1007,17 @@ function BoboBooks:buildHomeWidget(home, failure)
                         ProgressWidget:new{width = inner - Screen:scaleBySize(24), height = Screen:scaleBySize(8), percentage = fraction, ticks = nil, last = nil},
                         TextWidget:new{text = percent(fraction), face = Font:getFace("cfont", 14), max_width = inner - Screen:scaleBySize(24)},
                     },
-                })
+                }
+                -- A card for a book the server named can be tapped: it opens the book, or offers to download it.
+                if type(book.book) == "table" then
+                    local detail = book.book
+                    local tappable = InputContainer:new{}
+                    tappable.ges_events = {TapCard = {GestureRange:new{ges = "tap", range = function() return tappable.dimen end}}}
+                    tappable.onTapCard = function() self:openBook(detail); return true end
+                    tappable[1] = card
+                    card = tappable
+                end
+                add(card)
                 add(VerticalSpan:new{width = Screen:scaleBySize(8)})
             end
         end
@@ -1181,6 +1194,12 @@ function BoboBooks:track(widget)
     self.browse_widgets = self.browse_widgets or {}
     self.browse_widgets[#self.browse_widgets + 1] = widget
     return widget
+end
+
+-- A book from Continue reading: open it if it is already on this device, otherwise offer to download it.
+function BoboBooks:openBook(book)
+    local path = self:downloadTarget(book)
+    if util.pathExists(path) then self:openDownloaded(path) else self:showBook(book) end
 end
 
 function BoboBooks:openDownloaded(path)
@@ -1435,7 +1454,7 @@ end
 local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=true}
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
-        "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded"} do
+        "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))

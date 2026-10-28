@@ -12,6 +12,8 @@ type koReaderHomeBook struct {
 	Title    string   `json:"title"`
 	Authors  []string `json:"authors"`
 	Fraction float64  `json:"fraction"`
+	// Book says which book this is, so the plugin can open it or fetch it. It is left out for audiobooks and the like.
+	Book *koReaderBook `json:"book,omitempty"`
 }
 
 // koReaderHome is everything the plugin's home page shows: text and counts only, so it stays small on a slow link.
@@ -29,7 +31,13 @@ func (m *multiServer) koReaderHomeView(account, server string) koReaderHome {
 	home := koReaderHome{Account: account, Server: server, Continue: []koReaderHomeBook{}}
 	if m.reading != nil {
 		for _, view := range m.readingViews(account, false, "", 5) {
-			home.Continue = append(home.Continue, koReaderHomeBook{Title: view.Title, Authors: view.Authors, Fraction: view.Fraction})
+			entry := koReaderHomeBook{Title: view.Title, Authors: view.Authors, Fraction: view.Fraction}
+			switch view.LibraryKind {
+			case "books", "comics", "manga", "mixed":
+				book := koReaderBookOf(view.LibraryID, view.Book)
+				entry.Book = &book
+			}
+			home.Continue = append(home.Continue, entry)
 		}
 	}
 	if m.query != nil {

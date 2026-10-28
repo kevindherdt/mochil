@@ -9,6 +9,7 @@ import (
 
 	"opdshelf/internal/catalog"
 	catalogquery "opdshelf/internal/query"
+	"opdshelf/internal/reading"
 )
 
 func ptr(value float64) *float64 { return &value }
@@ -125,5 +126,20 @@ func TestPluginHomeCountsMatchTheListsItOpens(t *testing.T) {
 	}
 	if authors := browseRequest(t, server, token, "kind=authors"); home.Authors != authors.Total {
 		t.Fatalf("home says %d authors, the list has %d", home.Authors, authors.Total)
+	}
+}
+
+func TestPluginHomeContinueReadingSaysWhichBookItIs(t *testing.T) {
+	server, _ := browseTestServer(t)
+	if _, err := server.reading.Put("reader", reading.Position{LibraryID: "books", BookID: "a1", Fraction: 0.4, UpdatedAt: 100}, 0); err != nil {
+		t.Fatal(err)
+	}
+	home := server.koReaderHomeView("reader", "https://books.example")
+	if len(home.Continue) != 1 || home.Continue[0].Book == nil {
+		t.Fatalf("continue = %+v", home.Continue)
+	}
+	book := home.Continue[0].Book
+	if book.ID != "a1" || book.Library != "books" || book.Series != "Dune" || book.Format != "epub" {
+		t.Fatalf("book = %+v (the plugin needs it to open or fetch the book)", book)
 	}
 }
