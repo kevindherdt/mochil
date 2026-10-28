@@ -6,12 +6,36 @@ const SAMPLE = { english: 'Hello! This is how I sound when I read your books alo
 const MAX_RECORDING_SECONDS = 30
 const LANGUAGE = { english: 'English', dutch: 'Dutch' }
 
-export const describeVoice = voice =>
-  [LANGUAGE[voice.language] || 'English', voice.seconds ? `${Math.round(voice.seconds)} s recording` : ''].filter(Boolean).join(' · ')
+const languageName = language => LANGUAGE[language] || (language ? language[0].toUpperCase() + language.slice(1) : 'English')
 
-export function voiceRowsHTML(voices) {
-  if (!voices.length) return '<p class="nv-empty">No saved voices yet. Make one below from a short recording.</p>'
-  return voices.map(voice => `<div class="nv-row" data-voice="${escapeHTML(voice.id)}"><div><strong>${escapeHTML(voice.name)}</strong><small>${escapeHTML(describeVoice(voice))}</small></div><div class="nv-actions"><button type="button" data-action="listen">Recording</button><button type="button" data-action="try">Try voice</button><button type="button" data-action="rename">Rename</button><button type="button" data-action="delete">Delete</button></div></div>`).join('')
+export const describeVoice = voice =>
+  [languageName(voice.language || 'english'), voice.seconds ? `${Math.round(voice.seconds)} s recording` : ''].filter(Boolean).join(' · ')
+
+/** The language buttons: "All", then one per language the voices really have, each with its count. */
+export function languageChoices(voices) {
+  const counts = new Map()
+  for (const voice of voices) counts.set(voice.language || 'english', (counts.get(voice.language || 'english') || 0) + 1)
+  const choices = [{ id: 'all', label: 'All', count: voices.length }]
+  for (const [id, count] of [...counts].sort((a, b) => languageName(a[0]).localeCompare(languageName(b[0])))) choices.push({ id, label: languageName(id), count })
+  const mine = voices.filter(voice => voice.custom).length
+  if (mine && mine < voices.length) choices.push({ id: 'mine', label: 'My voices', count: mine })
+  return choices
+}
+
+/** The voices to show for a language button (or "mine") and the words typed in the search box. */
+export function filterVoices(voices, { language = 'all', query = '' } = {}) {
+  const wanted = query.trim().toLowerCase()
+  return voices.filter(voice =>
+    (language === 'all' || (language === 'mine' ? voice.custom : (voice.language || 'english') === language)) &&
+    (!wanted || `${voice.name} ${languageName(voice.language || 'english')}`.toLowerCase().includes(wanted)))
+}
+
+export function voiceCardsHTML(voices) {
+  return voices.map(voice => `<div class="nv-card" data-voice="${escapeHTML(voice.id)}" data-language="${escapeHTML(voice.language || 'english')}"><div><strong>${escapeHTML(voice.name)}</strong><small>${escapeHTML(describeVoice(voice))}</small></div><button type="button" data-action="try" aria-label="Hear ${escapeHTML(voice.name)}">Hear</button>${voice.custom ? `<details class="nv-more"><summary aria-label="More for ${escapeHTML(voice.name)}">⋯</summary><div class="nv-actions"><button type="button" data-action="listen">Original recording</button><button type="button" data-action="rename">Rename</button><button type="button" data-action="delete">Delete</button></div></details>` : ''}</div>`).join('')
+}
+
+export function chipsHTML(choices, selected) {
+  return choices.map(choice => `<button type="button" class="nv-chip" data-language="${escapeHTML(choice.id)}" aria-pressed="${choice.id === selected}">${escapeHTML(choice.label)} <span>${choice.count}</span></button>`).join('')
 }
 
 const formHTML = `<details class="nv-new"><summary>Make a new voice</summary>
@@ -36,16 +60,32 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
 
   function mount() {
     if (root) return root
-    const panel = document.querySelector('[data-settings-panel="modules"]')
-    if (!panel) return null
-    root = document.createElement('div')
-    root.className = 'system-card nv'
+    // After the module list and its footnote, so the footnote still sits with the list it describes.
+    const list = document.querySelector('.module-note') || document.querySelector('#module-list')
+    if (!list) return null
+    root = document.createElement('details')
+    root.className = 'settings-accordion nv'
     root.id = 'narration-voices'
     root.hidden = true
-    panel.append(root)
+    list.after(root)
     root.addEventListener('click', onClick)
     root.addEventListener('submit', onSubmit)
+    root.addEventListener('input', event => { if (event.target.id === 'nv-filter') { view.query = event.target.value; paint() } })
     return root
+  }
+
+  let voices = []
+  const view = { language: 'all', query: '' }
+
+  /** Redraws only the buttons and the list, so typing in the search box or the new-voice form is never interrupted. */
+  function paint() {
+    if (!root.querySelector('.nv-grid')) return
+    const choices = languageChoices(voices)
+    if (!choices.some(choice => choice.id === view.language)) view.language = 'all'
+    root.querySelector('.nv-chips').innerHTML = chipsHTML(choices, view.language)
+    const shown = filterVoices(voices, view)
+    root.querySelector('.nv-grid').innerHTML = voiceCardsHTML(shown)
+    root.querySelector('.nv-none').hidden = shown.length > 0
   }
 
   const say = message => { const line = root?.querySelector('#nv-status'); if (line) line.textContent = message }
@@ -61,14 +101,18 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     const status = await response.json()
     root.hidden = false
     if (!status.available) {
-      root.innerHTML = '<header><h3>Narration voices</h3></header><p class="nv-empty">The voice runtime is not installed on this server yet, so there is nothing to read with. See docs/NARRATION.md.</p>'
+      root.innerHTML = '<summary><strong>Narration voices</strong><small>Not available</small></summary><div class="settings-accordion-body"><p class="nv-empty">The voice runtime is not installed on this server yet, so there is nothing to read with. See docs/NARRATION.md.</p></div>'
       return
     }
-    root.innerHTML = `<header><h3>Narration voices</h3><p>Voices you made from recordings. They also appear in the reader's Read aloud menu.</p></header>${status.voices.filter(voice => voice.custom).length > 8 ? '<input id="nv-filter" type="search" placeholder="Find a voice" aria-label="Find a voice" autocomplete="off">' : ''}<div class="nv-list">${voiceRowsHTML(status.voices.filter(voice => voice.custom))}</div>${formHTML}<p id="nv-status" role="status"></p>`
-    root.querySelector('#nv-filter')?.addEventListener('input', event => {
-      const wanted = event.target.value.trim().toLowerCase()
-      for (const row of root.querySelectorAll('.nv-row')) row.hidden = wanted && !row.querySelector('strong').textContent.toLowerCase().includes(wanted)
-    })
+    voices = status.voices || []
+    const languages = languageChoices(voices).filter(choice => choice.id !== 'all' && choice.id !== 'mine')
+    const summary = `${voices.length} ${voices.length === 1 ? 'voice' : 'voices'}${languages.length > 1 ? ' · ' + languages.map(choice => `${choice.label} ${choice.count}`).join(', ') : ''}`
+    root.innerHTML = `<summary><strong>Narration voices</strong><small>${escapeHTML(summary)}</small></summary><div class="settings-accordion-body">
+      <div class="nv-toolbar"><div class="nv-chips" role="group" aria-label="Filter by language"></div><input id="nv-filter" type="search" placeholder="Find a voice" aria-label="Find a voice" autocomplete="off" value="${escapeHTML(view.query)}"></div>
+      <div class="nv-grid"></div><p class="nv-none nv-empty" hidden>No voice matches. Clear the search or pick another language.</p>
+      <p class="nv-note">These also appear in the reader's Read aloud menu. Voices you make from a recording can be renamed or deleted.</p>
+      ${formHTML}<p id="nv-status" role="status"></p></div>`
+    paint()
     root.querySelector('#nv-file').addEventListener('change', event => {
       recorded = null
       const file = event.target.files[0]
@@ -93,16 +137,18 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     const button = event.target.closest('button')
     if (!button) return
     if (button.id === 'nv-record') return toggleRecording(button)
-    const row = button.closest('.nv-row')
+    if (button.classList.contains('nv-chip')) { view.language = button.dataset.language; return paint() }
+    const row = button.closest('.nv-card')
     if (!row) return
+    row.querySelector('.nv-more')?.removeAttribute('open')
     const id = row.dataset.voice
     const name = row.querySelector('strong').textContent
-    const language = row.querySelector('small').textContent.startsWith('Dutch') ? 'dutch' : 'english'
+    const language = row.dataset.language
     if (button.dataset.action === 'listen') { say('Playing the original recording…'); await play(`/api/narration/voices/${id}/sample`) }
     if (button.dataset.action === 'try') {
       say('Preparing a sample… the first one can take a few seconds.')
       busy(true)
-      await play('/api/narration/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: SAMPLE[language], voice: id }) })
+      await play('/api/narration/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: SAMPLE[language] || SAMPLE.english, voice: id }) })
       busy(false)
     }
     if (button.dataset.action === 'rename') {

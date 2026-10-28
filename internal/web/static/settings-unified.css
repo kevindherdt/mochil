@@ -100,16 +100,34 @@
   #settings-view #settings-status{order:3;flex-basis:100%;margin:0}
   #settings-view #settings-status:empty{display:none}
 }
-#settings-view .nv{padding:18px;display:grid;gap:14px;margin-top:14px}
-#settings-view .nv h3{margin:0;font-size:17px}#settings-view .nv header p{margin:4px 0 0;color:var(--muted);font-size:14px}
-#settings-view .nv-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
-#settings-view .nv-row:last-child{border-bottom:0}#settings-view .nv-row>div:first-child{display:grid;gap:2px;min-width:0}
-#settings-view .nv-row small,#settings-view .nv-hint,#settings-view .nv-empty,#settings-view #nv-status{color:var(--muted);font-size:14px}
-#settings-view .nv-actions{display:flex;gap:6px;flex-wrap:wrap}#settings-view .nv button{min-height:44px}
+#settings-view .nv{margin-top:14px}
+#settings-view .nv-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#settings-view .nv-chips{display:flex;gap:6px;flex-wrap:wrap}
+#settings-view .nv-chip{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+#settings-view .nv-chip span{color:var(--muted);margin-left:2px}
+#settings-view .nv-chip[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+#settings-view .nv-chip[aria-pressed="true"] span{color:inherit;opacity:.75}
+#settings-view #nv-filter{flex:1;min-width:150px;font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+#settings-view .nv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:12px;max-height:min(420px,55vh);overflow-y:auto;overscroll-behavior:contain}
+#settings-view .nv-card{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:12px;min-width:0}
+#settings-view .nv-card>div:first-child{display:grid;gap:1px;min-width:0;flex:1}
+#settings-view .nv-card strong{font-size:15px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#settings-view .nv-card small,#settings-view .nv-note,#settings-view .nv-hint,#settings-view .nv-empty,#settings-view #nv-status{color:var(--muted);font-size:13px}
+#settings-view .nv-card>button{min-height:44px;min-width:56px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+#settings-view .nv-more{position:relative}
+#settings-view .nv-more summary{list-style:none;min-height:44px;min-width:44px;display:grid;place-items:center;cursor:pointer;font-size:20px;color:var(--muted)}
+#settings-view .nv-more summary::-webkit-details-marker{display:none}
+#settings-view .nv-more .nv-actions{position:absolute;right:0;top:100%;z-index:2;display:grid;gap:4px;padding:8px;min-width:170px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#settings-view .nv-actions button{min-height:44px;text-align:left;padding:0 12px;border-radius:8px;border:0;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+#settings-view .nv-actions button[data-action="delete"]{color:#c0392b}
+#settings-view .nv-note{margin:12px 0 0}
+#settings-view #nv-status:empty{display:none}
+#settings-view .nv-new{margin-top:6px}
 #settings-view .nv-new summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
 #settings-view .nv-form{display:grid;gap:12px;padding-top:6px}#settings-view .nv-form label{display:grid;gap:6px;font-size:14px;color:var(--muted)}
 #settings-view .nv-form input,#settings-view .nv-form select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
 #settings-view .nv-source{display:flex;gap:10px;align-items:end;flex-wrap:wrap}#settings-view .nv-file{flex:1;min-width:200px}
+#settings-view .nv-form button,#settings-view .nv-source button{min-height:44px}
 #settings-view #nv-preview{width:100%}
-#settings-view .nv-list{max-height:min(460px,60vh);overflow-y:auto;overscroll-behavior:contain}
-#settings-view .nv-row[hidden]{display:none}#settings-view #nv-filter{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+#settings-view .nv-card[hidden],#settings-view .nv-none[hidden]{display:none}
+@media (max-width:520px){#settings-view .nv-grid{grid-template-columns:1fr}}
