@@ -47,7 +47,8 @@ func readCalibrePublication(filePath, relativePath string, info os.FileInfo) (Bo
 	book.Authors, book.AuthorSort = epubCreators(pkg)
 	book.Language = clean(first(pkg.Metadata.Languages))
 	book.Description = truncate(clean(first(pkg.Metadata.Descriptions)), 4000)
-	book.Identifier = clean(first(pkg.Metadata.Identifiers))
+	book.Identifier = firstIdentifier(pkg)
+	book = withExtraMetadata(book, pkg)
 	for _, meta := range pkg.Metadata.Metas {
 		switch strings.ToLower(meta.Name) {
 		case "calibre:series":

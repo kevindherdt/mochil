@@ -198,3 +198,33 @@ func TestEditorSortsByAnyColumnBothWays(t *testing.T) {
 		t.Fatalf("an unknown column should keep the default order, got %s", got)
 	}
 }
+
+func TestEditorEditsTheCalibreStyleFields(t *testing.T) {
+	server := editorTestServer(t)
+	body := `{"library":"books","changes":{"a1":{"tags":"Sci-Fi, Classic","publisher":"Ace","rating":"4.5","identifiers":"isbn:9780441172719","language":"en","description":"Spice.","title_sort":"Dune","author_sort":"Herbert, Frank","published":"1965"}}}`
+	if response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", body); response.Code != http.StatusOK {
+		t.Fatalf("%d %s", response.Code, response.Body.String())
+	}
+	var dune editorRow
+	for _, row := range listEditor(t, server, "&q=dune").Items {
+		if row.ID == "a1" {
+			dune = row
+		}
+	}
+	if len(dune.Tags) != 2 || dune.Publisher != "Ace" || dune.Rating != 4.5 || dune.Identifiers != "isbn:9780441172719" || dune.Language != "en" || dune.Description != "Spice." || dune.TitleSort != "Dune" || dune.AuthorSort != "Herbert, Frank" || dune.Published != "1965" {
+		t.Fatalf("%+v", dune)
+	}
+	for name, change := range map[string]string{"stars": `{"rating":"7"}`, "id without scheme": `{"identifiers":"9780441172719"}`, "id with markup": `{"identifiers":"a<b:1"}`} {
+		response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", `{"library":"books","changes":{"a2":`+change+`}}`)
+		if response.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d", name, response.Code)
+		}
+	}
+	editorCall(server, http.MethodPost, "/api/metadata/editor/edit", `{"library":"books","changes":{"a1":{"rating":"","tags":""}}}`)
+	if row := listEditor(t, server, "&q=dune").Items[0]; row.Rating != 0 || len(row.Tags) != 0 || row.Publisher != "Ace" {
+		t.Fatalf("empty values should reset only those fields: %+v", row)
+	}
+	if got := listEditor(t, server, "&sort=publisher&dir=desc").Items[0].ID; got != "a1" {
+		t.Fatalf("sorting by publisher, got %s first", got)
+	}
+}

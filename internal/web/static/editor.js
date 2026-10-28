@@ -1,4 +1,4 @@
-import { FIELDS, FILTERS, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, stage, validate, withPending } from "./editor-model.js?v=1";
+import { COLUMNS, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -17,7 +17,18 @@ const state = {
   libraries: [], library: "", filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
   sort: "", dir: "asc", pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
   density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
+  columns: savedColumns(),
 };
+
+function savedColumns() {
+  try {
+    const ids = JSON.parse(recall("bobobooks-editor-columns") || "null");
+    if (Array.isArray(ids) && visibleColumns(ids).some((column) => column.field)) return ids;
+  } catch (_) {}
+  return defaultColumns();
+}
+// The editable columns that are showing, in order: the keyboard moves between these.
+const editableColumns = () => visibleColumns(state.columns).filter((column) => column.field);
 
 async function api(path, options) {
   const response = await fetch(path, options && { ...options, headers: { "Content-Type": "application/json" }, body: JSON.stringify(options.body) });
@@ -59,22 +70,33 @@ function render() {
     const count = id === "all" ? state.libraryTotal : id === "issues" ? ["duplicate", "no_author", "no_number"].reduce((n, k) => n + (state.counts[k] || 0), 0) : state.counts[id] || 0;
     return `<button type="button" data-filter="${id}" aria-pressed="${state.filter === id}">${label}<small>${count}</small></button>`;
   }).join("");
-  document.querySelectorAll("th[aria-sort]").forEach((th) => {
-    const column = th.querySelector("[data-sort]")?.dataset.sort;
-    th.setAttribute("aria-sort", state.sort && column === state.sort ? (state.dir === "desc" ? "descending" : "ascending") : "none");
-  });
+  const columns = visibleColumns(state.columns);
+  const editable = editableColumns();
+  $("#ed-head").innerHTML = '<th class="ed-check"><input type="checkbox" id="ed-all" aria-label="Select all loaded books"></th><th class="ed-cover">Cover</th>' +
+    columns.map((column) => column.sort
+      ? `<th class="${column.num ? "ed-num" : ""}" data-col-id="${column.id}" aria-sort="${state.sort === column.sort ? (state.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ed-sort" data-sort="${column.sort}">${escapeHTML(column.label)}<span class="ed-arrow" aria-hidden="true"></span></button></th>`
+      : `<th data-col-id="${column.id}">${escapeHTML(column.label)}</th>`).join("");
+  $("#ed-all").checked = state.selected.size > 0 && state.selected.size === state.rows.length;
+  $("#ed-all").onchange = (event) => { state.selected = event.target.checked ? new Set(state.rows.map((row) => row.id)) : new Set(); render(); };
+  $("#ed-columns-list").innerHTML = COLUMNS.map((column) => `<label><input type="checkbox" data-column="${column.id}" ${state.columns.includes(column.id) ? "checked" : ""}> ${escapeHTML(column.label)}</label>`).join("");
   const rows = state.rows.map((row, index) => ({ row, view: shown(row), index }));
   $("#ed-body").innerHTML = rows.map(({ row, view, index }) => {
     const changed = state.pending[row.id] || {};
-    const cells = FIELDS.map((field, col) => {
-      const text = field === "authors" ? (view.authors || []).join(" & ") : fieldValue(view, field);
-      const focus = state.focus.row === index && state.focus.col === col;
-      return `<td data-field="${field}" data-row="${index}" data-col="${col}" data-changed="${field in changed}" data-focus="${focus}" class="${field === "series_index" ? "ed-num" : ""}" title="${escapeHTML(text)}">${escapeHTML(text)}</td>`;
+    const cells = columns.map((column) => {
+      if (column.field) {
+        const col = editable.indexOf(column);
+        const full = fieldValue(view, column.field);
+        const focus = state.focus.row === index && state.focus.col === col;
+        return `<td data-field="${column.field}" data-row="${index}" data-col="${col}" data-changed="${column.field in changed}" data-focus="${focus}" class="${column.num ? "ed-num" : ""}" title="${escapeHTML(full)}">${escapeHTML(cellText(view, column.field))}</td>`;
+      }
+      if (column.id === "format") return `<td>${escapeHTML((row.format || "").toUpperCase())}</td>`;
+      if (column.id === "path") return `<td title="${escapeHTML(row.path)}">${escapeHTML(row.path)}</td>`;
+      const badges = (row.issues || []).map((issue) => `<span class="ed-badge ${issue === "side_story" ? "" : "warn"}">${escapeHTML(issueText(issue))}</span>`).join("") +
+        (state.resets.has(row.id) ? '<span class="ed-badge edited">Will reset</span>' : row.edited ? '<span class="ed-badge edited">Edited</span>' : "");
+      return `<td>${badges}</td>`;
     }).join("");
-    const badges = (row.issues || []).map((issue) => `<span class="ed-badge ${issue === "side_story" ? "" : "warn"}">${escapeHTML(issueText(issue))}</span>`).join("") +
-      (state.resets.has(row.id) ? '<span class="ed-badge edited">Will reset</span>' : row.edited ? '<span class="ed-badge edited">Edited</span>' : "");
     return `<tr data-id="${escapeHTML(row.id)}" data-selected="${state.selected.has(row.id)}"><td><input type="checkbox" data-select="${escapeHTML(row.id)}" aria-label="Select ${escapeHTML(row.title)}" ${state.selected.has(row.id) ? "checked" : ""}></td>` +
-      `<td>${state.density === "comfortable" ? `<img loading="lazy" alt="" src="/covers/${encodeURIComponent(state.library)}/${encodeURIComponent(row.id)}">` : ""}</td>${cells}<td>${escapeHTML((row.format || "").toUpperCase())}</td><td>${badges}</td></tr>`;
+      `<td>${state.density === "comfortable" ? `<img loading="lazy" alt="" src="/covers/${encodeURIComponent(state.library)}/${encodeURIComponent(row.id)}">` : ""}</td>${cells}</tr>`;
   }).join("");
   const more = state.rows.length < state.total;
   $("#ed-more").hidden = !more;
@@ -83,7 +105,6 @@ function render() {
   const count = state.selected.size;
   $("#ed-selection").hidden = count === 0;
   $("#ed-selected-count").textContent = `${count} selected`;
-  $("#ed-all").checked = count > 0 && count === state.rows.length;
   const edits = pendingCount(state.pending) + state.resets.size;
   $("#ed-save").hidden = edits === 0;
   $("#ed-save-text").textContent = `${edits} unsaved ${edits === 1 ? "change" : "changes"}`;
@@ -94,7 +115,7 @@ function cellAt(row, col) { return document.querySelector(`td[data-row="${row}"]
 
 function moveFocus(dRow, dCol) {
   const row = Math.min(state.rows.length - 1, Math.max(0, state.focus.row + dRow));
-  const col = Math.min(FIELDS.length - 1, Math.max(0, state.focus.col + dCol));
+  const col = Math.min(editableColumns().length - 1, Math.max(0, state.focus.col + dCol));
   state.focus = { row, col };
   document.querySelectorAll('td[data-focus="true"]').forEach((cell) => { cell.dataset.focus = "false"; });
   const cell = cellAt(row, col);
@@ -105,7 +126,8 @@ function startEdit(initial) {
   const cell = cellAt(state.focus.row, state.focus.col);
   const row = state.rows[state.focus.row];
   if (!cell || !row || state.editing) return;
-  const field = FIELDS[state.focus.col];
+  const field = editableColumns()[state.focus.col]?.field;
+  if (!field) return;
   const input = document.createElement("input");
   input.className = "ed-cell";
   input.type = "text";
@@ -169,10 +191,6 @@ function toggle(id, range) {
   render();
 }
 
-$("#ed-all").addEventListener("change", (event) => {
-  state.selected = event.target.checked ? new Set(state.rows.map((row) => row.id)) : new Set();
-  render();
-});
 
 // ---- dialogs --------------------------------------------------------------------------------------------------
 function ask(title, bodyHTML, okLabel, onOk) {
@@ -209,13 +227,19 @@ const actions = {
     if (!(start > 0) || !(step > 0)) return "Use a first number and step above zero.";
     apply(renumber(selectedRows(), start, step)); return "";
   }),
-  replace: () => ask("Find & replace", '<label>In<select name="field"><option value="title">Title</option><option value="series">Series</option><option value="authors">Author</option></select></label><label>Find<input type="text" name="find" autocomplete="off"></label><label>Replace with (empty removes it)<input type="text" name="replacement" autocomplete="off"></label><label><input type="checkbox" name="prefix"> Only at the start (strips a prefix like “Series - ”)</label><label><input type="checkbox" name="case"> Match case</label>', "Replace", (form) => {
+  replace: () => ask("Find & replace", '<label>In<select name="field"><option value="title">Title</option><option value="series">Series</option><option value="authors">Author</option><option value="publisher">Publisher</option><option value="tags">Tags</option><option value="description">Description</option></select></label><label>Find<input type="text" name="find" autocomplete="off"></label><label>Replace with (empty removes it)<input type="text" name="replacement" autocomplete="off"></label><label><input type="checkbox" name="prefix"> Only at the start (strips a prefix like “Series - ”)</label><label><input type="checkbox" name="case"> Match case</label>', "Replace", (form) => {
     if (!form.get("find")) return "Type the text to find.";
     const changes = replaceText(selectedRows(), form.get("field"), form.get("find"), form.get("replacement") || "", { prefixOnly: Boolean(form.get("prefix")), matchCase: Boolean(form.get("case")) });
     const blocked = Object.entries(changes).find(([, fields]) => validate("title", fields.title ?? "x"));
     if (blocked) return "That would leave a title empty.";
     if (!Object.keys(changes).length) return "Nothing in the selection contains that text.";
     apply(changes); return "";
+  }),
+  field: () => ask("Set a field", `<label>Field<select name="field">${COLUMNS.filter((c) => c.field && c.field !== "title").map((c) => `<option value="${c.field}">${escapeHTML(c.label)}</option>`).join("")}</select></label><label>New value<input type="text" name="value" autocomplete="off"></label><p>Tags and identifiers take a comma-separated list. A rating is 0 to 5 stars. Leave the value empty to take the field back to what the files say.</p>`, "Set field", (form) => {
+    const field = form.get("field"), value = String(form.get("value") || "").trim();
+    const problem = validate(field, value);
+    if (problem) return problem;
+    apply(setAll(selectedRows(), field, value)); return "";
   }),
   reset: () => { for (const id of state.selected) { state.resets.add(id); delete state.pending[id]; } render(); },
   clear: () => { state.selected = new Set(); render(); },
@@ -286,6 +310,17 @@ document.querySelector("thead").addEventListener("click", (event) => {
   loadRows();
 });
 $("#ed-more").addEventListener("click", () => loadRows(true));
+$("#ed-columns-list").addEventListener("change", (event) => {
+  const id = event.target.dataset.column;
+  if (!id) return;
+  const next = event.target.checked ? [...state.columns, id] : state.columns.filter((column) => column !== id);
+  if (!visibleColumns(next).some((column) => column.field)) { event.target.checked = true; status("Keep at least one editable column."); return; }
+  state.columns = next;
+  state.focus = { row: state.focus.row, col: Math.min(state.focus.col, editableColumns().length - 1) };
+  remember("bobobooks-editor-columns", JSON.stringify(next));
+  render();
+});
+document.addEventListener("click", (event) => { if (!event.target.closest("#ed-columns")) $("#ed-columns").open = false; });
 $("#ed-library").addEventListener("change", (event) => {
   if (pendingCount(state.pending) + state.resets.size && !confirm("You have unsaved changes in this library. Leave them behind?")) { event.target.value = state.library; return; }
   state.library = event.target.value; state.pending = {}; state.resets = new Set(); state.selected = new Set(); state.rows = []; state.filter = "all";

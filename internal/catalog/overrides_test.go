@@ -137,3 +137,44 @@ func TestOverrideCanSetASeriesAndResetItBackToTheFiles(t *testing.T) {
 		t.Fatal("a reset book still has a stored override")
 	}
 }
+
+func TestOverridesCarryTheCalibreStyleFields(t *testing.T) {
+	store, err := OpenOverrideStore(filepath.Join(t.TempDir(), "o.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend := store.Wrap("books", &overrideTestBackend{book: Book{ID: "one", Title: "T", Tags: []string{"old"}, Rating: 2}})
+	if err := store.Apply("books", map[string]map[string]string{"one": {
+		"tags": "Fantasy, Light Novel", "publisher": "Yen Press", "published": "2021-05-04", "language": "en", "rating": "4.5",
+		"description": "A story.", "identifiers": "ISBN:9781975327071, hardcover:dune", "title_sort": "T, The", "author_sort": "Herbert, Frank & Other, A",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := backend.Book("one")
+	if len(got.Tags) != 2 || got.Tags[0] != "Fantasy" || got.Publisher != "Yen Press" || got.Published != "2021-05-04" || got.Language != "en" || got.Rating != 9 ||
+		got.Description != "A story." || got.Identifiers["isbn"] != "9781975327071" || got.Identifiers["hardcover"] != "dune" || got.TitleSort != "T, The" || len(got.AuthorSort) != 2 {
+		t.Fatalf("%+v", got)
+	}
+	reopened, _ := OpenOverrideStore(store.path)
+	if value, ok := reopened.Get("books", "one"); !ok || value.Rating == nil || *value.Rating != 9 {
+		t.Fatalf("not persisted: %+v", value)
+	}
+	for name, change := range map[string]map[string]string{"rating too high": {"rating": "6"}, "rating text": {"rating": "great"}, "identifier without scheme": {"identifiers": "9781975327071"}, "empty identifiers": {"identifiers": " , "}} {
+		if err := store.Apply("books", map[string]map[string]string{"one": change}); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if _, err := store.Reset("books", "one", "tags", "rating", "identifiers"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = backend.Book("one")
+	if len(got.Tags) != 1 || got.Tags[0] != "old" || got.Rating != 2 || got.Identifiers != nil || got.Publisher != "Yen Press" {
+		t.Fatalf("reset should restore only the named fields: %+v", got)
+	}
+	if _, err := store.Reset("books", "one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := store.Get("books", "one"); ok {
+		t.Fatal("a full reset left something behind")
+	}
+}

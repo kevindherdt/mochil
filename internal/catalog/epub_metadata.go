@@ -28,8 +28,14 @@ type packageXML struct {
 		} `xml:"creator"`
 		Languages    []string `xml:"language"`
 		Descriptions []string `xml:"description"`
-		Identifiers  []string `xml:"identifier"`
-		Metas        []struct {
+		Identifiers  []struct {
+			Scheme string `xml:"scheme,attr"`
+			Value  string `xml:",chardata"`
+		} `xml:"identifier"`
+		Subjects   []string `xml:"subject"`
+		Publishers []string `xml:"publisher"`
+		Dates      []string `xml:"date"`
+		Metas      []struct {
 			ID       string `xml:"id,attr"`
 			Refines  string `xml:"refines,attr"`
 			Name     string `xml:"name,attr"`
@@ -126,8 +132,56 @@ func readEPUB(path, rel string, info os.FileInfo) (Book, error) {
 	}
 	authors, authorSort := epubCreators(pkg)
 	series, index := epubSeries(pkg)
-	return Book{ID: bookID(rel), Path: rel, Title: clean(title), Authors: authors, AuthorSort: authorSort, Series: series, SeriesIndex: index, Format: "epub", MediaType: "application/epub+zip",
-		Language: clean(first(pkg.Metadata.Languages)), Description: truncate(clean(first(pkg.Metadata.Descriptions)), 4000), Identifier: clean(first(pkg.Metadata.Identifiers)), ReadAlong: epubReadAlong(pkg), Size: info.Size(), Modified: info.ModTime()}, nil
+	book := Book{ID: bookID(rel), Path: rel, Title: clean(title), Authors: authors, AuthorSort: authorSort, Series: series, SeriesIndex: index, Format: "epub", MediaType: "application/epub+zip",
+		Language: clean(first(pkg.Metadata.Languages)), Description: truncate(clean(first(pkg.Metadata.Descriptions)), 4000), Identifier: firstIdentifier(pkg), ReadAlong: epubReadAlong(pkg), Size: info.Size(), Modified: info.ModTime()}
+	return withExtraMetadata(book, pkg), nil
+}
+
+func firstIdentifier(pkg packageXML) string {
+	for _, id := range pkg.Metadata.Identifiers {
+		if value := clean(id.Value); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// withExtraMetadata adds what Calibre-style tools keep beyond the title: tags, publisher, date, rating, identifiers
+// and sort names. The first identifier stays in Book.Identifier for older callers.
+func withExtraMetadata(book Book, pkg packageXML) Book {
+	for _, subject := range pkg.Metadata.Subjects {
+		if tag := clean(subject); tag != "" {
+			book.Tags = append(book.Tags, tag)
+		}
+	}
+	book.Publisher = clean(first(pkg.Metadata.Publishers))
+	book.Published = clean(first(pkg.Metadata.Dates))
+	for _, id := range pkg.Metadata.Identifiers {
+		scheme, value := strings.ToLower(clean(id.Scheme)), clean(id.Value)
+		if lower := strings.ToLower(value); strings.HasPrefix(lower, "urn:isbn:") {
+			scheme, value = "isbn", value[len("urn:isbn:"):]
+		}
+		if scheme == "" || value == "" || scheme == "uuid" || scheme == "calibre" {
+			continue
+		}
+		if book.Identifiers == nil {
+			book.Identifiers = map[string]string{}
+		}
+		if _, exists := book.Identifiers[scheme]; !exists {
+			book.Identifiers[scheme] = value
+		}
+	}
+	for _, meta := range pkg.Metadata.Metas {
+		switch strings.ToLower(meta.Name) {
+		case "calibre:rating":
+			if rating, err := strconv.ParseFloat(strings.TrimSpace(meta.Content), 64); err == nil && rating >= 0 && rating <= 10 {
+				book.Rating = int(rating)
+			}
+		case "calibre:title_sort":
+			book.TitleSort = clean(meta.Content)
+		}
+	}
+	return book
 }
 
 func epubSeries(pkg packageXML) (string, *float64) {

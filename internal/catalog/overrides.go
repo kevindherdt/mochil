@@ -19,13 +19,22 @@ const overrideFileVersion = 1
 const maximumOverrideStateBytes int64 = 64 << 20
 
 type MetadataOverride struct {
-	Title       string   `json:"title,omitempty"`
-	Authors     []string `json:"authors,omitempty"`
-	Series      string   `json:"series,omitempty"`
-	SeriesIndex *float64 `json:"series_index,omitempty"`
-	ArtworkURL  string   `json:"artwork_url,omitempty"`
-	Provider    string   `json:"provider,omitempty"`
-	ProviderID  string   `json:"provider_id,omitempty"`
+	Title       string            `json:"title,omitempty"`
+	Authors     []string          `json:"authors,omitempty"`
+	Series      string            `json:"series,omitempty"`
+	SeriesIndex *float64          `json:"series_index,omitempty"`
+	Tags        []string          `json:"tags,omitempty"`
+	Publisher   string            `json:"publisher,omitempty"`
+	Published   string            `json:"published,omitempty"`
+	Language    string            `json:"language,omitempty"`
+	Rating      *int              `json:"rating,omitempty"` // 0 to 10, as Calibre stores it
+	Description string            `json:"description,omitempty"`
+	Identifiers map[string]string `json:"identifiers,omitempty"`
+	TitleSort   string            `json:"title_sort,omitempty"`
+	AuthorSort  string            `json:"author_sort,omitempty"`
+	ArtworkURL  string            `json:"artwork_url,omitempty"`
+	Provider    string            `json:"provider,omitempty"`
+	ProviderID  string            `json:"provider_id,omitempty"`
 }
 
 func (s *OverrideStore) Get(libraryID, bookID string) (MetadataOverride, bool) {
@@ -149,6 +158,35 @@ func (s *OverrideStore) ApplyWithUndo(libraryID string, changes map[string]map[s
 				value.Authors = splitOverrideAuthors(raw)
 			case "series":
 				value.Series = raw
+			case "tags":
+				value.Tags = splitOverrideList(raw)
+			case "publisher":
+				value.Publisher = raw
+			case "published":
+				value.Published = raw
+			case "language":
+				value.Language = raw
+			case "description":
+				value.Description = raw
+			case "title_sort":
+				value.TitleSort = raw
+			case "author_sort":
+				value.AuthorSort = raw
+			case "rating":
+				stars, err := strconv.ParseFloat(raw, 64)
+				if err != nil || stars < 0 || stars > 5 || math.IsNaN(stars) {
+					s.data.Libraries = previous
+					return nil, errors.New("metadata override rating must be between 0 and 5 stars")
+				}
+				rating := int(math.Round(stars * 2))
+				value.Rating = &rating
+			case "identifiers":
+				identifiers, err := parseOverrideIdentifiers(raw)
+				if err != nil {
+					s.data.Libraries = previous
+					return nil, err
+				}
+				value.Identifiers = identifiers
 			case "series_index":
 				number, err := strconv.ParseFloat(raw, 64)
 				if err != nil || math.IsNaN(number) || math.IsInf(number, 0) {
@@ -188,7 +226,7 @@ func (s *OverrideStore) ApplyWithUndo(libraryID string, changes map[string]map[s
 func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func() error, error) {
 	for _, field := range fields {
 		switch field {
-		case "title", "authors", "series", "series_index":
+		case "title", "authors", "series", "series_index", "tags", "publisher", "published", "language", "rating", "description", "identifiers", "title_sort", "author_sort":
 		default:
 			return nil, fmt.Errorf("unsupported metadata override field %q", field)
 		}
@@ -221,7 +259,35 @@ func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func(
 	if has("series_index") {
 		value.SeriesIndex = nil
 	}
-	if value.Title == "" && len(value.Authors) == 0 && value.Series == "" && value.SeriesIndex == nil && value.ArtworkURL == "" && value.Provider == "" && value.ProviderID == "" {
+	if has("tags") {
+		value.Tags = nil
+	}
+	if has("publisher") {
+		value.Publisher = ""
+	}
+	if has("published") {
+		value.Published = ""
+	}
+	if has("language") {
+		value.Language = ""
+	}
+	if has("rating") {
+		value.Rating = nil
+	}
+	if has("description") {
+		value.Description = ""
+	}
+	if has("identifiers") {
+		value.Identifiers = nil
+	}
+	if has("title_sort") {
+		value.TitleSort = ""
+	}
+	if has("author_sort") {
+		value.AuthorSort = ""
+	}
+	if value.Title == "" && len(value.Authors) == 0 && value.Series == "" && value.SeriesIndex == nil && value.ArtworkURL == "" && value.Provider == "" && value.ProviderID == "" &&
+		len(value.Tags) == 0 && value.Publisher == "" && value.Published == "" && value.Language == "" && value.Rating == nil && value.Description == "" && len(value.Identifiers) == 0 && value.TitleSort == "" && value.AuthorSort == "" {
 		delete(s.data.Libraries[libraryID], bookID)
 	} else {
 		s.data.Libraries[libraryID][bookID] = value
@@ -243,6 +309,33 @@ func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func(
 		s.generation++
 		return nil
 	}, nil
+}
+
+func splitOverrideList(value string) []string {
+	var out []string
+	for _, part := range strings.Split(value, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// parseOverrideIdentifiers reads "isbn:978..., hardcover:dune" into a map of lowercase scheme to value.
+func parseOverrideIdentifiers(raw string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, part := range splitOverrideList(raw) {
+		scheme, id, ok := strings.Cut(part, ":")
+		scheme, id = strings.ToLower(strings.TrimSpace(scheme)), strings.TrimSpace(id)
+		if !ok || scheme == "" || id == "" || strings.ContainsAny(scheme, " <>&\"'/") {
+			return nil, fmt.Errorf("an identifier must look like scheme:value, not %q", part)
+		}
+		out[scheme] = id
+	}
+	if len(out) == 0 {
+		return nil, errors.New("metadata override identifiers cannot be empty")
+	}
+	return out, nil
 }
 
 func splitOverrideAuthors(value string) []string {
@@ -272,6 +365,36 @@ func (s *OverrideStore) apply(libraryID string, book Book) Book {
 	}
 	if value.Series != "" {
 		book.Series = value.Series
+	}
+	if len(value.Tags) != 0 {
+		book.Tags = append([]string(nil), value.Tags...)
+	}
+	if value.Publisher != "" {
+		book.Publisher = value.Publisher
+	}
+	if value.Published != "" {
+		book.Published = value.Published
+	}
+	if value.Language != "" {
+		book.Language = value.Language
+	}
+	if value.Rating != nil {
+		book.Rating = *value.Rating
+	}
+	if value.Description != "" {
+		book.Description = value.Description
+	}
+	if len(value.Identifiers) != 0 {
+		book.Identifiers = map[string]string{}
+		for scheme, id := range value.Identifiers {
+			book.Identifiers[scheme] = id
+		}
+	}
+	if value.TitleSort != "" {
+		book.TitleSort = value.TitleSort
+	}
+	if value.AuthorSort != "" {
+		book.AuthorSort = splitOverrideAuthors(value.AuthorSort)
 	}
 	if value.SeriesIndex != nil {
 		number := *value.SeriesIndex
@@ -319,6 +442,18 @@ func cloneOverrideLibraries(source map[string]map[string]MetadataOverride) map[s
 		clone[libraryID] = make(map[string]MetadataOverride, len(books))
 		for bookID, value := range books {
 			value.Authors = append([]string(nil), value.Authors...)
+			value.Tags = append([]string(nil), value.Tags...)
+			if value.Rating != nil {
+				rating := *value.Rating
+				value.Rating = &rating
+			}
+			if value.Identifiers != nil {
+				copied := make(map[string]string, len(value.Identifiers))
+				for scheme, id := range value.Identifiers {
+					copied[scheme] = id
+				}
+				value.Identifiers = copied
+			}
 			if value.SeriesIndex != nil {
 				number := *value.SeriesIndex
 				value.SeriesIndex = &number

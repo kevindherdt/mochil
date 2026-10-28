@@ -1,12 +1,53 @@
 // The editor's rules, apart from the page: what an edit is, and how bulk actions turn a selection into edits.
 // An edit is { [bookId]: { [field]: value } }. An empty value means "back to what the files say".
 
-export const FIELDS = ["title", "authors", "series", "series_index"];
+// Every column the grid can show. "field" is set for the ones that can be edited; "sort" is the server's name for the
+// order. Columns marked "on" are shown until the person chooses otherwise, the rest are in the Columns menu.
+export const COLUMNS = [
+  { id: "title", label: "Title", field: "title", sort: "title", on: true },
+  { id: "authors", label: "Author", field: "authors", sort: "author", on: true },
+  { id: "series", label: "Series", field: "series", sort: "series", on: true },
+  { id: "series_index", label: "#", field: "series_index", sort: "number", on: true, num: true },
+  { id: "tags", label: "Tags", field: "tags", sort: "tags" },
+  { id: "publisher", label: "Publisher", field: "publisher", sort: "publisher" },
+  { id: "published", label: "Published", field: "published", sort: "published" },
+  { id: "language", label: "Language", field: "language", sort: "language" },
+  { id: "rating", label: "Rating", field: "rating", sort: "rating", num: true },
+  { id: "identifiers", label: "Identifiers", field: "identifiers" },
+  { id: "title_sort", label: "Title sort", field: "title_sort" },
+  { id: "author_sort", label: "Author sort", field: "author_sort" },
+  { id: "description", label: "Description", field: "description" },
+  { id: "format", label: "Format", sort: "format", on: true },
+  { id: "path", label: "File" },
+  { id: "status", label: "Status", on: true },
+];
+
+export const FIELDS = COLUMNS.filter((column) => column.field).map((column) => column.field);
+export const defaultColumns = () => COLUMNS.filter((column) => column.on).map((column) => column.id);
+
+// visibleColumns keeps the order of COLUMNS and ignores ids it does not know, so an old saved choice cannot break the grid.
+export const visibleColumns = (ids) => COLUMNS.filter((column) => ids.includes(column.id));
 
 export function fieldValue(row, field) {
   if (field === "authors") return (row.authors || []).join(" & ");
+  if (field === "tags") return (row.tags || []).join(", ");
   if (field === "series_index") return row.series_index == null ? "" : String(row.series_index);
+  if (field === "rating") return row.rating ? String(row.rating) : "";
   return row[field] || "";
+}
+
+// stars shows a rating as ★★★★½; empty when there is none.
+export function stars(rating) {
+  const whole = Math.floor(rating || 0);
+  return rating ? "★".repeat(whole) + (rating - whole >= 0.5 ? "½" : "") : "";
+}
+
+// shown is what a cell displays, which may be shorter or prettier than what editing it starts from.
+export function shown(row, field) {
+  if (field === "rating") return stars(row.rating);
+  const value = fieldValue(row, field);
+  if (field === "published") return value.replace(/T.*$/, "");
+  return field === "description" && value.length > 140 ? `${value.slice(0, 140)}…` : value;
 }
 
 export function validate(field, value) {
@@ -15,6 +56,16 @@ export function validate(field, value) {
   if (field === "series_index" && text) {
     const number = Number(text);
     if (!Number.isFinite(number) || number <= 0) return "A volume number must be a positive number.";
+  }
+  if (field === "rating" && text) {
+    const number = Number(text);
+    if (!Number.isFinite(number) || number < 0 || number > 5) return "A rating is between 0 and 5 stars.";
+  }
+  if (field === "identifiers" && text) {
+    for (const part of text.split(",")) {
+      const [scheme, ...rest] = part.trim().split(":");
+      if (!scheme.trim() || !rest.join(":").trim() || /[\s<>&"'/]/.test(scheme.trim())) return "Identifiers look like isbn:978…, hardcover:dune (separate several with commas).";
+    }
   }
   return "";
 }
@@ -47,10 +98,13 @@ export function withPending(row, pending) {
   const fields = pending[row.id];
   if (!fields) return row;
   const out = { ...row };
-  if ("title" in fields) out.title = fields.title;
-  if ("authors" in fields) out.authors = fields.authors ? fields.authors.split(" & ").map((name) => name.trim()).filter(Boolean) : row.authors;
-  if ("series" in fields) out.series = fields.series;
-  if ("series_index" in fields) out.series_index = fields.series_index === "" ? null : Number(fields.series_index);
+  for (const [field, value] of Object.entries(fields)) {
+    if (field === "authors") out.authors = value ? value.split(" & ").map((name) => name.trim()).filter(Boolean) : row.authors;
+    else if (field === "series_index") out.series_index = value === "" ? null : Number(value);
+    else if (field === "tags") out.tags = value.split(",").map((tag) => tag.trim()).filter(Boolean);
+    else if (field === "rating") out.rating = value === "" ? 0 : Number(value);
+    else out[field] = value;
+  }
   return out;
 }
 

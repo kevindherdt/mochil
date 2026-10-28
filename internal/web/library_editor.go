@@ -67,6 +67,15 @@ type editorRow struct {
 	Series      string   `json:"series"`
 	SeriesIndex *float64 `json:"series_index"`
 	Format      string   `json:"format"`
+	Tags        []string `json:"tags"`
+	Publisher   string   `json:"publisher"`
+	Published   string   `json:"published"`
+	Language    string   `json:"language"`
+	Rating      float64  `json:"rating"` // stars, 0 to 5
+	Description string   `json:"description"`
+	Identifiers string   `json:"identifiers"` // "isbn:978..., hardcover:dune"
+	TitleSort   string   `json:"title_sort"`
+	AuthorSort  string   `json:"author_sort"`
 	Path        string   `json:"path"`
 	Edited      bool     `json:"edited"`
 	Issues      []string `json:"issues,omitempty"`
@@ -184,7 +193,9 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	filter, search := query.Get("filter"), strings.TrimSpace(query.Get("q"))
 	for _, book := range books {
 		_, edited := m.metadataOverrides.Get(lib.ID, book.ID)
-		row := editorRow{ID: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Series: book.Series, SeriesIndex: book.SeriesIndex, Format: book.Format, Path: book.Path, Edited: edited, Issues: issues[book.ID]}
+		row := editorRow{ID: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Series: book.Series, SeriesIndex: book.SeriesIndex, Format: book.Format, Tags: append([]string{}, book.Tags...), Publisher: book.Publisher, Published: book.Published, Language: book.Language,
+			Rating: float64(book.Rating) / 2, Description: book.Description, Identifiers: editorIdentifiers(book.Identifiers), TitleSort: book.TitleSort, AuthorSort: strings.Join(book.AuthorSort, " & "),
+			Path: book.Path, Edited: edited, Issues: issues[book.ID]}
 		for _, issue := range row.Issues {
 			counts[issue]++
 		}
@@ -228,8 +239,45 @@ type editorChange struct {
 	To    string `json:"to"`
 }
 
+// editorFields are the book fields an edit may change, in the order the editor lists them.
+var editorFields = map[string]bool{"title": true, "authors": true, "series": true, "series_index": true, "tags": true, "publisher": true, "published": true,
+	"language": true, "rating": true, "description": true, "identifiers": true, "title_sort": true, "author_sort": true}
+
+func editorIdentifiers(identifiers map[string]string) string {
+	schemes := make([]string, 0, len(identifiers))
+	for scheme := range identifiers {
+		schemes = append(schemes, scheme)
+	}
+	sort.Strings(schemes)
+	parts := make([]string, 0, len(schemes))
+	for _, scheme := range schemes {
+		parts = append(parts, scheme+":"+identifiers[scheme])
+	}
+	return strings.Join(parts, ", ")
+}
+
 func editorValue(book catalog.Book, field string) string {
 	switch field {
+	case "tags":
+		return strings.Join(book.Tags, ", ")
+	case "publisher":
+		return book.Publisher
+	case "published":
+		return book.Published
+	case "language":
+		return book.Language
+	case "rating":
+		if book.Rating > 0 {
+			return strconv.FormatFloat(float64(book.Rating)/2, 'f', -1, 64)
+		}
+	case "description":
+		return book.Description
+	case "identifiers":
+		return editorIdentifiers(book.Identifiers)
+	case "title_sort":
+		return book.TitleSort
+	case "author_sort":
+		return strings.Join(book.AuthorSort, " & ")
 	case "title":
 		return book.Title
 	case "authors":
@@ -272,7 +320,7 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for field, value := range fields {
-			if field != "title" && field != "authors" && field != "series" && field != "series_index" {
+			if !editorFields[field] {
 				http.Error(w, "That field cannot be edited.", http.StatusBadRequest)
 				return
 			}
@@ -282,6 +330,10 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 					http.Error(w, "A volume number must be a positive number.", http.StatusBadRequest)
 					return
 				}
+			}
+			if problem := editorFieldProblem(field, value); problem != "" {
+				http.Error(w, problem, http.StatusBadRequest)
+				return
 			}
 			if field == "title" && value == "" {
 				http.Error(w, "A title cannot be empty.", http.StatusBadRequest)
@@ -441,13 +493,87 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			if c := text(a.Format, b.Format); c != 0 {
 				return c
 			}
+		case "publisher":
+			if c := emptyLast(a.Publisher, b.Publisher); c != 0 {
+				return c
+			}
+		case "published":
+			if c := emptyLast(a.Published, b.Published); c != 0 {
+				return c
+			}
+		case "language":
+			if c := emptyLast(a.Language, b.Language); c != 0 {
+				return c
+			}
+		case "tags":
+			if c := emptyLast(strings.Join(a.Tags, ", "), strings.Join(b.Tags, ", ")); c != 0 {
+				return c
+			}
+		case "rating":
+			if a.Rating != b.Rating {
+				if a.Rating == 0 || b.Rating == 0 {
+					return map[bool]int{true: 1, false: -1}[a.Rating == 0]
+				}
+				if a.Rating < b.Rating {
+					return -1
+				}
+				return 1
+			}
 		}
 		return bySeries(a, b)
 	}
+	// A book with nothing in the chosen column stays below the others, whichever way the list is sorted.
+	empty := func(r editorRow) bool {
+		switch column {
+		case "author":
+			return author(r) == ""
+		case "series":
+			return r.Series == ""
+		case "number":
+			return r.SeriesIndex == nil
+		case "publisher":
+			return r.Publisher == ""
+		case "published":
+			return r.Published == ""
+		case "language":
+			return r.Language == ""
+		case "tags":
+			return len(r.Tags) == 0
+		case "rating":
+			return r.Rating == 0
+		}
+		return false
+	}
 	sort.SliceStable(rows, func(i, j int) bool {
+		if ei, ej := empty(rows[i]), empty(rows[j]); ei != ej {
+			return ej
+		}
 		if descending {
 			return compare(rows[i], rows[j]) > 0
 		}
 		return compare(rows[i], rows[j]) < 0
 	})
+}
+
+// editorFieldProblem checks the values the overrides would refuse, so a bad edit is rejected before anything is saved.
+func editorFieldProblem(field, value string) string {
+	switch field {
+	case "rating":
+		if value == "" {
+			return ""
+		}
+		if stars, err := strconv.ParseFloat(value, 64); err != nil || stars < 0 || stars > 5 {
+			return "A rating is between 0 and 5 stars."
+		}
+	case "identifiers":
+		if value == "" {
+			return ""
+		}
+		for _, part := range strings.Split(value, ",") {
+			if scheme, id, ok := strings.Cut(strings.TrimSpace(part), ":"); !ok || strings.TrimSpace(scheme) == "" || strings.TrimSpace(id) == "" || strings.ContainsAny(scheme, " <>&\"'/") {
+				return "Identifiers look like isbn:978…, hardcover:dune (separate several with commas)."
+			}
+		}
+	}
+	return ""
 }

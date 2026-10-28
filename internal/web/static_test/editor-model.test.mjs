@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fieldValue, merge, pendingCount, renumber, replaceText, request, setAll, stage, validate, withPending } from "../static/editor-model.js";
+import { COLUMNS, FIELDS, defaultColumns, fieldValue, merge, shown, stars, visibleColumns, pendingCount, renumber, replaceText, request, setAll, stage, validate, withPending } from "../static/editor-model.js";
 
 const dune = { id: "a", title: "Dune - Vol 1", authors: ["Frank Herbert"], series: "Dune", series_index: 1 };
 const messiah = { id: "b", title: "Dune - Vol 2", authors: ["Frank Herbert"], series: "Dune", series_index: null };
@@ -53,4 +53,38 @@ test("bulk edits merge into pending and drop edits that change nothing", () => {
 
 test("the request carries the library, the edits and whether it is only a preview", () => {
   assert.deepEqual(request("books", { a: { title: "x" } }, { preview: true, reset: ["b"] }), { library: "books", changes: { a: { title: "x" } }, reset: ["b"], preview: true });
+});
+
+test("the Calibre-style fields can be edited, shown and validated", () => {
+  const book = { id: "c", title: "T", authors: [], tags: ["Fantasy", "Classic"], rating: 4.5, identifiers: "isbn:1", description: "x".repeat(200) };
+  assert.equal(fieldValue(book, "tags"), "Fantasy, Classic");
+  assert.equal(fieldValue(book, "rating"), "4.5");
+  assert.equal(stars(4.5), "★★★★½");
+  assert.equal(stars(0), "");
+  assert.equal(shown(book, "rating"), "★★★★½");
+  assert.equal(shown(book, "description").length, 141, "long descriptions are cut in the grid");
+  assert.equal(fieldValue(book, "description").length, 200, "but editing starts from the whole text");
+  const row = withPending(book, { c: { tags: "A, B ,", rating: "", publisher: "Ace" } });
+  assert.deepEqual([row.tags, row.rating, row.publisher], [["A", "B"], 0, "Ace"]);
+  assert.match(validate("rating", "6"), /0 and 5/);
+  assert.match(validate("rating", "x"), /0 and 5/);
+  assert.equal(validate("rating", "2.5"), "");
+  assert.match(validate("identifiers", "9781975327071"), /isbn:978/);
+  assert.match(validate("identifiers", "isbn:1, nope"), /isbn:978/);
+  assert.match(validate("identifiers", "a<b:1"), /isbn:978/);
+  assert.equal(validate("identifiers", "isbn:978:x, hardcover:dune"), "");
+  assert.equal(validate("tags", ""), "");
+});
+
+test("the column list is consistent with what the server accepts", () => {
+  assert.deepEqual(FIELDS, ["title", "authors", "series", "series_index", "tags", "publisher", "published", "language", "rating", "identifiers", "title_sort", "author_sort", "description"]);
+  assert.deepEqual(defaultColumns(), ["title", "authors", "series", "series_index", "format", "status"]);
+  assert.deepEqual(visibleColumns(["status", "ghost", "title"]).map((column) => column.id), ["title", "status"], "COLUMNS order wins and unknown ids are ignored");
+  assert.equal(new Set(COLUMNS.map((column) => column.id)).size, COLUMNS.length);
+});
+
+test("a publication date shows as a date, not a timestamp", () => {
+  assert.equal(shown({ published: "2021-05-04T00:00:00+00:00" }, "published"), "2021-05-04");
+  assert.equal(shown({ published: "1965" }, "published"), "1965");
+  assert.equal(fieldValue({ published: "2021-05-04T00:00:00+00:00" }, "published"), "2021-05-04T00:00:00+00:00", "editing keeps the stored value");
 });

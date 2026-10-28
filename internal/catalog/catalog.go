@@ -20,26 +20,32 @@ import (
 )
 
 type Book struct {
-	ID              string          `json:"id"`
-	Path            string          `json:"path"`
-	Title           string          `json:"title"`
-	Authors         []string        `json:"authors"`
-	AuthorSort      []string        `json:"author_sort,omitempty"`
-	Series          string          `json:"series,omitempty"`
-	SeriesIndex     *float64        `json:"series_index,omitempty"`
-	PublicationRole PublicationRole `json:"publication_role,omitempty"`
-	Format          string          `json:"format,omitempty"`
-	MediaType       string          `json:"media_type,omitempty"`
-	PageCount       int             `json:"page_count,omitempty"`
-	PageMediaType   string          `json:"page_media_type,omitempty"`
-	Language        string          `json:"language,omitempty"`
-	Description     string          `json:"description,omitempty"`
-	Identifier      string          `json:"identifier,omitempty"`
-	Size            int64           `json:"size"`
-	Modified        time.Time       `json:"modified"`
-	CoverModified   time.Time       `json:"cover_modified,omitempty"`
-	MetadataRead    bool            `json:"metadata_read,omitempty"`
-	ReadAlong       bool            `json:"read_along,omitempty"` // an EPUB with its own recorded narration
+	ID              string            `json:"id"`
+	Path            string            `json:"path"`
+	Title           string            `json:"title"`
+	Authors         []string          `json:"authors"`
+	AuthorSort      []string          `json:"author_sort,omitempty"`
+	Series          string            `json:"series,omitempty"`
+	SeriesIndex     *float64          `json:"series_index,omitempty"`
+	PublicationRole PublicationRole   `json:"publication_role,omitempty"`
+	Format          string            `json:"format,omitempty"`
+	MediaType       string            `json:"media_type,omitempty"`
+	PageCount       int               `json:"page_count,omitempty"`
+	PageMediaType   string            `json:"page_media_type,omitempty"`
+	Language        string            `json:"language,omitempty"`
+	Description     string            `json:"description,omitempty"`
+	Identifier      string            `json:"identifier,omitempty"`
+	Tags            []string          `json:"tags,omitempty"`
+	Publisher       string            `json:"publisher,omitempty"`
+	Published       string            `json:"published,omitempty"`
+	Rating          int               `json:"rating,omitempty"` // 0 to 10, as Calibre stores it (two per star)
+	Identifiers     map[string]string `json:"identifiers,omitempty"`
+	TitleSort       string            `json:"title_sort,omitempty"`
+	Size            int64             `json:"size"`
+	Modified        time.Time         `json:"modified"`
+	CoverModified   time.Time         `json:"cover_modified,omitempty"`
+	MetadataRead    bool              `json:"metadata_read,omitempty"`
+	ReadAlong       bool              `json:"read_along,omitempty"` // an EPUB with its own recorded narration
 }
 
 type cacheFile struct {
@@ -51,7 +57,7 @@ type cacheFile struct {
 	Scanned     time.Time        `json:"scanned"`
 }
 
-const catalogCacheVersion = 8
+const catalogCacheVersion = 9
 
 type Stats struct {
 	Books, Read, Reused, Errors int
