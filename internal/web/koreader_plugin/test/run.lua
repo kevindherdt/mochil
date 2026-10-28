@@ -1093,6 +1093,64 @@ test("a card's tap area is where it was drawn", function()
     eq(card.ges_events.TapCard[1].range(), card.dimen)
 end)
 
+-- ===== choosing a library first =====
+local lightNovels = {name = "Light novels", library = "light-novels", id = "light-novels", count = 120, series = 14, authors = 30, collections = 2}
+local booksLibrary = {name = "Books", library = "books", id = "books", count = 5000, series = 900, authors = 1000}
+local function libraryHome(libraries)
+    return function(req)
+        if req.url:find("kind=libraries", 1, true) then return 200, H.encode{kind = "libraries", total = #libraries, groups = libraries} end
+        if req.url:find("/home", 1, true) then return 200, H.encode{account = "kevin", books = 5120, libraries = #libraries, series = 914, authors = 1030, collections = 2, continue = {}} end
+        return 200, H.encode{kind = "books", total = 0, books = {}}
+    end
+end
+
+test("Library opens the list of libraries, and a library offers books, series and authors", function()
+    for _, plain in ipairs{true, false} do
+        local plugin = H.newPlugin()
+        local page = openHome(plugin, libraryHome{booksLibrary, lightNovels}, plain)
+        if plain then row(page, "Libraries").callback()
+        else
+            local tile = H.findButton(page, "Libraries   2")
+            assert(tile, "the tile counts libraries, not books")
+            tile.callback()
+        end
+        local list = H.shown[#H.shown]
+        assert(lastRequestFor("kind=libraries"), "the list of libraries is asked for")
+        eq(row(list, "Light novels").mandatory, "120")
+        row(list, "Light novels").callback()
+        local library = H.shown[#H.shown]
+        eq(row(library, "All books").mandatory, "120")
+        eq(row(library, "Series").mandatory, "14")
+        eq(row(library, "Authors").mandatory, "30")
+        eq(row(library, "Collections").mandatory, "2")
+        row(library, "Series").callback()
+        assert(lastRequestFor("kind=series") and lastRequestFor("library=light-novels"), "series are limited to the chosen library")
+        row(library, "Authors").callback()
+        assert(lastRequestFor("kind=authors&library=light-novels") or (lastRequestFor("kind=authors") and lastRequestFor("library=light-novels")), "authors too")
+        row(library, "All books").callback()
+        assert(lastRequestFor("kind=books") and lastRequestFor("library=light-novels"), "books too")
+    end
+end)
+
+test("with one library there is nothing to choose, and empty collections are not offered", function()
+    local plugin = H.newPlugin()
+    local only = {name = "Books", library = "books", id = "books", count = 10, series = 2, authors = 3}
+    local page = openHome(plugin, libraryHome{only}, true)
+    row(page, "Libraries").callback()
+    local library = H.shown[#H.shown]
+    eq(row(library, "All books").mandatory, "10")
+    local hasCollections = false
+    for _, item in ipairs(library.item_table) do if item.text == "Collections" then hasCollections = true end end
+    eq(hasCollections, false)
+end)
+
+test("a server that does not report libraries yet still gets the plain book list", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, browseServer{["kind=books"] = {kind = "books", total = 1, books = {dune}}}, true)
+    row(page, "Books").callback()
+    assert(pageText(H.shown[#H.shown]):find("Dune", 1, true), "the old behaviour remains")
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

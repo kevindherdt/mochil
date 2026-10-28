@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.7.1"
+BoboBooks.release = "1.8.0"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -910,7 +910,7 @@ function BoboBooks:homeRows(home, failure)
             end
         end
         add({text=_("Your library"), bold=true, mandatory=""})
-        add({text=_("Books"), mandatory=tostring(tonumber(home.books) or 0), callback=function() self:browseKind("books", _("Library")) end})
+        add({text=tonumber(home.libraries) and _("Libraries") or _("Books"), mandatory=tostring(tonumber(home.libraries) or tonumber(home.books) or 0), callback=function() self:openLibraries(home) end})
         add({text=_("Series"), mandatory=tostring(tonumber(home.series) or 0), callback=function() self:browseKind("series", _("Series")) end})
         add({text=_("Authors"), mandatory=tostring(tonumber(home.authors) or 0), callback=function() self:browseKind("authors", _("Authors")) end})
         add({text=_("Collections"), mandatory=tostring(tonumber(home.collections) or 0), callback=function() self:browseKind("collections", _("Collections")) end})
@@ -974,7 +974,7 @@ function BoboBooks:buildHomeWidget(home, failure)
     else
         add(section(_("Go to")))
         add(tiles{
-            {{text = _("Library") .. "   " .. count(home.books), callback = function() self:browseKind("books", _("Library")) end},
+            {{text = (tonumber(home.libraries) and _("Libraries") or _("Library")) .. "   " .. count(tonumber(home.libraries) or home.books), callback = function() self:openLibraries(home) end},
              {text = _("Authors") .. "   " .. count(home.authors), callback = function() self:browseKind("authors", _("Authors")) end}},
             {{text = _("Series") .. "   " .. count(home.series), callback = function() self:browseKind("series", _("Series")) end},
              {text = _("Collections") .. "   " .. count(home.collections), callback = function() self:browseKind("collections", _("Collections")) end}},
@@ -1337,7 +1337,10 @@ function BoboBooks:showBrowse(spec)
             elseif spec.kind == "authors" then filter = {author = group.name, library = group.library}
             else filter = {collection = group.id} end
             items[#items + 1] = {text = tostring(group.name), mandatory = tostring(group.count or ""),
-                callback = function() self:showBrowse{kind = spec.kind == "collections" and "books" or spec.kind, title = group.name, filter = filter} end}
+                callback = function()
+                    if spec.kind == "libraries" then self:showLibrary(group) return end
+                    self:showBrowse{kind = spec.kind == "collections" and "books" or spec.kind, title = group.name, filter = filter}
+                end}
         end
         for _index, book in ipairs(state.books) do
             local volume = tonumber(book.series_index)
@@ -1391,6 +1394,11 @@ function BoboBooks:showBrowse(spec)
             state.total = tonumber(first.total) or 0
             state.groups, state.books = first.groups or {}, first.books or {}
         end
+        -- With one library there is nothing to choose: go straight into it.
+        if spec.kind == "libraries" and not state.search and #state.groups == 1 and #state.books == 0 then
+            self:showLibrary(state.groups[1])
+            return
+        end
         widget = Menu:new{
             title = spec.title, item_table = rows(), is_borderless = true, is_popout = false, covers_fullscreen = true, single_line = true,
             width = Screen:getWidth(), height = Screen:getHeight(),
@@ -1405,6 +1413,39 @@ function BoboBooks:showBrowse(spec)
 end
 
 function BoboBooks:browseKind(kind, title) self:showBrowse{kind = kind, title = title} end
+
+-- One library's front page: how to look through it. The counts come with the library list, so this needs no request.
+function BoboBooks:showLibrary(library)
+    local Menu = require("ui/widget/menu")
+    local Screen = require("device").screen
+    local widget
+    local function open(kind, label)
+        return function()
+            self:showBrowse{kind = kind, title = tostring(library.name) .. " · " .. label, filter = {library = library.library or library.id}}
+        end
+    end
+    local items = {
+        {text = _("All books"), mandatory = tostring(tonumber(library.count) or 0), callback = open("books", _("Books"))},
+        {text = _("Series"), mandatory = tostring(tonumber(library.series) or 0), callback = open("series", _("Series"))},
+        {text = _("Authors"), mandatory = tostring(tonumber(library.authors) or 0), callback = open("authors", _("Authors"))},
+    }
+    if (tonumber(library.collections) or 0) > 0 then
+        items[#items + 1] = {text = _("Collections"), mandatory = tostring(library.collections), callback = open("collections", _("Collections"))}
+    end
+    widget = Menu:new{
+        title = tostring(library.name), item_table = items, is_borderless = true, is_popout = false, covers_fullscreen = true, single_line = true,
+        width = Screen:getWidth(), height = Screen:getHeight(),
+        close_callback = function() UIManager:close(widget) end,
+    }
+    BoboBooks.keepOpen(widget, Menu)
+    self:track(widget)
+    UIManager:show(widget)
+end
+
+-- "Library" opens the list of libraries; a server that does not report libraries yet still gets the plain book list.
+function BoboBooks:openLibraries(home)
+    if home and tonumber(home.libraries) then self:browseKind("libraries", _("Libraries")) else self:browseKind("books", _("Library")) end
+end
 
 -- Pick the folder downloads go to. The picker can make a new folder, so the reader never has to leave KOReader to do it.
 function BoboBooks:chooseDownloadFolder()
@@ -1454,7 +1495,7 @@ end
 local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=true}
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
-        "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook"} do
+        "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))

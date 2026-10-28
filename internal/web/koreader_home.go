@@ -22,6 +22,7 @@ type koReaderHome struct {
 	Server      string             `json:"server"`
 	Continue    []koReaderHomeBook `json:"continue"`
 	Books       int                `json:"books"`
+	Libraries   int                `json:"libraries"`
 	Series      int                `json:"series"`
 	Authors     int                `json:"authors"`
 	Collections int                `json:"collections"`
@@ -42,8 +43,9 @@ func (m *multiServer) koReaderHomeView(account, server string) koReaderHome {
 	}
 	if m.query != nil {
 		home.Books = m.query.Books(catalogquery.BooksRequest{Limit: 1}).Total
-		home.Series = len(m.koReaderGroups("series", ""))
-		home.Authors = len(m.koReaderGroups("authors", ""))
+		home.Series = len(m.koReaderGroups("series", "", ""))
+		home.Authors = len(m.koReaderGroups("authors", "", ""))
+		home.Libraries = len(m.koReaderLibraries(account, ""))
 	}
 	if m.collections != nil {
 		home.Collections = len(m.collections.list(account))

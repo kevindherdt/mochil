@@ -36,6 +36,10 @@ type koReaderGroup struct {
 	Library string `json:"library,omitempty"`
 	ID      string `json:"id,omitempty"`
 	Count   int    `json:"count"`
+	// For a library: how many series, authors and collections it holds, so the plugin can show them before opening.
+	Series      int `json:"series,omitempty"`
+	Authors     int `json:"authors,omitempty"`
+	Collections int `json:"collections,omitempty"`
 }
 
 type koReaderBrowse struct {
@@ -75,14 +79,20 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 	search := strings.TrimSpace(query.Get("q"))
 	offset, limit := koReaderPage(r)
 	out := koReaderBrowse{Kind: kind}
-	if kind != "" && kind != "books" && kind != "series" && kind != "authors" && kind != "collections" {
+	if kind != "" && kind != "books" && kind != "series" && kind != "authors" && kind != "collections" && kind != "libraries" {
 		return out, false
 	}
 	if m.query == nil {
 		return out, true
 	}
 	selectedSeries, selectedAuthor, collection := query.Has("series"), query.Has("author"), query.Get("collection")
+	libraryFilter := query.Get("library")
 	switch {
+	case kind == "libraries":
+		groups := m.koReaderLibraries(account, search)
+		out.Total = len(groups)
+		out.Groups = groups[min(offset, len(groups)):min(offset+limit, len(groups))]
+		return out, true
 	case collection != "":
 		for _, saved := range m.collections.list(account) {
 			if saved.ID != collection {
@@ -98,6 +108,9 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 		return out, false
 	case kind == "collections":
 		for _, saved := range m.collections.list(account) {
+			if libraryFilter != "" && saved.LibraryID != libraryFilter {
+				continue
+			}
 			if search == "" || strings.Contains(strings.ToLower(saved.Name), strings.ToLower(search)) {
 				out.Groups = append(out.Groups, koReaderGroup{Name: saved.Name, ID: saved.ID, Library: saved.LibraryID, Count: len(m.resolveCollection(saved))})
 			}
@@ -106,7 +119,7 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 		out.Groups = out.Groups[min(offset, len(out.Groups)):min(offset+limit, len(out.Groups))]
 		return out, true
 	case (kind == "series" && !selectedSeries) || (kind == "authors" && !selectedAuthor):
-		groups := m.koReaderGroups(kind, search)
+		groups := m.koReaderGroups(kind, search, libraryFilter)
 		out.Total = len(groups)
 		out.Groups = groups[min(offset, len(groups)):min(offset+limit, len(groups))]
 		return out, true
@@ -145,10 +158,10 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 
 // koReaderGroups lists the series or authors the plugin can open. "Standalone books" and "Unknown author" are
 // catch-alls rather than real groups, so they are left out, and the home page counts the same list.
-func (m *multiServer) koReaderGroups(kind, search string) []koReaderGroup {
+func (m *multiServer) koReaderGroups(kind, search, libraryID string) []koReaderGroup {
 	var groups []koReaderGroup
 	for start := 0; ; start += catalogquery.MaxPageSize {
-		request := catalogquery.SeriesRequest{Query: search, Limit: catalogquery.MaxPageSize, Offset: start}
+		request := catalogquery.SeriesRequest{LibraryID: libraryID, Query: search, Limit: catalogquery.MaxPageSize, Offset: start}
 		more := false
 		if kind == "series" {
 			page := m.query.Series(request)
@@ -171,6 +184,31 @@ func (m *multiServer) koReaderGroups(kind, search string) []koReaderGroup {
 			return groups
 		}
 	}
+}
+
+// koReaderLibraries lists the libraries that hold books, with what is inside each, so the plugin can offer
+// "choose a library, then browse it" instead of one pile of everything.
+func (m *multiServer) koReaderLibraries(account, search string) []koReaderGroup {
+	var groups []koReaderGroup
+	for _, library := range m.libraries {
+		if !publicationKind(library.Kind) || library.Store == nil || !strings.Contains(strings.ToLower(library.Name), strings.ToLower(search)) {
+			continue
+		}
+		group := koReaderGroup{
+			Name: library.Name, Library: library.ID, ID: library.ID,
+			Count:  m.query.Books(catalogquery.BooksRequest{LibraryID: library.ID, Limit: 1}).Total,
+			Series: len(m.koReaderGroups("series", "", library.ID)), Authors: len(m.koReaderGroups("authors", "", library.ID)),
+		}
+		if m.collections != nil {
+			for _, saved := range m.collections.list(account) {
+				if saved.LibraryID == library.ID {
+					group.Collections++
+				}
+			}
+		}
+		groups = append(groups, group)
+	}
+	return groups
 }
 
 func (m *multiServer) serveKoReaderBrowse(w http.ResponseWriter, r *http.Request, account string) {

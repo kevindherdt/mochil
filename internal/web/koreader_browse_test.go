@@ -143,3 +143,47 @@ func TestPluginHomeContinueReadingSaysWhichBookItIs(t *testing.T) {
 		t.Fatalf("book = %+v (the plugin needs it to open or fetch the book)", book)
 	}
 }
+
+func TestPluginLibrariesAreChosenFirstAndFilterTheirSeriesAndAuthors(t *testing.T) {
+	server, token := browseTestServer(t)
+	second := staticBackend{books: []catalog.Book{
+		{ID: "r1", Path: "Rebuild/Rebuild 1.epub", Title: "Rebuild World 1", Authors: []string{"Nahuse"}, Series: "Rebuild World", SeriesIndex: ptr(1), Size: 5},
+		{ID: "r2", Path: "Rebuild/Rebuild 2.epub", Title: "Rebuild World 2", Authors: []string{"Nahuse"}, Series: "Rebuild World", SeriesIndex: ptr(2), Size: 5},
+	}}
+	server.libraries = append(server.libraries,
+		Library{ID: "light-novels", Name: "Light novels", Kind: "books", Store: second},
+		Library{ID: "music", Name: "Music", Kind: "music", Store: second})
+	server.query = catalogquery.New([]catalogquery.Library{
+		{ID: "books", Name: "Books", Kind: "books", Store: server.libraries[0].Store},
+		{ID: "light-novels", Name: "Light novels", Kind: "books", Store: second},
+	})
+	if _, err := server.collections.create("reader", "Favourites", "light-novels", nil); err != nil {
+		t.Fatal(err)
+	}
+	libraries := browseRequest(t, server, token, "kind=libraries")
+	if libraries.Total != 2 || libraries.Groups[0].Name != "Books" || libraries.Groups[1].Name != "Light novels" {
+		t.Fatalf("libraries = %+v (only book libraries, in configured order; music is not one)", libraries.Groups)
+	}
+	if got := libraries.Groups[1]; got.Library != "light-novels" || got.Count != 2 || got.Series != 1 || got.Authors != 1 {
+		t.Fatalf("light novels = %+v", got)
+	}
+	if got := libraries.Groups[0]; got.Count != 3 || got.Series != 1 || got.Authors != 2 {
+		t.Fatalf("books = %+v", got)
+	}
+	if series := browseRequest(t, server, token, "kind=series&library=light-novels"); series.Total != 1 || series.Groups[0].Name != "Rebuild World" {
+		t.Fatalf("series of one library = %+v", series)
+	}
+	if series := browseRequest(t, server, token, "kind=series&library=books"); series.Total != 1 || series.Groups[0].Name != "Dune" {
+		t.Fatalf("series of the other library = %+v", series)
+	}
+	if authors := browseRequest(t, server, token, "kind=authors&library=light-novels"); authors.Total != 1 || authors.Groups[0].Name != "Nahuse" {
+		t.Fatalf("authors of one library = %+v", authors)
+	}
+	if mine := server.koReaderLibraries("reader", ""); mine[1].Collections != 1 || mine[0].Collections != 0 {
+		t.Fatalf("collections per library = %+v", mine)
+	}
+	home := server.koReaderHomeView("reader", "")
+	if home.Libraries != 2 {
+		t.Fatalf("home libraries = %d", home.Libraries)
+	}
+}
