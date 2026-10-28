@@ -18,8 +18,9 @@ test("music destination swipe ignores short movement and stops at edges", () => 
 
 test("music destination rail scrolls only its horizontal viewport",()=>{
   const rail={scrollLeft:100,clientWidth:300}
-  assert.equal(railScrollTarget(rail,{offsetLeft:40,offsetWidth:70}),32)
-  assert.equal(railScrollTarget(rail,{offsetLeft:420,offsetWidth:80}),208)
+  // The item is scrolled in with room to spare, so the edge fade never covers the active tab.
+  assert.equal(railScrollTarget(rail,{offsetLeft:40,offsetWidth:70}),8)
+  assert.equal(railScrollTarget(rail,{offsetLeft:420,offsetWidth:80}),232)
   assert.equal(railScrollTarget(rail,{offsetLeft:180,offsetWidth:80}),100)
 })
 
