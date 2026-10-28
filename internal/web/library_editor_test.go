@@ -307,3 +307,23 @@ func TestEditorImportShowsWhatIsNewAndPagesThroughAFilter(t *testing.T) {
 		t.Fatalf("import should report itself off: %+v", off)
 	}
 }
+
+func TestEditorImportNamesFollowTheLayoutAndRefuseNamelessBooks(t *testing.T) {
+	server := editorTestServer(t)
+	body := `{"naming":"kavita","items":[{"source_path":"a/Dune.epub","title":"Dune","authors":["Frank Herbert"],"series":"Dune","series_index":3},{"source_path":"b.epub","title":"  "}]}`
+	response := editorCall(server, http.MethodPost, "/api/metadata/editor/import-names", body)
+	var out struct {
+		Items []struct{ SourcePath, Target string } `json:"items"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &out); err != nil || len(out.Items) != 2 {
+		t.Fatalf("%d %s", response.Code, response.Body.String())
+	}
+	if !strings.EqualFold(out.Items[0].Target, "Dune/Dune - Vol 03.epub") && !strings.EqualFold(out.Items[0].Target, "Dune/Dune - Vol 03.epub") || out.Items[1].Target != "" {
+		t.Fatalf("%+v", out.Items)
+	}
+	for name, bad := range map[string]string{"layout": `{"naming":"../x","items":[{"source_path":"a.epub","title":"T"}]}`, "empty": `{"naming":"kavita","items":[]}`, "unknown field": `{"naming":"kavita","items":[{"source_path":"a.epub","title":"T"}],"x":1}`} {
+		if r := editorCall(server, http.MethodPost, "/api/metadata/editor/import-names", bad); r.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d", name, r.Code)
+		}
+	}
+}

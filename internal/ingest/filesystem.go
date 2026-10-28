@@ -47,7 +47,7 @@ func (e *Executor) copyEntry(ctx context.Context, entry *JournalEntry) error {
 		return err
 	}
 	defer input.Close()
-	output, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	output, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, managedFileMode)
 	if err != nil {
 		return err
 	}
@@ -150,7 +150,7 @@ func (e *Executor) ensureManagedDirectory(directory string) error {
 		current = filepath.Join(current, component)
 		info, err := os.Lstat(current)
 		if errors.Is(err, os.ErrNotExist) {
-			if err = os.Mkdir(current, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+			if err = os.Mkdir(current, managedDirectoryMode); err != nil && !errors.Is(err, os.ErrExist) {
 				return err
 			}
 			info, err = os.Lstat(current)
@@ -215,3 +215,10 @@ func syncDirectory(path string) error {
 	defer directory.Close()
 	return directory.Sync()
 }
+
+// Imported books are media meant to be read by the library server and by other tools (a host user, Kavita), so they are
+// created readable by others, like any file in a shared library. The process umask can only narrow these.
+const (
+	managedFileMode      os.FileMode = 0o644
+	managedDirectoryMode os.FileMode = 0o755
+)

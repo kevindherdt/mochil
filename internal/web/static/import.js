@@ -1,0 +1,295 @@
+import { STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=1";
+
+const $ = (selector) => document.querySelector(selector);
+const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
+const FIELDS = ["title", "authors", "series", "series_index"];
+const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (_) {} };
+const recall = (key) => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+
+const root = document.documentElement;
+const mode = recall("bobobooks-theme-mode") || recall("bobobooks-theme") || "system";
+root.dataset.palette = recall("bobobooks-palette") || "bobobooks";
+root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
+
+const copiedKey = "bobobooks-import-copied";
+const loadCopied = () => { try { return new Set(JSON.parse(recall(copiedKey) || "[]")); } catch (_) { return new Set(); } };
+
+const state = {
+  libraries: [], library: "", naming: recall("bobobooks-import-naming") || "default", filter: "fresh",
+  rows: [], cursor: "", scanned: 0, enabled: true, loading: false,
+  selected: new Set(), edits: {}, targets: {}, copied: loadCopied(), focus: { row: 0, col: 0 }, editing: false,
+};
+
+async function api(path, options) {
+  const response = await fetch(path, options && { ...options, headers: { "Content-Type": "application/json" }, body: JSON.stringify(options.body) });
+  if (!response.ok) throw new Error((await response.text()).trim() || `HTTP ${response.status}`);
+  return response.json();
+}
+const status = (text) => { $("#im-status").textContent = text; };
+const rowAt = (index) => state.rows[index];
+
+async function load(append = false) {
+  if (state.loading) return;
+  state.loading = true;
+  status("Reading the drop folder…");
+  try {
+    const query = new URLSearchParams({ library: state.library, naming: state.naming, status: statusesFor(state.filter), limit: "100" });
+    if (append && state.cursor) query.set("cursor", state.cursor);
+    const reply = await api(`/api/metadata/editor/import?${query}`);
+    state.enabled = reply.enabled !== false;
+    const known = new Set(state.rows.map((row) => row.source_path));
+    state.rows = append ? [...state.rows, ...reply.items.filter((row) => !known.has(row.source_path))] : reply.items;
+    state.cursor = reply.next_cursor || "";
+    state.scanned = (append ? state.scanned : 0) + (reply.scanned || 0);
+  } catch (error) {
+    status(`Could not read the drop folder: ${error.message}`);
+  } finally {
+    state.loading = false;
+  }
+  render();
+}
+
+function render() {
+  $("#im-filters").innerHTML = STATUS_FILTERS.map(([id, label]) => `<button type="button" data-filter="${id}" aria-pressed="${state.filter === id}">${label}</button>`).join("");
+  $("#im-head").innerHTML = '<th class="ed-check"><input type="checkbox" id="im-all" aria-label="Select all shown"></th><th data-col-id="status">Status</th><th data-col-id="title">Title</th><th data-col-id="authors">Author</th><th data-col-id="series">Series</th><th class="ed-num" data-col-id="series_index">#</th><th data-col-id="target">Will be saved as</th><th data-col-id="source">From the drop folder</th>';
+  const selectable = state.rows.filter((row) => !state.copied.has(row.source_path));
+  $("#im-all").checked = selectable.length > 0 && selectable.every((row) => state.selected.has(row.source_path));
+  $("#im-all").onchange = (event) => { state.selected = event.target.checked ? new Set(selectable.map((row) => row.source_path)) : new Set(); render(); };
+  $("#im-body").innerHTML = state.rows.map((row, index) => {
+    const book = view(row, state.edits);
+    const done = state.copied.has(row.source_path);
+    const target = targetOf(row, state.targets);
+    const conflicts = (row.proposal.conflicts || []).join("\n");
+    const lowAuthor = (row.proposal.evidence || []).some((e) => e.field === "authors" && e.confidence === "low") && !("authors" in (state.edits[row.source_path] || {}));
+    const cells = FIELDS.map((field, col) => {
+      const text = fieldText(book, field);
+      const changed = field in (state.edits[row.source_path] || {});
+      const focus = state.focus.row === index && state.focus.col === col;
+      return `<td data-field="${field}" data-row="${index}" data-col="${col}" data-changed="${changed}" data-focus="${focus}" class="${field === "series_index" ? "ed-num" : ""}" title="${escapeHTML(text)}">${escapeHTML(text)}${field === "authors" && lowAuthor && text ? '<span class="im-warn" title="Guessed from a folder name">guess</span>' : ""}${field === "title" && conflicts ? `<span class="im-warn" title="${escapeHTML(conflicts)}">check</span>` : ""}</td>`;
+    }).join("");
+    const label = done ? "Copied" : STATUS_TEXT[row.status] || row.status;
+    const existing = row.existing && !done ? `<span class="im-note" title="${escapeHTML(row.existing.title)}">${escapeHTML(row.existing.title)}</span>` : "";
+    return `<tr data-source="${escapeHTML(row.source_path)}" data-selected="${state.selected.has(row.source_path)}"><td><input type="checkbox" data-select="${escapeHTML(row.source_path)}" ${done ? "disabled" : ""} ${state.selected.has(row.source_path) ? "checked" : ""} aria-label="Select ${escapeHTML(book.title)}"></td>` +
+      `<td><span class="im-badge" data-status="${done ? "in_library" : row.status}">${label}</span>${existing}</td>${cells}<td title="${escapeHTML(target)}">${target ? escapeHTML(target) : '<span class="im-warn">needs a title</span>'}</td><td title="${escapeHTML(row.source_path)}">${escapeHTML(row.source_path)}</td></tr>`;
+  }).join("");
+  $("#im-more").hidden = !state.cursor;
+  $("#im-more").textContent = "Load more";
+  if (!state.enabled) status("Import is not set up. Add an incoming and a managed folder under managed_ingest in the configuration.");
+  else if (!state.loading) status(state.rows.length ? `${state.rows.length} books shown${state.cursor ? " so far" : ""}` : "Nothing here.");
+  const count = state.selected.size;
+  $("#im-bar").hidden = count === 0;
+  $("#im-bar-text").textContent = `${count} selected to copy`;
+}
+
+// ---- editing a cell ------------------------------------------------------------------------------------------
+const cellAt = (row, col) => document.querySelector(`td[data-row="${row}"][data-col="${col}"]`);
+function moveFocus(dRow, dCol) {
+  const row = Math.min(state.rows.length - 1, Math.max(0, state.focus.row + dRow));
+  const col = Math.min(FIELDS.length - 1, Math.max(0, state.focus.col + dCol));
+  state.focus = { row, col };
+  document.querySelectorAll('td[data-focus="true"]').forEach((cell) => { cell.dataset.focus = "false"; });
+  const cell = cellAt(row, col);
+  if (cell) { cell.dataset.focus = "true"; cell.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+}
+
+async function refreshTarget(row) {
+  const book = view(row, state.edits);
+  try {
+    const reply = await api("/api/metadata/editor/import-names", { method: "POST", body: { naming: state.naming, items: [{ source_path: row.source_path, title: book.title, authors: book.authors, series: book.series, series_index: book.series_index }] } });
+    state.targets[row.source_path] = reply.items[0].target;
+  } catch (error) { status(`Could not work out the new name: ${error.message}`); }
+  render();
+}
+
+function startEdit(initial) {
+  const row = rowAt(state.focus.row), cell = cellAt(state.focus.row, state.focus.col);
+  if (!row || !cell || state.editing) return;
+  const field = FIELDS[state.focus.col];
+  const input = document.createElement("input");
+  input.className = "ed-cell";
+  input.type = "text";
+  input.value = initial ?? fieldText(view(row, state.edits), field);
+  cell.textContent = "";
+  cell.append(input);
+  state.editing = true;
+  input.focus();
+  if (initial === undefined) input.select();
+  let finished = false;
+  const finish = (commit, dRow = 0, dCol = 0) => {
+    if (finished) return true;
+    if (commit) {
+      const problem = validateEdit(field, input.value);
+      if (problem) { status(problem); input.focus(); return false; }
+      const value = parseEdit(field, input.value);
+      if (JSON.stringify(value) !== JSON.stringify(view(row)[field])) {
+        state.edits = { ...state.edits, [row.source_path]: { ...(state.edits[row.source_path] || {}), [field]: value } };
+        void refreshTarget(row);
+      } else if (state.edits[row.source_path]) {
+        const rest = { ...state.edits[row.source_path] }; delete rest[field];
+        state.edits = { ...state.edits }; if (Object.keys(rest).length) state.edits[row.source_path] = rest; else delete state.edits[row.source_path];
+        void refreshTarget(row);
+      }
+    }
+    finished = true;
+    state.editing = false;
+    render();
+    moveFocus(dRow, dCol);
+    return true;
+  };
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); finish(true, 1, 0); }
+    else if (event.key === "Tab") { event.preventDefault(); finish(true, 0, event.shiftKey ? -1 : 1); }
+    else if (event.key === "Escape") { event.preventDefault(); finish(false); }
+  });
+  input.addEventListener("blur", () => finish(true));
+}
+
+document.addEventListener("keydown", (event) => {
+  if (state.editing || document.querySelector("dialog[open]") || event.target.closest?.("input,select,textarea,button")) return;
+  const move = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
+  if (move) { event.preventDefault(); moveFocus(...move); }
+  else if (event.key === "Enter" || event.key === "F2") { event.preventDefault(); startEdit(); }
+  else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key !== " ") { event.preventDefault(); startEdit(event.key); }
+});
+$("#im-body").addEventListener("click", (event) => {
+  const box = event.target.closest("[data-select]");
+  if (box) {
+    const path = box.dataset.select;
+    if (state.selected.has(path)) state.selected.delete(path); else state.selected.add(path);
+    render();
+    return;
+  }
+  const cell = event.target.closest("td[data-field]");
+  if (!cell || state.editing) return;
+  state.focus = { row: Number(cell.dataset.row), col: Number(cell.dataset.col) };
+  moveFocus(0, 0);
+});
+$("#im-body").addEventListener("dblclick", (event) => { if (event.target.closest("td[data-field]")) startEdit(); });
+
+// ---- copying -------------------------------------------------------------------------------------------------
+const dialog = $("#ed-dialog");
+// show opens the dialog; onOk may keep it open (returning "keep") while it reports progress, then closes it on Close.
+function show(title, bodyHTML, okLabel, onOk) {
+  return new Promise((resolve) => {
+    $("#ed-dialog-title").textContent = title;
+    $("#ed-dialog-body").innerHTML = bodyHTML;
+    $("#ed-dialog-error").textContent = "";
+    $("#ed-dialog-ok").textContent = okLabel;
+    $("#ed-dialog-ok").hidden = !onOk;
+    $("#ed-dialog-cancel").textContent = onOk ? "Cancel" : "Close";
+    $("#ed-dialog-cancel").disabled = false;
+    $("#ed-dialog-ok").onclick = async (event) => {
+      event.preventDefault();
+      $("#ed-dialog-ok").disabled = true; $("#ed-dialog-cancel").disabled = true;
+      const result = await onOk();
+      $("#ed-dialog-ok").disabled = false; $("#ed-dialog-cancel").disabled = false;
+      if (result === "keep") { $("#ed-dialog-ok").hidden = true; $("#ed-dialog-cancel").textContent = "Close"; return; }
+      if (result) { $("#ed-dialog-error").textContent = result; return; }
+      dialog.close("ok");
+    };
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), { once: true });
+    dialog.returnValue = "";
+    dialog.showModal();
+  });
+}
+const list = (items, render) => `<ul class="im-list">${items.slice(0, 40).map((item) => `<li>${render(item)}</li>`).join("")}${items.length > 40 ? `<li>…and ${items.length - 40} more</li>` : ""}</ul>`;
+
+async function review() {
+  const chosen = state.rows.filter((row) => state.selected.has(row.source_path) && !state.copied.has(row.source_path));
+  const { entries, unnamed } = entriesFor(chosen, state.targets);
+  let ready = [], blocked = [];
+  try {
+    const unique = withoutRepeatedTargets(entries);
+    blocked = [...unique.blocked];
+    for (const part of chunk(unique.ready, 100)) {
+      const split = splitPreview(await api("/api/metadata/managed-ingest/preview", { method: "POST", body: { entries: part } }));
+      ready.push(...split.ready); blocked.push(...split.blocked);
+    }
+  } catch (error) { status(`Could not check the books: ${error.message}`); return; }
+  const inLibrary = chosen.filter((row) => row.status === "in_library" && ready.some((entry) => entry.source_path === row.source_path)).length;
+  const sidecar = $("#im-sidecar").checked;
+  const body = `<p><strong>${ready.length}</strong> ${ready.length === 1 ? "book is" : "books are"} ready to copy${sidecar ? ", each with a metadata.opf beside it" : ""}.</p>` +
+    (inLibrary ? `<p class="ed-error">${inLibrary} of them look like books you already have. They will be copied again.</p>` : "") +
+    (blocked.length ? `<p>${blocked.length} will be skipped:</p>${list(blocked, (b) => `${escapeHTML(b.source_path)}<span class="im-note">${escapeHTML(b.reasons.join("; "))}</span>`)}` : "") +
+    (unnamed.length ? `<p>${unnamed.length} have no title yet, so they cannot be named. Give them one and try again:</p>${list(unnamed, (p) => escapeHTML(p))}` : "") +
+    '<p>Your originals in the drop folder are not changed or removed.</p>';
+  if (!ready.length) { await show("Nothing to copy", body, "", null); return; }
+  await show(`Copy ${ready.length} ${ready.length === 1 ? "book" : "books"}?`, body, `Copy ${ready.length}`, () => copyAll(ready, blocked));
+}
+
+async function waitFor(id) {
+  for (let i = 0; i < 600; i++) {
+    const transaction = await api(`/api/metadata/managed-ingest/${encodeURIComponent(id)}`);
+    if (["committed", "failed", "rolled_back"].includes(transaction.state)) return transaction;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error("The copy is taking too long. Check the import journal before trying again.");
+}
+
+async function copyAll(ready, blocked) {
+  const total = ready.length;
+  const rowsByPath = new Map(state.rows.map((row) => [row.source_path, row]));
+  const body = $("#ed-dialog-body");
+  const progress = (done, note) => { body.innerHTML = `<p>${escapeHTML(note)}</p><div class="im-progress"><span style="width:${Math.round((done / total) * 100)}%"></span></div><p>${done} of ${total}</p>`; };
+  let copied = 0, written = 0, kept = 0, failedSidecars = [];
+  const failures = [];
+  progress(0, "Copying…");
+  for (const part of chunk(ready, 100)) {
+    try {
+      const planned = await api("/api/metadata/managed-ingest/plan", { method: "POST", body: { entries: part } });
+      await api(`/api/metadata/managed-ingest/${encodeURIComponent(planned.id)}/execute`, { method: "POST", body: { confirmation: planned.id } });
+      const done = await waitFor(planned.id);
+      if (done.state !== "committed") { failures.push(`${part.length} books were not copied (${done.error || done.state}). Nothing was left half-copied.`); continue; }
+      copied += part.length;
+      for (const entry of part) state.copied.add(entry.source_path);
+      state.selected = new Set([...state.selected].filter((path) => !state.copied.has(path)));
+      if ($("#im-sidecar").checked) {
+        const sidecars = await api("/api/metadata/managed-ingest/sidecars", { method: "POST", body: { overwrite: false, entries: part.map((entry) => ({ target_path: entry.target_path, metadata: sidecarFor(rowsByPath.get(entry.source_path), state.edits) })) } });
+        for (const result of sidecars.results) {
+          if (result.status === "written") written++;
+          else if (result.status === "exists") kept++;
+          else failedSidecars.push(`${result.target_path}: ${result.message}`);
+        }
+      }
+    } catch (error) { failures.push(error.message); }
+    progress(copied, "Copying…");
+  }
+  remember(copiedKey, JSON.stringify([...state.copied].slice(-20000)));
+  render();
+  body.innerHTML = `<p><strong>${copied}</strong> of ${total} ${total === 1 ? "book" : "books"} copied into the managed folder.</p>` +
+    ($("#im-sidecar").checked ? `<p>${written} metadata.opf ${written === 1 ? "file" : "files"} written${kept ? `, ${kept} already there and left alone` : ""}${failedSidecars.length ? `, ${failedSidecars.length} failed` : ""}.</p>` : "") +
+    (failures.length ? `<p class="ed-error">${failures.map(escapeHTML).join("<br>")}</p>` : "") +
+    (failedSidecars.length ? list(failedSidecars, escapeHTML) : "") +
+    (blocked.length ? `<p>${blocked.length} were skipped.</p>` : "") +
+    "<p>To read them in BoboBooks, add the managed folder as a library in Settings.</p>";
+  return "keep";
+}
+
+// ---- controls -------------------------------------------------------------------------------------------------
+$("#im-filters").addEventListener("click", (event) => {
+  const filter = event.target.closest("[data-filter]")?.dataset.filter;
+  if (filter && filter !== state.filter) { state.filter = filter; state.rows = []; state.cursor = ""; load(); }
+});
+$("#im-more").addEventListener("click", () => load(true));
+$("#im-copy").addEventListener("click", review);
+$("#im-clear").addEventListener("click", () => { state.selected = new Set(); render(); });
+$("#im-library").addEventListener("change", (event) => { state.library = event.target.value; remember("bobobooks-import-library", state.library); state.rows = []; state.cursor = ""; state.selected = new Set(); load(); });
+$("#im-naming").addEventListener("change", (event) => {
+  if (Object.keys(state.edits).length && !confirm("Changing the layout recalculates every name. Your edits to titles and authors stay.")) { event.target.value = state.naming; return; }
+  state.naming = event.target.value; remember("bobobooks-import-naming", state.naming); state.targets = {}; state.rows = []; state.cursor = ""; load();
+});
+window.addEventListener("beforeunload", (event) => { if (Object.keys(state.edits).length) event.preventDefault(); });
+
+async function start() {
+  $("#im-naming").value = state.naming;
+  try {
+    state.libraries = (await api("/api/libraries")).filter((library) => PUBLICATION_KINDS.has(library.kind));
+  } catch (error) { status(`Could not load libraries: ${error.message}`); return; }
+  const wanted = recall("bobobooks-import-library");
+  state.library = state.libraries.some((library) => library.id === wanted) ? wanted : (state.libraries.find((library) => library.id === "light-novels") || state.libraries[0] || {}).id || "";
+  $("#im-library").innerHTML = '<option value="">(nothing)</option>' + state.libraries.map((library) => `<option value="${escapeHTML(library.id)}">${escapeHTML(library.name)}</option>`).join("");
+  $("#im-library").value = state.library;
+  await load();
+}
+start();

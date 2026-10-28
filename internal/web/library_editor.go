@@ -161,6 +161,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorUndoRequest(w, r)
 	case "import":
 		m.editorImport(w, r)
+	case "import-names":
+		m.editorImportNames(w, r)
 	default:
 		http.NotFound(w, r)
 	}
@@ -646,4 +648,37 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		items = items[:limit]
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned})
+}
+
+// editorImportNames works out the managed-library path for books whose fields were edited on the import page, using
+// the same layouts as discovery. A book that cannot be named comes back with an empty target.
+func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var input struct {
+		Naming string `json:"naming"`
+		Items  []struct {
+			SourcePath  string   `json:"source_path"`
+			Title       string   `json:"title"`
+			Authors     []string `json:"authors"`
+			Series      string   `json:"series"`
+			SeriesIndex *float64 `json:"series_index"`
+		} `json:"items"`
+	}
+	if decodeJSONRequest(w, r, editorMaximumBody, &input, true) != nil || len(input.Items) == 0 || len(input.Items) > ingest.MaximumDiscoveryItems || !ingest.ValidNamingPreset(input.Naming) {
+		http.Error(w, "Send between 1 and 100 books and a known layout.", http.StatusBadRequest)
+		return
+	}
+	type named struct {
+		SourcePath string `json:"source_path"`
+		Target     string `json:"target"`
+	}
+	out := make([]named, 0, len(input.Items))
+	for _, item := range input.Items {
+		target, _ := ingest.TargetFor(input.Naming, item.SourcePath, ingest.Proposal{Kind: ingest.Publication, Title: item.Title, Authors: item.Authors, Series: item.Series, SeriesIndex: item.SeriesIndex})
+		out = append(out, named{SourcePath: item.SourcePath, Target: target})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": out})
 }

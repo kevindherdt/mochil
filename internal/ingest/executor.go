@@ -42,7 +42,7 @@ func NewExecutor(sourceRoot, targetRoot string, journal *JournalStore, maxFileBy
 	if err != nil {
 		return nil, fmt.Errorf("incoming root: %w", err)
 	}
-	if err = os.MkdirAll(targetRoot, 0o700); err != nil {
+	if err = os.MkdirAll(targetRoot, managedDirectoryMode); err != nil {
 		return nil, fmt.Errorf("managed root: %w", err)
 	}
 	target, err := existingDirectoryRoot(targetRoot)

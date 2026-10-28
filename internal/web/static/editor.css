@@ -95,3 +95,7 @@ dialog p{color:var(--muted)}
 .ed-columns-list{position:absolute;right:0;top:calc(100% + 6px);z-index:9;min-width:210px;max-height:70vh;overflow:auto;background:var(--raised);border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line));border-radius:12px;padding:8px;box-shadow:0 20px 60px rgba(0,0,0,.55)}
 .ed-columns-list label{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer}
 .ed-columns-list label:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+
+.ed-tabs{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.ed-tabs a{padding:6px 14px;text-decoration:none;color:var(--text)}
+.ed-tabs a[aria-current=page]{background:var(--accent);color:var(--accent-ink);font-weight:650}
