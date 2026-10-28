@@ -80,6 +80,11 @@ func (h *Hardcover) findBook(ctx context.Context, title string, authors []string
 	return Suggestion{}, false, ErrHardcoverNoMatch
 }
 
+// Match finds the Hardcover book a title and authors would be matched to, without changing anything on Hardcover.
+func (h *Hardcover) Match(ctx context.Context, title string, authors []string) (book Suggestion, ambiguous bool, err error) {
+	return h.findBook(ctx, title, authors)
+}
+
 // BookByID describes one Hardcover book, for showing the reader what a link points to.
 func (h *Hardcover) BookByID(ctx context.Context, id string) (Suggestion, error) {
 	if h.token == "" {

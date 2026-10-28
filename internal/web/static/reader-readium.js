@@ -9,7 +9,7 @@ import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosit
 import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
 import { mountReadiumNarration } from '/assets/readium-narration.js?v=9'
 import { createReaderSearch } from '/assets/reader-search.js?v=3'
-import { createReaderHardcover } from '/assets/reader-hardcover.js?v=2'
+import { createReaderHardcover } from '/assets/reader-hardcover.js?v=3'
 import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
 import { tapAction, savedTapZones, nextTapZones } from '/assets/tap-zones.js?v=2'
 import { applyMotion } from '/assets/motion-preference.js?v=1'

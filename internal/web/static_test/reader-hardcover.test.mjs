@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createReaderHardcover, hardcoverLine } from "../static/reader-hardcover.js";
+import { createReaderHardcover, hardcoverLine, previewLine } from "../static/reader-hardcover.js";
 
 test("the line says what the book is matched to, and how", () => {
   assert.deepEqual(
@@ -51,4 +51,42 @@ test("a reader who may not see it, or a network failure, leaves the line hidden"
     await reader.refresh();
     assert.equal(line.hidden, true);
   }
+});
+
+test("a preview says what the book would match to, and never claims it was sent", () => {
+  assert.deepEqual(previewLine({ match: { title: "Dune", authors: ["Frank Herbert"], source_url: "https://hardcover.app/books/dune" } }), { text: "Would match: Dune by Frank Herbert", href: "https://hardcover.app/books/dune" });
+  assert.match(previewLine({ match: { title: "Dune", authors: [] }, ambiguous: true }).text, /several Hardcover books fit/);
+  assert.match(previewLine({ match: { title: "Dune", authors: [] }, linked: true }).text, /linked by you/);
+  const none = previewLine({ match: null, candidates: [{ title: "A" }, { title: "B" }, { title: "C" }, { title: "D" }] }).text;
+  assert.match(none, /No clear match on Hardcover\. Closest: A; B; C\./);
+  assert.doesNotMatch(none, /D/);
+  assert.match(previewLine(null).text, /could not be reached/);
+});
+
+test("Check match appears only while nothing is sent, and asks Hardcover without sending", async () => {
+  const buttons = [];
+  const line = { hidden: true, textContent: "", append(...parts) { parts.forEach((part) => part?.onclick !== undefined && buttons.push(part)); } };
+  const document = { querySelector: () => line, createElement: () => ({}) };
+  const requested = [];
+  const fetchImpl = async (url) => {
+    requested.push(url);
+    if (url.includes("/match?")) return { ok: true, json: async () => ({ enabled: true, match: null, skipped: false }) };
+    return { ok: true, json: async () => ({ match: { title: "Dune", authors: ["Frank Herbert"], source_url: "https://hardcover.app/books/dune" }, candidates: [] }) };
+  };
+  const reader = createReaderHardcover({ document, library: "books", id: "a1", fetchImpl });
+  await reader.refresh();
+  assert.equal(buttons.length, 1, "one Check match button");
+  assert.equal(buttons[0].textContent, "Check match");
+  await buttons[0].onclick();
+  assert.equal(requested.at(-1), "/api/metadata/hardcover/preview?library=books&book=a1");
+  assert.equal(line.textContent, "Would match: Dune by Frank Herbert");
+
+  const matched = [];
+  const line2 = { hidden: true, textContent: "", append(...parts) { parts.forEach((part) => part?.onclick !== undefined && matched.push(part)); } };
+  const sent = createReaderHardcover({
+    document: { querySelector: () => line2, createElement: () => ({}) }, library: "books", id: "a1",
+    fetchImpl: async () => ({ ok: true, json: async () => ({ enabled: true, match: { hardcover_title: "Dune", how: "matched" } }) }),
+  });
+  await sent.refresh();
+  assert.equal(matched.length, 0, "no button once the book has a match");
 });

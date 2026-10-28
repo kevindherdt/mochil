@@ -332,6 +332,8 @@ func (m *multiServer) apiHardcover(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		writeJSON(w, http.StatusOK, out)
+	case "preview":
+		m.apiHardcoverPreview(w, r)
 	case "link":
 		m.apiHardcoverLink(w, r)
 	default:
@@ -421,4 +423,39 @@ func (m *multiServer) recordLinkedMatches(ctx context.Context, onlyLibrary, only
 			How: "linked", Result: "linked", At: time.Now().Unix(),
 		})
 	}
+}
+
+// apiHardcoverPreview shows what a book would be matched to, and the closest alternatives, without sending anything.
+func (m *multiServer) apiHardcoverPreview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	libraryID, bookID := r.URL.Query().Get("library"), r.URL.Query().Get("book")
+	lib, book, ok := m.findBook(libraryID + "/" + bookID)
+	if !ok || !publicationKind(lib.Kind) {
+		http.NotFound(w, r)
+		return
+	}
+	out := map[string]any{"title": book.Title, "authors": book.Authors, "match": nil, "ambiguous": false, "linked": false, "candidates": []enrichment.Suggestion{}}
+	if linked, ok := m.hardcoverLink(lib.ID, book.ID); ok {
+		chosen := m.hardcoverBookInfo(r.Context(), lib.ID, book.ID, linked)
+		out["match"], out["linked"] = chosen, true
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
+	found, ambiguous, err := m.hardcover.Match(r.Context(), book.Title, book.Authors)
+	switch {
+	case err == nil:
+		out["match"], out["ambiguous"] = found, ambiguous
+	case errors.Is(err, enrichment.ErrHardcoverNoMatch):
+		if candidates, searchErr := m.hardcover.Search(r.Context(), enrichment.Query{Title: book.Title}); searchErr == nil && candidates != nil {
+			out["candidates"] = candidates
+		}
+	default:
+		status, message := providerConnectionError(err)
+		http.Error(w, message, status)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }

@@ -378,3 +378,36 @@ func TestDoubtIsWordedOnlyForAmbiguousMatches(t *testing.T) {
 		t.Fatal("an ambiguous match was not flagged")
 	}
 }
+
+func TestPreviewShowsWhatABookWouldMatchWithoutSendingAnything(t *testing.T) {
+	server, _ := browseTestServer(t)
+	recorder := &shelfRecorder{}
+	server.hardcover = fakeHardcover(recorder)
+	var reply struct {
+		Match *struct {
+			Title      string `json:"title"`
+			ProviderID string `json:"provider_id"`
+		} `json:"match"`
+		Linked    bool `json:"linked"`
+		Ambiguous bool `json:"ambiguous"`
+	}
+	response := hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/preview?library=books&book=a1", "")
+	if err := json.Unmarshal(response.Body.Bytes(), &reply); err != nil || reply.Match == nil || reply.Match.Title != "Dune" || reply.Match.ProviderID != "5" || reply.Linked {
+		t.Fatalf("preview = %d %s", response.Code, response.Body.String())
+	}
+	// a book Hardcover does not know: no match, but the closest results are offered
+	response = hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/preview?library=books&book=n1", "")
+	var none struct {
+		Match      any   `json:"match"`
+		Candidates []any `json:"candidates"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &none); err != nil || none.Match != nil || len(none.Candidates) == 0 {
+		t.Fatalf("no-match preview = %d %s", response.Code, response.Body.String())
+	}
+	if got := recorder.got(); len(got) != 0 {
+		t.Fatalf("previewing wrote to Hardcover: %v", got)
+	}
+	if response := hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/preview?library=books&book=missing", ""); response.Code != http.StatusNotFound {
+		t.Fatalf("unknown book = %d", response.Code)
+	}
+}
