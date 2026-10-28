@@ -426,3 +426,6 @@ func journalWithRoom(transactions []Transaction, maximumExisting int) []Transact
 	}
 	return retained
 }
+
+// TargetRoot is the managed folder that verified copies are committed below.
+func (e *Executor) TargetRoot() string { return e.targetRoot }

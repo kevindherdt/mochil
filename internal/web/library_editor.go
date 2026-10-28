@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -729,7 +730,11 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		next = items[limit-1].SourcePath
 		items = items[:limit]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned})
+	reply := map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned, "managed_directory": m.managedIngest.TargetRoot()}
+	if library, found := m.libraryHolding(m.managedIngest.TargetRoot()); found {
+		reply["managed_library"] = map[string]string{"id": library.ID, "name": library.Name}
+	}
+	writeJSON(w, http.StatusOK, reply)
 }
 
 // editorImportNames works out the managed-library path for books whose fields were edited on the import page, using
@@ -917,4 +922,20 @@ func (m *multiServer) editorColumnsRequest(w http.ResponseWriter, r *http.Reques
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+// libraryHolding finds the configured library whose folder contains a path, so the import page can say whether the
+// books it copies will show up in BoboBooks.
+func (m *multiServer) libraryHolding(path string) (Library, bool) {
+	path = filepath.Clean(path)
+	for _, lib := range m.libraries {
+		if lib.SourcePath == "" || !publicationKind(lib.Kind) {
+			continue
+		}
+		root := filepath.Clean(lib.SourcePath)
+		if relative, err := filepath.Rel(root, path); err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+			return lib, true
+		}
+	}
+	return Library{}, false
 }

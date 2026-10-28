@@ -279,6 +279,17 @@ func TestEditorImportShowsWhatIsNewAndPagesThroughAFilter(t *testing.T) {
 	if all.Items[0].SuggestedTarget == "" || !strings.Contains(all.Items[0].SuggestedTarget, "Vol 0") {
 		t.Fatalf("the kavita layout was not used: %q", all.Items[0].SuggestedTarget)
 	}
+	managedRoot := filepath.Join(root, "managed")
+	fresh := editorCall(server, http.MethodGet, "/api/metadata/editor/import?library=books", "")
+	if !strings.Contains(fresh.Body.String(), `"managed_directory":`) || strings.Contains(fresh.Body.String(), `"managed_library"`) {
+		t.Fatalf("a managed folder that is no library must be reported as such: %s", fresh.Body.String()[:200])
+	}
+	server.libraries[0].SourcePath = filepath.Dir(managedRoot)
+	held := editorCall(server, http.MethodGet, "/api/metadata/editor/import?library=books", "")
+	if !strings.Contains(held.Body.String(), `"managed_library":{"id":"books","name":"Books"}`) {
+		t.Fatalf("a library holding the managed folder must be named: %s", held.Body.String()[:300])
+	}
+	server.libraries[0].SourcePath = ""
 	_, onlyNew := get("library=books&status=new,new_volume&limit=2")
 	if len(onlyNew.Items) != 2 || onlyNew.Next == "" {
 		t.Fatalf("filtered page = %+v", onlyNew)

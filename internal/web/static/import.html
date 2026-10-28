@@ -20,6 +20,7 @@
   </header>
   <nav class="ed-filters" id="im-filters" aria-label="Show"></nav>
   <main>
+    <p class="ed-hint" id="im-destination"></p>
     <p class="ed-status" id="im-status" role="status" aria-live="polite"></p>
     <p class="ed-hint" id="im-hint">Books are copied from the drop folder into the managed folder. The originals are never changed or removed. Click a cell to correct it; the saved name updates. Shift-click a checkbox to select a range, or use Space and Shift+Space on the highlighted row.</p>
     <div class="ed-scroll">
@@ -28,7 +29,7 @@
         <tbody id="im-body"></tbody>
       </table>
     </div>
-    <button type="button" id="im-more" class="ed-more" hidden>Load more</button>
+    <button type="button" id="im-more" class="ed-more" hidden>Load more</button> <button type="button" id="im-everything" class="ed-more" hidden>Load everything</button>
   </main>
   <footer class="ed-save" id="im-bar" hidden>
     <span id="im-bar-text"></span>
@@ -38,6 +39,6 @@
     <button type="button" id="im-copy" class="ed-primary">Review &amp; copy</button>
   </footer>
   <dialog id="ed-dialog"><form method="dialog" id="ed-dialog-form"><h2 id="ed-dialog-title"></h2><div id="ed-dialog-body"></div><p class="ed-error" id="ed-dialog-error" role="alert"></p><div class="ed-dialog-actions"><button value="cancel" class="ed-quiet" id="ed-dialog-cancel">Cancel</button><button value="ok" class="ed-primary" id="ed-dialog-ok">OK</button></div></form></dialog>
-  <script type="module" src="/assets/import.js?v=3"></script>
+  <script type="module" src="/assets/import.js?v=4"></script>
 </body>
 </html>

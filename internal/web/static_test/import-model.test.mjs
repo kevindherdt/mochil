@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
+import { STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, nextSort, sortRows, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
 
 const row = { source_path: "S/S - Volume 01.epub", suggested_target: "S/S - Vol 01.epub", proposal: { title: "T", authors: ["A"], series: "S", series_index: 1, identifiers: { isbn: "9" } } };
 
@@ -75,4 +75,27 @@ test("shift-click selects everything between two clicks, in either direction", (
   assert.deepEqual(rangeBetween(ids, "", "c"), ["c"]);
   assert.deepEqual(rangeBetween(ids, "zz", "c"), ["c"]);
   assert.deepEqual(rangeBetween(ids, "a", "nope"), []);
+});
+
+test("the list sorts by a column, keeps empty values last both ways, and ties keep the folder order", () => {
+  const book = (order, title, series, index, status = "new") => ({ order, status, source_path: `p${order}`, suggested_target: `t${order}`, proposal: { title, series, series_index: index, authors: [] } });
+  const rows = [book(0, "b", "S", 10), book(1, "a", "", null), book(2, "c", "S", 2), book(3, "d", "T", 2, "in_library")];
+  const ids = (list) => list.map((r) => r.order).join("");
+  assert.equal(ids(sortRows(rows, "title", "asc")), "1023");
+  assert.equal(ids(sortRows(rows, "title", "desc")), "3201");
+  assert.equal(ids(sortRows(rows, "series_index", "asc")), "2301", "numbers sort as numbers, the empty one last");
+  assert.equal(ids(sortRows(rows, "series_index", "desc")), "0231", "descending keeps the empty one last, ties keep folder order");
+  assert.equal(ids(sortRows(rows, "series", "desc")), "3021");
+  assert.equal(ids(sortRows(rows, "status", "asc")), "0123", "new before already in the library, ties in folder order");
+  assert.equal(ids(sortRows([rows[3], rows[1], rows[0]], "", "asc")), "013", "no sort restores the folder order");
+  assert.equal(ids(sortRows(rows, "title", "asc", { p1: { title: "z" } })), "0231", "an edited title sorts as edited");
+  assert.equal(ids(sortRows(rows, "target", "asc", {}, { p0: "" })), "1230", "a book with no target goes last");
+});
+
+test("clicking a heading cycles ascending, descending, then back to the folder order", () => {
+  let sort = { key: "", dir: "asc" };
+  sort = nextSort(sort, "title"); assert.deepEqual(sort, { key: "title", dir: "asc" });
+  sort = nextSort(sort, "title"); assert.deepEqual(sort, { key: "title", dir: "desc" });
+  sort = nextSort(sort, "title"); assert.deepEqual(sort, { key: "", dir: "asc" });
+  assert.deepEqual(nextSort({ key: "title", dir: "desc" }, "series"), { key: "series", dir: "asc" });
 });

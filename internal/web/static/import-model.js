@@ -127,3 +127,36 @@ export function rangeBetween(ids, anchor, id) {
   if (a < 0) return [id];
   return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
+
+// Columns the import list can be ordered by. "target" and "source" are paths; the rest read from the edited book.
+export const SORT_KEYS = ["status", "title", "authors", "series", "series_index", "target", "source"];
+const STATUS_ORDER = { new: 0, new_volume: 1, possible: 2, in_library: 3 };
+
+// sortRows returns the rows ordered by a column. Books with nothing in that column stay last whichever way it is
+// sorted, and ties keep the order the folder was read in, so the list never shuffles.
+export function sortRows(rows, key, direction, edits = {}, targets = {}) {
+  if (!SORT_KEYS.includes(key)) return [...rows].sort((a, b) => a.order - b.order);
+  const read = (row) => {
+    const book = view(row, edits);
+    switch (key) {
+      case "status": return STATUS_ORDER[row.status] ?? 9;
+      case "title": return book.title;
+      case "authors": return book.authors[0] || "";
+      case "series": return book.series;
+      case "series_index": return book.series_index;
+      case "target": return targetOf(row, targets);
+      default: return row.source_path;
+    }
+  };
+  const empty = (value) => value === "" || value === null || value === undefined;
+  const sign = direction === "desc" ? -1 : 1;
+  return [...rows].sort((a, b) => {
+    const x = read(a), y = read(b);
+    if (empty(x) !== empty(y)) return empty(x) ? 1 : -1;
+    let c = 0;
+    if (!empty(x)) c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" });
+    return c ? c * sign : a.order - b.order;
+  });
+}
+
+export const nextSort = (current, key) => (current.key !== key ? { key, dir: "asc" } : current.dir === "asc" ? { key, dir: "desc" } : { key: "", dir: "asc" });

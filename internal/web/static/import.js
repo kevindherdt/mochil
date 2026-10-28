@@ -1,4 +1,4 @@
-import { STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=2";
+import { STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, nextSort, rangeBetween, sortRows, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=3";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -18,7 +18,7 @@ const loadCopied = () => { try { return new Set(JSON.parse(recall(copiedKey) || 
 const state = {
   libraries: [], library: "", naming: recall("bobobooks-import-naming") || "default", filter: "fresh",
   rows: [], cursor: "", scanned: 0, enabled: true, loading: false,
-  selected: new Set(), anchor: "", edits: {}, targets: {}, copied: loadCopied(), focus: { row: 0, col: 0 }, editing: false,
+  sort: { key: "", dir: "asc" }, managed: { directory: "", library: null }, selected: new Set(), anchor: "", edits: {}, targets: {}, copied: loadCopied(), focus: { row: 0, col: 0 }, editing: false,
 };
 
 async function api(path, options) {
@@ -39,7 +39,11 @@ async function load(append = false) {
     const reply = await api(`/api/metadata/editor/import?${query}`);
     state.enabled = reply.enabled !== false;
     const known = new Set(state.rows.map((row) => row.source_path));
-    state.rows = append ? [...state.rows, ...reply.items.filter((row) => !known.has(row.source_path))] : reply.items;
+    const start = append ? state.rows.length : 0;
+    const fresh = (append ? reply.items.filter((row) => !known.has(row.source_path)) : reply.items).map((row, i) => ({ ...row, order: start + i }));
+    state.rows = append ? [...state.rows, ...fresh] : fresh;
+    state.managed = { directory: reply.managed_directory || "", library: reply.managed_library || null };
+    applySort();
     state.cursor = reply.next_cursor || "";
     state.scanned = (append ? state.scanned : 0) + (reply.scanned || 0);
   } catch (error) {
@@ -50,9 +54,14 @@ async function load(append = false) {
   render();
 }
 
+const applySort = () => { state.rows = sortRows(state.rows, state.sort.key, state.sort.dir, state.edits, state.targets); state.focus = { row: 0, col: 0 }; };
+
 function render() {
   $("#im-filters").innerHTML = STATUS_FILTERS.map(([id, label]) => `<button type="button" data-filter="${id}" aria-pressed="${state.filter === id}">${label}</button>`).join("");
-  $("#im-head").innerHTML = '<th class="ed-check"><input type="checkbox" id="im-all" aria-label="Select all shown"></th><th data-col-id="status">Status</th><th data-col-id="title">Title</th><th data-col-id="authors">Author</th><th data-col-id="series">Series</th><th class="ed-num" data-col-id="series_index">#</th><th data-col-id="target">Will be saved as</th><th data-col-id="source">From the drop folder</th>';
+  const heading = (key, label, extra = "") => `<th ${extra} data-col-id="${key}" aria-sort="${state.sort.key === key ? (state.sort.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ed-sort" data-sort="${key}">${label}<span class="ed-arrow" aria-hidden="true"></span></button></th>`;
+  $("#im-head").innerHTML = '<th class="ed-check"><input type="checkbox" id="im-all" aria-label="Select all shown"></th>' + heading("status", "Status") + heading("title", "Title") + heading("authors", "Author") + heading("series", "Series") + heading("series_index", "#", 'class="ed-num"') + heading("target", "Will be saved as") + heading("source", "From the drop folder");
+  const where = state.managed.directory;
+  $("#im-destination").textContent = !where ? "" : state.managed.library ? `Copies go to ${where}, which is your “${state.managed.library.name}” library.` : `Copies go to ${where}. That folder is not a library yet, so add it under Settings → Libraries to read them in BoboBooks.`;
   const selectable = state.rows.filter((row) => !state.copied.has(row.source_path));
   $("#im-all").checked = selectable.length > 0 && selectable.every((row) => state.selected.has(row.source_path));
   $("#im-all").onchange = (event) => { state.selected = event.target.checked ? new Set(selectable.map((row) => row.source_path)) : new Set(); render(); };
@@ -74,9 +83,10 @@ function render() {
       `<td><span class="im-badge" data-status="${done ? "in_library" : row.status}">${label}</span>${existing}</td>${cells}<td title="${escapeHTML(target)}">${target ? escapeHTML(target) : '<span class="im-warn">needs a title</span>'}</td><td title="${escapeHTML(row.source_path)}">${escapeHTML(row.source_path)}</td></tr>`;
   }).join("");
   $("#im-more").hidden = !state.cursor;
+  $("#im-everything").hidden = !state.cursor;
   $("#im-more").textContent = "Load more";
   if (!state.enabled) status("Import is not set up. Add an incoming and a managed folder under managed_ingest in the configuration.");
-  else if (!state.loading) status(state.rows.length ? `${state.rows.length} books shown${state.cursor ? " so far" : ""}` : "Nothing here.");
+  else if (!state.loading) status(state.rows.length ? `${state.rows.length} books shown${state.cursor ? " so far. Sorting only covers these; use Load everything to include the rest." : ""}` : "Nothing here.");
   const count = state.selected.size;
   $("#im-bar").hidden = count === 0;
   $("#im-bar-text").textContent = `${count} selected to copy`;
@@ -300,6 +310,16 @@ $("#im-filters").addEventListener("click", (event) => {
   if (filter && filter !== state.filter) { state.filter = filter; state.rows = []; state.cursor = ""; load(); }
 });
 $("#im-more").addEventListener("click", () => load(true));
+$("#im-everything").addEventListener("click", async () => {
+  for (let guard = 0; state.cursor && guard < 80; guard++) await load(true);
+});
+$("#im-head").addEventListener("click", (event) => {
+  const key = event.target.closest("[data-sort]")?.dataset.sort;
+  if (!key) return;
+  state.sort = nextSort(state.sort, key);
+  applySort();
+  render();
+});
 $("#im-copy").addEventListener("click", review);
 $("#im-clear").addEventListener("click", () => { state.selected = new Set(); render(); });
 $("#im-library").addEventListener("change", (event) => { state.library = event.target.value; remember("bobobooks-import-library", state.library); state.rows = []; state.cursor = ""; state.selected = new Set(); load(); });
