@@ -81,13 +81,13 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     const status = await response.json()
     root.hidden = false
     if (!status.available) {
-      root.innerHTML = '<summary><strong>Narration voices</strong><small>Not available</small></summary><div class="settings-accordion-body"><p class="nv-empty">The voice runtime is not installed on this server yet, so there is nothing to read with. See docs/NARRATION.md.</p></div>'
+      root.innerHTML = '<summary><span><strong>Narration voices</strong><small>Not available</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body"><p class="nv-empty">The voice runtime is not installed on this server yet, so there is nothing to read with. See docs/NARRATION.md.</p></div>'
       return
     }
     voices = status.voices || []
     const languages = languageChoices(voices).filter(choice => choice.id !== 'all' && choice.id !== 'mine')
     const summary = `${voices.length} ${voices.length === 1 ? 'voice' : 'voices'}${languages.length > 1 ? ' · ' + languages.map(choice => `${choice.label} ${choice.count}`).join(', ') : ''}`
-    root.innerHTML = `<summary><strong>Narration voices</strong><small>${escapeHTML(summary)}</small></summary><div class="settings-accordion-body">
+    root.innerHTML = `<summary><span><strong>Narration voices</strong><small>${escapeHTML(summary)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body">
       <div class="nv-toolbar"><div class="nv-chips" role="group" aria-label="Filter by language"></div><input id="nv-filter" type="search" placeholder="Find a voice" aria-label="Find a voice" autocomplete="off" value="${escapeHTML(view.query)}"></div>
       <div class="nv-grid"></div><p class="nv-none nv-empty" hidden>No voice matches. Clear the search or pick another language.</p>
       <p class="nv-note">These also appear in the reader's Read aloud menu. Voices you make from a recording can be renamed or deleted.</p>

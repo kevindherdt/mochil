@@ -154,3 +154,16 @@
 #settings-view .settings-group>p{margin:0;font-size:14px;color:var(--muted)}
 #settings-view #scan-settings{margin-top:36px;max-width:820px}
 @media(max-width:700px){#settings-view .libraries-head{flex-direction:column;align-items:stretch}#settings-view .libraries-head #add-library{width:100%}}
+
+/* Accounts: the add button sits under the intro, not floating on its own. */
+#settings-view .accounts-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 8px}
+#settings-view .accounts-head:has(#accounts-count:empty){justify-content:flex-start}
+#settings-view .accounts-head #add-account{margin:0}
+/* Metadata: the shelf picker reads like every other field. */
+#settings-view .metadata-toolbar select{font-size:16px;font-weight:500}
+/* Diagnostics follows the accordion look used everywhere else. */
+#settings-view #diagnostics{margin-top:0}
+#settings-view #diagnostics>summary{min-height:64px;font-weight:inherit}
+/* Appearance: a checkbox with its explanation beside it, like the library options. */
+#settings-view .appearance-settings>.check-field{display:flex;align-items:flex-start;gap:12px;margin-top:22px;min-height:0;text-transform:none;letter-spacing:0;font-size:inherit;font-weight:inherit;color:var(--text);cursor:pointer}
+#settings-view .appearance-settings>.check-field input{flex:none;width:18px;height:18px;margin:3px 0 0;padding:0;accent-color:var(--accent)}

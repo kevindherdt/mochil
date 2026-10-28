@@ -36,7 +36,7 @@ export function diagnosticsHTML(data) {
 export function mountDiagnostics(document, fetchJSON = (url) => fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))) {
   const panel = document.querySelector('[data-settings-panel="modules"]');
   if (!panel || panel.querySelector("#diagnostics")) return;
-  panel.insertAdjacentHTML("beforeend", `<details class="system-card" id="diagnostics"><summary>Diagnostics</summary><div id="diagnostics-body" aria-live="polite"></div></details>`);
+  panel.insertAdjacentHTML("beforeend", `<details class="settings-accordion" id="diagnostics"><summary><span><strong>Diagnostics</strong><small>Server health at a glance</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body" id="diagnostics-body" aria-live="polite"></div></details>`);
   const details = panel.querySelector("#diagnostics");
   const body = panel.querySelector("#diagnostics-body");
   details.addEventListener("toggle", async () => {

@@ -1,4 +1,4 @@
-import { mountReadingSyncSettings } from "./reading-sync-settings-template.js?v=1";
+import { mountReadingSyncSettings } from "./reading-sync-settings-template.js?v=2";
 
 export function readingSyncValue({
   provider,

@@ -1,12 +1,12 @@
 import { createAccountsSettings } from "./accounts-settings.js?v=2";
 import { createModulesSettings } from "./modules-settings.js?v=2";
-import { createNarrationVoices } from "./narration-voices-settings.js?v=6";
-import { mountDiagnostics } from "./diagnostics-panel.js?v=1";
+import { createNarrationVoices } from "./narration-voices-settings.js?v=7";
+import { mountDiagnostics } from "./diagnostics-panel.js?v=2";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
 import { createLibrarySettings } from "./library-settings.js?v=6";
 import { createPlaybackSettings } from "./playback-settings.js?v=3";
 import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=1";
-import { createReadingSyncSettings } from "./reading-sync-settings.js?v=1";
+import { createReadingSyncSettings } from "./reading-sync-settings.js?v=2";
 import { createStorageSettings } from "./storage-settings.js?v=3";
 import {
   attachFolderBrowse,

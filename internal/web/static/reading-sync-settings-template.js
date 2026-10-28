@@ -17,7 +17,7 @@ export const readingSyncSettingsHTML = `
       </div>
     </details>
     <details class="settings-accordion sync-settings" id="plugin-setup">
-      <summary><span><strong>BoboSync plugin</strong><small>Optional paragraph-level precision for KOReader</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary>
+      <summary><span><strong>KOReader plugin</strong><small>Optional paragraph-level precision for KOReader</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary>
       <div class="settings-accordion-body plugin-body">
         <button class="primary" id="download-plugin">Download paired plugin</button>
         <ol><li>Download it on your reader.</li><li>Extract it into <strong>koreader/plugins</strong>.</li><li>Restart KOReader.</li></ol>

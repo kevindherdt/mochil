@@ -20,7 +20,7 @@ test("appearance template retains palette, brightness, and settings contracts", 
     "dark",
   ])
     assert.match(themeSettingsHTML, new RegExp(`value="${value}"`));
-  assert.match(themeSettingsHTML, /E-ink removes decorative shadows/);
+  assert.match(themeSettingsHTML, /E-ink removes shadows/);
 });
 
 test("appearance settings mount once inside Settings", () => {
