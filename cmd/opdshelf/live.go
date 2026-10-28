@@ -328,21 +328,35 @@ type scanScheduler struct {
 	done   chan struct{}
 }
 
+// scanPlan is one rescan loop: every interval, run schedule.
+type scanPlan struct {
+	interval time.Duration
+	schedule func()
+}
+
 func (s *scanScheduler) reset(parent context.Context, interval time.Duration, schedule func()) {
+	s.resetPlans(parent, []scanPlan{{interval, schedule}})
+}
+
+func (s *scanScheduler) resetPlans(parent context.Context, plans []scanPlan) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stopLocked()
-	if interval <= 0 {
-		return
-	}
 	ctx, cancel := context.WithCancel(parent)
-	s.cancel = cancel
+	var running sync.WaitGroup
+	for _, plan := range plans {
+		if plan.interval <= 0 {
+			continue
+		}
+		running.Add(1)
+		go func(plan scanPlan) {
+			defer running.Done()
+			rescanLoop(ctx, plan.interval, plan.schedule)
+		}(plan)
+	}
 	done := make(chan struct{})
-	s.done = done
-	go func() {
-		defer close(done)
-		rescanLoop(ctx, interval, schedule)
-	}()
+	go func() { running.Wait(); close(done) }()
+	s.cancel, s.done = cancel, done
 }
 
 func (s *scanScheduler) close() {
@@ -363,11 +377,25 @@ func (s *scanScheduler) stopLocked() {
 }
 
 func (a *liveApplication) resetScans(runtime runtimeConfig) {
-	a.scans.reset(a.ctx, runtime.scanEvery, func() {
-		for _, library := range runtime.libraries {
-			a.scheduleLibraryScan(library, runtime.libraryFingerprints[library.ID])
+	// Libraries that share an interval are rescanned together; a library may set its own.
+	byInterval := map[time.Duration][]web.Library{}
+	for _, library := range runtime.libraries {
+		every, ok := runtime.libraryScanEvery[library.ID]
+		if !ok {
+			every = runtime.scanEvery
 		}
-	})
+		byInterval[every] = append(byInterval[every], library)
+	}
+	plans := make([]scanPlan, 0, len(byInterval))
+	for interval, libraries := range byInterval {
+		libraries := libraries
+		plans = append(plans, scanPlan{interval, func() {
+			for _, library := range libraries {
+				a.scheduleLibraryScan(library, runtime.libraryFingerprints[library.ID])
+			}
+		}})
+	}
+	a.scans.resetPlans(a.ctx, plans)
 }
 
 func closeLibraries(libraries []web.Library) {

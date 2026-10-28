@@ -73,16 +73,19 @@ type Playback struct {
 }
 
 type Library struct {
-	ID               string    `json:"id"`
-	Name             string    `json:"name"`
-	Kind             string    `json:"kind"`
-	PageStreaming    bool      `json:"page_streaming"`
-	MetadataWrites   bool      `json:"metadata_writes,omitempty"`
-	VaultWrites      bool      `json:"vault_writes,omitempty"`
-	PreferredFormats []string  `json:"preferred_formats,omitempty"`
-	MetadataProvider string    `json:"metadata_provider,omitempty"`
-	Source           Source    `json:"source"`
-	Inference        Inference `json:"inference"`
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	Kind             string   `json:"kind"`
+	PageStreaming    bool     `json:"page_streaming"`
+	MetadataWrites   bool     `json:"metadata_writes,omitempty"`
+	VaultWrites      bool     `json:"vault_writes,omitempty"`
+	PreferredFormats []string `json:"preferred_formats,omitempty"`
+	MetadataProvider string   `json:"metadata_provider,omitempty"`
+	// ScanEvery overrides the global scan interval for this library: empty uses
+	// the global one, "0" means only when scanned by hand.
+	ScanEvery string    `json:"scan_every,omitempty"`
+	Source    Source    `json:"source"`
+	Inference Inference `json:"inference"`
 }
 
 type Source struct {
@@ -257,6 +260,21 @@ func (cfg Config) ScanDuration() (time.Duration, error) {
 	return d, nil
 }
 
+// ScanDuration is how often this library is rescanned; fallback is the global interval.
+func (library Library) ScanDuration(fallback time.Duration) (time.Duration, error) {
+	if strings.TrimSpace(library.ScanEvery) == "" {
+		return fallback, nil
+	}
+	d, err := time.ParseDuration(strings.TrimSpace(library.ScanEvery))
+	if err != nil {
+		return 0, fmt.Errorf("invalid scan_every %q: %w", library.ScanEvery, err)
+	}
+	if d < 0 || (d > 0 && d < time.Minute) {
+		return 0, errors.New("scan_every must be 0 or at least 1m")
+	}
+	return d, nil
+}
+
 func (cfg Config) Validate() error {
 	if err := cfg.validateModules(); err != nil {
 		return err
@@ -342,6 +360,9 @@ func (cfg Config) Validate() error {
 			}
 		default:
 			return fmt.Errorf("%s.metadata_provider is unsupported", prefix)
+		}
+		if _, err := library.ScanDuration(0); err != nil {
+			return fmt.Errorf("%s.%w", prefix, err)
 		}
 		seenFormats := map[string]bool{}
 		for _, format := range library.PreferredFormats {

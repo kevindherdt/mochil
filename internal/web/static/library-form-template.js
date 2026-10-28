@@ -2,6 +2,7 @@ export const libraryFormHTML = `
   <details class="library-form">
     <summary>
       <span><strong class="library-name">New library</strong><small class="library-summary-meta"></small></span>
+      <label class="library-show" title="Show this library on this device"><input type="checkbox" role="switch" class="library-show-toggle" /></label>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg>
     </summary>
     <div class="library-form-body">
@@ -42,6 +43,15 @@ export const libraryFormHTML = `
             <option value="hardcover">Hardcover</option>
             <option value="tmdb">TMDB</option>
           </select><small class="field-help">Used only when you request suggestions in Metadata.</small></label>
+          <label>Rescan<select data-field="scan_every">
+            <option value="">Same as the server default</option>
+            <option value="5m">Every 5 minutes</option>
+            <option value="30m">Every 30 minutes</option>
+            <option value="1h">Every hour</option>
+            <option value="6h">Every 6 hours</option>
+            <option value="24h">Once a day</option>
+            <option value="0">Only when I scan it</option>
+          </select><small class="field-help">Large or rarely changing libraries can be checked less often.</small></label>
           <label data-publication-only>Folder layout<select data-field="inference.folder_layout">
             <option value="auto">Automatic</option>
             <option value="series">Folders are series</option>

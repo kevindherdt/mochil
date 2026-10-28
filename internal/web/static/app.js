@@ -3,7 +3,7 @@ import { createCollections } from "./collections.js?v=3";
 import { createReadingDashboard } from "./reading-dashboard.js?v=10";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=2";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=13";
-import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=14";
+import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=17";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=1";
 import { createBookSelection } from "./book-selection.js?v=2";
@@ -12,7 +12,7 @@ import { createMediaSectionNavigator } from "./media-section-navigator.js?v=2";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
 import { requestJSON } from "./http-json.js?v=2";
 import { loadPlaybackQualityPolicy } from "./playback-quality.js?v=1";
-import { createLibraryVisibility } from "./library-visibility.js?v=2";
+import { createLibraryVisibility } from "./library-visibility.js?v=4";
 import { createActivityMonitor } from "./activity-monitor.js?v=4";
 import { createThemeController } from "./theme-controller.js?v=8";
 import { createSearchController } from "./search-controller.js?v=2";
@@ -85,7 +85,6 @@ let libraryLoader;
 const libraryVisibility = createLibraryVisibility({
   onChange: (visibleLibraries) => libraryLoader.applyVisible(visibleLibraries),
 });
-libraryVisibility.bind($("#library-visibility-list"));
 function activateLibraries(ids) {
   if (typeof libraryVisibility.show === "function") {
     libraryVisibility.show(ids);
@@ -138,7 +137,7 @@ const audioLibrary = createDeferredAudioController({
   },
 });
 const deferredRoutes = createDeferredRouteControllers({
-  document, $, $$, escapeHTML, requestJSON,
+  document, $, $$, escapeHTML, requestJSON, libraryVisibility,
   setDocumentNavigation: (...args) => {
     if (!$("#document-index").hidden) mediaNavigator.show(...args);
   },

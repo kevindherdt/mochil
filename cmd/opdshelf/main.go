@@ -35,6 +35,7 @@ type runtimeConfig struct {
 	username               string
 	password               string
 	scanEvery              time.Duration
+	libraryScanEvery       map[string]time.Duration
 	cacheDirectory         string
 	coverCacheMaximumBytes int64
 	coverMaximumWidth      int
@@ -235,6 +236,7 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 	}
 	libraries := make([]web.Library, 0, len(cfg.Libraries))
 	libraryFingerprints := make(map[string]string, len(cfg.Libraries))
+	libraryScanEvery := make(map[string]time.Duration, len(cfg.Libraries))
 	modules := cfg.EnabledModules()
 	for _, library := range cfg.Libraries {
 		if module := appconfig.ModuleForKind(library.Kind); module != "" && !modules[module] {
@@ -304,6 +306,11 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 			PageStreaming:    library.PageStreaming && supportsPageStreaming(library.Kind),
 		})
 		libraryFingerprints[library.ID] = libraryFingerprint(cfg.CacheDirectory, library)
+		every, err := library.ScanDuration(scanEvery)
+		if err != nil {
+			return runtimeConfig{}, err
+		}
+		libraryScanEvery[library.ID] = every
 	}
 	username, password := os.Getenv("OPDSHELF_USERNAME"), os.Getenv("OPDSHELF_PASSWORD")
 	kosyncUsername, kosyncPassword := os.Getenv("OPDSHELF_KOSYNC_USERNAME"), os.Getenv("OPDSHELF_KOSYNC_PASSWORD")
@@ -321,6 +328,7 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 		username:               username,
 		password:               password,
 		scanEvery:              scanEvery,
+		libraryScanEvery:       libraryScanEvery,
 		cacheDirectory:         cfg.CacheDirectory,
 		coverCacheMaximumBytes: cfg.CoverCache.MaximumBytes,
 		coverMaximumWidth:      cfg.CoverCache.MaximumWidth,

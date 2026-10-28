@@ -1,4 +1,4 @@
-import { mountLibraryFormTemplate } from "./library-form-template.js?v=2";
+import { mountLibraryFormTemplate } from "./library-form-template.js?v=3";
 import { attachFolderBrowse } from "./folder-picker.js?v=1";
 
 export function defaultPreferredFormats(kind) {
@@ -183,6 +183,7 @@ export function createLibrarySettings({
   $$,
   requestJSON,
   folderPicker,
+  visibility = { isVisible: () => true, setVisible: () => {}, count: () => undefined },
   onLibraries,
   onLibraryActivated = () => {},
   onDirty = () => {},
@@ -270,15 +271,25 @@ export function createLibrarySettings({
       const updateSummary = () => {
         card.querySelector(".library-name").textContent =
           library.name || "New library";
+        const items = visibility.count(library.id);
         card.querySelector(".library-summary-meta").textContent =
-          `${storageLabel(library.source.type)} · ${kindLabel(library.kind)}`;
+          [kindLabel(library.kind), storageLabel(library.source.type), Number.isFinite(items) ? `${items.toLocaleString()} items` : ""].filter(Boolean).join(" · ");
       };
       updateSummary();
       if (folderPicker)
         card
           .querySelectorAll('[data-field="source.path"]')
           .forEach((input) => attachFolderBrowse(input, folderPicker));
+      // A saved library can be hidden on this device; one still being created cannot yet.
+      const showToggle = card.querySelector(".library-show-toggle");
+      const showLabel = card.querySelector(".library-show");
+      showLabel.hidden = library.id.startsWith(pendingIdPrefix);
+      showToggle.checked = visibility.isVisible(library.id);
+      showToggle.setAttribute("aria-label", `Show ${library.name || library.id} on this device`);
+      showToggle.onchange = () => visibility.setVisible(library.id, showToggle.checked);
       card.querySelectorAll("[data-field]").forEach((input) => {
+        if (input.dataset.field === "scan_every" && library.scan_every && ![...input.options].some((option) => option.value === library.scan_every))
+          input.add(new Option(`Every ${library.scan_every}`, library.scan_every));
         if (input.type === "checkbox")
           input.checked = Boolean(pathGet(library, input.dataset.field));
         else if (input.dataset.field === "preferred_formats")

@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
     <title>BoboBooks</title>
-    <link rel="stylesheet" href="/assets/app.css?v=98" />
+    <link rel="stylesheet" href="/assets/app.css?v=99" />
     <link rel="stylesheet" href="/assets/theme-tokens.css?v=1" />
     <link rel="stylesheet" href="/assets/activity-panel.css?v=1" />
     <link rel="stylesheet" href="/assets/dashboard.css?v=12" />
@@ -187,51 +187,17 @@
           </button>
         </nav>
         <section class="settings-panel" data-settings-panel="libraries">
-          <header>
-            <h2>Libraries</h2>
-            <p>
-              Choose what appears here, then manage the server shelves below.
-            </p>
+          <header class="libraries-head">
+            <div>
+              <h2>Libraries</h2>
+              <p>Open a library to change it. The switch shows or hides it on this device only.</p>
+            </div>
+            <button class="add" id="add-library" type="button">Add library</button>
           </header>
-          <details class="settings-accordion library-visibility-settings">
-            <summary>
-              <span
-                ><strong>Visible in this browser</strong
-                ><small>Choose the shelves shown on this device.</small></span
-              ><svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m8 10 4 4 4-4" />
-              </svg>
-            </summary>
-            <div class="settings-accordion-body">
-              <p>
-                Hidden shelves stay on the server and can always be restored
-                here.
-              </p>
-              <div
-                class="library-visibility-list"
-                id="library-visibility-list"
-              ></div>
-            </div>
-          </details>
-          <details class="settings-accordion server-library-settings">
-            <summary>
-              <span
-                ><strong>Server libraries</strong
-                ><small
-                  >Folders and storage connected for everyone.</small
-                ></span
-              ><svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m8 10 4 4 4-4" />
-              </svg>
-            </summary>
-            <div class="settings-accordion-body">
-              <div id="library-settings"></div>
-              <button class="add" id="add-library">Add library</button>
-            </div>
-          </details>
+          <div id="library-settings"></div>
         </section>
       </section>
     </main>
-    <script type="module" src="/assets/app.js?v=313"></script>
+    <script type="module" src="/assets/app.js?v=316"></script>
   </body>
 </html>

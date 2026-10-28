@@ -1,5 +1,5 @@
 import { managedIngestConfig } from "./settings-managed-ingest.js?v=1";
-import { mountStorageSettings } from "./storage-settings-template.js?v=2";
+import { mountStorageSettings } from "./storage-settings-template.js?v=4";
 
 export function createStorageSettings({ document, $, onDirty = () => {} }) {
   mountStorageSettings(document);

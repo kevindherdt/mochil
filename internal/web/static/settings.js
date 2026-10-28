@@ -3,11 +3,11 @@ import { createModulesSettings } from "./modules-settings.js?v=2";
 import { createNarrationVoices } from "./narration-voices-settings.js?v=6";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=1";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
-import { createLibrarySettings } from "./library-settings.js?v=4";
+import { createLibrarySettings } from "./library-settings.js?v=6";
 import { createPlaybackSettings } from "./playback-settings.js?v=3";
 import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=1";
 import { createReadingSyncSettings } from "./reading-sync-settings.js?v=1";
-import { createStorageSettings } from "./storage-settings.js?v=1";
+import { createStorageSettings } from "./storage-settings.js?v=3";
 import {
   attachFolderBrowse,
   createFolderPicker,
@@ -25,13 +25,14 @@ export function firstInvalidGlobalSetting(inputs) {
   );
 }
 
-export { defaultPreferredFormats } from "./library-settings.js?v=4";
+export { defaultPreferredFormats } from "./library-settings.js?v=6";
 
 export function createSettings({
   document,
   $,
   $$,
   requestJSON,
+  libraryVisibility,
   onLibraries,
   onSaved,
   onLibraryActivated = () => {},
@@ -73,6 +74,7 @@ export function createSettings({
     $$,
     requestJSON,
     folderPicker,
+    visibility: libraryVisibility,
     onLibraries,
     onLibraryActivated,
     onDirty: markSettingsDirty,

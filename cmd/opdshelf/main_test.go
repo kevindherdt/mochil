@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -422,4 +423,25 @@ func closedChan() chan struct{} {
 	c := make(chan struct{})
 	close(c)
 	return c
+}
+
+func TestEachScanIntervalRunsOnItsOwn(t *testing.T) {
+	var scheduler scanScheduler
+	defer scheduler.close()
+	var fast, never atomic.Int32
+	scheduler.resetPlans(context.Background(), []scanPlan{
+		{time.Millisecond, func() { fast.Add(1) }},
+		{0, func() { never.Add(1) }},
+	})
+	deadline := time.After(time.Second)
+	for fast.Load() < 3 {
+		select {
+		case <-deadline:
+			t.Fatal("the interval plan never ran")
+		case <-time.After(time.Millisecond):
+		}
+	}
+	if never.Load() != 0 {
+		t.Fatal("a library set to manual scans was scheduled")
+	}
 }

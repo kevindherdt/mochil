@@ -3,6 +3,7 @@ package appconfig
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestValidateRejectsDuplicateLibraryIDs(t *testing.T) {
@@ -221,5 +222,28 @@ func TestUnknownModulesAreRejected(t *testing.T) {
 	cfg := Config{Modules: map[string]bool{"teleport": true}}
 	if err := cfg.validateModules(); err == nil {
 		t.Fatal("unknown module must be rejected")
+	}
+}
+
+func TestLibraryScanIntervalOverridesTheGlobalOne(t *testing.T) {
+	const global = 10 * time.Minute
+	for _, test := range []struct {
+		setting string
+		want    time.Duration
+	}{{"", global}, {"  ", global}, {"0", 0}, {"1m", time.Minute}, {"6h", 6 * time.Hour}} {
+		got, err := Library{ScanEvery: test.setting}.ScanDuration(global)
+		if err != nil || got != test.want {
+			t.Errorf("scan_every %q = %v, %v; want %v", test.setting, got, err, test.want)
+		}
+	}
+}
+
+func TestValidateRejectsBadLibraryScanIntervals(t *testing.T) {
+	for _, setting := range []string{"soon", "-5m", "10s"} {
+		cfg := Config{ScanEvery: "1m", Libraries: []Library{{ID: "books", Kind: "books", ScanEvery: setting,
+			Source: Source{Type: "filesystem", Path: "/one"}, Inference: Inference{FolderLayout: "auto"}}}}
+		if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "scan_every") {
+			t.Errorf("scan_every %q was accepted: %v", setting, err)
+		}
 	}
 }
