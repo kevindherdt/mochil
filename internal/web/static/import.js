@@ -226,7 +226,7 @@ async function review() {
   } catch (error) { status(`Could not check the books: ${error.message}`); return; }
   const inLibrary = chosen.filter((row) => row.status === "in_library" && ready.some((entry) => entry.source_path === row.source_path)).length;
   const sidecar = $("#im-sidecar").checked;
-  const body = `<p><strong>${ready.length}</strong> ${ready.length === 1 ? "book is" : "books are"} ready to copy${sidecar ? ", each with a metadata.opf beside it" : ""}.</p>` +
+  const body = `<p><strong>${ready.length}</strong> ${ready.length === 1 ? "book is" : "books are"} ready to copy${sidecar ? ", each with a metadata.opf beside it" : ""}${$("#im-embed").checked ? ", and the details written into each EPUB" : ""}.</p>` +
     (inLibrary ? `<p class="ed-error">${inLibrary} of them look like books you already have. They will be copied again.</p>` : "") +
     (blocked.length ? `<p>${blocked.length} will be skipped:</p>${list(blocked, (b) => `${escapeHTML(b.source_path)}<span class="im-note">${escapeHTML(b.reasons.join("; "))}</span>`)}` : "") +
     (unnamed.length ? `<p>${unnamed.length} have no title yet, so they cannot be named. Give them one and try again:</p>${list(unnamed, (p) => escapeHTML(p))}` : "") +
@@ -249,7 +249,7 @@ async function copyAll(ready, blocked) {
   const rowsByPath = new Map(state.rows.map((row) => [row.source_path, row]));
   const body = $("#ed-dialog-body");
   const progress = (done, note) => { body.innerHTML = `<p>${escapeHTML(note)}</p><div class="im-progress"><span style="width:${Math.round((done / total) * 100)}%"></span></div><p>${done} of ${total}</p>`; };
-  let copied = 0, written = 0, kept = 0, failedSidecars = [];
+  let copied = 0, written = 0, kept = 0, failedSidecars = [], embedded = 0, failedEmbeds = [];
   const failures = [];
   progress(0, "Copying…");
   for (const part of chunk(ready, 100)) {
@@ -269,6 +269,16 @@ async function copyAll(ready, blocked) {
           else failedSidecars.push(`${result.target_path}: ${result.message}`);
         }
       }
+      if ($("#im-embed").checked) {
+        const epubs = part.filter((entry) => /\.epub$/i.test(entry.target_path));
+        if (epubs.length) {
+          const reply = await api("/api/metadata/managed-ingest/embed", { method: "POST", body: { entries: epubs.map((entry) => ({ target_path: entry.target_path, metadata: sidecarFor(rowsByPath.get(entry.source_path), state.edits) })) } });
+          for (const result of reply.results) {
+            if (result.status === "embedded") embedded++;
+            else failedEmbeds.push(`${result.target_path}: ${result.message}`);
+          }
+        }
+      }
     } catch (error) { failures.push(error.message); }
     progress(copied, "Copying…");
   }
@@ -276,6 +286,7 @@ async function copyAll(ready, blocked) {
   render();
   body.innerHTML = `<p><strong>${copied}</strong> of ${total} ${total === 1 ? "book" : "books"} copied into the managed folder.</p>` +
     ($("#im-sidecar").checked ? `<p>${written} metadata.opf ${written === 1 ? "file" : "files"} written${kept ? `, ${kept} already there and left alone` : ""}${failedSidecars.length ? `, ${failedSidecars.length} failed` : ""}.</p>` : "") +
+    ($("#im-embed").checked ? `<p>${embedded} ${embedded === 1 ? "EPUB" : "EPUBs"} rewritten with the metadata${failedEmbeds.length ? `, ${failedEmbeds.length} left as copied` : ""}.</p>${failedEmbeds.length ? list(failedEmbeds, escapeHTML) : ""}` : "") +
     (failures.length ? `<p class="ed-error">${failures.map(escapeHTML).join("<br>")}</p>` : "") +
     (failedSidecars.length ? list(failedSidecars, escapeHTML) : "") +
     (blocked.length ? `<p>${blocked.length} were skipped.</p>` : "") +

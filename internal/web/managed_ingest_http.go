@@ -49,6 +49,10 @@ func (m *multiServer) apiManagedIngest(w http.ResponseWriter, r *http.Request) {
 		m.writeManagedSidecars(w, r)
 		return
 	}
+	if suffix == "embed" {
+		m.embedManagedMetadata(w, r)
+		return
+	}
 	if suffix == "discover" {
 		m.discoverManagedIngest(w, r)
 		return
@@ -257,9 +261,7 @@ func (m *multiServer) writeManagedSidecars(w http.ResponseWriter, r *http.Reques
 	}
 	results := make([]result, 0, len(input.Entries))
 	for _, entry := range input.Entries {
-		fields := entry.Metadata
-		meta := opf.Metadata{Title: fields.Title, TitleSort: fields.TitleSort, Authors: fields.Authors, AuthorSort: fields.AuthorSort, Series: fields.Series, SeriesIndex: fields.SeriesIndex,
-			Tags: fields.Tags, Publisher: fields.Publisher, Published: fields.Published, Language: fields.Language, Rating: int(math.Round(fields.Rating * 2)), Description: fields.Description, Identifiers: fields.Identifiers}
+		meta := entry.Metadata.metadata()
 		written, err := m.managedIngest.WriteSidecar(entry.TargetPath, meta, input.Overwrite)
 		switch {
 		case err == nil:
@@ -269,6 +271,45 @@ func (m *multiServer) writeManagedSidecars(w http.ResponseWriter, r *http.Reques
 		default:
 			results = append(results, result{TargetPath: entry.TargetPath, Status: "failed", Message: err.Error()})
 		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+}
+
+func (f sidecarFields) metadata() opf.Metadata {
+	return opf.Metadata{Title: f.Title, TitleSort: f.TitleSort, Authors: f.Authors, AuthorSort: f.AuthorSort, Series: f.Series, SeriesIndex: f.SeriesIndex,
+		Tags: f.Tags, Publisher: f.Publisher, Published: f.Published, Language: f.Language, Rating: int(math.Round(f.Rating * 2)), Description: f.Description, Identifiers: f.Identifiers}
+}
+
+// embedManagedMetadata writes fields into the EPUBs BoboBooks copied into the managed library. It never touches the
+// originals in the drop folder, and each book is checked and replaced on its own, so one failure leaves the others done.
+func (m *multiServer) embedManagedMetadata(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var input struct {
+		Entries []struct {
+			TargetPath string        `json:"target_path"`
+			Metadata   sidecarFields `json:"metadata"`
+		} `json:"entries"`
+	}
+	if decodeJSONRequest(w, r, 1<<20, &input, true) != nil || len(input.Entries) == 0 || len(input.Entries) > ingest.MaximumBatchPreviewEntries {
+		http.Error(w, "Send between 1 and 100 books", http.StatusBadRequest)
+		return
+	}
+	type result struct {
+		TargetPath string `json:"target_path"`
+		Status     string `json:"status"` // embedded, failed
+		Message    string `json:"message,omitempty"`
+	}
+	results := make([]result, 0, len(input.Entries))
+	for _, entry := range input.Entries {
+		if err := m.managedIngest.EmbedMetadata(entry.TargetPath, entry.Metadata.metadata()); err != nil {
+			results = append(results, result{TargetPath: entry.TargetPath, Status: "failed", Message: err.Error()})
+			continue
+		}
+		results = append(results, result{TargetPath: entry.TargetPath, Status: "embedded"})
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]any{"results": results})

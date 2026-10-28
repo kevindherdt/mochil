@@ -33,10 +33,11 @@
   <footer class="ed-save" id="im-bar" hidden>
     <span id="im-bar-text"></span>
     <label class="im-option"><input type="checkbox" id="im-sidecar" checked> Write a metadata.opf beside each book</label>
+    <label class="im-option" title="Rewrites the title, author, series and other fields inside the copied EPUB. The original in the drop folder is never changed."><input type="checkbox" id="im-embed"> Also write them into the copied EPUB</label>
     <button type="button" id="im-clear" class="ed-quiet">Clear</button>
     <button type="button" id="im-copy" class="ed-primary">Review &amp; copy</button>
   </footer>
   <dialog id="ed-dialog"><form method="dialog" id="ed-dialog-form"><h2 id="ed-dialog-title"></h2><div id="ed-dialog-body"></div><p class="ed-error" id="ed-dialog-error" role="alert"></p><div class="ed-dialog-actions"><button value="cancel" class="ed-quiet" id="ed-dialog-cancel">Cancel</button><button value="ok" class="ed-primary" id="ed-dialog-ok">OK</button></div></form></dialog>
-  <script type="module" src="/assets/import.js?v=2"></script>
+  <script type="module" src="/assets/import.js?v=3"></script>
 </body>
 </html>

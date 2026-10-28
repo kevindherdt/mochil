@@ -1,6 +1,8 @@
 package web
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -220,5 +222,45 @@ func TestManagedIngestDiscoveryAcceptsOnlyKnownNamingPresets(t *testing.T) {
 		if response.Code != want {
 			t.Errorf("naming %q = %d, want %d", naming, response.Code, want)
 		}
+	}
+}
+
+func TestManagedIngestEmbedsMetadataIntoCopiedEPUBsOnly(t *testing.T) {
+	root := t.TempDir()
+	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
+	os.MkdirAll(incoming, 0o700)
+	os.MkdirAll(managed, 0o755)
+	var buffer bytes.Buffer
+	archive := zip.NewWriter(&buffer)
+	stored, _ := archive.CreateHeader(&zip.FileHeader{Name: "mimetype", Method: zip.Store})
+	stored.Write([]byte("application/epub+zip"))
+	container, _ := archive.Create("META-INF/container.xml")
+	container.Write([]byte(`<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`))
+	pkg, _ := archive.Create("c.opf")
+	pkg.Write([]byte(`<package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Old</dc:title></metadata></package>`))
+	archive.Close()
+	os.WriteFile(filepath.Join(managed, "book.epub"), buffer.Bytes(), 0o644)
+	os.WriteFile(filepath.Join(managed, "scan.pdf"), []byte("pdf"), 0o644)
+	executor, err := ingest.NewExecutor(incoming, managed, ingest.NewJournalStore(filepath.Join(root, "journal.json")), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{managedIngest: executor}
+	response := httptest.NewRecorder()
+	m.apiManagedIngest(response, httptest.NewRequest(http.MethodPost, "/api/metadata/managed-ingest/embed", strings.NewReader(`{"entries":[{"target_path":"book.epub","metadata":{"title":"New","authors":["A"]}},{"target_path":"scan.pdf","metadata":{"title":"X"}}]}`)))
+	text := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(text, `"status":"embedded"`) || !strings.Contains(text, `"status":"failed"`) {
+		t.Fatalf("%d %s", response.Code, text)
+	}
+	if got, err := ingest.ReadEmbedded(filepath.Join(managed, "book.epub")); err != nil || got.Title != "New" || len(got.Authors) != 1 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if pdf, _ := os.ReadFile(filepath.Join(managed, "scan.pdf")); string(pdf) != "pdf" {
+		t.Fatal("a PDF was changed")
+	}
+	response = httptest.NewRecorder()
+	m.apiManagedIngest(response, httptest.NewRequest(http.MethodPost, "/api/metadata/managed-ingest/embed", strings.NewReader(`{"entries":[]}`)))
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("no books = %d", response.Code)
 	}
 }
