@@ -16,7 +16,7 @@ const copiedKey = "bobobooks-import-copied";
 const loadCopied = () => { try { return new Set(JSON.parse(recall(copiedKey) || "[]")); } catch (_) { return new Set(); } };
 
 const state = {
-  libraries: [], library: "", naming: recall("bobobooks-import-naming") || "default", filter: "fresh",
+  libraries: [], library: "", naming: recall("bobobooks-import-naming") || "default", into: recall("bobobooks-import-into") || "", destinations: [], filter: "fresh",
   rows: [], cursor: "", scanned: 0, enabled: true, loading: false,
   sort: { key: "", dir: "asc" }, managed: { directory: "", library: null }, selected: new Set(), anchor: "", edits: {}, targets: {}, copied: loadCopied(), focus: { row: 0, col: 0 }, editing: false,
 };
@@ -34,7 +34,7 @@ async function load(append = false) {
   state.loading = true;
   status("Reading the drop folder…");
   try {
-    const query = new URLSearchParams({ library: state.library, naming: state.naming, status: statusesFor(state.filter), limit: "100" });
+    const query = new URLSearchParams({ library: state.library, naming: state.naming, status: statusesFor(state.filter), limit: "100", into: state.into });
     if (append && state.cursor) query.set("cursor", state.cursor);
     const reply = await api(`/api/metadata/editor/import?${query}`);
     state.enabled = reply.enabled !== false;
@@ -42,6 +42,8 @@ async function load(append = false) {
     const start = append ? state.rows.length : 0;
     const fresh = (append ? reply.items.filter((row) => !known.has(row.source_path)) : reply.items).map((row, i) => ({ ...row, order: start + i }));
     state.rows = append ? [...state.rows, ...fresh] : fresh;
+    state.destinations = reply.destinations || [];
+    if (state.into && !state.destinations.some((d) => d.id === state.into)) state.into = "";
     state.managed = { directory: reply.managed_directory || "", library: reply.managed_library || null };
     applySort();
     state.cursor = reply.next_cursor || "";
@@ -61,7 +63,10 @@ function render() {
   const heading = (key, label, extra = "") => `<th ${extra} data-col-id="${key}" aria-sort="${state.sort.key === key ? (state.sort.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ed-sort" data-sort="${key}">${label}<span class="ed-arrow" aria-hidden="true"></span></button></th>`;
   $("#im-head").innerHTML = '<th class="ed-check"><input type="checkbox" id="im-all" aria-label="Select all shown"></th>' + heading("status", "Status") + heading("title", "Title") + heading("authors", "Author") + heading("series", "Series") + heading("series_index", "#", 'class="ed-num"') + heading("target", "Will be saved as") + heading("source", "From the drop folder");
   const where = state.managed.directory;
-  $("#im-destination").textContent = !where ? "" : state.managed.library ? `Copies go to ${where}, which is your “${state.managed.library.name}” library.` : `Copies go to ${where}. That folder is not a library yet, so add it under Settings → Libraries to read them in BoboBooks.`;
+  const chosen = state.destinations.find((d) => d.id === state.into);
+  $("#im-into").innerHTML = `<option value="">${state.managed.library ? `Managed folder (${escapeHTML(state.managed.library.name)})` : "Managed folder (not a library)"}</option>` + state.destinations.map((d) => `<option value="${escapeHTML(d.id)}">${escapeHTML(d.name)}</option>`).join("") + '<option value="__new">New library…</option>';
+  $("#im-into").value = state.into;
+  $("#im-destination").textContent = !where ? "" : chosen ? `Copies go to ${where}/${chosen.folder}, your “${chosen.name}” library.` : state.managed.library ? `Copies go to ${where}, which is your “${state.managed.library.name}” library.` : `Copies go to ${where}. That folder is not a library yet, so add it under Settings → Libraries to read them in BoboBooks.`;
   const selectable = state.rows.filter((row) => !state.copied.has(row.source_path));
   $("#im-all").checked = selectable.length > 0 && selectable.every((row) => state.selected.has(row.source_path));
   $("#im-all").onchange = (event) => { state.selected = event.target.checked ? new Set(selectable.map((row) => row.source_path)) : new Set(); render(); };
@@ -106,7 +111,7 @@ function moveFocus(dRow, dCol) {
 async function refreshTarget(row) {
   const book = view(row, state.edits);
   try {
-    const reply = await api("/api/metadata/editor/import-names", { method: "POST", body: { naming: state.naming, items: [{ source_path: row.source_path, title: book.title, authors: book.authors, series: book.series, series_index: book.series_index }] } });
+    const reply = await api("/api/metadata/editor/import-names", { method: "POST", body: { naming: state.naming, into: state.into, items: [{ source_path: row.source_path, title: book.title, authors: book.authors, series: book.series, series_index: book.series_index }] } });
     state.targets[row.source_path] = reply.items[0].target;
   } catch (error) { status(`Could not work out the new name: ${error.message}`); }
   render();
@@ -293,14 +298,16 @@ async function copyAll(ready, blocked) {
     progress(copied, "Copying…");
   }
   remember(copiedKey, JSON.stringify([...state.copied].slice(-20000)));
+  const destination = state.destinations.find((d) => d.id === state.into);
+  if (destination && copied) { try { await api("/api/library-scan", { method: "POST", body: { library_id: destination.id } }); } catch (_) {} }
   render();
-  body.innerHTML = `<p><strong>${copied}</strong> of ${total} ${total === 1 ? "book" : "books"} copied into the managed folder.</p>` +
+  body.innerHTML = `<p><strong>${copied}</strong> of ${total} ${total === 1 ? "book" : "books"} copied into ${destination ? `“${escapeHTML(destination.name)}”` : "the managed folder"}.</p>` +
     ($("#im-sidecar").checked ? `<p>${written} metadata.opf ${written === 1 ? "file" : "files"} written${kept ? `, ${kept} already there and left alone` : ""}${failedSidecars.length ? `, ${failedSidecars.length} failed` : ""}.</p>` : "") +
     ($("#im-embed").checked ? `<p>${embedded} ${embedded === 1 ? "EPUB" : "EPUBs"} rewritten with the metadata${failedEmbeds.length ? `, ${failedEmbeds.length} left as copied` : ""}.</p>${failedEmbeds.length ? list(failedEmbeds, escapeHTML) : ""}` : "") +
     (failures.length ? `<p class="ed-error">${failures.map(escapeHTML).join("<br>")}</p>` : "") +
     (failedSidecars.length ? list(failedSidecars, escapeHTML) : "") +
     (blocked.length ? `<p>${blocked.length} were skipped.</p>` : "") +
-    "<p>To read them in BoboBooks, add the managed folder as a library in Settings.</p>";
+    (destination && copied ? `<p>Your “${escapeHTML(destination.name)}” library is rescanning, so the books appear there in a moment.</p>` : state.managed.library ? "" : "<p>To read them in BoboBooks, choose a library under Import into next time, or add the managed folder as a library in Settings.</p>");
   return "keep";
 }
 
@@ -323,6 +330,28 @@ $("#im-head").addEventListener("click", (event) => {
 $("#im-copy").addEventListener("click", review);
 $("#im-clear").addEventListener("click", () => { state.selected = new Set(); render(); });
 $("#im-library").addEventListener("change", (event) => { state.library = event.target.value; remember("bobobooks-import-library", state.library); state.rows = []; state.cursor = ""; state.selected = new Set(); load(); });
+$("#im-into").addEventListener("change", async (event) => {
+  if (event.target.value === "__new") { event.target.value = state.into; await newLibrary(); return; }
+  state.into = event.target.value; remember("bobobooks-import-into", state.into);
+  state.targets = {}; state.rows = []; state.cursor = ""; state.selected = new Set(); load();
+});
+async function newLibrary() {
+  let created = null;
+  await show("New library", '<label>Name<input type="text" id="im-new-name" maxlength="60" autocomplete="off" placeholder="Books 2"></label><p>An empty library is made inside the managed folder and added to your settings. Imported books land in it.</p>', "Create", async () => {
+    try { created = await api("/api/metadata/editor/import-library", { method: "POST", body: { name: $("#im-new-name").value } }); return ""; } catch (error) { return error.message; }
+  });
+  if (!created) return;
+  remember("bobobooks-import-into", created.id);
+  await show(`“${created.name}” is ready`, "<p>The library needs a restart before it appears. After that, choose it under Import into and copy your books.</p>", "Restart now", async () => {
+    try { await api("/api/restart", { method: "POST", body: {} }); } catch (error) { return error.message; }
+    $("#ed-dialog-body").innerHTML = "<p>Restarting…</p>";
+    for (let i = 0; i < 60; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      try { if ((await fetch("/api/libraries")).ok) { location.reload(); return "keep"; } } catch (_) {}
+    }
+    return "It is taking long. Reload the page in a moment.";
+  });
+}
 $("#im-naming").addEventListener("change", (event) => {
   if (Object.keys(state.edits).length && !confirm("Changing the layout recalculates every name. Your edits to titles and authors stay.")) { event.target.value = state.naming; return; }
   state.naming = event.target.value; remember("bobobooks-import-naming", state.naming); state.targets = {}; state.rows = []; state.cursor = ""; load();

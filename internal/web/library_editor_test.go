@@ -9,6 +9,7 @@ import (
 	"opdshelf/internal/enrichment"
 	"opdshelf/internal/ingest"
 	"opdshelf/internal/reading"
+	settingssvc "opdshelf/internal/settings"
 	"os"
 	"path/filepath"
 	"strings"
@@ -458,5 +459,74 @@ func TestProgressShowsTheReadersPositionAndSorts(t *testing.T) {
 	}
 	if list.Items[0].ID != "n1" || list.Items[1].ID != "a2" || list.Items[2].ID != "a1" {
 		t.Fatalf("order = %s %s %s", list.Items[0].ID, list.Items[1].ID, list.Items[2].ID)
+	}
+}
+
+func TestImportIntoALibraryInsideTheManagedFolderAndCreatingOne(t *testing.T) {
+	server := editorTestServer(t)
+	root := t.TempDir()
+	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
+	os.MkdirAll(filepath.Join(incoming, "Dune"), 0o700)
+	os.WriteFile(filepath.Join(incoming, "Dune", "Dune - Volume 05.epub"), []byte("x"), 0o600)
+	executor, err := ingest.NewExecutor(incoming, managed, ingest.NewJournalStore(filepath.Join(root, "journal.json")), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.managedIngest = executor
+	server.libraries = append(server.libraries,
+		Library{ID: "books2", Name: "Books 2", Kind: "books", SourceType: "filesystem", SourcePath: filepath.Join(managed, "books2")},
+		Library{ID: "elsewhere", Name: "Elsewhere", Kind: "books", SourceType: "filesystem", SourcePath: filepath.Join(root, "elsewhere")},
+		Library{ID: "cal", Name: "Calibre", Kind: "books", SourceType: "calibre", SourcePath: filepath.Join(managed, "cal")})
+	response := editorCall(server, http.MethodGet, "/api/metadata/editor/import?library=books&naming=kavita&into=books2", "")
+	var out struct {
+		Items        []importRow         `json:"items"`
+		Destinations []importDestination `json:"destinations"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &out); err != nil || response.Code != http.StatusOK || len(out.Items) != 1 {
+		t.Fatalf("%d %s", response.Code, response.Body.String())
+	}
+	if out.Items[0].SuggestedTarget != "books2/Dune/Dune - Vol 05.epub" {
+		t.Fatalf("the saved name must start with the destination's folder: %q", out.Items[0].SuggestedTarget)
+	}
+	if len(out.Destinations) != 1 || out.Destinations[0].ID != "books2" || out.Destinations[0].Folder != "books2" {
+		t.Fatalf("only a filesystem library inside the managed folder is a destination: %+v", out.Destinations)
+	}
+	for _, bad := range []string{"elsewhere", "cal", "nope"} {
+		if r := editorCall(server, http.MethodGet, "/api/metadata/editor/import?library=books&into="+bad, ""); r.Code != http.StatusNotFound {
+			t.Errorf("into=%s = %d", bad, r.Code)
+		}
+	}
+	named := editorCall(server, http.MethodPost, "/api/metadata/editor/import-names", `{"naming":"kavita","into":"books2","items":[{"source_path":"a.epub","title":"Dune","series":"Dune","series_index":2}]}`)
+	if !strings.Contains(named.Body.String(), `"books2/Dune/Dune - Vol 02.epub"`) {
+		t.Fatalf("%s", named.Body.String())
+	}
+	if r := editorCall(server, http.MethodPost, "/api/metadata/editor/import-names", `{"naming":"kavita","into":"elsewhere","items":[{"source_path":"a.epub","title":"Dune"}]}`); r.Code != http.StatusNotFound {
+		t.Fatalf("a library outside the managed folder = %d", r.Code)
+	}
+
+	// creating a library: folder inside the managed folder, entry added through the settings service
+	config := `{"libraries":[{"id":"books","name":"Books","kind":"books","source":{"type":"filesystem","path":"/b"}}],"kosync":{"password":"secret"}}`
+	var saved string
+	server.settingsService = settingssvc.Service{ReadSource: func() ([]byte, error) { return []byte(config), nil }, SaveSource: func(data []byte) error { saved = string(data); return nil }}
+	created := editorCall(server, http.MethodPost, "/api/metadata/editor/import-library", `{"name":"  My New Books! "}`)
+	if created.Code != http.StatusCreated || !strings.Contains(created.Body.String(), `"id":"my-new-books"`) {
+		t.Fatalf("%d %s", created.Code, created.Body.String())
+	}
+	if info, err := os.Stat(filepath.Join(managed, "my-new-books")); err != nil || !info.IsDir() {
+		t.Fatalf("the library folder was not made: %v", err)
+	}
+	if !strings.Contains(saved, `"id": "my-new-books"`) || !strings.Contains(saved, filepath.Join(managed, "my-new-books")) || !strings.Contains(saved, `"id": "books"`) {
+		t.Fatalf("the config must keep the old library and gain the new one:\n%s", saved)
+	}
+	if !strings.Contains(saved, "secret") {
+		t.Fatalf("a save through the settings service must keep the saved secrets:\n%s", saved)
+	}
+	if again := editorCall(server, http.MethodPost, "/api/metadata/editor/import-library", `{"name":"Books"}`); again.Code != http.StatusConflict {
+		t.Fatalf("a name that is taken = %d", again.Code)
+	}
+	for name, body := range map[string]string{"empty": `{"name":" "}`, "symbols only": `{"name":"!!!"}`, "extra": `{"name":"x","path":"/etc"}`} {
+		if r := editorCall(server, http.MethodPost, "/api/metadata/editor/import-library", body); r.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d", name, r.Code)
+		}
 	}
 }

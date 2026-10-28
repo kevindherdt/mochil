@@ -3,11 +3,13 @@ package web
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -172,6 +174,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorMatch(w, r)
 	case "columns":
 		m.editorColumnsRequest(w, r)
+	case "import-library":
+		m.editorImportLibrary(w, r)
 	case "import-names":
 		m.editorImportNames(w, r)
 	default:
@@ -704,6 +708,11 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 	if limit < 1 || limit > ingest.MaximumDiscoveryItems {
 		limit = ingest.MaximumDiscoveryItems
 	}
+	folder, ok := m.importFolder(query.Get("into"))
+	if !ok {
+		http.Error(w, "That is not a library inside the managed folder.", http.StatusNotFound)
+		return
+	}
 	cursor := query.Get("cursor")
 	items := make([]importRow, 0, limit)
 	scanned := 0
@@ -715,6 +724,7 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		}
 		scanned += len(found.Items)
 		for _, row := range matchImports(found.Items, books) {
+			row.SuggestedTarget = withFolder(folder, row.SuggestedTarget)
 			if len(wanted) == 0 || wanted[row.Status] {
 				items = append(items, row)
 			}
@@ -730,7 +740,7 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		next = items[limit-1].SourcePath
 		items = items[:limit]
 	}
-	reply := map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned, "managed_directory": m.managedIngest.TargetRoot()}
+	reply := map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned, "managed_directory": m.managedIngest.TargetRoot(), "destinations": m.importDestinations()}
 	if library, found := m.libraryHolding(m.managedIngest.TargetRoot()); found {
 		reply["managed_library"] = map[string]string{"id": library.ID, "name": library.Name}
 	}
@@ -746,6 +756,7 @@ func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) 
 	}
 	var input struct {
 		Naming string `json:"naming"`
+		Into   string `json:"into"`
 		Items  []struct {
 			SourcePath  string   `json:"source_path"`
 			Title       string   `json:"title"`
@@ -758,6 +769,11 @@ func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Send between 1 and 100 books and a known layout.", http.StatusBadRequest)
 		return
 	}
+	folder, known := m.importFolder(input.Into)
+	if !known {
+		http.Error(w, "That is not a library inside the managed folder.", http.StatusNotFound)
+		return
+	}
 	type named struct {
 		SourcePath string `json:"source_path"`
 		Target     string `json:"target"`
@@ -765,7 +781,7 @@ func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) 
 	out := make([]named, 0, len(input.Items))
 	for _, item := range input.Items {
 		target, _ := ingest.TargetFor(input.Naming, item.SourcePath, ingest.Proposal{Kind: ingest.Publication, Title: item.Title, Authors: item.Authors, Series: item.Series, SeriesIndex: item.SeriesIndex})
-		out = append(out, named{SourcePath: item.SourcePath, Target: target})
+		out = append(out, named{SourcePath: item.SourcePath, Target: withFolder(folder, target)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})
 }
@@ -938,4 +954,121 @@ func (m *multiServer) libraryHolding(path string) (Library, bool) {
 		}
 	}
 	return Library{}, false
+}
+
+type importDestination struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Folder string `json:"folder"` // below the managed folder, slash-separated
+}
+
+// importDestinations lists the libraries that live inside the managed folder: books can be imported straight into
+// them. Their folder is the part of every saved name before the layout's own path.
+func (m *multiServer) importDestinations() []importDestination {
+	if m.managedIngest == nil {
+		return []importDestination{}
+	}
+	root := filepath.Clean(m.managedIngest.TargetRoot())
+	out := []importDestination{}
+	for _, lib := range m.libraries {
+		if lib.SourcePath == "" || lib.SourceType != "filesystem" || !publicationKind(lib.Kind) {
+			continue
+		}
+		relative, err := filepath.Rel(root, filepath.Clean(lib.SourcePath))
+		if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || strings.HasPrefix(relative, ".ingest") {
+			continue
+		}
+		out = append(out, importDestination{ID: lib.ID, Name: lib.Name, Folder: filepath.ToSlash(relative)})
+	}
+	return out
+}
+
+// importFolder resolves a destination library id to its folder below the managed folder; empty means the managed
+// folder itself. An id that is not a destination is an error.
+func (m *multiServer) importFolder(id string) (string, bool) {
+	if id == "" {
+		return "", true
+	}
+	for _, destination := range m.importDestinations() {
+		if destination.ID == id {
+			return destination.Folder, true
+		}
+	}
+	return "", false
+}
+
+func withFolder(folder, target string) string {
+	if folder == "" || target == "" {
+		return target
+	}
+	return folder + "/" + target
+}
+
+var importLibraryID = regexp.MustCompile(`[^a-z0-9]+`)
+
+// editorImportLibrary makes a new, empty library inside the managed folder and adds it to the configuration, the same
+// way the Settings page does. It takes effect after a restart, like any library change.
+func (m *multiServer) editorImportLibrary(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if m.managedIngest == nil || !m.settingsService.Available() {
+		http.Error(w, "Libraries cannot be added here: managed ingest or the config file is not available.", http.StatusConflict)
+		return
+	}
+	var input struct {
+		Name string `json:"name"`
+	}
+	if decodeJSONRequest(w, r, 4096, &input, true) != nil {
+		http.Error(w, "The request could not be read.", http.StatusBadRequest)
+		return
+	}
+	name := strings.TrimSpace(input.Name)
+	id := strings.Trim(importLibraryID.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	if name == "" || len([]rune(name)) > 60 || id == "" || len(id) > 40 {
+		http.Error(w, "Give the library a short name.", http.StatusBadRequest)
+		return
+	}
+	m.metadataApplyMu.Lock()
+	defer m.metadataApplyMu.Unlock()
+	data, err := m.settingsService.Read()
+	if err != nil {
+		http.Error(w, "The settings could not be read.", http.StatusInternalServerError)
+		return
+	}
+	var document map[string]any
+	if json.Unmarshal(data, &document) != nil {
+		http.Error(w, "The settings could not be read.", http.StatusInternalServerError)
+		return
+	}
+	libraries, _ := document["libraries"].([]any)
+	for _, existing := range libraries {
+		entry, _ := existing.(map[string]any)
+		if strings.EqualFold(fmt.Sprint(entry["id"]), id) || strings.EqualFold(fmt.Sprint(entry["name"]), name) {
+			http.Error(w, "There is already a library with that name.", http.StatusConflict)
+			return
+		}
+	}
+	folder := filepath.Join(m.managedIngest.TargetRoot(), id)
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		http.Error(w, "That folder already exists in the managed folder, so it was not used.", http.StatusConflict)
+		return
+	}
+	document["libraries"] = append(libraries, map[string]any{
+		"id": id, "name": name, "kind": "books",
+		"source":            map[string]any{"type": "filesystem", "path": folder},
+		"inference":         map[string]any{"filename_author": false, "folder_layout": "auto"},
+		"preferred_formats": []string{"epub", "pdf", "mobi", "azw3"},
+	})
+	updated, err := json.Marshal(document)
+	if err == nil {
+		_, err = m.settingsService.Update(updated)
+	}
+	if err != nil {
+		_ = os.Remove(folder)
+		http.Error(w, "The library could not be added: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "name": name, "folder": id, "restart_required": true})
 }
