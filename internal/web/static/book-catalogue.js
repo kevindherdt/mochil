@@ -61,6 +61,15 @@ export function createBookCatalogue({
     return query;
   }
 
+  // Only a search with results can be kept as a smart collection.
+  function updateSaveSearch() {
+    const button = $("#save-search");
+    if (!button) return;
+    const search = $("#search").value.trim();
+    button.hidden = !(search && books.length && libraryState.selected());
+    button.onclick = () => collections.saveSearch?.(search);
+  }
+
   function render(newBooks, mode = "replace") {
     const layout = getItemLayout();
     const markup = newBooks.map((book) => cards.markup(book, layout)).join("");
@@ -88,10 +97,12 @@ export function createBookCatalogue({
       renderStatePanel(container, emptySpec({ noun: "books", query: $("#search")?.value || "" }), stateHandlers(() => load(true)));
       $("#load-more").hidden = true;
       status.textContent = "";
+      updateSaveSearch();
       return;
     }
     const end = startOffset + books.length;
     status.textContent = "";
+    updateSaveSearch();
     $("#load-more").hidden = end >= total;
     $("#load-more").disabled = false;
     $("#load-more").textContent = "Load more books";

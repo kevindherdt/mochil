@@ -179,7 +179,7 @@ func TestDisabledAccountDeletionPurgesEveryPersonalStoreAndCredential(t *testing
 	if err = playlists.Put(reader.ID, "Saved", []audio.QueueEntry{entry}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = collections.create(reader.ID, "Shelf", "books"); err != nil {
+	if _, err = collections.create(reader.ID, "Shelf", "books", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = wikiStore.Create(reader.ID, "Note", "private"); err != nil {
@@ -217,7 +217,7 @@ func TestDisabledAccountDeletionPurgesEveryPersonalStoreAndCredential(t *testing
 	if err = playlists.Put("owner", "Owner saved", []audio.QueueEntry{ownerEntry}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = collections.create("owner", "Owner shelf", "books"); err != nil {
+	if _, err = collections.create("owner", "Owner shelf", "books", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = wikiStore.Create("owner", "Owner note", "keep"); err != nil {

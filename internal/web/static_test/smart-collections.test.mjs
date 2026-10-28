@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createCollections } from "../static/collections.js";
+
+function fixture({ library = "books", existing = [] } = {}) {
+  const nodes = {};
+  const node = (selector) => (nodes[selector] ||= { textContent: "", innerHTML: "", value: "", hidden: false, showModal() { this.opened = true; } });
+  const heading = { textContent: "" };
+  const document = {
+    querySelector: (selector) => (selector === "#collection-dialog h2" ? heading : selector === "#collection-dialog" ? node(selector) : null),
+    createElement: () => ({}),
+    body: { append() {} },
+    dispatchEvent() {},
+  };
+  const requests = [];
+  const requestJSON = async (url, options = {}) => {
+    requests.push({ url, options });
+    if (options.method === "POST") return { data: { id: "new" } };
+    return { data: existing };
+  };
+  const api = createCollections({
+    document, $: node, $$: () => [], escapeHTML: String, requestJSON, bookMarkup() {}, installCoverFallbacks() {},
+    getSelectedLibrary: () => library, getItemLayout: () => "covers", isActive: () => false, abortBrowse() {},
+  });
+  api.bind();
+  return { api, node, heading, requests };
+}
+
+test("saving a search keeps the words as a rule, in the library that is open", async () => {
+  const { api, node, heading, requests } = fixture();
+  await api.saveSearch("frank herbert");
+  assert.equal(node("#collection-dialog").opened, true);
+  assert.equal(heading.textContent, "Save this search");
+  assert.equal(node("#collection-name").value, "frank herbert");
+  await node("#create-collection").onclick();
+  const created = requests.find((r) => r.options.method === "POST");
+  assert.deepEqual(JSON.parse(created.options.body), { name: "frank herbert", library_id: "books", rule: { query: "frank herbert" } });
+});
+
+test("an empty search or no library saves nothing", async () => {
+  const empty = fixture();
+  await empty.api.saveSearch("");
+  assert.equal(empty.node("#collection-dialog").opened, undefined);
+  const none = fixture({ library: "" });
+  await none.api.saveSearch("dune");
+  assert.equal(none.node("#collection-dialog").opened, undefined);
+});
+
+test("smart collections are not offered when saving a book", async () => {
+  const { api, node } = fixture({ existing: [
+    { id: "a", name: "Picked", count: 1, members: [] },
+    { id: "b", name: "Smart one", count: 3, members: [], rule: { query: "dune" } },
+  ] });
+  await api.openFor([{ type: "book", library_id: "books", book_id: "x" }]);
+  const choices = node("#collection-choices").innerHTML;
+  assert.match(choices, /Picked/);
+  assert.doesNotMatch(choices, /Smart one/);
+});

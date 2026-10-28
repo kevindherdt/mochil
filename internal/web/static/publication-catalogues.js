@@ -1,5 +1,5 @@
 import { createAuthorCatalogue } from './author-catalogue.js?v=3'
-import { createBookCatalogue } from './book-catalogue.js?v=4'
+import { createBookCatalogue } from './book-catalogue.js?v=5'
 import { createContinueCatalogue } from './continue-catalogue.js?v=1'
 import { createSeriesCatalogue } from './series-catalogue.js?v=5'
 

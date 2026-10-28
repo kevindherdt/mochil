@@ -35,7 +35,7 @@ func TestCollectionStoreRollsBackFailedPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	collection, err := store.create("alice", "Favorites", "books")
+	collection, err := store.create("alice", "Favorites", "books", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

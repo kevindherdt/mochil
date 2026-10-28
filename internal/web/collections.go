@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"opdshelf/internal/catalog"
+	catalogquery "opdshelf/internal/query"
 	"opdshelf/internal/statefile"
 )
 
@@ -24,11 +26,23 @@ type collectionMember struct {
 	BookID    string `json:"book_id,omitempty"`
 	Series    string `json:"series,omitempty"`
 }
+
+// collectionRule makes a collection "smart": it holds a search instead of picked books, so new books that match
+// show up on their own. Empty fields are not filtered on.
+type collectionRule struct {
+	Query  string `json:"query,omitempty"`
+	Author string `json:"author,omitempty"`
+	Series string `json:"series,omitempty"`
+}
+
+func (r collectionRule) empty() bool { return r.Query == "" && r.Author == "" && r.Series == "" }
+
 type savedCollection struct {
 	ID        string             `json:"id"`
 	Name      string             `json:"name"`
 	LibraryID string             `json:"library_id"`
 	Members   []collectionMember `json:"members"`
+	Rule      *collectionRule    `json:"rule,omitempty"`
 	CreatedAt int64              `json:"created_at"`
 }
 type collectionData struct {
@@ -131,11 +145,11 @@ func (s *collectionStore) deleteAccount(account string) error {
 	delete(s.data.Accounts, account)
 	return s.persistLocked(previous)
 }
-func (s *collectionStore) create(account, name, libraryID string) (savedCollection, error) {
+func (s *collectionStore) create(account, name, libraryID string, rule *collectionRule) (savedCollection, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	previous := cloneCollectionData(s.data)
-	c := savedCollection{ID: collectionID(), Name: name, LibraryID: libraryID, Members: []collectionMember{}, CreatedAt: time.Now().UnixMilli()}
+	c := savedCollection{ID: collectionID(), Name: name, LibraryID: libraryID, Members: []collectionMember{}, Rule: rule, CreatedAt: time.Now().UnixMilli()}
 	s.data.Accounts[account] = append(s.data.Accounts[account], c)
 	return c, s.persistLocked(previous)
 }
@@ -164,6 +178,9 @@ func (s *collectionStore) remove(account, id string) error {
 	}
 	return os.ErrNotExist
 }
+
+var errSmartCollection = errors.New("a smart collection fills itself from its search")
+
 func sameMember(a, b collectionMember) bool {
 	return a.Type == b.Type && a.LibraryID == b.LibraryID && a.BookID == b.BookID && a.Series == b.Series
 }
@@ -185,6 +202,9 @@ func (s *collectionStore) member(account, id string, member collectionMember, ad
 				return s.persistLocked(previous)
 			}
 		}
+		if c.Rule != nil {
+			return errSmartCollection
+		}
 		if c.LibraryID != "" && member.LibraryID != c.LibraryID {
 			return fmt.Errorf("collection belongs to library %q", c.LibraryID)
 		}
@@ -204,6 +224,9 @@ type resolvedCollectionBook struct {
 }
 
 func (m *multiServer) resolveCollection(c savedCollection) []resolvedCollectionBook {
+	if c.Rule != nil {
+		return m.resolveSmartCollection(c)
+	}
 	seen := map[string]bool{}
 	var out []resolvedCollectionBook
 	for _, member := range c.Members {
@@ -241,6 +264,34 @@ func (m *multiServer) resolveCollection(c savedCollection) []resolvedCollectionB
 	})
 	return out
 }
+
+// resolveSmartCollection runs the saved search now, so the collection is always current.
+func (m *multiServer) resolveSmartCollection(c savedCollection) []resolvedCollectionBook {
+	if m.query == nil {
+		return nil
+	}
+	request := catalogquery.BooksRequest{LibraryID: c.LibraryID, Query: c.Rule.Query, Limit: catalogquery.MaxPageSize}
+	if c.Rule.Author != "" {
+		request.Author = &c.Rule.Author
+	}
+	if c.Rule.Series != "" {
+		request.Series = &c.Rule.Series
+	}
+	var out []resolvedCollectionBook
+	for {
+		page := m.query.Books(request)
+		for _, item := range page.Items {
+			if lib, ok := m.library(item.LibraryID); ok {
+				out = append(out, resolvedCollectionBook{lib, item.Book})
+			}
+		}
+		if !page.HasMore || len(page.Items) == 0 {
+			return out
+		}
+		request.Offset += len(page.Items)
+	}
+}
+
 func validMember(v collectionMember) bool {
 	return (v.Type == "book" && v.LibraryID != "" && v.BookID != "" && v.Series == "") || (v.Type == "series" && v.LibraryID != "" && v.Series != "" && v.BookID == "")
 }
@@ -260,6 +311,7 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 				LibraryID string             `json:"library_id"`
 				Count     int                `json:"count"`
 				Members   []collectionMember `json:"members"`
+				Rule      *collectionRule    `json:"rule,omitempty"`
 			}
 			items := m.collections.list(account)
 			libraryID := r.URL.Query().Get("library")
@@ -268,13 +320,14 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 				if libraryID != "" && c.LibraryID != libraryID {
 					continue
 				}
-				out = append(out, summary{c.ID, c.Name, c.LibraryID, len(m.resolveCollection(c)), c.Members})
+				out = append(out, summary{c.ID, c.Name, c.LibraryID, len(m.resolveCollection(c)), c.Members, c.Rule})
 			}
 			writeJSON(w, 200, out)
 		case http.MethodPost:
 			var in struct {
-				Name      string `json:"name"`
-				LibraryID string `json:"library_id"`
+				Name      string          `json:"name"`
+				LibraryID string          `json:"library_id"`
+				Rule      *collectionRule `json:"rule"`
 			}
 			if decodeJSONRequest(w, r, maximumCollectionRequestBytes, &in, false) != nil || strings.TrimSpace(in.Name) == "" || len([]rune(strings.TrimSpace(in.Name))) > 80 || in.LibraryID == "" {
 				http.Error(w, "Collection name is required", 400)
@@ -285,7 +338,14 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "Library not found", 400)
 				return
 			}
-			c, err := m.collections.create(account, strings.TrimSpace(in.Name), in.LibraryID)
+			if in.Rule != nil {
+				in.Rule.Query, in.Rule.Author, in.Rule.Series = strings.TrimSpace(in.Rule.Query), strings.TrimSpace(in.Rule.Author), strings.TrimSpace(in.Rule.Series)
+				if in.Rule.empty() || len(in.Rule.Query) > 200 || len(in.Rule.Author) > 200 || len(in.Rule.Series) > 200 {
+					http.Error(w, "A smart collection needs a search", 400)
+					return
+				}
+			}
+			c, err := m.collections.create(account, strings.TrimSpace(in.Name), in.LibraryID, in.Rule)
 			if err != nil {
 				http.Error(w, "Collection could not be saved", 500)
 				return
@@ -321,6 +381,10 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := m.collections.member(account, id, member, r.Method == http.MethodPost); err != nil {
+			if errors.Is(err, errSmartCollection) {
+				http.Error(w, err.Error(), http.StatusConflict)
+				return
+			}
 			http.NotFound(w, r)
 			return
 		}
