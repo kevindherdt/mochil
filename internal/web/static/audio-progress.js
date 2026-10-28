@@ -1,6 +1,16 @@
 import { createProgressSync } from './progress-sync.js?v=3'
 import { createPassiveProgressOwnership } from './passive-progress-ownership.js?v=3'
 
+/**
+ * Where playback of an item starts. Audiobooks and podcast episodes continue where you stopped; a song always starts
+ * from the beginning, because its saved position is only where it last happened to be playing.
+ */
+export function startPosition(item) {
+  if (item?.library_kind === 'music') return 0
+  const seconds = Number(item?.progress?.position_seconds || 0)
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : 0
+}
+
 export function createAudioProgress({ requestJSON, getActive, getAudio, storage = localStorage, cryptoObject = crypto }) {
   const deviceID = storage.getItem('bobobooks-audio-device') || cryptoObject.randomUUID?.() || `${Date.now()}-${Math.random()}`
   storage.setItem('bobobooks-audio-device', deviceID)

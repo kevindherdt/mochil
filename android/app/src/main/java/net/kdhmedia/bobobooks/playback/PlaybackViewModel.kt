@@ -132,8 +132,9 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }, ContextCompat.getMainExecutor(application))
     }
 
-    fun play(tracks: List<AudioTrack>, selected: AudioTrack, streamUrl: (AudioTrack) -> String, startPositionMs: Long = 0) {
+    fun play(tracks: List<AudioTrack>, selected: AudioTrack, streamUrl: (AudioTrack) -> String, requestedStartPositionMs: Long = 0) {
         val player = controller ?: return
+        val startPositionMs = playbackStartPositionMs(selected, requestedStartPositionMs)
         val boundedTracks = playbackQueueForSelection(tracks, selected)
         val selectedIndex = boundedTracks.indexOfFirst { it.playbackKey() == selected.playbackKey() }.coerceAtLeast(0)
         val automaticToken = if (startPositionMs > 0) UUID.randomUUID().toString() else ""
@@ -371,6 +372,10 @@ internal fun boundedPlaybackQueue(tracks: List<AudioTrack>, selectedIndex: Int):
 }
 
 /** Queue selection follows durable media identity, not mutable catalogue metadata. */
+/** Audiobooks and podcast episodes continue where you stopped; a song always starts from the beginning. */
+internal fun playbackStartPositionMs(track: AudioTrack, requestedMs: Long): Long =
+    if (track.libraryKind == "music") 0 else requestedMs.coerceAtLeast(0)
+
 internal fun playbackQueueForSelection(tracks: List<AudioTrack>, selected: AudioTrack): List<AudioTrack> {
     val selectedIndex = tracks.indexOfFirst { it.playbackKey() == selected.playbackKey() }
     return if (selectedIndex < 0) listOf(selected) else boundedPlaybackQueue(tracks, selectedIndex)

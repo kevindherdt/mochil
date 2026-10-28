@@ -4,7 +4,7 @@ import { createLazyAudiobookChapters } from './lazy-audiobook-chapters.js?v=1'
 import { createMusicState } from './music-state.js?v=14'
 import { createReplayGain } from './replaygain.js?v=1'
 import { createGaplessPlayback } from './gapless-playback.js?v=1'
-import { createAudioProgress } from './audio-progress.js?v=3'
+import { createAudioProgress, startPosition } from './audio-progress.js?v=4'
 import { createContinuousPager } from './continuous-pager.js?v=4'
 import { createBoundedWindow } from './bounded-window.js?v=1'
 import { relativePublishedDate } from './date-format.js?v=1'
@@ -219,7 +219,7 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
     const favorite=$('#audio-player-favorite'),isMusic=item.library_kind==='music';favorite.hidden=!isMusic;favorite.classList.toggle('active',music.isFavorite(item));favorite.setAttribute('aria-pressed',music.isFavorite(item));favorite.setAttribute('aria-label',music.isFavorite(item)?'Remove from favorites':'Add to favorites')
     audiobookChapters.openItem(item)
     audio.playbackRate=Number(item.progress?.playback_rate||localStorage.getItem('bobobooks-audio-speed')||1);$('#audio-speed').value=String(audio.playbackRate);player.hidden=false
-    playbackSession.open({identity:key(item),item,audio,resumeAt:preparedAudio?0:Number(item.progress?.position_seconds||0),quality:effectivePlaybackQuality()})
+    playbackSession.open({identity:key(item),item,audio,resumeAt:preparedAudio?0:startPosition(item),quality:effectivePlaybackQuality()})
     playerQueue.sync(music.queue, active)
     if('mediaSession'in navigator){const mediaArtwork=item.player_artwork_url||item.artwork_url;navigator.mediaSession.metadata=new MediaMetadata({title:item.title,artist:item.artist||'',album:item.album||item.series||'',artwork:mediaArtwork?[{src:mediaArtwork}]:[]})}
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createAudioProgress } from '../static/audio-progress.js'
+import { createAudioProgress, startPosition } from '../static/audio-progress.js'
 import { createPassiveProgressOwnership, shouldUploadPassiveProgress } from '../static/passive-progress-ownership.js'
 
 const storage = () => {
@@ -315,4 +315,18 @@ test('an inactive stale player must catch up after playback is activated', async
   assert.equal(await progress.save(true), true)
   assert.equal(calls.length, 3)
   assert.equal(calls.at(-1).value.expected_revision, 5)
+})
+
+test('a song always starts from the beginning; audiobooks and podcasts continue where you stopped', () => {
+  const progress = { position_seconds: 95.5 }
+  assert.equal(startPosition({ library_kind: 'music', progress }), 0, 'a saved song position must not be resumed')
+  assert.equal(startPosition({ library_kind: 'audiobooks', progress }), 95.5)
+  assert.equal(startPosition({ library_kind: 'podcasts', progress }), 95.5)
+})
+
+test('with no usable saved position playback starts at zero', () => {
+  assert.equal(startPosition({ library_kind: 'audiobooks' }), 0)
+  assert.equal(startPosition({ library_kind: 'audiobooks', progress: { position_seconds: 'x' } }), 0)
+  assert.equal(startPosition({ library_kind: 'audiobooks', progress: { position_seconds: -4 } }), 0)
+  assert.equal(startPosition(null), 0)
 })
