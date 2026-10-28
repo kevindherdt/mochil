@@ -807,6 +807,12 @@ test("the page keeps a margin on the left of the cards and buttons", function()
     assert(not find(indent, function(w) return w.subtitle ~= nil end), "the title bar spans the screen, outside the margin")
 end)
 
+test("the designed page has no version footer (it is under Plugin version)", function()
+    local plugin = H.newPlugin()
+    local text = pageText(openHome(plugin, function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end))
+    assert(not text:find("BoboBooks " .. plugin.release, 1, true), "the footer is back:\n" .. text)
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.6.5"
+BoboBooks.release = "1.6.6"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -1001,7 +1001,6 @@ function BoboBooks:buildHomeWidget(home, failure)
             end
         end
     end
-    add(TextWidget:new{text = "BoboBooks " .. BoboBooks.release, face = Font:getFace("cfont", 14), max_width = inner})
     -- The title bar spans the screen; everything under it keeps a margin on the left (the widths already leave the right one).
     local indented = FrameContainer:new{bordersize = 0, padding = 0, margin = 0, padding_left = margin, body}
     local page = VerticalGroup:new{align = "left", titlebar, indented}
