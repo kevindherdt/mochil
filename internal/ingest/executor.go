@@ -27,6 +27,7 @@ type Executor struct {
 	sourceRoot   string
 	targetRoot   string
 	journal      *JournalStore
+	imported     *ImportedStore
 	maxFileBytes int64
 	now          func() time.Time
 	commit       func(JournalEntry) (bool, error)
@@ -53,7 +54,8 @@ func NewExecutor(sourceRoot, targetRoot string, journal *JournalStore, maxFileBy
 	if withinRoot(source, target) || withinRoot(target, source) {
 		return nil, errors.New("incoming and managed roots must be separate and non-overlapping")
 	}
-	executor := &Executor{sourceRoot: source, targetRoot: target, journal: journal, maxFileBytes: maxFileBytes, now: time.Now}
+	executor := &Executor{sourceRoot: source, targetRoot: target, journal: journal, imported: newImportedStore(journal.path), maxFileBytes: maxFileBytes, now: time.Now}
+	executor.seedImported()
 	executor.commit = executor.commitEntry
 	return executor, nil
 }
@@ -247,6 +249,7 @@ func (e *Executor) executeVerified(journal Journal, index int, transaction Trans
 	if err = e.saveTransaction(&journal, index, transaction); err != nil {
 		return Transaction{}, err
 	}
+	e.markImported(transaction)
 	_ = os.Remove(filepath.Join(e.targetRoot, ".ingest", transaction.ID))
 	return transaction, nil
 }
@@ -303,6 +306,7 @@ func (e *Executor) RecoverContext(ctx context.Context, id string) (Transaction, 
 		transaction, err = Transition(transaction, TransactionCommitted, e.now(), "")
 		if err == nil {
 			err = e.saveTransaction(&journal, index, transaction)
+			e.markImported(transaction)
 		}
 	case TransactionCommitted:
 		for _, entry := range transaction.Entries {
@@ -444,5 +448,19 @@ func (e *Executor) ForTarget(targetRoot string) (*Executor, error) {
 	}
 	digest := sha256.Sum256([]byte(filepath.Clean(resolved)))
 	journal := NewJournalStore(strings.TrimSuffix(e.journal.path, ".json") + "-" + hex.EncodeToString(digest[:6]) + ".json")
-	return NewExecutor(e.sourceRoot, targetRoot, journal, e.maxFileBytes)
+	child, err := NewExecutor(e.sourceRoot, targetRoot, journal, e.maxFileBytes)
+	if err != nil {
+		return nil, err
+	}
+	child.imported = e.imported
+	child.seedImported()
+	return child, nil
+}
+
+func (e *Executor) markImported(transaction Transaction) {
+	paths := make([]string, 0, len(transaction.Entries))
+	for _, entry := range transaction.Entries {
+		paths = append(paths, entry.SourcePath)
+	}
+	e.imported.Mark(paths...)
 }

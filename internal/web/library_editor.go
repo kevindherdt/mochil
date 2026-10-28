@@ -720,6 +720,7 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		}
 		scanned += len(found.Items)
 		for _, row := range matchImports(found.Items, books) {
+			row.Copied = m.managedIngest.Imported().Has(row.SourcePath)
 			if len(wanted) == 0 || wanted[row.Status] {
 				items = append(items, row)
 			}

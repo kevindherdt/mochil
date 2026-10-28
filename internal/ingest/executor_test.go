@@ -394,3 +394,37 @@ func moveToCommitting(t *testing.T, executor *Executor, journal *JournalStore, p
 	}
 	return committing
 }
+
+func TestCopiedBooksAreRememberedAcrossRestartsAndSeededFromTheJournal(t *testing.T) {
+	executor, incoming, managed, journal := newTestExecutor(t, 1<<20)
+	if err := os.WriteFile(filepath.Join(incoming, "a.epub"), []byte("a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(incoming, "b.epub"), []byte("b"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	planned, err := executor.Plan([]PlanEntry{{SourcePath: "a.epub", TargetPath: "A/a.epub"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if executor.Imported().Has("a.epub") {
+		t.Fatal("a book counted as copied before it was copied")
+	}
+	if _, err = executor.Execute(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !executor.Imported().Has("a.epub") || executor.Imported().Has("b.epub") {
+		t.Fatal("only the copied book should be remembered")
+	}
+	// A new process (or a second device) reads the same server-side record.
+	again, err := NewExecutor(incoming, managed, journal, 1<<20)
+	if err != nil || !again.Imported().Has("a.epub") {
+		t.Fatalf("restart forgot the copied book: %v", err)
+	}
+	// Losing the record still recovers what the journal knows.
+	_ = os.Remove(strings.TrimSuffix(journal.path, ".json") + "-imported.json")
+	seeded, err := NewExecutor(incoming, managed, journal, 1<<20)
+	if err != nil || !seeded.Imported().Has("a.epub") {
+		t.Fatalf("journal did not seed the record: %v", err)
+	}
+}

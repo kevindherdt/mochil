@@ -12,13 +12,11 @@ const mode = recall("bobobooks-theme-mode") || recall("bobobooks-theme") || "sys
 root.dataset.palette = recall("bobobooks-palette") || "bobobooks";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
-const copiedKey = "bobobooks-import-copied";
-const loadCopied = () => { try { return new Set(JSON.parse(recall(copiedKey) || "[]")); } catch (_) { return new Set(); } };
 
 const state = {
   libraries: [], library: "", naming: recall("bobobooks-import-naming") || "default", into: recall("bobobooks-import-into") || "", destinations: [], dest: {}, hideCopied: recall("bobobooks-import-hide-copied") === "1", filter: "fresh",
   rows: [], cursor: "", scanned: 0, enabled: true, loading: false,
-  sort: { key: "", dir: "asc" }, managed: { directory: "", library: null }, selected: new Set(), anchor: "", edits: {}, targets: {}, copied: loadCopied(), focus: { row: 0, col: 0 }, editing: false,
+  sort: { key: "", dir: "asc" }, managed: { directory: "", library: null }, selected: new Set(), anchor: "", edits: {}, targets: {}, copied: new Set(), focus: { row: 0, col: 0 }, editing: false,
 };
 
 // Where a book goes: its own choice, otherwise the page's default. The saved name is the layout's name inside that
@@ -48,6 +46,8 @@ async function load(append = false) {
     const known = new Set(state.rows.map((row) => row.source_path));
     const start = append ? state.rows.length : 0;
     const fresh = (append ? reply.items.filter((row) => !known.has(row.source_path)) : reply.items).map((row, i) => ({ ...row, order: start + i }));
+    // The server remembers what was copied, so every device shows the same marks.
+    for (const row of fresh) if (row.copied) state.copied.add(row.source_path);
     state.rows = append ? [...state.rows, ...fresh] : fresh;
     state.destinations = reply.destinations || [];
     if (state.into && !state.destinations.some((d) => d.id === state.into)) state.into = "";
@@ -312,7 +312,6 @@ async function copyAll(ready, blocked) {
     } catch (error) { failures.push(error.message); }
     progress(copied, "Copying…");
   }
-  remember(copiedKey, JSON.stringify([...state.copied].slice(-20000)));
   const copiedRows = ready.map((entry) => rowsByPath.get(entry.source_path)).filter((row) => row && state.copied.has(row.source_path));
   const touched = [...new Set(copiedRows.map(destinationId).filter(Boolean))];
   for (const id of touched) { try { await api("/api/library-scan", { method: "POST", body: { library_id: id } }); } catch (_) {} }

@@ -26,6 +26,7 @@ type importExisting struct {
 type importRow struct {
 	ingest.DiscoveryItem
 	Status   string          `json:"status"`
+	Copied   bool            `json:"copied,omitempty"`
 	Existing *importExisting `json:"existing,omitempty"`
 }
 
