@@ -24,22 +24,45 @@ func (h *Hardcover) SetStatus(ctx context.Context, title string, authors []strin
 	if status != HardcoverReading && status != HardcoverRead {
 		return fmt.Errorf("unsupported Hardcover status %d", status)
 	}
+	bookID, err := h.findBookID(ctx, title, authors)
+	if err != nil {
+		return err
+	}
+	return h.SetStatusByID(ctx, bookID, status)
+}
+
+// findBookID looks for the one Hardcover book that is clearly this one. The title alone is searched first: adding
+// the author to the search text lets bundles and study guides crowd the real book out of the first results.
+func (h *Hardcover) findBookID(ctx context.Context, title string, authors []string) (string, error) {
 	author := ""
 	if len(authors) > 0 {
 		author = authors[0]
 	}
-	suggestions, err := h.Search(ctx, Query{Title: title, Author: author})
-	if err != nil {
-		return err
+	queries := []Query{{Title: title}}
+	if author != "" {
+		queries = append(queries, Query{Title: title, Author: author})
 	}
-	bookID := ""
-	for _, suggestion := range suggestions {
-		if sameTitle(suggestion.Title, title) && sharesAuthor(suggestion.Authors, authors) {
-			bookID = suggestion.ProviderID
-			break
+	for _, query := range queries {
+		suggestions, err := h.Search(ctx, query)
+		if err != nil {
+			return "", err
+		}
+		for _, suggestion := range suggestions {
+			if sameTitle(suggestion.Title, title) && sharesAuthor(suggestion.Authors, authors) {
+				return suggestion.ProviderID, nil
+			}
 		}
 	}
-	if bookID == "" {
+	return "", ErrHardcoverNoMatch
+}
+
+// SetStatusByID is SetStatus for a book whose Hardcover id is already known, for instance one the reader chose
+// in the Metadata suggestions. It never moves a finished book back to reading.
+func (h *Hardcover) SetStatusByID(ctx context.Context, bookID string, status int) error {
+	if status != HardcoverReading && status != HardcoverRead {
+		return fmt.Errorf("unsupported Hardcover status %d", status)
+	}
+	if atoi(bookID) <= 0 {
 		return ErrHardcoverNoMatch
 	}
 	var me struct {

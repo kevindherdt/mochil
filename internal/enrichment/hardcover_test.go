@@ -133,3 +133,61 @@ func TestHardcoverShelfSkipsABookItCannotMatchClearly(t *testing.T) {
 		t.Fatalf("a book with no author and a punctuation-only difference should match: %v", err)
 	}
 }
+
+func TestHardcoverShelfFindsTheBookByTitleWhenTheAuthorSearchIsCrowdedOut(t *testing.T) {
+	var calls []string
+	provider := NewHardcover("private-token", &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		raw, _ := io.ReadAll(request.Body)
+		body := string(raw)
+		response := `{"data":{}}`
+		switch {
+		case strings.Contains(body, "SearchBooks") && strings.Contains(body, "Gibson"):
+			response = `{"data":{"search":{"ids":[9]}}}` // with the author in the text, only a bundle comes back
+		case strings.Contains(body, "SearchBooks"):
+			response = `{"data":{"search":{"ids":[5]}}}`
+		case strings.Contains(body, "BookDetails") && strings.Contains(body, "9"):
+			response = `{"data":{"books":[{"id":9,"title":"Neuromancer Collection 4 Books Bundle","slug":"b","contributions":[{"author":{"name":"William Gibson"}}]}]}}`
+		case strings.Contains(body, "BookDetails"):
+			response = `{"data":{"books":[{"id":5,"title":"Neuromancer","slug":"n","contributions":[{"author":{"name":"William Gibson"}}]}]}}`
+		case strings.Contains(body, "CurrentUser"):
+			response = `{"data":{"me":[{"id":7}]}}`
+		case strings.Contains(body, "ExistingShelfEntry"):
+			response = `{"data":{"user_books":[]}}`
+		case strings.Contains(body, "AddToShelf"):
+			calls = append(calls, body)
+			response = `{"data":{"insert_user_book":{"error":null}}}`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response))}, nil
+	})})
+	if err := provider.SetStatus(context.Background(), "Neuromancer", []string{"William Gibson"}, HardcoverReading); err != nil || len(calls) != 1 || !strings.Contains(calls[0], `"book":5`) {
+		t.Fatalf("err=%v calls=%v, want the real novel (5), not the bundle (9)", err, calls)
+	}
+}
+
+func TestHardcoverShelfUsesAKnownIDWithoutSearching(t *testing.T) {
+	var calls []string
+	searched := false
+	provider := NewHardcover("private-token", &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		raw, _ := io.ReadAll(request.Body)
+		body := string(raw)
+		response := `{"data":{}}`
+		switch {
+		case strings.Contains(body, "SearchBooks"):
+			searched = true
+		case strings.Contains(body, "CurrentUser"):
+			response = `{"data":{"me":[{"id":7}]}}`
+		case strings.Contains(body, "ExistingShelfEntry"):
+			response = `{"data":{"user_books":[]}}`
+		case strings.Contains(body, "AddToShelf"):
+			calls = append(calls, body)
+			response = `{"data":{"insert_user_book":{"error":null}}}`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response))}, nil
+	})})
+	if err := provider.SetStatusByID(context.Background(), "1643933", HardcoverRead); err != nil || searched || len(calls) != 1 || !strings.Contains(calls[0], `"book":1643933`) {
+		t.Fatalf("err=%v searched=%v calls=%v", err, searched, calls)
+	}
+	if err := provider.SetStatusByID(context.Background(), "", HardcoverRead); !errors.Is(err, ErrHardcoverNoMatch) {
+		t.Fatalf("an empty id: err=%v", err)
+	}
+}

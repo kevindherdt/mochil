@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"opdshelf/internal/accounts"
+	"opdshelf/internal/catalog"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -15,8 +16,9 @@ import (
 )
 
 type shelfRecorder struct {
-	mu      sync.Mutex
-	changes []string
+	mu       sync.Mutex
+	changes  []string
+	searches int
 }
 
 func (r *shelfRecorder) add(change string) {
@@ -38,6 +40,9 @@ func fakeHardcover(recorder *shelfRecorder) *enrichment.Hardcover {
 		response := `{"data":{}}`
 		switch {
 		case strings.Contains(body, "SearchBooks"):
+			recorder.mu.Lock()
+			recorder.searches++
+			recorder.mu.Unlock()
 			response = `{"data":{"search":{"ids":[5]}}}`
 		case strings.Contains(body, "BookDetails"):
 			response = `{"data":{"books":[{"id":5,"title":"Dune","slug":"dune","contributions":[{"author":{"name":"Frank Herbert"}}]}]}}`
@@ -129,5 +134,25 @@ func TestABookAlreadyInProgressIsAnnouncedOncePerRun(t *testing.T) {
 	time.Sleep(1500 * time.Millisecond)
 	if got = recorder.got(); len(got) != 1 {
 		t.Fatalf("shelf writes = %d, want one even after three page turns", len(got))
+	}
+}
+
+func TestAHardcoverBookChosenInMetadataIsUsedWithoutSearching(t *testing.T) {
+	server, _ := browseTestServer(t)
+	overrides, err := catalog.OpenOverrideStore(filepath.Join(t.TempDir(), "overrides.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := overrides.SetArtwork("books", "a1", "https://assets.hardcover.app/dune.jpg", "Hardcover", "777"); err != nil {
+		t.Fatal(err)
+	}
+	server.metadataOverrides = overrides
+	recorder := &shelfRecorder{}
+	server.hardcover = fakeHardcover(recorder)
+	if sent, err := server.sendToHardcover(hardcoverJob{account: "anyone", event: reading.Reading, library: "books", book: "a1"}); !sent || err != nil {
+		t.Fatalf("sent=%v err=%v", sent, err)
+	}
+	if got := recorder.got(); len(got) != 1 || !strings.Contains(got[0], `"book":777`) || recorder.searches != 0 {
+		t.Fatalf("writes=%v searches=%d, want the linked book 777 and no search", got, recorder.searches)
 	}
 }

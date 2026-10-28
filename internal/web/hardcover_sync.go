@@ -77,7 +77,13 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) (bool, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	err := m.hardcover.SetStatus(ctx, book.Title, book.Authors, status)
+	var err error
+	// A Hardcover book the reader chose in the Metadata suggestions is linked for certain, so no guessing is needed.
+	if linked, ok := m.hardcoverLink(lib.ID, book.ID); ok {
+		err = m.hardcover.SetStatusByID(ctx, linked, status)
+	} else {
+		err = m.hardcover.SetStatus(ctx, book.Title, book.Authors, status)
+	}
 	switch {
 	case err == nil:
 		slog.Info("Hardcover shelf updated", "title", book.Title, "status", status)
@@ -105,4 +111,16 @@ func publicationKind(kind string) bool {
 		return true
 	}
 	return false
+}
+
+// hardcoverLink returns the Hardcover book id saved when the reader picked a Hardcover suggestion for this book.
+func (m *multiServer) hardcoverLink(libraryID, bookID string) (string, bool) {
+	if m.metadataOverrides == nil {
+		return "", false
+	}
+	value, ok := m.metadataOverrides.Get(libraryID, bookID)
+	if !ok || value.Provider != "Hardcover" || value.ProviderID == "" {
+		return "", false
+	}
+	return value.ProviderID, true
 }
