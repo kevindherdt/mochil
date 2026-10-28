@@ -1,5 +1,5 @@
 import { loadHLSClient } from './hls-client.js?v=1'
-import { qualityHLSURL } from './playback-quality.js?v=1'
+import { qualityHLSURL } from './playback-quality.js?v=2'
 
 export function createAudioCompatibility({ loadClient = loadHLSClient, setStatus = () => {} } = {}) {
   let player

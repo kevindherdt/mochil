@@ -14,7 +14,7 @@ const [app, deferredAudio, audioLibrary, deferredVideo, videoLibrary] = await Pr
 test("Home owns only the bounded audio continuation bootstrap", () => {
   assert.doesNotMatch(app, /^import .*audio-library\.js/m);
   assert.match(app, /createDeferredAudioController/);
-  assert.match(deferredAudio, /import\("\.\/audio-library\.js\?v=129"\)/);
+  assert.match(deferredAudio, /import\("\.\/audio-library\.js\?v=130"\)/);
   assert.match(deferredAudio, /createAudioContinueRail/);
   assert.doesNotMatch(audioLibrary, /createAudioContinueRail/);
 });
@@ -22,7 +22,7 @@ test("Home owns only the bounded audio continuation bootstrap", () => {
 test("Home owns only the bounded video continuation bootstrap", () => {
   assert.doesNotMatch(app, /^import .*video-library\.js/m);
   assert.match(app, /createDeferredVideoController/);
-  assert.match(deferredVideo, /import\("\.\/video-library\.js\?v=48"\)/);
+  assert.match(deferredVideo, /import\("\.\/video-library\.js\?v=49"\)/);
   assert.match(deferredVideo, /createVideoContinueRail/);
   assert.doesNotMatch(videoLibrary, /createVideoContinueRail/);
 });

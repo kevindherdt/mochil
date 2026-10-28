@@ -30,3 +30,15 @@ export async function loadPlaybackQualityPolicy(requestJSON, storage = globalThi
     // Defaults remain useful while offline or during a rolling server update.
   }
 }
+
+const targetKbps = { high: 192, medium: 128, low: 80 }
+
+// worthConverting says whether a converted stream would actually be smaller. A file that is already close to or below
+// the target gains nothing from being re-encoded, and re-encoding costs the server CPU and the listener a delay, so it
+// is played as it is. A file whose bitrate is unknown is converted, as before.
+export function worthConverting(item, quality) {
+  const target = targetKbps[quality]
+  const bitrate = Number(item?.bitrate)
+  if (!target || !(bitrate >= 1000)) return Boolean(target)
+  return bitrate > target * 1000 * 1.1
+}

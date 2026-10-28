@@ -1,7 +1,7 @@
 import { createVideoProgress } from "./video-progress.js?v=1";
 import { loadHLSClient } from "./hls-client.js?v=1";
 import { mountVideoPlayer } from "./video-player-template.js?v=1";
-import { effectivePlaybackQuality, qualityHLSURL } from "./playback-quality.js?v=1";
+import { effectivePlaybackQuality, qualityHLSURL } from "./playback-quality.js?v=2";
 import { createMediaSeekOrigin } from "./media-seek-origin.js?v=1";
 import {
   preferredVideoTrack,
