@@ -154,3 +154,16 @@
 .audio-player-queue>footer button:hover{background:var(--surface)}
 .audio-player-queue>footer button:disabled{opacity:.35;cursor:default}
 @media (max-width:680px){.audio-player-queue{inset:68px 10px 62px}.audio-player.expanded .audio-expanded-transport{gap:9px}}
+
+/* Expanded player: one evenly spaced row of controls, all of the same quiet style, with a clear main button. */
+.audio-player.expanded .audio-expanded-transport{justify-content:space-evenly;gap:0}
+.audio-player.expanded .audio-expanded-transport button,.audio-player.expanded .audio-player-favorite,.audio-player.expanded .audio-player-more>summary{width:48px;height:48px;border-radius:50%;background:transparent;box-shadow:none;color:var(--text)}
+.audio-player.expanded .audio-expanded-transport button svg,.audio-player.expanded .audio-player-favorite svg,.audio-player.expanded .audio-player-more>summary svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.audio-player.expanded .audio-expanded-transport button:hover,.audio-player.expanded .audio-player-favorite:hover,.audio-player.expanded .audio-player-more>summary:hover{background:var(--raised)}
+.audio-player.expanded .audio-expanded-transport #audio-play-large{width:64px;height:64px;background:var(--accent);color:var(--accent-ink)}
+.audio-player.expanded .audio-expanded-transport #audio-play-large svg{width:28px;height:28px;fill:currentColor;stroke:none}
+.audio-player.expanded .audio-expanded-transport #audio-play-large:hover{background:var(--accent);filter:brightness(1.06)}
+.audio-player.expanded .audio-player-favorite.active{color:var(--accent)}
+.audio-player.expanded .audio-player-favorite.active svg{fill:currentColor}
+/* Status (including "lost its connection") may wrap instead of being cut off. */
+.audio-player.expanded .audio-player-copy #audio-context{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}

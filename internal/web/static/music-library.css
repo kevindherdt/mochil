@@ -77,3 +77,10 @@
   min-height: 44px;
 }
 .audio-layout-state{display:none!important}
+
+/* On a phone the grid/list pair becomes one button that switches to the other layout, so the tabs keep their room. */
+@media(max-width:760px){
+  .audio-browse-head .layout-toggle{padding:0;background:transparent;gap:0}
+  .audio-browse-head .layout-toggle button[aria-pressed="true"]{display:none}
+  .audio-browse-head .layout-toggle button{color:var(--text)}
+}
