@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { describeVoice, voiceCardsHTML, languageChoices, filterVoices, chipsHTML } from '../static/narration-voices-settings.js'
 
 test('a voice is described by its language and length', () => {
-  assert.equal(describeVoice({ language: 'dutch', seconds: 17.97 }), 'Dutch · 18 s recording')
+  assert.equal(describeVoice({ language: 'dutch', seconds: 17.97 }), 'Dutch · 18 s')
   assert.equal(describeVoice({ language: 'english' }), 'English')
   assert.equal(describeVoice({}), 'English')
 })

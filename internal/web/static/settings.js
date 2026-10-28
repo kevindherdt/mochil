@@ -1,6 +1,6 @@
 import { createAccountsSettings } from "./accounts-settings.js?v=2";
 import { createModulesSettings } from "./modules-settings.js?v=2";
-import { createNarrationVoices } from "./narration-voices-settings.js?v=5";
+import { createNarrationVoices } from "./narration-voices-settings.js?v=6";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=1";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
 import { createLibrarySettings } from "./library-settings.js?v=4";
@@ -18,6 +18,8 @@ export function firstInvalidGlobalSetting(inputs) {
     (input) =>
       input.closest("[data-settings-panel]")?.dataset.settingsPanel !==
         "accounts" &&
+      // A field inside its own <form> (like "Make a new voice") is checked when that form is sent, not by Save changes.
+      !input.form &&
       !input.disabled &&
       !input.checkValidity(),
   );
@@ -180,7 +182,10 @@ export function createSettings({
         const tab =
           panel && $(`[data-settings-tab="${panel.dataset.settingsPanel}"]`);
         tab?.click();
-        invalid.closest(".library-form")?.setAttribute("open", "");
+        // Open every collapsed section around the field so the problem is on screen, not hidden in a closed list.
+        for (let el = invalid.parentElement; el; el = el.parentElement)
+          if (el.tagName === "DETAILS") el.open = true;
+        invalid.scrollIntoView?.({ block: "center" });
         invalid.reportValidity();
         invalid.focus();
         $("#settings-status").textContent = "Complete the highlighted field";

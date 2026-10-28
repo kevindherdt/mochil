@@ -8,10 +8,10 @@ const SAMPLE = { english: 'Hello! This is how I sound when I read your books alo
 const MAX_RECORDING_SECONDS = 30
 
 export const describeVoice = voice =>
-  [languageName(voice.language || 'english'), voice.seconds ? `${Math.round(voice.seconds)} s recording` : ''].filter(Boolean).join(' · ')
+  [languageName(voice.language || 'english'), voice.seconds ? `${Math.round(voice.seconds)} s` : ''].filter(Boolean).join(' · ')
 
 export function voiceCardsHTML(voices) {
-  return voices.map(voice => `<div class="nv-card" data-voice="${escapeHTML(voice.id)}" data-language="${escapeHTML(voice.language || 'english')}"><div><strong>${escapeHTML(voice.name)}</strong><small>${escapeHTML(describeVoice(voice))}</small></div><button type="button" data-action="try" aria-label="Hear ${escapeHTML(voice.name)}">Hear</button>${voice.custom ? `<details class="nv-more"><summary aria-label="More for ${escapeHTML(voice.name)}">⋯</summary><div class="nv-actions"><button type="button" data-action="listen">Original recording</button><button type="button" data-action="rename">Rename</button><button type="button" data-action="delete">Delete</button></div></details>` : ''}</div>`).join('')
+  return voices.map(voice => `<div class="nv-card" data-voice="${escapeHTML(voice.id)}" data-language="${escapeHTML(voice.language || 'english')}" title="${escapeHTML(voice.name)}"><div><strong>${escapeHTML(voice.name)}</strong><small>${escapeHTML(describeVoice(voice))}</small></div><button type="button" data-action="try" aria-label="Hear ${escapeHTML(voice.name)}">Hear</button>${voice.custom ? `<details class="nv-more"><summary aria-label="More for ${escapeHTML(voice.name)}">⋯</summary><div class="nv-actions"><button type="button" data-action="listen">Original recording</button><button type="button" data-action="rename">Rename</button><button type="button" data-action="delete">Delete</button></div></details>` : ''}</div>`).join('')
 }
 
 export function chipsHTML(choices, selected) {

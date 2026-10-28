@@ -20,6 +20,13 @@ test('global settings still report the first invalid enabled field', () => {
 	assert.equal(firstInvalidGlobalSetting([disabledInvalid, invalidSource]), invalidSource)
 })
 
+test('a field inside its own form, like making a new voice, never blocks Save changes', () => {
+	const voiceName = { ...input('modules', false), form: { id: 'nv-form' } }
+	const libraryPath = input('libraries', false)
+	assert.equal(firstInvalidGlobalSetting([voiceName]), undefined)
+	assert.equal(firstInvalidGlobalSetting([voiceName, libraryPath]), libraryPath, 'a real library problem is still reported')
+})
+
 test('manga libraries prefer CBZ while ordinary books prefer EPUB', () => {
 	assert.deepEqual(defaultPreferredFormats('manga'), ['cbz', 'pdf', 'epub'])
 	assert.deepEqual(defaultPreferredFormats('books'), ['epub', 'pdf', 'mobi', 'azw3'])
