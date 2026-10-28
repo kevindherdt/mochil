@@ -28,3 +28,13 @@ body.vault-reading main{height:calc(var(--visible-height,100dvh) - var(--masthea
 .vault-task>label{display:flex;align-items:baseline;gap:.65rem;min-height:44px;cursor:pointer}
 .vault-task input{accent-color:var(--accent);flex:none}
 .vault-task-status{color:var(--text);font-size:.875rem}
+
+/* The wiki fills the screen and never scrolls as a page: the sidebar and the note each scroll inside their own box. */
+html:has(body.vault-reading){overflow:hidden;overscroll-behavior:none}
+body.vault-reading{position:fixed;inset:0;width:100%}
+.vault-library-view{overflow:hidden}
+.vault-library-view>.document-index{min-height:0;height:100%}
+.vault-browser{box-sizing:border-box}
+.vault-workspace>aside>.vault-tree{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.vault-workspace{grid-template-rows:minmax(0,1fr)}
+.vault-workspace>aside{min-height:0}
