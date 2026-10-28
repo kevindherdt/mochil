@@ -9,6 +9,7 @@ import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosit
 import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
 import { mountReadiumNarration } from '/assets/readium-narration.js?v=9'
 import { createReaderSearch } from '/assets/reader-search.js?v=3'
+import { createReaderHardcover } from '/assets/reader-hardcover.js?v=1'
 import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
 import { tapAction, savedTapZones, nextTapZones } from '/assets/tap-zones.js?v=2'
 import { applyMotion } from '/assets/motion-preference.js?v=1'
@@ -289,6 +290,10 @@ try {
     list.append(button)
   }
   if (!entries.length) list.textContent = 'This book does not provide a table of contents.'
+  // What this book is matched to on Hardcover, checked each time the contents are opened.
+  const hardcover = createReaderHardcover({ document, library, id })
+  hardcover.refresh()
+  $('#toc').addEventListener('click', () => hardcover.refresh())
   // Search: chapters are read from the same URLs the reader shows, and the hit is marked once it is on screen.
   const titles = new Map(entries.map(({ link }) => [link.href.split('#')[0], link.title]))
   const chapterFrame = () => navigator._cframes?.[0]?.window

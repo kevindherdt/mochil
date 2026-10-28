@@ -1,7 +1,9 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"os"
@@ -47,6 +49,18 @@ func (s *hardcoverLinkStore) get(libraryID, bookID string) (string, bool) {
 	defer s.mu.RUnlock()
 	id, ok := s.ids[linkKey(libraryID, bookID)]
 	return id, ok
+}
+
+// all returns every link as library, book and Hardcover id.
+func (s *hardcoverLinkStore) all() [][3]string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([][3]string, 0, len(s.ids))
+	for key, id := range s.ids {
+		library, book, _ := strings.Cut(key, "\x00")
+		out = append(out, [3]string{library, book, id})
+	}
+	return out
 }
 
 func (s *hardcoverLinkStore) set(libraryID, bookID, hardcoverID string) error {
@@ -96,6 +110,82 @@ func writeJSONFile(path string, value any, tempPattern string) error {
 		return err
 	}
 	return os.Rename(temp.Name(), path)
+}
+
+// hardcoverMatch is what one library book was matched to on Hardcover, kept so the reader can check it.
+type hardcoverMatch struct {
+	Library          string   `json:"library"`
+	Book             string   `json:"book"`
+	Title            string   `json:"title"`
+	Authors          []string `json:"authors"`
+	HardcoverID      string   `json:"hardcover_id"`
+	HardcoverTitle   string   `json:"hardcover_title,omitempty"`
+	HardcoverAuthors []string `json:"hardcover_authors,omitempty"`
+	URL              string   `json:"url,omitempty"`
+	How              string   `json:"how"` // "matched" by name, or "linked" by hand
+	Result           string   `json:"result"`
+	At               int64    `json:"at"`
+}
+
+const maximumHardcoverMatches = 500
+
+// hardcoverMatches keeps the newest matches, newest first.
+type hardcoverMatches struct {
+	mu    sync.Mutex
+	path  string
+	items []hardcoverMatch
+}
+
+func (s *hardcoverMatches) open(path string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.path = path
+	if path == "" {
+		return nil
+	}
+	var stored struct {
+		Items []hardcoverMatch `json:"items"`
+	}
+	if err := statefile.DecodeJSON(path, 4<<20, &stored); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	s.items = stored.Items
+	return nil
+}
+
+func (s *hardcoverMatches) put(match hardcoverMatch) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, existing := range s.items {
+		if existing.Library == match.Library && existing.Book == match.Book {
+			s.items = append(s.items[:i:i], s.items[i+1:]...)
+			break
+		}
+	}
+	s.items = append([]hardcoverMatch{match}, s.items...)
+	if len(s.items) > maximumHardcoverMatches {
+		s.items = s.items[:maximumHardcoverMatches]
+	}
+	if s.path != "" {
+		_ = writeJSONFile(s.path, map[string]any{"items": s.items}, ".hardcover-matches-*")
+	}
+}
+
+func (s *hardcoverMatches) get(libraryID, bookID string) (hardcoverMatch, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, existing := range s.items {
+		if existing.Library == libraryID && existing.Book == bookID {
+			return existing, true
+		}
+	}
+	return hardcoverMatch{}, false
+}
+
+func (s *hardcoverMatches) list() []hardcoverMatch {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]hardcoverMatch{}, s.items...)
 }
 
 // hardcoverSkipped lists the books the sync could not match lately, so the reader can link them by hand.
@@ -212,6 +302,34 @@ func (m *multiServer) apiHardcover(w http.ResponseWriter, r *http.Request) {
 			results = []enrichment.Suggestion{}
 		}
 		writeJSON(w, http.StatusOK, results)
+	case "matches":
+		if r.Method != http.MethodGet {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		m.recordLinkedMatches(r.Context(), "", "")
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": m.hardcoverEnqueue != nil, "items": m.hardcoverMatches.list()})
+	case "match":
+		if r.Method != http.MethodGet {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		libraryID, bookID := r.URL.Query().Get("library"), r.URL.Query().Get("book")
+		if _, _, ok := m.findBook(libraryID + "/" + bookID); !ok {
+			http.NotFound(w, r)
+			return
+		}
+		m.recordLinkedMatches(r.Context(), libraryID, bookID)
+		out := map[string]any{"enabled": m.hardcoverEnqueue != nil, "match": nil, "skipped": false}
+		if match, ok := m.hardcoverMatches.get(libraryID, bookID); ok {
+			out["match"] = match
+		}
+		for _, item := range m.hardcoverSkipped.list() {
+			if item.Library == libraryID && item.Book == bookID {
+				out["skipped"] = true
+			}
+		}
+		writeJSON(w, http.StatusOK, out)
 	case "link":
 		m.apiHardcoverLink(w, r)
 	default:
@@ -244,10 +362,26 @@ func (m *multiServer) apiHardcoverLink(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid Hardcover link", http.StatusBadRequest)
 		return
 	}
+	// Ask Hardcover what the chosen id is, so the choice can be shown back (and a typo in an id is caught).
+	chosen, err := m.hardcover.BookByID(r.Context(), input.ProviderID)
+	if errors.Is(err, enrichment.ErrHardcoverNoMatch) {
+		http.Error(w, "Hardcover has no book with that id", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		status, message := providerConnectionError(err)
+		http.Error(w, message, status)
+		return
+	}
 	if err := m.hardcoverLinks.set(lib.ID, book.ID, input.ProviderID); err != nil {
 		http.Error(w, "The link could not be saved", http.StatusInternalServerError)
 		return
 	}
+	m.hardcoverMatches.put(hardcoverMatch{
+		Library: lib.ID, Book: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...),
+		HardcoverID: input.ProviderID, HardcoverTitle: chosen.Title, HardcoverAuthors: chosen.Authors, URL: chosen.SourceURL,
+		How: "linked", Result: "linked, waiting to be sent", At: time.Now().Unix(),
+	})
 	m.hardcoverSkipped.remove(lib.ID, book.ID)
 	// Send the book's current state now, so it does not wait for the next page turn.
 	account := m.readingAccount(r)
@@ -259,4 +393,30 @@ func (m *multiServer) apiHardcoverLink(w http.ResponseWriter, r *http.Request) {
 		m.hardcoverEnqueue(hardcoverJob{account: account, event: event, library: lib.ID, book: book.ID})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"linked": true, "url": "https://hardcover.app/books/" + url.PathEscape(input.ProviderID), "at": time.Now().Unix()})
+}
+
+// recordLinkedMatches gives a record to links made before records were kept (or by a Metadata suggestion), by asking
+// Hardcover what each linked id is. With a library and book it handles only that one.
+func (m *multiServer) recordLinkedMatches(ctx context.Context, onlyLibrary, onlyBook string) {
+	if m.hardcoverLinks == nil || m.hardcoverEnqueue == nil {
+		return
+	}
+	for _, link := range m.hardcoverLinks.all() {
+		if onlyLibrary != "" && (link[0] != onlyLibrary || link[1] != onlyBook) {
+			continue
+		}
+		if existing, ok := m.hardcoverMatches.get(link[0], link[1]); ok && existing.HardcoverID == link[2] {
+			continue
+		}
+		lib, book, ok := m.findBook(link[0] + "/" + link[1])
+		if !ok {
+			continue
+		}
+		info := m.hardcoverBookInfo(ctx, lib.ID, book.ID, link[2])
+		m.hardcoverMatches.put(hardcoverMatch{
+			Library: lib.ID, Book: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...),
+			HardcoverID: link[2], HardcoverTitle: info.Title, HardcoverAuthors: info.Authors, URL: info.SourceURL,
+			How: "linked", Result: "linked", At: time.Now().Unix(),
+		})
+	}
 }

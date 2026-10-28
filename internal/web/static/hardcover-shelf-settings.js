@@ -1,13 +1,13 @@
-// Books the Hardcover shelf sync could not match by name, with a way to say which Hardcover book each one is.
-// It only shows while the Hardcover module is on.
+// What the Hardcover shelf sync matched each book to, so a wrong guess can be spotted and changed, and the books
+// it could not match, so they can be linked by hand. It only shows while the Hardcover module is on.
 const escape = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 export const hardcoverShelfHTML = `
   <details class="settings-accordion hardcover-shelf" data-hardcover-shelf hidden>
-    <summary><span><strong>Hardcover shelf</strong><small>Books that could not be matched</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary>
+    <summary><span><strong>Hardcover shelf</strong><small>What your books are matched to</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary>
     <div class="settings-accordion-body">
-      <p>Books are matched to Hardcover by title and author. When that fails, a book is listed here after you read it: find it on Hardcover and choose the right entry, and it syncs from then on.</p>
+      <p>Books are matched to Hardcover by title and author. Check the matches here: if one is wrong, press Change and pick the right book. Books that could not be matched wait under “Needs a link” after you read them.</p>
       <div id="hardcover-shelf-list"></div>
       <p id="hardcover-shelf-status" role="status"></p>
     </div>
@@ -23,7 +23,8 @@ export function mountHardcoverShelf(document) {
 export function createHardcoverShelf({ document, $, requestJSON }) {
   mountHardcoverShelf(document);
   const root = () => $("[data-hardcover-shelf]");
-  let items = [];
+  let skipped = [];
+  let matched = [];
   let open = null; // the book being linked: {library, book, query, results, busy}
 
   const keyOf = (item) => `${item.library}/${item.book}`;
@@ -43,35 +44,49 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
       .join("")}</ul>`;
   }
 
-  function render() {
-    const list = $("#hardcover-shelf-list");
-    if (!items.length) {
-      list.innerHTML = "<p>Nothing to link. Every book you have read was matched.</p>";
-      return;
+  function rowMarkup(item, match) {
+    const search = open && keyOf(open) === keyOf(item) ? open : null;
+    const authors = (item.authors || []).join(", ");
+    let detail = "";
+    if (match) {
+      const by = (match.hardcover_authors || []).join(", ");
+      const how = match.how === "linked" ? "linked by you" : "matched by name";
+      detail =
+        `<small class="hardcover-match">On Hardcover: <strong>${escape(match.hardcover_title || `book ${match.hardcover_id}`)}</strong>${by ? ` by ${escape(by)}` : ""} · ${how}` +
+        (match.url ? ` · <a href="${escape(match.url)}" target="_blank" rel="noopener noreferrer">View</a>` : "") +
+        `</small>`;
     }
-    list.innerHTML = `<ul class="hardcover-skipped">${items
-      .map((item) => {
-        const search = open && keyOf(open) === keyOf(item) ? open : null;
-        const authors = (item.authors || []).join(", ");
-        return (
-          `<li data-key="${escape(keyOf(item))}"><div class="hardcover-skipped-row"><span><strong>${escape(item.title)}</strong>${authors ? `<small>${escape(authors)}</small>` : ""}</span>` +
-          (search ? "" : `<button type="button" data-action="find" data-library="${escape(item.library)}" data-book="${escape(item.book)}">Find on Hardcover</button>`) +
-          `</div>` +
-          (search
-            ? `<div class="hardcover-search"><input id="hardcover-search-input" value="${escape(search.query)}" aria-label="Search Hardcover" /><button type="button" data-action="search">Search</button><button type="button" data-action="cancel">Cancel</button></div>${resultsMarkup(search)}`
-            : "") +
-          `</li>`
-        );
-      })
-      .join("")}</ul>`;
+    return (
+      `<li data-key="${escape(keyOf(item))}"><div class="hardcover-skipped-row"><span><strong>${escape(item.title)}</strong>${authors ? `<small>${escape(authors)}</small>` : ""}${detail}</span>` +
+      (search ? "" : `<button type="button" data-action="find" data-library="${escape(item.library)}" data-book="${escape(item.book)}">${match ? "Change" : "Find on Hardcover"}</button>`) +
+      `</div>` +
+      (search
+        ? `<div class="hardcover-search"><input id="hardcover-search-input" value="${escape(search.query)}" aria-label="Search Hardcover" /><button type="button" data-action="search">Search</button><button type="button" data-action="cancel">Cancel</button></div>${resultsMarkup(search)}`
+        : "") +
+      `</li>`
+    );
+  }
+
+  function render() {
+    const needing = skipped.length
+      ? `<ul class="hardcover-skipped">${skipped.map((item) => rowMarkup(item, null)).join("")}</ul>`
+      : "<p>Nothing needs a link. Books Hardcover cannot match by name will appear here after you read them.</p>";
+    const done = matched.length
+      ? `<ul class="hardcover-skipped">${matched.map((match) => rowMarkup(match, match)).join("")}</ul>`
+      : "<p>No books have been sent to Hardcover yet. Read a page of one to see what it is matched to.</p>";
+    $("#hardcover-shelf-list").innerHTML = `<h3>Needs a link</h3>${needing}<h3>Matched to Hardcover</h3>${done}`;
   }
 
   async function load() {
     try {
-      const data = (await requestJSON("/api/metadata/hardcover/skipped")).data;
-      items = data.items || [];
-      root().hidden = !data.enabled;
-      if (data.enabled) render();
+      const [lacking, found] = await Promise.all([
+        requestJSON("/api/metadata/hardcover/skipped"),
+        requestJSON("/api/metadata/hardcover/matches"),
+      ]);
+      skipped = lacking.data.items || [];
+      matched = found.data.items || [];
+      root().hidden = !lacking.data.enabled;
+      if (lacking.data.enabled) render();
     } catch (_) {
       root().hidden = true; // not an administrator, or the module is unavailable
     }
@@ -104,9 +119,10 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ library, book, provider_id: providerID }),
       });
-      items = items.filter((item) => keyOf(item) !== `${library}/${book}`);
       open = null;
-      status("Linked. The book is being sent to your Hardcover shelf now.");
+      status("Linked. The book is being sent to your Hardcover shelf now. If an earlier wrong match was already sent, remove it on hardcover.app.");
+      await load();
+      return;
     } catch (error) {
       status(error.message || "The link could not be saved.");
     }
@@ -118,7 +134,7 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
     if (!target) return;
     const { action } = target.dataset;
     if (action === "find") {
-      const item = items.find((entry) => entry.library === target.dataset.library && entry.book === target.dataset.book);
+      const item = [...skipped, ...matched].find((entry) => entry.library === target.dataset.library && entry.book === target.dataset.book);
       if (!item) return;
       open = { library: item.library, book: item.book, query: item.title, results: null, busy: false };
       status("");

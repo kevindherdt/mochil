@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"opdshelf/internal/accounts"
 	"opdshelf/internal/catalog"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -48,6 +49,8 @@ func fakeHardcover(recorder *shelfRecorder) *enrichment.Hardcover {
 			response = `{"data":{"search":{"ids":[5]}}}`
 		case strings.Contains(body, "BookDetails"):
 			response = `{"data":{"books":[{"id":5,"title":"Dune","slug":"dune","contributions":[{"author":{"name":"Frank Herbert"}}]}]}}`
+		case strings.Contains(body, "BookByID"):
+			response = `{"data":{"books":[{"id":1,"title":"The Hardcover Title","slug":"the-hardcover-title","contributions":[{"author":{"name":"An Author"}}]}]}}`
 		case strings.Contains(body, "CurrentUser"):
 			response = `{"data":{"me":[{"id":7}]}}`
 		case strings.Contains(body, "ExistingShelfEntry"):
@@ -220,6 +223,7 @@ func TestASkippedBookCanBeLinkedByHandAndThenSyncs(t *testing.T) {
 func TestHardcoverLinksSurviveARestartAndRefuseBadInput(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "links.json")
 	server, _ := browseTestServer(t)
+	server.hardcover = fakeHardcover(&shelfRecorder{})
 	if err := server.startHardcoverSync(path); err != nil {
 		t.Fatal(err)
 	}
@@ -276,5 +280,92 @@ func TestTheSkippedListSurvivesARestart(t *testing.T) {
 	}
 	if items := second.hardcoverSkipped.list(); len(items) != 1 || items[0].Title != "Neuromancer" {
 		t.Fatalf("after a restart the list is %+v, want just Neuromancer", items)
+	}
+}
+
+func TestEachSyncedBookKeepsARecordOfWhatItMatchedTo(t *testing.T) {
+	dir := t.TempDir()
+	server, _ := browseTestServer(t)
+	if err := server.startHardcoverSync(filepath.Join(dir, "hardcover-links.json")); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &shelfRecorder{}
+	server.hardcover = fakeHardcover(recorder)
+	if sent, err := server.sendToHardcover(hardcoverJob{account: "anyone", event: reading.Reading, library: "books", book: "a1"}); !sent || err != nil {
+		t.Fatalf("sent=%v err=%v", sent, err)
+	}
+	match, ok := server.hardcoverMatches.get("books", "a1")
+	if !ok || match.How != "matched" || match.HardcoverID != "5" || match.HardcoverTitle != "Dune" || match.Title != "Dune" || match.URL != "https://hardcover.app/books/dune" || match.Result != "added to the shelf" {
+		t.Fatalf("match = %+v, want Dune matched by name to Hardcover book 5", match)
+	}
+	var reply struct {
+		Enabled bool            `json:"enabled"`
+		Match   *hardcoverMatch `json:"match"`
+		Skipped bool            `json:"skipped"`
+	}
+	response := hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/match?library=books&book=a1", "")
+	if err := json.Unmarshal(response.Body.Bytes(), &reply); err != nil || !reply.Enabled || reply.Match == nil || reply.Match.HardcoverTitle != "Dune" || reply.Skipped {
+		t.Fatalf("match endpoint = %d %s", response.Code, response.Body.String())
+	}
+	if response := hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/match?library=books&book=missing", ""); response.Code != http.StatusNotFound {
+		t.Fatalf("an unknown book = %d", response.Code)
+	}
+	// a restart keeps the records
+	second, _ := browseTestServer(t)
+	if err := second.startHardcoverSync(filepath.Join(dir, "hardcover-links.json")); err != nil {
+		t.Fatal(err)
+	}
+	var list struct {
+		Items []hardcoverMatch `json:"items"`
+	}
+	_ = json.Unmarshal(hardcoverRequest(second, http.MethodGet, "/api/metadata/hardcover/matches", "").Body.Bytes(), &list)
+	if len(list.Items) != 1 || list.Items[0].HardcoverTitle != "Dune" {
+		t.Fatalf("after a restart: %+v", list.Items)
+	}
+}
+
+func TestLinkingByHandShowsWhatWasChosenAndChangesTheMatch(t *testing.T) {
+	server, _ := browseTestServer(t)
+	if err := server.startHardcoverSync(""); err != nil {
+		t.Fatal(err)
+	}
+	recorder := &shelfRecorder{}
+	server.hardcover = fakeHardcover(recorder)
+	if sent, err := server.sendToHardcover(hardcoverJob{account: "anyone", event: reading.Reading, library: "books", book: "a1"}); !sent || err != nil {
+		t.Fatalf("sent=%v err=%v", sent, err)
+	}
+	if response := hardcoverRequest(server, http.MethodPost, "/api/metadata/hardcover/link", `{"library":"books","book":"a1","provider_id":"999"}`); response.Code != http.StatusOK {
+		t.Fatalf("link = %d %s", response.Code, response.Body.String())
+	}
+	match, _ := server.hardcoverMatches.get("books", "a1")
+	if match.How != "linked" || match.HardcoverID != "999" || match.HardcoverTitle != "The Hardcover Title" {
+		t.Fatalf("after linking: %+v, want the chosen book shown, not the old guess", match)
+	}
+	// the next send uses the link, and keeps the title that was saved with it
+	if _, err := server.sendToHardcover(hardcoverJob{account: "anyone", event: reading.Finished, library: "books", book: "a1"}); err != nil {
+		t.Fatal(err)
+	}
+	match, _ = server.hardcoverMatches.get("books", "a1")
+	if match.How != "linked" || match.HardcoverID != "999" || match.HardcoverTitle != "The Hardcover Title" || len(server.hardcoverMatches.list()) != 1 {
+		t.Fatalf("after syncing: %+v (one record per book)", match)
+	}
+}
+
+func TestALinkMadeBeforeRecordsWereKeptStillShowsItsMatch(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hardcover-links.json")
+	if err := os.WriteFile(path, []byte(`{"links":{"books\u0000a1":"1643933"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server, _ := browseTestServer(t)
+	server.hardcover = fakeHardcover(&shelfRecorder{})
+	if err := server.startHardcoverSync(path); err != nil {
+		t.Fatal(err)
+	}
+	var reply struct {
+		Match *hardcoverMatch `json:"match"`
+	}
+	response := hardcoverRequest(server, http.MethodGet, "/api/metadata/hardcover/match?library=books&book=a1", "")
+	if err := json.Unmarshal(response.Body.Bytes(), &reply); err != nil || reply.Match == nil || reply.Match.How != "linked" || reply.Match.HardcoverID != "1643933" || reply.Match.HardcoverTitle != "The Hardcover Title" {
+		t.Fatalf("match = %s", response.Body.String())
 	}
 }

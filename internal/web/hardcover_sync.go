@@ -28,11 +28,15 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 		return err
 	}
 	m.hardcoverLinks = links
-	skippedPath := ""
+	skippedPath, matchesPath := "", ""
 	if linksPath != "" {
 		skippedPath = filepath.Join(filepath.Dir(linksPath), "hardcover-skipped.json")
+		matchesPath = filepath.Join(filepath.Dir(linksPath), "hardcover-matches.json")
 	}
 	if err := m.hardcoverSkipped.open(skippedPath); err != nil {
+		return err
+	}
+	if err := m.hardcoverMatches.open(matchesPath); err != nil {
 		return err
 	}
 	jobs := make(chan hardcoverJob, 64)
@@ -98,19 +102,27 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	var (
-		result enrichment.ShelfResult
-		err    error
+		outcome enrichment.ShelfOutcome
+		err     error
+		how     = "matched"
 	)
-	// A Hardcover book the reader chose in the Metadata suggestions is linked for certain, so no guessing is needed.
+	// A Hardcover book the reader linked by hand (or chose in the Metadata suggestions) is known for certain.
 	if linked, ok := m.hardcoverLink(lib.ID, book.ID); ok {
-		result, err = m.hardcover.SetStatusByID(ctx, linked, status)
+		how = "linked"
+		outcome.Result, err = m.hardcover.SetStatusByID(ctx, linked, status)
+		outcome.Book = m.hardcoverBookInfo(ctx, lib.ID, book.ID, linked)
 	} else {
-		result, err = m.hardcover.SetStatus(ctx, book.Title, book.Authors, status)
+		outcome, err = m.hardcover.SetStatus(ctx, book.Title, book.Authors, status)
 	}
 	switch {
 	case err == nil:
-		slog.Info("Hardcover sync", "title", book.Title, "wanted", status, "result", string(result))
+		slog.Info("Hardcover sync", "title", book.Title, "wanted", status, "result", string(outcome.Result), "hardcover", outcome.Book.Title)
 		m.hardcoverSkipped.remove(lib.ID, book.ID)
+		m.hardcoverMatches.put(hardcoverMatch{
+			Library: lib.ID, Book: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...),
+			HardcoverID: outcome.Book.ProviderID, HardcoverTitle: outcome.Book.Title, HardcoverAuthors: outcome.Book.Authors, URL: outcome.Book.SourceURL,
+			How: how, Result: string(outcome.Result), At: time.Now().Unix(),
+		})
 	case errors.Is(err, enrichment.ErrHardcoverNoMatch):
 		slog.Info("Hardcover sync: no matching book, skipped", "title", book.Title, "authors", book.Authors)
 		m.hardcoverSkipped.add(skippedBook{Library: lib.ID, Book: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), At: time.Now().Unix()})
@@ -154,4 +166,15 @@ func (m *multiServer) hardcoverLink(libraryID, bookID string) (string, bool) {
 		return "", false
 	}
 	return value.ProviderID, true
+}
+
+// hardcoverBookInfo describes a linked Hardcover book: what was saved when it was linked, or else a fresh lookup.
+func (m *multiServer) hardcoverBookInfo(ctx context.Context, libraryID, bookID, hardcoverID string) enrichment.Suggestion {
+	if match, ok := m.hardcoverMatches.get(libraryID, bookID); ok && match.HardcoverID == hardcoverID && match.HardcoverTitle != "" {
+		return enrichment.Suggestion{ProviderID: hardcoverID, Title: match.HardcoverTitle, Authors: match.HardcoverAuthors, SourceURL: match.URL}
+	}
+	if book, err := m.hardcover.BookByID(ctx, hardcoverID); err == nil {
+		return book
+	}
+	return enrichment.Suggestion{ProviderID: hardcoverID}
 }

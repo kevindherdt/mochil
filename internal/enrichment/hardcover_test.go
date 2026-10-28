@@ -195,14 +195,14 @@ func TestHardcoverShelfUsesAKnownIDWithoutSearching(t *testing.T) {
 func TestHardcoverShelfReportsWhatItActuallyDid(t *testing.T) {
 	var calls []string
 	ctx := context.Background()
-	if result, _ := hardcoverShelf(t, `[]`, &calls).SetStatus(ctx, "Dune", []string{"Frank Herbert"}, HardcoverReading); result != ShelfAdded {
-		t.Fatalf("new entry: %q", result)
+	if result, _ := hardcoverShelf(t, `[]`, &calls).SetStatus(ctx, "Dune", []string{"Frank Herbert"}, HardcoverReading); result.Result != ShelfAdded || result.Book.ProviderID != "5" || result.Book.Title != "Dune" {
+		t.Fatalf("new entry: %+v", result)
 	}
-	if result, _ := hardcoverShelf(t, `[{"id":1,"status_id":2}]`, &calls).SetStatus(ctx, "Dune", []string{"Frank Herbert"}, HardcoverRead); result != ShelfChanged {
-		t.Fatalf("reading -> read: %q", result)
+	if result, _ := hardcoverShelf(t, `[{"id":1,"status_id":2}]`, &calls).SetStatus(ctx, "Dune", []string{"Frank Herbert"}, HardcoverRead); result.Result != ShelfChanged {
+		t.Fatalf("reading -> read: %+v", result)
 	}
-	if result, _ := hardcoverShelf(t, `[{"id":1,"status_id":2}]`, &calls).SetStatus(ctx, "Dune", []string{"Frank Herbert"}, HardcoverReading); result != ShelfUnchanged {
-		t.Fatalf("already reading: %q", result)
+	if result, _ := hardcoverShelf(t, `[{"id":1,"status_id":2}]`, &calls).SetStatus(ctx, "Dune", []string{"Frank Herbert"}, HardcoverReading); result.Result != ShelfUnchanged {
+		t.Fatalf("already reading: %+v", result)
 	}
 }
 
@@ -226,5 +226,22 @@ func TestVolumeNumbersCompareTheWayHardcoverWritesThem(t *testing.T) {
 		if sameTitle(different[0], different[1]) {
 			t.Errorf("%q and %q are different books", different[0], different[1])
 		}
+	}
+}
+
+func TestHardcoverBookByIDDescribesTheBook(t *testing.T) {
+	provider := NewHardcover("private-token", &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		raw, _ := io.ReadAll(request.Body)
+		if !strings.Contains(string(raw), "BookByID") || !strings.Contains(string(raw), `"id":1643933`) {
+			t.Fatalf("unexpected request: %s", raw)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"data":{"books":[{"id":1643933,"title":"Rebuild World: Volume 1 Part 2","release_year":2021,"slug":"rebuild-world-volume-1-part-2","contributions":[{"author":{"name":"Nahuse"}}]}]}}`))}, nil
+	})})
+	book, err := provider.BookByID(context.Background(), "1643933")
+	if err != nil || book.Title != "Rebuild World: Volume 1 Part 2" || book.Authors[0] != "Nahuse" || book.SourceURL != "https://hardcover.app/books/rebuild-world-volume-1-part-2" || book.ProviderID != "1643933" {
+		t.Fatalf("book=%+v err=%v", book, err)
+	}
+	if _, err := provider.BookByID(context.Background(), "x"); !errors.Is(err, ErrHardcoverNoMatch) {
+		t.Fatalf("a bad id: err=%v", err)
 	}
 }

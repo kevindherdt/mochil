@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
 	"unicode"
@@ -24,26 +25,33 @@ const (
 	ShelfUnchanged ShelfResult = "already right, left alone"
 )
 
+// ShelfOutcome is what SetStatus did and which Hardcover book it did it to, so the match can be shown and checked.
+type ShelfOutcome struct {
+	Result ShelfResult
+	Book   Suggestion
+}
+
 // ErrHardcoverNoMatch means Hardcover has no book that is clearly this one. Nothing is written in that case:
 // marking the wrong book as read is worse than skipping one.
 var ErrHardcoverNoMatch = errors.New("Hardcover has no matching book")
 
 // SetStatus marks a book as currently reading or read on the connected Hardcover account.
 // It never moves a finished book back to reading, and does nothing when the status is already right.
-func (h *Hardcover) SetStatus(ctx context.Context, title string, authors []string, status int) (ShelfResult, error) {
+func (h *Hardcover) SetStatus(ctx context.Context, title string, authors []string, status int) (ShelfOutcome, error) {
 	if status != HardcoverReading && status != HardcoverRead {
-		return "", fmt.Errorf("unsupported Hardcover status %d", status)
+		return ShelfOutcome{}, fmt.Errorf("unsupported Hardcover status %d", status)
 	}
-	bookID, err := h.findBookID(ctx, title, authors)
+	book, err := h.findBook(ctx, title, authors)
 	if err != nil {
-		return "", err
+		return ShelfOutcome{}, err
 	}
-	return h.SetStatusByID(ctx, bookID, status)
+	result, err := h.SetStatusByID(ctx, book.ProviderID, status)
+	return ShelfOutcome{Result: result, Book: book}, err
 }
 
 // findBookID looks for the one Hardcover book that is clearly this one. The title alone is searched first: adding
 // the author to the search text lets bundles and study guides crowd the real book out of the first results.
-func (h *Hardcover) findBookID(ctx context.Context, title string, authors []string) (string, error) {
+func (h *Hardcover) findBook(ctx context.Context, title string, authors []string) (Suggestion, error) {
 	author := ""
 	if len(authors) > 0 {
 		author = authors[0]
@@ -55,15 +63,56 @@ func (h *Hardcover) findBookID(ctx context.Context, title string, authors []stri
 	for _, query := range queries {
 		suggestions, err := h.Search(ctx, query)
 		if err != nil {
-			return "", err
+			return Suggestion{}, err
 		}
 		for _, suggestion := range suggestions {
 			if sameTitle(suggestion.Title, title) && sharesAuthor(suggestion.Authors, authors) {
-				return suggestion.ProviderID, nil
+				return suggestion, nil
 			}
 		}
 	}
-	return "", ErrHardcoverNoMatch
+	return Suggestion{}, ErrHardcoverNoMatch
+}
+
+// BookByID describes one Hardcover book, for showing the reader what a link points to.
+func (h *Hardcover) BookByID(ctx context.Context, id string) (Suggestion, error) {
+	if h.token == "" {
+		return Suggestion{}, ErrProviderNotConnected
+	}
+	if atoi(id) <= 0 {
+		return Suggestion{}, ErrHardcoverNoMatch
+	}
+	var details struct {
+		Books []struct {
+			ID            int64  `json:"id"`
+			Title         string `json:"title"`
+			ReleaseYear   int    `json:"release_year"`
+			Slug          string `json:"slug"`
+			Contributions []struct {
+				Author struct {
+					Name string `json:"name"`
+				} `json:"author"`
+			} `json:"contributions"`
+		} `json:"books"`
+	}
+	if err := h.graphql(ctx, `query BookByID($id: Int!) { books(where: {id: {_eq: $id}}, limit: 1) { id title release_year slug contributions { author { name } } } }`, map[string]any{"id": atoi(id)}, &details); err != nil {
+		return Suggestion{}, err
+	}
+	if len(details.Books) != 1 {
+		return Suggestion{}, ErrHardcoverNoMatch
+	}
+	book := details.Books[0]
+	authors := make([]string, 0, len(book.Contributions))
+	for _, contribution := range book.Contributions {
+		if name := strings.TrimSpace(contribution.Author.Name); name != "" {
+			authors = append(authors, name)
+		}
+	}
+	sourceURL := "https://hardcover.app/books/" + safeSlug(book.Slug)
+	if safeSlug(book.Slug) == "" {
+		sourceURL = "https://hardcover.app/search?query=" + url.QueryEscape(book.Title)
+	}
+	return Suggestion{Title: book.Title, Authors: authors, Year: book.ReleaseYear, Provider: "Hardcover", ProviderID: id, SourceURL: sourceURL}, nil
 }
 
 // SetStatusByID is SetStatus for a book whose Hardcover id is already known, for instance one the reader chose

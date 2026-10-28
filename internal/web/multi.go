@@ -154,6 +154,7 @@ type multiServer struct {
 	metadataOverrides      *catalog.OverrideStore
 	hardcoverLinks         *hardcoverLinkStore
 	hardcoverSkipped       hardcoverSkipped
+	hardcoverMatches       hardcoverMatches
 	hardcoverEnqueue       func(hardcoverJob) // set only while the Hardcover module runs
 	metadataApplyMu        sync.Mutex
 	ingestPreviewMu        sync.Mutex
