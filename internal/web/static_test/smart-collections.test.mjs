@@ -56,3 +56,21 @@ test("smart collections are not offered when saving a book", async () => {
   assert.match(choices, /Picked/);
   assert.doesNotMatch(choices, /Smart one/);
 });
+
+test("the save-search button shows only for a search that found something in a library", () => {
+  const { api, node } = fixture();
+  const button = node("#save-search");
+  node("#search").value = "";
+  api.syncSaveSearch(true);
+  assert.equal(button.hidden, true, "no search words");
+  node("#search").value = "gaiman";
+  api.syncSaveSearch(false);
+  assert.equal(button.hidden, true, "nothing found");
+  api.syncSaveSearch(true);
+  assert.equal(button.hidden, false);
+  assert.equal(typeof button.onclick, "function");
+  const none = fixture({ library: "" });
+  none.node("#search").value = "gaiman";
+  none.api.syncSaveSearch(true);
+  assert.equal(none.node("#save-search").hidden, true, "Home has no single library to save into");
+});

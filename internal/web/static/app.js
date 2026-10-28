@@ -1,5 +1,5 @@
 import { createBookCards } from "./book-cards.js?v=9";
-import { createCollections } from "./collections.js?v=4";
+import { createCollections } from "./collections.js?v=6";
 import { createReadingDashboard } from "./reading-dashboard.js?v=10";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=2";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=13";
@@ -25,7 +25,7 @@ import { errorSpec, renderStatePanel } from "./state-panel.js?v=1";
 import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=12";
 import { createLibraryLoader } from "./library-loader.js?v=4";
 import { createLibraryState } from "./library-state.js?v=2";
-import { createPublicationCatalogues } from "./publication-catalogues.js?v=8";
+import { createPublicationCatalogues } from "./publication-catalogues.js?v=9";
 import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
 import { createCollectionsTab } from "./collections-tab.js?v=2";
 import { createRecentRail } from "./recent-rail.js?v=2";

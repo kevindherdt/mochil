@@ -56,6 +56,7 @@ export function createAuthorCatalogue({
   function render(items, append, search) {
     const start = authors.length
     authors.push(...items)
+    collections.syncSaveSearch?.(authors.length > 0)
     if (!authors.length) {
       renderStatePanel(index, emptySpec({ noun: 'authors', query: $('#search')?.value || '', bucket: getActiveBucket() }), stateHandlers(() => load(false)))
       return

@@ -168,6 +168,7 @@ export function createSeriesCatalogue({
     groups.push(...series);
     const bucket = getActiveBucket();
     $("#status").textContent = bucket ? `Series under ${bucket}` : "";
+    collections.syncSaveSearch?.(groups.length > 0);
     if (!groups.length) {
       renderStatePanel(index, emptySpec({ noun: "series", query: $("#search")?.value || "", bucket }), stateHandlers(() => load(false)));
       return;
