@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	settingssvc "opdshelf/internal/settings"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1029,13 +1030,15 @@ func (m *multiServer) editorImportLibrary(w http.ResponseWriter, r *http.Request
 		"preferred_formats": []string{"epub", "pdf", "mobi", "azw3"},
 	})
 	updated, err := json.Marshal(document)
+	var applied settingssvc.ApplyResult
 	if err == nil {
-		_, err = m.settingsService.Update(updated)
+		applied, err = m.settingsService.Update(updated)
 	}
 	if err != nil {
 		_ = os.Remove(folder)
 		http.Error(w, "The library could not be added: "+err.Error(), http.StatusBadRequest)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "name": name, "folder": id, "restart_required": true})
+	// A running server applies the change at once; only a setup that cannot (no live apply) needs a restart.
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "name": name, "folder": id, "restart_required": len(applied.RestartRequired) > 0})
 }

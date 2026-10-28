@@ -360,12 +360,19 @@ $("#im-send").addEventListener("click", async () => {
 });
 async function newLibrary() {
   let created = null;
-  await show("New library", '<label>Name<input type="text" id="im-new-name" maxlength="60" autocomplete="off" placeholder="Books 2"></label><p>An empty library is made inside the managed folder and added to your settings. Imported books land in it.</p>', "Create", async () => {
+  await show("New library", '<label>Name<input type="text" id="im-new-name" maxlength="60" autocomplete="off" placeholder="Books 2"></label><p>An empty library is made inside the managed folder and added to your settings. It is ready straight away.</p>', "Create", async () => {
     try { created = await api("/api/metadata/editor/import-library", { method: "POST", body: { name: $("#im-new-name").value } }); return ""; } catch (error) { return error.message; }
   });
   if (!created) return;
   remember("bobobooks-import-into", created.id);
-  await show(`“${created.name}” is ready`, "<p>The library needs a restart before it appears. After that, choose it under Import into and copy your books.</p>", "Restart now", async () => {
+  if (!created.restart_required) {
+    // the server applied it at once: use the new library as the default and go on
+    state.into = created.id; state.rows = []; state.cursor = ""; state.selected = new Set();
+    await load();
+    status(`“${created.name}” is ready and is now the default library.`);
+    return;
+  }
+  await show(`“${created.name}” is ready`, "<p>The library needs a restart before it appears. After that, choose it as the default library and copy your books.</p>", "Restart now", async () => {
     try { await api("/api/restart", { method: "POST", body: {} }); } catch (error) { return error.message; }
     $("#ed-dialog-body").innerHTML = "<p>Restarting…</p>";
     for (let i = 0; i < 60; i++) {

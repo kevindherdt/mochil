@@ -509,6 +509,16 @@ func TestImportDestinationsAreListedAndALibraryCanBeCreated(t *testing.T) {
 	if !strings.Contains(saved, "secret") {
 		t.Fatalf("a save through the settings service must keep the saved secrets:\n%s", saved)
 	}
+	if !strings.Contains(created.Body.String(), `"restart_required":true`) {
+		t.Fatalf("a setup without live apply must ask for a restart: %s", created.Body.String())
+	}
+	live := settingssvc.Service{ReadSource: func() ([]byte, error) { return []byte(config), nil }, ApplySource: func(data []byte) (settingssvc.ApplyResult, error) {
+		return settingssvc.ApplyResult{Saved: true, Applied: true}, nil
+	}}
+	server.settingsService = live
+	if appliedNow := editorCall(server, http.MethodPost, "/api/metadata/editor/import-library", `{"name":"Second Shelf"}`); appliedNow.Code != http.StatusCreated || !strings.Contains(appliedNow.Body.String(), `"restart_required":false`) {
+		t.Fatalf("a live server must not ask for a restart: %d %s", appliedNow.Code, appliedNow.Body.String())
+	}
 	if again := editorCall(server, http.MethodPost, "/api/metadata/editor/import-library", `{"name":"Books"}`); again.Code != http.StatusConflict {
 		t.Fatalf("a name that is taken = %d", again.Code)
 	}
