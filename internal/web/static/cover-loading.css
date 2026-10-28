@@ -15,3 +15,15 @@ img.cover[data-src],img.cover.cover-pending,img.cover.cover-failed{opacity:0}
   .series-card .series-save{opacity:0;transition:opacity .18s ease}
   .series-card:hover .series-save,.series-card:focus-within .series-save,.series-save:focus-visible{opacity:1}
 }
+
+/* Audio, podcast and audiobook artwork gets the same quiet entrance as book covers: a soft sheen while the image
+   loads, then a fade in, instead of a blank tile that pops. The loader adds .loaded when an image has arrived. */
+.audio-artwork-img{transition:opacity .28s ease}
+.audio-artwork-img:not(.loaded){opacity:0}
+:is([data-artwork], [data-art]):has(> .audio-artwork-img:not(.loaded)){
+  background:linear-gradient(110deg,var(--raised) 30%,color-mix(in srgb,var(--raised) 82%,var(--text)) 50%,var(--raised) 70%) 0 0/220% 100%;
+  animation:cover-sheen 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){
+  .audio-artwork-img{transition:none}
+  :is([data-artwork], [data-art]):has(> .audio-artwork-img:not(.loaded)){animation:none}
+}
