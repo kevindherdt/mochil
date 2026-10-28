@@ -271,9 +271,8 @@ func (e *Engine) Open(key, name string) (*os.File, string, error) {
 	}
 }
 
-func (e *Engine) Jobs() []jobs.State  { return e.pool.Snapshot() }
-func (e *Engine) Close()              { e.pool.Close() }
-func (e *Engine) SegmentSeconds() int { return e.segmentSeconds }
+func (e *Engine) Jobs() []jobs.State { return e.pool.Snapshot() }
+func (e *Engine) Close()             { e.pool.Close() }
 
 func mapResourceType(name string) string {
 	if name == "init.mp4" {

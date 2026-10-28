@@ -88,11 +88,6 @@ internal fun MusicPlaylistLibrary(bindings: MusicPlaylistBindings, artworkUrl: (
 }
 
 @Composable
-private fun PlaylistArtworkMosaic(tracks: List<AudioTrack>, artworkUrl: (AudioTrack) -> String, header: String?, title: String) {
-    PlaylistArtworkURLs(playlistArtworkTracks(tracks).map(artworkUrl), header, title)
-}
-
-@Composable
 private fun PlaylistArtworkURLs(covers: List<String>, header: String?, title: String) {
     if (covers.isEmpty()) return Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     if (covers.size < 4) return AuthenticatedArtwork(covers.first(), header, title, Modifier.size(56.dp))

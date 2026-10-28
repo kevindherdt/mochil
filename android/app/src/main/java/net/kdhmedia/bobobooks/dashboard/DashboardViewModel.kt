@@ -82,7 +82,6 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun dismissListening(item: ContinueListening) = setListeningDismissed(item, true)
-    fun restoreListening(item: ContinueListening) = setListeningDismissed(item, false)
 
     fun resolveListening(item: ContinueListening, onResolved: (AudioTrack) -> Unit) {
         val saved = credential ?: return onResolved(item.track)

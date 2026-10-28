@@ -132,6 +132,13 @@ function wake() {
 }
 
 let tapZones = savedTapZones(localStorage)
+function pointerZone(point) {
+  const width = (navigator._cframes?.[0]?.window?.innerWidth || window.innerWidth) * window.devicePixelRatio
+  const action = tapAction(tapZones, point.x, width, navigator.readingProgression === 'rtl')
+  if (action === 'menu') document.body.classList.toggle('controls-visible')
+  else step(action === 'forward' ? 1 : -1)
+  return true
+}
 const step = (direction) => new Promise(resolve => { timing?.begin(direction > 0 ? 'next page' : 'previous page'); (direction > 0 ? navigator.goForward : navigator.goBackward).call(navigator, true, resolve) })
 
 function applyPreferences() {
@@ -203,15 +210,9 @@ try {
       }
       sync.schedule(position)
     },
-    // A tap turns the page by the chosen zones; the navigator is told it was handled so it does not also page.
-    tap: point => {
-      const width = (navigator._cframes?.[0]?.window?.innerWidth || window.innerWidth) * window.devicePixelRatio
-      const action = tapAction(tapZones, point.x, width, navigator.readingProgression === 'rtl')
-      if (action === 'menu') document.body.classList.toggle('controls-visible')
-      else step(action === 'forward' ? 1 : -1)
-      return true
-    },
-    click: () => false,
+    // A tap or mouse click turns the page by the chosen zones; the navigator is told it was handled so it does not also page.
+    tap: pointerZone,
+    click: pointerZone,
     miscPointer(count) { if (count === 1) document.body.classList.toggle('controls-visible') },
     zoom() {}, scroll() {}, customEvent() {}, handleLocator: () => false,
     textSelected() {}, contentProtection() {}, contextMenu() {}, viewportChanged() {}, timelineItemChanged() {},

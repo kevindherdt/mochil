@@ -83,10 +83,6 @@ func (c *PublicationCache) Discard(file *os.File) {
 	_ = os.Remove(name)
 }
 
-func (c *PublicationCache) Maintain() {
-	c.MaintainContext(context.Background())
-}
-
 func (c *PublicationCache) MaintainContext(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
