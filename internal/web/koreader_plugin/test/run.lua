@@ -554,6 +554,14 @@ test("the home page still opens when the server cannot be reached, and says why"
     assert(text:find("Refresh", 1, true), "there must be a way to try again")
 end)
 
+test("a book on the shelf twice is listed once", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0,
+        continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.04}, {title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.04}, {title = "1984", authors = {"George Orwell"}, fraction = 0.03}}} end)
+    local _, count = pageText(page):gsub("Neuromancer", "")
+    eq(count, 1)
+end)
+
 test("nothing in progress is said plainly instead of leaving a gap", function()
     local plugin = H.newPlugin()
     local text = pageText(openHome(plugin, function() return 200, H.encode{account = "kevin", books = 0, series = 0, authors = 0, collections = 0, continue = {}} end))

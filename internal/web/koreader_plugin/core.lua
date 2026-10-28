@@ -18,7 +18,7 @@ local config = require("bobobooks_config")
 local loader = ... or {}
 
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
-BoboBooks.version = "1.5.0"
+BoboBooks.version = "1.5.1"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -867,23 +867,29 @@ local function plural(count, one, many) return tostring(count) .. " " .. (count 
 function BoboBooks:homeRows(home, failure)
     local rows = {}
     local function add(row) rows[#rows + 1] = row end
-    add({text=_("Refresh"), mandatory=failure and _("Offline") or _("Up to date"), callback=function() self:showHome(true) end})
+    add({text=_("Refresh"), mandatory=failure and _("Offline") or (_("Updated ") .. os.date("%H:%M")), callback=function() self:showHome(true) end})
     if failure then
-        add({text=_("Could not reach BoboBooks"), mandatory="", dim=true, callback=function() self:testConnection() end})
-        add({text=BoboBooks.describeFailure(failure), mandatory="", dim=true})
+        add({text=_("Could not reach BoboBooks"), mandatory="", callback=function() self:testConnection() end})
+        add({text=BoboBooks.describeFailure(failure), mandatory=""})
     else
-        add({text=_("Continue reading"), bold=true, mandatory="", dim=true})
+        add({text=_("Continue reading"), bold=true, mandatory=""})
         local list = type(home.continue) == "table" and home.continue or {}
         if #list == 0 then add({text=_("Nothing in progress yet"), mandatory="", dim=true}) end
+        -- The same book can be on the shelf twice (for example an ebook and its audiobook); show it once.
+        local seen = {}
         for _index, book in ipairs(list) do
             local authors = type(book.authors) == "table" and table.concat(book.authors, ", ") or ""
-            add({text=tostring(book.title or "") .. (authors ~= "" and ("  ·  " .. authors) or ""), mandatory=percent(book.fraction), dim=true})
+            local key = tostring(book.title) .. "|" .. authors
+            if not seen[key] then
+                seen[key] = true
+                add({text=tostring(book.title or "") .. (authors ~= "" and ("  ·  " .. authors) or ""), mandatory=percent(book.fraction)})
+            end
         end
-        add({text=_("Your library"), bold=true, mandatory="", dim=true})
-        add({text=_("Books"), mandatory=tostring(tonumber(home.books) or 0), dim=true})
-        add({text=_("Series"), mandatory=tostring(tonumber(home.series) or 0), dim=true})
-        add({text=_("Authors"), mandatory=tostring(tonumber(home.authors) or 0), dim=true})
-        add({text=_("Collections"), mandatory=tostring(tonumber(home.collections) or 0), dim=true})
+        add({text=_("Your library"), bold=true, mandatory=""})
+        add({text=_("Books"), mandatory=tostring(tonumber(home.books) or 0)})
+        add({text=_("Series"), mandatory=tostring(tonumber(home.series) or 0)})
+        add({text=_("Authors"), mandatory=tostring(tonumber(home.authors) or 0)})
+        add({text=_("Collections"), mandatory=tostring(tonumber(home.collections) or 0)})
     end
     add({text=_("Settings"), bold=true, mandatory=">", callback=function() self:showSettingsPage() end})
     add({text=_("Plugin version"), mandatory=BoboBooks.version, callback=function() self:showInstallDetails() end})
