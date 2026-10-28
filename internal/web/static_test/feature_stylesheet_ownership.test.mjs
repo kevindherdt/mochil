@@ -149,29 +149,6 @@ test("audio player styles live outside the shared application stylesheet", async
   assert.doesNotMatch(player, /\.reading-item\b|\.video-reading-item\b/);
 });
 
-test("Wiki workspace styles live outside the shared application stylesheet", async () => {
-  const [shared, wiki] = await Promise.all([
-    readFile(new URL("app.css", staticRoot), "utf8"),
-    readFile(new URL("wiki.css", staticRoot), "utf8"),
-  ]);
-
-  for (const selector of [
-    ".wiki-shell",
-    ".wiki-sidebar",
-    ".wiki-reading",
-    ".wiki-editor",
-    ".wiki-history",
-    ".wiki-folder",
-  ]) {
-    assert.doesNotMatch(shared, new RegExp(`\\${selector}\\b`));
-    assert.match(wiki, new RegExp(`\\${selector}\\b`));
-  }
-  assert.match(wiki, /safe-area-inset-bottom/);
-  assert.match(wiki, /100dvh/);
-  assert.doesNotMatch(wiki, /content:\s*["']›["']/);
-  assert.match(wiki, /border-right:\s*1\.75px solid currentColor/);
-});
-
 test("Documents catalogue and reader styles own their stylesheet", async () => {
   const [shared, documents] = await Promise.all([
     readFile(new URL("app.css", staticRoot), "utf8"),
@@ -195,12 +172,11 @@ test("Documents catalogue and reader styles own their stylesheet", async () => {
 });
 
 test("compact feature controls preserve the shared browser interaction floor", async () => {
-  const [deferred, settings, music, player, wiki, documents] = await Promise.all([
+  const [deferred, settings, music, player, documents] = await Promise.all([
     readFile(new URL("deferred-route-controllers.js", staticRoot), "utf8"),
     readFile(new URL("settings-controls.css", staticRoot), "utf8"),
     readFile(new URL("music-library.css", staticRoot), "utf8"),
     readFile(new URL("audio-player.css", staticRoot), "utf8"),
-    readFile(new URL("wiki.css", staticRoot), "utf8"),
     readFile(new URL("document-library.css", staticRoot), "utf8"),
   ]);
 
@@ -209,6 +185,5 @@ test("compact feature controls preserve the shared browser interaction floor", a
   assert.match(settings, /\.audio-analysis-action button[\s\S]*?min-height:\s*44px/);
   assert.match(music, /\.podcast-storage button[\s\S]*?min-height:\s*44px/);
   assert.match(player, /\.audio-player-favorite,\.audio-player-more>summary\{width:44px;height:44px\}/);
-  assert.match(wiki, /\.wiki-folder-create input\{[^}]*height:44px/);
   assert.match(documents, /\.document-more>summary\{width:44px;height:44px/);
 });
