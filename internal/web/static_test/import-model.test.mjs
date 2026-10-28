@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { destinationOf, tally, withFolder, STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, nextSort, sortRows, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
+import { destinationOf, groupByDestination, tally, STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, nextSort, sortRows, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
 
 const row = { source_path: "S/S - Volume 01.epub", suggested_target: "S/S - Vol 01.epub", proposal: { title: "T", authors: ["A"], series: "S", series_index: 1, identifiers: { isbn: "9" } } };
 
@@ -32,9 +32,6 @@ test("each book goes to its own library, or the page default, and a stale choice
   assert.equal(destinationOf(r3, choices, "a", dests), "a", "a library that no longer exists falls back to the default");
   assert.equal(destinationOf({ source_path: "4" }, choices, "a", dests), "a");
   assert.equal(destinationOf({ source_path: "4" }, {}, "missing", dests), "");
-  assert.equal(withFolder("b-books", "S/S - Vol 01.epub"), "b-books/S/S - Vol 01.epub");
-  assert.equal(withFolder("", "S/x.epub"), "S/x.epub");
-  assert.equal(withFolder("a", ""), "", "a book with no name stays unnamed");
   const counts = tally([r1, r2, r3, { source_path: "4" }], (r) => destinationOf(r, choices, "a", dests), (id) => (id ? dests.find((d) => d.id === id).name : "the managed folder"));
   assert.deepEqual(counts, [{ name: "B", count: 1 }, { name: "the managed folder", count: 1 }, { name: "A", count: 2 }]);
 });
@@ -76,6 +73,17 @@ test("the default filter shows what is new and every filter has a server status 
   assert.equal(statusesFor("unknown"), "new,new_volume");
   assert.equal(statusesFor("all"), "");
   assert.equal(new Set(STATUS_FILTERS.map(([id]) => id)).size, STATUS_FILTERS.length);
+});
+
+test("the same name in two different libraries is fine, in one library it is a clash", () => {
+  const out = withoutRepeatedTargets([{ source_path: "a", target_path: "S/x.epub", destination: "one" }, { source_path: "b", target_path: "S/x.epub", destination: "two" }, { source_path: "c", target_path: "s/X.epub", destination: "one" }]);
+  assert.deepEqual(out.ready.map((e) => e.source_path), ["a", "b"]);
+  assert.deepEqual(out.blocked.map((e) => e.source_path), ["c"]);
+});
+
+test("entries are grouped by library without the client-only key", () => {
+  const groups = groupByDestination([{ source_path: "1", target_path: "a", destination: "x" }, { source_path: "2", target_path: "b" }, { source_path: "3", target_path: "c", destination: "x" }]);
+  assert.deepEqual(groups, [["x", [{ source_path: "1", target_path: "a" }, { source_path: "3", target_path: "c" }]], ["", [{ source_path: "2", target_path: "b" }]]]);
 });
 
 test("two books headed for the same name are caught even across batches, ignoring case", () => {

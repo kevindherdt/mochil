@@ -39,9 +39,6 @@ export const chunk = (list, size) => {
   return out;
 };
 
-// withFolder puts a destination library's folder in front of a saved name; no folder means the managed folder itself.
-export const withFolder = (folder, target) => (folder && target ? `${folder}/${target}` : target);
-
 // destinationOf is the library a book goes to: the one chosen for that book, otherwise the page's default. "" is the
 // managed folder itself. An id that is no longer a destination falls back to the default.
 export function destinationOf(row, choices = {}, fallback = "", destinations = []) {
@@ -133,7 +130,7 @@ export function fieldText(book, field) {
 export function withoutRepeatedTargets(entries) {
   const seen = new Set(), ready = [], blocked = [];
   for (const entry of entries) {
-    const key = entry.target_path.toLowerCase();
+    const key = `${entry.destination || ""}\n${entry.target_path.toLowerCase()}`;
     if (seen.has(key)) blocked.push({ ...entry, reasons: [issueMessage({ code: "duplicate_target" })] });
     else { seen.add(key); ready.push(entry); }
   }
@@ -181,3 +178,15 @@ export function sortRows(rows, key, direction, edits = {}, targets = {}) {
 }
 
 export const nextSort = (current, key) => (current.key !== key ? { key, dir: "asc" } : current.dir === "asc" ? { key, dir: "desc" } : { key: "", dir: "asc" });
+
+// groupByDestination splits entries by library, in the order each first appears, and drops the client-only
+// "destination" key so what is sent is exactly source_path and target_path.
+export function groupByDestination(entries) {
+  const groups = new Map();
+  for (const entry of entries) {
+    const key = entry.destination || "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ source_path: entry.source_path, target_path: entry.target_path });
+  }
+  return [...groups];
+}

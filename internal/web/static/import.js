@@ -1,4 +1,4 @@
-import { destinationOf, tally, withFolder, STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, nextSort, rangeBetween, sortRows, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=4";
+import { destinationOf, groupByDestination, tally, STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, nextSort, rangeBetween, sortRows, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=5";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -25,7 +25,8 @@ const state = {
 // library's folder.
 const destinationId = (row) => destinationOf(row, state.dest, state.into, state.destinations);
 const destinationName = (id) => (id ? (state.destinations.find((d) => d.id === id) || {}).name || id : state.managed.library ? state.managed.library.name : "Managed folder");
-const fullTarget = (row) => withFolder((state.destinations.find((d) => d.id === destinationId(row)) || {}).folder || "", targetOf(row, state.targets));
+const fullTarget = (row) => targetOf(row, state.targets);
+const destinationQuery = (id) => (id ? `?destination=${encodeURIComponent(id)}` : "");
 
 async function api(path, options) {
   const response = await fetch(path, options && { ...options, headers: { "Content-Type": "application/json" }, body: JSON.stringify(options.body) });
@@ -240,11 +241,14 @@ async function review() {
   const { entries, unnamed } = entriesFor(chosen, fullTarget);
   let ready = [], blocked = [];
   try {
-    const unique = withoutRepeatedTargets(entries);
+    const rowsByPath = new Map(chosen.map((row) => [row.source_path, row]));
+    const unique = withoutRepeatedTargets(entries.map((entry) => ({ ...entry, destination: destinationId(rowsByPath.get(entry.source_path)) })));
     blocked = [...unique.blocked];
-    for (const part of chunk(unique.ready, 100)) {
-      const split = splitPreview(await api("/api/metadata/managed-ingest/preview", { method: "POST", body: { entries: part } }));
-      ready.push(...split.ready); blocked.push(...split.blocked);
+    for (const [destination, group] of groupByDestination(unique.ready)) {
+      for (const part of chunk(group, 100)) {
+        const split = splitPreview(await api(`/api/metadata/managed-ingest/preview${destinationQuery(destination)}`, { method: "POST", body: { entries: part } }));
+        ready.push(...split.ready.map((entry) => ({ ...entry, destination }))); blocked.push(...split.blocked);
+      }
     }
   } catch (error) { status(`Could not check the books: ${error.message}`); return; }
   const inLibrary = chosen.filter((row) => row.status === "in_library" && ready.some((entry) => entry.source_path === row.source_path)).length;
@@ -276,9 +280,11 @@ async function copyAll(ready, blocked) {
   let copied = 0, written = 0, kept = 0, failedSidecars = [], embedded = 0, failedEmbeds = [];
   const failures = [];
   progress(0, "Copying…");
-  for (const part of chunk(ready, 100)) {
+  const batches = groupByDestination(ready).flatMap(([destination, group]) => chunk(group, 100).map((part) => ({ destination, part })));
+  for (const { destination, part } of batches) {
+    const query = destinationQuery(destination);
     try {
-      const planned = await api("/api/metadata/managed-ingest/plan", { method: "POST", body: { entries: part } });
+      const planned = await api(`/api/metadata/managed-ingest/plan${query}`, { method: "POST", body: { entries: part } });
       await api(`/api/metadata/managed-ingest/${encodeURIComponent(planned.id)}/execute`, { method: "POST", body: { confirmation: planned.id } });
       const done = await waitFor(planned.id);
       if (done.state !== "committed") { failures.push(`${part.length} books were not copied (${done.error || done.state}). Nothing was left half-copied.`); continue; }
@@ -286,7 +292,7 @@ async function copyAll(ready, blocked) {
       for (const entry of part) state.copied.add(entry.source_path);
       state.selected = new Set([...state.selected].filter((path) => !state.copied.has(path)));
       if ($("#im-sidecar").checked) {
-        const sidecars = await api("/api/metadata/managed-ingest/sidecars", { method: "POST", body: { overwrite: false, entries: part.map((entry) => ({ target_path: entry.target_path, metadata: sidecarFor(rowsByPath.get(entry.source_path), state.edits) })) } });
+        const sidecars = await api(`/api/metadata/managed-ingest/sidecars${query}`, { method: "POST", body: { overwrite: false, entries: part.map((entry) => ({ target_path: entry.target_path, metadata: sidecarFor(rowsByPath.get(entry.source_path), state.edits) })) } });
         for (const result of sidecars.results) {
           if (result.status === "written") written++;
           else if (result.status === "exists") kept++;
@@ -296,7 +302,7 @@ async function copyAll(ready, blocked) {
       if ($("#im-embed").checked) {
         const epubs = part.filter((entry) => /\.epub$/i.test(entry.target_path));
         if (epubs.length) {
-          const reply = await api("/api/metadata/managed-ingest/embed", { method: "POST", body: { entries: epubs.map((entry) => ({ target_path: entry.target_path, metadata: sidecarFor(rowsByPath.get(entry.source_path), state.edits) })) } });
+          const reply = await api(`/api/metadata/managed-ingest/embed${query}`, { method: "POST", body: { entries: epubs.map((entry) => ({ target_path: entry.target_path, metadata: sidecarFor(rowsByPath.get(entry.source_path), state.edits) })) } });
           for (const result of reply.results) {
             if (result.status === "embedded") embedded++;
             else failedEmbeds.push(`${result.target_path}: ${result.message}`);

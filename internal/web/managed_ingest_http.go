@@ -59,7 +59,12 @@ func (m *multiServer) apiManagedIngest(w http.ResponseWriter, r *http.Request) {
 	}
 	parts := strings.Split(suffix, "/")
 	if len(parts) == 1 && r.Method == http.MethodGet {
-		transaction, err := m.managedIngest.Transaction(parts[0])
+		ex := m.executorOfTransaction(parts[0])
+		if ex == nil {
+			http.NotFound(w, r)
+			return
+		}
+		transaction, err := ex.Transaction(parts[0])
 		if errors.Is(err, os.ErrNotExist) {
 			http.NotFound(w, r)
 			return
@@ -76,7 +81,12 @@ func (m *multiServer) apiManagedIngest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(parts) == 2 && r.Method == http.MethodPost && parts[1] == "discard" {
-		transaction, err := m.managedIngest.Discard(parts[0])
+		ex := m.executorOfTransaction(parts[0])
+		if ex == nil {
+			http.NotFound(w, r)
+			return
+		}
+		transaction, err := ex.Discard(parts[0])
 		if errors.Is(err, os.ErrNotExist) {
 			http.NotFound(w, r)
 			return
@@ -105,7 +115,11 @@ func (m *multiServer) previewManagedIngest(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Invalid managed ingest preview", http.StatusBadRequest)
 		return
 	}
-	preview, err := m.managedIngest.PreviewBatch(input.Entries)
+	ex, ok := m.executorFromRequest(w, r)
+	if !ok {
+		return
+	}
+	preview, err := ex.PreviewBatch(input.Entries)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -157,7 +171,11 @@ func (m *multiServer) planManagedIngest(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Invalid managed ingest plan", http.StatusBadRequest)
 		return
 	}
-	transaction, err := m.managedIngest.Plan(input.Entries)
+	ex, ok := m.executorFromRequest(w, r)
+	if !ok {
+		return
+	}
+	transaction, err := ex.Plan(input.Entries)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
@@ -174,7 +192,12 @@ func (m *multiServer) runManagedIngest(w http.ResponseWriter, r *http.Request, i
 		http.Error(w, "Type the exact transaction ID to confirm managed ingest", http.StatusBadRequest)
 		return
 	}
-	if _, err := m.managedIngest.Transaction(id); errors.Is(err, os.ErrNotExist) {
+	ex := m.executorOfTransaction(id)
+	if ex == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if _, err := ex.Transaction(id); errors.Is(err, os.ErrNotExist) {
 		http.NotFound(w, r)
 		return
 	} else if err != nil {
@@ -192,7 +215,7 @@ func (m *multiServer) runManagedIngest(w http.ResponseWriter, r *http.Request, i
 	}
 	err := m.backgroundJobs.Submit(key, func(ctx context.Context) error {
 		if recover {
-			_, _, recoverErr := m.managedIngest.RecoverContext(ctx, id)
+			_, _, recoverErr := ex.RecoverContext(ctx, id)
 			if errors.Is(recoverErr, ingest.ErrManualReview) {
 				return errors.New("managed ingest requires manual review")
 			}
@@ -201,7 +224,7 @@ func (m *multiServer) runManagedIngest(w http.ResponseWriter, r *http.Request, i
 			}
 			return nil
 		}
-		_, executeErr := m.managedIngest.ExecuteContext(ctx, id)
+		_, executeErr := ex.ExecuteContext(ctx, id)
 		if executeErr != nil {
 			return errors.New("managed ingest failed; review the transaction")
 		}
@@ -259,10 +282,14 @@ func (m *multiServer) writeManagedSidecars(w http.ResponseWriter, r *http.Reques
 		Status     string `json:"status"` // written, exists, failed
 		Message    string `json:"message,omitempty"`
 	}
+	ex, ok := m.executorFromRequest(w, r)
+	if !ok {
+		return
+	}
 	results := make([]result, 0, len(input.Entries))
 	for _, entry := range input.Entries {
 		meta := entry.Metadata.metadata()
-		written, err := m.managedIngest.WriteSidecar(entry.TargetPath, meta, input.Overwrite)
+		written, err := ex.WriteSidecar(entry.TargetPath, meta, input.Overwrite)
 		switch {
 		case err == nil:
 			results = append(results, result{TargetPath: entry.TargetPath, Sidecar: written, Status: "written"})
@@ -303,9 +330,13 @@ func (m *multiServer) embedManagedMetadata(w http.ResponseWriter, r *http.Reques
 		Status     string `json:"status"` // embedded, failed
 		Message    string `json:"message,omitempty"`
 	}
+	ex, ok := m.executorFromRequest(w, r)
+	if !ok {
+		return
+	}
 	results := make([]result, 0, len(input.Entries))
 	for _, entry := range input.Entries {
-		if err := m.managedIngest.EmbedMetadata(entry.TargetPath, entry.Metadata.metadata()); err != nil {
+		if err := ex.EmbedMetadata(entry.TargetPath, entry.Metadata.metadata()); err != nil {
 			results = append(results, result{TargetPath: entry.TargetPath, Status: "failed", Message: err.Error()})
 			continue
 		}

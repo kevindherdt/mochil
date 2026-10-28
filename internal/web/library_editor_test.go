@@ -473,10 +473,13 @@ func TestImportDestinationsAreListedAndALibraryCanBeCreated(t *testing.T) {
 		t.Fatal(err)
 	}
 	server.managedIngest = executor
+	os.MkdirAll(filepath.Join(managed, "books2"), 0o755)
+	os.MkdirAll(filepath.Join(root, "elsewhere"), 0o755)
 	server.libraries = append(server.libraries,
 		Library{ID: "books2", Name: "Books 2", Kind: "books", SourceType: "filesystem", SourcePath: filepath.Join(managed, "books2")},
 		Library{ID: "elsewhere", Name: "Elsewhere", Kind: "books", SourceType: "filesystem", SourcePath: filepath.Join(root, "elsewhere")},
-		Library{ID: "cal", Name: "Calibre", Kind: "books", SourceType: "calibre", SourcePath: filepath.Join(managed, "cal")})
+		Library{ID: "cal", Name: "Calibre", Kind: "books", SourceType: "calibre", SourcePath: filepath.Join(managed, "cal")},
+		Library{ID: "gone", Name: "Gone", Kind: "books", SourceType: "filesystem", SourcePath: filepath.Join(root, "missing")})
 	response := editorCall(server, http.MethodGet, "/api/metadata/editor/import?library=books&naming=kavita", "")
 	var out struct {
 		Items        []importRow         `json:"items"`
@@ -488,8 +491,12 @@ func TestImportDestinationsAreListedAndALibraryCanBeCreated(t *testing.T) {
 	if out.Items[0].SuggestedTarget != "Dune/Dune - Vol 05.epub" {
 		t.Fatalf("names are the layout's own; the page adds the library folder per book: %q", out.Items[0].SuggestedTarget)
 	}
-	if len(out.Destinations) != 1 || out.Destinations[0].ID != "books2" || out.Destinations[0].Folder != "books2" {
-		t.Fatalf("only a filesystem library inside the managed folder is a destination: %+v", out.Destinations)
+	ids := []string{}
+	for _, destination := range out.Destinations {
+		ids = append(ids, destination.ID)
+	}
+	if strings.Join(ids, ",") != "books2,elsewhere" {
+		t.Fatalf("every existing folder library of books is a destination, a Calibre library or a missing folder is not: %v", ids)
 	}
 
 	// creating a library: folder inside the managed folder, entry added through the settings service

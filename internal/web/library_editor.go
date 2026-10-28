@@ -946,30 +946,8 @@ func (m *multiServer) libraryHolding(path string) (Library, bool) {
 }
 
 type importDestination struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Folder string `json:"folder"` // below the managed folder, slash-separated
-}
-
-// importDestinations lists the libraries that live inside the managed folder: books can be imported straight into
-// them. Their folder is the part of every saved name before the layout's own path.
-func (m *multiServer) importDestinations() []importDestination {
-	if m.managedIngest == nil {
-		return []importDestination{}
-	}
-	root := filepath.Clean(m.managedIngest.TargetRoot())
-	out := []importDestination{}
-	for _, lib := range m.libraries {
-		if lib.SourcePath == "" || lib.SourceType != "filesystem" || !publicationKind(lib.Kind) {
-			continue
-		}
-		relative, err := filepath.Rel(root, filepath.Clean(lib.SourcePath))
-		if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || strings.HasPrefix(relative, ".ingest") {
-			continue
-		}
-		out = append(out, importDestination{ID: lib.ID, Name: lib.Name, Folder: filepath.ToSlash(relative)})
-	}
-	return out
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 var importLibraryID = regexp.MustCompile(`[^a-z0-9]+`)

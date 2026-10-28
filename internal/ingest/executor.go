@@ -3,6 +3,7 @@ package ingest
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -429,3 +430,19 @@ func journalWithRoom(transactions []Transaction, maximumExisting int) []Transact
 
 // TargetRoot is the managed folder that verified copies are committed below.
 func (e *Executor) TargetRoot() string { return e.targetRoot }
+
+// ForTarget returns an executor that copies from the same incoming folder, with the same limits, into another
+// existing folder (a library's own). It keeps its own journal, so each destination recovers independently.
+func (e *Executor) ForTarget(targetRoot string) (*Executor, error) {
+	info, err := os.Stat(targetRoot)
+	if err != nil || !info.IsDir() {
+		return nil, errors.New("the destination folder does not exist")
+	}
+	resolved, err := filepath.EvalSymlinks(targetRoot)
+	if err != nil {
+		return nil, err
+	}
+	digest := sha256.Sum256([]byte(filepath.Clean(resolved)))
+	journal := NewJournalStore(strings.TrimSuffix(e.journal.path, ".json") + "-" + hex.EncodeToString(digest[:6]) + ".json")
+	return NewExecutor(e.sourceRoot, targetRoot, journal, e.maxFileBytes)
+}

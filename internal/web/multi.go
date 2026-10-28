@@ -163,6 +163,8 @@ type multiServer struct {
 	ingestPreviewMu        sync.Mutex
 	ingestPreviews         map[string]cachedIngestPreview
 	managedIngest          *ingest.Executor
+	ingestMu               sync.Mutex
+	ingestTargets          map[string]*ingest.Executor
 	openLibrary            *enrichment.OpenLibrary
 	tmdb                   *enrichment.TMDB
 	hardcover              *enrichment.Hardcover

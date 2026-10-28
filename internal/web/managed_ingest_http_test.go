@@ -264,3 +264,66 @@ func TestManagedIngestEmbedsMetadataIntoCopiedEPUBsOnly(t *testing.T) {
 		t.Fatalf("no books = %d", response.Code)
 	}
 }
+
+func TestImportCopiesIntoTheChosenLibraryWithItsOwnJournal(t *testing.T) {
+	root := t.TempDir()
+	incoming, managed, shelf := filepath.Join(root, "incoming"), filepath.Join(root, "managed"), filepath.Join(root, "shelf")
+	os.MkdirAll(incoming, 0o700)
+	os.MkdirAll(shelf, 0o755)
+	os.WriteFile(filepath.Join(incoming, "book.epub"), []byte("book"), 0o600)
+	executor, err := ingest.NewExecutor(incoming, managed, ingest.NewJournalStore(filepath.Join(root, "journal.json")), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := jobs.New(1, 4)
+	defer pool.Close()
+	m := &multiServer{managedIngest: executor, backgroundJobs: pool, libraries: []Library{
+		{ID: "shelf", Name: "Shelf", Kind: "books", SourceType: "filesystem", SourcePath: shelf},
+		{ID: "cal", Name: "Calibre", Kind: "books", SourceType: "calibre", SourcePath: shelf},
+		{ID: "inside-drop", Name: "Bad", Kind: "books", SourceType: "filesystem", SourcePath: incoming},
+	}}
+	call := func(method, path, body string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		m.apiManagedIngest(response, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return response
+	}
+	entries := `{"entries":[{"source_path":"book.epub","target_path":"Author/book.epub"}]}`
+	for name, destination := range map[string]string{"calibre library": "cal", "unknown": "nope", "library inside the drop folder": "inside-drop"} {
+		if r := call(http.MethodPost, "/api/metadata/managed-ingest/plan?destination="+destination, entries); r.Code != http.StatusNotFound {
+			t.Errorf("%s = %d", name, r.Code)
+		}
+	}
+	plan := call(http.MethodPost, "/api/metadata/managed-ingest/plan?destination=shelf", entries)
+	var transaction ingest.Transaction
+	if err := json.Unmarshal(plan.Body.Bytes(), &transaction); err != nil || plan.Code != http.StatusCreated {
+		t.Fatalf("plan = %d %s", plan.Code, plan.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(managed, "Author", "book.epub")); err == nil {
+		t.Fatal("nothing may be copied before the confirmation")
+	}
+	if lookup := call(http.MethodGet, "/api/metadata/managed-ingest/"+transaction.ID, ""); lookup.Code != http.StatusOK {
+		t.Fatalf("a transaction for another destination must be found by id: %d", lookup.Code)
+	}
+	if run := call(http.MethodPost, "/api/metadata/managed-ingest/"+transaction.ID+"/execute", `{"confirmation":"`+transaction.ID+`"}`); run.Code != http.StatusAccepted {
+		t.Fatalf("execute = %d %s", run.Code, run.Body.String())
+	}
+	if err := pool.Wait(context.Background(), "managed-ingest:execute:"+transaction.ID); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := os.ReadFile(filepath.Join(shelf, "Author", "book.epub")); err != nil || string(body) != "book" {
+		t.Fatalf("the book must land in the library's own folder: %q %v", body, err)
+	}
+	if _, err := os.Stat(filepath.Join(managed, "Author", "book.epub")); err == nil {
+		t.Fatal("the managed folder must not get a copy of a book sent to another library")
+	}
+	if mine, _ := executor.Transactions(); len(mine) != 0 {
+		t.Fatalf("the managed folder's journal must not hold another library's transaction: %v", mine)
+	}
+	sidecar := call(http.MethodPost, "/api/metadata/managed-ingest/sidecars?destination=shelf", `{"entries":[{"target_path":"Author/book.epub","metadata":{"title":"Book"}}]}`)
+	if !strings.Contains(sidecar.Body.String(), `"status":"written"`) {
+		t.Fatalf("%s", sidecar.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(shelf, "Author", "metadata.opf")); err != nil {
+		t.Fatal("the sidecar belongs beside the book in the library")
+	}
+}
