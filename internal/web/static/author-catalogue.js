@@ -1,4 +1,5 @@
 import { visibleCatalogueBucket } from './catalog-scroll-position.js?v=1'
+import { createListReturn } from './catalogue-return.js?v=1'
 import { emptySpec, errorSpec, renderStatePanel } from './state-panel.js?v=1'
 
 const stateHandlers = (retry) => ({
@@ -34,11 +35,14 @@ export function createAuthorCatalogue({
     })
   }
 
+  const listReturn = createListReturn({ count: () => authors.length, load: () => load(), loadMore: () => load(true) })
+
   async function open(author, search) {
+    listReturn.remember()
     if (!author) return
     cards.releaseCovers(index)
     index.innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to authors"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(author.name)}</h2><p>${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</p></div></div><div class="series-focus-books"><p>Loading books…</p></div>`
-    index.querySelector('.back-button').onclick = () => load()
+    index.querySelector('.back-button').onclick = () => listReturn.restore()
     const params = new URLSearchParams({ library: author.library_id, author: author.name, limit: 500 })
     if (search) params.set('q', search)
     const target = index.querySelector('.series-focus-books')

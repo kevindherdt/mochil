@@ -8,6 +8,7 @@ export function bindAudioLibraryInteractions({
   clearQueue, retryQueueSave, removeFromQueue, moveInQueue, render, confirmClear,
   selectBrowse, selectSort, selectPlaylist, reload, findDiscoveryGroup,
 }) {
+  let listScroll = 0
   container.onclick = async event => {
     if (await playlistController.handleClick(event)) return
     const musicGroup = event.target.closest('[data-music-group]')
@@ -31,8 +32,8 @@ export function bindAudioLibraryInteractions({
     if (podcast) { await loadPodcastShow(podcast.dataset.podcast); return }
     if (event.target.closest('.podcast-back')) { podcastCatalogue.closeShow(); render(); return }
     const audiobookSeries = event.target.closest('[data-audiobook-series]')
-    if (audiobookSeries) { await loadAudiobookGroup(audiobookSeries.dataset.audiobookSeries); return }
-    if (event.target.closest('.audiobook-back')) { await loadAudiobookRoot(); return }
+    if (audiobookSeries) { listScroll = window.scrollY; await loadAudiobookGroup(audiobookSeries.dataset.audiobookSeries); return }
+    if (event.target.closest('.audiobook-back')) { await loadAudiobookRoot(); window.scrollTo(0, listScroll); return }
     const group = event.target.closest('[data-play-group]')
     if (group) {
       const list = getItems().filter(item => groupLabel(item) === group.dataset.playGroup)
