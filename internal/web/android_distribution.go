@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.6"
-	androidAppVersionCode = 257
+	androidAppVersion     = "0.18.7"
+	androidAppVersionCode = 258
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,7 +27,8 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"Music now always starts from the beginning of a track instead of resuming part-way through.",
+				"Music no longer stops when a converted stream on mobile data fails: it switches to the original file at the same place.",
+				"Songs that are already small are played as they are on mobile data instead of being re-encoded by the server.",
 			},
 		},
 	})
