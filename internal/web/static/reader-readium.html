@@ -8,7 +8,7 @@
   <script src="/assets/reader-readium-engine.js"></script>
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png" />
   <link rel="stylesheet" href="/assets/reader.css?v=11">
-  <link rel="stylesheet" href="/assets/reader-readium.css?v=7">
+  <link rel="stylesheet" href="/assets/reader-readium.css?v=8">
   <link rel="stylesheet" href="/assets/motion.css?v=1">
 </head>
 <body class="controls-visible">
@@ -41,6 +41,7 @@
   <dialog id="narration-dialog">
     <header><h2>Read aloud</h2><button class="reader-button" id="close-narration" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
     <div class="sync-body narration-options">
+      <label hidden>Language<select id="narration-language"></select></label>
       <label>Voice<select id="narration-voice"></select></label>
       <label>Speed<select id="narration-speed"></select></label>
       <label>Sleep timer<select id="narration-sleep"><option value="0">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="chapter">End of this chapter</option></select><small id="narration-sleep-left"></small></label>
@@ -52,6 +53,6 @@
     <p id="book-search-status" role="status"></p>
     <div id="book-search-results"></div>
   </dialog>
-  <script type="module" src="/assets/reader-readium.js?v=37"></script>
+  <script type="module" src="/assets/reader-readium.js?v=40"></script>
 </body>
 </html>

@@ -18,7 +18,7 @@ local config = require("bobobooks_config")
 local loader = ... or {}
 
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
-BoboBooks.version = "1.2.0"
+BoboBooks.version = "1.3.0"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -70,11 +70,37 @@ function BoboBooks:request(method, body, status_only, resource, quick)
     else socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT) end
     local called, result, code = pcall(http.request, req)
     socketutil:reset_timeout()
-    if not called then logger.warn("BoboBooks: network request failed", result); return nil, "network" end
+    if not called then
+        self.last_error = tostring(result)
+        logger.warn("BoboBooks: network request failed", result)
+        return nil, "network"
+    end
+    -- LuaSocket answers nil plus the reason when it cannot connect at all.
+    self.last_error = result == nil and tostring(code) or nil
     local raw=table.concat(sink); code=tonumber(code)
-    if code ~= 200 then return nil, code == 401 and "expired" or ("http_" .. tostring(code or "network")) end
+    if code ~= 200 then
+        if code then self.last_error = "HTTP " .. tostring(code) end
+        return nil, code == 401 and "expired" or ("http_" .. tostring(code or "network"))
+    end
     local ok, decoded = pcall(rapidjson.decode, raw); if ok then return decoded end
     return nil, "invalid_response"
+end
+
+-- A plain-words reason for a failed request, from what LuaSocket or the server said.
+function BoboBooks.describeFailure(reason)
+    reason = tostring(reason or ""):lower()
+    if reason == "" then return _("The connection failed.") end
+    if reason:find("not found", 1, true) or reason:find("name or service", 1, true) or reason:find("resolution", 1, true) or reason:find("nodename", 1, true) then
+        return _("The server name could not be looked up. This network may not provide DNS.")
+    end
+    if reason:find("refused", 1, true) then return _("The server refused the connection.") end
+    if reason:find("timeout", 1, true) or reason:find("timed out", 1, true) then return _("The server did not answer in time.") end
+    if reason:find("certificate", 1, true) or reason:find("handshake", 1, true) or reason:find("ssl", 1, true) or reason:find("tls", 1, true) then
+        return _("A secure connection could not be made. Check that this device's date and time are right.")
+    end
+    if reason:find("unreachable", 1, true) then return _("The network cannot reach the server.") end
+    if reason:find("http 5", 1, true) then return _("The server reported an error.") end
+    return reason
 end
 
 function BoboBooks:testConnection()
@@ -84,8 +110,10 @@ function BoboBooks:testConnection()
             local text
             if called and body and body.connected then text=_("Connected to BoboBooks as ") .. tostring(body.account) .. "."
             elseif called and err == "expired" then text=_("This pairing has expired. Download and install a new plugin from BoboBooks Settings.")
-            else text=_("Could not reach BoboBooks. Check Wi-Fi and the server address: ") .. config.server_url end
-            UIManager:show(InfoMessage:new{text=text,timeout=6})
+            else
+                text=_("Could not reach BoboBooks at ") .. config.server_url .. "\n" .. BoboBooks.describeFailure(called and self.last_error or body)
+            end
+            UIManager:show(InfoMessage:new{text=text,timeout=8})
         end)
     end
     if NetworkMgr:willRerunWhenConnected(run) then return end
@@ -712,8 +740,57 @@ function BoboBooks:maybeCheckForUpdate()
     if not ok then logger.err("BoboBooks: update check failed: " .. tostring(err)) end
 end
 
-function BoboBooks:addToMainMenu(menu_items)
-    menu_items.bobobooks={text=_("BoboBooks Sync"),sorting_hint="tools",sub_item_table={
+-- The icon in KOReader's top menu bar, next to search. KOReader only looks in its user icons folder if the
+-- folder existed when it started, so the very first run falls back to a built-in icon and the BoboBooks mark
+-- appears after the next restart.
+local ICON_NAME, FALLBACK_ICON = "bobobooks", "book.opened"
+local ICON_SVG = [[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 6c-1.7-1.2-4-1.8-7-1.8v12.6c3 0 5.3.6 7 1.8 1.7-1.2 4-1.8 7-1.8V4.2c-3 0-5.3.6-7 1.8z" fill="none" stroke="#000" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6v12.6" fill="none" stroke="#000" stroke-width="1.8"/></svg>
+]]
+
+function BoboBooks.prepareIcon()
+    local ok, name = pcall(function()
+        local DataStorage = require("datastorage")
+        local lfs = require("libs/libkoreader-lfs")
+        local dir = DataStorage:getDataDir() .. "/icons"
+        local existed = lfs.attributes(dir, "mode") == "directory"
+        if not existed then lfs.mkdir(dir) end
+        local path = dir .. "/" .. ICON_NAME .. ".svg"
+        local current = io.open(path, "rb")
+        local text = current and current:read("*a")
+        if current then current:close() end
+        if text ~= ICON_SVG then
+            local file = io.open(path, "wb")
+            if not file then return FALLBACK_ICON end
+            file:write(ICON_SVG); file:close()
+        end
+        return existed and ICON_NAME or FALLBACK_ICON
+    end)
+    return ok and name or FALLBACK_ICON
+end
+
+-- Adds a BoboBooks tab to the file manager's and the reader's top menu. Returns false (and the entries then go
+-- under Tools, as before) if this KOReader does not have the menu tables the tab needs.
+function BoboBooks.registerTab(keys)
+    local ok = pcall(function()
+        for _index, module in ipairs{"ui/elements/filemanager_menu_order", "ui/elements/reader_menu_order"} do
+            local order = require(module)
+            local buttons = order["KOMenu:menu_buttons"]
+            assert(type(buttons) == "table")
+            order.bobobooks = keys
+            local present, after_search = false, nil
+            for position, name in ipairs(buttons) do
+                if name == "bobobooks" then present = true end
+                if name == "search" then after_search = position end
+            end
+            if not present then table.insert(buttons, (after_search or #buttons) + 1, "bobobooks") end
+        end
+    end)
+    return ok
+end
+
+function BoboBooks:menuEntries()
+    local has_book = function() return self.ui and self.ui.document ~= nil end
+    return {
         {text=_("Test connection"),callback=function() self:testConnection() end},
         {text=_("Server: ") .. config.server_url, enabled_func=function() return false end},
         {text=_("Automatic push"),sub_item_table={
@@ -722,9 +799,9 @@ function BoboBooks:addToMainMenu(menu_items)
             {text=_("After every page"),radio=true,checked_func=function() return self:syncPolicy()=="page" end,callback=function() self:setSyncPolicy("page") end},
             {text=_("Manual only"),radio=true,checked_func=function() return self:syncPolicy()=="manual" end,callback=function() self:setSyncPolicy("manual") end},
         }},
-        {text=_("Pull reading position"),enabled_func=function() return self.ui and self.ui.document ~= nil end,callback=function() self:pull(true) end},
-        {text=_("Push reading position"),enabled_func=function() return self.ui and self.ui.document ~= nil end,callback=function() self:push(true) end},
-        {text=_("Sync highlights"),enabled_func=function() return self.ui and self.ui.document ~= nil end,callback=function() self:syncAnnotations(true) end},
+        {text=_("Pull reading position"),enabled_func=has_book,callback=function() self:pull(true) end},
+        {text=_("Push reading position"),enabled_func=has_book,callback=function() self:push(true) end},
+        {text=_("Sync highlights"),enabled_func=has_book,callback=function() self:syncAnnotations(true) end},
         {text=_("Plugin version ") .. BoboBooks.version, enabled_func=function() return false end, separator=true},
         {text_func=function()
             local available = G_reader_settings:readSetting("bobobooks_update_available")
@@ -732,7 +809,19 @@ function BoboBooks:addToMainMenu(menu_items)
         end, callback=function() self:checkForUpdate(true) end},
         {text=_("Check for updates automatically"), checked_func=function() return G_reader_settings:readSetting("bobobooks_auto_update_check") ~= false end,
             callback=function() G_reader_settings:saveSetting("bobobooks_auto_update_check", G_reader_settings:readSetting("bobobooks_auto_update_check") == false) end},
-    }}
+    }
+end
+
+function BoboBooks:addToMainMenu(menu_items)
+    local entries = self:menuEntries()
+    local keys = {}
+    for index = 1, #entries do keys[index] = "bobobooks_" .. index end
+    if BoboBooks.registerTab(keys) then
+        for index, entry in ipairs(entries) do menu_items[keys[index]] = entry end
+        menu_items.bobobooks = {icon=BoboBooks.prepareIcon(), text=_("BoboBooks Sync")}
+    else
+        menu_items.bobobooks = {text=_("BoboBooks Sync"),sorting_hint="tools",sub_item_table=entries}
+    end
 end
 
 -- KOReader calls these from its event loop and timers, where an uncaught error ends the reading session.

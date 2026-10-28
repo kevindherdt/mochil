@@ -290,6 +290,104 @@ test("with nothing usable the loader offers a reinstall instead of failing", fun
     assert(menu.bobobooks and menu.bobobooks.text:find("reinstall", 1, true), "no reinstall entry")
 end)
 
+-- ===== the top-bar tab =====
+-- What KOReader's menu sorter needs for a tab: its id in the button list, an entry with an icon, and an item
+-- list in which every id has an entry.
+local function tabIsValid(order, menu_items)
+    local listed = 0
+    for _, name in ipairs(order["KOMenu:menu_buttons"]) do if name == "bobobooks" then listed = listed + 1 end end
+    if listed ~= 1 then return false, "listed " .. listed .. " times" end
+    if not menu_items.bobobooks or not menu_items.bobobooks.icon then return false, "no icon" end
+    if type(order.bobobooks) ~= "table" or #order.bobobooks == 0 then return false, "no items" end
+    for _, key in ipairs(order.bobobooks) do if not menu_items[key] then return false, "missing item " .. key end end
+    return true
+end
+
+test("BoboBooks gets its own tab right after search, in both menus", function()
+    local plugin = H.newPlugin()
+    local menu = {}
+    plugin:addToMainMenu(menu)
+    for _, name in ipairs{"filemanager", "reader"} do
+        local ok, why = tabIsValid(H.menuOrders[name], menu)
+        assert(ok, name .. ": " .. tostring(why))
+        local buttons = H.menuOrders[name]["KOMenu:menu_buttons"]
+        for position, id in ipairs(buttons) do if id == "search" then eq(buttons[position + 1], "bobobooks", name .. ": not next to search") end end
+    end
+end)
+
+test("opening the menu again does not add a second tab", function()
+    local plugin = H.newPlugin()
+    for _ = 1, 3 do plugin:addToMainMenu({}) end
+    local menu = {}
+    plugin:addToMainMenu(menu)
+    assert(tabIsValid(H.menuOrders.filemanager, menu))
+    assert(tabIsValid(H.menuOrders.reader, menu))
+end)
+
+test("every menu entry the tab lists works without a book open", function()
+    local plugin, ui = H.newPlugin()
+    ui.document = nil
+    local menu = {}
+    plugin:addToMainMenu(menu)
+    for _, key in ipairs(H.menuOrders.filemanager.bobobooks) do
+        local entry = menu[key]
+        if entry.enabled_func then entry.enabled_func() end
+        if entry.text_func then entry.text_func() end
+        if entry.checked_func then entry.checked_func() end
+    end
+end)
+
+test("a KOReader without the menu tables keeps the entries under Tools", function()
+    local plugin = H.newPlugin()
+    H.menuOrders.filemanager = nil
+    package.loaded["ui/elements/filemanager_menu_order"] = nil
+    package.preload["ui/elements/filemanager_menu_order"] = function() error("no such module") end
+    local menu = {}
+    plugin:addToMainMenu(menu)
+    package.preload["ui/elements/filemanager_menu_order"] = function() return H.menuOrders.filemanager end
+    eq(menu.bobobooks.sorting_hint, "tools")
+    assert(#menu.bobobooks.sub_item_table > 3, "the entries should still be reachable")
+end)
+
+test("the icon is installed, and used only once KOReader can see it", function()
+    local plugin = H.newPlugin()
+    local first = plugin.prepareIcon()
+    eq(first, "book.opened", "the first run has to use a built-in icon")
+    local path = H.datadir .. "/icons/bobobooks.svg"
+    assert((H.read(path) or ""):find("<svg", 1, true), "the icon file was not written")
+    eq(plugin.prepareIcon(), "bobobooks", "once the folder existed at start, the BoboBooks icon is used")
+    H.write(path, "stale")
+    plugin.prepareIcon()
+    assert(H.read(path):find("<svg", 1, true), "an out-of-date icon was not refreshed")
+end)
+
+test("an icon that cannot be written falls back instead of failing", function()
+    local plugin = H.newPlugin()
+    H.datadir = "/nonexistent-folder/deeper"
+    eq(plugin.prepareIcon(), "book.opened")
+end)
+
+-- ===== saying why a connection failed =====
+test("a failed connection says why, in plain words", function()
+    local plugin = H.newPlugin()
+    for reason, phrase in pairs{["host or service not found"] = "looked up", ["connection refused"] = "refused", ["timeout"] = "in time",
+            ["certificate verify failed"] = "secure connection", ["network is unreachable"] = "cannot reach"} do
+        H.reset(); H.respond = function() return nil, reason end
+        plugin:testConnection()
+        local text = H.shown[#H.shown].text
+        assert(text:find("books.test", 1, true), "the server address should be shown: " .. text)
+        assert(text:find(phrase, 1, true), reason .. " should mention '" .. phrase .. "': " .. text)
+        assert(not text:find("Wi%-Fi"), "the message should not blame Wi-Fi when the device may be on mobile data")
+    end
+end)
+
+test("a working connection says who it is connected as", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{connected = true, account = "kevin"} end
+    plugin:testConnection()
+    assert(H.shown[#H.shown].text:find("kevin", 1, true))
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

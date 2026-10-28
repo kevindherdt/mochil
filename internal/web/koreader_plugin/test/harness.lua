@@ -122,9 +122,19 @@ preload("ffi/sha2", {md5 = function(text) return "h" .. #text end, sha256 = func
 preload("socket.http", {request = function(req)
     H.requests[#H.requests + 1] = {url = req.url, method = req.method, at = os.time(), body = req.source and req.source() or nil}
     local code, body = H.respond(req)
+    if code == nil then return nil, body end -- LuaSocket's way of saying it could not connect: nil and the reason
     if body then req.sink(body) end
     return 1, code
 end})
+H.menuOrders = {}
+local function menuOrder(name) return function() return H.menuOrders[name] end end
+package.preload["ui/elements/filemanager_menu_order"] = menuOrder("filemanager")
+package.preload["ui/elements/reader_menu_order"] = menuOrder("reader")
+preload("datastorage", {getDataDir = function() return H.datadir end})
+preload("libs/libkoreader-lfs", {
+    attributes = function(path, what) if os.execute("test -d '" .. path .. "'") then return what == "mode" and "directory" or {mode = "directory"} end end,
+    mkdir = function(path) return os.execute("mkdir '" .. path .. "' 2>/dev/null") end,
+})
 preload("bobobooks_config", {server_url = "https://books.test", token = "t0ken"})
 
 -- A stand-in checksum: equal text gives equal sums, which is all the plugin compares.
@@ -142,6 +152,12 @@ function H.write(path, data) local f = assert(io.open(path, "wb")); f:write(data
 
 function H.reset()
     H.restart = nil
+    H.menuOrders = {
+        filemanager = {["KOMenu:menu_buttons"] = {"filemanager_settings", "setting", "tools", "search", "reader", "plus_menu", "main"}},
+        reader = {["KOMenu:menu_buttons"] = {"navi", "typeset", "setting", "tools", "search", "filemanager", "main"}},
+    }
+    package.loaded["ui/elements/filemanager_menu_order"], package.loaded["ui/elements/reader_menu_order"] = nil, nil
+    H.datadir = os.tmpname(); os.remove(H.datadir); os.execute("mkdir -p " .. H.datadir)
     require("bobobooks_config").server_url = "https://books.test"
     H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events = {}, {}, {}, {}, {}, {}
     H.respond = function() return 200, "{}" end

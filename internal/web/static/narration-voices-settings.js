@@ -1,34 +1,14 @@
 // Settings → Modules → Narration voices: the voices the reader can read with.
 // A voice is made from a short recording of someone speaking, either uploaded
 // or recorded here. Everything stays on this server.
+import { languageName, languageChoices, filterVoices } from './narration-languages.js?v=1'
+export { languageChoices, filterVoices }
 const escapeHTML = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch])
 const SAMPLE = { english: 'Hello! This is how I sound when I read your books aloud.', dutch: 'Hallo! Zo klink ik wanneer ik je boeken voorlees.' }
 const MAX_RECORDING_SECONDS = 30
-const LANGUAGE = { english: 'English', dutch: 'Dutch' }
-
-const languageName = language => LANGUAGE[language] || (language ? language[0].toUpperCase() + language.slice(1) : 'English')
 
 export const describeVoice = voice =>
   [languageName(voice.language || 'english'), voice.seconds ? `${Math.round(voice.seconds)} s recording` : ''].filter(Boolean).join(' · ')
-
-/** The language buttons: "All", then one per language the voices really have, each with its count. */
-export function languageChoices(voices) {
-  const counts = new Map()
-  for (const voice of voices) counts.set(voice.language || 'english', (counts.get(voice.language || 'english') || 0) + 1)
-  const choices = [{ id: 'all', label: 'All', count: voices.length }]
-  for (const [id, count] of [...counts].sort((a, b) => languageName(a[0]).localeCompare(languageName(b[0])))) choices.push({ id, label: languageName(id), count })
-  const mine = voices.filter(voice => voice.custom).length
-  if (mine && mine < voices.length) choices.push({ id: 'mine', label: 'My voices', count: mine })
-  return choices
-}
-
-/** The voices to show for a language button (or "mine") and the words typed in the search box. */
-export function filterVoices(voices, { language = 'all', query = '' } = {}) {
-  const wanted = query.trim().toLowerCase()
-  return voices.filter(voice =>
-    (language === 'all' || (language === 'mine' ? voice.custom : (voice.language || 'english') === language)) &&
-    (!wanted || `${voice.name} ${languageName(voice.language || 'english')}`.toLowerCase().includes(wanted)))
-}
 
 export function voiceCardsHTML(voices) {
   return voices.map(voice => `<div class="nv-card" data-voice="${escapeHTML(voice.id)}" data-language="${escapeHTML(voice.language || 'english')}"><div><strong>${escapeHTML(voice.name)}</strong><small>${escapeHTML(describeVoice(voice))}</small></div><button type="button" data-action="try" aria-label="Hear ${escapeHTML(voice.name)}">Hear</button>${voice.custom ? `<details class="nv-more"><summary aria-label="More for ${escapeHTML(voice.name)}">⋯</summary><div class="nv-actions"><button type="button" data-action="listen">Original recording</button><button type="button" data-action="rename">Rename</button><button type="button" data-action="delete">Delete</button></div></details>` : ''}</div>`).join('')

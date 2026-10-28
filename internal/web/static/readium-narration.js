@@ -3,6 +3,7 @@
 // is on screen (which sentence is showing, marking it, turning pages, moving
 // on to the next chapter).
 import { chapterSentences } from './narration-text.js?v=2'
+import { readerLanguageChoices, readerVoiceOptionsHTML } from './narration-languages.js?v=1'
 import { createNarrationPlayer, narrationRates } from './narration-player.js?v=5'
 import { isMatterTitle } from './narration-clean.js?v=1'
 
@@ -127,12 +128,23 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   options.hidden = false
   button.onclick = () => player.toggle()
   const voiceSelect = $('#narration-voice'), speedSelect = $('#narration-speed')
-  // Voices you made come first, then the built-in ones.
-  const option = voice => `<option value="${voice.id}">${voice.name.replace(/</g, '&lt;')}${voice.language === 'dutch' ? ' (Dutch)' : ''}</option>`
-  const mine = (status.voices || []).filter(voice => voice.custom), builtIn = (status.voices || []).filter(voice => !voice.custom)
-  voiceSelect.innerHTML = (mine.length ? `<optgroup label="Your voices">${mine.map(option).join('')}</optgroup>` : '') + `<optgroup label="Built in">${builtIn.map(option).join('')}</optgroup>`
-  const known = id => (status.voices || []).some(voice => voice.id === id)
-  voiceSelect.value = known(player.voice) ? player.voice : status.voice
+  // A language chooser narrows the list when the voices speak more than one; voices you made come first.
+  const allVoices = status.voices || []
+  const languageSelect = $('#narration-language'), languages = readerLanguageChoices(allVoices)
+  const showVoices = (language, current = player.voice) => { voiceSelect.innerHTML = readerVoiceOptionsHTML(allVoices, language, current) }
+  if (languageSelect) {
+    languageSelect.innerHTML = languages.map(choice => `<option value="${choice.id}">${choice.id === 'all' ? 'All languages' : choice.label} (${choice.count})</option>`).join('')
+    languageSelect.closest('label').hidden = !languages.length
+    languageSelect.onchange = () => {
+      showVoices(languageSelect.value)
+      // Keep showing the voice in use if it speaks this language; otherwise the list asks for a choice.
+      if ([...voiceSelect.options].some(option => option.value === player.voice)) voiceSelect.value = player.voice
+    }
+  }
+  const known = id => allVoices.some(voice => voice.id === id)
+  const inUse = known(player.voice) ? player.voice : status.voice
+  showVoices('all', inUse)
+  voiceSelect.value = inUse
   if (player.voice !== voiceSelect.value) player.setVoice(voiceSelect.value)
   speedSelect.innerHTML = narrationRates.map(rate => `<option value="${rate}">${rate}×</option>`).join('')
   speedSelect.value = String(player.rate)
