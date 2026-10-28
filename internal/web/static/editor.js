@@ -175,7 +175,7 @@ document.addEventListener("keydown", (event) => {
 
 $("#ed-body").addEventListener("click", (event) => {
   const box = event.target.closest("[data-select]");
-  if (box) { toggle(box.dataset.select, event.shiftKey); return; }
+  if (box) { toggle(box.dataset.select, event.shiftKey, box.checked); return; }
   const cell = event.target.closest("td[data-field]");
   if (!cell || state.editing) return;
   state.focus = { row: Number(cell.dataset.row), col: Number(cell.dataset.col) };
@@ -183,11 +183,11 @@ $("#ed-body").addEventListener("click", (event) => {
 });
 $("#ed-body").addEventListener("dblclick", (event) => { if (event.target.closest("td[data-field]")) startEdit(); });
 
-function toggle(id, range) {
+function toggle(id, range, on = true) {
   const ids = state.rows.map((row) => row.id);
   if (range && state.anchor && ids.includes(state.anchor)) {
     const [from, to] = [ids.indexOf(state.anchor), ids.indexOf(id)].sort((a, b) => a - b);
-    for (const between of ids.slice(from, to + 1)) state.selected.add(between);
+    for (const between of ids.slice(from, to + 1)) { if (on) state.selected.add(between); else state.selected.delete(between); }
   } else if (state.selected.has(id)) state.selected.delete(id);
   else state.selected.add(id);
   state.anchor = id;

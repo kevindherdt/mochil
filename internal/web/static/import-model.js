@@ -118,3 +118,12 @@ export function withoutRepeatedTargets(entries) {
   }
   return { ready, blocked };
 }
+
+// rangeBetween lists the ids from one click to another, in the order shown, for shift-click selection. Without a usable
+// anchor it is just the clicked id.
+export function rangeBetween(ids, anchor, id) {
+  const a = ids.indexOf(anchor), b = ids.indexOf(id);
+  if (b < 0) return [];
+  if (a < 0) return [id];
+  return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
+}

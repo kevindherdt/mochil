@@ -1,4 +1,4 @@
-import { STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=1";
+import { STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -18,7 +18,7 @@ const loadCopied = () => { try { return new Set(JSON.parse(recall(copiedKey) || 
 const state = {
   libraries: [], library: "", naming: recall("bobobooks-import-naming") || "default", filter: "fresh",
   rows: [], cursor: "", scanned: 0, enabled: true, loading: false,
-  selected: new Set(), edits: {}, targets: {}, copied: loadCopied(), focus: { row: 0, col: 0 }, editing: false,
+  selected: new Set(), anchor: "", edits: {}, targets: {}, copied: loadCopied(), focus: { row: 0, col: 0 }, editing: false,
 };
 
 async function api(path, options) {
@@ -149,6 +149,17 @@ document.addEventListener("keydown", (event) => {
   if (state.editing || document.querySelector("dialog[open]") || event.target.closest?.("input,select,textarea,button")) return;
   const move = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key];
   if (move) { event.preventDefault(); moveFocus(...move); }
+  else if (event.key === " " && rowAt(state.focus.row) && !state.copied.has(rowAt(state.focus.row).source_path)) {
+    event.preventDefault();
+    const path = rowAt(state.focus.row).source_path;
+    if (event.shiftKey && state.anchor) {
+      const ids = state.rows.filter((row) => !state.copied.has(row.source_path)).map((row) => row.source_path);
+      for (const id of rangeBetween(ids, state.anchor, path)) state.selected.add(id);
+    } else if (state.selected.has(path)) state.selected.delete(path);
+    else state.selected.add(path);
+    state.anchor = path;
+    render();
+  }
   else if (event.key === "Enter" || event.key === "F2") { event.preventDefault(); startEdit(); }
   else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key !== " ") { event.preventDefault(); startEdit(event.key); }
 });
@@ -156,7 +167,13 @@ $("#im-body").addEventListener("click", (event) => {
   const box = event.target.closest("[data-select]");
   if (box) {
     const path = box.dataset.select;
-    if (state.selected.has(path)) state.selected.delete(path); else state.selected.add(path);
+    if (event.shiftKey && state.anchor) {
+      // shift-click takes everything from the last click to this one, as it was left: ticked, or unticked
+      const ids = state.rows.filter((row) => !state.copied.has(row.source_path)).map((row) => row.source_path);
+      for (const id of rangeBetween(ids, state.anchor, path)) { if (box.checked) state.selected.add(id); else state.selected.delete(id); }
+    } else if (state.selected.has(path)) state.selected.delete(path);
+    else state.selected.add(path);
+    state.anchor = path;
     render();
     return;
   }

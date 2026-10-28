@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
+import { STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
 
 const row = { source_path: "S/S - Volume 01.epub", suggested_target: "S/S - Vol 01.epub", proposal: { title: "T", authors: ["A"], series: "S", series_index: 1, identifiers: { isbn: "9" } } };
 
@@ -66,4 +66,13 @@ test("two books headed for the same name are caught even across batches, ignorin
   assert.deepEqual(out.ready.map((e) => e.source_path), ["a", "c"]);
   assert.equal(out.blocked[0].source_path, "b");
   assert.match(out.blocked[0].reasons[0], /same|another/i);
+});
+
+test("shift-click selects everything between two clicks, in either direction", () => {
+  const ids = ["a", "b", "c", "d", "e"];
+  assert.deepEqual(rangeBetween(ids, "b", "d"), ["b", "c", "d"]);
+  assert.deepEqual(rangeBetween(ids, "d", "b"), ["b", "c", "d"]);
+  assert.deepEqual(rangeBetween(ids, "", "c"), ["c"]);
+  assert.deepEqual(rangeBetween(ids, "zz", "c"), ["c"]);
+  assert.deepEqual(rangeBetween(ids, "a", "nope"), []);
 });
