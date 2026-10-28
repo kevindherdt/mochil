@@ -9,7 +9,7 @@ import { createContinuousPager } from './continuous-pager.js?v=4'
 import { createBoundedWindow } from './bounded-window.js?v=1'
 import { relativePublishedDate } from './date-format.js?v=1'
 import { mountAudioPlayer } from './audio-player-template.js?v=3'
-import { mountAudioLibrary } from './audio-library-template.js?v=10'
+import { mountAudioLibrary } from './audio-library-template.js?v=11'
 import { createMusicDestinations } from './music-destinations.js?v=7'
 import { createAudiobookDestinations } from './audiobook-destinations.js?v=2'
 import { installContextMenuAccelerator } from './context-menu-accelerator.js?v=1'
@@ -42,7 +42,7 @@ import { audioGroupLabel, groupedAudioHTML } from './audio-group-view.js?v=1'
 import { createMusicDestinationState, restoreAudioDestination } from './destination-scroll-memory.js?v=1'
 import { createLoadingHeightGuard } from './loading-height-guard.js?v=1'
 import { createAudioRootCatalogue } from './audio-root-catalogue.js?v=1'
-import { createAudioSurfaceControls } from './audio-surface-controls.js?v=1'
+import { createAudioSurfaceControls } from './audio-surface-controls.js?v=2'
 
 export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNavigation = () => {}, isLibraryVisible = () => true }) {
   mountAudioPlayer(document)

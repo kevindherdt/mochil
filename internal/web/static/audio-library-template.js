@@ -2,17 +2,21 @@ export const audioLibraryHTML = `
   <div class="audio-index" id="audio-index" hidden>
     <div class="audio-browse-head" hidden>
       <div class="audio-toolbar">
+      <div class="layout-toggle" id="audio-layout-toggle" role="group" aria-label="Layout" hidden>
+        <button type="button" data-audio-layout="covers" aria-label="Covers" title="Covers" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" /></svg></button>
+        <button type="button" data-audio-layout="list" aria-label="List" title="List" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+      </div>
       <details class="audio-view-menu">
-        <summary aria-label="Audio view and sorting" title="View and sorting">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" /></svg><span>View</span>
+        <summary aria-label="Sorting and options" title="Sorting and options">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9" /><circle cx="15" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></svg>
         </summary>
         <div>
           <label id="podcast-state-field" hidden><span>Episodes</span><select id="podcast-state"><option value="all">All episodes</option><option value="unplayed">Unplayed</option><option value="played">Played</option></select></label>
           <label id="music-browse-field" hidden><span>Browse</span><select id="music-browse"><option value="discover">Discover</option><option value="recently-played">Recently played</option><option value="tracks">Tracks</option><option value="queue">Queue</option><option value="albums">Albums</option><option value="artists">Artists</option><option value="favorites">Favorites</option><option value="playlists">Playlists</option></select></label>
-          <label id="music-layout-field" hidden><span>Collections</span><select id="music-layout"><option value="covers">Covers</option><option value="list">List</option></select></label>
-          <label id="podcast-layout-field" hidden><span>Shows</span><select id="podcast-layout"><option value="covers">Covers</option><option value="list">List</option></select></label>
-          <label id="audiobook-series-layout-field" hidden><span>Series</span><select id="audiobook-series-layout"><option value="covers">Covers</option><option value="list">List</option></select></label>
-          <label id="audiobook-item-layout-field" hidden><span>Audiobooks</span><select id="audiobook-item-layout"><option value="covers">Covers</option><option value="list">List</option></select></label>
+          <label id="music-layout-field" hidden aria-hidden="true" class="audio-layout-state"><span>Collections</span><select id="music-layout"><option value="covers">Covers</option><option value="list">List</option></select></label>
+          <label id="podcast-layout-field" hidden aria-hidden="true" class="audio-layout-state"><span>Shows</span><select id="podcast-layout"><option value="covers">Covers</option><option value="list">List</option></select></label>
+          <label id="audiobook-series-layout-field" hidden aria-hidden="true" class="audio-layout-state"><span>Series</span><select id="audiobook-series-layout"><option value="covers">Covers</option><option value="list">List</option></select></label>
+          <label id="audiobook-item-layout-field" hidden aria-hidden="true" class="audio-layout-state"><span>Audiobooks</span><select id="audiobook-item-layout"><option value="covers">Covers</option><option value="list">List</option></select></label>
           <label><span>Sort</span><select id="audio-sort"><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option><option value="artist">Artist / album</option><option value="series">Series / volume</option></select></label>
           <div class="audio-analysis-action" id="audio-analysis-action" hidden><button id="audio-analyze" type="button">Check loudness</button><small id="audio-analysis-status"></small></div>
         </div>

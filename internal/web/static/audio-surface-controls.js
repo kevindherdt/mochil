@@ -13,9 +13,33 @@ export function createAudioSurfaceControls({ $, musicDestinations, audiobookDest
   const playlistCreate = $('#playlist-create')
   const seriesSort = $('#audio-sort option[value="series"]')
   $('#music-browse-field').hidden = true
+  const toggle = $('#audio-layout-toggle')
+  let kind = ''
+
+  // Cover/list sits in the toolbar like the other shelves; it drives whichever layout setting fits what is on screen.
+  const layoutSelect = () => {
+    if (kind === 'music') return $('#music-layout')
+    if (kind === 'podcasts') return $('#podcast-layout')
+    if (kind === 'audiobooks') return ['series', 'authors'].includes($('#audiobook-browse').value) ? $('#audiobook-series-layout') : $('#audiobook-item-layout')
+    return null
+  }
+  const sync = () => {
+    const select = layoutSelect()
+    toggle.hidden = !select
+    toggle.querySelectorAll('[data-audio-layout]').forEach(button => button.setAttribute('aria-pressed', String(!!select && button.dataset.audioLayout === select.value)))
+  }
+  toggle.addEventListener('click', event => {
+    const button = event.target.closest('[data-audio-layout]'), select = layoutSelect()
+    if (!button || !select || select.value === button.dataset.audioLayout) return
+    select.value = button.dataset.audioLayout
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    sync()
+  })
+  toggle.ownerDocument.addEventListener('click', () => setTimeout(sync, 0))
 
   return {
-    show(kind) {
+    show(nextKind) {
+      kind = nextKind
       const podcasts = kind === 'podcasts'
       const audiobooks = kind === 'audiobooks'
       const music = kind === 'music'
@@ -26,6 +50,7 @@ export function createAudioSurfaceControls({ $, musicDestinations, audiobookDest
       musicDestinations.setVisible(music)
       audiobookDestinations.setVisible(audiobooks)
       playlistCreate.hidden = true
+      sync()
     },
   }
 }
