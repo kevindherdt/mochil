@@ -119,33 +119,36 @@ fun DeviceSettingsScreen(
         }
         when (category) {
             SettingsCategory.General -> {
-                SectionTitle("Sources")
+                SectionTitle("Server")
                 Text("Connected server", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(serverUrl, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyLarge)
                 serverAddressMessage?.let { Text(it, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = if (it == "Server address updated.") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
                 OutlinedButton(onClick = { showServerAddress = true }, enabled = !serverAddressChanging, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("Change server address") }
                 OutlinedButton(onClick = { showDisconnect = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("Disconnect server") }
-                OutlinedButton(onClick = { showOpds = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("OPDS catalogues") }
-                OutlinedButton(onClick = { showWebDav = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("WebDAV libraries") }
                 if (BuildConfig.SELF_UPDATE_ENABLED) UpdateSettings(updateState, onCheckForUpdates, onInstallUpdate)
             }
             SettingsCategory.Appearance -> AppearanceSettings(themeSelection, onThemeSelection)
             SettingsCategory.Libraries -> {
                 SectionTitle("Libraries on this device")
                 LibraryVisibilitySettings(libraries, visibleLibraryIds, deviceClass, onLibraryVisibility, showSaved = showSaved, showSources = showSources, onDestinationVisibility = onDestinationVisibility)
+                SectionTitle("Other sources")
+                OutlinedButton(onClick = { showOpds = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("OPDS catalogues") }
+                OutlinedButton(onClick = { showWebDav = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("WebDAV libraries") }
             }
             SettingsCategory.Downloads -> DownloadSettings(downloadLocation, onChooseDownloadFolder, onUseAppStorage)
             SettingsCategory.Reading -> {
                 ReaderDefaultSettings()
                 ReaderHardwareSettings(volumePageTurn) { enabled -> volumePageTurn = enabled; hardwarePreferences.setVolumeButtonsEnabled(enabled) }
-                AnnotationSettings(annotationPrivacyState, onExportAnnotations) { confirmation = ""; showDeletion = true }
+                ReadAloudSettings()
             }
             SettingsCategory.Playback -> {
-                SectionTitle("Playback")
                 PlaybackQualitySettings()
                 ReplayGainSettings(replayGainMode, onReplayGainMode)
+                SectionTitle("Video subtitles")
+                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { SubtitleAppearanceSettings() }
             }
             SettingsCategory.Privacy -> {
+                AnnotationSettings(annotationPrivacyState, onExportAnnotations) { confirmation = ""; showDeletion = true }
                 PerformanceSettings(diagnosticsState, onDiagnosticsEnabled, onSendDiagnostics, onClearDiagnostics)
                 CrashSettings(crashState, onSendCrashReport, onDiscardCrashReport)
             }
@@ -192,7 +195,6 @@ private enum class SettingsCategory(val label: String) {
 
 @Composable
 private fun AppearanceSettings(selection: AppThemeSelection, onSelection: (AppThemeSelection) -> Unit) {
-    SectionTitle("Appearance")
     Text("Theme family", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         AppPalette.entries.chunked(3).forEach { choices -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -211,8 +213,6 @@ private fun AppearanceSettings(selection: AppThemeSelection, onSelection: (AppTh
         }
         Switch(checked = selection.reduceMotion, onCheckedChange = { onSelection(selection.copy(reduceMotion = it)) })
     }
-    SectionTitle("Video subtitles")
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { SubtitleAppearanceSettings() }
 }
 
 @Composable

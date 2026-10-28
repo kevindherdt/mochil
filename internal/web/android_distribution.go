@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.4"
-	androidAppVersionCode = 255
+	androidAppVersion     = "0.18.5"
+	androidAppVersionCode = 256
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,8 +27,8 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"Fixed: with Tap zones set to One hand there was no way to open the menu. The middle strip of the page now opens it.",
-				"Tap zones and Sharper text can now be chosen for all books in the Reading settings, not only inside a book.",
+				"Settings tidied: Annotations moved to Privacy, Video subtitles to Playback, OPDS catalogues and WebDAV libraries to Libraries, and Tap zones sit with the page buttons.",
+				"New Read aloud settings in Reading: default speed for the server voice and for a book's own recording.",
 			},
 		},
 	})

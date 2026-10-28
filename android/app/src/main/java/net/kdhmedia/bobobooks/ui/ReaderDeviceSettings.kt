@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import net.kdhmedia.bobobooks.narration.NarrationPreferences
+import net.kdhmedia.bobobooks.narration.narrationSpeeds
+import net.kdhmedia.bobobooks.narration.recordingSpeeds
 import net.kdhmedia.bobobooks.reader.epub.CustomFontStore
 import net.kdhmedia.bobobooks.reader.epub.CustomFontViewModel
 import net.kdhmedia.bobobooks.reader.epub.EpubReaderPreferencesStore
@@ -135,4 +138,27 @@ private fun TapZoneSettings() {
         }
     }
     Text("Edges turns the page at the outer quarters. One hand goes back from the left fifth and forward from the rest. The middle always opens the menu, except with Off, where every tap does.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** How fast reading aloud goes by default, for the server voice and for a book's own recording. */
+@Composable
+internal fun ReadAloudSettings() {
+    val context = LocalContext.current
+    val preferences = remember(context) { NarrationPreferences(context) }
+    var voiceSpeed by remember { mutableStateOf(preferences.speed()) }
+    var recordingSpeed by remember { mutableStateOf(preferences.recordingSpeed()) }
+    SectionTitle("Read aloud")
+    Text("Voice speed", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(narrationSpeeds, key = { "voice:$it" }) { speed ->
+            FilterChip(selected = voiceSpeed == speed, onClick = { voiceSpeed = speed; preferences.saveSpeed(speed) }, label = { Text("${speed}×") })
+        }
+    }
+    Text("Recording speed", Modifier.padding(start = 8.dp, top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(recordingSpeeds, key = { "recording:$it" }) { speed ->
+            FilterChip(selected = recordingSpeed == speed, onClick = { recordingSpeed = speed; preferences.saveRecordingSpeed(speed) }, label = { Text("${speed}×") })
+        }
+    }
+    Text("The voice is the server's reading voice. Recording is a book that carries its own narration. The voice itself is chosen in the book's read-aloud menu.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
