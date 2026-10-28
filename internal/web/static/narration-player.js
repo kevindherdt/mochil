@@ -105,18 +105,21 @@ export function createNarrationPlayer({
   // runs. A locked phone stops the page as soon as nothing is playing, and page work such as
   // scrolling is held back, so waiting for either between sentences would end the narration.
   const finished = (token, at) => new Promise(resolve => {
-    wake = result => { wake = null; resolve(result) }
+    // Whichever way this wait ends (the sentence ended, errored, or was skipped), its listeners go with it. A listener
+    // left behind would fire at the end of a later sentence and start audio for the wrong one.
+    const release = () => { audio.removeEventListener('ended', done); audio.removeEventListener('error', failed) }
+    wake = result => { wake = null; release(); resolve(result) }
     const done = () => {
-      audio.removeEventListener('ended', done); audio.removeEventListener('error', failed)
+      release()
       const url = token === run && at + 1 < sentences.length && !sleepAtChapterEnd ? ready.get(at + 1) : undefined
       if (url) { chained = at + 1; startAudio(url)?.catch?.(() => {}) }
       else if (token === run && !sleepAtChapterEnd) holdWithSilence() // also covers the wait for the next chapter
       wake?.('ended')
     }
-    const failed = () => { audio.removeEventListener('ended', done); audio.removeEventListener('error', failed); wake?.('error') }
+    const failed = () => wake?.('error')
     audio.addEventListener('ended', done)
     audio.addEventListener('error', failed)
-    if (token !== run) resolve('stop')
+    if (token !== run) wake('stop')
   })
 
   async function reading(token) {
@@ -153,12 +156,14 @@ export function createNarrationPlayer({
             throw error
           }
           if (token !== run) return
+          if (index !== at) continue // the reader skipped while this sentence was being prepared
           prefetch(at + 1)
           forgetAudio(at - 1)
           mark(sentences[at])
           waiting = finished(token, at)
           await startAudio(url)
           if (token !== run) return
+          if (index !== at) { wake?.('jump'); continue } // skipped during the start
           ensureVisible(sentences[at]).catch(() => {})
           setState('playing')
         }

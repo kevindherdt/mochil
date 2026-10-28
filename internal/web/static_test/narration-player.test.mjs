@@ -253,3 +253,40 @@ test('stopping ends the silence', async () => {
   assert.equal(audio.loop, false)
   assert.equal(audio.paused, true)
 })
+
+test('after skipping, the end of a sentence moves on by exactly one sentence and the mark follows the audio', async () => {
+  const { audio, log, player } = setup(['One.', 'Two.', 'Three.', 'Four.', 'Five.', 'Six.', 'Seven.'])
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first sentence')
+  await tick()
+  player.skip(1)
+  await until(() => audio.played.length === 2, 'skipped to Two')
+  player.skip(1)
+  await until(() => audio.played.length === 3, 'skipped to Three')
+  player.skip(1)
+  await until(() => audio.played.length === 4, 'skipped to Four')
+  audio.end() // one ending: Four is over, so Five must be the one that plays, once
+  await until(() => audio.played.length === 5, 'Five after Four')
+  await tick(); await tick()
+  assert.deepEqual(audio.played, ['speech:One.', 'speech:Two.', 'speech:Three.', 'speech:Four.', 'speech:Five.'], 'no sentence is played twice or out of turn')
+  assert.equal(log.marked.at(-1), 'Five.', 'the highlight is on the sentence that is playing')
+  player.stop()
+})
+
+test('skipping while the next sentence is still being fetched is not undone when that audio arrives', async () => {
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const { audio, log, player } = setup(['One.', 'Two.', 'Three.', 'Four.'], {
+    fetchAudio: async text => { if (text === 'Two.') await gate; return `speech:${text}` },
+  })
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first sentence')
+  audio.end() // Two is not ready, so narration waits for it
+  await until(() => log.states.at(-1) === 'loading', 'waiting for Two')
+  player.skip(2) // the reader asks for Four
+  release()
+  await until(() => audio.played.includes('speech:Four.'), 'Four')
+  assert.equal(log.marked.at(-1), 'Four.')
+  assert.ok(!audio.played.includes('speech:Two.'), 'the abandoned sentence is not read')
+  player.stop()
+})

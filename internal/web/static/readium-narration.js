@@ -4,7 +4,7 @@
 // on to the next chapter).
 import { chapterSentences } from './narration-text.js?v=2'
 import { readerLanguageChoices, readerVoiceOptionsHTML } from './narration-languages.js?v=1'
-import { createNarrationPlayer, narrationRates } from './narration-player.js?v=5'
+import { createNarrationPlayer, narrationRates } from './narration-player.js?v=6'
 import { isMatterTitle } from './narration-clean.js?v=1'
 
 const MARK = 'bobo-narration'
@@ -45,7 +45,7 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   const titles = new Map()
   const collect = links => { for (const link of links || []) { titles.set(String(link.href).split('#')[0], titles.get(String(link.href).split('#')[0]) ?? link.title); collect(link.children?.items ?? link.children) } }
   collect(publication?.manifest?.toc?.items ?? publication?.manifest?.toc)
-  let preparing = null, wasActive = false
+  let preparing = null, wasActive = false, visibleRun = 0
   const audio = new Audio()
   audio.preload = 'auto'
   const player = createNarrationPlayer({
@@ -77,7 +77,9 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
     },
     unmark: () => { try { frame()?.CSS?.highlights?.delete(MARK) } catch {} },
     ensureVisible: async sentence => {
-      for (let tries = 0; tries < 8; tries++) {
+      // Only the newest request turns pages: skipping quickly would otherwise leave several loops each paging on.
+      const mine = ++visibleRun
+      for (let tries = 0; tries < 8 && mine === visibleRun; tries++) {
         const win = frame(), range = rangeOf(sentence)
         if (!win || !range) return
         const { visible, after } = inView(range)
