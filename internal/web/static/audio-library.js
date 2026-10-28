@@ -17,7 +17,7 @@ import { audioClock as clock, createAudioItemView } from './audio-item-view.js?v
 import { musicLibraryView } from './music-library-view.js?v=13'
 import { musicAlphabetEnabled, musicEffectiveSort, musicNavigationEntries, musicTitleBucket } from './music-navigation-policy.js?v=3'
 import { createAudioViewPreferences } from './audio-view-preferences.js?v=1'
-import { createMusicGroupCatalogue } from './music-group-catalogue.js?v=1'
+import { createMusicGroupCatalogue } from './music-group-catalogue.js?v=2'
 import { createMusicDragBindings } from './music-drag-bindings.js?v=1'
 import { musicSourceFacts } from './music-source-facts.js?v=1'
 import { createLazyMusicTrackInfo } from './lazy-music-track-info.js?v=1'
@@ -188,8 +188,10 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
     }catch(error){if(error.name!=='AbortError')$('#status').textContent=`Could not open music collections: ${error.message}`;return false}
     finally{pager?.refresh()}
   }
+  let musicListScroll=null
   async function openMusicGroup(group){
     const browse=$('#music-browse').value
+    if(!musicCatalogue.selectedArtist&&!musicCatalogue.selectedGroup)musicListScroll=window.scrollY
     $('#audio-items').setAttribute('aria-busy','true')
     try{
       const result=await musicCatalogue.open(group,{library:activeLibrary,browse})
@@ -201,6 +203,8 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
     const level=await musicCatalogue.back({library:activeLibrary,search:activeSearch})
     if(level==='artist-or-albums'){items=[];total=0}
     render()
+    // Back at the list the person came from: put them where they were.
+    if(musicListScroll!==null&&(level==='artists'||(level==='artist-or-albums'&&!musicCatalogue.selectedArtist))){const at=musicListScroll;musicListScroll=null;requestAnimationFrame(()=>window.scrollTo(0,at))}
   }
   async function loadMusicNavigation(renderOnChange=true){const browse=$('#music-browse').value,sort=sortKey();if(!musicAlphabetEnabled({browse,sort,selectedGroup:musicCatalogue.selectedGroup,selectedArtist:musicCatalogue.selectedArtist})){musicCatalogue.clearNavigation();return false}try{const changed=await musicCatalogue.loadNavigation({library:activeLibrary,sort,mode:browse,search:activeSearch});if(changed&&renderOnChange)render();return changed}catch(error){if(error.name!=='AbortError')musicCatalogue.clearNavigation();return false}}
   async function jumpToMusicBucket(bucket){const target=musicCatalogue.navigation.find(item=>item.bucket===bucket);if(!target)return;const browse=$('#music-browse').value,offset=Math.max(0,target.offset-20);if(['albums','artists'].includes(browse))await loadMusicGroups(true,offset);else await load(activeLibrary,activeSearch,true,activeKind,offset);const element=[...$('#audio-items').querySelectorAll(':scope > .audio-item,:scope > .audio-group,:scope > .music-group-grid > .music-group-card')].find(node=>musicTitleBucket(node.querySelector('h2,strong')?.textContent)===bucket);element?.scrollIntoView({block:'start'})}

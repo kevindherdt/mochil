@@ -78,3 +78,21 @@ test('navigation and group requests can settle together without cancelling each 
   assert.deepEqual(catalogue.navigation, [{ bucket:'P', offset:0 }])
   assert.deepEqual(catalogue.groups, [{ name:'Paramore' }])
 })
+
+test('going back from an artist shows as many artists as were loaded when it was opened', async () => {
+  const page = start => Array.from({ length: 72 }, (_, i) => ({ name: `Artist ${start + i}` }))
+  const catalogue = createMusicGroupCatalogue({ requestJSON: async path => {
+    if (path.startsWith('/api/audio-artist-albums')) return response([{ name: 'Album' }])
+    const offset = Number(new URLSearchParams(path.split('?')[1]).get('offset'))
+    return response(page(offset), { 'X-Total-Count': '400', 'X-Next-Offset': String(offset + 72) })
+  } })
+  const context = { library: 'music', search: '' }
+  await catalogue.loadGroups({ ...context, browse: 'artists' })
+  await catalogue.loadGroups({ ...context, browse: 'artists', reset: false })
+  await catalogue.loadGroups({ ...context, browse: 'artists', reset: false })
+  assert.equal(catalogue.groups.length, 216)
+  await catalogue.open({ name: 'Artist 200' }, { library: 'music', browse: 'artists' })
+  assert.equal(await catalogue.back(context), 'artists')
+  assert.equal(catalogue.groups.length, 216, 'the list is as long as before, so the old scroll position exists again')
+  assert.equal(catalogue.groups[200].name, 'Artist 200')
+})

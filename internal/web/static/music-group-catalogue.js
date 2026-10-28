@@ -19,6 +19,7 @@ export function createMusicGroupCatalogue({ requestJSON }) {
   let selectedArtist = null
   let navigation = []
   let loading = false
+  let returnCount = 0 // how many artists were loaded when one was opened, so going back shows the same stretch of the list
 
   function abort() {
     request?.abort()
@@ -83,6 +84,7 @@ export function createMusicGroupCatalogue({ requestJSON }) {
         const query = new URLSearchParams({ library, artist: group.name })
         const result = await requestJSON(`/api/audio-artist-albums?${query}`, { signal: controller.signal })
         if (request !== controller) return null
+        returnCount = groups.length
         selectedArtist = group
         selectedGroup = null
         groups = result.data
@@ -116,6 +118,8 @@ export function createMusicGroupCatalogue({ requestJSON }) {
     total = 0
     offset = null
     await loadGroups({ ...context, browse: 'artists', reset: true })
+    while (groups.length < returnCount && offset !== null && await loadGroups({ ...context, browse: 'artists', reset: false }));
+    returnCount = 0
     return 'artists'
   }
 
