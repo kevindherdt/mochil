@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 
 	"opdshelf/internal/catalog"
+	"opdshelf/internal/customcolumns"
 	"opdshelf/internal/enrichment"
 	"opdshelf/internal/ingest"
 )
@@ -81,6 +83,9 @@ type editorRow struct {
 	Path        string   `json:"path"`
 	Edited      bool     `json:"edited"`
 	Issues      []string `json:"issues,omitempty"`
+	// Custom holds this book's values in the added columns; Progress is the signed-in person's reading, 0 to 1.
+	Custom   map[string]string `json:"custom,omitempty"`
+	Progress float64           `json:"progress"`
 }
 
 // editorIssues names what a person should look at on each book. Duplicates need the whole library, so they are found
@@ -164,6 +169,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorImport(w, r)
 	case "match":
 		m.editorMatch(w, r)
+	case "columns":
+		m.editorColumnsRequest(w, r)
 	case "import-names":
 		m.editorImportNames(w, r)
 	default:
@@ -196,6 +203,11 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	}
 	books := lib.Store.Books()
 	issues := editorIssues(books)
+	custom := map[string]map[string]string{}
+	if m.customColumns != nil {
+		custom = m.customColumns.Library(lib.ID)
+	}
+	account := m.readingAccount(r)
 	rows := make([]editorRow, 0, len(books))
 	counts := map[string]int{}
 	filter, search := query.Get("filter"), strings.TrimSpace(query.Get("q"))
@@ -203,7 +215,15 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 		_, edited := m.metadataOverrides.Get(lib.ID, book.ID)
 		row := editorRow{ID: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Series: book.Series, SeriesIndex: book.SeriesIndex, Format: book.Format, Tags: append([]string{}, book.Tags...), Publisher: book.Publisher, Published: book.Published, Language: book.Language,
 			Rating: float64(book.Rating) / 2, Description: book.Description, Identifiers: editorIdentifiers(book.Identifiers), TitleSort: book.TitleSort, AuthorSort: strings.Join(book.AuthorSort, " & "),
-			Path: book.Path, Edited: edited, Issues: issues[book.ID]}
+			Path: book.Path, Edited: edited, Issues: issues[book.ID], Custom: custom[book.ID]}
+		if m.reading != nil {
+			if position, found := m.reading.Get(account, lib.ID, book.ID); found {
+				row.Progress = position.Fraction
+				if position.Finished {
+					row.Progress = 1
+				}
+			}
+		}
 		for _, issue := range row.Issues {
 			counts[issue]++
 		}
@@ -227,7 +247,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	if end > len(rows) {
 		end = len(rows)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": len(rows), "library_total": len(books), "counts": counts, "items": rows[offset:end]})
+	writeJSON(w, http.StatusOK, map[string]any{"total": len(rows), "library_total": len(books), "counts": counts, "items": rows[offset:end], "columns": m.editorColumns()})
 }
 
 type editorEditRequest struct {
@@ -319,7 +339,16 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	apply := map[string]map[string]string{}
+	customApply := map[string]map[string]string{}
 	resets := map[string][]string{}
+	definitions := map[string]customcolumns.Column{}
+	for _, column := range m.editorColumns() {
+		definitions[column.ID] = column
+	}
+	currentCustom := map[string]map[string]string{}
+	if m.customColumns != nil {
+		currentCustom = m.customColumns.Library(lib.ID)
+	}
 	var preview []editorChange
 	for id, fields := range req.Changes {
 		book, found := lib.Store.Book(id)
@@ -328,6 +357,24 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for field, value := range fields {
+			if strings.HasPrefix(field, "#") {
+				column, known := definitions[field]
+				normalized, problem := customcolumns.Normalize(column, value)
+				if !known || problem != nil {
+					message := "That column does not exist."
+					if problem != nil {
+						message = strings.TrimPrefix(problem.Error(), customcolumns.ErrInvalid.Error()+": ")
+					}
+					http.Error(w, message, http.StatusBadRequest)
+					return
+				}
+				if customApply[id] == nil {
+					customApply[id] = map[string]string{}
+				}
+				customApply[id][field] = normalized
+				preview = append(preview, editorChange{Book: id, Title: book.Title, Field: field, From: currentCustom[id][field], To: normalized})
+				continue
+			}
 			if !editorFields[field] {
 				http.Error(w, "That field cannot be edited.", http.StatusBadRequest)
 				return
@@ -382,6 +429,14 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(apply) > 0 {
 		undo, err := m.metadataOverrides.ApplyWithUndo(lib.ID, apply)
+		if err != nil {
+			rollback(err)
+			return
+		}
+		undos = append(undos, undo)
+	}
+	if len(customApply) > 0 {
+		undo, err := m.customColumns.Set(lib.ID, customApply)
 		if err != nil {
 			rollback(err)
 			return
@@ -484,6 +539,21 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 		return text(a.Title, b.Title)
 	}
 	compare := func(a, b editorRow) int {
+		if strings.HasPrefix(column, "#") {
+			x, y := a.Custom[column], b.Custom[column]
+			nx, errX := strconv.ParseFloat(x, 64)
+			ny, errY := strconv.ParseFloat(y, 64)
+			if errX == nil && errY == nil && nx != ny {
+				if nx < ny {
+					return -1
+				}
+				return 1
+			}
+			if c := emptyLast(x, y); c != 0 {
+				return c
+			}
+			return bySeries(a, b)
+		}
 		switch column {
 		case "title":
 			if c := text(a.Title, b.Title); c != 0 {
@@ -517,6 +587,13 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			if c := emptyLast(strings.Join(a.Tags, ", "), strings.Join(b.Tags, ", ")); c != 0 {
 				return c
 			}
+		case "progress":
+			if a.Progress != b.Progress {
+				if a.Progress < b.Progress {
+					return -1
+				}
+				return 1
+			}
 		case "rating":
 			if a.Rating != b.Rating {
 				if a.Rating == 0 || b.Rating == 0 {
@@ -549,8 +626,10 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			return len(r.Tags) == 0
 		case "rating":
 			return r.Rating == 0
+		case "progress":
+			return r.Progress == 0
 		}
-		return false
+		return strings.HasPrefix(column, "#") && r.Custom[column] == ""
 	}
 	sort.SliceStable(rows, func(i, j int) bool {
 		if ei, ej := empty(rows[i]), empty(rows[j]); ei != ej {
@@ -787,4 +866,55 @@ func (m *multiServer) editorMatch(w http.ResponseWriter, r *http.Request) {
 	// "clear" means one candidate is well ahead; otherwise the person is asked to pick.
 	clear := len(candidates) > 0 && candidates[0].Score >= 0.9 && (len(candidates) == 1 || candidates[0].Score-candidates[1].Score >= 0.2)
 	writeJSON(w, http.StatusOK, map[string]any{"title": title, "authors": authors, "candidates": candidates, "clear": clear})
+}
+
+func (m *multiServer) editorColumns() []customcolumns.Column {
+	if m.customColumns == nil {
+		return []customcolumns.Column{}
+	}
+	return m.customColumns.Columns()
+}
+
+// editorColumnsRequest lists, adds and removes the editor's own columns.
+func (m *multiServer) editorColumnsRequest(w http.ResponseWriter, r *http.Request) {
+	if m.customColumns == nil {
+		http.Error(w, "Custom columns cannot be saved right now.", http.StatusServiceUnavailable)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, map[string]any{"columns": m.editorColumns()})
+	case http.MethodPost:
+		var input struct {
+			Label string `json:"label"`
+			Type  string `json:"type"`
+		}
+		if decodeJSONRequest(w, r, 4096, &input, true) != nil {
+			http.Error(w, "The request could not be read.", http.StatusBadRequest)
+			return
+		}
+		column, err := m.customColumns.Add(input.Label, input.Type)
+		if errors.Is(err, customcolumns.ErrInvalid) {
+			http.Error(w, strings.TrimPrefix(err.Error(), customcolumns.ErrInvalid.Error()+": "), http.StatusBadRequest)
+			return
+		}
+		if err != nil {
+			http.Error(w, "The column could not be saved.", http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusCreated, column)
+	case http.MethodDelete:
+		err := m.customColumns.Remove(r.URL.Query().Get("id"))
+		if errors.Is(err, os.ErrNotExist) {
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			http.Error(w, "The column could not be removed.", http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"removed": true})
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
 }

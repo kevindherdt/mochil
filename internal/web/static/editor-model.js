@@ -3,7 +3,7 @@
 
 // Every column the grid can show. "field" is set for the ones that can be edited; "sort" is the server's name for the
 // order. Columns marked "on" are shown until the person chooses otherwise, the rest are in the Columns menu.
-export const COLUMNS = [
+const BASE_COLUMNS = [
   { id: "title", label: "Title", field: "title", sort: "title", on: true },
   { id: "authors", label: "Author", field: "authors", sort: "author", on: true },
   { id: "series", label: "Series", field: "series", sort: "series", on: true },
@@ -22,13 +22,30 @@ export const COLUMNS = [
   { id: "status", label: "Status", on: true },
 ];
 
-export const FIELDS = COLUMNS.filter((column) => column.field).map((column) => column.field);
+// Progress is read-only and comes from the signed-in person's reading. It sits before Format and Status.
+const PROGRESS_COLUMN = { id: "progress", label: "Progress", sort: "progress", num: true };
+
+// COLUMNS and FIELDS are the base columns plus the person's own; setCustomColumns refreshes them in place, so the
+// page and the rules always read the same list.
+export const COLUMNS = [];
+export const FIELDS = [];
+export function setCustomColumns(definitions = []) {
+  const custom = definitions.map((d) => ({ id: d.id, label: d.label, field: d.id, sort: d.id, custom: true, type: d.type, num: d.type === "number" }));
+  const base = BASE_COLUMNS.slice();
+  const at = base.findIndex((column) => column.id === "format");
+  COLUMNS.length = 0;
+  COLUMNS.push(...base.slice(0, at), ...custom, PROGRESS_COLUMN, ...base.slice(at));
+  FIELDS.length = 0;
+  FIELDS.push(...COLUMNS.filter((column) => column.field).map((column) => column.field));
+}
+setCustomColumns();
 export const defaultColumns = () => COLUMNS.filter((column) => column.on).map((column) => column.id);
 
 // visibleColumns keeps the order of COLUMNS and ignores ids it does not know, so an old saved choice cannot break the grid.
 export const visibleColumns = (ids) => COLUMNS.filter((column) => ids.includes(column.id));
 
 export function fieldValue(row, field) {
+  if (field.startsWith("#")) return (row.custom || {})[field] || "";
   if (field === "authors") return (row.authors || []).join(" & ");
   if (field === "tags") return (row.tags || []).join(", ");
   if (field === "series_index") return row.series_index == null ? "" : String(row.series_index);
@@ -44,6 +61,7 @@ export function stars(rating) {
 
 // shown is what a cell displays, which may be shorter or prettier than what editing it starts from.
 export function shown(row, field) {
+  if (field.startsWith("#") && (COLUMNS.find((c) => c.id === field) || {}).type === "yesno") return { yes: "✓ yes", no: "no" }[fieldValue(row, field)] || "";
   if (field === "rating") return stars(row.rating);
   const value = fieldValue(row, field);
   if (field === "published") return value.replace(/T.*$/, "");
@@ -52,6 +70,11 @@ export function shown(row, field) {
 
 export function validate(field, value) {
   const text = String(value ?? "").trim();
+  if (field.startsWith("#")) {
+    const type = (COLUMNS.find((column) => column.id === field) || {}).type;
+    if (type === "number" && text && !Number.isFinite(Number(text))) return "This column takes a number.";
+    if (type === "yesno" && text && !/^(yes|y|true|1|no|n|false|0)$/i.test(text)) return "This column takes yes or no.";
+  }
   if (field === "title" && !text) return "A title cannot be empty.";
   if (field === "series_index" && text) {
     const number = Number(text);
@@ -103,6 +126,7 @@ export function withPending(row, pending) {
     else if (field === "series_index") out.series_index = value === "" ? null : Number(value);
     else if (field === "tags") out.tags = value.split(",").map((tag) => tag.trim()).filter(Boolean);
     else if (field === "rating") out.rating = value === "" ? 0 : Number(value);
+    else if (field.startsWith("#")) { out.custom = { ...(row.custom || {}) }; if (value) out.custom[field] = value; else delete out.custom[field]; }
     else out[field] = value;
   }
   return out;
@@ -180,3 +204,6 @@ export function matchFields(row, candidate) {
 export const matchChanges = (fields, chosen) => Object.fromEntries(fields.filter((f) => chosen.includes(f.field)).map((f) => [f.field, f.to]));
 
 export const scoreText = (score) => `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%`;
+
+// progressText is what the Progress cell says: a percentage, "Finished", or nothing for an unread book.
+export const progressText = (row) => (row.progress >= 1 ? "Finished" : row.progress > 0 ? `${Math.max(1, Math.round(row.progress * 100))}%` : "");

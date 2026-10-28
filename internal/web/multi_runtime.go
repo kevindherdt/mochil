@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"opdshelf/internal/customcolumns"
 	"path/filepath"
 	"strings"
 
@@ -157,6 +158,10 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		m.metadataOverrides, err = catalog.OpenOverrideStore(overridePath)
 		if err != nil {
 			return fmt.Errorf("open metadata override store: %w", err)
+		}
+		m.customColumns, err = customcolumns.Open(filepath.Join(filepath.Dir(overridePath), "custom-columns.json"))
+		if err != nil {
+			return fmt.Errorf("open custom columns: %w", err)
 		}
 		for index := range m.libraries {
 			if m.libraries[index].Store == nil {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchChanges, matchFields, scoreText, COLUMNS, FIELDS, defaultColumns, fieldValue, merge, shown, stars, visibleColumns, pendingCount, renumber, replaceText, request, setAll, stage, validate, withPending } from "../static/editor-model.js";
+import { progressText, setCustomColumns, matchChanges, matchFields, scoreText, COLUMNS, FIELDS, defaultColumns, fieldValue, merge, shown, stars, visibleColumns, pendingCount, renumber, replaceText, request, setAll, stage, validate, withPending } from "../static/editor-model.js";
 
 const dune = { id: "a", title: "Dune - Vol 1", authors: ["Frank Herbert"], series: "Dune", series_index: 1 };
 const messiah = { id: "b", title: "Dune - Vol 2", authors: ["Frank Herbert"], series: "Dune", series_index: null };
@@ -105,4 +105,34 @@ test("a match offers only the fields where it differs, and a link without losing
 test("a publication date in the same year is not offered as a change", () => {
   const fields = matchFields({ title: "A", authors: "B", published: "1949-01-01T00:00:00+00:00", description: "x", identifiers: "" }, { title: "A", authors: ["B"], year: 1949, overview: "x" });
   assert.deepEqual(fields, []);
+});
+
+test("custom columns join the grid, hold their own values and are checked by type", () => {
+  setCustomColumns([{ id: "#score", label: "Score", type: "number" }, { id: "#done", label: "Reviewed", type: "yesno" }]);
+  try {
+    assert.ok(COLUMNS.some((c) => c.id === "#score" && c.field === "#score" && c.sort === "#score" && c.num));
+    const ids = COLUMNS.map((c) => c.id);
+    assert.ok(ids.indexOf("#done") < ids.indexOf("progress") && ids.indexOf("progress") < ids.indexOf("format"));
+    assert.ok(FIELDS.includes("#score") && !FIELDS.includes("progress"));
+    const row = { id: "b", custom: { "#score": "7", "#done": "yes" } };
+    assert.equal(fieldValue(row, "#score"), "7");
+    assert.equal(fieldValue({ id: "c" }, "#score"), "");
+    assert.equal(shown(row, "#done"), "✓ yes");
+    assert.match(validate("#score", "high"), /number/);
+    assert.equal(validate("#score", "7.5"), "");
+    assert.match(validate("#done", "maybe"), /yes or no/);
+    const pending = stage({}, row, "#score", "9");
+    assert.deepEqual(pending, { b: { "#score": "9" } });
+    assert.equal(withPending(row, pending).custom["#score"], "9");
+    assert.deepEqual(withPending(row, { b: { "#score": "" } }).custom, { "#done": "yes" });
+    assert.deepEqual(stage(pending, row, "#score", "7"), {}, "going back to the saved value cancels the edit");
+  } finally { setCustomColumns([]); }
+  assert.ok(!COLUMNS.some((c) => c.custom));
+});
+
+test("progress reads as a percentage or Finished", () => {
+  assert.equal(progressText({ progress: 0 }), "");
+  assert.equal(progressText({ progress: 0.004 }), "1%");
+  assert.equal(progressText({ progress: 0.425 }), "43%");
+  assert.equal(progressText({ progress: 1 }), "Finished");
 });

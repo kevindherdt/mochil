@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"opdshelf/internal/customcolumns"
 	"opdshelf/internal/narration"
 	"strings"
 	"sync"
@@ -152,6 +153,7 @@ type multiServer struct {
 	externalLibrary        *externallibrary.Store
 	metadataJobs           *metadata.JobStore
 	metadataOverrides      *catalog.OverrideStore
+	customColumns          *customcolumns.Store
 	hardcoverLinks         *hardcoverLinkStore
 	hardcoverSkipped       hardcoverSkipped
 	hardcoverMatches       hardcoverMatches

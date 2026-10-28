@@ -1,4 +1,4 @@
-import { COLUMNS, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=4";
+import { COLUMNS, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=5";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -54,6 +54,7 @@ async function loadRows(append = false) {
     status(`Could not load books: ${error.message}`);
     return;
   }
+  setCustomColumns(reply?.columns || []);
   state.rows = rows;
   state.total = reply?.total ?? 0;
   state.counts = reply?.counts ?? {};
@@ -78,7 +79,7 @@ function render() {
       : `<th data-col-id="${column.id}">${escapeHTML(column.label)}</th>`).join("");
   $("#ed-all").checked = state.selected.size > 0 && state.selected.size === state.rows.length;
   $("#ed-all").onchange = (event) => { state.selected = event.target.checked ? new Set(state.rows.map((row) => row.id)) : new Set(); render(); };
-  $("#ed-columns-list").innerHTML = COLUMNS.map((column) => `<label><input type="checkbox" data-column="${column.id}" ${state.columns.includes(column.id) ? "checked" : ""}> ${escapeHTML(column.label)}</label>`).join("");
+  $("#ed-columns-list").innerHTML = COLUMNS.map((column) => `<label><input type="checkbox" data-column="${escapeHTML(column.id)}" ${state.columns.includes(column.id) ? "checked" : ""}> ${escapeHTML(column.label)}${column.custom ? `<button type="button" class="ed-quiet ed-remove-column" data-remove-column="${escapeHTML(column.id)}" aria-label="Remove column ${escapeHTML(column.label)}" title="Remove this column">×</button>` : ""}</label>`).join("") + '<button type="button" class="ed-add-column" data-add-column>＋ Add a column…</button>';
   const rows = state.rows.map((row, index) => ({ row, view: shown(row), index }));
   $("#ed-body").innerHTML = rows.map(({ row, view, index }) => {
     const changed = state.pending[row.id] || {};
@@ -89,6 +90,7 @@ function render() {
         const focus = state.focus.row === index && state.focus.col === col;
         return `<td data-field="${column.field}" data-row="${index}" data-col="${col}" data-changed="${column.field in changed}" data-focus="${focus}" class="${column.num ? "ed-num" : ""}" title="${escapeHTML(full)}">${escapeHTML(cellText(view, column.field))}</td>`;
       }
+      if (column.id === "progress") return `<td class="ed-num">${escapeHTML(progressText(row))}</td>`;
       if (column.id === "format") return `<td>${escapeHTML((row.format || "").toUpperCase())}</td>`;
       if (column.id === "path") return `<td title="${escapeHTML(row.path)}">${escapeHTML(row.path)}</td>`;
       const badges = (row.issues || []).map((issue) => `<span class="ed-badge ${issue === "side_story" ? "" : "warn"}">${escapeHTML(issueText(issue))}</span>`).join("") +
@@ -377,3 +379,34 @@ async function findMatches() {
     return "";
   });
 }
+
+
+// ---- the person's own columns ---------------------------------------------------------------------------------
+$("#ed-columns-list").addEventListener("click", async (event) => {
+  if (event.target.closest("[data-add-column]")) {
+    $("#ed-columns").open = false;
+    let created = null;
+    await ask("Add a column", '<label>Name<input type="text" name="label" maxlength="40" autocomplete="off"></label><label>What it holds<select name="type"><option value="text">Text</option><option value="number">Number</option><option value="yesno">Yes / no</option><option value="tags">A list (comma-separated)</option></select></label><p>It is kept by BoboBooks, per book, and never written into your files. Edit it like any other column.</p>', "Add column", async (form) => {
+      try { created = await api("/api/metadata/editor/columns", { method: "POST", body: { label: form.get("label"), type: form.get("type") } }); return ""; } catch (error) { return error.message; }
+    });
+    if (created) {
+      state.columns = [...state.columns, created.id];
+      remember("bobobooks-editor-columns", JSON.stringify(state.columns));
+      await loadRows();
+    }
+    return;
+  }
+  const remove = event.target.closest("[data-remove-column]")?.dataset.removeColumn;
+  if (remove) {
+    event.preventDefault();
+    const column = COLUMNS.find((c) => c.id === remove);
+    if (!confirm(`Remove the “${column?.label}” column and what is in it for every book?`)) return;
+    try { await api(`/api/metadata/editor/columns?id=${encodeURIComponent(remove)}`, { method: "DELETE" }); } catch (error) { status(error.message); return; }
+    state.columns = state.columns.filter((id) => id !== remove);
+    for (const fields of Object.values(state.pending)) delete fields[remove];
+    state.pending = Object.fromEntries(Object.entries(state.pending).filter(([, fields]) => Object.keys(fields).length));
+    remember("bobobooks-editor-columns", JSON.stringify(state.columns));
+    if (state.sort === remove) state.sort = "";
+    await loadRows();
+  }
+});

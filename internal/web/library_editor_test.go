@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"opdshelf/internal/customcolumns"
 	"opdshelf/internal/enrichment"
 	"opdshelf/internal/ingest"
+	"opdshelf/internal/reading"
 	"os"
 	"path/filepath"
 	"strings"
@@ -368,5 +370,82 @@ func TestEditorMatchOffersCandidatesAndNeedsHardcover(t *testing.T) {
 	server.cfg.Modules = map[string]bool{"hardcover": false}
 	if r := editorCall(server, http.MethodGet, "/api/metadata/editor/match?library=books&book=a1", ""); r.Code != http.StatusConflict {
 		t.Fatalf("module off = %d", r.Code)
+	}
+}
+
+func TestCustomColumnsHoldValuesSortAndUndo(t *testing.T) {
+	server := editorTestServer(t)
+	store, err := customcolumns.Open(filepath.Join(t.TempDir(), "columns.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.customColumns = store
+	created := editorCall(server, http.MethodPost, "/api/metadata/editor/columns", `{"label":"Score","type":"number"}`)
+	if created.Code != http.StatusCreated {
+		t.Fatalf("add = %d %s", created.Code, created.Body.String())
+	}
+	if bad := editorCall(server, http.MethodPost, "/api/metadata/editor/columns", `{"label":"Score","type":"number"}`); bad.Code != http.StatusBadRequest {
+		t.Fatalf("a repeated name = %d", bad.Code)
+	}
+	if bad := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", `{"library":"books","changes":{"a1":{"#score":"high"}}}`); bad.Code != http.StatusBadRequest || !strings.Contains(bad.Body.String(), "number") {
+		t.Fatalf("text in a number column = %d %s", bad.Code, bad.Body.String())
+	}
+	if bad := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", `{"library":"books","changes":{"a1":{"#nope":"1"}}}`); bad.Code != http.StatusBadRequest {
+		t.Fatalf("an unknown column = %d", bad.Code)
+	}
+	body := `{"library":"books","changes":{"a1":{"#score":"9"},"a2":{"#score":"10"},"n1":{"#score":"2"}}}`
+	if preview := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", strings.Replace(body, "}}}", "}},\"preview\":true}", 1)); preview.Code != http.StatusOK || len(store.Library("books")) != 0 {
+		t.Fatalf("a preview must not save: %d %v", preview.Code, store.Library("books"))
+	}
+	saved := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", body)
+	var result struct{ Undo string }
+	if err := json.Unmarshal(saved.Body.Bytes(), &result); err != nil || saved.Code != http.StatusOK || result.Undo == "" {
+		t.Fatalf("save = %d %s", saved.Code, saved.Body.String())
+	}
+	asc := listEditor(t, server, "&sort=%23score")
+	order := []string{}
+	for _, row := range asc.Items[:3] {
+		order = append(order, row.ID)
+	}
+	if strings.Join(order, ",") != "n1,a1,a2" {
+		t.Fatalf("a number column must sort as numbers (2, 9, 10): %v", order)
+	}
+	if last := asc.Items[len(asc.Items)-1]; last.Custom["#score"] != "" {
+		t.Fatalf("books without a value come last: %+v", last)
+	}
+	desc := listEditor(t, server, "&sort=%23score&dir=desc")
+	if desc.Items[0].ID != "a2" || desc.Items[len(desc.Items)-1].Custom["#score"] != "" {
+		t.Fatalf("descending still keeps empties last: %+v", desc.Items[0])
+	}
+	if undone := editorCall(server, http.MethodPost, "/api/metadata/editor/undo", `{"token":"`+result.Undo+`"}`); undone.Code != http.StatusOK || len(store.Library("books")) != 0 {
+		t.Fatalf("undo = %d %v", undone.Code, store.Library("books"))
+	}
+	if removed := editorCall(server, http.MethodDelete, "/api/metadata/editor/columns?id=%23score", ""); removed.Code != http.StatusOK || len(store.Columns()) != 0 {
+		t.Fatalf("remove = %d", removed.Code)
+	}
+}
+
+func TestProgressShowsTheReadersPositionAndSorts(t *testing.T) {
+	server := editorTestServer(t)
+	account := "default"
+	if _, err := server.reading.Put(account, reading.Position{LibraryID: "books", BookID: "a1", Fraction: .4}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.reading.Put(account, reading.Position{LibraryID: "books", BookID: "a2", Fraction: .9}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.reading.SetFinished(account, "books", "n1", true); err != nil {
+		t.Fatal(err)
+	}
+	list := listEditor(t, server, "&sort=progress&dir=desc")
+	got := map[string]float64{}
+	for _, row := range list.Items {
+		got[row.ID] = row.Progress
+	}
+	if got["a1"] != .4 || got["a2"] != .9 || got["n1"] != 1 || got["u1"] != 0 {
+		t.Fatalf("%v", got)
+	}
+	if list.Items[0].ID != "n1" || list.Items[1].ID != "a2" || list.Items[2].ID != "a1" {
+		t.Fatalf("order = %s %s %s", list.Items[0].ID, list.Items[1].ID, list.Items[2].ID)
 	}
 }
