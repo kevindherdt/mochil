@@ -115,7 +115,27 @@ function H.findButton(widget, text, seen)
         end
     end
 end
-preload("ui/widget/menu", {new = function(_, fields) fields.is_menu = true; return fields end})
+-- Behaves like KOReader's list where it matters here: choosing a row runs it and then calls close_callback.
+local Menu = {}
+Menu.__index = Menu
+function Menu:new(fields) fields.is_menu = true; return setmetatable(fields, self) end
+function Menu:onMenuChoice(item) if item.callback then item.callback() end return true end
+function Menu:updateItems() self.updates = (self.updates or 0) + 1 end
+function Menu:switchItemTable(title, items) self.item_table = items; self.switched = true end
+function Menu:onMenuSelect(item)
+    if item.sub_item_table == nil then
+        if item.select_enabled == false then return true end
+        if item.select_enabled_func and not item.select_enabled_func() then return true end
+        self:onMenuChoice(item)
+        if self.close_callback then self.close_callback() end
+    else
+        self.item_table_stack = self.item_table_stack or {}
+        table.insert(self.item_table_stack, self.item_table)
+        self:switchItemTable(item.text, item.sub_item_table)
+    end
+    return true
+end
+preload("ui/widget/menu", Menu)
 preload("ui/event", {new = function(_, name, ...) return {name = name, args = {...}} end})
 preload("gettext", function(text) return text end)
 preload("logger", {

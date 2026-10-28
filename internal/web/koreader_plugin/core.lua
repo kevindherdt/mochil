@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.6.1"
+BoboBooks.release = "1.6.2"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -1009,6 +1009,43 @@ function BoboBooks:buildHomeWidget(home, failure)
     return widget
 end
 
+-- KOReader's list closes itself after every row you tap (it calls close_callback). These pages are for working in,
+-- so a tap only runs the row's action and refreshes what the rows show; the close button still closes the page.
+function BoboBooks.keepOpen(widget, Menu)
+    local original = Menu and Menu.onMenuSelect
+    widget.onMenuSelect = function(menu, item)
+        if item.sub_item_table == nil then
+            if item.select_enabled == false then return true end
+            if item.select_enabled_func and not item.select_enabled_func() then return true end
+            menu:onMenuChoice(item)
+            if menu.updateItems then menu:updateItems() end
+            return true
+        end
+        if original then return original(menu, item) end
+        return true
+    end
+    return widget
+end
+
+-- The plugin's menu entries as rows of that list: switches say On or Off, choices mark the current one.
+function BoboBooks.pageItems(entries)
+    local items = {}
+    for _index, entry in ipairs(entries) do
+        local item = {text = entry.text, text_func = entry.text_func, callback = entry.callback, separator = entry.separator,
+            select_enabled_func = entry.enabled_func, dim = entry.enabled_func and not entry.enabled_func() or nil}
+        if entry.checked_func then
+            item.mandatory_func = function()
+                local on = entry.checked_func()
+                if entry.radio then return on and "✓" or "" end
+                return on and _("On") or _("Off")
+            end
+        end
+        if entry.sub_item_table then item.sub_item_table = BoboBooks.pageItems(entry.sub_item_table) end
+        items[#items + 1] = item
+    end
+    return items
+end
+
 -- The plain list the page falls back to.
 function BoboBooks:buildHomeList(home, failure)
     local Menu = require("ui/widget/menu")
@@ -1020,7 +1057,7 @@ function BoboBooks:buildHomeList(home, failure)
         width=Screen:getWidth(), height=Screen:getHeight(),
         close_callback=function() UIManager:close(widget); if self.home_widget == widget then self.home_widget = nil end end,
     }
-    return widget
+    return BoboBooks.keepOpen(widget, Menu)
 end
 
 -- Opens (or refreshes) the page. It always opens: when the server cannot be reached it says why, with a way to retry.
@@ -1067,9 +1104,10 @@ function BoboBooks:showSettingsPage()
     local Screen = require("device").screen
     local widget
     widget = Menu:new{
-        title=_("BoboBooks settings"), item_table=self:menuEntries(), is_borderless=true, is_popout=false, covers_fullscreen=true,
+        title=_("BoboBooks settings"), item_table=BoboBooks.pageItems(self:menuEntries()), is_borderless=true, is_popout=false, covers_fullscreen=true,
         width=Screen:getWidth(), height=Screen:getHeight(), close_callback=function() UIManager:close(widget) end,
     }
+    BoboBooks.keepOpen(widget, Menu)
     UIManager:show(widget)
 end
 

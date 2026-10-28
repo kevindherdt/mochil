@@ -706,6 +706,73 @@ test("the plugin settings offer the designed page as a switch", function()
     eq(entry.checked_func(), true)
 end)
 
+-- ===== tapping rows on the list pages =====
+local function rowNamed(page, text)
+    for _, row in ipairs(page.item_table) do
+        local label = row.text or (row.text_func and row.text_func())
+        if label == text or (label and label:find(text, 1, true) == 1) then return row end
+    end
+end
+
+test("tapping a row on the home list runs it and keeps the page open", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end, true)
+    local closed = #H.closed
+    page:onMenuSelect(rowNamed(page, "Plugin version"))
+    eq(#H.closed, closed, "tapping a row must not close the page")
+    assert(H.shown[#H.shown].text and H.shown[#H.shown].text:find("Running version", 1, true), "the row's own action should have run")
+    assert(page.updates and page.updates >= 1, "the rows should be refreshed after a tap")
+end)
+
+test("the close button still closes the page", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end, true)
+    local closed = #H.closed
+    page.close_callback()
+    eq(#H.closed, closed + 1)
+end)
+
+test("a switch on the settings page flips, shows On or Off, and the page stays open", function()
+    local plugin = H.newPlugin()
+    G_reader_settings:saveSetting("bobobooks_designed_page", false)
+    plugin:showSettingsPage()
+    local page = H.shown[#H.shown]
+    local row
+    for _, candidate in ipairs(page.item_table) do if candidate.text and candidate.text:find("Designed home page", 1, true) then row = candidate end end
+    assert(row and row.mandatory_func, "the switch should show its state")
+    eq(row.mandatory_func(), "Off")
+    local closed = #H.closed
+    page:onMenuSelect(row)
+    eq(#H.closed, closed, "flipping a switch must not close the page")
+    eq(row.mandatory_func(), "On")
+    eq(G_reader_settings:readSetting("bobobooks_designed_page"), true)
+end)
+
+test("a group of choices opens inside the page and marks the one in use", function()
+    local plugin = H.newPlugin()
+    plugin:setSyncPolicy("chapter")
+    plugin:showSettingsPage()
+    local page = H.shown[#H.shown]
+    local group = rowNamed(page, "Automatic push")
+    assert(group and group.sub_item_table, "the choices should be a sub-list")
+    page:onMenuSelect(group)
+    eq(page.switched, true, "the choices should open in the same page")
+    local marked
+    for _, choice in ipairs(group.sub_item_table) do if choice.mandatory_func and choice.mandatory_func() == "✓" then marked = choice.text end end
+    eq(marked, "After changing chapter")
+end)
+
+test("a row that is switched off does nothing when tapped", function()
+    local plugin = H.newPlugin()
+    plugin:showSettingsPage()
+    local page = H.shown[#H.shown]
+    local server = rowNamed(page, "Server: ")
+    assert(server and server.select_enabled_func and not server.select_enabled_func())
+    local closed, shown = #H.closed, #H.shown
+    page:onMenuSelect(server)
+    eq(#H.closed, closed); eq(#H.shown, shown)
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)
