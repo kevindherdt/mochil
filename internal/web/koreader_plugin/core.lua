@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.6.6"
+BoboBooks.release = "1.7.0"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -856,6 +856,12 @@ function BoboBooks:menuEntries()
                 G_reader_settings:saveSetting("bobobooks_designed_page", not on)
                 if not on then G_reader_settings:saveSetting("bobobooks_designed_page_crashed", false) end
             end},
+        {text_func=function() return _("Download folder: ") .. BoboBooks.downloadRoot() end, callback=function() self:chooseDownloadFolder() end},
+        {text=_("Download layout"),sub_item_table={
+            {text=_("Series folders, then authors"),radio=true,checked_func=function() return BoboBooks.downloadLayout()=="series" end,callback=function() G_reader_settings:saveSetting("bobobooks_download_layout","series") end},
+            {text=_("Author folders only"),radio=true,checked_func=function() return BoboBooks.downloadLayout()=="author" end,callback=function() G_reader_settings:saveSetting("bobobooks_download_layout","author") end},
+            {text=_("One folder"),radio=true,checked_func=function() return BoboBooks.downloadLayout()=="flat" end,callback=function() G_reader_settings:saveSetting("bobobooks_download_layout","flat") end},
+        }},
         {text=_("Pull reading position"),enabled_func=has_book,callback=function() self:pull(true) end},
         {text=_("Push reading position"),enabled_func=has_book,callback=function() self:push(true) end},
         {text=_("Sync highlights"),enabled_func=has_book,callback=function() self:syncAnnotations(true) end},
@@ -902,10 +908,10 @@ function BoboBooks:homeRows(home, failure)
             end
         end
         add({text=_("Your library"), bold=true, mandatory=""})
-        add({text=_("Books"), mandatory=tostring(tonumber(home.books) or 0)})
-        add({text=_("Series"), mandatory=tostring(tonumber(home.series) or 0)})
-        add({text=_("Authors"), mandatory=tostring(tonumber(home.authors) or 0)})
-        add({text=_("Collections"), mandatory=tostring(tonumber(home.collections) or 0)})
+        add({text=_("Books"), mandatory=tostring(tonumber(home.books) or 0), callback=function() self:browseKind("books", _("Library")) end})
+        add({text=_("Series"), mandatory=tostring(tonumber(home.series) or 0), callback=function() self:browseKind("series", _("Series")) end})
+        add({text=_("Authors"), mandatory=tostring(tonumber(home.authors) or 0), callback=function() self:browseKind("authors", _("Authors")) end})
+        add({text=_("Collections"), mandatory=tostring(tonumber(home.collections) or 0), callback=function() self:browseKind("collections", _("Collections")) end})
     end
     add({text=_("Settings"), bold=true, mandatory=">", callback=function() self:showSettingsPage() end})
     add({text=_("Plugin version"), mandatory=BoboBooks.release, callback=function() self:showInstallDetails() end})
@@ -965,8 +971,10 @@ function BoboBooks:buildHomeWidget(home, failure)
     else
         add(section(_("Go to")))
         add(tiles{
-            {{text = _("Library") .. "   " .. count(home.books), enabled = false}, {text = _("Authors") .. "   " .. count(home.authors), enabled = false}},
-            {{text = _("Series") .. "   " .. count(home.series), enabled = false}, {text = _("Collections") .. "   " .. count(home.collections), enabled = false}},
+            {{text = _("Library") .. "   " .. count(home.books), callback = function() self:browseKind("books", _("Library")) end},
+             {text = _("Authors") .. "   " .. count(home.authors), callback = function() self:browseKind("authors", _("Authors")) end}},
+            {{text = _("Series") .. "   " .. count(home.series), callback = function() self:browseKind("series", _("Series")) end},
+             {text = _("Collections") .. "   " .. count(home.collections), callback = function() self:browseKind("collections", _("Collections")) end}},
         })
         add(VerticalSpan:new{width = margin})
         add(section(_("Continue reading")))
@@ -1114,6 +1122,282 @@ function BoboBooks:showHome(refresh)
     run()
 end
 
+-- ===== browsing the library and downloading books =====
+local BROWSE_PAGE = 30
+
+local function url_encode(text)
+    return (tostring(text):gsub("[^%w%-_%.~]", function(char) return string.format("%%%02X", char:byte()) end))
+end
+
+-- A name that is safe as a file or folder name on every file system KOReader runs on.
+function BoboBooks.cleanName(text, maximum)
+    text = tostring(text or ""):gsub("[%c\\/:*?\"<>|]", "_"):gsub("%s+", " ")
+    text = text:gsub("^[%s%.]+", ""):gsub("[%s%.]+$", "")
+    if text == "" then text = "Untitled" end
+    return bound_utf8(text, maximum or 100)
+end
+
+-- Where downloads go: the folder the reader chose, or a BoboBooks folder inside KOReader's home folder.
+function BoboBooks.downloadRoot()
+    local saved = G_reader_settings:readSetting("bobobooks_download_dir")
+    if type(saved) == "string" and saved ~= "" then return (saved:gsub("/+$", "")) end
+    local home = G_reader_settings:readSetting("home_dir") or Device.home_dir or "/tmp"
+    return (tostring(home):gsub("/+$", "")) .. "/BoboBooks"
+end
+
+function BoboBooks.downloadLayout()
+    local layout = G_reader_settings:readSetting("bobobooks_download_layout")
+    return (layout == "author" or layout == "flat") and layout or "series"
+end
+
+-- Series books go in Series/<series>/<NN - title>, the rest in <author>/<title>, so a shelf of files reads like the library.
+function BoboBooks.downloadPath(root, book, layout)
+    local format = BoboBooks.cleanName(book.format ~= nil and book.format ~= "" and book.format or "epub", 8):lower()
+    local title = BoboBooks.cleanName(book.title)
+    local series = tostring(book.series or "")
+    local author = type(book.authors) == "table" and book.authors[1] or nil
+    if layout == "flat" then return root .. "/" .. title .. "." .. format end
+    if layout ~= "author" and series ~= "" then
+        local volume = tonumber(book.series_index)
+        local prefix = ""
+        if volume then prefix = (volume == math.floor(volume) and string.format("%02d", volume) or tostring(volume)) .. " - " end
+        return root .. "/Series/" .. BoboBooks.cleanName(series) .. "/" .. BoboBooks.cleanName(prefix .. title) .. "." .. format
+    end
+    return root .. "/" .. BoboBooks.cleanName(author or "Unknown author") .. "/" .. title .. "." .. format
+end
+
+function BoboBooks:downloadTarget(book)
+    return BoboBooks.downloadPath(BoboBooks.downloadRoot(), book, BoboBooks.downloadLayout())
+end
+
+-- Every widget of the browsing pages that is open, so opening a book can clear them away.
+function BoboBooks:closeBrowsing()
+    for _index, widget in ipairs(self.browse_widgets or {}) do UIManager:close(widget) end
+    self.browse_widgets = {}
+    if self.home_widget then UIManager:close(self.home_widget); self.home_widget = nil end
+end
+
+function BoboBooks:track(widget)
+    self.browse_widgets = self.browse_widgets or {}
+    self.browse_widgets[#self.browse_widgets + 1] = widget
+    return widget
+end
+
+function BoboBooks:openDownloaded(path)
+    self:closeBrowsing()
+    local ReaderUI = require("apps/reader/readerui")
+    ReaderUI:showReader(path)
+end
+
+-- Fetches one file from the server straight to disk. A half-written file is never left under the real name.
+function BoboBooks:downloadBook(book, done)
+    local path = self:downloadTarget(book)
+    if util.pathExists(path) then if done then done(path) end return end
+    local waiting = InfoMessage:new{text = _("Downloading ") .. tostring(book.title or "") .. "…"}
+    UIManager:show(waiting)
+    -- Let the message draw before the download holds the screen.
+    UIManager:scheduleIn(0.2, function()
+        local failure
+        local directory = path:match("^(.*)/[^/]*$")
+        local part = path .. ".part"
+        if directory and not util.pathExists(directory) then util.makePath(directory) end
+        local file, why = io.open(part, "wb")
+        if not file then
+            failure = _("Could not write to ") .. tostring(directory) .. (why and (": " .. tostring(why)) or "")
+        else
+            socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT or 15, socketutil.FILE_TOTAL_TIMEOUT or 300)
+            local called, reply, answer = pcall(http.request, {
+                url = config.server_url .. "/api/koreader/v1/download/" .. url_encode(book.library) .. "/" .. url_encode(book.id),
+                method = "GET", sink = ltn12.sink.file(file), headers = {Authorization = "Bearer " .. config.token},
+            })
+            socketutil:reset_timeout()
+            -- LuaSocket answers nil plus the reason when it cannot connect, or a result plus the HTTP status.
+            local code = tonumber(answer)
+            if not called then
+                failure = BoboBooks.describeFailure(reply)
+            elseif code ~= 200 then
+                if code == 401 then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.")
+                elseif code == 404 then failure = _("The server no longer has this book.")
+                else failure = BoboBooks.describeFailure(code and ("http " .. code) or answer) end
+            elseif not os.rename(part, path) then
+                failure = _("Could not save the book.")
+            end
+            if failure then pcall(file.close, file); os.remove(part) end
+        end
+        UIManager:close(waiting)
+        if failure then
+            UIManager:show(InfoMessage:new{text = failure})
+        elseif done then
+            done(path)
+        end
+    end)
+end
+
+-- One book: what it is, and the one thing to do with it.
+function BoboBooks:showBook(book)
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local path = self:downloadTarget(book)
+    local on_device = util.pathExists(path)
+    local authors = type(book.authors) == "table" and table.concat(book.authors, ", ") or ""
+    local lines = {tostring(book.title or "")}
+    if authors ~= "" then lines[#lines + 1] = authors end
+    if tostring(book.series or "") ~= "" then
+        lines[#lines + 1] = tostring(book.series) .. (tonumber(book.series_index) and (" #" .. tostring(tonumber(book.series_index))) or "")
+    end
+    local size = tonumber(book.size) or 0
+    lines[#lines + 1] = tostring(book.format or ""):upper() .. (size > 0 and string.format("  ·  %.1f MB", size / 1048576) or "")
+    local dialog
+    local function close() UIManager:close(dialog) end
+    local action
+    if on_device then
+        action = {text = _("Open"), callback = function() close(); self:openDownloaded(path) end}
+        lines[#lines + 1] = _("On this device")
+    else
+        action = {text = _("Download"), callback = function()
+            close()
+            self:downloadBook(book, function(saved)
+                UIManager:show(ConfirmBox:new{text = _("Saved to ") .. saved, ok_text = _("Open"), cancel_text = _("Later"),
+                    ok_callback = function() self:openDownloaded(saved) end})
+            end)
+        end}
+    end
+    dialog = ButtonDialog:new{title = table.concat(lines, "\n"), buttons = {{action}, {{text = _("Close"), callback = close}}}}
+    UIManager:show(dialog)
+end
+
+-- A page of the library: books, or series, authors and collections to open. It loads a screenful at a time.
+function BoboBooks:showBrowse(spec)
+    local Menu = require("ui/widget/menu")
+    local Screen = require("device").screen
+    local state = {groups = {}, books = {}, total = 0, search = spec.search}
+    local widget
+
+    local function resource(offset)
+        local parts = {"kind=" .. url_encode(spec.kind), "limit=" .. BROWSE_PAGE, "offset=" .. offset}
+        if state.search then parts[#parts + 1] = "q=" .. url_encode(state.search) end
+        for key, value in pairs(spec.filter or {}) do parts[#parts + 1] = url_encode(key) .. "=" .. url_encode(value) end
+        table.sort(parts)
+        return "browse?" .. table.concat(parts, "&")
+    end
+
+    local function fetch(offset)
+        self.deadline = os.time() + 10
+        local called, result, err = pcall(self.request, self, "GET", nil, true, resource(offset), true)
+        self.deadline = nil
+        if not called then return nil, tostring(result) end
+        if not result then return nil, self.last_error or err or "" end
+        return result
+    end
+
+    local function rows()
+        local items = {}
+        items[#items + 1] = {text = state.search and (_("Search: ") .. state.search) or _("Search…"), mandatory = state.search and _("Clear") or "",
+            callback = function()
+                if state.search then state.search = nil; state.reload() return end
+                local InputDialog = require("ui/widget/inputdialog")
+                local dialog
+                dialog = InputDialog:new{title = _("Search ") .. tostring(spec.title or ""), buttons = {{
+                    {text = _("Cancel"), callback = function() UIManager:close(dialog) end},
+                    {text = _("Search"), is_enter_default = true, callback = function()
+                        local text = dialog:getInputText()
+                        UIManager:close(dialog)
+                        if text and text:match("%S") then state.search = text; state.reload() end
+                    end},
+                }}}
+                UIManager:show(dialog)
+                if dialog.onShowKeyboard then dialog:onShowKeyboard() end
+            end}
+        if state.failure then
+            items[#items + 1] = {text = BoboBooks.describeFailure(state.failure), mandatory = ""}
+            items[#items + 1] = {text = _("Try again"), mandatory = "", callback = function() state.reload() end}
+            return items
+        end
+        for _index, group in ipairs(state.groups) do
+            local filter
+            if spec.kind == "series" then filter = {series = group.name, library = group.library}
+            elseif spec.kind == "authors" then filter = {author = group.name, library = group.library}
+            else filter = {collection = group.id} end
+            items[#items + 1] = {text = tostring(group.name), mandatory = tostring(group.count or ""),
+                callback = function() self:showBrowse{kind = spec.kind == "collections" and "books" or spec.kind, title = group.name, filter = filter} end}
+        end
+        for _index, book in ipairs(state.books) do
+            local volume = tonumber(book.series_index)
+            local label = (volume and spec.kind == "series" and (string.format(volume == math.floor(volume) and "%d" or "%s", volume) .. ". ") or "") .. tostring(book.title or "")
+            local authors = type(book.authors) == "table" and table.concat(book.authors, ", ") or ""
+            if authors ~= "" and spec.kind ~= "authors" then label = label .. "  ·  " .. authors end
+            items[#items + 1] = {text = label, mandatory = util.pathExists(self:downloadTarget(book)) and "✓" or tostring(book.format or ""):upper(),
+                callback = function() self:showBook(book) end}
+        end
+        local loaded = #state.groups + #state.books
+        if loaded == 0 then
+            items[#items + 1] = {text = state.search and _("Nothing matches that search") or _("Nothing here yet"), mandatory = "", dim = true}
+        elseif loaded < state.total then
+            items[#items + 1] = {text = _("Show more"), mandatory = tostring(state.total - loaded), bold = true, callback = function() state.more() end}
+        end
+        return items
+    end
+
+    local function show(reset)
+        local items = rows()
+        if widget then widget:switchItemTable(spec.title, items, reset and 1 or nil) end
+        return items
+    end
+
+    function state.reload()
+        state.groups, state.books, state.total, state.failure = {}, {}, 0, nil
+        local result, why = fetch(0)
+        if not result then state.failure = why
+        else
+            state.total = tonumber(result.total) or 0
+            state.groups, state.books = result.groups or {}, result.books or {}
+        end
+        show(true)
+    end
+
+    function state.more()
+        local result, why = fetch(#state.groups + #state.books)
+        if not result then
+            UIManager:show(InfoMessage:new{text = BoboBooks.describeFailure(why), timeout = 5})
+            return
+        end
+        for _index, group in ipairs(result.groups or {}) do state.groups[#state.groups + 1] = group end
+        for _index, book in ipairs(result.books or {}) do state.books[#state.books + 1] = book end
+        show(false)
+    end
+
+    local run = function()
+        local first, why = fetch(0)
+        if not first then state.failure = why
+        else
+            state.total = tonumber(first.total) or 0
+            state.groups, state.books = first.groups or {}, first.books or {}
+        end
+        widget = Menu:new{
+            title = spec.title, item_table = rows(), is_borderless = true, is_popout = false, covers_fullscreen = true, single_line = true,
+            width = Screen:getWidth(), height = Screen:getHeight(),
+            close_callback = function() UIManager:close(widget) end,
+        }
+        BoboBooks.keepOpen(widget, Menu)
+        self:track(widget)
+        UIManager:show(widget)
+    end
+    if NetworkMgr:willRerunWhenConnected(run) then return end
+    run()
+end
+
+function BoboBooks:browseKind(kind, title) self:showBrowse{kind = kind, title = title} end
+
+-- Pick the folder downloads go to. The picker can make a new folder, so the reader never has to leave KOReader to do it.
+function BoboBooks:chooseDownloadFolder()
+    local PathChooser = require("ui/widget/pathchooser")
+    local start = BoboBooks.downloadRoot()
+    if not util.pathExists(start) then start = G_reader_settings:readSetting("home_dir") or Device.home_dir or "/" end
+    UIManager:show(PathChooser:new{
+        title = _("Download folder"), path = start, select_directory = true, select_file = false, show_files = false,
+        onConfirm = function(folder) G_reader_settings:saveSetting("bobobooks_download_dir", tostring(folder):gsub("/+$", "")) end,
+    })
+end
+
 -- The plugin's own settings, as a page of the same kind.
 function BoboBooks:showSettingsPage()
     local Menu = require("ui/widget/menu")
@@ -1151,7 +1435,7 @@ end
 local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=true}
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
-        "maybeCheckForUpdate", "runUpdate", "init"} do
+        "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))

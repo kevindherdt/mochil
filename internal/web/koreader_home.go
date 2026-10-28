@@ -34,8 +34,8 @@ func (m *multiServer) koReaderHomeView(account, server string) koReaderHome {
 	}
 	if m.query != nil {
 		home.Books = m.query.Books(catalogquery.BooksRequest{Limit: 1}).Total
-		home.Series = m.query.Series(catalogquery.SeriesRequest{Limit: 1}).Total
-		home.Authors = m.query.Authors(catalogquery.SeriesRequest{Limit: 1}).Total
+		home.Series = len(m.koReaderGroups("series", ""))
+		home.Authors = len(m.koReaderGroups("authors", ""))
 	}
 	if m.collections != nil {
 		home.Collections = len(m.collections.list(account))

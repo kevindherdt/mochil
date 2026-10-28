@@ -248,7 +248,8 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	annotationRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/annotations/")
 	updateRequest := r.URL.Path == "/api/koreader/v1/plugin/manifest" || r.URL.Path == "/api/koreader/v1/plugin/core.lua"
 	if !progressRequest && !annotationRequest && !updateRequest {
-		if (r.URL.Path != "/api/koreader/v1/status" && r.URL.Path != "/api/koreader/v1/home") || r.Method != http.MethodGet {
+		browsing := r.URL.Path == "/api/koreader/v1/browse" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/")
+		if (r.URL.Path != "/api/koreader/v1/status" && r.URL.Path != "/api/koreader/v1/home" && !browsing) || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
 		}
@@ -272,6 +273,14 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte(koReaderCoreLua))
+		return
+	}
+	if r.URL.Path == "/api/koreader/v1/browse" {
+		m.serveKoReaderBrowse(w, r, account)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/") {
+		m.serveKoReaderDownload(w, r)
 		return
 	}
 	if r.URL.Path == "/api/koreader/v1/home" {

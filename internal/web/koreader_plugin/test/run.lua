@@ -813,6 +813,232 @@ test("the designed page has no version footer (it is under Plugin version)", fun
     assert(not text:find("BoboBooks " .. plugin.release, 1, true), "the footer is back:\n" .. text)
 end)
 
+-- ===== browsing the library and downloading =====
+local function lastRequestFor(fragment)
+    for index = #H.requests, 1, -1 do if H.requests[index].url:find(fragment, 1, true) then return H.requests[index] end end
+end
+local function row(page, text)
+    for _, item in ipairs(page.item_table) do if item.text:find(text, 1, true) == 1 then return item end end
+    error("no row '" .. text .. "' in:\n" .. pageText(page))
+end
+local dune = {id = "a1", library = "books", title = "Dune", authors = {"Frank Herbert"}, series = "Dune", series_index = 1, format = "epub", size = 2097152}
+local neuromancer = {id = "n1", library = "books", title = "Neuromancer", authors = {"William Gibson"}, format = "epub", size = 1048576}
+local function browseServer(responses)
+    return function(req)
+        for fragment, body in pairs(responses) do
+            if req.url:find(fragment, 1, true) then return 200, H.encode(body) end
+        end
+        if req.url:find("/home", 1, true) then return 200, H.encode{account = "kevin", books = 2, series = 1, authors = 2, collections = 1, continue = {}} end
+        return 404, "{}"
+    end
+end
+local function downloadFolder()
+    local folder = os.tmpname(); os.remove(folder); os.execute("mkdir -p " .. folder)
+    G_reader_settings:saveSetting("bobobooks_download_dir", folder)
+    G_reader_settings:saveSetting("bobobooks_download_layout", nil)
+    return folder
+end
+
+test("the Library, Authors, Series and Collections entries open lists (plain page and designed page)", function()
+    for _, plain in ipairs{true, false} do
+        local plugin = H.newPlugin()
+        local page = openHome(plugin, browseServer{["kind=books"] = {kind = "books", total = 2, books = {dune, neuromancer}}}, plain)
+        local open
+        if plain then open = row(page, "Books").callback
+        else
+            local tile = H.findButton(page, "Library   2")
+            assert(tile and tile.enabled ~= false, "the Library tile must be tappable")
+            open = tile.callback
+        end
+        open()
+        local list = H.shown[#H.shown]
+        assert(list.is_menu, "tapping should open a list")
+        local text = pageText(list)
+        assert(text:find("Dune", 1, true) and text:find("Neuromancer", 1, true), text)
+        assert(lastRequestFor("browse?kind=books&limit=30&offset=0"), "the list asks the server for a screenful")
+        assert(lastRequestFor("browse").headers.Authorization:find("Bearer", 1, true), "browsing uses the device token")
+    end
+end)
+
+test("a series opens to its books in volume order, and a book can be opened for download", function()
+    local plugin = H.newPlugin()
+    H.respond = browseServer{
+        ["kind=series&limit=30&offset=0"] = {kind = "series", total = 1, groups = {{name = "Dune", library = "books", count = 2}}},
+        ["series=Dune"] = {kind = "books", total = 2, books = {dune, {id = "a2", library = "books", title = "Dune Messiah", authors = {"Frank Herbert"}, series = "Dune", series_index = 2, format = "epub"}}},
+    }
+    plugin:showBrowse{kind = "series", title = "Series"}
+    local list = H.shown[#H.shown]
+    assert(row(list, "Dune").mandatory == "2", "a series shows how many books it has")
+    row(list, "Dune").callback()
+    local books = H.shown[#H.shown]
+    assert(lastRequestFor("library=books") and lastRequestFor("series=Dune"), "the series and its library are sent to the server")
+    local text = pageText(books)
+    assert(text:find("1. Dune", 1, true) and text:find("2. Dune Messiah", 1, true), "volumes are numbered:\n" .. text)
+    row(books, "1. Dune").callback()
+    local dialog = H.shown[#H.shown]
+    assert(H.findButton(dialog.buttons, "Download"), "an undownloaded book offers Download")
+end)
+
+test("a long list loads a screenful at a time", function()
+    local plugin = H.newPlugin()
+    local first, second = {}, {}
+    for index = 1, 30 do first[index] = {id = "f" .. index, library = "books", title = "First " .. index, authors = {}, format = "epub"} end
+    for index = 1, 15 do second[index] = {id = "s" .. index, library = "books", title = "Second " .. index, authors = {}, format = "epub"} end
+    H.respond = function(req)
+        if req.url:find("offset=30", 1, true) then return 200, H.encode{kind = "books", total = 45, books = second} end
+        return 200, H.encode{kind = "books", total = 45, books = first}
+    end
+    plugin:showBrowse{kind = "books", title = "Library"}
+    local list = H.shown[#H.shown]
+    assert(row(list, "Show more").mandatory == "15", "it says how many are left")
+    row(list, "Show more").callback()
+    assert(lastRequestFor("offset=30"), "the next screenful starts where the last one ended")
+    local text = pageText(list)
+    assert(text:find("First 1 ", 1, true) and text:find("Second 15", 1, true) and not text:find("Show more", 1, true), text)
+end)
+
+test("searching a list asks the server and can be cleared", function()
+    local plugin = H.newPlugin()
+    H.respond = function(req)
+        if req.url:find("q=gibson", 1, true) then return 200, H.encode{kind = "books", total = 1, books = {neuromancer}} end
+        return 200, H.encode{kind = "books", total = 2, books = {dune, neuromancer}}
+    end
+    plugin:showBrowse{kind = "books", title = "Library"}
+    local list = H.shown[#H.shown]
+    row(list, "Search").callback()
+    local dialog = H.shown[#H.shown]
+    dialog.input_text = "gibson"
+    H.findButton(dialog.buttons, "Search").callback()
+    assert(lastRequestFor("q=gibson"), "the words are sent to the server")
+    local text = pageText(list)
+    assert(text:find("Neuromancer", 1, true) and not text:find("Dune", 1, true) and text:find("Search: gibson", 1, true), text)
+    row(list, "Search: gibson").callback()
+    assert(pageText(list):find("Dune", 1, true), "clearing the search brings the whole list back")
+end)
+
+test("a list that cannot load says why and offers to try again", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return nil, "host or service not found" end
+    plugin:showBrowse{kind = "books", title = "Library"}
+    local list = H.shown[#H.shown]
+    local text = pageText(list)
+    assert(text:find("looked up", 1, true) and text:find("Try again", 1, true), text)
+    H.respond = browseServer{["kind=books"] = {kind = "books", total = 1, books = {dune}}}
+    row(list, "Try again").callback()
+    assert(pageText(list):find("Dune", 1, true), "trying again loads the list")
+end)
+
+test("downloads are laid out as Series/<series>/<NN - title> and <author>/<title>, with safe names", function()
+    local root = "/books"
+    local plugin = H.newPlugin()
+    local P = getmetatable(plugin).__index
+    eq(P.downloadPath(root, dune, "series"), "/books/Series/Dune/01 - Dune.epub")
+    eq(P.downloadPath(root, {title = "Half", authors = {"A"}, series = "S", series_index = 1.5, format = "epub"}, "series"), "/books/Series/S/1.5 - Half.epub")
+    eq(P.downloadPath(root, neuromancer, "series"), "/books/William Gibson/Neuromancer.epub")
+    eq(P.downloadPath(root, dune, "author"), "/books/Frank Herbert/Dune.epub")
+    eq(P.downloadPath(root, dune, "flat"), "/books/Dune.epub")
+    eq(P.downloadPath(root, {title = "What: a/b?", authors = {}, format = "cbz"}, "series"), "/books/Unknown author/What_ a_b_.cbz")
+    eq(P.cleanName("  ..hidden.. "), "hidden")
+    eq(P.cleanName(""), "Untitled")
+    assert(#P.cleanName(string.rep("é", 200)) <= 100, "long names are cut on a character boundary")
+end)
+
+test("downloading saves the book where the layout says, with the device token, and offers to open it", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function(req)
+        if req.url:find("/download/books/a1", 1, true) then return 200, "EPUB BYTES" end
+        return 404, "{}"
+    end
+    plugin:showBook(dune)
+    local dialog = H.shown[#H.shown]
+    H.findButton(dialog.buttons, "Download").callback()
+    assert(#H.scheduled > 0, "the download starts after the message has been drawn")
+    H.scheduled[#H.scheduled].fn()
+    local path = root .. "/Series/Dune/01 - Dune.epub"
+    eq(H.read(path), "EPUB BYTES")
+    eq(H.read(path .. ".part"), nil)
+    local request = lastRequestFor("/api/koreader/v1/download/books/a1")
+    assert(request.headers.Authorization:find("Bearer", 1, true), "the download uses the device token")
+    local confirm = H.shown[#H.shown]
+    assert(confirm.text:find(path, 1, true), "it says where the book went")
+    confirm.ok_callback()
+    eq(H.opened[1], path)
+    -- the same book is now marked, and offers Open rather than another download
+    plugin:showBook(dune)
+    local again = H.shown[#H.shown]
+    assert(H.findButton(again.buttons, "Open") and not H.findButton(again.buttons, "Download"), "a downloaded book offers Open")
+end)
+
+test("a failed download leaves no file behind and says what happened", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    for _, case in ipairs{{404, "no longer has"}, {401, "expired"}} do
+        H.respond = function() return case[1], "nope" end
+        plugin:showBook(neuromancer)
+        H.findButton(H.shown[#H.shown].buttons, "Download").callback()
+        H.scheduled[#H.scheduled].fn()
+        local message = H.shown[#H.shown]
+        assert(message.text:find(case[2], 1, true), message.text)
+        eq(H.read(root .. "/William Gibson/Neuromancer.epub"), nil)
+        eq(H.read(root .. "/William Gibson/Neuromancer.epub.part"), nil)
+    end
+    H.respond = function() return nil, "connection refused" end
+    plugin:showBook(neuromancer)
+    H.findButton(H.shown[#H.shown].buttons, "Download").callback()
+    H.scheduled[#H.scheduled].fn()
+    assert(H.shown[#H.shown].text:find("refused", 1, true), H.shown[#H.shown].text)
+end)
+
+test("a downloaded book is marked in the list", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    os.execute("mkdir -p '" .. root .. "/William Gibson'")
+    H.write(root .. "/William Gibson/Neuromancer.epub", "x")
+    H.respond = browseServer{["kind=books"] = {kind = "books", total = 2, books = {dune, neuromancer}}}
+    plugin:showBrowse{kind = "books", title = "Library"}
+    local list = H.shown[#H.shown]
+    eq(row(list, "Neuromancer").mandatory, "✓")
+    eq(row(list, "Dune").mandatory, "EPUB")
+end)
+
+test("opening a book clears the browsing pages away first", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = browseServer{["kind=books"] = {kind = "books", total = 1, books = {neuromancer}}}
+    plugin:showBrowse{kind = "books", title = "Library"}
+    local list = H.shown[#H.shown]
+    plugin:openDownloaded(root .. "/x.epub")
+    local closed = false
+    for _, widget in ipairs(H.closed) do if widget == list then closed = true end end
+    assert(closed, "the list must not stay open over the reader")
+    eq(H.opened[#H.opened], root .. "/x.epub")
+end)
+
+test("the download folder and layout are settings; the folder picker saves the choice", function()
+    local plugin = H.newPlugin()
+    G_reader_settings:saveSetting("bobobooks_download_dir", nil)
+    G_reader_settings:saveSetting("home_dir", "/sdcard/Books/")
+    eq(getmetatable(plugin).__index.downloadRoot(), "/sdcard/Books/BoboBooks")
+    local entries = plugin:menuEntries()
+    local folder
+    for _, entry in ipairs(entries) do if entry.text_func and entry.text_func():find("Download folder", 1, true) then folder = entry end end
+    assert(folder, "the settings must show the download folder")
+    folder.callback()
+    local picker = H.shown[#H.shown]
+    eq(picker.select_directory, true)
+    picker.onConfirm("/mnt/books/")
+    eq(getmetatable(plugin).__index.downloadRoot(), "/mnt/books")
+    local layout
+    for _, entry in ipairs(entries) do if entry.text == "Download layout" then layout = entry end end
+    assert(layout and #layout.sub_item_table == 3, "three layouts to choose from")
+    layout.sub_item_table[3].callback()
+    eq(getmetatable(plugin).__index.downloadLayout(), "flat")
+    layout.sub_item_table[1].callback()
+    eq(getmetatable(plugin).__index.downloadLayout(), "series")
+    G_reader_settings:saveSetting("home_dir", nil)
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

@@ -80,7 +80,12 @@ local function preload(name, value) package.preload[name] = function() return va
 preload("ui/widget/container/widgetcontainer", Widget)
 preload("ui/widget/confirmbox", Widget:extend{})
 preload("ui/widget/infomessage", Widget:extend{})
-preload("device", {model = "TestReader", screen = {getWidth = function() return 600 end, getHeight = function() return 800 end, scaleBySize = function(_, n) return n end}})
+preload("ui/widget/buttondialog", Widget:extend{})
+preload("ui/widget/inputdialog", Widget:extend{getInputText = function(self) return self.input_text end})
+preload("ui/widget/pathchooser", Widget:extend{})
+H.opened = {}
+preload("apps/reader/readerui", {showReader = function(_, path) H.opened[#H.opened + 1] = path end})
+preload("device", {model = "TestReader", home_dir = "/tmp/bobobooks-test-home", screen = {getWidth = function() return 600 end, getHeight = function() return 800 end, scaleBySize = function(_, n) return n end}})
 -- KOReader's full-screen list: it keeps what it was given and is "shown" through UIManager like any widget.
 -- The widgets the designed page is built from: each keeps what it was given, so a test can read the page back.
 for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container/framecontainer", "ui/widget/verticalgroup",
@@ -197,7 +202,11 @@ preload("ui/uimanager", {
     setDirty = function() end,
 })
 preload("ltn12", {
-    sink = {table = function(target) return function(chunk) if chunk then target[#target + 1] = chunk end return 1 end end},
+    sink = {
+        table = function(target) return function(chunk) if chunk then target[#target + 1] = chunk end return 1 end end,
+        -- Like LuaSocket's: writes every chunk and closes the file when the data ends.
+        file = function(handle) return function(chunk) if chunk then handle:write(chunk) else handle:close() end return 1 end end,
+    },
     source = {string = function(text) local sent; return function() if sent then return nil end sent = true return text end end},
 })
 preload("rapidjson", {encode = encode, decode = decode})
@@ -208,15 +217,18 @@ preload("socketutil", {
 })
 preload("util", {
     partialMD5 = function(path) return "md5:" .. path end,
-    splitToChars = function(text) local out = {} for ch in text:gmatch(utf8.charpattern) do out[#out + 1] = ch end return out end,
+    pathExists = function(path) local f = io.open(path, "r"); if f then f:close() return true end return false end,
+    makePath = function(path) return os.execute("mkdir -p '" .. path .. "'") end,
+    splitToChars = function(text) local out = {} for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do out[#out + 1] = ch end return out end,
     tableDeepCopy = function(t) local function copy(v) if type(v) ~= "table" then return v end local c = {} for k, x in pairs(v) do c[k] = copy(x) end return c end return copy(t) end,
 })
 preload("ffi/sha2", {md5 = function(text) return "h" .. #text end, sha256 = function(text) return H.sum(text) end})
 preload("socket.http", {request = function(req)
-    H.requests[#H.requests + 1] = {url = req.url, method = req.method, at = os.time(), body = req.source and req.source() or nil}
+    H.requests[#H.requests + 1] = {url = req.url, method = req.method, at = os.time(), body = req.source and req.source() or nil, headers = req.headers}
     local code, body = H.respond(req)
     if code == nil then return nil, body end -- LuaSocket's way of saying it could not connect: nil and the reason
     if body then req.sink(body) end
+    req.sink(nil)
     return 1, code
 end})
 -- KOReader's two menus: each builds its list of top-bar tabs in setUpdateItemTable.
@@ -268,6 +280,7 @@ function H.reset()
     H.datadir = os.tmpname(); os.remove(H.datadir); os.execute("mkdir -p " .. H.datadir)
     require("bobobooks_config").server_url = "https://books.test"
     H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events, H.closed = {}, {}, {}, {}, {}, {}, {}
+    H.opened = {}
     H.respond = function() return 200, "{}" end
 end
 
