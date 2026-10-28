@@ -18,7 +18,9 @@ local config = require("bobobooks_config")
 local loader = ... or {}
 
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
-BoboBooks.version = "1.5.1"
+-- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
+-- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
+BoboBooks.release = "1.5.2"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -738,9 +740,9 @@ function BoboBooks:checkForUpdate(interactive)
         say(_("Could not check for a plugin update.")); return
     end
     G_reader_settings:saveSetting("bobobooks_update_checked_at", os.time())
-    if not is_newer(manifest.version, BoboBooks.version) then
+    if not is_newer(manifest.version, BoboBooks.release) then
         G_reader_settings:saveSetting("bobobooks_update_available", false)
-        say(_("BoboBooks Sync is up to date: version ") .. BoboBooks.version)
+        say(_("BoboBooks Sync is up to date: version ") .. BoboBooks.release)
         return
     end
     if (tonumber(manifest.loader_api) or 1) > (loader.api or 1) then
@@ -845,10 +847,10 @@ function BoboBooks:menuEntries()
         {text=_("Sync highlights"),enabled_func=has_book,callback=function() self:syncAnnotations(true) end},
         {text_func=function()
             local installed = G_reader_settings:readSetting("bobobooks_installed_version")
-            if installed and BoboBooks.isNewerVersion(installed, BoboBooks.version) then
-                return _("Plugin version ") .. BoboBooks.version .. _(" (update to ") .. installed .. _(" not running)")
+            if installed and BoboBooks.isNewerVersion(installed, BoboBooks.release) then
+                return _("Plugin version ") .. BoboBooks.release .. _(" (update to ") .. installed .. _(" not running)")
             end
-            return _("Plugin version ") .. BoboBooks.version
+            return _("Plugin version ") .. BoboBooks.release
         end, callback=function() self:showInstallDetails() end, separator=true},
         {text_func=function()
             local available = G_reader_settings:readSetting("bobobooks_update_available")
@@ -892,7 +894,7 @@ function BoboBooks:homeRows(home, failure)
         add({text=_("Collections"), mandatory=tostring(tonumber(home.collections) or 0)})
     end
     add({text=_("Settings"), bold=true, mandatory=">", callback=function() self:showSettingsPage() end})
-    add({text=_("Plugin version"), mandatory=BoboBooks.version, callback=function() self:showInstallDetails() end})
+    add({text=_("Plugin version"), mandatory=BoboBooks.release, callback=function() self:showInstallDetails() end})
     return rows
 end
 
@@ -943,7 +945,7 @@ end
 
 -- Where this copy of the plugin runs from, and whether the loader had to fall back to the previous version.
 function BoboBooks:showInstallDetails()
-    local lines = {_("Running version ") .. BoboBooks.version, _("Folder: ") .. tostring(loader.dir or "unknown")}
+    local lines = {_("Running version ") .. BoboBooks.release, _("Folder: ") .. tostring(loader.dir or "unknown")}
     local installed = G_reader_settings:readSetting("bobobooks_installed_version")
     if installed then lines[#lines + 1] = _("Last update installed: ") .. tostring(installed) end
     if BoboBooks.fallback_error then lines[#lines + 1] = _("The newest version could not start, so the previous one is used: ") .. BoboBooks.fallback_error end

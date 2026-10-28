@@ -121,7 +121,7 @@ end)
 
 -- ===== updating the plugin from inside KOReader =====
 local function offer(version, overrides)
-    local core = H.core_source:gsub('BoboBooks.version = "[%d.]+"', 'BoboBooks.version = "' .. version .. '"', 1)
+    local core = H.core_source:gsub('BoboBooks.release = "[%d.]+"', 'BoboBooks.release = "' .. version .. '"', 1)
     local manifest = {version = version, sha256 = H.sum(core), size = #core, loader_api = 1}
     for key, value in pairs(overrides or {}) do manifest[key] = value end
     H.respond = function(req)
@@ -272,7 +272,7 @@ test("after an update and a restart, the loader runs the new version", function(
     accept(plugin)
     H.write(H.dir .. "main.lua", H.read(arg[0]:gsub("[^/]*$", "") .. "../main.lua"))
     local class = startLoader(H.dir)
-    eq(class.version, "9.9.9", "the restarted plugin is still the old version")
+    eq(class.release, "9.9.9", "the restarted plugin is still the old version")
 end)
 
 test("when the loader had to fall back, the plugin says why", function()
@@ -297,7 +297,7 @@ end)
 test("the loader starts the plugin from its core", function()
     local class = startLoader(loaderFolder(H.core_source_for_loader()))
     eq(type(class.push), "function")
-    eq(class.version ~= nil, true)
+    eq(class.release ~= nil, true)
 end)
 
 test("a broken new core falls back to the previous one and heals itself", function()
@@ -592,6 +592,15 @@ test("Settings on the page opens the plugin's settings, and the page works witho
     local settings = H.shown[#H.shown]
     eq(settings.title, "BoboBooks settings")
     assert(#settings.item_table >= 8)
+end)
+
+test("KOReader overwriting the plugin's version field from _meta.lua does not confuse updates", function()
+    local plugin = H.newPlugin()
+    getmetatable(plugin).__index.version = "0.0.1" -- what KOReader does from the package's _meta.lua
+    offer("1.0.1")
+    -- the running release is newer than 1.0.1, so no update may be offered even though the old label says 0.0.1
+    plugin:checkForUpdate(true)
+    assert(H.shown[#H.shown].text:find("up to date", 1, true), "the label from _meta.lua was used instead of the real release: " .. H.shown[#H.shown].text)
 end)
 
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
