@@ -39,16 +39,37 @@ export const chunk = (list, size) => {
   return out;
 };
 
-// entriesFor pairs each chosen book with where it will go. A book with no target cannot be copied, so it is set aside
-// instead of being given an invented name.
-export function entriesFor(rows, targets = {}) {
+// withFolder puts a destination library's folder in front of a saved name; no folder means the managed folder itself.
+export const withFolder = (folder, target) => (folder && target ? `${folder}/${target}` : target);
+
+// destinationOf is the library a book goes to: the one chosen for that book, otherwise the page's default. "" is the
+// managed folder itself. An id that is no longer a destination falls back to the default.
+export function destinationOf(row, choices = {}, fallback = "", destinations = []) {
+  const known = (id) => id === "" || destinations.some((d) => d.id === id);
+  const own = choices[row.source_path];
+  return own !== undefined && known(own) ? own : known(fallback) ? fallback : "";
+}
+
+// entriesFor pairs each chosen book with where it will go; resolve(row) gives the full path. A book with no target
+// cannot be copied, so it is set aside instead of being given an invented name.
+export function entriesFor(rows, resolve) {
   const entries = [], unnamed = [];
   for (const row of rows) {
-    const target = targetOf(row, targets);
+    const target = resolve(row);
     if (target) entries.push({ source_path: row.source_path, target_path: target });
     else unnamed.push(row.source_path);
   }
   return { entries, unnamed };
+}
+
+// tally counts books per destination, in the order they first appear, for the review: "12 to Books Two, 3 to ..."
+export function tally(rows, destinationFor, nameOf) {
+  const counts = new Map();
+  for (const row of rows) {
+    const name = nameOf(destinationFor(row));
+    counts.set(name, (counts.get(name) || 0) + 1);
+  }
+  return [...counts].map(([name, count]) => ({ name, count }));
 }
 
 const ISSUE_TEXT = {

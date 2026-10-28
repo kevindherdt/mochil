@@ -462,7 +462,7 @@ func TestProgressShowsTheReadersPositionAndSorts(t *testing.T) {
 	}
 }
 
-func TestImportIntoALibraryInsideTheManagedFolderAndCreatingOne(t *testing.T) {
+func TestImportDestinationsAreListedAndALibraryCanBeCreated(t *testing.T) {
 	server := editorTestServer(t)
 	root := t.TempDir()
 	incoming, managed := filepath.Join(root, "incoming"), filepath.Join(root, "managed")
@@ -477,7 +477,7 @@ func TestImportIntoALibraryInsideTheManagedFolderAndCreatingOne(t *testing.T) {
 		Library{ID: "books2", Name: "Books 2", Kind: "books", SourceType: "filesystem", SourcePath: filepath.Join(managed, "books2")},
 		Library{ID: "elsewhere", Name: "Elsewhere", Kind: "books", SourceType: "filesystem", SourcePath: filepath.Join(root, "elsewhere")},
 		Library{ID: "cal", Name: "Calibre", Kind: "books", SourceType: "calibre", SourcePath: filepath.Join(managed, "cal")})
-	response := editorCall(server, http.MethodGet, "/api/metadata/editor/import?library=books&naming=kavita&into=books2", "")
+	response := editorCall(server, http.MethodGet, "/api/metadata/editor/import?library=books&naming=kavita", "")
 	var out struct {
 		Items        []importRow         `json:"items"`
 		Destinations []importDestination `json:"destinations"`
@@ -485,23 +485,11 @@ func TestImportIntoALibraryInsideTheManagedFolderAndCreatingOne(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &out); err != nil || response.Code != http.StatusOK || len(out.Items) != 1 {
 		t.Fatalf("%d %s", response.Code, response.Body.String())
 	}
-	if out.Items[0].SuggestedTarget != "books2/Dune/Dune - Vol 05.epub" {
-		t.Fatalf("the saved name must start with the destination's folder: %q", out.Items[0].SuggestedTarget)
+	if out.Items[0].SuggestedTarget != "Dune/Dune - Vol 05.epub" {
+		t.Fatalf("names are the layout's own; the page adds the library folder per book: %q", out.Items[0].SuggestedTarget)
 	}
 	if len(out.Destinations) != 1 || out.Destinations[0].ID != "books2" || out.Destinations[0].Folder != "books2" {
 		t.Fatalf("only a filesystem library inside the managed folder is a destination: %+v", out.Destinations)
-	}
-	for _, bad := range []string{"elsewhere", "cal", "nope"} {
-		if r := editorCall(server, http.MethodGet, "/api/metadata/editor/import?library=books&into="+bad, ""); r.Code != http.StatusNotFound {
-			t.Errorf("into=%s = %d", bad, r.Code)
-		}
-	}
-	named := editorCall(server, http.MethodPost, "/api/metadata/editor/import-names", `{"naming":"kavita","into":"books2","items":[{"source_path":"a.epub","title":"Dune","series":"Dune","series_index":2}]}`)
-	if !strings.Contains(named.Body.String(), `"books2/Dune/Dune - Vol 02.epub"`) {
-		t.Fatalf("%s", named.Body.String())
-	}
-	if r := editorCall(server, http.MethodPost, "/api/metadata/editor/import-names", `{"naming":"kavita","into":"elsewhere","items":[{"source_path":"a.epub","title":"Dune"}]}`); r.Code != http.StatusNotFound {
-		t.Fatalf("a library outside the managed folder = %d", r.Code)
 	}
 
 	// creating a library: folder inside the managed folder, entry added through the settings service

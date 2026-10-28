@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, nextSort, sortRows, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
+import { destinationOf, tally, withFolder, STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, nextSort, sortRows, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
 
 const row = { source_path: "S/S - Volume 01.epub", suggested_target: "S/S - Vol 01.epub", proposal: { title: "T", authors: ["A"], series: "S", series_index: 1, identifiers: { isbn: "9" } } };
 
@@ -19,7 +19,24 @@ test("the target is the recomputed one when there is one, even an empty one", ()
 
 test("books without a target are set aside, not renamed", () => {
   const unnamed = { source_path: "u.epub", suggested_target: "" };
-  assert.deepEqual(entriesFor([row, unnamed]), { entries: [{ source_path: row.source_path, target_path: "S/S - Vol 01.epub" }], unnamed: ["u.epub"] });
+  const resolve = (r) => targetOf(r);
+  assert.deepEqual(entriesFor([row, unnamed], resolve), { entries: [{ source_path: row.source_path, target_path: "S/S - Vol 01.epub" }], unnamed: ["u.epub"] });
+});
+
+test("each book goes to its own library, or the page default, and a stale choice falls back", () => {
+  const dests = [{ id: "a", name: "A", folder: "a" }, { id: "b", name: "B", folder: "b-books" }];
+  const r1 = { source_path: "1" }, r2 = { source_path: "2" }, r3 = { source_path: "3" };
+  const choices = { 1: "b", 3: "gone", 2: "" };
+  assert.equal(destinationOf(r1, choices, "a", dests), "b");
+  assert.equal(destinationOf(r2, choices, "a", dests), "", "an explicit managed-folder choice beats the default");
+  assert.equal(destinationOf(r3, choices, "a", dests), "a", "a library that no longer exists falls back to the default");
+  assert.equal(destinationOf({ source_path: "4" }, choices, "a", dests), "a");
+  assert.equal(destinationOf({ source_path: "4" }, {}, "missing", dests), "");
+  assert.equal(withFolder("b-books", "S/S - Vol 01.epub"), "b-books/S/S - Vol 01.epub");
+  assert.equal(withFolder("", "S/x.epub"), "S/x.epub");
+  assert.equal(withFolder("a", ""), "", "a book with no name stays unnamed");
+  const counts = tally([r1, r2, r3, { source_path: "4" }], (r) => destinationOf(r, choices, "a", dests), (id) => (id ? dests.find((d) => d.id === id).name : "the managed folder"));
+  assert.deepEqual(counts, [{ name: "B", count: 1 }, { name: "the managed folder", count: 1 }, { name: "A", count: 2 }]);
 });
 
 test("chunking keeps order and sizes", () => {

@@ -708,11 +708,6 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 	if limit < 1 || limit > ingest.MaximumDiscoveryItems {
 		limit = ingest.MaximumDiscoveryItems
 	}
-	folder, ok := m.importFolder(query.Get("into"))
-	if !ok {
-		http.Error(w, "That is not a library inside the managed folder.", http.StatusNotFound)
-		return
-	}
 	cursor := query.Get("cursor")
 	items := make([]importRow, 0, limit)
 	scanned := 0
@@ -724,7 +719,6 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		}
 		scanned += len(found.Items)
 		for _, row := range matchImports(found.Items, books) {
-			row.SuggestedTarget = withFolder(folder, row.SuggestedTarget)
 			if len(wanted) == 0 || wanted[row.Status] {
 				items = append(items, row)
 			}
@@ -756,7 +750,6 @@ func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) 
 	}
 	var input struct {
 		Naming string `json:"naming"`
-		Into   string `json:"into"`
 		Items  []struct {
 			SourcePath  string   `json:"source_path"`
 			Title       string   `json:"title"`
@@ -769,11 +762,6 @@ func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Send between 1 and 100 books and a known layout.", http.StatusBadRequest)
 		return
 	}
-	folder, known := m.importFolder(input.Into)
-	if !known {
-		http.Error(w, "That is not a library inside the managed folder.", http.StatusNotFound)
-		return
-	}
 	type named struct {
 		SourcePath string `json:"source_path"`
 		Target     string `json:"target"`
@@ -781,7 +769,7 @@ func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) 
 	out := make([]named, 0, len(input.Items))
 	for _, item := range input.Items {
 		target, _ := ingest.TargetFor(input.Naming, item.SourcePath, ingest.Proposal{Kind: ingest.Publication, Title: item.Title, Authors: item.Authors, Series: item.Series, SeriesIndex: item.SeriesIndex})
-		out = append(out, named{SourcePath: item.SourcePath, Target: withFolder(folder, target)})
+		out = append(out, named{SourcePath: item.SourcePath, Target: target})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})
 }
@@ -981,27 +969,6 @@ func (m *multiServer) importDestinations() []importDestination {
 		out = append(out, importDestination{ID: lib.ID, Name: lib.Name, Folder: filepath.ToSlash(relative)})
 	}
 	return out
-}
-
-// importFolder resolves a destination library id to its folder below the managed folder; empty means the managed
-// folder itself. An id that is not a destination is an error.
-func (m *multiServer) importFolder(id string) (string, bool) {
-	if id == "" {
-		return "", true
-	}
-	for _, destination := range m.importDestinations() {
-		if destination.ID == id {
-			return destination.Folder, true
-		}
-	}
-	return "", false
-}
-
-func withFolder(folder, target string) string {
-	if folder == "" || target == "" {
-		return target
-	}
-	return folder + "/" + target
 }
 
 var importLibraryID = regexp.MustCompile(`[^a-z0-9]+`)
