@@ -429,6 +429,16 @@ test("a failed connection says why, in plain words", function()
     end
 end)
 
+test("testing the connection works from the file manager, where no book is open", function()
+    local plugin = H.newPlugin({document = false, doc_settings = false})
+    plugin.ui.document, plugin.ui.doc_settings, plugin.ui.doc_props, plugin.ui.rolling = nil, nil, nil, nil
+    H.respond = function() return 200, H.encode{connected = true, account = "kevin"} end
+    plugin:testConnection()
+    for _, task in ipairs(H.scheduled) do task.fn() end
+    local text = H.shown[#H.shown].text
+    assert(text:find("kevin", 1, true), "expected a connection, got: " .. text)
+end)
+
 test("a working connection says who it is connected as", function()
     local plugin = H.newPlugin()
     H.respond = function() return 200, H.encode{connected = true, account = "kevin"} end

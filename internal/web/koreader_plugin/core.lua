@@ -18,7 +18,7 @@ local config = require("bobobooks_config")
 local loader = ... or {}
 
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
-BoboBooks.version = "1.4.1"
+BoboBooks.version = "1.4.2"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -55,7 +55,12 @@ end
 
 -- Background pushes (suspend, close, auto-push) must never hold the UI for long.
 function BoboBooks:request(method, body, status_only, resource, quick)
-    local digest = status_only and nil or self:digest(); if not status_only and not digest then return nil, "no_book" end
+    -- A status check needs no book (the file manager has none), so only look one up for book requests.
+    local digest
+    if not status_only then
+        digest = self:digest()
+        if not digest then return nil, "no_book" end
+    end
     local sink, payload = {}, nil
     if body then
         local encoded, value = pcall(rapidjson.encode, body)
