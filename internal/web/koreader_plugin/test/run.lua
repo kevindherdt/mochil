@@ -470,6 +470,16 @@ test("a failure while building the tab still leaves the Tools entry", function()
     package.preload["datastorage"] = function() return {getDataDir = function() return H.datadir end} end
 end)
 
+test("after a server failed to answer, the next book opens do not wait on it again", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return nil, "timeout" end
+    plugin:onReaderReady(); runOpenSteps()
+    local first = #H.requests
+    H.scheduled = {}
+    plugin:onReaderReady(); runOpenSteps()
+    eq(#H.requests, first, "no request should be made while the server is known to be unreachable")
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

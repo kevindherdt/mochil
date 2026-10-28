@@ -18,7 +18,7 @@ local config = require("bobobooks_config")
 local loader = ... or {}
 
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
-BoboBooks.version = "1.3.2"
+BoboBooks.version = "1.3.3"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -60,7 +60,7 @@ function BoboBooks:request(method, body, status_only, resource, quick)
     local req = {url=config.server_url .. path, method=method, sink=ltn12.sink.table(sink), headers={Authorization="Bearer " .. config.token, Accept="application/json"}}
     if payload then req.source=ltn12.source.string(payload); req.headers["Content-Type"]="application/json"; req.headers["Content-Length"]=#payload end
     if quick then
-        local block, total = 4, 8
+        local block, total = 3, 5
         if self.deadline then
             local remaining = self.deadline - os.time()
             if remaining <= 0 then return nil, "budget" end
@@ -561,6 +561,8 @@ function BoboBooks:pull(interactive, linked_retry)
     -- Opening a book must never wait on a slow network: only a button the reader pressed may wait longer.
     local body, err = self:request("GET", nil, false, nil, not interactive)
     self.reachable = err ~= "network" and not (err or ""):find("^http_network")
+    if self.reachable == false and not interactive then BoboBooks.unreachable_until = os.time() + 300 end
+    if self.reachable then BoboBooks.unreachable_until = nil end
     if (not body or not body.position) and err == "http_404" and not linked_retry then
         self:push(false)
         return self:pull(interactive, true)
@@ -584,6 +586,7 @@ end
 function BoboBooks:onReaderReady()
     self.last_fragment = self:currentFragment()
     self.reachable = nil
+    if os.time() < (BoboBooks.unreachable_until or 0) then self.reachable = false end
     -- Let the book finish drawing first, never pop a Wi-Fi prompt on open, and do the network work one short
     -- step at a time: each step has its own few seconds, and an unreachable server ends the chain after the first.
     local function step(delay, work)
