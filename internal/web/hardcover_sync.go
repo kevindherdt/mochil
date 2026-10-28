@@ -22,6 +22,7 @@ type hardcoverJob struct {
 // store's callback just queues the event, and the worker looks the book up.
 func (m *multiServer) startHardcoverSync() {
 	jobs := make(chan hardcoverJob, 64)
+	slog.Info("Hardcover shelf sync is on")
 	m.reading.Observe(func(account string, event reading.Event, position reading.Position) {
 		select {
 		case jobs <- hardcoverJob{account, event, position.LibraryID, position.BookID}:
@@ -40,6 +41,7 @@ func (m *multiServer) startHardcoverSync() {
 // sendToHardcover reports whether it made a request.
 func (m *multiServer) sendToHardcover(job hardcoverJob) bool {
 	if !m.hardcoverAccount(job.account) {
+		slog.Info("Hardcover sync: reading by a non-administrator account is not sent")
 		return false
 	}
 	lib, book, ok := m.findBook(job.library + "/" + job.book)
@@ -55,6 +57,7 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) bool {
 	err := m.hardcover.SetStatus(ctx, book.Title, book.Authors, status)
 	switch {
 	case err == nil:
+		slog.Info("Hardcover shelf updated", "title", book.Title, "status", status)
 	case errors.Is(err, enrichment.ErrHardcoverNoMatch):
 		slog.Info("Hardcover sync: no matching book, skipped", "title", book.Title)
 	default:
