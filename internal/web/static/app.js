@@ -52,8 +52,7 @@ let activeBucket = "";
 let bookCatalogue;
 let seriesCatalogue, authorCatalogue, continueCatalogue;
 createActivityMonitor({ document, $, escapeHTML, requestJSON });
-installViewportActionMenus({ document, window });
-followKeyboard(window);
+installViewportActionMenus({ document, window }); followKeyboard(window);
 
 const {
   author,

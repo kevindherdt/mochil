@@ -120,11 +120,17 @@ class AudioClient {
         } finally { connection.disconnect() }
     }
 
+    /** A file already at or near the target bitrate gains nothing from being re-encoded; an unknown bitrate is converted. */
+    private fun worthConverting(bitrate: Long, quality: PlaybackQuality): Boolean {
+        val target = when (quality) { PlaybackQuality.High -> 192_000L; PlaybackQuality.Medium -> 128_000L; PlaybackQuality.Low -> 80_000L; else -> return false }
+        return bitrate < 1_000 || bitrate > target * 11 / 10
+    }
+
     fun streamUrl(credential: DeviceCredential, track: AudioTrack) =
         "${credential.serverUrl}/api/android/v1/audio-stream/${path(track.libraryId)}/${path(track.id)}/audio"
 
     fun playbackUrl(credential: DeviceCredential, track: AudioTrack, quality: PlaybackQuality): String =
-        if (quality == PlaybackQuality.Maximum) streamUrl(credential, track)
+        if (quality == PlaybackQuality.Maximum || !worthConverting(track.bitrate, quality)) streamUrl(credential, track)
         else "${credential.serverUrl}/api/android/v1/audio-hls/${path(track.libraryId)}/${path(track.id)}/${quality.wireValue}/index.m3u8"
 
     fun artworkUrl(credential: DeviceCredential, track: AudioTrack) =

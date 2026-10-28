@@ -28,6 +28,17 @@ class PlaybackQualityTest {
         assertEquals("/api/video-hls/tv/item/medium/index.m3u8", VideoClient().playbackPath("/api/video-hls/tv/item/index.m3u8", PlaybackQuality.Medium))
     }
 
+    @Test fun `a small file is played as it is and a failed converted stream falls back to the original`() {
+        val credential = DeviceCredential("https://media.example", "device", "token")
+        val small = AudioTrack("t", "music", "Title", "Artist", "Album", 120.0, bitrate = 128_000)
+        val large = AudioTrack("t", "music", "Title", "Artist", "Album", 120.0, bitrate = 900_000)
+        assertEquals("https://media.example/api/android/v1/audio-stream/music/t/audio", AudioClient().playbackUrl(credential, small, PlaybackQuality.High))
+        assertEquals("https://media.example/api/android/v1/audio-hls/music/t/high/index.m3u8", AudioClient().playbackUrl(credential, large, PlaybackQuality.High))
+        assertEquals("https://media.example/api/android/v1/audio-stream/music%20shelf/track%20one/audio",
+            originalStreamUrl("https://media.example/api/android/v1/audio-hls/music%20shelf/track%20one/low/index.m3u8"))
+        assertEquals(null, originalStreamUrl("https://media.example/api/android/v1/audio-stream/music/t/audio"))
+    }
+
     @Test fun `automatic converted-track transitions retain play intent`() {
         assertTrue(shouldContinueAfterAutomaticTransition(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO, false))
         assertFalse(shouldContinueAfterAutomaticTransition(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO, true))

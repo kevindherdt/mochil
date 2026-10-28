@@ -90,6 +90,16 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 PerformanceDiagnostics.record("playback", playbackDiagnosticName(error.errorCodeName), outcome = "error")
+                // A converted stream is a convenience for slow connections, never a requirement: if it fails, the
+                // original file takes over at the same position instead of playback simply stopping.
+                val item = player.currentMediaItem ?: return
+                val original = item.localConfiguration?.uri?.toString()?.let(::originalStreamUrl) ?: return
+                val index = player.currentMediaItemIndex
+                val position = player.currentPosition
+                player.replaceMediaItem(index, item.buildUpon().setUri(original).build())
+                player.seekTo(index, position)
+                player.prepare()
+                player.play()
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) savePlaybackSnapshot() else saveProgress(durable = true)
@@ -233,6 +243,16 @@ class PlaybackService : MediaSessionService() {
             )
         }
     }
+}
+
+/** The original-file URL for a converted (HLS) track URL, or null when the URL is not a converted stream. */
+internal fun originalStreamUrl(uri: String): String? {
+    val marker = "/audio-hls/"
+    val start = uri.indexOf(marker)
+    if (start < 0) return null
+    val parts = uri.substring(start + marker.length).substringBefore('?').split('/')
+    if (parts.size != 4 || parts[3] != "index.m3u8") return null
+    return uri.substring(0, start) + "/audio-stream/" + parts[0] + "/" + parts[1] + "/audio"
 }
 
 internal fun playbackDiagnosticName(errorCodeName: String): String = when {
