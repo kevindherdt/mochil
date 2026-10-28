@@ -61,3 +61,27 @@ dialog input[type=text],dialog input[type=number],dialog select{width:100%;backg
 .ed-changes ins{text-decoration:none;font-weight:650}
 @media (max-width:700px){.ed-selection{top:96px}}
 @media (prefers-reduced-motion:no-preference){.ed-toast{transition:opacity .2s}}
+
+.ed-hint{margin:-4px 0 10px;color:var(--muted);font-size:13px}
+.ed-sort{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:4px;width:100%;text-transform:inherit;letter-spacing:inherit}
+.ed-sort:hover,.ed-sort:focus-visible{color:var(--text)}
+.ed-sort:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+th[aria-sort=ascending] .ed-sort,th[aria-sort=descending] .ed-sort{color:var(--accent)}
+th.ed-num .ed-sort{justify-content:flex-end}
+.ed-arrow::after{content:"↕";opacity:.35}
+th[aria-sort=ascending] .ed-arrow::after{content:"▲";opacity:1}
+th[aria-sort=descending] .ed-arrow::after{content:"▼";opacity:1}
+/* Editable cells say so on hover; the chosen cell is unmistakable. */
+.ed-grid td[data-field]{position:relative;border-right:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.ed-grid td[data-field]:hover{background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--accent) 55%,transparent)}
+.ed-grid td[data-focus=true]{outline:3px solid var(--accent);outline-offset:-3px;background:color-mix(in srgb,var(--accent) 24%,var(--surface));font-weight:600}
+.ed-grid td[data-focus=true]::after{content:"✎";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--accent);font-weight:400}
+.ed-grid td[data-focus=true][data-changed=true]{background:color-mix(in srgb,var(--accent) 34%,var(--surface))}
+dialog{background:var(--raised);border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line));box-shadow:0 28px 90px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.04)}
+dialog::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(3px)}
+dialog h2{font-size:19px}
+dialog input[type=text],dialog input[type=number],dialog select{background:var(--bg);border:1px solid color-mix(in srgb,var(--text) 35%,var(--line))}
+dialog input:focus-visible,dialog select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+dialog p{color:var(--muted)}
+.ed-changes{background:var(--surface)}
+.ed-grid td[data-focus=true]{padding-right:28px}

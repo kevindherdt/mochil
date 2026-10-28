@@ -168,3 +168,33 @@ func TestEditorIsOffUntilTheModuleIsOn(t *testing.T) {
 		t.Fatalf("module off = %d", response.Code)
 	}
 }
+
+func TestEditorSortsByAnyColumnBothWays(t *testing.T) {
+	server := editorTestServer(t)
+	order := func(query string) string {
+		var ids []string
+		for _, row := range listEditor(t, server, query).Items {
+			ids = append(ids, row.ID)
+		}
+		return strings.Join(ids, ",")
+	}
+	// books: a1 Dune/1, a2 Dune Messiah/Dune/1, n1 Neuromancer (no author, no series), s1 Roxy/Mushoku/5, u1 Unnumbered/Other
+	if got := order(""); got != "a1,a2,s1,u1,n1" {
+		t.Fatalf("default (series) order = %s", got)
+	}
+	if got := order("&sort=title"); got != "a1,a2,n1,s1,u1" {
+		t.Fatalf("by title = %s", got)
+	}
+	if got := order("&sort=title&dir=desc"); got != "u1,s1,n1,a2,a1" {
+		t.Fatalf("by title descending = %s", got)
+	}
+	if got := order("&sort=author"); got != "s1,u1,a1,a2,n1" {
+		t.Fatalf("by author = %s (books without an author go last)", got)
+	}
+	if got := order("&sort=number"); got != "a1,a2,s1,u1,n1" {
+		t.Fatalf("by number = %s (books without a number go last)", got)
+	}
+	if got := order("&sort=nonsense"); got != "a1,a2,s1,u1,n1" {
+		t.Fatalf("an unknown column should keep the default order, got %s", got)
+	}
+}

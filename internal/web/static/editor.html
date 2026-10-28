@@ -7,7 +7,7 @@
   <title>Library editor · BoboBooks</title>
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=1">
-  <link rel="stylesheet" href="/assets/editor.css?v=2">
+  <link rel="stylesheet" href="/assets/editor.css?v=4">
 </head>
 <body>
   <header class="ed-top">
@@ -32,13 +32,17 @@
   </div>
   <main>
     <p class="ed-status" id="ed-status" role="status" aria-live="polite"></p>
+    <p class="ed-hint">Click a cell and type to edit it, or press Enter on the highlighted cell. Click a heading to sort.</p>
     <div class="ed-scroll">
       <table class="ed-grid" id="ed-grid" role="grid" aria-label="Books">
         <thead><tr>
           <th class="ed-check"><input type="checkbox" id="ed-all" aria-label="Select all loaded books"></th>
           <th class="ed-cover">Cover</th>
-          <th data-field="title">Title</th><th data-field="authors">Author</th><th data-field="series">Series</th><th data-field="series_index" class="ed-num">#</th>
-          <th>Format</th><th>Status</th>
+          <th aria-sort="none"><button type="button" class="ed-sort" data-sort="title">Title<span class="ed-arrow" aria-hidden="true"></span></button></th>
+          <th aria-sort="none"><button type="button" class="ed-sort" data-sort="author">Author<span class="ed-arrow" aria-hidden="true"></span></button></th>
+          <th aria-sort="none"><button type="button" class="ed-sort" data-sort="series">Series<span class="ed-arrow" aria-hidden="true"></span></button></th>
+          <th class="ed-num" aria-sort="none"><button type="button" class="ed-sort" data-sort="number">#<span class="ed-arrow" aria-hidden="true"></span></button></th>
+          <th aria-sort="none"><button type="button" class="ed-sort" data-sort="format">Format<span class="ed-arrow" aria-hidden="true"></span></button></th><th>Status</th>
         </tr></thead>
         <tbody id="ed-body"></tbody>
       </table>
@@ -52,6 +56,6 @@
   </footer>
   <div class="ed-toast" id="ed-toast" role="status" hidden><span id="ed-toast-text"></span><button type="button" id="ed-undo">Undo</button></div>
   <dialog id="ed-dialog"><form method="dialog" id="ed-dialog-form"><h2 id="ed-dialog-title"></h2><div id="ed-dialog-body"></div><p class="ed-error" id="ed-dialog-error" role="alert"></p><div class="ed-dialog-actions"><button value="cancel" class="ed-quiet" id="ed-dialog-cancel">Cancel</button><button value="ok" class="ed-primary" id="ed-dialog-ok">OK</button></div></form></dialog>
-  <script type="module" src="/assets/editor.js?v=1"></script>
+  <script type="module" src="/assets/editor.js?v=2"></script>
 </body>
 </html>

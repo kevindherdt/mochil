@@ -195,19 +195,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, row)
 		}
 	}
-	sort.SliceStable(rows, func(i, j int) bool {
-		a, b := rows[i], rows[j]
-		if as, bs := strings.ToLower(a.Series), strings.ToLower(b.Series); as != bs {
-			if as == "" || bs == "" {
-				return as != ""
-			}
-			return as < bs
-		}
-		if a.SeriesIndex != nil && b.SeriesIndex != nil && *a.SeriesIndex != *b.SeriesIndex {
-			return *a.SeriesIndex < *b.SeriesIndex
-		}
-		return strings.ToLower(a.Title) < strings.ToLower(b.Title)
-	})
+	sortEditorRows(rows, query.Get("sort"), query.Get("dir") == "desc")
 	offset, _ := strconv.Atoi(query.Get("offset"))
 	limit, _ := strconv.Atoi(query.Get("limit"))
 	if limit < 1 || limit > editorMaximumPage {
@@ -392,4 +380,74 @@ func (m *multiServer) editorUndoRequest(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"undone": true})
+}
+
+// sortEditorRows orders the list by a column; every order falls back to series, number and title so that equal values
+// keep a steady, readable order. Books without a series or number sort last when ascending.
+func sortEditorRows(rows []editorRow, column string, descending bool) {
+	text := func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) }
+	emptyLast := func(a, b string) int {
+		switch {
+		case a == "" && b != "":
+			return 1
+		case a != "" && b == "":
+			return -1
+		}
+		return text(a, b)
+	}
+	number := func(a, b *float64) int {
+		switch {
+		case a == nil && b != nil:
+			return 1
+		case a != nil && b == nil:
+			return -1
+		case a == nil || *a == *b:
+			return 0
+		case *a < *b:
+			return -1
+		}
+		return 1
+	}
+	author := func(r editorRow) string {
+		if len(r.Authors) == 0 {
+			return ""
+		}
+		return r.Authors[0]
+	}
+	bySeries := func(a, b editorRow) int {
+		if c := emptyLast(a.Series, b.Series); c != 0 {
+			return c
+		}
+		if c := number(a.SeriesIndex, b.SeriesIndex); c != 0 {
+			return c
+		}
+		return text(a.Title, b.Title)
+	}
+	compare := func(a, b editorRow) int {
+		switch column {
+		case "title":
+			if c := text(a.Title, b.Title); c != 0 {
+				return c
+			}
+		case "author":
+			if c := emptyLast(author(a), author(b)); c != 0 {
+				return c
+			}
+		case "number":
+			if c := number(a.SeriesIndex, b.SeriesIndex); c != 0 {
+				return c
+			}
+		case "format":
+			if c := text(a.Format, b.Format); c != 0 {
+				return c
+			}
+		}
+		return bySeries(a, b)
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		if descending {
+			return compare(rows[i], rows[j]) > 0
+		}
+		return compare(rows[i], rows[j]) < 0
+	})
 }

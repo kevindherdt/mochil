@@ -15,7 +15,7 @@ root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: lig
 
 const state = {
   libraries: [], library: "", filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
-  pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
+  sort: "", dir: "asc", pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
   density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
 };
 
@@ -34,7 +34,7 @@ async function loadRows(append = false) {
   let reply;
   try {
     while (rows.length < target) {
-      const query = new URLSearchParams({ library: state.library, filter: state.filter, q: state.q, offset: String(rows.length), limit: String(PAGE) });
+      const query = new URLSearchParams({ library: state.library, filter: state.filter, q: state.q, sort: state.sort, dir: state.dir, offset: String(rows.length), limit: String(PAGE) });
       reply = await api(`/api/metadata/editor/books?${query}`);
       rows.push(...reply.items);
       if (!reply.items.length || rows.length >= reply.total) break;
@@ -59,6 +59,10 @@ function render() {
     const count = id === "all" ? state.libraryTotal : id === "issues" ? ["duplicate", "no_author", "no_number"].reduce((n, k) => n + (state.counts[k] || 0), 0) : state.counts[id] || 0;
     return `<button type="button" data-filter="${id}" aria-pressed="${state.filter === id}">${label}<small>${count}</small></button>`;
   }).join("");
+  document.querySelectorAll("th[aria-sort]").forEach((th) => {
+    const column = th.querySelector("[data-sort]")?.dataset.sort;
+    th.setAttribute("aria-sort", state.sort && column === state.sort ? (state.dir === "desc" ? "descending" : "ascending") : "none");
+  });
   const rows = state.rows.map((row, index) => ({ row, view: shown(row), index }));
   $("#ed-body").innerHTML = rows.map(({ row, view, index }) => {
     const changed = state.pending[row.id] || {};
@@ -268,6 +272,18 @@ let searchTimer;
 $("#ed-search").addEventListener("input", (event) => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => { state.q = event.target.value.trim(); state.rows = []; loadRows(); }, 250);
+});
+// Sorting asks the server, since only part of a large library is loaded. Heading clicks go ascending, descending, then
+// back to the default series order.
+document.querySelector("thead").addEventListener("click", (event) => {
+  const column = event.target.closest("[data-sort]")?.dataset.sort;
+  if (!column) return;
+  if (state.sort !== column) { state.sort = column; state.dir = "asc"; }
+  else if (state.dir === "asc") state.dir = "desc";
+  else { state.sort = ""; state.dir = "asc"; }
+  state.rows = [];
+  state.focus = { row: 0, col: state.focus.col };
+  loadRows();
 });
 $("#ed-more").addEventListener("click", () => loadRows(true));
 $("#ed-library").addEventListener("change", (event) => {
