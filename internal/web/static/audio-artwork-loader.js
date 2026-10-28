@@ -16,7 +16,7 @@ export function createAudioArtworkLoader({ IntersectionObserverClass = globalThi
     if (!element || !url || element.querySelector('img')) return
     const image = element.ownerDocument.createElement('img')
     image.alt = ''
-    image.className = 'audio-artwork-img'
+    image.className = 'art-img'
     image.decoding = 'async'
     image.fetchPriority = immediate ? 'high' : 'low'
     image.dataset.src = url

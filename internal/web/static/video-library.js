@@ -9,6 +9,7 @@ function addArtwork(element, url) {
   if (!element || !url) return;
   const image = new Image();
   image.alt = "";
+  image.className = "art-img";
   image.loading = "lazy";
   image.decoding = "async";
   image.fetchPriority = "low";
@@ -26,6 +27,8 @@ export function createVideoLibrary({
   isLibraryVisible = () => true,
 }) {
   mountVideoLibrary(document);
+  // Artwork fades in when it arrives (load does not bubble, so it is caught on the way down).
+  document.addEventListener("load", (event) => { if (event.target?.classList?.contains("art-img")) event.target.classList.add("loaded"); }, true);
   let request;
   let loading = false;
   let activeLibrary = "";
@@ -66,7 +69,7 @@ export function createVideoLibrary({
   const playGlyph =
     '<svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5V7Z"/></svg>';
   const artworkMarkup = (url, className = "video-art") =>
-    `<span class="${className}" aria-hidden="true">${playGlyph}${url ? `<img src="${escapeHTML(url)}" loading="lazy" decoding="async" fetchpriority="low" alt="" onerror="this.remove()">` : ""}</span>`;
+    `<span class="${className}" aria-hidden="true">${playGlyph}${url ? `<img class="art-img" src="${escapeHTML(url)}" loading="lazy" decoding="async" fetchpriority="low" alt="" onerror="this.remove()">` : ""}</span>`;
 
   const applyLayout = () => {
     $("#video-layout").value = layout;
