@@ -22,7 +22,7 @@ func TestInstallableAppFilesAreServedFromTheRoot(t *testing.T) {
 	if manifest.Code != http.StatusOK || manifest.Header().Get("Content-Type") != "application/manifest+json" || !strings.Contains(manifest.Body.String(), `"display": "standalone"`) {
 		t.Fatalf("manifest: %d %v", manifest.Code, manifest.Header())
 	}
-	for _, icon := range []string{"icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "favicon-32.png"} {
+	for _, icon := range []string{"icon-48.png", "icon-128.png", "icon-256.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "favicon-32.png"} {
 		response := httptest.NewRecorder()
 		m.assets(response, httptest.NewRequest(http.MethodGet, "/assets/icons/"+icon, nil))
 		if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "image/png" {
