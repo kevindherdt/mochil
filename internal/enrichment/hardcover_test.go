@@ -2,6 +2,7 @@ package enrichment
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -61,5 +62,74 @@ func TestHardcoverConnectionCheckUsesCurrentUser(t *testing.T) {
 	})})
 	if err := provider.Check(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// hardcoverShelf plays Hardcover for the shelf tests: one book (id 5), and whatever is already on the user's shelf.
+func hardcoverShelf(t *testing.T, shelf string, calls *[]string) *Hardcover {
+	t.Helper()
+	return NewHardcover("private-token", &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		raw, _ := io.ReadAll(request.Body)
+		body := string(raw)
+		response := `{"data":{}}`
+		switch {
+		case strings.Contains(body, "SearchBooks"):
+			response = `{"data":{"search":{"ids":[5]}}}`
+		case strings.Contains(body, "BookDetails"):
+			response = `{"data":{"books":[{"id":5,"title":"Dune","slug":"dune","contributions":[{"author":{"name":"Frank Herbert"}}]}]}}`
+		case strings.Contains(body, "CurrentUser"):
+			response = `{"data":{"me":[{"id":7}]}}`
+		case strings.Contains(body, "ExistingShelfEntry"):
+			response = `{"data":{"user_books":` + shelf + `}}`
+		case strings.Contains(body, "AddToShelf"):
+			*calls = append(*calls, "insert "+body)
+			response = `{"data":{"insert_user_book":{"error":null}}}`
+		case strings.Contains(body, "ChangeShelfEntry"):
+			*calls = append(*calls, "update "+body)
+			response = `{"data":{"update_user_book":{"error":null}}}`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(response))}, nil
+	})})
+}
+
+func TestHardcoverShelfAddsABookNotOnTheShelfYet(t *testing.T) {
+	var calls []string
+	err := hardcoverShelf(t, `[]`, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading)
+	if err != nil || len(calls) != 1 || !strings.HasPrefix(calls[0], "insert") || !strings.Contains(calls[0], `"book":5`) || !strings.Contains(calls[0], `"status":2`) {
+		t.Fatalf("err=%v calls=%v", err, calls)
+	}
+}
+
+func TestHardcoverShelfMovesAnExistingEntryAndNeverBackwards(t *testing.T) {
+	var calls []string
+	reading := `[{"id":11,"status_id":2}]`
+	if err := hardcoverShelf(t, reading, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverRead); err != nil || len(calls) != 1 || !strings.HasPrefix(calls[0], "update") || !strings.Contains(calls[0], `"id":11`) || !strings.Contains(calls[0], `"status":3`) {
+		t.Fatalf("finishing a book being read: err=%v calls=%v", err, calls)
+	}
+	calls = nil
+	if err := hardcoverShelf(t, `[{"id":11,"status_id":3}]`, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading); err != nil || len(calls) != 0 {
+		t.Fatalf("a read book was moved back to reading: err=%v calls=%v", err, calls)
+	}
+	if err := hardcoverShelf(t, reading, &calls).SetStatus(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading); err != nil || len(calls) != 0 {
+		t.Fatalf("an unchanged status was written again: err=%v calls=%v", err, calls)
+	}
+}
+
+func TestHardcoverShelfSkipsABookItCannotMatchClearly(t *testing.T) {
+	var calls []string
+	provider := hardcoverShelf(t, `[]`, &calls)
+	for _, book := range []struct {
+		title   string
+		authors []string
+	}{{"Dune Messiah", []string{"Frank Herbert"}}, {"Dune", []string{"Someone Else"}}} {
+		if err := provider.SetStatus(context.Background(), book.title, book.authors, HardcoverRead); !errors.Is(err, ErrHardcoverNoMatch) {
+			t.Fatalf("%s by %v: err=%v, want no match", book.title, book.authors, err)
+		}
+	}
+	if len(calls) != 0 {
+		t.Fatalf("wrote to Hardcover for an unmatched book: %v", calls)
+	}
+	if err := provider.SetStatus(context.Background(), "dune:", nil, HardcoverRead); err != nil {
+		t.Fatalf("a book with no author and a punctuation-only difference should match: %v", err)
 	}
 }

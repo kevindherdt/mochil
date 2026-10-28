@@ -32,6 +32,8 @@ type Store struct {
 	path string
 	mu   sync.RWMutex
 	data storeData
+	// observer hears about books starting and finishing; see Observe.
+	observer func(account string, event Event, position Position)
 }
 
 func Open(path string) (*Store, error) {
@@ -247,7 +249,11 @@ func (s *Store) Put(account string, next Position, baseRevision int64) (Position
 	}
 	positions[key] = next
 	s.appendHistoryLocked(account, key, next)
-	return clonePosition(next), s.persistLocked(previous)
+	err := s.persistLocked(previous)
+	if err == nil {
+		s.notifyLocked(account, current, next)
+	}
+	return clonePosition(next), err
 }
 
 func (s *Store) SetFinished(account, libraryID, bookID string, finished bool) (Position, error) {
@@ -261,6 +267,7 @@ func (s *Store) SetFinished(account, libraryID, bookID string, finished bool) (P
 	}
 	key := readingKey(libraryID, bookID)
 	position := positions[key]
+	before := position
 	position.LibraryID, position.BookID = libraryID, bookID
 	position.Finished = finished
 	position.Revision++
@@ -274,7 +281,11 @@ func (s *Store) SetFinished(account, libraryID, bookID string, finished bool) (P
 		}
 	}
 	positions[key] = position
-	return clonePosition(position), s.persistLocked(previous)
+	err := s.persistLocked(previous)
+	if err == nil {
+		s.notifyLocked(account, before, position)
+	}
+	return clonePosition(position), err
 }
 
 func (s *Store) MarkKoSyncSeen(account, libraryID, bookID string, timestamp int64) (Position, error) {
@@ -355,7 +366,8 @@ func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncPro
 		s.data.Accounts[account] = positions
 	}
 	key := readingKey(libraryID, bookID)
-	position := clonePosition(positions[key])
+	before := positions[key]
+	position := clonePosition(before)
 	updatedAt := progress.Timestamp * 1000
 	// KoSync timestamps have one-second precision. Do not replace a genuinely
 	// newer browser location that was saved later in the same sync cycle.
@@ -387,7 +399,11 @@ func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncPro
 	position.Revision++
 	positions[key] = position
 	s.appendHistoryLocked(account, key, position)
-	return clonePosition(position), s.persistLocked(previous)
+	err := s.persistLocked(previous)
+	if err == nil {
+		s.notifyLocked(account, before, position)
+	}
+	return clonePosition(position), err
 }
 
 func addKoSyncDocument(position Position, document string) Position {

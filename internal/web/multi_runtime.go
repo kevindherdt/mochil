@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/url"
 	"path/filepath"
+	"strings"
 
 	"opdshelf/internal/accounts"
 	"opdshelf/internal/annotations"
@@ -29,6 +30,9 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 			return fmt.Errorf("open reading-state store: %w", err)
 		}
 		m.readingSync = reading.NewSyncCoordinator(m.reading)
+		if cfg.moduleOn("hardcover") && strings.TrimSpace(cfg.HardcoverToken) != "" {
+			m.startHardcoverSync()
+		}
 		m.annotations, err = annotations.Open(filepath.Join(filepath.Dir(cfg.ReadingState), "annotations.json"))
 		if err != nil {
 			return fmt.Errorf("open annotation store: %w", err)
