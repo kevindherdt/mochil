@@ -101,6 +101,8 @@ internal class VideoPlayerOverlay(
         refreshAvailability()
     }
 
+    fun setTitle(value: String) { heading.text = value }
+
     fun setControlsVisible(visible: Boolean) {
         more.visibility = if (visible) VISIBLE else GONE
         val bar = if (visible && !isTelevision) VISIBLE else GONE

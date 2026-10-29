@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.7"
-	androidAppVersionCode = 258
+	androidAppVersion     = "0.18.8"
+	androidAppVersionCode = 259
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,8 +27,10 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"Music no longer stops when a converted stream on mobile data fails: it switches to the original file at the same place.",
-				"Songs that are already small are played as they are on mobile data instead of being re-encoded by the server.",
+				"The video player has a back arrow, the title, and icons in the options menu.",
+				"Missing artwork shows a plain tile instead of a gap.",
+				"Streaming quality lines up with the other playback settings.",
+				"The video reconnect message no longer covers the playback buttons.",
 			},
 		},
 	})

@@ -168,7 +168,7 @@ class VideoPlayerActivity : ComponentActivity() {
                 recovery.transition(mediaItem?.mediaId.orEmpty())
                 reconnectJob?.cancel()
                 reconnectJob = null
-                if (this@VideoPlayerActivity::playerView.isInitialized) playerView.contentDescription = active.title
+                if (this@VideoPlayerActivity::playerView.isInitialized) playerView.contentDescription = active.title.also(playerOverlay::setTitle)
                 PerformanceDiagnostics.record("playback", "video_item_transition")
             }
 
