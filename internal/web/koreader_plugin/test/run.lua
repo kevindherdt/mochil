@@ -623,6 +623,19 @@ test("the page's buttons: Refresh reopens it, Files closes it", function()
     eq(#H.closed, closed + 1, "Files should close the page and leave KOReader's file browser")
 end)
 
+test("Files leaves a book that is open for the file browser instead of showing that book again", function()
+    local homed = 0
+    local plugin = H.newPlugin{onHome = function() homed = homed + 1 end}
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end)
+    H.findButton(page, "Files").callback()
+    eq(homed, 1, "with a book open, Files closes it and goes to the file browser")
+    homed = 0
+    local bare = H.newPlugin{document = false, onHome = function() homed = homed + 1 end}
+    local fileManagerPage = openHome(bare, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end)
+    H.findButton(fileManagerPage, "Files").callback()
+    eq(homed, 0, "already in the file browser: closing the page is enough")
+end)
+
 test("when the server cannot be reached the page offers Try again", function()
     local plugin = H.newPlugin()
     local page = openHome(plugin, function() return nil, "timeout" end)

@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.1"
+BoboBooks.release = "1.8.2"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -964,7 +964,7 @@ function BoboBooks:buildHomeWidget(home, failure)
     add(tiles{{
         {text = _("Refresh"), callback = function() self:showHome(true) end},
         {text = _("Settings"), callback = function() self:showSettingsPage() end},
-        {text = _("Files"), callback = close},
+        {text = _("Files"), callback = function() self:showFiles() end},
     }})
     add(VerticalSpan:new{width = margin})
     if failure then
@@ -1189,6 +1189,16 @@ function BoboBooks:closeBrowsing()
     for _index, widget in ipairs(self.browse_widgets or {}) do UIManager:close(widget) end
     self.browse_widgets = {}
     if self.home_widget then UIManager:close(self.home_widget); self.home_widget = nil end
+end
+
+-- "Files" means KOReader's file browser. With a book open, closing the page only shows that book again, so the
+-- book is closed (its position is sent as usual) and the file browser takes its place.
+function BoboBooks:showFiles()
+    self:closeBrowsing()
+    local ui = self.ui
+    if ui and ui.document and ui.onHome then
+        UIManager:nextTick(function() pcall(ui.onHome, ui) end)
+    end
 end
 
 function BoboBooks:track(widget)
