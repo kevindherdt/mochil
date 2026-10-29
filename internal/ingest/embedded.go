@@ -226,8 +226,6 @@ func Combine(fromPath Proposal, embedded Embedded) Proposal {
 	return out
 }
 
-func sameText(a, b string) bool { return normalize(a) == normalize(b) }
-
 // overlapping is true when one title contains the other once case and punctuation are ignored: a filename that drops
 // the series prefix does not disagree with the book's full title.
 func overlapping(a, b string) bool {
