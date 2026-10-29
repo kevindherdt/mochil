@@ -7,4 +7,8 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <!-- Media3's track picker is an AppCompat dialog; the app theme is not, and AppCompat refuses to draw in it. -->
+    <style name="Theme.BoboBooks.TrackDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="colorAccent">#FFF09A72</item>
+    </style>
 </resources>

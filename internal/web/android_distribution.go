@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.11"
-	androidAppVersionCode = 262
+	androidAppVersion     = "0.18.12"
+	androidAppVersionCode = 263
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -28,6 +28,7 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"release_notes": map[string][]string{
 			"improvements": {
 				"A new video player layout on phones: large play button, rewind and forward at the edges, a thicker seek bar, and Subtitles and Audio tracks along the bottom.",
+				"Choosing an audio track or subtitles in the video player no longer closes the player or crashes the app.",
 				"If the new player layout cannot load, the player says why and no longer draws its extra row over the stock controls.",
 				"The video title follows the episode, and the options button matches the back arrow.",
 			},

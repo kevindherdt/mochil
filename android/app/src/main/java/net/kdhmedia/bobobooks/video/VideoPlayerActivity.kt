@@ -329,6 +329,7 @@ class VideoPlayerActivity : ComponentActivity() {
             return
         }
         TrackSelectionDialogBuilder(this, title, current, type)
+            .setTheme(net.kdhmedia.bobobooks.R.style.Theme_BoboBooks_TrackDialog)
             .setAllowAdaptiveSelections(false)
             .setAllowMultipleOverrides(false)
             .setShowDisableOption(allowDisable)
