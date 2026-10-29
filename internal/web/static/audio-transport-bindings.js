@@ -54,8 +54,8 @@ export function bindAudioTransport({
       audio.currentTime = 0
     } else adjacent(-1)
   }
-  $('#audio-previous').onclick = previous
-  $('#audio-next').onclick = () => adjacent(1)
+  for (const id of ['audio-previous', 'audio-bar-previous']) $(`#${id}`).onclick = previous
+  for (const id of ['audio-next', 'audio-bar-next']) $(`#${id}`).onclick = () => adjacent(1)
   $('#audio-play-large').onclick = () => getAudio().paused ? getAudio().play() : getAudio().pause()
   $('#audio-previous-large').onclick = previous
   $('#audio-next-large').onclick = () => adjacent(1)
@@ -123,7 +123,7 @@ export function bindAudioTransport({
     save(true)
   }
   $('#audio-replaygain').onchange = event => replayGain.setMode(event.target.value, getActive(), getAudio())
-  $('#audio-close').onclick = () => {
+  const close = () => {
     save(true)
     playbackSession.close()
     gapless.close()
@@ -132,7 +132,9 @@ export function bindAudioTransport({
     player.hidden = true
     setActive(null)
     clearClosedAudioSession(navigatorObject.mediaSession)
+    windowObject.dispatchEvent?.(new Event('bobo-player-closed'))
   }
+  $('#audio-close').onclick = $('#audio-bar-close').onclick = close
   $('#audio-sleep').onclick = () => playerChrome.cycleSleep(getAudio())
   windowObject.addEventListener('pagehide', () => { if (!getAudio().paused) save(true) })
 

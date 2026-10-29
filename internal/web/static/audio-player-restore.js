@@ -41,6 +41,7 @@ export function createPlayerRestore({ storage = localStorage, now = Date.now, wi
   }
 
   windowObject?.addEventListener?.('pagehide', touch)
+  windowObject?.addEventListener?.('bobo-player-closed', () => { seen = false; forget() })
   windowObject?.setInterval?.(touch, 10_000)
   return { touch, restore }
 }

@@ -9,6 +9,11 @@ export const audioPlayerHTML = `
   <button class="audio-player-copy" id="audio-expand" aria-label="Expand player" aria-expanded="false">
     <strong id="audio-title"></strong><small id="audio-context"></small><span id="audio-source-facts"></span>
   </button>
+  <span class="audio-bar-skip">
+    <button id="audio-bar-previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14m12-13-9 6 9 6Z" /></svg></button>
+    <button id="audio-bar-next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 6l9 6-9 6Z" /></svg></button>
+    <button id="audio-bar-close" aria-label="Close player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg></button>
+  </span>
   <button class="audio-retry" id="audio-retry" hidden>Try again</button>
   <span class="audio-time"><span id="audio-elapsed">0:00</span><i>/</i><span id="audio-duration">0:00</span></span>
   <div class="audio-expanded-transport">

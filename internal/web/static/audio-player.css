@@ -171,3 +171,9 @@
 /* Shown only after playback has given up: a plain button to start the same track again where it stopped. */
 .audio-retry{display:none}
 .audio-player.expanded .audio-retry:not([hidden]){display:inline-flex;grid-column:1/-1;grid-row:2;align-self:end;margin-bottom:6px;justify-self:center;align-items:center;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:var(--accent);color:var(--accent-ink);font:650 15px/1 "Source Sans","Segoe UI",sans-serif;cursor:pointer;z-index:2}
+.audio-bar-skip{display:flex;align-items:center;gap:2px}
+.audio-player .audio-bar-skip button{min-width:36px;width:36px;height:36px;padding:0;display:grid;place-items:center}
+.audio-player.expanded .audio-bar-skip{display:none}
+@media (max-width:420px){.audio-player .audio-bar-skip button{min-width:32px;width:32px}}
+.audio-player:not(.expanded){grid-template-columns:40px minmax(0,1fr) auto auto auto 36px!important}
+@media (max-width:680px){.audio-player:not(.expanded){grid-template-columns:40px minmax(0,1fr) auto 36px!important}.audio-player:not(.expanded) .audio-time{display:none}}
