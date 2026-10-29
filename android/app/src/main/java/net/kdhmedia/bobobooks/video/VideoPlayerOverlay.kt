@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
+import net.kdhmedia.bobobooks.R
 
 @android.annotation.SuppressLint("ViewConstructor")
 internal class VideoPlayerOverlay(
@@ -19,11 +20,14 @@ internal class VideoPlayerOverlay(
     onAudioTracks: () -> Unit,
     onSubtitleTracks: () -> Unit,
     onPictureInPicture: () -> Unit,
+    title: String = "",
+    television: Boolean = false,
 ) : FrameLayout(context) {
+    private val isTelevision = television
     private var audioAvailable = false
     private var subtitlesAvailable = false
-    private val audioAction: TextView = menuAction("Audio track") { onAudioTracks() }
-    private val subtitleAction: TextView = menuAction("Subtitle track") { onSubtitleTracks() }
+    private val audioAction: TextView = menuAction("Audio track", R.drawable.ic_player_audio) { onAudioTracks() }
+    private val subtitleAction: TextView = menuAction("Subtitle track", R.drawable.ic_player_subtitles) { onSubtitleTracks() }
     private val menu: LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.END
@@ -31,17 +35,34 @@ internal class VideoPlayerOverlay(
         background = roundedBackground(0xE61A1A1E.toInt(), dp(12).toFloat())
         addView(audioAction)
         addView(subtitleAction)
-        addView(menuAction("Rotate") { onRotate() })
-        addView(menuAction("Picture in picture") { onPictureInPicture() })
-        addView(menuAction("Close video") { onClose() })
+        addView(menuAction("Rotate", R.drawable.ic_player_rotate) { onRotate() })
+        addView(menuAction("Picture in picture", R.drawable.ic_player_pip) { onPictureInPicture() })
+        addView(menuAction("Close video", R.drawable.ic_player_close) { onClose() })
         visibility = GONE
     }
     private val more = ImageButton(context).apply {
-        setImageResource(android.R.drawable.ic_menu_more)
+        setImageResource(R.drawable.ic_player_more)
         contentDescription = "More video options"
         setColorFilter(Color.WHITE)
         background = roundedBackground(0x9918181B.toInt(), dp(24).toFloat())
+        setImageResource(R.drawable.ic_player_more)
         setOnClickListener { menu.visibility = if (menu.visibility == VISIBLE) GONE else VISIBLE }
+        visibility = GONE
+    }
+    private val back = ImageButton(context).apply {
+        setImageResource(R.drawable.ic_player_back)
+        contentDescription = "Close video"
+        setColorFilter(Color.WHITE)
+        background = focusBackground()
+        setOnClickListener { onClose() }
+        visibility = GONE
+    }
+    private val heading = TextView(context).apply {
+        text = title
+        setTextColor(Color.WHITE)
+        textSize = 17f
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
         visibility = GONE
     }
     private val message = TextView(context).apply {
@@ -70,6 +91,10 @@ internal class VideoPlayerOverlay(
 
     init {
         isClickable = false
+        if (!television) {
+            addView(back, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.START).apply { topMargin = dp(12); marginStart = dp(12) })
+            addView(heading, LayoutParams(LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP or Gravity.START).apply { topMargin = dp(12); marginStart = dp(68); marginEnd = dp(72) }.also { heading.gravity = Gravity.CENTER_VERTICAL })
+        }
         addView(more, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(12); marginEnd = dp(12) })
         addView(menu, LayoutParams(dp(210), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(68); marginEnd = dp(12) })
         addView(messagePanel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { marginStart = dp(24); marginEnd = dp(24); bottomMargin = dp(140) })
@@ -78,6 +103,9 @@ internal class VideoPlayerOverlay(
 
     fun setControlsVisible(visible: Boolean) {
         more.visibility = if (visible) VISIBLE else GONE
+        val bar = if (visible && !isTelevision) VISIBLE else GONE
+        back.visibility = bar
+        heading.visibility = bar
         if (!visible) menu.visibility = GONE
     }
 
@@ -107,8 +135,10 @@ internal class VideoPlayerOverlay(
         subtitleAction.visibility = if (subtitlesAvailable) VISIBLE else GONE
     }
 
-    private fun menuAction(label: String, action: () -> Unit): TextView = TextView(context).apply {
+    private fun menuAction(label: String, icon: Int, action: () -> Unit): TextView = TextView(context).apply {
         text = label
+        setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+        compoundDrawablePadding = dp(16)
         contentDescription = label
         setTextColor(Color.WHITE)
         textSize = 16f
