@@ -18,6 +18,8 @@ import (
 	"os/exec"
 	"sync"
 	"time"
+
+	"opdshelf/internal/safely"
 )
 
 //go:embed worker.py
@@ -249,6 +251,7 @@ func (e *Engine) startLocked(ctx context.Context) (*process, error) {
 	}
 	p := &process{cmd: cmd, stdin: stdin, replies: make(chan reply, 4), done: make(chan struct{}), stderr: stderr}
 	go func() {
+		defer safely.Recover("narration reader")
 		defer close(p.done)
 		defer close(p.replies)
 		reader := bufio.NewReaderSize(stdout, 1<<20)

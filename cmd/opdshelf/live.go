@@ -19,6 +19,7 @@ import (
 	"opdshelf/internal/audio"
 	"opdshelf/internal/ingest"
 	"opdshelf/internal/jobs"
+	"opdshelf/internal/safely"
 	"opdshelf/internal/video"
 	"opdshelf/internal/web"
 )
@@ -351,7 +352,7 @@ func (s *scanScheduler) resetPlans(parent context.Context, plans []scanPlan) {
 		running.Add(1)
 		go func(plan scanPlan) {
 			defer running.Done()
-			rescanLoop(ctx, plan.interval, plan.schedule)
+			safely.Run("library rescans", func() { rescanLoop(ctx, plan.interval, plan.schedule) })
 		}(plan)
 	}
 	done := make(chan struct{})

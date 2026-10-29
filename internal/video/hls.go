@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"opdshelf/internal/jobs"
+	"opdshelf/internal/safely"
 	"opdshelf/internal/transcode"
 )
 
@@ -268,7 +269,7 @@ func (s *HLSStore) start(file *os.File, item Item, audioIndex int, quality HLSQu
 		session.mu.Unlock()
 		return "", err
 	}
-	go s.stopWhenIdle(session, jobKey)
+	go safely.Run("video idle stop", func() { s.stopWhenIdle(session, jobKey) })
 	return key, nil
 }
 

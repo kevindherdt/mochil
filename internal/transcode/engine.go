@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"opdshelf/internal/jobs"
+	"opdshelf/internal/safely"
 )
 
 type Arguments func(startSegment int, directory string) []string
@@ -181,7 +182,7 @@ func (e *Engine) start(file *os.File, request Request, start int, force bool) (s
 		current.mu.Unlock()
 		return "", err
 	}
-	go e.stopWhenIdle(current, jobKey)
+	go safely.Run("transcode idle stop", func() { e.stopWhenIdle(current, jobKey) })
 	return key, nil
 }
 
