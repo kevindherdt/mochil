@@ -43,3 +43,13 @@ func TestRecoverTurnsAPanicIntoAServerError(t *testing.T) {
 		t.Fatalf("got %d", recorder.Code)
 	}
 }
+
+func TestDiagnosticsListBackgroundWorkThatPanicked(t *testing.T) {
+	contained("diagnostics test work", func() { panic("module bug") })
+	for _, failure := range diagnostics.snapshot(0).Background {
+		if failure.What == "diagnostics test work" && failure.Message == "module bug" && failure.Count >= 1 {
+			return
+		}
+	}
+	t.Fatal("a contained panic must show up in the diagnostics")
+}

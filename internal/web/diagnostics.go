@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"opdshelf/internal/safely"
 )
 
 const (
@@ -121,6 +123,7 @@ type diagnosticsView struct {
 	Libraries     int                 `json:"libraries"`
 	Slow          []diagnosticsRecord `json:"slow"`
 	Errors        []diagnosticsRecord `json:"errors"`
+	Background    []safely.Failure    `json:"background"`
 }
 
 func (d *requestDiagnostics) snapshot(libraries int) diagnosticsView {
@@ -133,6 +136,7 @@ func (d *requestDiagnostics) snapshot(libraries int) diagnosticsView {
 		HeapMB: float64(memory.HeapAlloc) / (1 << 20), SystemMB: float64(memory.Sys) / (1 << 20),
 		Goroutines: runtime.NumGoroutine(), GC: memory.NumGC, Libraries: libraries,
 		Slow: append([]diagnosticsRecord{}, d.slow...), Errors: append([]diagnosticsRecord{}, d.errors...),
+		Background: safely.Failures(),
 	}
 }
 

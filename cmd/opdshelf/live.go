@@ -352,7 +352,7 @@ func (s *scanScheduler) resetPlans(parent context.Context, plans []scanPlan) {
 		running.Add(1)
 		go func(plan scanPlan) {
 			defer running.Done()
-			safely.Run("library rescans", func() { rescanLoop(ctx, plan.interval, plan.schedule) })
+			safely.Keep(ctx, "library rescans", func() { rescanLoop(ctx, plan.interval, plan.schedule) })
 		}(plan)
 	}
 	done := make(chan struct{})

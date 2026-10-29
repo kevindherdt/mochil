@@ -18,6 +18,21 @@ function rows(list, empty) {
     .join("")}</ul>`;
 }
 
+function background(list) {
+  if (!list.length) return `<p class="diagnostics-empty">Nothing in the background has failed since the server started.</p>`;
+  return `<ul class="diagnostics-list">${list
+    .map((item) => `<li><span>${escapeHTML(item.what)}</span><small>${escapeHTML(ago(item.at))}${item.count > 1 ? ` · ${item.count} times` : ""}${item.restarts ? " · restarted" : ""} · ${escapeHTML(item.message)}</small></li>`)
+    .join("")}</ul>`;
+}
+
+export function ago(at, now = Date.now()) {
+  const minutes = Math.max(0, Math.floor((now - at) / 60000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
+}
+
 export function diagnosticsHTML(data) {
   const stat = (label, value) => `<div><strong>${escapeHTML(value)}</strong><span>${label}</span></div>`;
   return `
@@ -30,6 +45,7 @@ export function diagnosticsHTML(data) {
       ${stat("Goroutines", data.goroutines)}
     </div>
     <h3>Slowest requests</h3>${rows(data.slow || [], "Nothing has been slow since the server started.")}
+    <h3>Background work that failed</h3>${background(data.background || [])}
     <h3>Recent server errors</h3>${rows(data.errors || [], "No server errors since the server started.")}`;
 }
 
