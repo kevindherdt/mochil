@@ -1,10 +1,14 @@
 package web
 
 import (
+	"time"
+
 	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"opdshelf/internal/catalog"
+	"opdshelf/internal/reading"
 	"testing"
 )
 
@@ -72,10 +76,63 @@ func TestSmartCollectionShowsInThePluginToo(t *testing.T) {
 	smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Dune books","library_id":"books","rule":{"series":"Dune"}}`)
 	reader := server.readingAccount(httptest.NewRequest(http.MethodGet, "/", nil))
 	for _, c := range server.collections.list(reader) {
-		if got := len(server.resolveCollection(c)); got != 2 {
+		if got := len(server.resolveCollection(reader, c)); got != 2 {
 			t.Fatalf("resolved %d books", got)
 		}
 		return
 	}
 	t.Fatal("collection was saved under another account")
+}
+
+func TestSmartCollectionRulesFilterByReadingStateFormatTagAndAge(t *testing.T) {
+	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
+	book := catalog.Book{Format: "epub", Tags: []string{"Sci-Fi", "Classic"}, Modified: now.AddDate(0, 0, -3)}
+	none, started, done := reading.Position{}, reading.Position{Fraction: .3}, reading.Position{Finished: true, Fraction: 1}
+	for _, tc := range []struct {
+		name     string
+		rule     collectionRule
+		position reading.Position
+		has      bool
+		want     bool
+	}{
+		{"unread with no place", collectionRule{Status: "unread"}, none, false, true},
+		{"unread but started", collectionRule{Status: "unread"}, started, true, false},
+		{"reading", collectionRule{Status: "reading"}, started, true, true},
+		{"finished is not reading", collectionRule{Status: "reading"}, done, true, false},
+		{"finished", collectionRule{Status: "finished"}, done, true, true},
+		{"format matches ignoring case", collectionRule{Format: "EPUB"}, none, false, true},
+		{"other format", collectionRule{Format: "pdf"}, none, false, false},
+		{"tag", collectionRule{Tag: "classic"}, none, false, true},
+		{"missing tag", collectionRule{Tag: "romance"}, none, false, false},
+		{"added within a week", collectionRule{AddedDays: 7}, none, false, true},
+		{"older than two days", collectionRule{AddedDays: 2}, none, false, false},
+		{"everything together", collectionRule{Status: "unread", Format: "epub", Tag: "sci-fi", AddedDays: 7}, none, false, true},
+	} {
+		if got := tc.rule.matchesDetails(book, tc.position, tc.has, now); got != tc.want {
+			t.Errorf("%s: got %v", tc.name, got)
+		}
+	}
+	if (collectionRule{Status: "sleeping"}).valid() || (collectionRule{AddedDays: 99999}).valid() || (collectionRule{}).valid() || !(collectionRule{Status: "unread"}).valid() {
+		t.Fatal("a rule needs something to filter on, a known state and a sane age")
+	}
+}
+
+func TestSmartCollectionByReadingStateUsesTheOwnersProgress(t *testing.T) {
+	server, _ := browseTestServer(t)
+	smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Unread Dune","library_id":"books","rule":{"series":"Dune","status":"unread"}}`)
+	reader := server.readingAccount(httptest.NewRequest(http.MethodGet, "/", nil))
+	collection := server.collections.list(reader)[0]
+	if got := len(server.resolveCollection(reader, collection)); got != 2 {
+		t.Fatalf("nothing is read yet, got %d", got)
+	}
+	books := server.resolveCollection(reader, collection)
+	if _, err := server.reading.Put(reader, reading.Position{LibraryID: "books", BookID: books[0].book.ID, Fraction: .5}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(server.resolveCollection(reader, collection)); got != 1 {
+		t.Fatalf("a started book leaves the unread shelf, got %d", got)
+	}
+	if got := len(server.resolveCollection("someone-else", collection)); got != 2 {
+		t.Fatalf("another account's progress must not count, got %d", got)
+	}
 }

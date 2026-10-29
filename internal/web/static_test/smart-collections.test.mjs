@@ -5,6 +5,7 @@ import { createCollections } from "../static/collections.js";
 function fixture({ library = "books", existing = [] } = {}) {
   const nodes = {};
   const node = (selector) => (nodes[selector] ||= { textContent: "", innerHTML: "", value: "", hidden: false, showModal() { this.opened = true; } });
+  node("#collection-dialog").querySelector = (selector) => node(selector);
   const heading = { textContent: "" };
   const document = {
     querySelector: (selector) => (selector === "#collection-dialog h2" ? heading : selector === "#collection-dialog" ? node(selector) : null),
@@ -30,11 +31,22 @@ test("saving a search keeps the words as a rule, in the library that is open", a
   const { api, node, heading, requests } = fixture();
   await api.saveSearch("frank herbert");
   assert.equal(node("#collection-dialog").opened, true);
-  assert.equal(heading.textContent, "Save this search");
+  assert.equal(heading.textContent, "Smart collection");
   assert.equal(node("#collection-name").value, "frank herbert");
   await node("#create-collection").onclick();
   const created = requests.find((r) => r.options.method === "POST");
   assert.deepEqual(JSON.parse(created.options.body), { name: "frank herbert", library_id: "books", rule: { query: "frank herbert" } });
+});
+
+test("a smart collection from the form sends every field that was filled in", async () => {
+  const { api, node, requests } = fixture();
+  await api.saveSearch("dune");
+  node("#rule-status").value = "unread";
+  node("#rule-added").value = "30";
+  node("#rule-tag").value = "classic";
+  await node("#create-collection").onclick();
+  const created = requests.find((r) => r.options.method === "POST");
+  assert.deepEqual(JSON.parse(created.options.body).rule, { query: "dune", tag: "classic", status: "unread", added_days: 30 });
 });
 
 test("an empty search or no library saves nothing", async () => {

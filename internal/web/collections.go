@@ -17,6 +17,7 @@ import (
 
 	"opdshelf/internal/catalog"
 	catalogquery "opdshelf/internal/query"
+	"opdshelf/internal/reading"
 	"opdshelf/internal/statefile"
 )
 
@@ -30,12 +31,18 @@ type collectionMember struct {
 // collectionRule makes a collection "smart": it holds a search instead of picked books, so new books that match
 // show up on their own. Empty fields are not filtered on.
 type collectionRule struct {
-	Query  string `json:"query,omitempty"`
-	Author string `json:"author,omitempty"`
-	Series string `json:"series,omitempty"`
+	Query     string `json:"query,omitempty"`
+	Author    string `json:"author,omitempty"`
+	Series    string `json:"series,omitempty"`
+	Status    string `json:"status,omitempty"`     // unread, reading or finished, for whoever owns the collection
+	Format    string `json:"format,omitempty"`     // epub, pdf, cbz…
+	Tag       string `json:"tag,omitempty"`        // one of the book's tags
+	AddedDays int    `json:"added_days,omitempty"` // added or changed in the last this many days
 }
 
-func (r collectionRule) empty() bool { return r.Query == "" && r.Author == "" && r.Series == "" }
+func (r collectionRule) empty() bool {
+	return r.Query == "" && r.Author == "" && r.Series == "" && r.Status == "" && r.Format == "" && r.Tag == "" && r.AddedDays == 0
+}
 
 type savedCollection struct {
 	ID        string             `json:"id"`
@@ -223,9 +230,9 @@ type resolvedCollectionBook struct {
 	book    catalog.Book
 }
 
-func (m *multiServer) resolveCollection(c savedCollection) []resolvedCollectionBook {
+func (m *multiServer) resolveCollection(account string, c savedCollection) []resolvedCollectionBook {
 	if c.Rule != nil {
-		return m.resolveSmartCollection(c)
+		return m.resolveSmartCollection(account, c)
 	}
 	seen := map[string]bool{}
 	var out []resolvedCollectionBook
@@ -266,7 +273,7 @@ func (m *multiServer) resolveCollection(c savedCollection) []resolvedCollectionB
 }
 
 // resolveSmartCollection runs the saved search now, so the collection is always current.
-func (m *multiServer) resolveSmartCollection(c savedCollection) []resolvedCollectionBook {
+func (m *multiServer) resolveSmartCollection(account string, c savedCollection) []resolvedCollectionBook {
 	if m.query == nil {
 		return nil
 	}
@@ -277,11 +284,21 @@ func (m *multiServer) resolveSmartCollection(c savedCollection) []resolvedCollec
 	if c.Rule.Series != "" {
 		request.Series = &c.Rule.Series
 	}
+	now := time.Now()
 	var out []resolvedCollectionBook
 	for {
 		page := m.query.Books(request)
 		for _, item := range page.Items {
-			if lib, ok := m.library(item.LibraryID); ok {
+			lib, ok := m.library(item.LibraryID)
+			if !ok {
+				continue
+			}
+			var position reading.Position
+			var hasPosition bool
+			if c.Rule.needsReading() && m.reading != nil {
+				position, hasPosition = m.reading.Get(account, item.LibraryID, item.Book.ID)
+			}
+			if c.Rule.matchesDetails(item.Book, position, hasPosition, now) {
 				out = append(out, resolvedCollectionBook{lib, item.Book})
 			}
 		}
@@ -320,7 +337,7 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 				if libraryID != "" && c.LibraryID != libraryID {
 					continue
 				}
-				out = append(out, summary{c.ID, c.Name, c.LibraryID, len(m.resolveCollection(c)), c.Members, c.Rule})
+				out = append(out, summary{c.ID, c.Name, c.LibraryID, len(m.resolveCollection(account, c)), c.Members, c.Rule})
 			}
 			writeJSON(w, 200, out)
 		case http.MethodPost:
@@ -339,8 +356,9 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if in.Rule != nil {
-				in.Rule.Query, in.Rule.Author, in.Rule.Series = strings.TrimSpace(in.Rule.Query), strings.TrimSpace(in.Rule.Author), strings.TrimSpace(in.Rule.Series)
-				if in.Rule.empty() || len(in.Rule.Query) > 200 || len(in.Rule.Author) > 200 || len(in.Rule.Series) > 200 {
+				rule := in.Rule.normalized()
+				in.Rule = &rule
+				if !rule.valid() {
 					http.Error(w, "A smart collection needs a search", 400)
 					return
 				}
@@ -362,7 +380,7 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 	if len(parts) == 2 && parts[1] == "books" && r.Method == http.MethodGet {
 		for _, c := range m.collections.list(account) {
 			if c.ID == id {
-				resolved := m.resolveCollection(c)
+				resolved := m.resolveCollection(account, c)
 				out := make([]bookView, 0, len(resolved))
 				for _, v := range resolved {
 					out = append(out, m.bookViewWithProgress(account, v.library, v.book))
@@ -460,7 +478,7 @@ func (m *multiServer) opdsCollections(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			href := m.root.href("/opds/collections/" + url.PathEscape(c.ID))
-			feed.Entries = append(feed.Entries, navEntry(c.Name, fmt.Sprintf("%d books", len(m.resolveCollection(c))), href, updated(all), "collection:"+c.ID))
+			feed.Entries = append(feed.Entries, navEntry(c.Name, fmt.Sprintf("%d books", len(m.resolveCollection(account, c))), href, updated(all), "collection:"+c.ID))
 		}
 		m.root.writeFeed(w, feed, "navigation")
 		return
@@ -474,7 +492,7 @@ func (m *multiServer) opdsCollections(w http.ResponseWriter, r *http.Request) {
 		if c.ID != id {
 			continue
 		}
-		resolved := m.resolveCollection(c)
+		resolved := m.resolveCollection(account, c)
 		books := make([]catalog.Book, 0, len(resolved))
 		for _, v := range resolved {
 			b := v.book

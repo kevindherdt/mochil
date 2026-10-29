@@ -98,7 +98,7 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 			if saved.ID != collection {
 				continue
 			}
-			resolved := m.resolveCollection(saved)
+			resolved := m.resolveCollection(account, saved)
 			out.Kind, out.Total = "books", len(resolved)
 			for _, entry := range resolved[min(offset, len(resolved)):min(offset+limit, len(resolved))] {
 				out.Books = append(out.Books, koReaderBookOf(entry.library.ID, entry.book))
@@ -112,7 +112,7 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 				continue
 			}
 			if search == "" || strings.Contains(strings.ToLower(saved.Name), strings.ToLower(search)) {
-				out.Groups = append(out.Groups, koReaderGroup{Name: saved.Name, ID: saved.ID, Library: saved.LibraryID, Count: len(m.resolveCollection(saved))})
+				out.Groups = append(out.Groups, koReaderGroup{Name: saved.Name, ID: saved.ID, Library: saved.LibraryID, Count: len(m.resolveCollection(account, saved))})
 			}
 		}
 		out.Total = len(out.Groups)

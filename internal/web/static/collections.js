@@ -1,4 +1,5 @@
-import { mountCollectionDialog } from './collection-dialog-template.js?v=1'
+import { mountCollectionDialog } from './collection-dialog-template.js?v=2'
+import { describeRule, fillRule, readRule } from './smart-collection-form.js?v=1'
 
 export function createCollections({ document, $, $$, escapeHTML, requestJSON, bookMarkup, installCoverFallbacks, getSelectedLibrary, getItemLayout, isActive, abortBrowse }) {
 mountCollectionDialog(document)
@@ -50,8 +51,10 @@ function renderCollectionChoices() {
   })
 }
 async function openCollectionDialog() {
-  document.querySelector('#collection-dialog h2').textContent = pendingRule ? 'Save this search' : 'Save to collection'
+  document.querySelector('#collection-dialog h2').textContent = pendingRule ? 'Smart collection' : 'Save to collection'
   $('#create-collection').textContent = pendingRule ? 'Save' : 'Create'
+  $('#collection-rule-fields').hidden = !pendingRule
+  if (pendingRule) fillRule($('#collection-dialog'), pendingRule)
   $('#collection-dialog-status').textContent = 'Loading…'; $('#collection-dialog').showModal()
   try { await refreshCollections(); renderCollectionChoices(); $('#collection-dialog-status').textContent = '' } catch (error) { $('#collection-dialog-status').textContent = error.message }
 }
@@ -59,7 +62,7 @@ async function loadCollections() {
   syncSaveSearch(false)
   abortBrowse(); $('#series-index').hidden = true; $('#book-catalog').hidden = true; $('#collection-index').hidden = false; $('#alphabet').hidden = true; $('#status').textContent = 'Opening collections…'
   const library = getSelectedLibrary()
-  try { await refreshCollections(library); if (library !== getSelectedLibrary() || !isActive()) return; $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = collections.length ? `<div class="collection-list">${collections.map(c => `<button data-id="${escapeHTML(c.id)}"><strong>${escapeHTML(c.name)}</strong><span>${c.rule ? 'Smart · ' : ''}${c.count} ${c.count === 1 ? 'book' : 'books'}</span></button>`).join('')}</div>` : '<p class="empty-state">Save a book or series to create your first collection.</p>'; $$('.collection-list button').forEach(button => button.onclick = () => openCollection(button.dataset.id)) } catch (error) { $('#status').textContent = `Could not open collections: ${error.message}` }
+  try { await refreshCollections(library); if (library !== getSelectedLibrary() || !isActive()) return; $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = '<button type="button" class="collection-new-smart">New smart collection</button>' + (collections.length ? `<div class="collection-list">${collections.map(c => `<button data-id="${escapeHTML(c.id)}"><strong>${escapeHTML(c.name)}</strong><span>${c.rule ? `${escapeHTML(describeRule(c.rule))} · ` : ''}${c.count} ${c.count === 1 ? 'book' : 'books'}</span></button>`).join('')}</div>` : '<p class="empty-state">Save a book or series to create your first collection.</p>'); $('.collection-new-smart').onclick = () => { pendingMembers = []; pendingRule = {}; $('#collection-name').value = ''; openCollectionDialog() }; $$('.collection-list button').forEach(button => button.onclick = () => openCollection(button.dataset.id)) } catch (error) { $('#status').textContent = `Could not open collections: ${error.message}` }
 }
 async function openCollection(id) {
   const collection = collections.find(c => c.id === id); $('#status').textContent = `Opening ${collection.name}…`
@@ -71,7 +74,7 @@ function bind() {
     const name = $('#collection-name').value.trim()
     if (!name) return
     const button = $('#create-collection'); button.disabled = true
-    try { const created = await requestJSON('/api/collections', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(pendingRule ? {name, library_id: getSelectedLibrary(), rule: pendingRule} : {name, library_id: pendingMembers[0].library_id}) }); for (const member of pendingMembers) { const added = await fetch(`/api/collections/${encodeURIComponent(created.data.id)}/members`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(member) }); if (!added.ok) throw new Error(await added.text()) } $('#collection-name').value = ''; await refreshCollections(); renderCollectionChoices(); if (pendingRule) $('#collection-dialog-status').textContent = 'Saved. It is under Collections and keeps itself up to date.'; if (isActive()) loadCollections() }
+    try { const created = await requestJSON('/api/collections', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(pendingRule ? {name, library_id: getSelectedLibrary(), rule: readRule($('#collection-dialog'))} : {name, library_id: pendingMembers[0].library_id}) }); for (const member of pendingMembers) { const added = await fetch(`/api/collections/${encodeURIComponent(created.data.id)}/members`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(member) }); if (!added.ok) throw new Error(await added.text()) } $('#collection-name').value = ''; await refreshCollections(); renderCollectionChoices(); if (pendingRule) $('#collection-dialog-status').textContent = 'Saved. It is under Collections and keeps itself up to date.'; if (isActive()) loadCollections() }
     catch (error) { $('#collection-dialog-status').textContent = error.message }
     finally { button.disabled = false }
   }
