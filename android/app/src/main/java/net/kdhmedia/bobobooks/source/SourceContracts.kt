@@ -18,20 +18,3 @@ interface CatalogueSource {
     suspend fun latest(libraryId: String, cursor: String?): List<SourceItem>
     suspend fun search(libraryId: String, query: String, cursor: String?): List<SourceItem>
 }
-
-interface ContentSource {
-    suspend fun streamUrl(item: SourceItem): String
-    suspend fun downloadUrl(item: SourceItem): String
-}
-
-interface ProgressSource {
-    suspend fun loadPosition(item: SourceItem): ReadingPosition?
-    suspend fun savePosition(item: SourceItem, position: ReadingPosition)
-}
-
-data class ReadingPosition(
-    val locator: String,
-    val chapterProgression: Double,
-    val totalProgression: Double,
-    val revision: Long,
-)
