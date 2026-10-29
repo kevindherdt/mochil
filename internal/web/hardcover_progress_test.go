@@ -22,9 +22,9 @@ func TestProgressIsSentFirstThenOnlyAfterTimeAndMovement(t *testing.T) {
 		want     bool
 	}{
 		{"the first time", false, .01, 0, true},
-		{"too soon", true, .60, 5 * time.Minute, false},
-		{"hardly moved", true, .31, time.Hour, false},
-		{"enough of both", true, .33, 16 * time.Minute, true},
+		{"too soon", true, .60, 90 * time.Second, false},
+		{"hardly moved", true, .305, time.Hour, false},
+		{"enough of both", true, .33, 3 * time.Minute, true},
 		{"read back a bit", true, .20, time.Hour, true},
 	} {
 		if got := progressDue(last, tc.seen, tc.fraction, start.Add(tc.after)); got != tc.want {

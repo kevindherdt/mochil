@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	hardcoverProgressEvery = 15 * time.Minute // how often one book's page count may be sent
-	hardcoverProgressStep  = 0.02             // and how far the reader must have moved since the last one
+	hardcoverProgressEvery = 2 * time.Minute // how often one book's page count may be sent
+	hardcoverProgressStep  = 0.01             // and how far the reader must have moved since the last one
 )
 
 type progressSent struct {

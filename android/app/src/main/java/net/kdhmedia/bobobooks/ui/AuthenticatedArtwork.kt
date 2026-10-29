@@ -1,6 +1,10 @@
 package net.kdhmedia.bobobooks.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -31,10 +35,13 @@ fun AuthenticatedArtwork(
         }.build()
         ImageRequest.Builder(context).data(url).httpHeaders(headers).build()
     }
-    AsyncImage(
-        model = model,
-        contentDescription = "Artwork for $title",
-        contentScale = contentScale,
-        modifier = modifier.clip(RoundedCornerShape(cornerRadius)),
-    )
+    // The tile shows through while loading and when there is no artwork, so rows keep one shape.
+    Box(modifier.clip(RoundedCornerShape(cornerRadius)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        if (url.isNotBlank()) AsyncImage(
+            model = model,
+            contentDescription = "Artwork for $title",
+            contentScale = contentScale,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }

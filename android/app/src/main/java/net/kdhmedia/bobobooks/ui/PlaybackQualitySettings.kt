@@ -25,7 +25,7 @@ internal fun PlaybackQualitySettings(television: Boolean = false) {
     val context = LocalContext.current
     val preferences = remember(context) { PlaybackQualityPreferences(context) }
     var policy by remember { mutableStateOf(preferences.load()) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (television) 0.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Streaming quality", style = MaterialTheme.typography.titleMedium)
         QualityChoice("Wi-Fi", policy.wifi, television) { value ->
             policy = policy.copy(wifi = value).also(preferences::save)
