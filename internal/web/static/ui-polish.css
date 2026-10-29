@@ -32,7 +32,8 @@ a{text-underline-offset:.2em}
 @media (prefers-reduced-motion:reduce){#status.catalog-status.toast-visible{animation:none}}
 
 @media(pointer:coarse){
-  .collection-save,.reading-dismiss,.video-reading-dismiss,.audio-dismiss{position:relative}
+  .collection-save{position:relative}
+  .reading-dismiss,.video-reading-dismiss,.audio-dismiss{position:absolute}
   .collection-save::after,.reading-dismiss::after,.video-reading-dismiss::after,.audio-dismiss::after{content:"";position:absolute;inset:-12px}
   #settings-view label.path-field .browse-folder{min-height:44px}
 }

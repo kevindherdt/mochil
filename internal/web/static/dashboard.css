@@ -58,3 +58,9 @@
 .recent-card strong{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:var(--fs-14);line-height:1.25}
 .recent-card small{overflow:hidden;color:var(--muted);font-size:var(--fs-13);text-overflow:ellipsis;white-space:nowrap}
 .recent-rail[hidden]{display:none}
+
+/* Card rails scroll by touch: no scrollbars on narrow screens, and nothing scrolls sideways-and-down at once. */
+@media(max-width:1179px){
+  .dashboard-reading .reading-track{overflow-y:hidden;scrollbar-width:none}
+  .dashboard-reading .reading-track::-webkit-scrollbar{display:none}
+}
