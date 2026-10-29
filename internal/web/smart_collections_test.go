@@ -136,3 +136,32 @@ func TestSmartCollectionByReadingStateUsesTheOwnersProgress(t *testing.T) {
 		t.Fatalf("another account's progress must not count, got %d", got)
 	}
 }
+
+func TestGapSeriesFindsSkippedWholeVolumesOnly(t *testing.T) {
+	number := func(value float64) *float64 { return &value }
+	volume := func(series string, index *float64, role catalog.PublicationRole) catalogItem {
+		return catalogItem{LibraryID: "books", Book: catalog.Book{Series: series, SeriesIndex: index, PublicationRole: role}}
+	}
+	items := []catalogItem{
+		volume("Skips", number(1), ""), volume("Skips", number(2), ""), volume("Skips", number(4), ""),
+		volume("Whole", number(1), ""), volume("Whole", number(2), ""), volume("Whole", number(3), ""),
+		volume("Starts late", number(2), ""), volume("Starts late", number(3), ""),
+		volume("Lonely", number(5), ""),
+		volume("Halves", number(1), ""), volume("Halves", number(1.5), ""), volume("Halves", number(2), ""),
+		volume("Parts", number(1), ""), volume("Parts", number(2), ""), volume("Parts", number(3.1), ""), volume("Parts", number(3.2), ""), volume("Parts", number(4), ""),
+		volume("Parts and hole", number(1), ""), volume("Parts and hole", number(2.1), ""), volume("Parts and hole", number(2.2), ""), volume("Parts and hole", number(4), ""),
+		volume("Extras", number(1), ""), volume("Extras", number(2), ""), volume("Extras", number(7), catalog.PublicationSideStory),
+		volume("Extra at 99.9", number(1), ""), volume("Extra at 99.9", number(2), ""), volume("Extra at 99.9", number(99.9), ""),
+		volume("By year", number(2019), ""), volume("By year", number(2020), ""),
+		volume("", number(1), ""), volume("", number(3), ""),
+	}
+	gaps := gapSeries(items)
+	for series, want := range map[string]bool{"Skips": true, "Starts late": true, "Whole": false, "Lonely": false, "Halves": false, "Parts": false, "Extra at 99.9": false, "Parts and hole": true, "Extras": false, "By year": false, "": false} {
+		if got := gaps[gapKey("books", series)]; got != want {
+			t.Errorf("%q: got %v, want %v", series, got, want)
+		}
+	}
+	if !(collectionRule{MissingVolumes: true}).valid() {
+		t.Fatal("a rule can be only about missing volumes")
+	}
+}

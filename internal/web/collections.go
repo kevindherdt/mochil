@@ -38,10 +38,12 @@ type collectionRule struct {
 	Format    string `json:"format,omitempty"`     // epub, pdf, cbz…
 	Tag       string `json:"tag,omitempty"`        // one of the book's tags
 	AddedDays int    `json:"added_days,omitempty"` // added or changed in the last this many days
+	// MissingVolumes keeps only books of series that skip a whole-numbered volume, so the holes show up.
+	MissingVolumes bool `json:"missing_volumes,omitempty"`
 }
 
 func (r collectionRule) empty() bool {
-	return r.Query == "" && r.Author == "" && r.Series == "" && r.Status == "" && r.Format == "" && r.Tag == "" && r.AddedDays == 0
+	return r.Query == "" && r.Author == "" && r.Series == "" && r.Status == "" && r.Format == "" && r.Tag == "" && r.AddedDays == 0 && !r.MissingVolumes
 }
 
 type savedCollection struct {
@@ -285,6 +287,10 @@ func (m *multiServer) resolveSmartCollection(account string, c savedCollection) 
 		request.Series = &c.Rule.Series
 	}
 	now := time.Now()
+	var gaps map[string]bool
+	if c.Rule.MissingVolumes {
+		gaps = m.seriesWithGaps(c.LibraryID)
+	}
 	var out []resolvedCollectionBook
 	for {
 		page := m.query.Books(request)
@@ -297,6 +303,9 @@ func (m *multiServer) resolveSmartCollection(account string, c savedCollection) 
 			var hasPosition bool
 			if c.Rule.needsReading() && m.reading != nil {
 				position, hasPosition = m.reading.Get(account, item.LibraryID, item.Book.ID)
+			}
+			if gaps != nil && !gaps[gapKey(item.LibraryID, item.Book.Series)] {
+				continue
 			}
 			if c.Rule.matchesDetails(item.Book, position, hasPosition, now) {
 				out = append(out, resolvedCollectionBook{lib, item.Book})

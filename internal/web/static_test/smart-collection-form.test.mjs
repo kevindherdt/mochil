@@ -4,13 +4,22 @@ import { describeRule, fillRule, readRule } from '../static/smart-collection-for
 
 const fakeRoot = () => {
   const inputs = {}
-  return { querySelector: (selector) => (inputs[selector] ??= { value: '' }), inputs }
+  return { querySelector: (selector) => (inputs[selector] ??= { value: '', checked: false }), inputs }
 }
 
 test('a rule round-trips through the form and keeps only what was filled in', () => {
   const root = fakeRoot()
   fillRule(root, { author: 'Frank Herbert', status: 'unread', added_days: 30 })
   assert.deepEqual(readRule(root), { author: 'Frank Herbert', status: 'unread', added_days: 30 })
+  fillRule(root, {})
+  assert.deepEqual(readRule(root), {})
+})
+
+test('the missing volumes box is part of the rule and is described on the card', () => {
+  const root = fakeRoot()
+  fillRule(root, { missing_volumes: true })
+  assert.deepEqual(readRule(root), { missing_volumes: true })
+  assert.equal(describeRule({ missing_volumes: true, author: 'Asato Asato' }), 'Asato Asato · missing volumes')
   fillRule(root, {})
   assert.deepEqual(readRule(root), {})
 })

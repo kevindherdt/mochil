@@ -1,4 +1,4 @@
-import { ruleFieldsHTML } from "./smart-collection-form.js?v=1";
+import { ruleFieldsHTML } from "./smart-collection-form.js?v=2";
 
 export const collectionDialogHTML = `
   <form method="dialog">

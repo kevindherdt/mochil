@@ -9,6 +9,7 @@ export const ruleFieldsHTML = `
     <label>Format<input id="rule-format" maxlength="20" placeholder="epub, pdf, cbz…" autocomplete="off"></label>
     <label>My reading<select id="rule-status"><option value="">Any</option><option value="unread">Not started</option><option value="reading">In progress</option><option value="finished">Finished</option></select></label>
     <label>Added in the last<select id="rule-added"><option value="0">Any time</option><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">Year</option></select></label>
+    <label class="rule-check"><input id="rule-gaps" type="checkbox">Only series with missing volumes</label>
   </fieldset>`;
 
 const FIELDS = { query: "#rule-query", author: "#rule-author", series: "#rule-series", tag: "#rule-tag", format: "#rule-format", status: "#rule-status" };
@@ -17,6 +18,7 @@ const FIELDS = { query: "#rule-query", author: "#rule-author", series: "#rule-se
 export function fillRule(root, rule = {}) {
   for (const [key, selector] of Object.entries(FIELDS)) root.querySelector(selector).value = rule[key] || "";
   root.querySelector("#rule-added").value = String(rule.added_days || 0);
+  root.querySelector("#rule-gaps").checked = Boolean(rule.missing_volumes);
 }
 
 // readRule returns only what was filled in, as the server expects it.
@@ -28,6 +30,7 @@ export function readRule(root) {
   }
   const days = Number(root.querySelector("#rule-added").value);
   if (days > 0) rule.added_days = days;
+  if (root.querySelector("#rule-gaps").checked) rule.missing_volumes = true;
   return rule;
 }
 
@@ -43,5 +46,6 @@ export function describeRule(rule = {}) {
   if (rule.tag) parts.push(`#${rule.tag}`);
   if (rule.format) parts.push(rule.format);
   if (rule.added_days) parts.push(`last ${rule.added_days} days`);
+  if (rule.missing_volumes) parts.push("missing volumes");
   return parts.join(" · ");
 }

@@ -4,3 +4,5 @@
 .collection-rule input, .collection-rule select { min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); color: var(--text); font: inherit; font-size: 14px; }
 .collection-new-smart { display: block; margin: 0 0 14px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); color: var(--text); font-weight: 600; }
 .collection-new-smart:hover { border-color: var(--accent); }
+.collection-rule .rule-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
+.collection-rule .rule-check input { width: auto; padding: 0; }

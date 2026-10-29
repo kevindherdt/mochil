@@ -1,5 +1,5 @@
-import { mountCollectionDialog } from './collection-dialog-template.js?v=2'
-import { describeRule, fillRule, readRule } from './smart-collection-form.js?v=1'
+import { mountCollectionDialog } from './collection-dialog-template.js?v=3'
+import { describeRule, fillRule, readRule } from './smart-collection-form.js?v=2'
 
 export function createCollections({ document, $, $$, escapeHTML, requestJSON, bookMarkup, installCoverFallbacks, getSelectedLibrary, getItemLayout, isActive, abortBrowse }) {
 mountCollectionDialog(document)
