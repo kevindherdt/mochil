@@ -116,3 +116,26 @@ func TestACallerThatGivesUpDoesNotCancelTheWork(t *testing.T) {
 		t.Fatalf("the work should have carried on: %q %v", wav, err)
 	}
 }
+
+func TestAPanickingVoiceFailsTheClipInsteadOfHangingIt(t *testing.T) {
+	clips := newNarrationClips(1 << 20)
+	explode := func(context.Context) ([]byte, error) { panic("voice engine bug") }
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := clips.get(ctx, "a", explode); err == nil || errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a panic should fail the clip at once, got %v", err)
+	}
+	wav, err := clips.get(ctx, "a", func(context.Context) ([]byte, error) { return []byte("ok"), nil })
+	if err != nil || string(wav) != "ok" {
+		t.Fatalf("the clip must be tried again afterwards: %q %v", wav, err)
+	}
+}
+
+func TestContainedSwallowsAPanicAndReturns(t *testing.T) {
+	ran := false
+	contained("test", func() { panic("boom") })
+	contained("test", func() { ran = true })
+	if !ran {
+		t.Fatal("work after a contained panic must still run")
+	}
+}

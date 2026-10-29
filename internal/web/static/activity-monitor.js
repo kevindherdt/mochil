@@ -1,5 +1,11 @@
 import { mountActivityPanel } from './activity-panel-template.js?v=1'
 
+// How long to wait before asking about scans again: quickly while one runs, rarely when nobody has the panel open.
+export function refreshDelay(jobs, panelHidden) {
+  if (jobs.some((job) => ["queued", "running"].includes(job.status))) return 1000;
+  return panelHidden ? 15000 : 5000;
+}
+
 export function createActivityMonitor({ document, $, escapeHTML, requestJSON }) {
   mountActivityPanel(document)
   const button = $("#activity-toggle"),
@@ -75,12 +81,8 @@ export function createActivityMonitor({ document, $, escapeHTML, requestJSON }) 
       render();
     } catch (_) {}
     clearTimeout(timer);
-    timer = window.setTimeout(
-      refresh,
-      jobs.some((job) => ["queued", "running"].includes(job.status))
-        ? 1000
-        : 5000,
-    );
+    if (document.hidden) return; // nobody is looking; coming back refreshes at once
+    timer = window.setTimeout(refresh, refreshDelay(jobs, panel.hidden));
   }
   button.onclick = () => {
     panel.hidden = !panel.hidden;
@@ -121,6 +123,9 @@ export function createActivityMonitor({ document, $, escapeHTML, requestJSON }) 
       panel.hidden = true;
       render();
     }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refresh();
   });
   refresh();
   return { refresh };

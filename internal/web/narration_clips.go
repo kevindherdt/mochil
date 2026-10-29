@@ -4,6 +4,9 @@ import (
 	"container/list"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"runtime/debug"
 	"sync"
 	"time"
 )
@@ -67,7 +70,7 @@ func (c *narrationClips) get(ctx context.Context, key string, speak func(context
 		go func() {
 			work, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
-			wav, err := speak(work)
+			wav, err := speakContained(work, speak)
 			c.mutex.Lock()
 			defer c.mutex.Unlock()
 			c.pending--
@@ -94,4 +97,16 @@ func (c *narrationClips) get(ctx context.Context, key string, speak func(context
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+}
+
+// speakContained turns a panic in the voice engine into that clip's failure: left alone it would end the server, or
+// leave the clip "in progress" for ever with everyone who asked for it waiting.
+func speakContained(ctx context.Context, speak func(context.Context) ([]byte, error)) (wav []byte, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			slog.Error("narration clip panicked", "panic", recovered, "stack", string(debug.Stack()))
+			wav, err = nil, fmt.Errorf("narration failed: %v", recovered)
+		}
+	}()
+	return speak(ctx)
 }

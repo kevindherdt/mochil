@@ -185,7 +185,7 @@ func (m *multiServer) narrationSentenceAudio(w http.ResponseWriter, r *http.Requ
 	wav, err := narrationClipCache.get(r.Context(), clipKey(index), speak(index))
 	if err == nil {
 		// Only once this sentence is made, so the lookahead never delays the one being played.
-		go m.narrationMakeAhead(generation, index, len(sentences), clipKey, speak)
+		go contained("narration look-ahead", func() { m.narrationMakeAhead(generation, index, len(sentences), clipKey, speak) })
 	}
 	if err != nil {
 		if errors.Is(err, errNarrationBusy) {

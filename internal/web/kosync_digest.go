@@ -55,7 +55,7 @@ func (m *multiServer) koSyncDigestMatches(document string) (matches [][2]string)
 	}
 	d.mu.Unlock()
 	if stale {
-		go m.refreshKoSyncDigests()
+		go contained("kosync digests", m.refreshKoSyncDigests)
 	}
 	return matches
 }

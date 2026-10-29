@@ -100,19 +100,21 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 	})
 	go func() {
 		for job := range jobs {
-			send := m.sendToHardcover
-			if job.isProgress {
-				send = m.sendProgressToHardcover
-			}
-			requested, err := send(job)
-			if err != nil && !errors.Is(err, enrichment.ErrHardcoverNoMatch) {
-				mu.Lock()
-				delete(announced, key(job)) // try again with the next page turn
-				mu.Unlock()
-			}
-			if requested {
-				time.Sleep(time.Second) // Hardcover allows about sixty requests a minute
-			}
+			contained("hardcover sync", func() {
+				send := m.sendToHardcover
+				if job.isProgress {
+					send = m.sendProgressToHardcover
+				}
+				requested, err := send(job)
+				if err != nil && !errors.Is(err, enrichment.ErrHardcoverNoMatch) {
+					mu.Lock()
+					delete(announced, key(job)) // try again with the next page turn
+					mu.Unlock()
+				}
+				if requested {
+					time.Sleep(time.Second) // Hardcover allows about sixty requests a minute
+				}
+			})
 		}
 	}()
 	return nil

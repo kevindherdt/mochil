@@ -156,7 +156,7 @@ func (m *multiServer) narrationWarm(w http.ResponseWriter, r *http.Request) {
 		defer m.narrationRelease()
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer cancel()
-		_ = m.narration.Warm(ctx, key, language)
+		contained("narration warm", func() { _ = m.narration.Warm(ctx, key, language) })
 	}()
 }
 
