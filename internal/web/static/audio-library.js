@@ -35,7 +35,7 @@ import { audioPagingDecision, canLoadPreviousMusicPage } from './audio-paging-po
 import { createLazyAudioAnalysis } from './lazy-audio-analysis.js?v=1'
 import { createMusicPlaylistController } from './music-playlist-controller.js?v=5'
 import { musicGroupPlaybackTracks } from './music-group-artwork.js?v=1'
-import { bindAudioLibraryInteractions, discoveryGroup } from './audio-library-interactions.js?v=3'
+import { bindAudioLibraryInteractions, discoveryGroup } from './audio-library-interactions.js?v=4'
 import { audioRenderPolicy } from './audio-render-policy.js?v=1'
 import { createMusicCollectionWindow } from './music-collection-window.js?v=1'
 import { audioGroupLabel, groupedAudioHTML } from './audio-group-view.js?v=1'

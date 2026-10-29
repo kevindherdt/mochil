@@ -29,8 +29,8 @@ export function bindAudioLibraryInteractions({
       return
     }
     const podcast = event.target.closest('[data-podcast]')
-    if (podcast) { await loadPodcastShow(podcast.dataset.podcast); return }
-    if (event.target.closest('.podcast-back')) { podcastCatalogue.closeShow(); render(); return }
+    if (podcast) { listScroll = window.scrollY; await loadPodcastShow(podcast.dataset.podcast); return }
+    if (event.target.closest('.podcast-back')) { podcastCatalogue.closeShow(); render(); window.scrollTo(0, listScroll); return }
     const audiobookSeries = event.target.closest('[data-audiobook-series]')
     if (audiobookSeries) { listScroll = window.scrollY; await loadAudiobookGroup(audiobookSeries.dataset.audiobookSeries); return }
     if (event.target.closest('.audiobook-back')) { await loadAudiobookRoot(); window.scrollTo(0, listScroll); return }
