@@ -21,7 +21,7 @@
 
 .music-discovery-section > header h2 {
   font-family: "Source Sans", "Segoe UI", sans-serif;
-  font-size: 22px;
+  font-size: var(--fs-22);
   font-weight: 720;
   letter-spacing: -0.015em;
 }
@@ -122,7 +122,7 @@
   aspect-ratio: 1;
   display: block;
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: var(--r-8);
   background: var(--raised);
 }
 
@@ -141,12 +141,12 @@
 
 .music-discovery-group strong {
   margin-top: 3px;
-  font-size: 14px;
+  font-size: var(--fs-14);
 }
 
 .music-discovery-group small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-12);
 }
 
 @media (max-width: 760px) {

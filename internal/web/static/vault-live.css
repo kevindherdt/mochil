@@ -20,19 +20,19 @@
 .vault-live-host ::selection{background:color-mix(in srgb,var(--accent) 30%,transparent)}
 
 .vault-live-host .cm-line.cm-md-h{font-weight:600;line-height:1.22;padding-top:.7em}
-.vault-live-host .cm-line.cm-md-h1{font-size:30px}
-.vault-live-host .cm-line.cm-md-h2{font-size:25px}
-.vault-live-host .cm-line.cm-md-h3{font-size:21px}
-.vault-live-host .cm-line.cm-md-h4,.vault-live-host .cm-line.cm-md-h5,.vault-live-host .cm-line.cm-md-h6{font-size:18px}
+.vault-live-host .cm-line.cm-md-h1{font-size:var(--fs-30)}
+.vault-live-host .cm-line.cm-md-h2{font-size:var(--fs-26)}
+.vault-live-host .cm-line.cm-md-h3{font-size:var(--fs-22)}
+.vault-live-host .cm-line.cm-md-h4,.vault-live-host .cm-line.cm-md-h5,.vault-live-host .cm-line.cm-md-h6{font-size:var(--fs-18)}
 .vault-live-host .cm-md-strong{font-weight:700}
 .vault-live-host .cm-md-em{font-style:italic}
 .vault-live-host .cm-md-strike{text-decoration:line-through;opacity:.7}
-.vault-live-host .cm-md-code{padding:1px 4px;border-radius:4px;background:var(--surface);font:400 .86em/1.4 ui-monospace,SFMono-Regular,monospace}
+.vault-live-host .cm-md-code{padding:1px 4px;border-radius:var(--r-4);background:var(--surface);font:400 .86em/1.4 ui-monospace,SFMono-Regular,monospace}
 .vault-live-host .cm-md-link,.vault-live-host .cm-md-wiki{color:var(--accent)}
 .vault-live-host .cm-md-link{text-decoration:underline;text-underline-offset:.2em}
 .vault-live-host .cm-md-wiki{text-decoration:underline dotted;text-underline-offset:.22em}
 .vault-live-host .cm-md-image{color:var(--muted);font-style:italic}
-.vault-live-host .cm-md-tag{padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font:600 .86em/1.5 "Source Sans","Segoe UI",sans-serif}
+.vault-live-host .cm-md-tag{padding:0 6px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font:600 .86em/1.5 "Source Sans","Segoe UI",sans-serif}
 .vault-live-host .cm-line.cm-md-quote{padding-inline-start:14px;border-inline-start:3px solid var(--line);color:var(--muted)}
 .vault-live-host .cm-md-listmark{color:var(--accent);font-weight:700}
 .vault-live-host .cm-md-task{color:var(--accent);font:600 .86em/1.4 ui-monospace,SFMono-Regular,monospace}
@@ -44,18 +44,18 @@
 @media (prefers-reduced-motion:no-preference){.vault-live-pane .vault-edit-state{transition:color .15s}}
 
 .vault-live-host .cm-line.cm-md-blank{height:.6em;line-height:.6em;overflow:hidden}
-.cm-tooltip.cm-tooltip-autocomplete{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--bg);box-shadow:0 10px 30px rgb(20 16 12/.22)}
+.cm-tooltip.cm-tooltip-autocomplete{overflow:hidden;border:1px solid var(--line);border-radius:var(--r-10);background:var(--bg);box-shadow:0 10px 30px rgb(20 16 12/.22)}
 .cm-tooltip-autocomplete>ul{max-height:15rem;font:inherit;font-size:.95rem}
 .cm-tooltip-autocomplete>ul>li{display:flex;justify-content:space-between;gap:14px;padding:7px 12px;color:var(--text)}
 .cm-tooltip-autocomplete>ul>li[aria-selected]{background:var(--surface);color:var(--text)}
 .cm-tooltip-autocomplete .cm-completionDetail{margin:0;font-style:normal;color:var(--muted)}
-.vault-live-host .cm-md-img{display:block;max-width:100%;max-height:30rem;margin:.4em 0;border-radius:8px}
+.vault-live-host .cm-md-img{display:block;max-width:100%;max-height:30rem;margin:.4em 0;border-radius:var(--r-8)}
 .vault-workspace .vault-pane.vault-live-pane>header.vault-notebar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;grid-template-rows:46px 46px;min-height:92px;padding-block:0}
 .vault-live-pane .vault-notebar .vault-crumbs{grid-column:1;grid-row:1}
 .vault-live-pane .vault-notebar .vault-page-actions{grid-column:-2/-1;grid-row:1}
 .vault-live-pane .vault-notebar .vault-format{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:2px;overflow-x:auto;height:46px;border-top:1px solid var(--line);scrollbar-width:none}
 .vault-live-pane .vault-format::-webkit-scrollbar{display:none}
-.vault-live-pane .vault-format button{flex:none;display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.vault-live-pane .vault-format button{flex:none;display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border:0;border-radius:var(--r-8);background:transparent;color:var(--muted);cursor:pointer}
 .vault-live-pane .vault-format button:hover,.vault-live-pane .vault-format button:focus-visible{background:var(--surface);color:var(--text)}
 .vault-live-pane .vault-format button:active{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
 .vault-live-pane .vault-format svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

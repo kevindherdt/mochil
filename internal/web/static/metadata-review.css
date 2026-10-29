@@ -21,7 +21,7 @@
 .metadata-duplicate-group > details > summary > span:first-child { display: grid; min-width: 0; }
 .metadata-duplicate-group > details > summary strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .metadata-duplicate-group > details > summary small { color: var(--muted); }
-.metadata-duplicate-group > details > summary > b { grid-column: 2; grid-row: 1; margin-right: 26px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.metadata-duplicate-group > details > summary > b { grid-column: 2; grid-row: 1; margin-right: 26px; color: var(--muted); font-size: var(--fs-13); font-weight: 600; white-space: nowrap; }
 .metadata-duplicate-group > details > summary::after { content: "+"; grid-column: 3; grid-row: 1; color: var(--accent); font: 25px/1 Newsreader, Georgia, serif; }
 .metadata-duplicate-group > details[open] > summary::after { content: "−"; }
 .metadata-duplicate-group-body { padding-bottom: 18px; }

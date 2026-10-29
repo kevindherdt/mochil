@@ -7,7 +7,7 @@ export function createLazyMusicTrackInfo({ document, escapeHTML, loadArtwork }) 
   async function ensure() {
     if (controller) return controller
     loading ||= Promise.all([
-      loadFeatureStyles(document, ['/assets/music-track-info.css?v=1']),
+      loadFeatureStyles(document, ['/assets/music-track-info.css?v=2']),
       import('./music-track-info.js?v=4'),
     ]).then(([, { createMusicTrackInfo }]) => {
       controller = createMusicTrackInfo({ document, escapeHTML, loadArtwork })

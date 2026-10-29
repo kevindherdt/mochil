@@ -3,9 +3,9 @@
 .destination-rail.has-destinations-after{-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 24px),transparent 100%);mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 24px),transparent 100%)}
 .destination-rail.has-destinations-before:not(.has-destinations-after){-webkit-mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 100%);mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 100%)}
 .destination-rail.has-destinations-before.has-destinations-after{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%)}
-.destination-rail button{position:relative;min-width:44px;min-height:44px;flex:0 0 auto;padding:0 11px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:620;cursor:pointer;scroll-snap-align:start}
+.destination-rail button{position:relative;min-width:44px;min-height:44px;flex:0 0 auto;padding:0 11px;border:0;border-radius:var(--r-8);background:transparent;color:var(--muted);font-weight:620;cursor:pointer;scroll-snap-align:start}
 .destination-rail button:hover{color:var(--text)}
 .destination-rail button.active{color:var(--text)}
-.destination-rail button.active::after{content:"";display:block;height:2px;margin:-3px 4px 0;border-radius:2px;background:var(--accent)}
+.destination-rail button.active::after{content:"";display:block;height:2px;margin:-3px 4px 0;border-radius:var(--r-4);background:var(--accent)}
 @media(max-width:760px){.destination-rail button{padding-inline:8px}}
 .destination-rail button[hidden]{display:none}
