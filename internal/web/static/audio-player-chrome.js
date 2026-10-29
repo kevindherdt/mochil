@@ -7,7 +7,6 @@ export function nextSleepMinutes(current) {
 
 /** Owns presentation-only state for the persistent audio player. */
 export function createAudioPlayerChrome({ document, $, player, seek, clock, onCollapse = () => {} }) {
-  let controlTimer
   let sleepTimer
   let renderedPlaying
 
@@ -23,7 +22,7 @@ export function createAudioPlayerChrome({ document, $, player, seek, clock, onCo
     seek.setAttribute('aria-valuetext', duration ? `${clock(position)} of ${clock(duration)}` : `${clock(position)}, duration unavailable`)
     seek.style.setProperty('--seek', `${fraction}%`)
     const play = $('#audio-play')
-    play.style.setProperty('--progress', `${fraction}%`)
+    player.style.setProperty('--progress', `${fraction}%`)
     if (renderedPlaying !== playing) {
       const icon = playing
         ? '<rect x="7" y="6" width="3.5" height="12" rx="1.35" fill="currentColor" stroke="none"/><rect x="13.5" y="6" width="3.5" height="12" rx="1.35" fill="currentColor" stroke="none"/>'
@@ -35,12 +34,6 @@ export function createAudioPlayerChrome({ document, $, player, seek, clock, onCo
       $('#audio-play-large').querySelector('svg').innerHTML = icon
       renderedPlaying = playing
     }
-  }
-
-  function revealTransport() {
-    clearTimeout(controlTimer)
-    player.classList.add('controls-visible')
-    controlTimer = setTimeout(() => player.classList.remove('controls-visible'), 1_400)
   }
 
   function setExpanded(expanded) {
@@ -67,5 +60,5 @@ export function createAudioPlayerChrome({ document, $, player, seek, clock, onCo
     }, minutes * 60_000)
   }
 
-  return { cycleSleep, revealTransport, setExpanded, updateTimeline }
+  return { cycleSleep, setExpanded, updateTimeline }
 }

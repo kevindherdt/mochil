@@ -37,7 +37,6 @@ export function bindAudioTransport({
   $('#audio-player-shuffle-large').onclick = () => setShuffle(!playbackOrder.shuffled)
   $('#audio-play').onclick = () => {
     const audio = getAudio()
-    playerChrome.revealTransport()
     audio.paused ? audio.play() : audio.pause()
   }
   function previous() {
@@ -52,7 +51,6 @@ export function bindAudioTransport({
   $('#audio-play-large').onclick = () => getAudio().paused ? getAudio().play() : getAudio().pause()
   $('#audio-previous-large').onclick = previous
   $('#audio-next-large').onclick = () => adjacent(1)
-  $('#audio-play').onpointerdown = playerChrome.revealTransport
   $('#audio-expand').onclick = () => playerChrome.setExpanded(true)
   $('#audio-collapse').onclick = () => playerChrome.setExpanded(false)
   $('#audio-player-favorite').onclick = async () => {

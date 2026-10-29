@@ -2,15 +2,15 @@ export const audioPlayerHTML = `
   <audio id="audio-element" preload="metadata" hidden></audio>
   <audio id="audio-gapless-element" preload="auto" hidden></audio>
   <input class="audio-seek" id="audio-seek" type="range" min="0" max="1000" value="0" aria-label="Playback position" />
-  <button class="audio-art-play" id="audio-play" aria-label="Play">
+  <span class="audio-art-play" id="audio-art">
     <span id="audio-player-art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 9l11-2" /></svg></span>
-    <svg class="audio-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7 9 5-9 5Z" /></svg>
-  </button>
+  </span>
   <button class="audio-player-copy" id="audio-expand" aria-label="Expand player" aria-expanded="false">
     <strong id="audio-title"></strong><small id="audio-context"></small><span id="audio-source-facts"></span>
   </button>
   <span class="audio-bar-skip">
     <button id="audio-bar-previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14m12-13-9 6 9 6Z" /></svg></button>
+    <button class="audio-bar-play" id="audio-play" aria-label="Play"><svg class="audio-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7 9 5-9 5Z" /></svg></button>
     <button id="audio-bar-next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 6l9 6-9 6Z" /></svg></button>
     <button id="audio-bar-close" aria-label="Close player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg></button>
   </span>
