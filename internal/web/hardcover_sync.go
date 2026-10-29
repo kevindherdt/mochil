@@ -60,22 +60,36 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 	}
 	progressOn := m.moduleOn("hardcover_progress")
 	sent := map[string]progressSent{}
+	// Where the reader got to since the last progress that was sent, so the final pages of a session are not lost
+	// to the throttle: the maintenance tick below sends them once the throttle allows.
+	latest := map[string]hardcoverJob{}
+	retries := newHardcoverRetries()
 	m.reading.Observe(func(account string, event reading.Event, position reading.Position) {
 		job := hardcoverJob{account: account, event: event, library: position.LibraryID, book: position.BookID}
+		if event == reading.Finished {
+			mu.Lock()
+			delete(latest, key(job)) // the status job says it all
+			mu.Unlock()
+		}
 		if progressOn && event == reading.Reading {
 			now := time.Now()
 			mu.Lock()
 			previous, seen := sent[key(job)]
 			due := progressDue(previous, seen, position.Fraction, now)
+			progress := hardcoverJob{account: account, event: event, library: job.library, book: job.book, progress: position.Fraction, isProgress: true}
 			if due {
 				sent[key(job)] = progressSent{at: now, fraction: position.Fraction}
+				delete(latest, key(job))
+			} else {
+				latest[key(job)] = progress
 			}
 			mu.Unlock()
 			if due {
+				retries.settled(progress) // a newer position replaces one still waiting for a retry
 				// After the status job below, so a book is on the shelf before its page count is sent.
 				defer func() {
 					select {
-					case jobs <- hardcoverJob{account: account, event: event, library: job.library, book: job.book, progress: position.Fraction, isProgress: true}:
+					case jobs <- progress:
 					default:
 					}
 				}()
@@ -110,13 +124,40 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 					mu.Lock()
 					delete(announced, key(job)) // try again with the next page turn
 					mu.Unlock()
+					retries.failed(job, time.Now())
+				} else {
+					retries.settled(job)
 				}
 				if requested {
-					time.Sleep(time.Second) // Hardcover allows about sixty requests a minute
+					time.Sleep(hardcoverTimings().requestGap) // Hardcover allows about sixty requests a minute
 				}
 			})
 		}
 	}()
+	go contained("hardcover maintenance", func() {
+		for range time.Tick(hardcoverTimings().maintenanceEvery) {
+			contained("hardcover maintenance tick", func() {
+				now := time.Now()
+				var ready []hardcoverJob
+				mu.Lock()
+				for k, job := range latest {
+					if progressDue(sent[k], true, job.progress, now) {
+						sent[k] = progressSent{at: now, fraction: job.progress}
+						delete(latest, k)
+						ready = append(ready, job)
+					}
+				}
+				mu.Unlock()
+				ready = append(ready, retries.due(now)...)
+				for _, job := range ready {
+					select {
+					case jobs <- job:
+					default:
+					}
+				}
+			})
+		}
+	})
 	return nil
 }
 

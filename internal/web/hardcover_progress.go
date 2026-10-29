@@ -5,15 +5,34 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"sync"
 	"time"
 
 	"opdshelf/internal/enrichment"
 )
 
-const (
-	hardcoverProgressEvery = 2 * time.Minute // how often one book's page count may be sent
-	hardcoverProgressStep  = 0.01            // and how far the reader must have moved since the last one
+const hardcoverProgressStep = 0.01 // how far the reader must have moved since the last progress sent
+
+// hardcoverTiming holds every wait in the Hardcover sync. It sits behind a lock so a test can shorten them while
+// goroutines of earlier tests still read them.
+type hardcoverTiming struct {
+	progressEvery    time.Duration   // how often one book's page count may be sent
+	maintenanceEvery time.Duration   // how often retries that are due and held-back positions are looked at
+	requestGap       time.Duration   // the pause after each request: Hardcover allows about sixty a minute
+	retryDelays      []time.Duration // the wait before each new attempt at a failed update
+}
+
+var (
+	hardcoverTimingMu sync.RWMutex
+	hardcoverTimingIs = hardcoverTiming{progressEvery: 2 * time.Minute, maintenanceEvery: 30 * time.Second, requestGap: time.Second,
+		retryDelays: []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, time.Hour, 3 * time.Hour}}
 )
+
+func hardcoverTimings() hardcoverTiming {
+	hardcoverTimingMu.RLock()
+	defer hardcoverTimingMu.RUnlock()
+	return hardcoverTimingIs
+}
 
 type progressSent struct {
 	at       time.Time
@@ -26,7 +45,7 @@ func progressDue(previous progressSent, seen bool, fraction float64, now time.Ti
 	if !seen {
 		return true
 	}
-	return now.Sub(previous.at) >= hardcoverProgressEvery && math.Abs(fraction-previous.fraction) >= hardcoverProgressStep
+	return now.Sub(previous.at) >= hardcoverTimings().progressEvery && math.Abs(fraction-previous.fraction) >= hardcoverProgressStep
 }
 
 // sendProgressToHardcover updates the page count of a book whose Hardcover match is already known (linked by hand,
