@@ -332,6 +332,8 @@ func (m *multiServer) apiHardcover(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		writeJSON(w, http.StatusOK, out)
+	case "ignored", "ignore":
+		m.apiHardcoverIgnore(w, r)
 	case "preview":
 		m.apiHardcoverPreview(w, r)
 	case "link":
@@ -458,4 +460,19 @@ func (m *multiServer) apiHardcoverPreview(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// forgetShelf drops the note that a book was put on the shelf, so a reader who asked to sync it again gets it added.
+func (s *hardcoverMatches) forgetShelf(libraryID, bookID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, existing := range s.items {
+		if existing.Library == libraryID && existing.Book == bookID {
+			s.items[i].Result = "waiting to be sent"
+			if s.path != "" {
+				_ = writeJSONFile(s.path, map[string]any{"items": s.items}, ".hardcover-matches-*")
+			}
+			return
+		}
+	}
 }

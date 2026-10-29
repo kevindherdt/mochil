@@ -8,7 +8,7 @@ const matchedBook = {
   hardcover_id: "5", hardcover_title: "Dune (Deluxe Edition)", hardcover_authors: ["Frank Herbert"], url: "https://hardcover.app/books/dune", how: "matched",
 };
 
-function fixture({ enabled = true, skipped = [], matches = [], search = [], failLink = false } = {}) {
+function fixture({ enabled = true, skipped = [], matches = [], search = [], failLink = false, ignored = [] } = {}) {
   const nodes = {};
   const node = (selector) => (nodes[selector] ||= { textContent: "", innerHTML: "", value: "", hidden: false, listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } });
   const calls = [];
@@ -17,6 +17,8 @@ function fixture({ enabled = true, skipped = [], matches = [], search = [], fail
     calls.push({ url, options });
     if (url.endsWith("/skipped")) return { data: { enabled, items: skipped } };
     if (url.endsWith("/matches")) return { data: { enabled, items: matches } };
+    if (url.endsWith("/ignored")) return { data: { items: ignored } };
+    if (url.endsWith("/ignore")) return { data: { ignored: JSON.parse(options.body).ignore } };
     if (url.includes("/search")) return { data: search };
     if (url.endsWith("/link")) {
       if (failLink) throw new Error("The link could not be saved");
@@ -116,4 +118,22 @@ test("a doubtful match is explained and listed before the sure ones", async () =
   assert.match(html, /Check this one: Several Hardcover books have this title and author\./);
   assert.ok(html.indexOf("Unsure") < html.indexOf("Sure<"), "the doubtful one comes first");
   assert.equal((html.match(/Check this one/g) || []).length, 1, "only the doubtful one is flagged");
+});
+
+test("stopping and resuming the sync of a book, and the books that are left alone", async () => {
+  const { shelf, node, calls, click, settle } = fixture({ matches: [matchedBook], ignored: [{ library: "books", book: "a9", title: "Deleted on Hardcover", reason: "removed on Hardcover" }] });
+  await shelf.load();
+  const html = node("#hardcover-shelf-list").innerHTML;
+  assert.match(html, />Stop syncing</);
+  assert.match(html, /Not syncing/);
+  assert.match(html, /Deleted on Hardcover<\/strong><small>removed on Hardcover/);
+  assert.match(html, />Sync again</);
+  click({ action: "stop", library: "books", book: "a1" });
+  await settle();
+  const stop = calls.find((c) => c.url.endsWith("/ignore"));
+  assert.deepEqual(JSON.parse(stop.options.body), { library: "books", book: "a1", ignore: true });
+  click({ action: "resume", library: "books", book: "a9" });
+  await settle();
+  const resume = calls.filter((c) => c.url.endsWith("/ignore")).pop();
+  assert.deepEqual(JSON.parse(resume.options.body), { library: "books", book: "a9", ignore: false });
 });

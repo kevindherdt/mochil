@@ -32,7 +32,7 @@ func progressDue(previous progressSent, seen bool, fraction float64, now time.Ti
 // sendProgressToHardcover updates the page count of a book whose Hardcover match is already known (linked by hand,
 // or found when the shelf sync added it). It never searches and never adds a book to the shelf.
 func (m *multiServer) sendProgressToHardcover(job hardcoverJob) (bool, error) {
-	if !m.hardcoverAccount(job.account) {
+	if !m.hardcoverAccount(job.account) || m.hardcoverIgnored.has(job.library, job.book) {
 		return false, nil
 	}
 	id, ok := m.hardcoverLink(job.library, job.book)

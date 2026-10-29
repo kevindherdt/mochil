@@ -7,7 +7,7 @@ export const hardcoverShelfHTML = `
   <details class="settings-accordion hardcover-shelf" data-hardcover-shelf hidden>
     <summary><span><strong>Hardcover shelf</strong><small>What your books are matched to</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary>
     <div class="settings-accordion-body">
-      <p>Books are matched to Hardcover by title and author. Check the matches here: if one is wrong, press Change and pick the right book. Books that could not be matched wait under “Needs a link” after you read them.</p>
+      <p>Books are matched to Hardcover by title and author. Check the matches here: if one is wrong, press Change and pick the right book. Books that could not be matched wait under “Needs a link” after you read them. “Stop syncing” leaves a book alone, and a book you remove from your Hardcover shelf is left off automatically.</p>
       <div id="hardcover-shelf-list"></div>
       <p id="hardcover-shelf-status" role="status"></p>
     </div>
@@ -25,6 +25,7 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
   const root = () => $("[data-hardcover-shelf]");
   let skipped = [];
   let matched = [];
+  let ignored = [];
   let open = null; // the book being linked: {library, book, query, results, busy}
 
   const keyOf = (item) => `${item.library}/${item.book}`;
@@ -60,6 +61,7 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
     return (
       `<li data-key="${escape(keyOf(item))}"><div class="hardcover-skipped-row"><span><strong>${escape(item.title)}</strong>${authors ? `<small>${escape(authors)}</small>` : ""}${detail}</span>` +
       (search ? "" : `<button type="button" data-action="find" data-library="${escape(item.library)}" data-book="${escape(item.book)}">${match ? "Change" : "Find on Hardcover"}</button>`) +
+      (search || !match ? "" : `<button type="button" data-action="stop" data-library="${escape(item.library)}" data-book="${escape(item.book)}">Stop syncing</button>`) +
       `</div>` +
       (search
         ? `<div class="hardcover-search"><input id="hardcover-search-input" value="${escape(search.query)}" aria-label="Search Hardcover" /><button type="button" data-action="search">Search</button><button type="button" data-action="cancel">Cancel</button></div>${resultsMarkup(search)}`
@@ -75,15 +77,22 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
     const done = matched.length
       ? `<ul class="hardcover-skipped">${matched.map((match) => rowMarkup(match, match)).join("")}</ul>`
       : "<p>No books have been sent to Hardcover yet. Read a page of one to see what it is matched to.</p>";
-    $("#hardcover-shelf-list").innerHTML = `<h3>Needs a link</h3>${needing}<h3>Matched to Hardcover</h3>${done}`;
+    const left = ignored.length
+      ? `<h3>Not syncing</h3><p>These books are left alone: reading them changes nothing on Hardcover.</p><ul class="hardcover-skipped">${ignored
+          .map((item) => `<li><div class="hardcover-skipped-row"><span><strong>${escape(item.title)}</strong><small>${escape(item.reason)}</small></span><button type="button" data-action="resume" data-library="${escape(item.library)}" data-book="${escape(item.book)}">Sync again</button></div></li>`)
+          .join("")}</ul>`
+      : "";
+    $("#hardcover-shelf-list").innerHTML = `<h3>Needs a link</h3>${needing}<h3>Matched to Hardcover</h3>${done}${left}`;
   }
 
   async function load() {
     try {
-      const [lacking, found] = await Promise.all([
+      const [lacking, found, left] = await Promise.all([
         requestJSON("/api/metadata/hardcover/skipped"),
         requestJSON("/api/metadata/hardcover/matches"),
+        requestJSON("/api/metadata/hardcover/ignored"),
       ]);
+      ignored = left.data.items || [];
       skipped = lacking.data.items || [];
       // matches worth a second look come first
       matched = [...(found.data.items || [])].sort((a, b) => Boolean(b.doubt) - Boolean(a.doubt));
@@ -131,6 +140,20 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
     render();
   }
 
+  async function setIgnored(library, book, ignore) {
+    try {
+      await requestJSON("/api/metadata/hardcover/ignore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ library, book, ignore }),
+      });
+      status(ignore ? "Not syncing this book any more. It stays on Hardcover as it is." : "Syncing this book again.");
+      await load();
+    } catch (error) {
+      status(error.message || "That could not be saved.");
+    }
+  }
+
   function onClick(event) {
     const target = event.target.closest?.("[data-action]");
     if (!target) return;
@@ -147,6 +170,8 @@ export function createHardcoverShelf({ document, $, requestJSON }) {
       open = null;
       render();
     } else if (action === "choose") choose(target.dataset.id);
+    else if (action === "stop") setIgnored(target.dataset.library, target.dataset.book, true);
+    else if (action === "resume") setIgnored(target.dataset.library, target.dataset.book, false);
   }
 
   return {

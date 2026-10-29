@@ -157,6 +157,7 @@ type multiServer struct {
 	hardcoverLinks         *hardcoverLinkStore
 	hardcoverSkipped       hardcoverSkipped
 	hardcoverMatches       hardcoverMatches
+	hardcoverIgnored       hardcoverIgnored
 	editorUndo             editorUndo
 	hardcoverEnqueue       func(hardcoverJob) // set only while the Hardcover module runs
 	metadataApplyMu        sync.Mutex

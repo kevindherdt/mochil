@@ -276,3 +276,14 @@ func TestHardcoverMatchIsFlaggedWhenSeveralBooksFitEquallyWell(t *testing.T) {
 		t.Fatalf("a single fitting book was flagged: %+v %v", outcome, err)
 	}
 }
+
+func TestHardcoverShelfDoesNotReAddABookWhenAddingIsNotAllowed(t *testing.T) {
+	var calls []string
+	result, err := hardcoverShelf(t, `[]`, &calls).SetStatusAllowing(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverReading, false)
+	if err != nil || result.Result != ShelfAbsent || len(calls) != 0 {
+		t.Fatalf("result=%v err=%v calls=%v", result.Result, err, calls)
+	}
+	if result, err := hardcoverShelf(t, `[{"id":11,"status_id":2}]`, &calls).SetStatusAllowing(context.Background(), "Dune", []string{"Frank Herbert"}, HardcoverRead, false); err != nil || result.Result != ShelfChanged || len(calls) != 1 {
+		t.Fatalf("a book still on the shelf is updated as usual: %v %v %v", result.Result, err, calls)
+	}
+}

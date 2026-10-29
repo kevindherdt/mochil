@@ -31,10 +31,14 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 		return err
 	}
 	m.hardcoverLinks = links
-	skippedPath, matchesPath := "", ""
+	skippedPath, matchesPath, ignoredPath := "", "", ""
 	if linksPath != "" {
 		skippedPath = filepath.Join(filepath.Dir(linksPath), "hardcover-skipped.json")
 		matchesPath = filepath.Join(filepath.Dir(linksPath), "hardcover-matches.json")
+		ignoredPath = filepath.Join(filepath.Dir(linksPath), "hardcover-ignored.json")
+	}
+	if err := m.hardcoverIgnored.open(ignoredPath); err != nil {
+		return err
 	}
 	if err := m.hardcoverSkipped.open(skippedPath); err != nil {
 		return err
@@ -120,9 +124,12 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) (bool, error) {
 		return false, nil
 	}
 	lib, book, ok := m.findBook(job.library + "/" + job.book)
-	if !ok || !publicationKind(lib.Kind) {
+	if !ok || !publicationKind(lib.Kind) || m.hardcoverIgnored.has(lib.ID, book.ID) {
 		return false, nil
 	}
+	// A book the sync put on the shelf and that is gone now was taken off by the reader: leave it off.
+	previous, had := m.hardcoverMatches.get(lib.ID, book.ID)
+	allowAdd := !onShelfBefore(previous, had)
 	status := enrichment.HardcoverReading
 	if job.event == reading.Finished {
 		status = enrichment.HardcoverRead
@@ -137,12 +144,15 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) (bool, error) {
 	// A Hardcover book the reader linked by hand (or chose in the Metadata suggestions) is known for certain.
 	if linked, ok := m.hardcoverLink(lib.ID, book.ID); ok {
 		how = "linked"
-		outcome.Result, err = m.hardcover.SetStatusByID(ctx, linked, status)
+		outcome.Result, err = m.hardcover.SetStatusByIDAllowing(ctx, linked, status, allowAdd)
 		outcome.Book = m.hardcoverBookInfo(ctx, lib.ID, book.ID, linked)
 	} else {
-		outcome, err = m.hardcover.SetStatus(ctx, book.Title, book.Authors, status)
+		outcome, err = m.hardcover.SetStatusAllowing(ctx, book.Title, book.Authors, status, allowAdd)
 	}
 	switch {
+	case err == nil && outcome.Result == enrichment.ShelfAbsent:
+		slog.Info("Hardcover sync: the book was removed from the shelf, so it is left off", "title", book.Title)
+		m.hardcoverIgnored.add(ignoredBook{Library: lib.ID, Book: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Reason: ignoredRemoved, At: time.Now().Unix()})
 	case err == nil:
 		slog.Info("Hardcover sync", "title", book.Title, "wanted", status, "result", string(outcome.Result), "hardcover", outcome.Book.Title)
 		m.hardcoverSkipped.remove(lib.ID, book.ID)

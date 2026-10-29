@@ -23,6 +23,8 @@ const (
 	ShelfAdded     ShelfResult = "added to the shelf"
 	ShelfChanged   ShelfResult = "status changed"
 	ShelfUnchanged ShelfResult = "already right, left alone"
+	// ShelfAbsent: the book is not on the shelf and adding it was not allowed, because the reader removed it there.
+	ShelfAbsent ShelfResult = "not on the shelf, not added"
 )
 
 // ShelfOutcome is what SetStatus did and which Hardcover book it did it to, so the match can be shown and checked.
@@ -40,6 +42,12 @@ var ErrHardcoverNoMatch = errors.New("Hardcover has no matching book")
 // SetStatus marks a book as currently reading or read on the connected Hardcover account.
 // It never moves a finished book back to reading, and does nothing when the status is already right.
 func (h *Hardcover) SetStatus(ctx context.Context, title string, authors []string, status int) (ShelfOutcome, error) {
+	return h.SetStatusAllowing(ctx, title, authors, status, true)
+}
+
+// SetStatusAllowing is SetStatus where adding a book that is not on the shelf can be refused (ShelfAbsent), for
+// books that were on it before and have since been removed.
+func (h *Hardcover) SetStatusAllowing(ctx context.Context, title string, authors []string, status int, allowAdd bool) (ShelfOutcome, error) {
 	if status != HardcoverReading && status != HardcoverRead {
 		return ShelfOutcome{}, fmt.Errorf("unsupported Hardcover status %d", status)
 	}
@@ -47,7 +55,7 @@ func (h *Hardcover) SetStatus(ctx context.Context, title string, authors []strin
 	if err != nil {
 		return ShelfOutcome{}, err
 	}
-	result, err := h.SetStatusByID(ctx, book.ProviderID, status)
+	result, err := h.SetStatusByIDAllowing(ctx, book.ProviderID, status, allowAdd)
 	return ShelfOutcome{Result: result, Book: book, Ambiguous: ambiguous}, err
 }
 
@@ -129,6 +137,11 @@ func (h *Hardcover) BookByID(ctx context.Context, id string) (Suggestion, error)
 // SetStatusByID is SetStatus for a book whose Hardcover id is already known, for instance one the reader chose
 // in the Metadata suggestions. It never moves a finished book back to reading.
 func (h *Hardcover) SetStatusByID(ctx context.Context, bookID string, status int) (ShelfResult, error) {
+	return h.SetStatusByIDAllowing(ctx, bookID, status, true)
+}
+
+// SetStatusByIDAllowing is SetStatusByID where adding a missing shelf entry can be refused (ShelfAbsent).
+func (h *Hardcover) SetStatusByIDAllowing(ctx context.Context, bookID string, status int, allowAdd bool) (ShelfResult, error) {
 	if status != HardcoverReading && status != HardcoverRead {
 		return "", fmt.Errorf("unsupported Hardcover status %d", status)
 	}
@@ -162,6 +175,9 @@ func (h *Hardcover) SetStatusByID(ctx context.Context, bookID string, status int
 		Update *struct {
 			Error string `json:"error"`
 		} `json:"update_user_book"`
+	}
+	if len(existing.UserBooks) == 0 && !allowAdd {
+		return ShelfAbsent, nil
 	}
 	if len(existing.UserBooks) == 0 {
 		if err := h.graphql(ctx, `mutation AddToShelf($book: Int!, $status: Int!) { insert_user_book(object: {book_id: $book, status_id: $status}) { error } }`, map[string]any{"book": atoi(bookID), "status": status}, &result); err != nil {
