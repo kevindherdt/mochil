@@ -5,6 +5,7 @@ import { createMusicState } from './music-state.js?v=14'
 import { createReplayGain } from './replaygain.js?v=1'
 import { createGaplessPlayback } from './gapless-playback.js?v=1'
 import { createAudioProgress, startPosition } from './audio-progress.js?v=4'
+import { createPlayerRestore } from './audio-player-restore.js?v=1'
 import { createContinuousPager } from './continuous-pager.js?v=4'
 import { createBoundedWindow } from './bounded-window.js?v=1'
 import { relativePublishedDate } from './date-format.js?v=1'
@@ -249,6 +250,7 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
     audiobookChapters, context, replayGain, playbackSession,
     directPlaybackEnabled: () => effectivePlaybackQuality() === 'maximum',
   })
+  const restorer=createPlayerRestore({getAudio:()=>audio,getActive:()=>active,key,music,open})
   bindAudioLibraryInteractions({
     container:$('#audio-items'),playlistController,musicCatalogue,podcastCatalogue,
     getItems:()=>items,findItem:find,groupLabel,getActive:()=>active,getKind:()=>activeKind,getBrowse:()=>$('#music-browse').value,getDiscovery:()=>discovery,
@@ -261,5 +263,5 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
   const pagingDecision=()=>audioPagingDecision({visible:!$('#audio-index').hidden,kind:activeKind,browse:activeKind==='music'?$('#music-browse').value:activeKind==='audiobooks'?$('#audiobook-browse').value:'',loading,itemCount:items.length,total,startOffset,podcast:{show:podcastCatalogue.show,count:podcastCatalogue.episodes.length,total:podcastCatalogue.total,loading:podcastCatalogue.loading},audiobook:{group:audiobookCatalogue.group,count:audiobookCatalogue.books.length,total:audiobookCatalogue.total,loading:audiobookCatalogue.loading},music:{selectedGroup:musicCatalogue.selectedGroup,count:musicCatalogue.groups.length,total:musicCatalogue.total,nextOffset:musicCatalogue.nextOffset,localHasMore:localMusicWindow.hasMore}})
   const pager=createContinuousPager({sentinel:$('#audio-sentinel'),button:$('#audio-load-more'),label:'audio',canLoad:()=>pagingDecision().canLoad,autoLoad:()=>pagingDecision().autoLoad,load:()=>{const target=pagingDecision().target;if(target==='local-music')return localMusicWindow.more();return target==='podcast-show'?loadPodcastShow(podcastCatalogue.show,false):target==='audiobook-group'?loadAudiobookGroup(audiobookCatalogue.group,false):target==='music-groups'?loadMusicGroups(false):load(activeLibrary,activeSearch,false,activeKind)}})
   const previousPager=createContinuousPager({sentinel:$('#audio-start-sentinel'),button:$('#audio-load-previous'),label:'previous tracks',canLoad:()=>canLoadPreviousMusicPage({visible:!$('#audio-index').hidden,kind:activeKind,browse:$('#music-browse').value,loading,startOffset}),load:loadPreviousTracks,rootMargin:'500px'})
-  return {load,open,abort:()=>{routeID++;musicDiscovery.cancel();audioAnalysis.dispose();browseHead.hidden=true;request?.abort();musicCatalogue.abort();audiobookCatalogue.abort();podcastCatalogue.abort()}}
+  return {load,open,restore:restorer.restore,abort:()=>{routeID++;musicDiscovery.cancel();audioAnalysis.dispose();browseHead.hidden=true;request?.abort();musicCatalogue.abort();audiobookCatalogue.abort();podcastCatalogue.abort()}}
 }

@@ -6,6 +6,7 @@ import { mountAudioPlayer } from "./audio-player-template.js?v=4";
 import { mountAudioLibrary } from "./audio-library-template.js?v=11";
 import { lazyOnce, reportLoadFailure } from "./lazy-once.js?v=1";
 import { loadFeatureStyles } from "./feature-style-loader.js?v=1";
+import { hasSavedPlayer } from "./audio-player-restore.js?v=1";
 
 // Home needs a bounded spoken-media rail, not the complete music catalogue and
 // playback graph. Mount stable shell contracts up front and load the full
@@ -32,13 +33,16 @@ export function createDeferredAudioController({ document, $, escapeHTML, request
   const ensure = lazyOnce(() =>
     Promise.all([
       loadFeatureStyles(document, ["/assets/audio-library.css?v=2", "/assets/audio-player.css?v=9", "/assets/music-discovery.css?v=4", "/assets/music-library.css?v=38"]),
-      import("./audio-library.js?v=137"),
+      import("./audio-library.js?v=138"),
     ]).then(([, { createAudioLibrary }]) => {
       controller = createAudioLibrary({ document, $, escapeHTML, requestJSON, isLibraryVisible, setNavigation });
       return controller;
     }),
   );
   const failed = (error) => reportLoadFailure(document, "Audio", error);
+
+  // A reload (back from the editor, a refreshed tab) brings the player bar back, paused, where it was.
+  if (hasSavedPlayer()) void ensure().then(value => value.restore()).catch(failed);
 
   const continueRail = createAudioContinueRail({
     rail: $("#audio-reading-rail"),
