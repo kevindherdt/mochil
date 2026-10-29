@@ -53,3 +53,22 @@ test('focused artwork bypasses viewport observation with high fetch priority', a
   assert.equal(image.fetchPriority, 'high')
   assert.equal(image.src, '/focused.jpg')
 })
+
+test('a tile whose artwork fails is marked so it shows a placeholder, unless it has text of its own', () => {
+  const build = text => {
+    const listeners = {}
+    const image = { dataset: {}, classList: { add() {} }, remove() { child = null }, addEventListener: (type, fn) => { listeners[type] = fn } }
+    let child = null
+    const element = {
+      dataset: {}, textContent: text,
+      get children() { return child ? [child] : [] },
+      ownerDocument: { createElement: () => image },
+      querySelector: () => child, append: value => { child = value },
+    }
+    createAudioArtworkLoader({ IntersectionObserverClass: null }).load(element, '/missing.jpg')
+    listeners.error()
+    return element
+  }
+  assert.equal('artFailed' in build('').dataset, true)
+  assert.equal('artFailed' in build('AF').dataset, false)
+})

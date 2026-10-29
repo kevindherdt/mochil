@@ -1,7 +1,7 @@
 @font-face{font-family:Newsreader;src:url('/assets/fonts/newsreader.woff2') format('woff2');font-display:swap;font-style:normal;font-weight:200 800}
 @font-face{font-family:Source Sans;src:url('/assets/fonts/source-sans.woff2') format('woff2');font-display:swap;font-style:normal;font-weight:200 900}
 :root{color-scheme:dark;--bg:#171513;--surface:#211e1bf2;--raised:#2a2622;--text:#f4eee6;--muted:#b8aea3;--line:#3a342e;--accent:#f09a72;--accent-ink:#2a1510}
-:root[data-theme=light]{color-scheme:light;--bg:#f5efe6;--surface:#fffaf2f2;--raised:#ebe1d5;--text:#241f1a;--muted:#72675d;--line:#d9cec1;--accent:#c85d3a;--accent-ink:#fff8f2}
+:root[data-theme=light]{color-scheme:light;--bg:#f5efe6;--surface:#fffaf2f2;--raised:#ebe1d5;--text:#241f1a;--muted:#6a6057;--line:#d9cec1;--accent:#b34c2a;--accent-ink:#fff8f2}
 *{box-sizing:border-box}
 html,body,foliate-view{width:100%;height:100%;margin:0}
 html{background:var(--bg)}body{background:var(--bg);color:var(--text);overflow:hidden;font:430 16px/1.5 'Source Sans','Segoe UI',sans-serif}

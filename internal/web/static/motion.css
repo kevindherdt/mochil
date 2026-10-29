@@ -9,3 +9,9 @@
   transition-delay: 0s !important;
   scroll-behavior: auto !important;
 }
+
+/* A screen fades in when it opens instead of snapping into place; controls give a little under the finger. */
+@keyframes view-in{from{opacity:0}}
+main>section:not([hidden]){animation:view-in var(--dur) var(--ease)}
+.masthead button:active,.audio-player button:active,.layout-toggle button:active{transform:scale(.94)}
+.masthead button,.audio-player button,.layout-toggle button{transition:transform var(--dur-fast) var(--ease),background-color var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}

@@ -34,7 +34,7 @@ func TestJavaScriptAssetsAlwaysRevalidate(t *testing.T) {
 
 func TestVersionedStylesRemainImmutable(t *testing.T) {
 	server := &multiServer{}
-	request := httptest.NewRequest(http.MethodGet, "/assets/app.css?v=2", nil)
+	request := httptest.NewRequest(http.MethodGet, "/assets/app.css?v=3", nil)
 	response := httptest.NewRecorder()
 	server.serveStatic(response, request, "static/app.css")
 	if got := response.Header().Get("Cache-Control"); got != "private, max-age=31536000, immutable" {

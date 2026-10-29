@@ -184,3 +184,14 @@
 .hardcover-doubt{margin-top:3px;color:var(--error,#b3261e)}
 #settings-view .restart-now{margin:6px 0 0;padding:8px 14px;border:0;border-radius:var(--r-8);background:var(--accent);color:var(--accent-ink);font-weight:700}
 #settings-view .restart-now:disabled{opacity:.6}
+
+/* Layout: one centred column so the page is balanced on wide screens, with the library list as a single card. */
+#settings-view{max-width:980px;margin-inline:auto}
+#settings-view #library-settings,#settings-view #scan-settings{max-width:none}
+#settings-view #library-settings{border:1px solid var(--line);border-radius:var(--r-16);background:var(--surface);overflow:hidden}
+#settings-view #library-settings>.library-form{border-inline:0}
+#settings-view #library-settings>.library-form:first-child{border-top:0}
+#settings-view #library-settings>.library-form:last-child{border-bottom:0}
+#settings-view #library-settings>.library-form>summary{padding-inline:var(--sp-16);transition:background-color var(--dur-fast) var(--ease)}
+#settings-view #library-settings>.library-form>summary:hover{background:color-mix(in srgb,var(--raised) 55%,transparent)}
+#settings-view .settings-panel:has(#library-settings){max-width:none}

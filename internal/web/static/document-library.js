@@ -129,7 +129,7 @@ export function createDocumentLibrary({
     const message = visible.some(isVaultPage)
       ? "Choose a page from the vault."
       : search ? "No matching vault pages found." : "No pages yet.";
-    return `<section class="vault-workspace" data-writable="${vaultWritable}" data-sidebar="${sidebar ? "open" : "closed"}" data-width="${vaultWidth()}">${sidebarToggle(false)}<aside><header class="vault-sidebar-tools">${sidebarToggle(true)}<strong class="vault-sidebar-title">Pages</strong><button type="button" class="vault-switch" data-vault-switch aria-label="Jump to page" title="Jump to page (Ctrl+O)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>${graphButtonHTML}${vaultCreateActions()}</header>${renderVaultTree(visible, activeVaultItem)}</aside><main class="vault-pane"><p class="vault-empty">${message}</p></main></section>`;
+    return `<section class="vault-workspace" data-writable="${vaultWritable}" data-sidebar="${sidebar ? "open" : "closed"}" data-width="${vaultWidth()}">${sidebarToggle(false)}<aside><header class="vault-sidebar-tools">${sidebarToggle(true)}<strong class="vault-sidebar-title">Pages <small>${visible.filter(isVaultPage).length.toLocaleString()}</small></strong><button type="button" class="vault-switch" data-vault-switch aria-label="Jump to page" title="Jump to page (Ctrl+O)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></button>${graphButtonHTML}${vaultCreateActions()}</header>${renderVaultTree(visible, activeVaultItem)}</aside><main class="vault-pane"><p class="vault-empty">${message}</p></main></section>`;
   }
   function render(newItems = items, mode = "rerender") {
     if (kind === "vault") {
@@ -144,9 +144,7 @@ export function createDocumentLibrary({
         : pages;
       $("#documents").className = "vault-browser";
       $("#documents").innerHTML = vaultWorkspace(visible);
-      const pageCount = visible.filter(isVaultPage).length;
-      $("#status").textContent =
-        `${pageCount.toLocaleString()} ${pageCount === 1 ? "page" : "pages"}`;
+      $("#status").textContent = "";
       $("#document-load-more").hidden = true;
       $("#document-load-previous").hidden = true;
       setNavigation([]);

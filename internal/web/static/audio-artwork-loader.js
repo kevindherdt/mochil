@@ -21,7 +21,11 @@ export function createAudioArtworkLoader({ IntersectionObserverClass = globalThi
     image.fetchPriority = immediate ? 'high' : 'low'
     image.dataset.src = url
     image.addEventListener('load', () => image.classList.add('loaded'), { once: true })
-    image.addEventListener('error', () => image.remove(), { once: true })
+    image.addEventListener('error', () => {
+      image.remove()
+      // A tile left with nothing in it gets a placeholder (see cover-loading.css) instead of staying a blank block.
+      if (!element.children.length && !element.textContent.trim()) element.dataset.artFailed = ''
+    }, { once: true })
     element.append(image)
     if (immediate || !observer) loader.enqueue(image)
     else observer.observe(element)

@@ -1,11 +1,12 @@
 import { createAudioContinueRail } from "./audio-continue-rail.js?v=1";
 import { createAudioItemView } from "./audio-item-view.js?v=9";
-import { createAudioArtworkLoader } from "./audio-artwork-loader.js?v=5";
+import { createAudioArtworkLoader } from "./audio-artwork-loader.js?v=6";
 import { relativePublishedDate } from "./date-format.js?v=1";
 import { mountAudioPlayer } from "./audio-player-template.js?v=6";
 import { mountAudioLibrary } from "./audio-library-template.js?v=12";
 import { lazyOnce, reportLoadFailure } from "./lazy-once.js?v=1";
 import { createServerSave } from "./podcast-server-save.js?v=1";
+import { createPlayerTint } from "./audio-player-tint.js?v=2";
 import { loadFeatureStyles } from "./feature-style-loader.js?v=1";
 import { hasSavedPlayer } from "./audio-player-restore.js?v=2";
 
@@ -14,6 +15,7 @@ import { hasSavedPlayer } from "./audio-player-restore.js?v=2";
 // controller only when playback or an audio shelf is actually requested.
 export function createDeferredAudioController({ document, $, escapeHTML, requestJSON, isLibraryVisible, setNavigation }) {
   mountAudioPlayer(document);
+  createPlayerTint({ player: document.getElementById("audio-player"), art: document.getElementById("audio-player-art"), document });
   mountAudioLibrary(document);
   createServerSave({ container: $("#audio-items"), requestJSON, status: $("#podcast-status") });
   let controller;
@@ -34,8 +36,8 @@ export function createDeferredAudioController({ document, $, escapeHTML, request
 
   const ensure = lazyOnce(() =>
     Promise.all([
-      loadFeatureStyles(document, ["/assets/audio-library.css?v=2", "/assets/audio-player.css?v=17", "/assets/music-discovery.css?v=5", "/assets/music-library.css?v=39"]),
-      import("./audio-library.js?v=146"),
+      loadFeatureStyles(document, ["/assets/audio-library.css?v=2", "/assets/audio-player.css?v=18", "/assets/music-discovery.css?v=5", "/assets/music-library.css?v=39"]),
+      import("./audio-library.js?v=147"),
     ]).then(([, { createAudioLibrary }]) => {
       controller = createAudioLibrary({ document, $, escapeHTML, requestJSON, isLibraryVisible, setNavigation });
       return controller;

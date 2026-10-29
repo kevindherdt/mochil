@@ -25,8 +25,8 @@ export function createDeferredRouteControllers({
     if (documentController) return Promise.resolve(documentController);
     if (!documentLoading) {
       documentLoading = Promise.all([
-        loadFeatureStyles(document, ["/assets/document-library.css?v=2", "/assets/vault.css?v=9", "/assets/vault-nav.css?v=16", "/assets/vault-live.css?v=11", "/assets/vault-editor.css?v=3"]),
-        import("./document-library.js?v=35"),
+        loadFeatureStyles(document, ["/assets/document-library.css?v=2", "/assets/vault.css?v=10", "/assets/vault-nav.css?v=16", "/assets/vault-live.css?v=11", "/assets/vault-editor.css?v=3"]),
+        import("./document-library.js?v=36"),
       ]).then(([, { createDocumentLibrary }]) => {
         documentController = createDocumentLibrary({ document, $, escapeHTML, requestJSON, setNavigation: setDocumentNavigation });
         return documentController;
@@ -49,7 +49,7 @@ export function createDeferredRouteControllers({
     $("#settings-status").textContent = "Opening settings…";
     if (!settingsLoading) {
       settingsLoading = Promise.all([
-        loadFeatureStyles(document, ["/assets/metadata-review.css?v=7", "/assets/settings-controls.css?v=3", "/assets/settings-navigation.css?v=1", "/assets/settings-unified.css?v=21"]),
+        loadFeatureStyles(document, ["/assets/metadata-review.css?v=7", "/assets/settings-controls.css?v=3", "/assets/settings-navigation.css?v=1", "/assets/settings-unified.css?v=23"]),
         import("./settings.js?v=59"),
         import("./metadata-review.js?v=18"),
       ]).then(([, { createSettings }, { createMetadataReview }]) => {
