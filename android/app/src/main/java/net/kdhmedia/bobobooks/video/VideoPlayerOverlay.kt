@@ -44,7 +44,7 @@ internal class VideoPlayerOverlay(
         setImageResource(R.drawable.ic_player_more)
         contentDescription = "More video options"
         setColorFilter(Color.WHITE)
-        background = roundedBackground(0x9918181B.toInt(), dp(24).toFloat())
+        background = focusBackground()
         setImageResource(R.drawable.ic_player_more)
         setOnClickListener { menu.visibility = if (menu.visibility == VISIBLE) GONE else VISIBLE }
         visibility = GONE
