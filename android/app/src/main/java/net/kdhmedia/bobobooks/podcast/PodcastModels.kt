@@ -21,6 +21,9 @@ data class PodcastShow(
     val lastError: String = "",
 )
 
+/** What to say under a show whose feed could not be refreshed; its saved episodes still play. */
+fun PodcastShow.feedNote(): String? = "Feed refresh failed · saved episodes are still available".takeIf { lastError.isNotBlank() }
+
 data class PodcastPolicy(val autoDownload: Boolean = false, val retainDownloads: Int = 0, val deletePlayedAfterDays: Int = 0)
 
 data class PodcastShowPage(val items: List<PodcastShow>, val nextOffset: Int?)

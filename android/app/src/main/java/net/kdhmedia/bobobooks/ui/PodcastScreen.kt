@@ -182,6 +182,7 @@ private fun PodcastShowGrid(state: PodcastState, artworkUrl: (PodcastShow) -> St
                 AuthenticatedArtwork(artworkUrl(show), header, show.title, Modifier.fillMaxWidth().aspectRatio(1f))
                 Row(verticalAlignment = Alignment.Top) { Text(show.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); PodcastShowMenu(show, onPolicy, onRefresh, onRemove) }
                 Text(episodeCount(show), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                show.feedNote()?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
             }
         }
         podcastPaging(state, onMore, onRetry)
@@ -197,6 +198,7 @@ private fun PodcastShowList(state: PodcastState, artworkUrl: (PodcastShow) -> St
                 Column(Modifier.weight(1f)) {
                     Text(show.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(show.description.ifBlank { episodeCount(show) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    show.feedNote()?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
                 }
                 PodcastShowMenu(show, onPolicy, onRefresh, onRemove)
             }
