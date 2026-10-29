@@ -182,3 +182,5 @@
 .hardcover-match{margin-top:3px}
 .hardcover-match strong{color:var(--text)}
 .hardcover-doubt{margin-top:3px;color:var(--error,#b3261e)}
+#settings-view .restart-now{margin:6px 0 0;padding:8px 14px;border:0;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-weight:700}
+#settings-view .restart-now:disabled{opacity:.6}

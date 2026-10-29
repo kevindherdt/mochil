@@ -1,5 +1,6 @@
 import { createAccountsSettings } from "./accounts-settings.js?v=2";
-import { createModulesSettings } from "./modules-settings.js?v=2";
+import { createModulesSettings } from "./modules-settings.js?v=3";
+import { offerRestart } from "./restart-prompt.js?v=1";
 import { createNarrationVoices } from "./narration-voices-settings.js?v=7";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=2";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
@@ -198,6 +199,7 @@ export function createSettings({
         return;
       }
       storageSettings.write(settings);
+      const modulesChanged = modulesSettings.changed();
       modulesSettings.write(settings);
       playbackSettings.write(settings);
       metadataProviderSettings.write(settings);
@@ -224,7 +226,8 @@ export function createSettings({
         );
         await onSaved?.(result);
         await managedIngestUI.load();
-        status.textContent = result.restart_required?.length
+        if (modulesChanged) offerRestart({ document, status });
+        else status.textContent = result.restart_required?.length
           ? `Saved and applied. Restart only to change ${result.restart_required.join(", ")}.`
           : "Saved and applied. Libraries are ready.";
         save.textContent = "Saved";

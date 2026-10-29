@@ -64,6 +64,8 @@ export function createModulesSettings({ document, $, onDirty = () => {} }) {
       state = Object.fromEntries(modules.map((module) => [module.id, effectiveModuleState(module, settings)]));
       render();
     },
+    // True when a switch has been moved since the settings were loaded.
+    changed() { return touched.size > 0; },
     // Only switches the user actually moved become explicit settings; the rest
     // keep following their libraries.
     write(target) {
