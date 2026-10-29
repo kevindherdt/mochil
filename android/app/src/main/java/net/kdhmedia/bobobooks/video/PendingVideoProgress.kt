@@ -57,10 +57,7 @@ internal fun encodePendingVideoProgress(values: List<PendingVideoProgress>): Byt
     return encoded
 }
 
-internal fun decodePendingVideoProgress(bytes: ByteArray): List<PendingVideoProgress> =
-    runCatching { decodePendingVideoProgressStrict(bytes) }.getOrDefault(emptyList())
-
-/** Mutation callers must distinguish malformed data from a valid empty journal. */
+/** Malformed data throws, so callers can tell it from a valid empty journal. */
 internal fun decodePendingVideoProgressStrict(bytes: ByteArray): List<PendingVideoProgress> {
     require(bytes.size <= MAX_VIDEO_PROGRESS_JOURNAL_BYTES)
     val values = JSONArray(bytes.decodeToString())

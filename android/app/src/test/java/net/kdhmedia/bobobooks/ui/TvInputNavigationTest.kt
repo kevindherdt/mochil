@@ -116,13 +116,6 @@ class TvInputNavigationTest {
         assertFalse(session.shouldFocusTransport(queueVisible = false))
     }
 
-    @Test fun contentFocusRecoversOnlyWhenTheRememberedCardDisappears() {
-        assertTrue(shouldRecoverTvContentFocus("video:old", setOf("video:new")))
-        assertFalse(shouldRecoverTvContentFocus("video:current", setOf("video:current", "video:next")))
-        assertFalse(shouldRecoverTvContentFocus(null, setOf("video:first")))
-        assertFalse(shouldRecoverTvContentFocus("", emptySet()))
-    }
-
     @Test fun `tv search remains compact and announces an active query`() {
         assertEquals("Search this library", tvSearchButtonLabel(""))
         assertEquals("Search this library", tvSearchButtonLabel("   "))
@@ -162,7 +155,6 @@ class TvInputNavigationTest {
         assertTrue(tvPublicationInsideGroup(state))
         assertTrue(tvPublicationShowsBooks(state))
         assertEquals(listOf(book), tvPublicationBooks(state))
-        assertEquals(setOf("book:book-1"), tvVisibleFocusKeys(state, MusicState(), VideoState(), PodcastState()))
         assertTrue(tvHasVisibleFocusKey("book:book-1", state, MusicState(), VideoState(), PodcastState()))
         assertFalse(tvHasVisibleFocusKey("book:missing", state, MusicState(), VideoState(), PodcastState()))
         assertFalse(tvHasVisibleFocusKey(null, state, MusicState(), VideoState(), PodcastState()))

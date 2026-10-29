@@ -12,8 +12,8 @@ class WikiModelsTest {
             WikiEntry("page", "1", "Books/Fantasy/Plan.md", "Plan", "md"),
             WikiEntry("page", "2", "Home.md", "Home", "md"),
         )
-        assertEquals(listOf("Books", "Books/Fantasy", "Home.md"), visibleWikiEntries(entries, setOf("Books")).map(WikiEntry::path))
-        assertEquals(4, visibleWikiEntries(entries, setOf("Books", "Books/Fantasy")).size)
+        assertEquals(listOf("Books", "Books/Fantasy", "Home.md"), WikiTreeIndex(entries).visible(setOf("Books")).map(WikiEntry::path))
+        assertEquals(4, WikiTreeIndex(entries).visible(setOf("Books", "Books/Fantasy")).size)
     }
 
     @Test fun `page paths stay Obsidian compatible`() {
@@ -27,7 +27,7 @@ class WikiModelsTest {
             WikiEntry("page", "1", "Projects/Roadmap.md", "Roadmap", "md"),
             WikiEntry("page", "2", "Home.md", "Home", "md"),
         )
-        assertEquals(listOf("Projects/Roadmap.md"), searchWikiEntries(entries, emptySet(), "road").map(WikiEntry::path))
+        assertEquals(listOf("Projects/Roadmap.md"), WikiTreeIndex(entries).search("road", emptySet()).map(WikiEntry::path))
     }
 
     @Test fun `Obsidian links resolve by vault path or page name`() {
@@ -81,7 +81,7 @@ class WikiModelsTest {
         )
         assertEquals(
             listOf("Books", "Books/Volume 2.md", "Books/Volume 10.md", "Z Notes", "Page 2.md", "Page 10.md"),
-            visibleWikiEntries(entries, setOf("Books", "Z Notes")).map(WikiEntry::path),
+            WikiTreeIndex(entries).visible(setOf("Books", "Z Notes")).map(WikiEntry::path),
         )
     }
 
@@ -96,16 +96,16 @@ class WikiModelsTest {
             WikiEntry("page", "image", "Notes/Assets/map.png", "map", "png"),
             WikiEntry("page", "pdf", "Notes/reference.pdf", "reference", "pdf"),
         )
-        assertEquals(listOf("Notes", "Notes/Plan.md"), visibleWikiEntries(entries, setOf("Notes")).map(WikiEntry::path))
-        assertEquals("image", resolveWikiImage(entries, "Notes/Plan.md", "Assets/map.png")?.id)
-        assertEquals("image", resolveWikiImage(entries, "Elsewhere.md", "map.png")?.id)
+        assertEquals(listOf("Notes", "Notes/Plan.md"), WikiTreeIndex(entries).visible(setOf("Notes")).map(WikiEntry::path))
+        assertEquals("image", WikiAssetIndex(entries).resolve("Notes/Plan.md", "Assets/map.png")?.id)
+        assertEquals("image", WikiAssetIndex(entries).resolve("Elsewhere.md", "map.png")?.id)
     }
 
     @Test fun `image resolver rejects remote absolute and escaping targets`() {
         val entries = listOf(WikiEntry("page", "image", "image.png", "image", "png"))
-        assertEquals(null, resolveWikiImage(entries, "Plan.md", "https://example.com/image.png"))
-        assertEquals(null, resolveWikiImage(entries, "Plan.md", "../../image.png"))
-        assertEquals(null, resolveWikiImage(entries, "Plan.md", "/image.png"))
+        assertEquals(null, WikiAssetIndex(entries).resolve("Plan.md", "https://example.com/image.png"))
+        assertEquals(null, WikiAssetIndex(entries).resolve("Plan.md", "../../image.png"))
+        assertEquals(null, WikiAssetIndex(entries).resolve("Plan.md", "/image.png"))
     }
 
     @Test fun `image index prefers relative image over earlier root candidate`() {

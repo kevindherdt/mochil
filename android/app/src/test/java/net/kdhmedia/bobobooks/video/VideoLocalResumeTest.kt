@@ -43,6 +43,6 @@ class VideoLocalResumeTest {
         val prior = pending.copy(explicitSeekAtEpochMs = 1000)
         val changed = pending.copy(mediaRevision = "file-r2")
         assertEquals(0L, mergePendingVideoProgress(listOf(prior), changed).single().explicitSeekAtEpochMs)
-        assertEquals(listOf(changed), decodePendingVideoProgress(encodePendingVideoProgress(listOf(changed))))
+        assertEquals(listOf(changed), decodePendingVideoProgressStrict(encodePendingVideoProgress(listOf(changed))))
     }
 }

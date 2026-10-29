@@ -40,24 +40,6 @@ private fun videoFocusKey(value: VideoItem) = "video:${value.id}"
 private fun audioGroupFocusKey(value: AudioGroup) = "audio-group:${value.stableKey()}"
 private fun audioTrackFocusKey(value: AudioTrack) = "audio-track:${value.id}"
 
-internal fun tvVisibleFocusKeys(library: LibraryState, music: MusicState, video: VideoState, podcasts: PodcastState, visibleMusicTracks: List<AudioTrack> = music.visibleTracks()): Set<String> = when (library.selected?.kind) {
-    "podcasts" -> if (podcasts.selectedShow == null) podcasts.shows.mapTo(mutableSetOf(), ::podcastShowFocusKey) else podcasts.episodes.mapTo(mutableSetOf(), ::podcastEpisodeFocusKey)
-    "movies", "tv", "anime" -> if (video.selectedShow == null && video.shows.isNotEmpty()) video.shows.mapTo(mutableSetOf(), ::videoShowFocusKey) else video.items.mapTo(mutableSetOf(), ::videoFocusKey)
-    "music", "audiobooks" -> {
-        val groups = tvAudioGroups(music)
-        if (music.selectedGroup == null && groups.isNotEmpty() && music.grouping != MusicGrouping.Discover) groups.mapTo(mutableSetOf(), ::audioGroupFocusKey)
-        else (if (music.grouping == MusicGrouping.Discover) tvDiscoveryTracks(music) else visibleMusicTracks).mapTo(mutableSetOf(), ::audioTrackFocusKey)
-    }
-    else -> {
-        val showingBooks = tvPublicationShowsBooks(library)
-        when {
-            showingBooks -> tvPublicationBooks(library).mapTo(mutableSetOf(), ::bookFocusKey)
-            library.grouping == PublicationGrouping.Authors -> library.authors.mapTo(mutableSetOf(), ::authorFocusKey)
-            else -> library.series.mapTo(mutableSetOf(), ::seriesFocusKey)
-        }
-    }
-}
-
 internal fun tvHasVisibleFocusKey(
     key: String?,
     library: LibraryState,

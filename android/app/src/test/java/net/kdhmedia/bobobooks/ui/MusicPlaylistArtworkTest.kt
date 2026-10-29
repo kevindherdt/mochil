@@ -8,11 +8,6 @@ import org.junit.Test
 class MusicPlaylistArtworkTest {
     private fun track(id: String) = AudioTrack(id, "music", id, "Artist", "Album", 180.0)
 
-    @Test fun mosaicUsesAtMostFourUniqueReferences() {
-        val values = listOf(track("one"), track("two"), track("one"), track("three"), track("four"), track("five"))
-        assertEquals(listOf("one", "two", "three", "four"), playlistArtworkTracks(values).map { it.id })
-    }
-
     @Test fun offlineStateDeduplicatesTracksAndCountsDownloads() {
         val values = listOf(track("one"), track("two"), track("one"))
         assertEquals(PlaylistOfflineState(downloaded = 1, total = 2), playlistOfflineState(values, setOf(track("one").identityKey)))

@@ -71,20 +71,9 @@ internal fun normalizeWikiPagePath(value: String): String = value.trim().replace
     if (it.endsWith(".md", ignoreCase = true)) it else "$it.md"
 }
 
-internal fun visibleWikiEntries(entries: List<WikiEntry>, expanded: Set<String>): List<WikiEntry> =
-    WikiTreeIndex(entries).visible(expanded)
-
-internal fun searchWikiEntries(entries: List<WikiEntry>, expanded: Set<String>, query: String): List<WikiEntry> {
-    return WikiTreeIndex(entries).search(query, expanded)
-}
-
 /** Attachments remain indexed for safe embeds but are not presented as pages. */
 internal fun wikiPageTreeEntries(entries: List<WikiEntry>): List<WikiEntry> = entries.filter {
     it.isFolder || it.format.equals("md", ignoreCase = true)
-}
-
-internal fun resolveWikiImage(entries: List<WikiEntry>, pagePath: String, target: String): WikiEntry? {
-    return WikiAssetIndex(entries).resolve(pagePath, target)
 }
 
 internal fun normalizeWikiAssetPath(value: String): String? {

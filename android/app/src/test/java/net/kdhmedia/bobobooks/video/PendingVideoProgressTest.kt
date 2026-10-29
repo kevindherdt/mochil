@@ -11,7 +11,7 @@ class PendingVideoProgressTest {
     @Test fun `checkpoint round trip excludes playback and credential secrets`() {
         val value = checkpoint()
         val bytes = encodePendingVideoProgress(listOf(value))
-        assertEquals(listOf(value), decodePendingVideoProgress(bytes))
+        assertEquals(listOf(value), decodePendingVideoProgressStrict(bytes))
         assertFalse(bytes.decodeToString().contains(credential.token))
         assertFalse(bytes.decodeToString().contains(credential.serverUrl))
         assertEquals(value.owner, videoProgressOwner(credential.copy(token = "rotated")))
@@ -38,8 +38,8 @@ class PendingVideoProgressTest {
         assertEquals("1", merged.first().itemId)
         assertEquals("latest", merged.last().itemId)
         assertThrows(IllegalArgumentException::class.java) { encodePendingVideoProgress(initial + value) }
-        assertTrue(decodePendingVideoProgress(ByteArray(MAX_VIDEO_PROGRESS_JOURNAL_BYTES + 1)).isEmpty())
-        assertTrue(decodePendingVideoProgress("[{}]".encodeToByteArray()).isEmpty())
+        assertThrows(Exception::class.java) { decodePendingVideoProgressStrict(ByteArray(MAX_VIDEO_PROGRESS_JOURNAL_BYTES + 1)) }
+        assertThrows(Exception::class.java) { decodePendingVideoProgressStrict("[{}]".encodeToByteArray()) }
         for (invalid in listOf(value.copy(positionSeconds = Double.NaN), value.copy(durationSeconds = 0.0),
             value.copy(positionSeconds = 601.0), value.copy(revision = -1), value.copy(owner = ""), value.copy(itemId = "x".repeat(513)))) {
             assertFalse(invalid.valid())

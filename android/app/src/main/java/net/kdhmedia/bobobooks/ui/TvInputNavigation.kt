@@ -36,10 +36,6 @@ internal fun tvHierarchyKey(vararg levels: String?): String = levels
 internal fun tvContentRouteKey(libraryId: String?, hierarchyKey: String): String =
     tvHierarchyKey(libraryId, hierarchyKey)
 
-/** Recover only when a route had focused content and that content disappeared. */
-internal fun shouldRecoverTvContentFocus(rememberedItem: String?, visibleItems: Set<String>): Boolean =
-    !rememberedItem.isNullOrBlank() && rememberedItem !in visibleItems
-
 internal fun tvPublicationBackTarget(
     hasCollection: Boolean,
     hasSeries: Boolean,

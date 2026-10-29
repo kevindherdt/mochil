@@ -101,8 +101,6 @@ private fun PlaylistArtworkURLs(covers: List<String>, header: String?, title: St
     }
 }
 
-internal fun playlistArtworkTracks(tracks: List<AudioTrack>) = tracks.distinctBy(AudioTrack::identityKey).take(4)
-
 @Composable
 private fun PlaylistDetail(name: String, tracks: List<AudioTrack>, saving: Boolean, artworkUrl: (AudioTrack) -> String, header: String?, bindings: MusicPlaylistBindings) {
     var menu by remember { mutableStateOf(false) }
