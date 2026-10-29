@@ -17,6 +17,9 @@ type hardcoverJob struct {
 	event   reading.Event
 	library string
 	book    string
+	// progress is set for a job that sends how far the reader is, instead of started or finished.
+	progress   float64
+	isProgress bool
 }
 
 // startHardcoverSync sends "started" and "finished" to the Hardcover shelf, one at a time in the background.
@@ -51,8 +54,29 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 		default:
 		}
 	}
+	progressOn := m.moduleOn("hardcover_progress")
+	sent := map[string]progressSent{}
 	m.reading.Observe(func(account string, event reading.Event, position reading.Position) {
-		job := hardcoverJob{account, event, position.LibraryID, position.BookID}
+		job := hardcoverJob{account: account, event: event, library: position.LibraryID, book: position.BookID}
+		if progressOn && event == reading.Reading {
+			now := time.Now()
+			mu.Lock()
+			previous, seen := sent[key(job)]
+			due := progressDue(previous, seen, position.Fraction, now)
+			if due {
+				sent[key(job)] = progressSent{at: now, fraction: position.Fraction}
+			}
+			mu.Unlock()
+			if due {
+				// After the status job below, so a book is on the shelf before its page count is sent.
+				defer func() {
+					select {
+					case jobs <- hardcoverJob{account: account, event: event, library: job.library, book: job.book, progress: position.Fraction, isProgress: true}:
+					default:
+					}
+				}()
+			}
+		}
 		if event == reading.Reading {
 			mu.Lock()
 			seen := announced[key(job)]
@@ -72,7 +96,11 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 	})
 	go func() {
 		for job := range jobs {
-			requested, err := m.sendToHardcover(job)
+			send := m.sendToHardcover
+			if job.isProgress {
+				send = m.sendProgressToHardcover
+			}
+			requested, err := send(job)
 			if err != nil && !errors.Is(err, enrichment.ErrHardcoverNoMatch) {
 				mu.Lock()
 				delete(announced, key(job)) // try again with the next page turn
