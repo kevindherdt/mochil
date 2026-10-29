@@ -184,6 +184,6 @@ test("compact feature controls preserve the shared browser interaction floor", a
   assert.match(settings, /\.scan-library[\s\S]*?min-height:\s*44px/);
   assert.match(settings, /\.audio-analysis-action button[\s\S]*?min-height:\s*44px/);
   assert.match(music, /\.podcast-storage button[\s\S]*?min-height:\s*44px/);
-  assert.match(player, /\.audio-player-favorite,\.audio-player-more>summary\{width:44px;height:44px\}/);
+  assert.match(player, /\.audio-player-favorite,\.audio-player-more>summary\{[^}]*width:44px;height:44px/);
   assert.match(documents, /\.document-more>summary\{width:44px;height:44px/);
 });

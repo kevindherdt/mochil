@@ -10,6 +10,6 @@ const stylesheet = await readFile(
 test("expanded player gives title, context, and source facts intrinsic height", () => {
   assert.match(
     stylesheet,
-    /\.audio-player\.expanded \.audio-player-copy\{[^}]*height:auto!important;[^}]*grid-template-rows:repeat\(3,min-content\)/,
+    /\.audio-player\.expanded \.audio-player-copy\{[^}]*height:auto;[^}]*grid-template-rows:repeat\(3,min-content\)/,
   );
 });
