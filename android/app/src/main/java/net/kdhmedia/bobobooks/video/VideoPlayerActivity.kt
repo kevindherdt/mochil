@@ -193,7 +193,7 @@ class VideoPlayerActivity : ComponentActivity() {
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
 
-        playerView = newPlayerView(this, television, exoPlayer).apply {
+        playerView = newPlayerView(this, television, exoPlayer, playerOverlay).apply {
             useController = true
             controllerAutoShow = !television
             controllerHideOnTouch = true

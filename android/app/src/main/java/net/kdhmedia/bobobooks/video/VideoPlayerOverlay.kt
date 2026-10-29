@@ -24,6 +24,7 @@ internal class VideoPlayerOverlay(
     television: Boolean = false,
 ) : FrameLayout(context) {
     private val isTelevision = television
+    private var customControls = true
     private var audioAvailable = false
     private var subtitlesAvailable = false
     private val audioAction: TextView = menuAction("Audio track", R.drawable.ic_player_audio) { onAudioTracks() }
@@ -113,11 +114,19 @@ internal class VideoPlayerOverlay(
 
     fun setTitle(value: String) { heading.text = value }
 
+    /** The BoboBooks controller could not be built; the stock one is showing, so say why in the title bar. */
+    fun useStockControls(reason: String) {
+        customControls = false
+        heading.maxLines = 4
+        heading.textSize = 11f
+        heading.text = reason
+    }
+
     fun setControlsVisible(visible: Boolean) {
         more.visibility = if (visible) VISIBLE else GONE
         val bar = if (visible && !isTelevision) VISIBLE else GONE
         back.visibility = bar
-        bottomRow.visibility = bar
+        bottomRow.visibility = if (customControls) bar else GONE
         heading.visibility = bar
         if (!visible) menu.visibility = GONE
     }
