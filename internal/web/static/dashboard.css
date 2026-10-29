@@ -50,7 +50,7 @@
 
 /* Recently added: a quiet row of covers under Continue reading. */
 .recent-rail{margin-top:34px}
-.recent-rail>header h2{margin:0 0 14px;font:720 20px/1.2 "Source Sans","Segoe UI",sans-serif;letter-spacing:-.02em}
+.recent-rail>header h2{margin:0 0 12px;font:720 var(--fs-22)/1.2 "Source Sans","Segoe UI",sans-serif;letter-spacing:-.02em}
 .recent-track{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(88px,8vw,100px);gap:12px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x proximity;scrollbar-width:none}
 .recent-track::-webkit-scrollbar{display:none}
 .recent-card{display:grid;align-content:start;gap:6px;color:var(--text);text-decoration:none;scroll-snap-align:start}
