@@ -1193,6 +1193,22 @@ test("browsing says it is loading while the server answers, and always takes the
     assert(#H.closed > before, "the loading message was closed after a failure")
 end)
 
+test("a book marked finished in KOReader is pushed as finished, and only then", function()
+    local plugin, ui, settings = H.newPlugin()
+    plugin:push(true)
+    eq(H.decode(H.requests[1].body).finished, nil, "an ordinary push carries no flag")
+    settings.summary = {status = "complete"}
+    plugin:push(false)
+    eq(#H.requests, 2, "marking the book finished must send even though the position did not move")
+    eq(H.decode(H.requests[2].body).finished, true)
+    plugin:push(false)
+    eq(#H.requests, 2, "nothing new to say")
+    settings.summary = {status = "reading"}
+    plugin:push(false)
+    eq(#H.requests, 3)
+    eq(H.decode(H.requests[3].body).finished, nil, "no longer complete")
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

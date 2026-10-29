@@ -352,6 +352,7 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		Series      string     `json:"series"`
 		SeriesIndex *float64   `json:"series_index"`
 		TextAnchor  *webAnchor `json:"text_anchor"`
+		Finished    bool       `json:"finished"`
 	}
 	if decodeJSONRequest(w, r, 32<<10, &request, false) != nil || request.Progress == "" || request.Percentage < 0 || request.Percentage > 1 || request.Timestamp <= 0 || len(request.Filename) > 1024 || len(request.Title) > 1024 || len(request.Authors) > 2048 || len(request.Identifiers) > 2048 || len(request.Series) > 1024 || (request.SeriesIndex != nil && (math.IsNaN(*request.SeriesIndex) || math.IsInf(*request.SeriesIndex, 0))) || !validWebAnchor(request.TextAnchor) {
 		http.Error(w, "Invalid progress", 400)
@@ -396,6 +397,11 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 			Document: document, Progress: request.Progress, Percentage: request.Percentage,
 			Device: request.Device, DeviceID: request.DeviceID, Timestamp: request.Timestamp,
 		}, request.TextAnchor)
+	}
+	// "Finished" was chosen on the device; the position stays where the reader left it. Without the flag the usual
+	// rule applies (98% or more is read), so a book that is no longer marked complete is being read again.
+	if exists && request.Finished && !position.Finished {
+		_, _ = m.reading.SetFinished(account, position.LibraryID, position.BookID, true)
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"saved": true, "linked": exists})
 }

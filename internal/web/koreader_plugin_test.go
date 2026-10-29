@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"opdshelf/internal/catalog"
 	"opdshelf/internal/reading"
@@ -359,5 +360,55 @@ func TestPluginHomeIsForPairedDevicesAndNeedsNoCatalogue(t *testing.T) {
 	}
 	if home.Account != "reader" || home.Server != "https://books.example" || home.Continue == nil {
 		t.Fatalf("home = %+v (continue must be a list, not null)", home)
+	}
+}
+
+func putPluginProgress(t *testing.T, server *multiServer, token, document string, percentage float64, finished bool) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"progress": "/body/DocFragment[3]/p[2]", "percentage": percentage, "device": "Kobo", "device_id": "dev1", "timestamp": time.Now().Unix(), "finished": finished})
+	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+document, bytes.NewReader(body))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("progress = %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestABookMarkedFinishedOnTheDeviceIsReadWithoutMovingThePosition(t *testing.T) {
+	server, token := browseTestServer(t)
+	server.readingSync = reading.NewSyncCoordinator(server.reading)
+	var err error
+	if server.kosync, err = newKoSyncStore("", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.kosync.ensureUser("reader", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	document := strings.Repeat("ab", 16)
+	if _, err := server.readingSync.Link("reader", "books", "a1", document); err != nil {
+		t.Fatal(err)
+	}
+	putPluginProgress(t, server, token, document, 0.6, false)
+	if position, _ := server.reading.Get("reader", "books", "a1"); position.Finished {
+		t.Fatal("reading to 60% must not finish the book")
+	}
+	putPluginProgress(t, server, token, document, 0.6, true)
+	position, _ := server.reading.Get("reader", "books", "a1")
+	if !position.Finished || position.FinishedAt == 0 {
+		t.Fatalf("the device marked it finished: %+v", position)
+	}
+	if position.Fraction < 0.59 || position.Fraction > 0.61 {
+		t.Fatalf("marking finished moved the position to %v", position.Fraction)
+	}
+	// The device keeps sending the flag while the book stays marked complete, so it stays read as the page changes.
+	putPluginProgress(t, server, token, document, 0.62, true)
+	if position, _ := server.reading.Get("reader", "books", "a1"); !position.Finished {
+		t.Fatal("a push that still carries the flag must keep the book finished")
+	}
+	// Once the book is no longer marked complete, the usual rule applies: below 98% it is being read again.
+	putPluginProgress(t, server, token, document, 0.62, false)
+	if position, _ := server.reading.Get("reader", "books", "a1"); position.Finished {
+		t.Fatal("without the flag, 62% is not finished")
 	}
 }

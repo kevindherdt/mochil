@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.2"
+BoboBooks.release = "1.8.3"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -506,16 +506,24 @@ function BoboBooks:currentPosition()
     return progress, percentage
 end
 
+-- A book marked finished in KOReader (the end-of-book prompt, or the book status) counts as read in BoboBooks even
+-- when the last page was not reached.
+function BoboBooks:markedFinished()
+    local summary = self.ui.doc_settings:readSetting("summary")
+    return type(summary) == "table" and summary.status == "complete"
+end
+
 function BoboBooks:push(interactive)
     if not self.ui or not self.ui.document then return end
 	local progress, percentage = self:currentPosition()
 	if not progress then return end
-    local signature = tostring(progress) .. ":" .. string.format("%.6f", percentage or 0)
+    local finished = self:markedFinished()
+    local signature = tostring(progress) .. ":" .. string.format("%.6f", percentage or 0) .. (finished and ":finished" or "")
     if not interactive and signature == self.last_sent_position then return end
     local filename = self.ui.document.file and self.ui.document.file:match("([^/]+)$") or ""
     local props = self.ui.doc_props or {}
 	local timestamp = os.time()
-    local result, err = self:request("PUT", {progress=progress, percentage=percentage, device=Device.model, device_id=self.device_id, timestamp=timestamp, filename=filename, title=metadata_text(props.display_title or props.title):sub(1, 1024), authors=metadata_text(props.authors), identifiers=metadata_text(props.identifiers), series=metadata_text(props.series):sub(1, 1024), series_index=tonumber(props.series_index), text_anchor=self:textAnchor(progress, percentage)}, false, nil, not interactive)
+    local result, err = self:request("PUT", {progress=progress, percentage=percentage, device=Device.model, device_id=self.device_id, timestamp=timestamp, filename=filename, title=metadata_text(props.display_title or props.title):sub(1, 1024), authors=metadata_text(props.authors), identifiers=metadata_text(props.identifiers), series=metadata_text(props.series):sub(1, 1024), series_index=tonumber(props.series_index), text_anchor=self:textAnchor(progress, percentage), finished=finished or nil}, false, nil, not interactive)
     if result then
 		self.last_sent_position = signature
 		self.ui.doc_settings:saveSetting("bobobooks_pushed_at", timestamp * 1000)
