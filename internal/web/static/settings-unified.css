@@ -186,7 +186,7 @@
 #settings-view .restart-now:disabled{opacity:.6}
 
 /* Layout: one centred column so the page is balanced on wide screens, with the library list as a single card. */
-#settings-view{max-width:980px;margin-inline:auto}
+#settings-view{max-width:860px;margin-inline:auto}
 #settings-view #library-settings,#settings-view #scan-settings{max-width:none}
 #settings-view #library-settings{border:1px solid var(--line);border-radius:var(--r-16);background:var(--surface);overflow:hidden}
 #settings-view #library-settings>.library-form{border-inline:0}
@@ -195,3 +195,19 @@
 #settings-view #library-settings>.library-form>summary{padding-inline:var(--sp-16);transition:background-color var(--dur-fast) var(--ease)}
 #settings-view #library-settings>.library-form>summary:hover{background:color-mix(in srgb,var(--raised) 55%,transparent)}
 #settings-view .settings-panel:has(#library-settings){max-width:none}
+
+/* Every tab: the same column, with groups of settings as cards. */
+#settings-view .settings-panel{max-width:none}
+#settings-view .system-card{max-width:none;padding:var(--sp-16) var(--sp-24) var(--sp-24)}
+#settings-view .module-list.system-card{padding:var(--sp-4) var(--sp-24)}
+#settings-view :is(.system-card,.settings-accordion){border:1px solid var(--line);border-radius:var(--r-16);background:var(--surface)}
+#settings-view .settings-accordion{margin-top:var(--sp-12);overflow:hidden}
+#settings-view .settings-accordion:last-child{border-bottom:1px solid var(--line)}
+#settings-view .settings-accordion>summary{padding:var(--sp-8) var(--sp-16);transition:background-color var(--dur-fast) var(--ease)}
+#settings-view .settings-accordion>summary:hover{background:color-mix(in srgb,var(--raised) 55%,transparent)}
+#settings-view .settings-accordion-body{padding:0 var(--sp-16) var(--sp-24)}
+#settings-view .module-note{margin-inline:var(--sp-4)}
+@media(max-width:700px){#settings-view .system-card{padding-inline:var(--sp-16)}#settings-view .module-list.system-card{padding-inline:var(--sp-16)}}
+#settings-view .module-row small{margin:2px 0 0}
+#settings-view .settings-accordion .system-card{padding:var(--sp-16) var(--sp-16) var(--sp-24);border:0;border-radius:0;background:transparent}
+#settings-view .settings-accordion[open]>summary{border-bottom:1px solid var(--line)}
