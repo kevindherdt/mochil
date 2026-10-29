@@ -28,7 +28,7 @@ main>section:not([hidden]){animation:view-in var(--dur) var(--ease)}
 }
 @supports (animation-timeline:scroll(self inline)){
   .reading-track,.recent-track,.music-discovery-groups{
-    animation:rail-fade linear both;animation-timeline:scroll(self inline);
+    animation:rail-fade linear both;animation-timeline:scroll(self inline);animation-range:8px calc(100% - 8px);
     -webkit-mask-image:linear-gradient(to right,transparent,#000 var(--rail-fade-start),#000 calc(100% - var(--rail-fade-end)),transparent);
     mask-image:linear-gradient(to right,transparent,#000 var(--rail-fade-start),#000 calc(100% - var(--rail-fade-end)),transparent)}
 }

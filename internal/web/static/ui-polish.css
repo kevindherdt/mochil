@@ -52,3 +52,8 @@ a{text-underline-offset:.2em}
 /* Settings: fields added after the first one keep the same rhythm; an empty list leaves no rule behind. */
 #settings-view .system-card.appearance-settings>label+label:not(.check-field):not(.setting-toggle){margin-top:18px}
 .accounts-list:empty{display:none}
+
+/* Empty states: one calm, centred panel instead of loose headline text. */
+.empty-state{display:grid;justify-items:center;gap:var(--sp-8);margin:var(--sp-24) 0;padding:var(--sp-48) var(--sp-24);border:1px dashed var(--line);border-radius:var(--r-16);background:color-mix(in srgb,var(--surface) 60%,transparent);color:var(--muted);font:600 var(--fs-18)/1.35 Newsreader,Georgia,serif;text-align:center}
+.empty-state>*{margin:0}
+.empty-state :is(p,small,span):not(:first-child){font:430 var(--fs-14)/1.45 "Source Sans","Segoe UI",sans-serif}
