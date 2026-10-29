@@ -65,6 +65,15 @@ internal class VideoPlayerOverlay(
         ellipsize = android.text.TextUtils.TruncateAt.END
         visibility = GONE
     }
+    private val subtitleLabel = labelled("Subtitles", R.drawable.ic_player_subtitles) { onSubtitleTracks() }
+    private val audioLabel = labelled("Audio tracks", R.drawable.ic_player_audio) { onAudioTracks() }
+    private val bottomRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(dp(8), 0, dp(8), 0)
+        addView(subtitleLabel)
+        addView(audioLabel)
+        visibility = GONE
+    }
     private val message = TextView(context).apply {
         setTextColor(Color.WHITE)
         textSize = 15f
@@ -95,9 +104,10 @@ internal class VideoPlayerOverlay(
             addView(back, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.START).apply { topMargin = dp(12); marginStart = dp(12) })
             addView(heading, LayoutParams(LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP or Gravity.START).apply { topMargin = dp(12); marginStart = dp(68); marginEnd = dp(72) }.also { heading.gravity = Gravity.CENTER_VERTICAL })
         }
+        if (!television) addView(bottomRow, LayoutParams(LayoutParams.MATCH_PARENT, dp(48), Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(8) })
         addView(more, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(12); marginEnd = dp(12) })
         addView(menu, LayoutParams(dp(210), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(68); marginEnd = dp(12) })
-        addView(messagePanel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { marginStart = dp(24); marginEnd = dp(24); bottomMargin = dp(140) })
+        addView(messagePanel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { marginStart = dp(24); marginEnd = dp(24); bottomMargin = dp(190) })
         refreshAvailability()
     }
 
@@ -107,6 +117,7 @@ internal class VideoPlayerOverlay(
         more.visibility = if (visible) VISIBLE else GONE
         val bar = if (visible && !isTelevision) VISIBLE else GONE
         back.visibility = bar
+        bottomRow.visibility = bar
         heading.visibility = bar
         if (!visible) menu.visibility = GONE
     }
@@ -133,8 +144,10 @@ internal class VideoPlayerOverlay(
     }
 
     private fun refreshAvailability() {
-        audioAction.visibility = if (audioAvailable) VISIBLE else GONE
-        subtitleAction.visibility = if (subtitlesAvailable) VISIBLE else GONE
+        audioAction.visibility = if (audioAvailable && isTelevision) VISIBLE else GONE
+        subtitleAction.visibility = if (subtitlesAvailable && isTelevision) VISIBLE else GONE
+        audioLabel.visibility = if (audioAvailable) VISIBLE else GONE
+        subtitleLabel.visibility = if (subtitlesAvailable) VISIBLE else GONE
     }
 
     private fun menuAction(label: String, icon: Int, action: () -> Unit): TextView = TextView(context).apply {
@@ -149,6 +162,21 @@ internal class VideoPlayerOverlay(
         isFocusable = true
         setOnClickListener { closeMenu(); action() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48))
+    }
+
+    private fun labelled(label: String, icon: Int, action: () -> Unit): TextView = TextView(context).apply {
+        text = label
+        contentDescription = label
+        setTextColor(Color.WHITE)
+        textSize = 14f
+        gravity = Gravity.CENTER_VERTICAL
+        compoundDrawablePadding = dp(8)
+        setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+        setPadding(dp(12), 0, dp(16), 0)
+        isFocusable = true
+        background = focusBackground()
+        setOnClickListener { action() }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)
     }
 
     private fun closeMenu() { menu.visibility = GONE }

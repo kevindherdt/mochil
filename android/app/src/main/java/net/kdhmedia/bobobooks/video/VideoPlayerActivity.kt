@@ -193,8 +193,7 @@ class VideoPlayerActivity : ComponentActivity() {
         exoPlayer.prepare()
         exoPlayer.playWhenReady = true
 
-        playerView = PlayerView(this).apply {
-            player = exoPlayer
+        playerView = newPlayerView(this, television, exoPlayer).apply {
             useController = true
             controllerAutoShow = !television
             controllerHideOnTouch = true
@@ -212,7 +211,7 @@ class VideoPlayerActivity : ComponentActivity() {
         setContentView(FrameLayout(this).apply {
             addView(playerView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             addView(scrubPreview, FrameLayout.LayoutParams(if (television) dp(260) else dp(190), if (television) dp(166) else dp(122), android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = if (television) dp(104) else dp(86)
+                bottomMargin = if (television) dp(104) else dp(150)
             })
             addView(playerOverlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         })

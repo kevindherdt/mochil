@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.8"
-	androidAppVersionCode = 259
+	androidAppVersion     = "0.18.9"
+	androidAppVersionCode = 260
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,10 +27,8 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"The video player has a back arrow, the title, and icons in the options menu.",
-				"Missing artwork shows a plain tile instead of a gap.",
-				"Streaming quality lines up with the other playback settings.",
-				"The video reconnect message no longer covers the playback buttons.",
+				"A new video player layout on phones: large play button, rewind and forward at the edges, a thicker seek bar, and Subtitles and Audio tracks along the bottom.",
+				"The video title follows the episode, and the options button matches the back arrow.",
 			},
 		},
 	})
