@@ -1151,6 +1151,35 @@ test("a server that does not report libraries yet still gets the plain book list
     assert(pageText(H.shown[#H.shown]):find("Dune", 1, true), "the old behaviour remains")
 end)
 
+test("an answer that is not an object (a proxy page, a bare number) is refused instead of crashing the list", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, "42" end
+    local body, reason = plugin:request("GET", nil, true, "browse?kind=books", true)
+    eq(body, nil, "a number is not an answer")
+    eq(reason, "invalid_response")
+    plugin:showBrowse{kind = "books", title = "Library"}
+    local list = H.shown[#H.shown]
+    assert(list, "the list still opens, saying what went wrong")
+    assert(row(list, "Try again"), "and offers to try again")
+end)
+
+test("browsing says it is loading while the server answers, and always takes the message away", function()
+    local plugin = H.newPlugin()
+    H.respond = browseServer{["kind=books"] = {kind = "books", total = 1, books = {dune}}}
+    local shown, closed = #H.shown, #H.closed
+    plugin:showBrowse{kind = "books", title = "Library"}
+    local loading = H.shown[shown + 1]
+    assert(loading and loading.text == "Loading…", "a Loading message is up before the list")
+    local gone = false
+    for index = closed + 1, #H.closed do if H.closed[index] == loading then gone = true end end
+    assert(gone, "the message is closed once the answer is in")
+    -- Even when the request itself fails the message must not stay on screen.
+    H.respond = function() error("the network fell over") end
+    local before = #H.closed
+    plugin:showBrowse{kind = "series", title = "Series"}
+    assert(#H.closed > before, "the loading message was closed after a failure")
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

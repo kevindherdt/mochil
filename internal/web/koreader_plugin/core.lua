@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.0"
+BoboBooks.release = "1.8.1"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -103,7 +103,8 @@ function BoboBooks:request(method, body, status_only, resource, quick)
         if code then self.last_error = "HTTP " .. tostring(code) end
         return nil, code == 401 and "expired" or ("http_" .. tostring(code or "network"))
     end
-    local ok, decoded = pcall(rapidjson.decode, raw); if ok then return decoded end
+    -- Everything the server sends is an object. Anything else (a proxy's error page, a bare number) is not an answer.
+    local ok, decoded = pcall(rapidjson.decode, raw); if ok and type(decoded) == "table" then return decoded end
     return nil, "invalid_response"
 end
 
@@ -1285,6 +1286,17 @@ function BoboBooks:showBook(book)
 end
 
 -- A page of the library: books, or series, authors and collections to open. It loads a screenful at a time.
+-- Shows a short message while work holds the screen, so the device does not look frozen, and always takes it away again.
+function BoboBooks.whileLoading(text, work)
+    local message = InfoMessage:new{text = text}
+    UIManager:show(message)
+    pcall(function() UIManager:forceRePaint() end)
+    local results = table.pack(pcall(work))
+    UIManager:close(message)
+    if not results[1] then error(results[2], 0) end
+    return table.unpack(results, 2, results.n)
+end
+
 function BoboBooks:showBrowse(spec)
     local Menu = require("ui/widget/menu")
     local Screen = require("device").screen
@@ -1300,9 +1312,13 @@ function BoboBooks:showBrowse(spec)
     end
 
     local function fetch(offset)
-        self.deadline = os.time() + 10
-        local called, result, err = pcall(self.request, self, "GET", nil, true, resource(offset), true)
-        self.deadline = nil
+        -- The screen is held while the server answers (up to ten seconds), so say what is going on.
+        local called, result, err = BoboBooks.whileLoading(_("Loading…"), function()
+            self.deadline = os.time() + 10
+            local worked, answer, why = pcall(self.request, self, "GET", nil, true, resource(offset), true)
+            self.deadline = nil
+            return worked, answer, why
+        end)
         if not called then return nil, tostring(result) end
         if not result then return nil, self.last_error or err or "" end
         return result
