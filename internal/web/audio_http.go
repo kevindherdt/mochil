@@ -236,7 +236,8 @@ func (m *multiServer) apiAudio(w http.ResponseWriter, r *http.Request) {
 			if show != "" && strings.ToLower(strings.TrimSpace(episode.FeedTitle)) != show {
 				continue
 			}
-			localItem, serverDownloaded := localPodcastEpisodes[episode.ID]
+			localItem, inLibrary := localPodcastEpisodes[episode.ID]
+			serverDownloaded := inLibrary || m.podcastSavedOnServer(episode.ID)
 			if playedFilter == "downloaded" && !serverDownloaded {
 				continue
 			}
@@ -246,7 +247,7 @@ func (m *multiServer) apiAudio(w http.ResponseWriter, r *http.Request) {
 			}
 			if matchesPlayedFilter(playedFilter, progress) && (query == "" || strings.Contains(strings.ToLower(episode.Title+" "+episode.FeedTitle+" "+episode.Description), query)) {
 				item := audio.Item{ID: episode.ID, LibraryID: library.ID, Title: episode.Title, Artist: episode.FeedTitle, Album: episode.FeedTitle, Modified: episode.Published}
-				if serverDownloaded {
+				if inLibrary {
 					item.Path = localItem.Path
 				}
 				filtered = append(filtered, item)
@@ -286,6 +287,8 @@ func (m *multiServer) apiAudio(w http.ResponseWriter, r *http.Request) {
 				view.StreamURL = localView.StreamURL
 				view.DownloadURL = localView.DownloadURL
 				view.CompatibilityURL = localView.CompatibilityURL
+				view.ServerDownloaded = true
+			} else if m.podcastSavedOnServer(episode.ID) {
 				view.ServerDownloaded = true
 			}
 			out = append(out, view)

@@ -23,7 +23,7 @@ export function clearClosedAudioSession(mediaSession) {
 /** Owns browser transport controls and media-element lifecycle events. */
 export function bindAudioTransport({
   $, primaryAudio, secondaryAudio, player, playerChrome, progress, save,
-  getAudio, setAudio, getActive, setActive, visibleItems, music, playbackOrder,
+  getAudio, setAudio, getActive, setActive, music, playbackOrder,
   open, adjacent, adjacentItem, gapless, audiobookChapters, context, replayGain,
   playbackSession,
   directPlaybackEnabled = () => true,
@@ -35,13 +35,6 @@ export function bindAudioTransport({
     [$('#audio-player-shuffle-large')],
   )
   $('#audio-player-shuffle-large').onclick = () => setShuffle(!playbackOrder.shuffled)
-  $('#audio-play-all').onclick = () => {
-    const list = visibleItems()
-    if (!list.length) return
-    setShuffle(false)
-    music.setQueue(list)
-    open(list[0], true)
-  }
   $('#audio-play').onclick = () => {
     const audio = getAudio()
     playerChrome.revealTransport()

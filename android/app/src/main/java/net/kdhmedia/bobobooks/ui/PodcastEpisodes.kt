@@ -105,6 +105,7 @@ private fun PodcastEpisodeRow(episode: AudioTrack, downloaded: Boolean, download
                 if (isCrediblePodcastDate(episode.publishedAtMillis)) add(DateUtils.getRelativeTimeSpanString(episode.publishedAtMillis, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
                 if (episode.durationSeconds > 0) add(durationLabel(episode.durationSeconds))
                 if (episode.sizeBytes > 0) add(Formatter.formatShortFileSize(context, episode.sizeBytes))
+                if (episode.serverDownloaded) add("On server")
             }.joinToString(" · ")
             if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

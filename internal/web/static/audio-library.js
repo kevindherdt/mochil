@@ -10,11 +10,11 @@ import { createContinuousPager } from './continuous-pager.js?v=4'
 import { createBoundedWindow } from './bounded-window.js?v=1'
 import { relativePublishedDate } from './date-format.js?v=1'
 import { mountAudioPlayer } from './audio-player-template.js?v=5'
-import { mountAudioLibrary } from './audio-library-template.js?v=11'
+import { mountAudioLibrary } from './audio-library-template.js?v=12'
 import { createMusicDestinations } from './music-destinations.js?v=8'
 import { createAudiobookDestinations } from './audiobook-destinations.js?v=3'
 import { installContextMenuAccelerator } from './context-menu-accelerator.js?v=1'
-import { audioClock as clock, createAudioItemView } from './audio-item-view.js?v=7'
+import { audioClock as clock, createAudioItemView } from './audio-item-view.js?v=9'
 import { musicLibraryView } from './music-library-view.js?v=13'
 import { musicAlphabetEnabled, musicEffectiveSort, musicNavigationEntries, musicTitleBucket } from './music-navigation-policy.js?v=3'
 import { createAudioViewPreferences } from './audio-view-preferences.js?v=1'
@@ -30,14 +30,14 @@ import { createLazyAudiobookCatalogue, createLazyPodcastCatalogue } from './lazy
 import { createAudioPlaybackSession } from './audio-playback-session.js?v=6'
 import { createSpatialNavigation } from './spatial-navigation.js?v=1'
 import { createMusicDiscoveryLoader } from './music-discovery-loader.js?v=2'
-import { bindAudioTransport } from './audio-transport-bindings.js?v=4'
+import { bindAudioTransport } from './audio-transport-bindings.js?v=5'
 import { effectivePlaybackQuality } from './playback-quality.js?v=2'
 import { audioPagingDecision, canLoadPreviousMusicPage } from './audio-paging-policy.js?v=1'
 import { createLazyAudioAnalysis } from './lazy-audio-analysis.js?v=1'
 import { createMusicPlaylistController } from './music-playlist-controller.js?v=5'
 import { musicGroupPlaybackTracks } from './music-group-artwork.js?v=1'
 import { bindAudioLibraryInteractions, discoveryGroup } from './audio-library-interactions.js?v=4'
-import { audioRenderPolicy } from './audio-render-policy.js?v=1'
+import { audioRenderPolicy } from './audio-render-policy.js?v=2'
 import { createMusicCollectionWindow } from './music-collection-window.js?v=1'
 import { audioGroupLabel, groupedAudioHTML } from './audio-group-view.js?v=1'
 import { createMusicDestinationState, restoreAudioDestination } from './destination-scroll-memory.js?v=1'
@@ -120,7 +120,7 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
     queueDrag.sync(activeKind==='music'&&browse==='queue')
     const policy=audioRenderPolicy({kind:activeKind,browse,itemCount:items.length,total,startOffset,visibleItemCount:visibleItems().length,podcast:{show:podcastCatalogue.show,episodeCount:podcastCatalogue.episodes.length,total:podcastCatalogue.total},audiobook:{group:audiobookCatalogue.group,bookCount:audiobookCatalogue.books.length,groupCount:audiobookCatalogue.series.length,total:audiobookCatalogue.total},music:{selectedGroup:musicCatalogue.selectedGroup,groupCount:musicCatalogue.groups.length,total:musicCatalogue.total}})
     if(activeKind==='music'&&browse==='tracks')$('#status').textContent=''
-    $('#audio-load-more').hidden=policy.loadMoreHidden;$('#audio-load-more').disabled=false;$('#audio-load-more').textContent=policy.loadMoreLabel;$('#audio-play-all').hidden=policy.playAllHidden;$('#audio-play-all').disabled=policy.playAllDisabled
+    $('#audio-load-more').hidden=policy.loadMoreHidden;$('#audio-load-more').disabled=false;$('#audio-load-more').textContent=policy.loadMoreLabel
     const sections=[...$('#audio-items').querySelectorAll(':scope > .audio-item,:scope > .audio-group,:scope > .music-group-grid > .music-group-card,:scope > .podcast-card,:scope > .podcast-list-group,:scope > .audiobook-series-row,:scope > .audiobook-series-grid > .audiobook-series-card,:scope > .podcast-cover-grid > .podcast-card')]
     const musicSort=sortKey()
     const navigableMusic=activeKind==='music'&&musicAlphabetEnabled({browse,sort:musicSort,selectedGroup:musicCatalogue.selectedGroup,selectedArtist:musicCatalogue.selectedArtist})
@@ -246,7 +246,7 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
     $, primaryAudio, secondaryAudio, player, playerChrome, progress, save,
     getAudio: () => audio, setAudio: value => { audio = value },
     getActive: () => active, setActive: value => { active = value },
-    visibleItems, music, playbackOrder, open, adjacent, adjacentItem, gapless,
+    music, playbackOrder, open, adjacent, adjacentItem, gapless,
     audiobookChapters, context, replayGain, playbackSession,
     directPlaybackEnabled: () => effectivePlaybackQuality() === 'maximum',
   })

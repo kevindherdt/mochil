@@ -86,3 +86,14 @@ test('podcast rows retain descriptions, publication details, and download action
   assert.match(html, /2 days ago · 1\.0 MB/)
   assert.match(html, /audio-quick-download/)
 })
+
+test('a podcast episode says plainly whether the server has it, and the arrow saves it there', () => {
+  const episode = { library_id:'podcasts', id:'9', library_kind:'podcasts', title:'Episode 9', modified:1, size:1048576, download_url:'/episode' }
+  const missing = view().row(episode)
+  assert.doesNotMatch(missing, /On server/)
+  assert.match(missing, /data-action="server-save" data-state="idle"/)
+  assert.match(missing, /class="audio-quick-download audio-quick-device" href="\/episode" download/, 'saving to the device stays available')
+  const saved = view().row({ ...episode, server_downloaded: true })
+  assert.match(saved, /2 days ago · 1\.0 MB · On server/)
+  assert.match(saved, /data-state="ready"/)
+})

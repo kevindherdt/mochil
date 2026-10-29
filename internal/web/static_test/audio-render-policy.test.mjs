@@ -14,7 +14,6 @@ const base = {
 test("music roots distinguish finite destinations from paged catalogues", () => {
   const discovery = audioRenderPolicy({ ...base, kind: "music", browse: "discover" });
   assert.equal(discovery.loadMoreHidden, true);
-  assert.equal(discovery.playAllHidden, true);
 
   const albums = audioRenderPolicy({
     ...base,
@@ -44,7 +43,6 @@ test("recycled track windows count their retained offset", () => {
 test("podcast and audiobook play-all waits for an actionable complete group", () => {
   const podcastRoot = audioRenderPolicy({ ...base, kind: "podcasts", browse: "" });
   assert.equal(podcastRoot.loadMoreHidden, true);
-  assert.equal(podcastRoot.playAllHidden, true);
 
   const podcastShow = audioRenderPolicy({
     ...base,
@@ -54,8 +52,6 @@ test("podcast and audiobook play-all waits for an actionable complete group", ()
     podcast: { show: "A show", episodeCount: 4, total: 8 },
   });
   assert.equal(podcastShow.loadMoreHidden, false);
-  assert.equal(podcastShow.playAllHidden, false);
-  assert.equal(podcastShow.playAllDisabled, false);
 
   const partialAudiobookSeries = audioRenderPolicy({
     ...base,
@@ -65,5 +61,4 @@ test("podcast and audiobook play-all waits for an actionable complete group", ()
     audiobook: { group: "A series", bookCount: 4, total: 8 },
   });
   assert.equal(partialAudiobookSeries.loadMoreHidden, false);
-  assert.equal(partialAudiobookSeries.playAllHidden, true);
 });

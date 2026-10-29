@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.13"
-	androidAppVersionCode = 264
+	androidAppVersion     = "0.18.14"
+	androidAppVersionCode = 265
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -27,7 +27,7 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		"download_url": "/api/android/v1/app.apk",
 		"release_notes": map[string][]string{
 			"improvements": {
-				"A podcast show whose feed could not be refreshed now says so, and that its saved episodes are still available.",
+				"Podcast episodes the server has already saved are marked On server.",
 			},
 		},
 	})

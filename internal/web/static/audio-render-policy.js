@@ -62,10 +62,5 @@ export function audioRenderPolicy({
           : groupedMusic
             ? "Load more collections"
             : "Load more",
-    playAllHidden:
-      kind === "music" ||
-      (kind === "podcasts" && !podcast.show) ||
-      (kind === "audiobooks" && (!audiobook.group || loaded < available)),
-    playAllDisabled: visibleItemCount === 0,
   };
 }

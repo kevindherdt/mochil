@@ -21,7 +21,6 @@ export const audioLibraryHTML = `
           <div class="audio-analysis-action" id="audio-analysis-action" hidden><button id="audio-analyze" type="button">Check loudness</button><small id="audio-analysis-status"></small></div>
         </div>
       </details>
-      <button class="audio-play-all" id="audio-play-all" aria-label="Play all" title="Play all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7 9 5-9 5Z" /></svg></button>
       <button id="podcast-manage-toggle" hidden aria-label="Find a podcast show" title="Find a show" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5.5" /><path d="m14 14 4.5 4.5M18.5 5v6M15.5 8h6" /></svg></button>
       </div>
       <nav class="music-destinations" id="music-destinations" aria-label="Browse music" hidden></nav>

@@ -331,6 +331,16 @@ func (m *multiServer) podcastMedia(w http.ResponseWriter, r *http.Request) {
 	m.podcastStreamLogger().Info("podcast stream", "episode_id", id, "status", response.StatusCode, "range", request.Header.Get("Range") != "", "upstream_ms", upstreamMS, "bytes", copied, "duration_ms", time.Since(upstreamStarted).Milliseconds(), "copy_error", copyErr != nil)
 }
 
+// podcastSavedOnServer says whether the server itself has downloaded the episode (as opposed to a file that happens
+// to sit in the podcast folder), so the shelf can mark it as available without the feed.
+func (m *multiServer) podcastSavedOnServer(id string) bool {
+	if m.podcastDownloads == nil {
+		return false
+	}
+	_, saved := m.podcastDownloads.Path(id)
+	return saved
+}
+
 func (m *multiServer) podcastStreamLogger() *slog.Logger {
 	if m.root != nil && m.root.log != nil {
 		return m.root.log

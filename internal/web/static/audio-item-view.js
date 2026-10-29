@@ -1,3 +1,4 @@
+import { serverSaveHTML } from './podcast-server-save.js?v=1'
 import { mediaClock } from './media-clock.js?v=1'
 import { musicArtworkMonogram } from './music-artwork-fallback.js?v=1'
 
@@ -46,9 +47,9 @@ export function createAudioItemView({ escapeHTML, relativePublishedDate, playlis
         ? musicActions(item)
         : `${isPodcast ? `<button data-action="played"><svg viewBox="0 0 24 24">${icons.check}</svg>${played ? 'Mark unplayed' : 'Mark played'}</button>` : ''}<a href="${escapeHTML(item.download_url)}" download><svg viewBox="0 0 24 24">${icons.download}</svg>Download</a>`
     const quickPlayed = !dashboard && isPodcast ? `<button class="audio-quick-played" data-action="played" aria-label="${played ? 'Mark as unplayed' : 'Mark as played'}"><svg viewBox="0 0 24 24" aria-hidden="true">${icons.check}</svg></button>` : ''
-    const quickDownload = !dashboard && isPodcast ? `<a class="audio-quick-download" href="${escapeHTML(item.download_url)}" download aria-label="Download ${escapeHTML(item.title)}"><svg viewBox="0 0 24 24" aria-hidden="true">${icons.download}</svg></a>` : ''
+    const quickDownload = !dashboard && isPodcast ? `${serverSaveHTML(item, escapeHTML)}<a class="audio-quick-download audio-quick-device" href="${escapeHTML(item.download_url)}" download aria-label="Save to this device: ${escapeHTML(item.title)}" title="Save to this device"><svg viewBox="0 0 24 24" aria-hidden="true">${icons.download}</svg></a>` : ''
     const menu = dashboard || isPodcast ? '' : `<details class="audio-more"><summary aria-label="More options for ${escapeHTML(item.title)}"><svg viewBox="0 0 24 24" aria-hidden="true">${icons.more}</svg></summary><div>${actions}</div></details>`
-    const podcastDetails = isPodcast ? [relativePublishedDate(item.modified), fileSize(item.size)].filter(Boolean).join(' · ') : ''
+    const podcastDetails = isPodcast ? [relativePublishedDate(item.modified), fileSize(item.size), item.server_downloaded ? 'On server' : ''].filter(Boolean).join(' · ') : ''
     const description = isPodcast && item.description ? `<span class="podcast-episode-description">${escapeHTML(item.description)}</span>` : ''
     const glyph = isPodcast && !dashboard ? '' : `<span class="audio-glyph"><b aria-hidden="true">${escapeHTML(musicArtworkMonogram(item.album || item.series || item.title))}</b></span>`
     return `<article class="audio-item${played ? ' is-played' : ''}${isPodcast ? ' podcast-episode' : ''}" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}"><button class="audio-open">${glyph}<span><strong>${escapeHTML(item.title)}</strong>${description}<small>${escapeHTML([meta, podcastDetails].filter(Boolean).join(' · '))}</small>${showProgress && fraction ? `<i style="--progress:${fraction}%"></i>` : ''}</span></button>${quickPlayed}${quickDownload}${menu}${dashboard ? '<button class="audio-dismiss" aria-label="Remove from Continue listening"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>' : ''}</article>`

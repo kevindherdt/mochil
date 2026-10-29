@@ -22,7 +22,6 @@ test("audio library template retains browse, podcast, and paging contracts", () 
     "audiobook-item-layout-field",
     "audiobook-item-layout",
     "audio-sort",
-    "audio-play-all",
     "audio-analysis-action",
     "audio-analyze",
     "audio-analysis-status",
