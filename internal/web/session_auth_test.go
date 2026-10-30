@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"opdshelf/internal/accounts"
 	"opdshelf/internal/catalog"
@@ -209,7 +210,7 @@ func TestLoginPageDoesNotRenderConfiguredCredentials(t *testing.T) {
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	body := response.Body.String()
-	if strings.Contains(body, "reader") || strings.Contains(body, "secret") || !strings.Contains(body, `autocomplete="new-password"`) {
+	if strings.Contains(body, "reader") || strings.Contains(body, "secret") || !strings.Contains(body, `autocomplete="current-password"`) || !strings.Contains(body, `autocomplete="username"`) {
 		t.Fatalf("login page rendered credentials or omitted password guidance: %s", body)
 	}
 	if response.Header().Get("Cache-Control") != "no-store" {
@@ -322,4 +323,27 @@ func authenticatedMulti(t *testing.T) http.Handler {
 		}
 	})
 	return handler
+}
+
+func TestRememberMeKeepsTheSessionForAMonthAndOtherwiseTwelveHours(t *testing.T) {
+	for _, tc := range []struct {
+		remember string
+		want     time.Duration
+	}{{"1", rememberLifetime}, {"", sessionLifetime}} {
+		handler := authenticatedMulti(t)
+		form := url.Values{"username": {"reader"}, "password": {"secret"}, "next": {"/"}}
+		if tc.remember != "" {
+			form.Set("remember", tc.remember)
+		}
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, loginPOST(t, handler, form))
+		cookies := response.Result().Cookies()
+		if len(cookies) != 1 || cookies[0].MaxAge != int(tc.want.Seconds()) {
+			t.Fatalf("remember=%q cookie = %#v, want MaxAge %v", tc.remember, cookies, tc.want)
+		}
+	}
+	short, long := webSession{created: time.Now().Add(-3 * time.Hour), seen: time.Now().Add(-3 * time.Hour)}, webSession{created: time.Now().Add(-3 * time.Hour), seen: time.Now().Add(-3 * time.Hour), remember: true}
+	if !short.expired(time.Now()) || long.expired(time.Now()) {
+		t.Fatalf("an idle ordinary session should expire and a remembered one should not")
+	}
 }

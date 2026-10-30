@@ -21,6 +21,7 @@ const (
 	sessionCookieName  = "bobobooks_session"
 	sessionLifetime    = 12 * time.Hour
 	sessionIdleLimit   = 2 * time.Hour
+	rememberLifetime   = 30 * 24 * time.Hour // "Remember me": one month, as long as it is used at least that often
 	loginTokenLifetime = 10 * time.Minute
 	maxSessions        = 128
 	maxLoginTokens     = 512
@@ -30,6 +31,15 @@ type webSession struct {
 	created  time.Time
 	seen     time.Time
 	identity accounts.Identity
+	remember bool
+}
+
+// expired applies the short limits to an ordinary sign-in and the long one to "Remember me".
+func (s webSession) expired(now time.Time) bool {
+	if s.remember {
+		return now.Sub(s.created) > rememberLifetime || now.Sub(s.seen) > rememberLifetime
+	}
+	return now.Sub(s.created) > sessionLifetime || now.Sub(s.seen) > sessionIdleLimit
 }
 
 type loginAttempts struct {
@@ -197,12 +207,17 @@ func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.clearFailure(remote)
-	token, ok := a.createSession(identity)
+	remember := r.Form.Get("remember") == "1"
+	token, ok := a.createSession(identity, remember)
 	if !ok {
 		http.Error(w, "Could not start a secure session", http.StatusServiceUnavailable)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: token, Path: "/", HttpOnly: true, Secure: requestIsHTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: int(sessionLifetime.Seconds())})
+	maxAge := sessionLifetime
+	if remember {
+		maxAge = rememberLifetime
+	}
+	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: token, Path: "/", HttpOnly: true, Secure: requestIsHTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: int(maxAge.Seconds())})
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
@@ -216,7 +231,7 @@ func (a *sessionAuth) logout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-func (a *sessionAuth) createSession(identity accounts.Identity) (string, bool) {
+func (a *sessionAuth) createSession(identity accounts.Identity, remember bool) (string, bool) {
 	token, ok := randomToken(32)
 	if !ok {
 		return "", false
@@ -234,7 +249,7 @@ func (a *sessionAuth) createSession(identity accounts.Identity) (string, bool) {
 		}
 		delete(a.sessions, oldestKey)
 	}
-	a.sessions[sessionKey(token)] = webSession{created: now, seen: now, identity: identity}
+	a.sessions[sessionKey(token)] = webSession{created: now, seen: now, identity: identity, remember: remember}
 	a.mu.Unlock()
 	return token, true
 }
@@ -247,7 +262,7 @@ func (a *sessionAuth) validSession(r *http.Request) (accounts.Identity, bool) {
 	key, now := sessionKey(cookie.Value), a.now()
 	a.mu.Lock()
 	session, ok := a.sessions[key]
-	if !ok || now.Sub(session.created) > sessionLifetime || now.Sub(session.seen) > sessionIdleLimit {
+	if !ok || session.expired(now) {
 		delete(a.sessions, key)
 		a.mu.Unlock()
 		return accounts.Identity{}, false
@@ -343,7 +358,7 @@ func (a *sessionAuth) consumeLoginToken(token string) bool {
 
 func (a *sessionAuth) pruneLocked(now time.Time) {
 	for key, session := range a.sessions {
-		if now.Sub(session.created) > sessionLifetime || now.Sub(session.seen) > sessionIdleLimit {
+		if session.expired(now) {
 			delete(a.sessions, key)
 		}
 	}
@@ -408,4 +423,4 @@ func setAuthSecurityHeaders(w http.ResponseWriter) {
 
 var loginPageTemplate = template.Must(template.New("login").Parse(`<!doctype html>
 <html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>Sign in · BoboBooks</title><link rel="stylesheet" href="/assets/design-tokens.css"><link rel="stylesheet" href="/assets/login.css"></head>
-<body><main><section aria-labelledby="login-title"><a class="wordmark" href="/login" aria-label="BoboBooks"><span>B</span> BoboBooks</a><div><h1 id="login-title">Welcome back</h1><p class="intro">Sign in to open your books and media.</p></div><form method="post" action="/login" autocomplete="off"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="{{.Next}}"><label>Username<input name="username" required maxlength="128" autocapitalize="none" autocomplete="off" spellcheck="false"></label><label>Password<input name="password" type="password" required maxlength="256" autocomplete="new-password"></label>{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}<button type="submit">Sign in</button></form><small>Use a private window on shared devices. Signing out ends this browser session.</small></section></main></body></html>`))
+<body><main><section aria-labelledby="login-title"><a class="wordmark" href="/login" aria-label="BoboBooks"><span>B</span> BoboBooks</a><div><h1 id="login-title">Welcome back</h1><p class="intro">Sign in to open your books and media.</p></div><form method="post" action="/login"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="{{.Next}}"><label>Username<input name="username" required maxlength="128" autocapitalize="none" autocomplete="username" spellcheck="false"></label><label>Password<input name="password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="remember"><input type="checkbox" name="remember" value="1" checked><span>Keep me signed in on this device</span></label>{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}<button type="submit">Sign in</button></form><small>Staying signed in lasts up to a month. Use a private window on shared devices; signing out ends it.</small></section></main></body></html>`))
