@@ -65,3 +65,7 @@
   body:has(#video-index:not([hidden])) .shell-context{width:auto;height:44px}
   body:has(#video-index:not([hidden])) .shell-context .library-tools{width:auto}
 }
+
+/* Video libraries have no tabs, so the layout toggle sits flush right beside the other bar icons (the tab grid left an empty column after it). */
+body:has(#video-index:not([hidden])) .browse-controls{display:flex;justify-content:flex-end}
+body:has(#video-index:not([hidden])) .browse-controls::before{display:none}
