@@ -17,7 +17,7 @@ import (
 
 const (
 	editorMaximumBody   = 1 << 20
-	editorMaximumPage   = 200
+	editorMaximumPage   = 1000
 	editorMaximumEdits  = 2000
 	editorUndoRemembers = 20
 )

@@ -6,10 +6,12 @@ import { mountTools, resumeJobs } from "./editor-tools.js?v=7";
 import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
 import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=6";
+import { rowHTML, spacerHTML } from "./editor-rows.js?v=2";
+import { scrollTopFor, stillCovers, windowFor } from "./virtual-rows.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
-const PAGE = 200;
+const PAGE = 1000; // rows asked for at a time; all of them are kept, only the visible ones are drawn
 const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch (_) {} };
 const recall = (key) => { try { return localStorage.getItem(key); } catch (_) { return null; } };
@@ -49,7 +51,7 @@ const shown = (row) => withPending(row, state.pending);
 const status = (text) => { $("#ed-status").textContent = text; };
 
 async function loadRows(append = false) {
-  const target = append ? state.rows.length + PAGE : Math.max(state.rows.length, PAGE);
+  const target = Infinity;
   const rows = [];
   let reply;
   try {
@@ -79,6 +81,27 @@ const fitTable = fitHeight($(".ed-scroll"));
 const RESIZE = '<span class="ed-resize" data-resize title="Drag to resize; double-click to reset" aria-hidden="true"></span>';
 bindResize({ head: $("#ed-head"), grid: $("#ed-grid"), widths: state.widths, ids: () => visibleColumns(state.columns).map((column) => column.id), comfortable: () => state.density === "comfortable", onChange: (widths) => remember("bobobooks-editor-widths", JSON.stringify(widths)) });
 
+// Only the rows in view are drawn; spacers above and below stand in for the rest (see virtual-rows.js).
+let drawn = null;
+let rowHeight = 0;
+function drawRows(force = false) {
+  const box = $(".ed-scroll");
+  const head = $("#ed-head").offsetHeight;
+  const view = { scrollTop: box.scrollTop, viewport: Math.max(0, box.clientHeight - head), rowHeight: rowHeight || (state.density === "comfortable" ? 85 : 33), count: state.rows.length };
+  if (!force && drawn && stillCovers(drawn, view)) return;
+  const columns = visibleColumns(state.columns);
+  const editable = editableColumns();
+  const part = windowFor(view);
+  const wide = columns.length + (state.density === "comfortable" ? 3 : 2); // checkbox, cover (comfortable only), the columns, the blank end
+  $("#ed-body").innerHTML = spacerHTML(part.before, wide) +
+    state.rows.slice(part.start, part.end).map((row, offset) => rowHTML(row, shown(row), part.start + offset, { columns, editable, state })).join("") +
+    spacerHTML(part.after, wide);
+  drawn = part;
+  const first = $("#ed-body tr[data-id]");
+  if (first && first.offsetHeight && first.offsetHeight !== rowHeight) { rowHeight = first.offsetHeight; drawn = null; drawRows(true); }
+}
+$(".ed-scroll").addEventListener("scroll", () => { if (!state.editing) drawRows(); }, { passive: true });
+
 function render() {
   document.body.classList.toggle("ed-comfortable", state.density === "comfortable");
   document.querySelectorAll("[data-density]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.density === state.density)));
@@ -97,34 +120,9 @@ function render() {
   $("#ed-all").checked = state.selected.size > 0 && state.selected.size === state.rows.length;
   $("#ed-all").onchange = (event) => { state.selected = event.target.checked ? new Set(state.rows.map((row) => row.id)) : new Set(); render(); };
   $("#ed-columns-list").innerHTML = COLUMNS.map((column) => `<label><input type="checkbox" data-column="${escapeHTML(column.id)}" ${state.columns.includes(column.id) ? "checked" : ""}> ${escapeHTML(column.label)}${column.custom ? `<button type="button" class="ed-quiet ed-remove-column" data-remove-column="${escapeHTML(column.id)}" aria-label="Remove column ${escapeHTML(column.label)}" title="Remove this column">×</button>` : ""}</label>`).join("") + '<button type="button" class="ed-add-column" data-add-column>＋ Add a column…</button>';
-  const rows = state.rows.map((row, index) => ({ row, view: shown(row), index }));
-  $("#ed-body").innerHTML = rows.map(({ row, view, index }) => {
-    const changed = state.pending[row.id] || {};
-    const cells = columns.map((column) => {
-      if (column.field) {
-        const col = editable.indexOf(column);
-        const full = fieldValue(view, column.field);
-        const focus = state.focus.row === index && state.focus.col === col;
-        return `<td data-field="${column.field}" data-row="${index}" data-col="${col}" data-changed="${column.field in changed}" data-focus="${focus}" class="${column.num ? "ed-num" : ""}" title="${escapeHTML(full)}">${escapeHTML(cellText(view, column.field))}</td>`;
-      }
-      if (column.id === "progress") return `<td class="ed-num">${escapeHTML(progressText(row))}</td>`;
-      if (column.id === "words" || column.id === "pages") return `<td class="ed-num">${countText(row[column.id])}</td>`;
-      if (column.id === "match") return `<td title="${escapeHTML(row.match_note || "")}">${escapeHTML(row.match ? `${row.match.title} · ${scoreText(row.match.score)}${row.match_clear ? "" : " ?"}` : "")}</td>`;
-      if (column.id === "isbn_found") return `<td title="${escapeHTML(row.isbn_note || "")}">${escapeHTML(row.isbn_found || "")}</td>`;
-      if (column.id === "format") return `<td>${escapeHTML((row.format || "").toUpperCase())}</td>`;
-      if (column.id === "folder") return `<td title="${escapeHTML(folderOf(row))}">${escapeHTML(folderOf(row))}</td>`;
-      if (column.id === "library_folder") return `<td title="${escapeHTML(state.libraryFolder)}">${escapeHTML(state.libraryFolder)}</td>`;
-      if (column.id === "path") return `<td title="${escapeHTML(row.path)}">${escapeHTML(row.path)}</td>`;
-      const badges = (row.issues || []).map((issue) => `<span class="ed-badge ${issue === "side_story" ? "" : "warn"}">${escapeHTML(issueText(issue))}</span>`).join("") +
-        (state.resets.has(row.id) ? '<span class="ed-badge edited">Will reset</span>' : row.edited ? '<span class="ed-badge edited">Edited</span>' : "");
-      return `<td>${badges}</td>`;
-    }).join("");
-    return `<tr data-id="${escapeHTML(row.id)}" data-selected="${state.selected.has(row.id)}"><td><input type="checkbox" data-select="${escapeHTML(row.id)}" aria-label="Select ${escapeHTML(row.title)}" ${state.selected.has(row.id) ? "checked" : ""}></td>` +
-      `<td>${state.density === "comfortable" ? `<img loading="lazy" alt="" src="/covers/${encodeURIComponent(state.library)}/${encodeURIComponent(row.id)}">` : ""}</td>${cells}<td class="ed-fill"></td></tr>`;
-  }).join("");
-  const more = state.rows.length < state.total;
-  $("#ed-more").hidden = !more;
-  $("#ed-more").textContent = `Load more (${state.total - state.rows.length} left)`;
+  drawn = null;
+  drawRows();
+  $("#ed-more").hidden = true;
   status(state.total ? `Showing ${state.rows.length} of ${state.total} books` : "No books match.");
   const count = state.selected.size;
   $("#ed-selection").hidden = count === 0;
@@ -145,6 +143,10 @@ function moveFocus(dRow, dCol) {
   const col = Math.min(editableColumns().length - 1, Math.max(0, state.focus.col + dCol));
   state.focus = { row, col };
   document.querySelectorAll('td[data-focus="true"]').forEach((cell) => { cell.dataset.focus = "false"; });
+  const box = $(".ed-scroll");
+  const header = $("#ed-head").offsetHeight;
+  const top = scrollTopFor(row, { scrollTop: box.scrollTop, viewport: box.clientHeight, rowHeight, header });
+  if (top !== box.scrollTop) { box.scrollTop = top; drawRows(); }
   const cell = cellAt(row, col);
   if (cell) { cell.dataset.focus = "true"; cell.scrollIntoView({ block: "nearest", inline: "nearest" }); }
 }
