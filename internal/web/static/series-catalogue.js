@@ -146,6 +146,7 @@ export function createSeriesCatalogue({
   }
 
   function bindListActions(search) {
+    cards.installCoverFallbacks(index);
     collections.installActions(index);
     index
       .querySelectorAll(".series-row:not([data-ready])")
@@ -201,7 +202,7 @@ export function createSeriesCatalogue({
       series
         .map((item, position) => {
           const detail = context(item);
-          return `<details class="series-row" data-index="${start + position}" data-bucket="${escapeHTML(item.bucket || '#')}"><summary><span><strong>${escapeHTML(item.name)}</strong>${detail ? `<small>${escapeHTML(detail)}</small>` : ""}</span><span class="series-count">${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}</span><button class="collection-save series-row-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></summary><div class="series-books"><p>Loading books…</p></div></details>`;
+          return `<details class="series-row" data-index="${start + position}" data-bucket="${escapeHTML(item.bucket || '#')}"><summary><span><strong>${escapeHTML(item.name)}</strong>${detail ? `<small>${escapeHTML(detail)}</small>` : ""}</span><span class="series-count">${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}</span><span class="series-row-cover"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(item.name)}" alt=""></span><button class="collection-save series-row-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></summary><div class="series-books"><p>Loading books…</p></div></details>`;
         })
         .join(""),
     );

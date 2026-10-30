@@ -1,0 +1,32 @@
+/* List layouts for books: every row is a roomy rounded card like the cover grids, laid out in columns on wide screens
+   instead of one thin line across the page. Series rows carry a cover and open full width; book rows show a larger cover. */
+.series-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:14px;align-items:start;border-top:0}
+.series-list .series-row{border:1px solid var(--card-border);border-radius:var(--card-radius);background:var(--card-bg);transition:border-color .2s ease,box-shadow .2s ease}
+.series-list .series-row[open]{grid-column:1/-1}
+.series-list .series-row>summary{min-height:92px;padding:12px 88px 12px 12px;grid-template-columns:56px minmax(0,1fr) auto;gap:14px}
+.series-list .series-row>summary>.series-row-cover{grid-column:1;grid-row:1;display:block;width:56px;height:76px;overflow:hidden;border-radius:var(--r-8);background:var(--raised);box-shadow:0 6px 16px #0006}
+.series-list .series-row>summary>.series-row-cover img{width:100%;height:100%;object-fit:cover}
+.series-list .series-row>summary>span:first-child{grid-column:2;grid-row:1}
+.series-list .series-row>summary>.series-count{grid-column:3;grid-row:1;padding:3px 10px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--kind-book) 16%,transparent);color:var(--kind-book);font-weight:650}
+.series-list .series-row>summary::after{top:41px}
+.series-list .series-row[open]>summary::after{top:47px}
+.series-list details.series-row>summary>button.series-row-save{top:24px}
+.series-list .series-row>.series-books{padding:6px 14px 18px}
+.series-list .series-row:hover{border-color:var(--card-hover-border)}
+.book-list,.series-books .book-list{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px;border-top:0}
+.book-list .book-list-item{min-height:104px;padding:10px 6px 10px 12px;border:1px solid var(--card-border);border-radius:var(--card-radius);background:var(--card-bg);transition:border-color .2s ease,transform .2s ease}
+.book-list .book-list-item .book-open{grid-template-columns:60px minmax(0,1fr);gap:16px}
+.book-list .book-list-cover{width:60px;height:90px;border-radius:var(--r-8);box-shadow:0 8px 18px #0007}
+.book-list .book-list-item .book-list-copy strong{font-size:var(--fs-15,15px)}
+.book-list .book-list-item:hover{border-color:var(--card-hover-border)}
+@media (hover:hover) and (pointer:fine){.book-list .book-list-item:hover{transform:translateY(-2px)}}
+@media (max-width:760px){
+  .series-list,.book-list{grid-template-columns:minmax(0,1fr)}
+  .series-list .series-row>summary{min-height:84px;padding-right:44px}
+  .series-books .book-list{grid-template-columns:minmax(0,1fr)}
+  .series-list .series-row>summary>.series-row-cover{width:48px;height:66px}
+  .series-list .series-row>summary{grid-template-columns:48px minmax(0,1fr)}
+  .series-list .series-row>summary::after{top:37px}
+  .series-list .series-row[open]>summary::after{top:43px}
+}
+@media (prefers-reduced-motion:reduce),(prefers-contrast:more){.series-list .series-row,.book-list .book-list-item{transition:none}.book-list .book-list-item:hover{transform:none}}
