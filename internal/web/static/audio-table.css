@@ -1,6 +1,9 @@
 /* Music rows as a table on wide screens: title with its art, artist, album and length, like the sample lists. */
 .audio-table-head{display:none}
 .audio-col{display:none}
+/* Phones keep the stacked row: the old last-child rule must not pick up the time column or lose the title block. */
+#audio-index .audio-open>.audio-col{display:none}
+#audio-index .audio-open>span:not(.audio-glyph):not(.audio-col){display:grid;min-width:0}
 @media (min-width:900px){
   #audio-index[data-kind="music"] .audio-table-head{display:grid;grid-template-columns:40px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) 70px;gap:18px;margin:0 56px 6px 14px;padding:0 0 8px;border-bottom:1px solid var(--card-border);color:var(--muted);font-size:var(--fs-11);font-weight:650;letter-spacing:.08em;text-transform:uppercase}
   .audio-table-head span:last-child{text-align:right}
