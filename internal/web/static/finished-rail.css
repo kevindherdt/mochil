@@ -1,0 +1,18 @@
+/* Finished books on Home: folded by default. */
+.finished-rail{margin:0 0 28px}
+.finished-rail>summary{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--muted);font:650 var(--fs-16)/1 "Source Sans","Segoe UI",sans-serif;list-style:none;cursor:pointer}
+.finished-rail>summary::-webkit-details-marker{display:none}
+.finished-rail>summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .18s ease}
+.finished-rail[open]>summary::before{transform:rotate(45deg)}
+.finished-rail>summary b{padding:2px 9px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--kind-book) 16%,transparent);color:var(--kind-book);font-size:var(--fs-12)}
+.finished-rail[open]>summary{color:var(--text)}
+.finished-track{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:20px 16px;padding-top:12px}
+.finished-item{position:relative;display:grid;grid-template-rows:1fr auto;gap:6px;min-width:0}
+.finished-card{display:grid;gap:4px;min-width:0;color:var(--text);text-decoration:none}
+.finished-art{display:block;aspect-ratio:2/3;overflow:hidden;border:1px solid var(--card-border);border-radius:var(--r-10);background:var(--raised)}
+.finished-art img{display:block;width:100%;height:100%;object-fit:cover}
+.finished-card strong{overflow:hidden;font-size:var(--fs-13);line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.finished-card small{overflow:hidden;color:var(--muted);font-size:var(--fs-12);text-overflow:ellipsis;white-space:nowrap}
+.finished-restore{justify-self:start;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-8);background:transparent;color:var(--muted);font:600 var(--fs-12) "Source Sans",sans-serif;cursor:pointer}
+.finished-restore:hover{color:var(--text);border-color:var(--card-hover-border)}
+.finished-restore:disabled{opacity:.5}

@@ -1,6 +1,6 @@
 import { createBookCards } from "./book-cards.js?v=14";
 import { createCollections } from "./collections.js?v=13";
-import { createReadingDashboard } from "./reading-dashboard.js?v=14";
+import { createReadingDashboard } from "./reading-dashboard.js?v=15";
 import { createJumpBackIn } from "./jump-back-in.js?v=12";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=8";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=66";
@@ -15,6 +15,7 @@ import { requestJSON } from "./http-json.js?v=2";
 import { loadPlaybackQualityPolicy } from "./playback-quality.js?v=2";
 import { createLibraryVisibility } from "./library-visibility.js?v=4";
 import { createActivityMonitor } from "./activity-monitor.js?v=5";
+import { createFinishedRail } from "./finished-rail.js?v=2";
 import { createThemeController } from "./theme-controller.js?v=12";
 import { createSearchController } from "./search-controller.js?v=2";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
@@ -107,10 +108,12 @@ const readingDashboard = createReadingDashboard({
   isLibraryVisible: libraryVisibility.isVisible,
 });
 const jumpBackIn = createJumpBackIn({ document, $, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks, isLibraryVisible: libraryVisibility.isVisible })
+const finishedRail = createFinishedRail({ document, $, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks, isLibraryVisible: libraryVisibility.isVisible })
 // Home loads Continue reading (kept for its data) and Jump back in together.
 const loadContinueReading = readingDashboard.load;
 readingDashboard.load = (...args) => {
   jumpBackIn.load();
+  finishedRail.load();
   return loadContinueReading(...args);
 };
 const mediaNavigator = createMediaSectionNavigator($("#media-alphabet"));
