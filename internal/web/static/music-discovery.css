@@ -166,3 +166,22 @@
     grid-auto-columns: 132px;
   }
 }
+
+/* Recently played is a row of larger covers you can scroll sideways; the other sections stay compact lists. */
+.music-discovery-tracks.is-carousel {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(158px, 190px);
+  gap: 20px;
+  padding: 14px 8px 8px;
+  margin-inline: -8px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.music-discovery-tracks.is-carousel > .music-track-card {
+  scroll-snap-align: start;
+}

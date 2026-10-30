@@ -1,4 +1,4 @@
-import { musicDiscoveryHTML } from './music-discovery.js?v=7'
+import { musicDiscoveryHTML } from './music-discovery.js?v=8'
 import { musicGroupArtworkURL, musicGroupGridHTML, musicTrackGroupHeadingHTML } from './music-group-view.js?v=7'
 import { musicPlaylistDetailHTML, musicPlaylistOverviewHTML } from './music-playlist-view.js?v=6'
 import { musicTrackCollectionHTML } from './music-track-collection.js?v=1'
@@ -7,7 +7,7 @@ import { musicTrackCollectionHTML } from './music-track-collection.js?v=1'
 export function musicLibraryView({ browse, discovery, catalogue, playlists, selectedPlaylist, favorites, queue, items, layout, row, card, albumRow, escapeHTML, loadErrors = {}, collectionLimit = Number.POSITIVE_INFINITY }) {
   if (browse === 'discover') return {
     status: musicAccountLoadStatus(loadErrors),
-    html: musicDiscoveryHTML({ ...discovery, playlists }, { row, escapeHTML, groupArtworkURL: musicGroupArtworkURL }),
+    html: musicDiscoveryHTML({ ...discovery, playlists }, { row, card, escapeHTML, groupArtworkURL: musicGroupArtworkURL }),
     selectedPlaylist,
   }
   if (browse === 'recently-played') {

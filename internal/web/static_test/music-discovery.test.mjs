@@ -43,3 +43,13 @@ test('music discovery distinguishes empty sections from recoverable failures', (
   assert.match(html, /No artists found yet/)
   assert.doesNotMatch(html, /No albums found yet/)
 })
+
+test('Recently played becomes a row of cards when a card renderer is given, and stays a list otherwise', () => {
+  const data = { played: [{ id: 'p1' }], recent: [{ id: 'r1' }], favorites: [], albums: [], artists: [], playlists: [] }
+  const base = { row: item => `<li>${item.id}</li>`, escapeHTML: String, groupArtworkURL: () => '' }
+  const withCards = musicDiscoveryHTML(data, { ...base, card: item => `<article>card ${item.id}</article>` })
+  assert.match(withCards, /is-carousel"><article>card p1<\/article>/)
+  assert.equal((withCards.match(/is-carousel/g) || []).length, 1)
+  assert.match(withCards, /<li>r1<\/li>/)
+  assert.doesNotMatch(musicDiscoveryHTML(data, base), /is-carousel/)
+})
