@@ -88,3 +88,12 @@
 .book-list .book-list-series em{font-style:normal;opacity:.45}
 /* Inside an opened series or author the books come first; "Currently reading" belongs to the shelves. */
 .reading-strip:has(+ .series-index :is(.series-hub,.series-focus-head)){display:none}
+/* Phones: a compact letter strip, air between the tabs and the selector, and a smaller save button that stays inside the card. */
+@media (max-width:600px){
+  .destination-rail{margin-top:8px}
+  .alphabet.alphabet-jump{margin:4px -14px 10px;padding:2px 14px;background:none;backdrop-filter:none;gap:0}
+  .alphabet.alphabet-jump a,.alphabet.alphabet-jump button{min-width:30px;min-height:30px;padding:0;font-size:var(--fs-13)}
+  .series-cover-grid .series-card .series-save{position:absolute;top:18px;right:18px;width:32px;height:32px;min-height:0}
+  .series-cover-grid .series-card .series-save svg{width:16px;height:16px}
+  .series-cover-grid .series-card .series-count-badge{right:16px;bottom:16px}
+}
