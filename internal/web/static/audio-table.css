@@ -15,3 +15,10 @@
   #audio-index[data-kind="music"] .audio-col-artist{color:var(--text)}
   #audio-index[data-kind="music"] .audio-col-time{text-align:right;font-variant-numeric:tabular-nums}
 }
+/* Hovering a row (mouse only) dims its art and shows a play triangle, so the whole row clearly plays. */
+@media (min-width:900px) and (hover:hover) and (pointer:fine){
+  #audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col) .audio-glyph{position:relative;overflow:hidden}
+  #audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col) .audio-glyph::after{content:"";position:absolute;inset:0;background:rgb(0 0 0/.5) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m8 5 11 7-11 7V5Z' fill='white'/%3E%3C/svg%3E") center/18px no-repeat;opacity:0;transition:opacity .14s ease}
+  #audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col):hover .audio-glyph::after,#audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col):focus-within .audio-glyph::after{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){#audio-index[data-kind="music"] .audio-glyph::after{transition:none}}
