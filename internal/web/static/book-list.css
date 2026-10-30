@@ -108,3 +108,5 @@
 @media (min-width:900px){.book-grid.book-list{grid-template-columns:minmax(0,1fr);gap:8px}}
 /* Style containment would restart the row counter at 1 in every row. */
 .book-list.is-numbered .book{contain:layout;content-visibility:visible}
+/* Books inside a collection use the same card width and spacing as the series and All pages. */
+@media (min-width:761px){.collection-index>.grid.book-grid:not(.book-list){grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:clamp(22px,2.4vw,34px)}}
