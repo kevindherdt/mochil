@@ -97,3 +97,5 @@
   .series-cover-grid .series-card .series-save svg{width:16px;height:16px}
   .series-cover-grid .series-card .series-count-badge{right:16px;bottom:16px}
 }
+/* The save button is already 44px; its extra invisible hit area reached over the open/close chevron and opened "Save to collection" by mistake. */
+.series-row .series-row-save::after,.series-cover-grid .series-card .series-save::after{content:none}

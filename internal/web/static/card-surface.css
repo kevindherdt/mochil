@@ -79,7 +79,7 @@
 .music-track-card>.audio-open>small{display:block;margin-top:2px;font-size:var(--fs-13,13px);opacity:.7}
 .music-track-grid{align-items:stretch}.music-track-card{align-content:start}
 /* Not-yet-drawn music cards and rows reserve their real height, so the page does not change length (and jump) as they scroll into view. */
-#audio-index[data-kind="music"] .music-track-card{contain-intrinsic-size:auto 230px}
+#audio-index[data-kind="music"] .audio-item.music-track-card{contain-intrinsic-size:auto 230px}
 @media (min-width:900px){#audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col){contain-intrinsic-size:auto 65px}}
 /* Favorites, the built-in playlist: a heart tile in the accent colour, first in Playlists. */
 .music-playlist-card .music-favorites-art{display:grid;place-items:center;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 70%,#000),color-mix(in srgb,var(--accent) 35%,#7c5cff))}
