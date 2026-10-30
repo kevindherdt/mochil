@@ -1,5 +1,6 @@
 import { mountCollectionDialog } from './collection-dialog-template.js?v=3'
 import { describeRule, fillRule, readRule } from './smart-collection-form.js?v=2'
+import { attachSuggestions } from './field-suggestions.js?v=2'
 
 export function createCollections({ document, $, $$, escapeHTML, requestJSON, bookMarkup, installCoverFallbacks, getSelectedLibrary, getItemLayout, isActive, abortBrowse }) {
 mountCollectionDialog(document)
@@ -70,6 +71,13 @@ async function openCollection(id) {
 }
 
 function bind() {
+  // Author and series suggestions come from the library that is open, with how many books each name has.
+  for (const [selector, kind] of [['#rule-author', 'authors'], ['#rule-series', 'series']]) {
+    attachSuggestions({
+      input: $(selector), document,
+      fetchItems: async text => (await requestJSON(`/api/${kind}?library=${encodeURIComponent(getSelectedLibrary())}&q=${encodeURIComponent(text)}&limit=8`)).data.map(({ name, count }) => ({ name, count })),
+    })
+  }
   $('#create-collection').onclick = async () => {
     const name = $('#collection-name').value.trim()
     if (!name) return
