@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dismissRequest, jumpCardHTML, jumpDetail, jumpItemHTML, kindLabel, mergeJumpItems } from '../static/jump-back-in.js'
+import { readFile } from 'node:fs/promises'
+import { dismissRequest, kindFamily, jumpCardHTML, jumpDetail, jumpItemHTML, kindLabel, mergeJumpItems } from '../static/jump-back-in.js'
 
 const escapeHTML = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
 const book = (id, at, extra = {}) => ({ id, library_id: 'b', library_kind: 'books', title: id, authors: ['A'], cover_url: '/c', read_url: '/r/' + id, fraction: 0.5, updated_at: at, ...extra })
@@ -76,4 +77,22 @@ test('a book with its own recording shows headphones in its tag; one without doe
   assert.match(jumpCardHTML({ type: 'book', item: { ...book('x', 1), read_along: true } }, escapeHTML), /jump-tag-audio/)
   assert.doesNotMatch(jumpCardHTML({ type: 'book', item: book('x', 1) }, escapeHTML), /jump-tag-audio/)
   assert.doesNotMatch(jumpCardHTML({ type: 'video', item: { ...video('x', 1), read_along: true } }, escapeHTML), /jump-tag-audio/)
+})
+
+test('each kind of card gets its colour family, and every family has a chip colour that reads against its own text colour', async () => {
+  assert.equal(kindFamily({ type: 'book', item: book('x', 1) }), 'book')
+  assert.equal(kindFamily({ type: 'video', item: video('x', 1) }), 'video')
+  assert.equal(kindFamily({ type: 'audio', item: audio('x', 1) }), 'audio')
+  assert.equal(kindFamily({ type: 'audio', item: audio('x', 1, 'podcasts') }), 'podcast')
+  assert.match(jumpCardHTML({ type: 'video', item: video('x', 1) }, escapeHTML), /data-family="video"/)
+  assert.match(jumpCardHTML({ type: 'book', item: book('x', 1) }, escapeHTML), /data-family="book"/)
+  const css = await readFile(new URL('../static/card-surface.css', import.meta.url), 'utf8')
+  const lum = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+  for (const family of ['book', 'video', 'audio', 'podcast']) {
+    const fill = css.match(new RegExp(`--kind-${family}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1]
+    const ink = css.match(new RegExp(`--kind-${family}-ink:\\s*(#[0-9a-f]{6})`, 'i'))?.[1]
+    assert.ok(fill && ink, `${family} lacks a chip colour`)
+    const [hi, lo] = [lum(fill), lum(ink)].sort((a, b) => b - a)
+    assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${family} chip text is hard to read`)
+  }
 })

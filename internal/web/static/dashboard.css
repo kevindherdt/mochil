@@ -82,15 +82,19 @@
 .jump-art::before{content:"";position:absolute;inset:-24px;z-index:-1;background:var(--art) center/cover;filter:blur(20px) saturate(1.15);opacity:.6}
 .jump-art img{width:100%;height:100%;object-fit:cover}
 .jump-card[data-kind="books"] .jump-art img,.jump-card[data-kind="light-novels"] .jump-art img,.jump-card[data-kind="manga"] .jump-art img{object-fit:contain;filter:drop-shadow(0 6px 14px #0007)}
-.jump-tag{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:var(--r-6);background:var(--accent);color:var(--accent-ink);font:700 var(--fs-11)/1.5 "Source Sans",sans-serif;letter-spacing:.04em;text-transform:uppercase}
-.jump-go{position:absolute;right:8px;bottom:8px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--accent-ink);opacity:0;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease}
+.jump-card[data-family=book]{--kind:var(--kind-book);--kind-ink:var(--kind-book-ink)}
+.jump-card[data-family=video]{--kind:var(--kind-video);--kind-ink:var(--kind-video-ink)}
+.jump-card[data-family=audio]{--kind:var(--kind-audio);--kind-ink:var(--kind-audio-ink)}
+.jump-card[data-family=podcast]{--kind:var(--kind-podcast);--kind-ink:var(--kind-podcast-ink)}
+.jump-tag{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:var(--r-6);background:var(--kind,var(--accent));color:var(--kind-ink,var(--accent-ink));font:700 var(--fs-11)/1.5 "Source Sans",sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.jump-go{position:absolute;right:8px;bottom:8px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--kind,var(--accent));color:var(--kind-ink,var(--accent-ink));opacity:0;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease}
 .jump-go svg{width:16px;height:16px;fill:currentColor}
 .jump-card strong{margin-top:8px;overflow:hidden;font-size:var(--fs-14);font-weight:620;text-overflow:ellipsis;white-space:nowrap}
 .jump-card small{overflow:hidden;color:var(--muted);font-size:var(--fs-12);text-overflow:ellipsis;white-space:nowrap}
 .jump-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .jump-card:focus-visible .jump-go{opacity:1;transform:none}
 @media(hover:hover) and (pointer:fine){
-  .jump-card:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--surface)}
+  .jump-card:hover{border-color:color-mix(in srgb,var(--kind,var(--accent)) 55%,var(--line));background:var(--surface)}
   .jump-card:hover .jump-go{opacity:1;transform:none}
   :root:not([data-motion=reduced]):not([data-palette=eink]) .jump-card:hover{transform:translateY(-3px)}
 }

@@ -4,6 +4,9 @@ const LABELS = { books: 'Book', 'light-novels': 'Novel', novels: 'Novel', manga:
 
 export const kindLabel = item => LABELS[item.library_kind] || (item.type === 'book' ? 'Book' : 'Media')
 
+/** The colour family of a card: books and their kin share one, and so on. Styled by data-family, so a new kind only needs a line here. */
+export const kindFamily = ({ type, item }) => type === 'book' ? 'book' : type === 'video' ? 'video' : item.library_kind === 'podcasts' ? 'podcast' : 'audio'
+
 const clock = seconds => {
   const total = Math.max(0, Math.round(seconds)), hours = Math.floor(total / 3600), minutes = Math.floor(total % 3600 / 60)
   return hours ? `${hours} h ${minutes} min` : `${Math.max(1, minutes)} min`
@@ -44,8 +47,8 @@ export function jumpCardHTML(entry, escapeHTML) {
     : item.artwork_url ? `<img loading="lazy" decoding="async" src="${escapeHTML(item.artwork_url)}" alt="">` : ''
   const backdrop = art ? ` style="--art:url('${encodeURI(type === 'book' ? item.cover_url || '' : item.artwork_url).replaceAll("'", '%27').replaceAll('(', '%28').replaceAll(')', '%29')}')"` : ''
   const open = type === 'book'
-    ? `<a class="jump-card" href="${escapeHTML(item.read_url)}"`
-    : `<button type="button" class="jump-card" data-jump-type="${type}" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}"`
+    ? `<a class="jump-card" href="${escapeHTML(item.read_url)}" data-family="${kindFamily(entry)}"`
+    : `<button type="button" class="jump-card" data-jump-type="${type}" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}" data-family="${kindFamily(entry)}"`
   const close = type === 'book' ? 'a' : 'button'
   return `${open} data-kind="${escapeHTML(item.library_kind || type)}"><span class="jump-art"${backdrop}>${art}<span class="jump-tag">${escapeHTML(kindLabel(item))}${type === 'book' && item.read_along ? `<span class="jump-tag-audio" title="Has its own recording" role="img" aria-label="Has its own recording">${headphones}</span>` : ''}</span><span class="jump-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></svg></span></span><strong>${escapeHTML(title)}</strong><small>${escapeHTML([who, jumpDetail(entry)].filter(Boolean).join(' · '))}</small></${close}>`
 }
