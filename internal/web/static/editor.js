@@ -1,12 +1,12 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=15";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=16";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
 import { mountTools, resumeJobs } from "./editor-tools.js?v=8";
 import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
-import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=7";
-import { rowHTML, spacerHTML } from "./editor-rows.js?v=5";
+import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=8";
+import { rowHTML, spacerHTML } from "./editor-rows.js?v=7";
 import { collectionsDialog, fillCollectionFilter } from "./editor-collections.js?v=3";
 import { manageCollections } from "./editor-collections-manage.js?v=2";
 import { scrollTopFor, stillCovers, windowFor } from "./virtual-rows.js?v=2";

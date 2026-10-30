@@ -76,3 +76,37 @@ func TestACollectionNeedsBooksAndAName(t *testing.T) {
 		}
 	}
 }
+
+func TestEditorShowsWhereEachBookStandsWithTheHardcoverSync(t *testing.T) {
+	server := editorTestServer(t)
+	server.hardcoverMatches.put(hardcoverMatch{Library: "books", Book: "a1", Title: "Dune", HardcoverID: "1", HardcoverTitle: "Dune", HardcoverAuthors: []string{"Frank Herbert"}, How: "matched", Result: "added", At: 1700000000})
+	server.hardcoverMatches.put(hardcoverMatch{Library: "books", Book: "a2", Title: "Dune Messiah", HardcoverID: "2", HardcoverTitle: "Dune Messiah", How: "linked", Doubt: "Several Hardcover books have this title and author.", At: 1700000000})
+	server.hardcoverSkipped.add(skippedBook{Library: "books", Book: "n1", Title: "Neuromancer"})
+	server.hardcoverIgnored.add(ignoredBook{Library: "books", Book: "s1", Title: "Roxy", Reason: ignoredRemoved})
+	rows := map[string]editorRow{}
+	for _, row := range listEditor(t, server, "").Items {
+		rows[row.ID] = row
+	}
+	want := map[string]string{"a1": "synced", "a2": "doubt", "n1": "nomatch", "s1": "ignored", "u1": ""}
+	for id, state := range want {
+		if rows[id].Hardcover != state {
+			t.Errorf("%s: state %q, want %q", id, rows[id].Hardcover, state)
+		}
+	}
+	if !strings.Contains(rows["a1"].HardcoverNote, "Matched by its title and author to Dune by Frank Herbert") || !strings.Contains(rows["a2"].HardcoverNote, "Linked by hand") || !strings.Contains(rows["a2"].HardcoverNote, "Several Hardcover books") {
+		t.Errorf("notes: %q / %q", rows["a1"].HardcoverNote, rows["a2"].HardcoverNote)
+	}
+	if got := listEditor(t, server, "&filter=hardcover_doubt").Items; len(got) != 1 || got[0].ID != "a2" {
+		t.Errorf("the doubt filter gives %v", got)
+	}
+	if counts := listEditor(t, server, "").Counts; counts["hardcover_ignored"] != 1 || counts["hardcover_doubt"] != 1 || counts["hardcover_nomatch"] != 1 {
+		t.Errorf("counts = %v", counts)
+	}
+	if first := listEditor(t, server, "&sort=hardcover").Items[0]; first.Hardcover != "doubt" {
+		t.Errorf("sorted by Hardcover the first is %q, want doubt (a-z, empty last)", first.Hardcover)
+	}
+	server.cfg.Modules = map[string]bool{"hardcover": false}
+	if row := listEditor(t, server, "&q=dune").Items[0]; row.Hardcover != "" {
+		t.Errorf("with the Hardcover module off nothing is shown: %q", row.Hardcover)
+	}
+}

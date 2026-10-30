@@ -4,8 +4,12 @@ import "opdshelf/internal/catalog"
 
 // findingIssues are the labels the editor's background tools (quality check, ISBN search, Hardcover lookups) put on a
 // book. They only describe what was found: nothing here changes a book.
-func (m *multiServer) findingIssues(lib Library, book catalog.Book) []string {
+func (m *multiServer) findingIssues(lib Library, book catalog.Book, facts hardcoverFacts) []string {
 	found := quickQualityIssues(book)
+	switch state, _ := facts.state(m, lib, book); state {
+	case "doubt", "nomatch", "ignored":
+		found = append(found, "hardcover_"+state)
+	}
 	if m.isbnFound != nil && !hasISBN(book) {
 		if result, searched := m.isbnFound.Get(lib.ID, book.ID, book.Size, book.Modified); searched {
 			switch {
@@ -36,7 +40,8 @@ func (m *multiServer) findingIssues(lib Library, book catalog.Book) []string {
 }
 
 // addFindings fills the editor row's read-only fields from what the background tools found for the book.
-func (m *multiServer) addFindings(row *editorRow, lib Library, book catalog.Book) {
+func (m *multiServer) addFindings(row *editorRow, lib Library, book catalog.Book, facts hardcoverFacts) {
+	row.Hardcover, row.HardcoverNote = facts.state(m, lib, book)
 	if m.isbnFound != nil && !hasISBN(book) {
 		if result, searched := m.isbnFound.Get(lib.ID, book.ID, book.Size, book.Modified); searched {
 			row.IsbnFound, row.IsbnNote = result.Own, isbnNote(result)

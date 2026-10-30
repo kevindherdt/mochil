@@ -134,6 +134,10 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			if x, y := matchScoreOf(a), matchScoreOf(b); x != y {
 				return map[bool]int{true: -1, false: 1}[x < y]
 			}
+		case "hardcover":
+			if c := emptyLast(a.Hardcover, b.Hardcover); c != 0 {
+				return c
+			}
 		case "collections":
 			if c := emptyLast(strings.Join(a.Collections, ", "), strings.Join(b.Collections, ", ")); c != 0 {
 				return c
@@ -210,6 +214,8 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			return r.Match == nil
 		case "collections":
 			return len(r.Collections) == 0
+		case "hardcover":
+			return r.Hardcover == ""
 		}
 		return strings.HasPrefix(column, "#") && r.Custom[column] == ""
 	}

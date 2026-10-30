@@ -95,6 +95,9 @@ type editorRow struct {
 	MatchNote  string          `json:"match_note"`
 	// Collections names the collections this book is in.
 	Collections []string `json:"collections"`
+	// Hardcover is where the book stands with the Hardcover sync (see hardcoverFacts.state); the note says why.
+	Hardcover     string `json:"hardcover"`
+	HardcoverNote string `json:"hardcover_note"`
 }
 
 // editorIssues names what a person should look at on each book. Duplicates need the whole library, so they are found
@@ -227,9 +230,9 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	books := lib.Store.Books()
-	issues := editorIssues(books)
+	issues, facts := editorIssues(books), m.hardcoverFacts()
 	for _, book := range books {
-		issues[book.ID] = append(issues[book.ID], m.findingIssues(lib, book)...)
+		issues[book.ID] = append(issues[book.ID], m.findingIssues(lib, book, facts)...)
 	}
 	custom := map[string]map[string]string{}
 	if m.customColumns != nil {
@@ -245,7 +248,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 		row := editorRow{ID: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Series: book.Series, SeriesIndex: book.SeriesIndex, Format: book.Format, Tags: append([]string{}, book.Tags...), Publisher: book.Publisher, Published: book.Published, Language: book.Language,
 			Rating: float64(book.Rating) / 2, Description: book.Description, Identifiers: editorIdentifiers(book.Identifiers), TitleSort: book.TitleSort, AuthorSort: strings.Join(book.AuthorSort, " & "),
 			Path: book.Path, Edited: edited, Issues: issues[book.ID], Custom: custom[book.ID]}
-		m.addFindings(&row, lib, book)
+		m.addFindings(&row, lib, book, facts)
 		row.Collections = append([]string{}, inCollections.names[book.ID]...)
 		if within != "" && !inCollections.books[within][book.ID] {
 			continue

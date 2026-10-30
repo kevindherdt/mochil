@@ -20,6 +20,7 @@ const BASE_COLUMNS = [
   { id: "description", label: "Description", field: "description", sort: "description" },
   { id: "format", label: "Format", sort: "format", on: true },
   { id: "collections", label: "Collections", sort: "collections" },
+  { id: "hardcover", label: "Hardcover", sort: "hardcover" },
   { id: "path", label: "File", sort: "path" },
   { id: "folder", label: "Folder", sort: "path" },
   { id: "library_folder", label: "Library folder", sort: "library_folder" },
@@ -218,11 +219,14 @@ const ISSUE_TEXT = {
   isbn_unsure: "ISBN: several, not sure which",
   match_found: "Hardcover match found",
   match_unsure: "Hardcover match unsure",
+  hardcover_doubt: "Hardcover match to check",
+  hardcover_nomatch: "Not on Hardcover",
+  hardcover_ignored: "Left out of Hardcover sync",
   match_none: "Not on Hardcover",
 };
 export const issueText = (issue) => ISSUE_TEXT[issue] || issue;
 // Filters that stay out of sight until the quality check has found something for them.
-export const FOUND_BY_CHECK = new Set(["no_cover", "unreadable", "isbn_found", "isbn_unsure", "match_found", "match_unsure", "match_none"]);
+export const FOUND_BY_CHECK = new Set(["no_cover", "unreadable", "isbn_found", "isbn_unsure", "match_found", "match_unsure", "match_none", "hardcover_doubt", "hardcover_nomatch", "hardcover_ignored"]);
 export const FILTERS = [
   ["all", "All"],
   ["issues", "Needs review"],
@@ -238,6 +242,9 @@ export const FILTERS = [
   ["isbn_unsure", "ISBN unsure"],
   ["match_found", "Match found"],
   ["match_unsure", "Match unsure"],
+  ["hardcover_doubt", "Hardcover: check"],
+  ["hardcover_nomatch", "Not on Hardcover"],
+  ["hardcover_ignored", "Hardcover: left out"],
   ["match_none", "No match"],
   ["edited", "Edited"],
 ];

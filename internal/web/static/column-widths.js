@@ -11,7 +11,7 @@ const COVER_COLUMN = 80; // the cover column, which is only there in the comfort
 export const DEFAULT_WIDTHS = {
   title: 300, authors: 180, series: 200, series_index: 56, tags: 160, publisher: 140, published: 110, language: 80, rating: 100,
   isbn: 140, identifiers: 240, title_sort: 220, author_sort: 200, description: 320, progress: 90, words: 90, pages: 80,
-  isbn_found: 140, match: 260, format: 70, collections: 200, path: 360, folder: 300, library_folder: 280, status: 240,
+  isbn_found: 140, match: 260, format: 70, collections: 200, hardcover: 130, path: 360, folder: 300, library_folder: 280, status: 240,
 };
 
 export const clampWidth = (pixels) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(pixels)));

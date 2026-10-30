@@ -1,7 +1,10 @@
 // What a row of the editor's table looks like, as markup. Only the rows in view are drawn (see virtual-rows.js).
-import { countText, fieldValue, folderOf, issueText, progressText, scoreText, shown as cellText } from "./editor-model.js?v=8";
+import { countText, fieldValue, folderOf, issueText, progressText, scoreText, shown as cellText } from "./editor-model.js?v=9";
 
 export const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// How each place with the Hardcover sync reads in the table; the sentence behind it is the cell's tooltip.
+const HARDCOVER_TEXT = { synced: "Synced", doubt: "Check match", linked: "Linked", nomatch: "Not on Hardcover", ignored: "Left out" };
 
 // A spacer stands in for the rows that are not drawn. It is as tall as they would be.
 export const spacerHTML = (height, columns) => (height > 0 ? `<tr class="ed-spacer" aria-hidden="true" style="height:${height}px"><td colspan="${columns}"></td></tr>` : "");
@@ -25,6 +28,7 @@ export function rowHTML(row, view, index, { columns, editable, state }) {
       case "match": return plain(row.match ? `${row.match.title} · ${scoreText(row.match.score)}${row.match_clear ? "" : " ?"}` : "", row.match_note);
       case "isbn_found": return plain(row.isbn_found || "", row.isbn_note);
       case "format": return plain((row.format || "").toUpperCase());
+      case "hardcover": return plain(HARDCOVER_TEXT[row.hardcover] || "", row.hardcover_note)
       case "collections": return plain((row.collections || []).join(", "), (row.collections || []).join(", "));
       case "folder": return plain(folderOf(row), folderOf(row));
       case "library_folder": return plain(state.libraryFolder, state.libraryFolder);

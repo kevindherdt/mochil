@@ -91,3 +91,23 @@ test("the standard columns together fit a normal laptop window", () => {
 test("every column can be sorted by clicking its heading", () => {
   for (const column of COLUMNS) assert.ok(column.sort, `${column.id} has no sort`);
 });
+
+import { FILTERS, FOUND_BY_CHECK, issueText } from "../static/editor-model.js";
+import { rowHTML } from "../static/editor-rows.js";
+
+test("the Hardcover sync column shows the state in words, with its explanation as the tooltip", () => {
+  const state = { density: "dense", pending: {}, focus: { row: -1, col: -1 }, selected: new Set(), resets: new Set(), library: "books", libraryFolder: "" };
+  const column = COLUMNS.find((c) => c.id === "hardcover");
+  const html = (hardcover) => rowHTML({ id: "a", title: "A", hardcover, hardcover_note: hardcover ? 'Why "so"' : "" }, {}, 0, { columns: [column], editable: [], state });
+  assert.match(html("doubt"), /title="Why &quot;so&quot;">Check match</);
+  assert.match(html("synced"), />Synced</);
+  assert.match(html(""), /<td><\/td><td class="ed-fill">/);
+});
+
+test("the Hardcover findings have labels and filters that only show once something is found", () => {
+  for (const id of ["hardcover_doubt", "hardcover_nomatch", "hardcover_ignored"]) {
+    assert.ok(FOUND_BY_CHECK.has(id), `${id} is hidden until found`);
+    assert.ok(FILTERS.some(([filter]) => filter === id), `${id} has a filter`);
+    assert.notEqual(issueText(id), id, `${id} has a readable label`);
+  }
+});
