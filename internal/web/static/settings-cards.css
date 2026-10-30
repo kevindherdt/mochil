@@ -68,3 +68,26 @@
 #settings-view label.is-replaced+small{display:none}
 @media (prefers-reduced-motion:reduce){#settings-view .theme-swatch{transition:none}}
 #settings-view #narration-voices>div{padding:16px 18px 20px}
+
+/* Opened library: name, type and folder up front; everything else folded away; Scan and Remove at the foot. */
+#settings-view .library-form-body .fields>label.wide{grid-column:1/-1}
+#settings-view .library-form-body{padding-top:18px}
+#settings-view .library-form-footer{display:flex;align-items:center;gap:14px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+#settings-view .library-form-footer .library-scan-status{flex:1;min-width:0;margin:0;font-size:var(--fs-13);color:var(--muted)}
+#settings-view .library-form-footer .library-scan-status:empty{display:block}
+#settings-view .library-form-footer .remove{margin-left:auto;min-height:40px;padding:0 4px;border:0;font-size:var(--fs-13);font-weight:600}
+#settings-view .library-form-footer .library-scan-status:not(:empty)+.remove{margin-left:0}
+#settings-view .scan-library::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4M6 3v4h4M18 21v-4h-4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4M6 3v4h4M18 21v-4h-4'/%3E%3C/svg%3E") center/contain no-repeat}
+#settings-view .library-advanced{margin-top:14px}
+#settings-view .library-advanced>summary{font-size:var(--fs-14);font-weight:600}
+#settings-view .library-advanced .field-help{display:block;margin-top:6px;font-size:var(--fs-13);font-weight:400;color:var(--muted)}
+#settings-view .library-advanced .check-field{grid-column:1/-1;display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:20px;margin:0;padding:14px 0;border-top:1px solid var(--line);text-transform:none;letter-spacing:0}
+#settings-view .library-advanced .check-field>span{display:grid;gap:2px;min-width:0}
+#settings-view .library-advanced .check-field input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:46px;height:26px;margin:0;padding:0;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--text) 10%,transparent);cursor:pointer;transition:background-color .15s,border-color .15s}
+#settings-view .library-advanced .check-field input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .15s,background-color .15s}
+#settings-view .library-advanced .check-field input:checked{background:var(--accent);border-color:transparent}
+#settings-view .library-advanced .check-field input:checked::after{transform:translateX(20px);background:var(--accent-ink,#211d1a)}
+#settings-view .library-advanced .check-field input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#settings-view .media-support-note{margin:16px 0 0;padding:12px 14px;border-radius:var(--r-12,12px);background:color-mix(in srgb,var(--text) 5%,transparent);font-size:var(--fs-13);line-height:1.5;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){#settings-view .library-advanced .check-field input,#settings-view .library-advanced .check-field input::after{transition:none}}
+@media (max-width:700px){#settings-view .library-form-footer{flex-wrap:wrap}#settings-view .library-form-footer .library-scan-status{order:3;flex-basis:100%}}
