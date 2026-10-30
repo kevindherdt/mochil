@@ -1,7 +1,8 @@
-import { COLUMNS, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=5";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=6";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
+import { mountTools } from "./editor-tools.js?v=3";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -96,6 +97,7 @@ function render() {
         return `<td data-field="${column.field}" data-row="${index}" data-col="${col}" data-changed="${column.field in changed}" data-focus="${focus}" class="${column.num ? "ed-num" : ""}" title="${escapeHTML(full)}">${escapeHTML(cellText(view, column.field))}</td>`;
       }
       if (column.id === "progress") return `<td class="ed-num">${escapeHTML(progressText(row))}</td>`;
+      if (column.id === "words" || column.id === "pages") return `<td class="ed-num">${countText(row[column.id])}</td>`;
       if (column.id === "format") return `<td>${escapeHTML((row.format || "").toUpperCase())}</td>`;
       if (column.id === "path") return `<td title="${escapeHTML(row.path)}">${escapeHTML(row.path)}</td>`;
       const badges = (row.issues || []).map((issue) => `<span class="ed-badge ${issue === "side_story" ? "" : "warn"}">${escapeHTML(issueText(issue))}</span>`).join("") +
@@ -368,6 +370,7 @@ async function start() {
   await loadRows();
 }
 start();
+mountTools({ list: $("#ed-tools-list"), details: $("#ed-tools"), context: () => ({ state, api, status, reload: () => loadRows() }) });
 
 
 // ---- find matches ---------------------------------------------------------------------------------------------

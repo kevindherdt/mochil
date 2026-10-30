@@ -96,6 +96,14 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			if c := emptyLast(strings.Join(a.Tags, ", "), strings.Join(b.Tags, ", ")); c != 0 {
 				return c
 			}
+		case "words":
+			if a.Words != b.Words {
+				return map[bool]int{true: -1, false: 1}[a.Words < b.Words]
+			}
+		case "pages":
+			if a.Pages != b.Pages {
+				return map[bool]int{true: -1, false: 1}[a.Pages < b.Pages]
+			}
 		case "progress":
 			if a.Progress != b.Progress {
 				if a.Progress < b.Progress {
@@ -135,6 +143,10 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			return len(r.Tags) == 0
 		case "rating":
 			return r.Rating == 0
+		case "words":
+			return r.Words == 0
+		case "pages":
+			return r.Pages == 0
 		case "progress":
 			return r.Progress == 0
 		}

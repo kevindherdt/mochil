@@ -110,3 +110,7 @@ dialog p{color:var(--muted)}
 .ed-remove-column{margin-left:auto;border:0;background:none;padding:0 6px;font-size:var(--fs-16);cursor:pointer;color:var(--muted)}
 .ed-columns-list label{display:flex;align-items:center;gap:6px}
 .ed-add-column{margin-top:6px;width:100%;border:1px dashed var(--line);background:none;border-radius:var(--r-8);padding:6px;cursor:pointer;color:var(--text)}
+.ed-tools .ed-columns-list{min-width:260px}
+.ed-tool{display:grid;gap:2px;width:100%;padding:8px 10px;border:0;border-radius:var(--r-6);background:transparent;color:var(--text);text-align:left;font:inherit;cursor:pointer}
+.ed-tool:hover{background:var(--surface)}
+.ed-tool small{color:var(--muted);font-size:var(--fs-12)}

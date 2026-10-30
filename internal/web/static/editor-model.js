@@ -25,6 +25,11 @@ const BASE_COLUMNS = [
 // Progress is read-only and comes from the signed-in person's reading. It sits before Format and Status.
 const PROGRESS_COLUMN = { id: "progress", label: "Progress", sort: "progress", num: true };
 
+// Words and Pages come from counting the books (Tools > Count words and pages). Read-only, and off until chosen.
+const WORDS_COLUMN = { id: "words", label: "Words", sort: "words", num: true };
+const PAGES_COLUMN = { id: "pages", label: "Pages", sort: "pages", num: true };
+export const countText = (n) => (n > 0 ? n.toLocaleString("en") : "");
+
 // COLUMNS and FIELDS are the base columns plus the person's own; setCustomColumns refreshes them in place, so the
 // page and the rules always read the same list.
 export const COLUMNS = [];
@@ -34,7 +39,7 @@ export function setCustomColumns(definitions = []) {
   const base = BASE_COLUMNS.slice();
   const at = base.findIndex((column) => column.id === "format");
   COLUMNS.length = 0;
-  COLUMNS.push(...base.slice(0, at), ...custom, PROGRESS_COLUMN, ...base.slice(at));
+  COLUMNS.push(...base.slice(0, at), ...custom, PROGRESS_COLUMN, WORDS_COLUMN, PAGES_COLUMN, ...base.slice(at));
   FIELDS.length = 0;
   FIELDS.push(...COLUMNS.filter((column) => column.field).map((column) => column.field));
 }

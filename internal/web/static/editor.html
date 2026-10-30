@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/field-suggestions.css?v=1" />
-    <link rel="stylesheet" href="/assets/editor.css?v=10">
+    <link rel="stylesheet" href="/assets/editor.css?v=11">
 </head>
 <body>
   <header class="ed-top">
@@ -18,6 +18,7 @@
     <nav class="ed-tabs" aria-label="Editor pages"><a href="/editor" aria-current="page">Library</a><a href="/editor/import">Import</a></nav>
     <label class="ed-library">Library <select id="ed-library"></select></label>
     <input id="ed-search" type="search" placeholder="Search title, author, series or file" aria-label="Search books">
+    <details class="ed-columns ed-tools" id="ed-tools"><summary>Tools</summary><div class="ed-columns-list" id="ed-tools-list"></div></details>
     <details class="ed-columns" id="ed-columns"><summary>Columns</summary><div class="ed-columns-list" id="ed-columns-list"></div></details>
     <div class="ed-density" role="group" aria-label="Row size">
       <button type="button" data-density="dense" aria-pressed="true">Dense</button>
@@ -56,6 +57,6 @@
   </footer>
   <div class="ed-toast" id="ed-toast" role="status" hidden><span id="ed-toast-text"></span><button type="button" id="ed-undo">Undo</button></div>
   <dialog id="ed-dialog"><form method="dialog" id="ed-dialog-form"><h2 id="ed-dialog-title"></h2><div id="ed-dialog-body"></div><p class="ed-error" id="ed-dialog-error" role="alert"></p><div class="ed-dialog-actions"><button value="cancel" class="ed-quiet" id="ed-dialog-cancel">Cancel</button><button value="ok" class="ed-primary" id="ed-dialog-ok">OK</button></div></form></dialog>
-  <script type="module" src="/assets/editor.js?v=12"></script>
+  <script type="module" src="/assets/editor.js?v=14"></script>
 </body>
 </html>

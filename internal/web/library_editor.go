@@ -83,6 +83,9 @@ type editorRow struct {
 	// Custom holds this book's values in the added columns; Progress is the signed-in person's reading, 0 to 1.
 	Custom   map[string]string `json:"custom,omitempty"`
 	Progress float64           `json:"progress"`
+	// Words and Pages come from counting the book (see library_editor_count.go); 0 means not counted.
+	Words int `json:"words"`
+	Pages int `json:"pages"`
 }
 
 // editorIssues names what a person should look at on each book. Duplicates need the whole library, so they are found
@@ -170,6 +173,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorValues(w, r)
 	case "columns":
 		m.editorColumnsRequest(w, r)
+	case "count":
+		m.editorCount(w, r)
 	case "import-library":
 		m.editorImportLibrary(w, r)
 	case "import-names":
@@ -219,6 +224,9 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 		row := editorRow{ID: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Series: book.Series, SeriesIndex: book.SeriesIndex, Format: book.Format, Tags: append([]string{}, book.Tags...), Publisher: book.Publisher, Published: book.Published, Language: book.Language,
 			Rating: float64(book.Rating) / 2, Description: book.Description, Identifiers: editorIdentifiers(book.Identifiers), TitleSort: book.TitleSort, AuthorSort: strings.Join(book.AuthorSort, " & "),
 			Path: book.Path, Edited: edited, Issues: issues[book.ID], Custom: custom[book.ID]}
+		if stats, counted := m.editorCounts(lib.ID, book); counted {
+			row.Words, row.Pages = stats.Words, stats.Pages
+		}
 		if m.reading != nil {
 			if position, found := m.reading.Get(account, lib.ID, book.ID); found {
 				row.Progress = position.Fraction

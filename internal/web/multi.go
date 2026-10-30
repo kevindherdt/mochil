@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"opdshelf/internal/bookstats"
 	"opdshelf/internal/customcolumns"
 	"opdshelf/internal/narration"
 	"strings"
@@ -154,6 +155,7 @@ type multiServer struct {
 	metadataJobs           *metadata.JobStore
 	metadataOverrides      *catalog.OverrideStore
 	customColumns          *customcolumns.Store
+	bookStats              *bookstats.Store // words and pages counted for the editor
 	hardcoverLinks         *hardcoverLinkStore
 	hardcoverSkipped       hardcoverSkipped
 	hardcoverMatches       hardcoverMatches
