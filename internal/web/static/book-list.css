@@ -86,3 +86,5 @@
   .book-list.is-numbered .book-list-item:hover .book-open::before,.book-list.is-numbered .book-list-item:focus-within .book-open::before{content:"";background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237fb2f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5ZM12 6.5v13'/%3E%3C/svg%3E") center/18px no-repeat}
 }
 .book-list .book-list-series em{font-style:normal;opacity:.45}
+/* Inside an opened series or author the books come first; "Currently reading" belongs to the shelves. */
+.reading-strip:has(+ .series-index :is(.series-hub,.series-focus-head)){display:none}

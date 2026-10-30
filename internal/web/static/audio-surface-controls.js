@@ -1,3 +1,5 @@
+import { watchAudioTable } from './audio-list-table.js?v=2'
+
 export function createAudioSurfaceControls({ $, musicDestinations, audiobookDestinations }) {
   const podcastOnly = [
     $('#podcast-subscriptions'),
@@ -14,6 +16,7 @@ export function createAudioSurfaceControls({ $, musicDestinations, audiobookDest
   const seriesSort = $('#audio-sort option[value="series"]')
   $('#music-browse-field').hidden = true
   const toggle = $('#audio-layout-toggle')
+  watchAudioTable($('#audio-items'))
   let kind = ''
 
   // Cover/list sits in the toolbar like the other shelves; it drives whichever layout setting fits what is on screen.

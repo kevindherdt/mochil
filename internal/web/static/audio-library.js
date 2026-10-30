@@ -16,7 +16,7 @@ import { mountAudioLibrary } from './audio-library-template.js?v=12'
 import { createMusicDestinations } from './music-destinations.js?v=8'
 import { createAudiobookDestinations } from './audiobook-destinations.js?v=3'
 import { installContextMenuAccelerator } from './context-menu-accelerator.js?v=1'
-import { audioClock as clock, createAudioItemView } from './audio-item-view.js?v=10'
+import { audioClock as clock, createAudioItemView } from './audio-item-view.js?v=11'
 import { musicLibraryView } from './music-library-view.js?v=15'
 import { musicAlphabetEnabled, musicEffectiveSort, musicNavigationEntries, musicTitleBucket } from './music-navigation-policy.js?v=3'
 import { createAudioViewPreferences } from './audio-view-preferences.js?v=1'
@@ -45,7 +45,7 @@ import { audioGroupLabel, groupedAudioHTML } from './audio-group-view.js?v=1'
 import { createMusicDestinationState, restoreAudioDestination } from './destination-scroll-memory.js?v=1'
 import { createLoadingHeightGuard } from './loading-height-guard.js?v=1'
 import { createAudioRootCatalogue } from './audio-root-catalogue.js?v=1'
-import { createAudioSurfaceControls } from './audio-surface-controls.js?v=3'
+import { createAudioSurfaceControls } from './audio-surface-controls.js?v=5'
 
 export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNavigation = () => {}, isLibraryVisible = () => true }) {
   mountAudioPlayer(document)
