@@ -1,8 +1,8 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK } from "./editor-model.js?v=9";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK } from "./editor-model.js?v=10";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
-import { mountTools } from "./editor-tools.js?v=4";
+import { mountTools, resumeJobs } from "./editor-tools.js?v=5";
 import { keepInView } from "./menu-in-view.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
@@ -371,10 +371,13 @@ async function start() {
   $("#ed-library").value = state.library;
   await loadRows();
 }
-start();
+const stopButton = $("#ed-stop");
+const stop = { show: (onClick) => { stopButton.hidden = false; stopButton.onclick = onClick; }, hide: () => { stopButton.hidden = true; } };
+const toolContext = () => ({ state, api, status, reload: () => loadRows(), stop });
+start().then(() => resumeJobs(toolContext()));
 keepInView($("#ed-tools"), $("#ed-tools-list"));
 keepInView($(".ed-columns:not(.ed-tools)"), $("#ed-columns-list"));
-mountTools({ list: $("#ed-tools-list"), details: $("#ed-tools"), context: () => ({ state, api, status, reload: () => loadRows() }) });
+mountTools({ list: $("#ed-tools-list"), details: $("#ed-tools"), context: toolContext });
 
 
 // ---- find matches ---------------------------------------------------------------------------------------------

@@ -48,6 +48,9 @@ func (m *multiServer) editorCount(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Counting is not available right now.", http.StatusServiceUnavailable)
 		return
 	}
+	if m.stopEditorJob(w, r, bookStatsKey) {
+		return
+	}
 	if r.Method == http.MethodGet {
 		library := r.URL.Query().Get("library")
 		state, found := m.backgroundJobs.State(bookStatsKey(library))

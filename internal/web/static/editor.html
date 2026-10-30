@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/field-suggestions.css?v=1" />
-    <link rel="stylesheet" href="/assets/editor.css?v=14">
+    <link rel="stylesheet" href="/assets/editor.css?v=15">
 </head>
 <body>
   <header class="ed-top">
@@ -40,7 +40,7 @@
     <button type="button" data-action="clear" class="ed-quiet">Clear selection</button>
   </div>
   <main>
-    <p class="ed-status" id="ed-status" role="status" aria-live="polite"></p>
+    <div class="ed-statusline"><p class="ed-status" id="ed-status" role="status" aria-live="polite"></p><button type="button" class="ed-stop" id="ed-stop" hidden>Stop</button></div>
     <p class="ed-hint">Click a cell and type to edit it, or press Enter on the highlighted cell. Click a heading to sort. Shift-click a checkbox to select a range.</p>
     <div class="ed-scroll">
       <table class="ed-grid" id="ed-grid" role="grid" aria-label="Books">
@@ -57,6 +57,6 @@
   </footer>
   <div class="ed-toast" id="ed-toast" role="status" hidden><span id="ed-toast-text"></span><button type="button" id="ed-undo">Undo</button></div>
   <dialog id="ed-dialog"><form method="dialog" id="ed-dialog-form"><h2 id="ed-dialog-title"></h2><div id="ed-dialog-body"></div><p class="ed-error" id="ed-dialog-error" role="alert"></p><div class="ed-dialog-actions"><button value="cancel" class="ed-quiet" id="ed-dialog-cancel">Cancel</button><button value="ok" class="ed-primary" id="ed-dialog-ok">OK</button></div></form></dialog>
-  <script type="module" src="/assets/editor.js?v=20"></script>
+  <script type="module" src="/assets/editor.js?v=23"></script>
 </body>
 </html>

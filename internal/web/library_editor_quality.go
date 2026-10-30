@@ -65,6 +65,9 @@ func (m *multiServer) editorCheck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "The quality check is not available right now.", http.StatusServiceUnavailable)
 		return
 	}
+	if m.stopEditorJob(w, r, bookCheckKey) {
+		return
+	}
 	if r.Method == http.MethodGet {
 		state, found := m.backgroundJobs.State(bookCheckKey(r.URL.Query().Get("library")))
 		if !found {

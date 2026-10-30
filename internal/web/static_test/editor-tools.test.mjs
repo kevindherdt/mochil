@@ -54,3 +54,49 @@ test("Check quality starts the check on the selected books, watches it, then rel
   assert.match(said.at(-2), /reloaded/);
   assert.match(said.at(-1), /^Checked 3 books/);
 });
+
+function jobContext(replies, calls, said, stop) {
+  return {
+    state: { library: "books", selected: new Set() },
+    api: async (path, options) => { calls.push([options?.method || "GET", path]); return options?.method ? {} : replies.length > 1 ? replies.shift() : replies[0]; },
+    status: (text) => said.push(text),
+    reload: async () => said.push("reloaded"),
+    stop,
+  };
+}
+
+test("Stop is offered while a tool runs, asks the server to stop, and the page reports it was stopped", async () => {
+  const calls = [], said = [], shown = [];
+  let press;
+  const stop = { show: (fn) => { shown.push("show"); press = fn; }, hide: () => shown.push("hide") };
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => realTimeout(fn, 0);
+  const replies = [{ status: "running", current: 10, total: 100 }];
+  try {
+    const context = jobContext(replies, calls, said, stop);
+    const ran = TOOLS.find((tool) => tool.id === "check").run(context);
+    await new Promise((resolve) => realTimeout(resolve, 5));
+    assert.deepEqual(shown, ["show"], "Stop appears");
+    await press();
+    replies.push({ status: "canceled", current: 12, total: 100 });
+    await ran;
+  } finally { globalThis.setTimeout = realTimeout; }
+  assert.ok(calls.some(([method, path]) => method === "DELETE" && path === "/api/metadata/editor/check?library=books"));
+  assert.deepEqual(shown, ["show", "hide"], "Stop goes away afterwards");
+  assert.match(said.at(-1), /^Stopped after 12 of 100/);
+});
+
+test("a page that opens while a job is running picks up watching it, and does not start another", async () => {
+  const { resumeJobs } = await import("../static/editor-tools.js");
+  const calls = [], said = [], shown = [];
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => realTimeout(fn, 0);
+  const replies = [{ status: "idle" }, { status: "running", current: 5, total: 9 }, { status: "ready", message: "Checked 9 books; no missing covers or unreadable files" }];
+  try {
+    await resumeJobs(jobContext(replies, calls, said, { show: () => shown.push("show"), hide: () => shown.push("hide") }));
+    await new Promise((resolve) => realTimeout(resolve, 30));
+  } finally { globalThis.setTimeout = realTimeout; }
+  assert.equal(calls.filter(([method]) => method === "POST").length, 0, "nothing is started");
+  assert.deepEqual(shown, ["show", "hide"]);
+  assert.match(said.at(-1), /^Checked 9 books/);
+});

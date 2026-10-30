@@ -2,27 +2,61 @@
 // in TOOLS ({ id, label, hint, run }), so adding another is adding an entry, not another button in the page.
 
 // These tools read every book's file, so they run on the server in the background and the page only watches them.
-async function watchJob({ state, api, status, reload }, { path, doing, done }) {
-  const ids = [...state.selected];
-  const scope = ids.length ? `${ids.length} selected ${ids.length === 1 ? "book" : "books"}` : "the whole library";
-  status(`${doing} ${scope}…`);
-  try { await api(path, { method: "POST", body: { library: state.library, ids } }); }
-  catch (error) { status(error.message); return; }
-  for (;;) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    let job;
-    try { job = await api(`${path}?library=${encodeURIComponent(state.library)}`); } catch (error) { status(error.message); return; }
-    if (job.status === "ready" || job.status === "failed") {
-      await reload();
-      status(job.error || job.message || done); // after the reload, which writes its own status
-      return;
+// The server keeps going if the page is closed, so a page that opens while one is running picks the watching back up.
+// Whatever a stopped job already did stays done; the rest is left as it was.
+const JOBS = {
+  count: { path: "/api/metadata/editor/count", doing: "Counting words and pages for", done: "Counted." },
+  check: { path: "/api/metadata/editor/check", doing: "Checking", done: "Checked." },
+};
+const wait = () => new Promise((resolve) => setTimeout(resolve, 1000));
+const scopeOf = (state) => (state.selected.size ? `${state.selected.size} selected ${state.selected.size === 1 ? "book" : "books"}` : "the whole library");
+
+async function watchJob({ state, api, status, reload, stop }, job, { start = true } = {}) {
+  const library = encodeURIComponent(state.library);
+  const label = start ? `${job.doing} ${scopeOf(state)}` : `${job.doing} the library`;
+  if (start) {
+    status(`${label}…`);
+    try { await api(job.path, { method: "POST", body: { library: state.library, ids: [...state.selected] } }); }
+    catch (error) { status(error.message); return; }
+  }
+  let stopping = false;
+  stop?.show(async () => {
+    stopping = true;
+    status("Stopping…");
+    try { await api(`${job.path}?library=${library}`, { method: "DELETE" }); } catch (error) { status(error.message); }
+  });
+  try {
+    for (;;) {
+      await wait();
+      let reply;
+      try { reply = await api(`${job.path}?library=${library}`); } catch (error) { status(error.message); return; }
+      if (reply.status === "ready" || reply.status === "failed") {
+        await reload();
+        status(reply.error || reply.message || job.done); // after the reload, which writes its own status
+        return;
+      }
+      if (reply.status === "canceled" || reply.status === "idle") {
+        await reload();
+        status(stopping || reply.status === "canceled" ? `Stopped${reply.total ? ` after ${reply.current || 0} of ${reply.total}` : ""}. What was done is kept.` : "");
+        return;
+      }
+      if (!stopping) status(`${label}… ${reply.current || 0} of ${reply.total || "?"}`);
     }
-    status(`${doing}… ${job.current || 0} of ${job.total || "?"}`);
+  } finally { stop?.hide(); }
+}
+
+// resumeJobs re-attaches to anything still running on the server for this library.
+export async function resumeJobs(context) {
+  const library = encodeURIComponent(context.state.library);
+  for (const job of Object.values(JOBS)) {
+    let reply;
+    try { reply = await context.api(`${job.path}?library=${library}`); } catch { continue; }
+    if (reply.status === "running" || reply.status === "queued") { watchJob(context, job, { start: false }); return; }
   }
 }
 
-const countWordsAndPages = (context) => watchJob(context, { path: "/api/metadata/editor/count", doing: "Counting words and pages for", done: "Counted." });
-const checkQuality = (context) => watchJob(context, { path: "/api/metadata/editor/check", doing: "Checking", done: "Checked." });
+const countWordsAndPages = (context) => watchJob(context, JOBS.count);
+const checkQuality = (context) => watchJob(context, JOBS.check);
 
 export const TOOLS = [
   { id: "check", label: "Check quality", hint: "Finds missing covers and files that will not open; shown under the filters", run: checkQuality },

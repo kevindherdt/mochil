@@ -13,7 +13,7 @@ const BASE_COLUMNS = [
   { id: "published", label: "Published", field: "published", sort: "published" },
   { id: "language", label: "Language", field: "language", sort: "language" },
   { id: "rating", label: "Rating", field: "rating", sort: "rating", num: true },
-  { id: "isbn", label: "ISBN", field: "isbn" },
+  { id: "isbn", label: "ISBN", field: "isbn", sort: "isbn" },
   { id: "identifiers", label: "Identifiers", field: "identifiers" },
   { id: "title_sort", label: "Title sort", field: "title_sort" },
   { id: "author_sort", label: "Author sort", field: "author_sort" },

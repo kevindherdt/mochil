@@ -96,6 +96,16 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			if c := emptyLast(strings.Join(a.Tags, ", "), strings.Join(b.Tags, ", ")); c != 0 {
 				return c
 			}
+		case "isbn":
+			// Unlike the other columns, books without one are not kept below: ascending puts the books that have an
+			// ISBN first and descending the books that lack one, so either group can be brought to the top.
+			x, y := rowISBN(a), rowISBN(b)
+			if (x == "") != (y == "") {
+				return map[bool]int{true: 1, false: -1}[x == ""]
+			}
+			if c := text(x, y); c != 0 {
+				return c
+			}
 		case "words":
 			if a.Words != b.Words {
 				return map[bool]int{true: -1, false: 1}[a.Words < b.Words]
@@ -161,6 +171,16 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 		}
 		return compare(rows[i], rows[j]) < 0
 	})
+}
+
+// rowISBN is the isbn entry of a row's identifiers ("goodreads:9, isbn:978…").
+func rowISBN(row editorRow) string {
+	for _, part := range strings.Split(row.Identifiers, ",") {
+		if scheme, value, ok := strings.Cut(strings.TrimSpace(part), ":"); ok && strings.EqualFold(scheme, "isbn") {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
 }
 
 // editorFieldProblem checks the values the overrides would refuse, so a bad edit is rejected before anything is saved.
