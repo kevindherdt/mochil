@@ -15,6 +15,11 @@
 .layout-toggle button[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:0 1px 3px #0003}
 .layout-toggle{justify-self:end}
 .layout-toggle[hidden]{display:none}
+/* One icon for the two layouts: it shows the layout a click switches to, and the pressed one steps aside. */
+.layout-toggle{padding:0;gap:0;background:transparent}
+.layout-toggle button[aria-pressed=true]{display:none}
+.layout-toggle button{color:var(--text)}
+.layout-toggle button:hover{background:var(--raised)}
 @media (pointer:coarse),(max-width:700px){.layout-toggle button{width:44px;height:44px}}
 
 /* A–Z side rail (wide screens only): quiet until scrolling or approaching the edge. */
