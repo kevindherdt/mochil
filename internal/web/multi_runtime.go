@@ -172,6 +172,9 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		if m.isbnFound, err = filefacts.Open[isbn.Result](filepath.Join(filepath.Dir(overridePath), "isbn-found.json")); err != nil {
 			return fmt.Errorf("open found ISBNs: %w", err)
 		}
+		if m.matchFound, err = filefacts.Open[bulkMatch](filepath.Join(filepath.Dir(overridePath), "hardcover-found.json")); err != nil {
+			return fmt.Errorf("open found Hardcover matches: %w", err)
+		}
 		m.customColumns, err = customcolumns.Open(filepath.Join(filepath.Dir(overridePath), "custom-columns.json"))
 		if err != nil {
 			return fmt.Errorf("open custom columns: %w", err)

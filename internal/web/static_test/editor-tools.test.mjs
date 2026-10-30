@@ -117,3 +117,15 @@ test("Find ISBNs is a tool that starts the ISBN job and can be stopped like the 
   assert.deepEqual(calls[0], ["POST", "/api/metadata/editor/isbn"]);
   assert.deepEqual(shown, ["show", "hide"]);
 });
+
+test("Find Hardcover matches is a stoppable tool like the others", async () => {
+  const tool = TOOLS.find((entry) => entry.id === "matches");
+  assert.ok(tool);
+  const calls = [];
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => realTimeout(fn, 0);
+  try {
+    await tool.run({ state: { library: "books", selected: new Set(["a"]) }, api: async (path, options) => { calls.push([options?.method || "GET", path, options?.body]); return options?.method ? {} : { status: "ready", message: "Looked up 1 books" }; }, status: () => {}, reload: async () => {}, stop: { show: () => {}, hide: () => {} } });
+  } finally { globalThis.setTimeout = realTimeout; }
+  assert.deepEqual(calls[0], ["POST", "/api/metadata/editor/matches", { library: "books", ids: ["a"] }]);
+});

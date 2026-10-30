@@ -31,6 +31,8 @@ const WORDS_COLUMN = { id: "words", label: "Words", sort: "words", num: true };
 const PAGES_COLUMN = { id: "pages", label: "Pages", sort: "pages", num: true };
 // The ISBN read out of the book itself (Tools > Find ISBNs): read-only, and taken into the ISBN column only on request.
 const FOUND_ISBN_COLUMN = { id: "isbn_found", label: "Found ISBN" };
+// The Hardcover book found for this one (Tools > Find Hardcover matches): read-only, taken only on request.
+const MATCH_COLUMN = { id: "match", label: "Hardcover match" };
 export const countText = (n) => (n > 0 ? n.toLocaleString("en") : "");
 
 // COLUMNS and FIELDS are the base columns plus the person's own; setCustomColumns refreshes them in place, so the
@@ -42,7 +44,7 @@ export function setCustomColumns(definitions = []) {
   const base = BASE_COLUMNS.slice();
   const at = base.findIndex((column) => column.id === "format");
   COLUMNS.length = 0;
-  COLUMNS.push(...base.slice(0, at), ...custom, PROGRESS_COLUMN, WORDS_COLUMN, PAGES_COLUMN, FOUND_ISBN_COLUMN, ...base.slice(at));
+  COLUMNS.push(...base.slice(0, at), ...custom, PROGRESS_COLUMN, WORDS_COLUMN, PAGES_COLUMN, FOUND_ISBN_COLUMN, MATCH_COLUMN, ...base.slice(at));
   FIELDS.length = 0;
   FIELDS.push(...COLUMNS.filter((column) => column.field && column.field !== "isbn").map((column) => column.field)); // ISBN is part of the identifiers on the server
 }
@@ -209,10 +211,13 @@ const ISSUE_TEXT = {
   unreadable: "File will not open",
   isbn_found: "ISBN found in the book",
   isbn_unsure: "ISBN: several, not sure which",
+  match_found: "Hardcover match found",
+  match_unsure: "Hardcover match unsure",
+  match_none: "Not on Hardcover",
 };
 export const issueText = (issue) => ISSUE_TEXT[issue] || issue;
 // Filters that stay out of sight until the quality check has found something for them.
-export const FOUND_BY_CHECK = new Set(["no_cover", "unreadable", "isbn_found", "isbn_unsure"]);
+export const FOUND_BY_CHECK = new Set(["no_cover", "unreadable", "isbn_found", "isbn_unsure", "match_found", "match_unsure", "match_none"]);
 export const FILTERS = [
   ["all", "All"],
   ["issues", "Needs review"],
@@ -226,6 +231,9 @@ export const FILTERS = [
   ["unreadable", "Will not open"],
   ["isbn_found", "ISBN found"],
   ["isbn_unsure", "ISBN unsure"],
+  ["match_found", "Match found"],
+  ["match_unsure", "Match unsure"],
+  ["match_none", "No match"],
   ["edited", "Edited"],
 ];
 
@@ -246,6 +254,13 @@ export function matchFields(row, candidate) {
     add("identifiers", "Hardcover link", row.identifiers, candidate.provider_id ? withIdentifier(row.identifiers, "hardcover", candidate.provider_id) : "");
   }
   return fields;
+}
+
+// fillFromMatch is what taking a certain match does to a book in bulk: it fills the fields the book has nothing in
+// (a description, a year) and adds the Hardcover link. It never replaces anything the book already says.
+export function fillFromMatch(row) {
+  if (!row.match || !row.match_clear) return {};
+  return Object.fromEntries(matchFields(row, row.match).filter((f) => f.field === "identifiers" || !f.from).map((f) => [f.field, f.to]));
 }
 
 export const matchChanges = (fields, chosen) => Object.fromEntries(fields.filter((f) => chosen.includes(f.field)).map((f) => [f.field, f.to]));

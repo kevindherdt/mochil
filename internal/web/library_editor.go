@@ -89,6 +89,10 @@ type editorRow struct {
 	// IsbnFound is the ISBN read out of the book itself (Tools > Find ISBNs), IsbnNote says why; both are empty if not searched.
 	IsbnFound string `json:"isbn_found"`
 	IsbnNote  string `json:"isbn_note"`
+	// Match is the best Hardcover book found for this one (Tools > Find Hardcover matches); MatchClear says it is certain.
+	Match      *matchCandidate `json:"match,omitempty"`
+	MatchClear bool            `json:"match_clear"`
+	MatchNote  string          `json:"match_note"`
 }
 
 // editorIssues names what a person should look at on each book. Duplicates need the whole library, so they are found
@@ -182,6 +186,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorCheck(w, r)
 	case "isbn":
 		m.editorISBN(w, r)
+	case "matches":
+		m.editorMatches(w, r)
 	case "import-library":
 		m.editorImportLibrary(w, r)
 	case "import-names":
@@ -219,21 +225,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	books := lib.Store.Books()
 	issues := editorIssues(books)
 	for _, book := range books {
-		issues[book.ID] = append(issues[book.ID], quickQualityIssues(book)...)
-		if m.isbnFound != nil && !hasISBN(book) {
-			if result, searched := m.isbnFound.Get(lib.ID, book.ID, book.Size, book.Modified); searched {
-				switch {
-				case result.Own != "":
-					issues[book.ID] = append(issues[book.ID], "isbn_found")
-				case result.Ambiguous:
-					issues[book.ID] = append(issues[book.ID], "isbn_unsure")
-				}
-			}
-		}
-		if m.bookQuality != nil {
-			found, _ := m.bookQuality.Get(lib.ID, book.ID, book.Size, book.Modified)
-			issues[book.ID] = append(issues[book.ID], found...)
-		}
+		issues[book.ID] = append(issues[book.ID], m.findingIssues(lib, book)...)
 	}
 	custom := map[string]map[string]string{}
 	if m.customColumns != nil {
@@ -248,11 +240,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 		row := editorRow{ID: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Series: book.Series, SeriesIndex: book.SeriesIndex, Format: book.Format, Tags: append([]string{}, book.Tags...), Publisher: book.Publisher, Published: book.Published, Language: book.Language,
 			Rating: float64(book.Rating) / 2, Description: book.Description, Identifiers: editorIdentifiers(book.Identifiers), TitleSort: book.TitleSort, AuthorSort: strings.Join(book.AuthorSort, " & "),
 			Path: book.Path, Edited: edited, Issues: issues[book.ID], Custom: custom[book.ID]}
-		if m.isbnFound != nil && !hasISBN(book) {
-			if result, searched := m.isbnFound.Get(lib.ID, book.ID, book.Size, book.Modified); searched {
-				row.IsbnFound, row.IsbnNote = result.Own, isbnNote(result)
-			}
-		}
+		m.addFindings(&row, lib, book)
 		if stats, counted := m.editorCounts(lib.ID, book); counted {
 			row.Words, row.Pages = stats.Words, stats.Pages
 		}

@@ -161,6 +161,7 @@ type multiServer struct {
 	bookStats              *bookstats.Store              // words and pages counted for the editor
 	bookQuality            *bookcheck.Store              // what the editor's quality check found in each file
 	isbnFound              *filefacts.Store[isbn.Result] // the ISBNs the editor found by reading books
+	matchFound             *filefacts.Store[bulkMatch]   // what the editor's Hardcover lookups found for each book
 	hardcoverLinks         *hardcoverLinkStore
 	hardcoverSkipped       hardcoverSkipped
 	hardcoverMatches       hardcoverMatches

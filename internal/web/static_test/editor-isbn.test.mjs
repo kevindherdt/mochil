@@ -53,3 +53,18 @@ test("a found ISBN is a read-only column, and taking it is an ordinary staged ed
   const row = { id: "a", identifiers: "hardcover:dune", isbn_found: "9780306406157" };
   assert.deepEqual(merge({}, { a: { isbn: row.isbn_found } }, [row]), { a: { identifiers: "hardcover:dune, isbn:9780306406157" } });
 });
+
+test("taking a certain Hardcover match fills only empty fields and adds the link, and never a doubtful match", async () => {
+  const { fillFromMatch, FILTERS, FOUND_BY_CHECK } = await import("../static/editor-model.js");
+  const match = { title: "Dune", authors: ["Frank Herbert"], year: 1965, overview: "Spice.", provider: "Hardcover", provider_id: "5", score: 1 };
+  const row = { title: "Dune", authors: "Frank Herbert", published: "", description: "", identifiers: "isbn:9780306406157", match, match_clear: true };
+  assert.deepEqual(fillFromMatch(row), { published: "1965", description: "Spice.", identifiers: "isbn:9780306406157, hardcover:5" });
+  const filled = { ...row, description: "My own blurb", published: "1966-01-01", title: "Dune (my edition)", authors: "F. Herbert" };
+  assert.deepEqual(fillFromMatch(filled), { identifiers: "isbn:9780306406157, hardcover:5" }, "what the book already says is never replaced");
+  assert.deepEqual(fillFromMatch({ ...row, match_clear: false }), {}, "a doubtful match is not taken in bulk");
+  assert.deepEqual(fillFromMatch({ ...row, match: undefined }), {});
+  for (const id of ["match_found", "match_unsure", "match_none"]) {
+    assert.ok(FILTERS.some(([filter]) => filter === id) && FOUND_BY_CHECK.has(id), id);
+  }
+  assert.ok(COLUMNS.some((column) => column.id === "match" && column.field === undefined), "a read-only Hardcover match column");
+});

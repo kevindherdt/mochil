@@ -1,8 +1,8 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf } from "./editor-model.js?v=11";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch } from "./editor-model.js?v=12";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
-import { mountTools, resumeJobs } from "./editor-tools.js?v=6";
+import { mountTools, resumeJobs } from "./editor-tools.js?v=7";
 import { keepInView } from "./menu-in-view.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
@@ -100,6 +100,7 @@ function render() {
       }
       if (column.id === "progress") return `<td class="ed-num">${escapeHTML(progressText(row))}</td>`;
       if (column.id === "words" || column.id === "pages") return `<td class="ed-num">${countText(row[column.id])}</td>`;
+      if (column.id === "match") return `<td title="${escapeHTML(row.match_note || "")}">${escapeHTML(row.match ? `${row.match.title} · ${scoreText(row.match.score)}${row.match_clear ? "" : " ?"}` : "")}</td>`;
       if (column.id === "isbn_found") return `<td title="${escapeHTML(row.isbn_note || "")}">${escapeHTML(row.isbn_found || "")}</td>`;
       if (column.id === "format") return `<td>${escapeHTML((row.format || "").toUpperCase())}</td>`;
       if (column.id === "path") return `<td title="${escapeHTML(row.path)}">${escapeHTML(row.path)}</td>`;
@@ -241,6 +242,12 @@ const selectedRows = () => state.rows.filter((row) => state.selected.has(row.id)
 const apply = (changes) => { state.pending = merge(state.pending, changes, state.rows); render(); };
 
 const actions = {
+  useMatches: () => {
+    const changes = Object.fromEntries(selectedRows().map((row) => [row.id, fillFromMatch(row)]).filter(([, fields]) => Object.keys(fields).length));
+    if (!Object.keys(changes).length) { toast("None of the selected books has a certain Hardcover match to take. Run Tools > Find Hardcover matches first."); return; }
+    apply(changes);
+    status(`${Object.keys(changes).length} books ready to review: only empty fields are filled and nothing is replaced. Nothing is saved until you review and save.`);
+  },
   useIsbn: () => {
     const picked = selectedRows().filter((row) => row.isbn_found && !isbnOf(row));
     if (!picked.length) { toast("None of the selected books has a found ISBN to use. Run Tools > Find ISBNs first."); return; }
