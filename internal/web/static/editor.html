@@ -35,6 +35,7 @@
     <button type="button" data-action="replace">Find &amp; replace</button>
     <button type="button" data-action="useMatches" title="Fill empty fields from the certain Hardcover match of each selected book">Use clear matches</button>
     <button type="button" data-action="useIsbn" title="Take the ISBN found inside each selected book">Use found ISBN</button>
+    <button type="button" data-action="open" id="ed-open" title="Open the picked book in the reader (a new tab)">Open in reader</button>
     <button type="button" data-action="match" id="ed-match" title="Pick one book to look it up on Hardcover">Find matches</button>
     <button type="button" data-action="move" id="ed-move" hidden>Move to…</button>
     <button type="button" data-action="copy" id="ed-copy" hidden>Copy to…</button>
@@ -59,6 +60,6 @@
   </footer>
   <div class="ed-toast" id="ed-toast" role="status" hidden><span id="ed-toast-text"></span><button type="button" id="ed-undo">Undo</button></div>
   <dialog id="ed-dialog"><form method="dialog" id="ed-dialog-form"><h2 id="ed-dialog-title"></h2><div id="ed-dialog-body"></div><p class="ed-error" id="ed-dialog-error" role="alert"></p><div class="ed-dialog-actions"><button value="cancel" class="ed-quiet" id="ed-dialog-cancel">Cancel</button><button value="ok" class="ed-primary" id="ed-dialog-ok">OK</button></div></form></dialog>
-  <script type="module" src="/assets/editor.js?v=41"></script>
+  <script type="module" src="/assets/editor.js?v=42"></script>
 </body>
 </html>

@@ -128,7 +128,7 @@ function render() {
   $("#ed-selection").hidden = count === 0;
   $("#ed-selected-count").textContent = `${count} selected`;
   $("#ed-move").hidden = $("#ed-copy").hidden = !state.transferTo.length;
-  $("#ed-match").disabled = count !== 1;
+  $("#ed-match").disabled = $("#ed-open").disabled = count !== 1;
   const edits = pendingCount(state.pending) + state.resets.size;
   $("#ed-save").hidden = edits === 0;
   $("#ed-save-text").textContent = `${edits} unsaved ${edits === 1 ? "change" : "changes"}`;
@@ -256,6 +256,7 @@ const selectedRows = () => state.rows.filter((row) => state.selected.has(row.id)
 const apply = (changes) => { state.pending = merge(state.pending, changes, state.rows); render(); };
 
 const actions = {
+  open: () => window.open(`/reader/${encodeURIComponent(state.library)}/${encodeURIComponent([...state.selected][0])}`, "_blank", "noopener"),
   useMatches: () => {
     const changes = Object.fromEntries(selectedRows().map((row) => [row.id, fillFromMatch(row)]).filter(([, fields]) => Object.keys(fields).length));
     if (!Object.keys(changes).length) { toast("None of the selected books has a certain Hardcover match to take. Run Tools > Find Hardcover matches first."); return; }
