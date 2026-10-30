@@ -114,3 +114,12 @@ dialog p{color:var(--muted)}
 .ed-tool{display:grid;gap:2px;width:100%;padding:8px 10px;border:0;border-radius:var(--r-6);background:transparent;color:var(--text);text-align:left;font:inherit;cursor:pointer}
 .ed-tool:hover{background:var(--surface)}
 .ed-tool small{color:var(--muted);font-size:var(--fs-12)}
+
+/* Scrollbars: a visible track and a thumb in the theme's accent, wide enough to grab, instead of the browser's black one. */
+html,.ed-scroll,.ed-columns-list,.ed-changes,.ed-candidates{scrollbar-color:color-mix(in srgb,var(--accent) 65%,var(--muted)) var(--raised);scrollbar-width:auto}
+@supports not (scrollbar-color:auto){
+  ::-webkit-scrollbar{width:14px;height:14px}
+  ::-webkit-scrollbar-track{background:var(--raised)}
+  ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 65%,var(--muted));border:3px solid var(--raised);border-radius:var(--r-pill)}
+  ::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+}
