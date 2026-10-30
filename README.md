@@ -104,7 +104,7 @@ mounts are replaceable inputs rather than boot dependencies.
 
 - Multiple independently indexed libraries
 - Cover-led responsive web library and search
-- Embedded Foliate EPUB/CBZ reader
+- Embedded Readium EPUB/CBZ reader with a settings dialog (text size, tap zones, read aloud); the older classic reader is being retired
 - Validated browser settings for libraries and scan interval
 - Persistent resized cover cache with configurable LRU size limit
 - Backward-compatible single-folder operation
@@ -121,6 +121,27 @@ mounts are replaceable inputs rather than boot dependencies.
 - Optional HTTP Basic authentication
 - Atomic disposable caches and stale-cache startup fallback
 - Nix flake, hardened NixOS module, and scratch container image
+- Home with "Jump back in", collections and smart collections (saved searches by author, series, text, or series with missing volumes)
+- Music, audiobooks, podcasts and video with queue, playlists, favourites, chapters, resume and a full-screen player that takes its colour from the cover
+- Appearance settings: palettes (including Ember), light/dark, seven optional page backgrounds, and a choice of sign-in background
+- Sign-in with "Remember me" (30 days) and browser password filling
+- KOReader sync (progress) plus a KOReader plugin that browses and downloads from the library
+- Android app (pairing, background playback, TV), distributed from the server
+
+### Optional modules
+
+Everything below is switched on in Settings > Modules, is off by default unless
+noted, and does nothing while off. A failing module does not stop the rest.
+
+| Module | What it adds |
+| --- | --- |
+| Video | Movies, TV and anime streaming, subtitles and resume |
+| Audio | Audiobooks, podcasts and music |
+| Documents | Documents and the wiki vault |
+| Narration | Read a book aloud with a local voice (needs the voice runtime) |
+| Library editor | Spreadsheet-style editing, import, quality and ISBN checks, collections, move/copy between libraries |
+| Hardcover shelf sync, reading progress, ratings | Send reading status, page progress and star ratings to your Hardcover account |
+| Android app | Pairing, APK download and the API the app uses (on by default) |
 
 ## Quick start: one local library
 
@@ -161,6 +182,14 @@ remain the default direct-play and download sources.
 Music and audiobook view settings also offer explicit background loudness
 analysis for files without ReplayGain metadata. It is off until requested and
 never rewrites source files.
+
+### Phone layout check
+
+`npm run test:browser:stability` drives a phone-sized Chromium against a running
+server with a music and a book library (same `BOBOBOOKS_BASE_URL`,
+`OPDSHELF_USERNAME` and `OPDSHELF_PASSWORD` as below). It fails if tapping a
+track moves the page, the music options sheet leaves the screen, the back arrow
+in an opened series is covered, or the A-Z strip shows inside a series.
 
 ### Browser regression check
 
