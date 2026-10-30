@@ -14,6 +14,7 @@ test("a column starts at its default, an unknown one at a fallback, and a saved 
   assert.equal(widthOf("#my_column", {}), 150);
   assert.equal(widthOf("title", { title: 500 }), 500);
   assert.equal(widthOf("title", { title: 3 }), MIN_WIDTH);
+  assert.ok(MIN_WIDTH <= 40 && widthOf("series_index", { series_index: 40 }) === 40, "a narrow column such as # can be made narrow");
 });
 
 test("every built-in column has a starting width", () => {

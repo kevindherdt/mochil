@@ -5,7 +5,7 @@ import { attachSuggestions } from "./field-suggestions.js?v=3";
 import { mountTools, resumeJobs } from "./editor-tools.js?v=7";
 import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
-import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=5";
+import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=6";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -92,7 +92,7 @@ function render() {
   $("#ed-head").innerHTML = '<th class="ed-check"><input type="checkbox" id="ed-all" aria-label="Select all loaded books"></th><th class="ed-cover">Cover</th>' +
     columns.map((column) => column.sort
       ? `<th class="${column.num ? "ed-num" : ""}" data-col-id="${column.id}" style="width:${widthOf(column.id, state.widths)}px" aria-sort="${state.sort === column.sort ? (state.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ed-sort" data-sort="${column.sort}">${escapeHTML(column.label)}<span class="ed-arrow" aria-hidden="true"></span></button>${RESIZE}</th>`
-      : `<th data-col-id="${column.id}" style="width:${widthOf(column.id, state.widths)}px">${escapeHTML(column.label)}${RESIZE}</th>`).join("");
+      : `<th data-col-id="${column.id}" style="width:${widthOf(column.id, state.widths)}px">${escapeHTML(column.label)}${RESIZE}</th>`).join("") + '<th class="ed-fill" aria-hidden="true"></th>';
   $("#ed-grid").style.width = `${gridWidth(columns.map((column) => column.id), state.widths, state.density === "comfortable")}px`;
   $("#ed-all").checked = state.selected.size > 0 && state.selected.size === state.rows.length;
   $("#ed-all").onchange = (event) => { state.selected = event.target.checked ? new Set(state.rows.map((row) => row.id)) : new Set(); render(); };
@@ -120,7 +120,7 @@ function render() {
       return `<td>${badges}</td>`;
     }).join("");
     return `<tr data-id="${escapeHTML(row.id)}" data-selected="${state.selected.has(row.id)}"><td><input type="checkbox" data-select="${escapeHTML(row.id)}" aria-label="Select ${escapeHTML(row.title)}" ${state.selected.has(row.id) ? "checked" : ""}></td>` +
-      `<td>${state.density === "comfortable" ? `<img loading="lazy" alt="" src="/covers/${encodeURIComponent(state.library)}/${encodeURIComponent(row.id)}">` : ""}</td>${cells}</tr>`;
+      `<td>${state.density === "comfortable" ? `<img loading="lazy" alt="" src="/covers/${encodeURIComponent(state.library)}/${encodeURIComponent(row.id)}">` : ""}</td>${cells}<td class="ed-fill"></td></tr>`;
   }).join("");
   const more = state.rows.length < state.total;
   $("#ed-more").hidden = !more;

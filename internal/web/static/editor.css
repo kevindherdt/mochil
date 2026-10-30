@@ -126,10 +126,14 @@ html,.ed-scroll,.ed-columns-list,.ed-changes,.ed-candidates{scrollbar-color:colo
   ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--accent) 65%,var(--muted));border:3px solid var(--raised);border-radius:var(--r-pill)}
   ::-webkit-scrollbar-thumb:hover{background:var(--accent)}
 }
-
-/* Column widths: each heading ends in a handle to drag; it shows on hover and while dragging. */
-.ed-grid th{padding-right:14px}
-.ed-resize{position:absolute;top:0;right:0;bottom:0;width:10px;cursor:col-resize;touch-action:none;user-select:none}
-.ed-resize::after{content:"";position:absolute;top:22%;bottom:22%;right:4px;width:2px;border-radius:1px;background:var(--line)}
-.ed-grid th:hover .ed-resize::after,.ed-resize:active::after{background:var(--accent)}
+/* Column widths: a width is the whole column (padding included); the spare room goes to a blank column at the end, so
+   making one column narrower never makes another wider. Each heading ends in a divider that can be dragged. */
+.ed-grid{table-layout:fixed;min-width:100%}
+.ed-grid th{box-sizing:border-box;padding-right:12px;border-right:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.ed-grid th.ed-fill{padding:0;border-right:0}
+.ed-grid td.ed-fill{padding:0}
+.ed-resize{position:absolute;top:0;right:0;bottom:0;width:9px;z-index:2;cursor:col-resize;touch-action:none;user-select:none}
+.ed-resize::after{content:"";position:absolute;top:0;bottom:0;right:0;width:2px;background:transparent}
+.ed-grid th:hover .ed-resize::after{background:color-mix(in srgb,var(--accent) 45%,transparent)}
+.ed-resize:hover::after,.ed-resize:active::after{background:var(--accent)}
 .ed-grid th.ed-check,.ed-grid th.ed-cover{padding-right:8px;overflow:visible}

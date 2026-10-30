@@ -1,7 +1,7 @@
 // How wide each column of the editor's table is, which the person can change by dragging the edge of its heading. The
 // widths are kept per column in the browser, so a column keeps its width in every library.
 
-export const MIN_WIDTH = 60;
+export const MIN_WIDTH = 36;
 export const MAX_WIDTH = 900;
 const FALLBACK = 150;
 const CHECK_COLUMN = 40; // the checkbox column
