@@ -92,3 +92,13 @@
   .music-group-heading.featured .music-group-actions{grid-column:1/-1;margin-top:4px}
   .music-group-actions>button,.music-group-actions>a{min-width:0;padding:0 8px;white-space:nowrap}
 }
+/* Cards: softer secondary text, a rounded highlight on hover and a small lift (not for reduced motion or e-ink). */
+.music-track-card>.audio-open>strong{font-weight:620;letter-spacing:-.005em}
+.music-track-card>.audio-open>small{font-weight:400;font-size:var(--fs-12,12px);opacity:.82}
+.music-track-card{border-radius:var(--r-12,12px);padding:6px;margin:-6px;transition:background-color .18s ease,transform .18s ease}
+@media(hover:hover) and (pointer:fine){
+  .music-track-card:hover{background:color-mix(in srgb,var(--text) 6%,transparent)}
+  :root:not([data-motion=reduced]):not([data-palette=eink]) .music-track-card:hover{transform:translateY(-3px)}
+  :root:not([data-motion=reduced]):not([data-palette=eink]) .music-track-card:hover .music-track-art{box-shadow:0 10px 22px -10px #000a}
+}
+.music-track-art{transition:box-shadow .18s ease}

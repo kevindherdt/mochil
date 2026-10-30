@@ -9,3 +9,7 @@
 .destination-rail button.active::after{content:"";display:block;height:2px;margin:-3px 4px 0;border-radius:var(--r-4);background:var(--accent)}
 @media(max-width:760px){.destination-rail button{padding-inline:8px}}
 .destination-rail button[hidden]{display:none}
+.destination-rail button{transition:background-color .16s ease,color .16s ease}
+.destination-rail button.active{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.destination-rail button.active::after{display:none}
+:root[data-palette=eink] .destination-rail button.active{background:transparent;color:var(--text);text-decoration:underline;text-underline-offset:6px}
