@@ -425,18 +425,27 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPatch:
 		var in struct {
-			Name string `json:"name"`
+			Name string          `json:"name"`
+			Rule *collectionRule `json:"rule"`
 		}
-		if decodeJSONRequest(w, r, maximumCollectionRequestBytes, &in, false) != nil || strings.TrimSpace(in.Name) == "" || len([]rune(strings.TrimSpace(in.Name))) > 80 {
+		if decodeJSONRequest(w, r, maximumCollectionRequestBytes, &in, false) != nil {
 			http.Error(w, "Collection name is required", 400)
 			return
 		}
-		c, err := m.collections.update(account, id, strings.TrimSpace(in.Name))
-		if err != nil {
-			http.NotFound(w, r)
+		name := strings.TrimSpace(in.Name)
+		if (name == "" && in.Rule == nil) || len([]rune(name)) > 80 {
+			http.Error(w, "Collection name is required", 400)
 			return
 		}
-		writeJSON(w, 200, c)
+		c, err := m.collections.change(account, id, name, in.Rule)
+		switch {
+		case errors.Is(err, errNotSmartCollection), errors.Is(err, errInvalidRule):
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		case err != nil:
+			http.NotFound(w, r)
+		default:
+			writeJSON(w, 200, c)
+		}
 	case http.MethodDelete:
 		if err := m.collections.remove(account, id); err != nil {
 			http.NotFound(w, r)

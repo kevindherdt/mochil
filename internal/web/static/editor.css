@@ -140,3 +140,11 @@ html,.ed-scroll,.ed-columns-list,.ed-changes,.ed-candidates{scrollbar-color:colo
 .ed-grid th.ed-check,.ed-grid th.ed-cover{padding-right:8px;overflow:visible}
 .ed-collection{margin:0 0 8px;padding:5px 10px;border:1px solid var(--line);border-radius:var(--r-8);background:var(--surface);color:inherit;font:inherit;max-width:100%}
 .ed-choice{border:0;padding:0;margin:0 0 8px;display:flex;gap:16px}
+.ed-collection-bar{display:flex;gap:8px;align-items:center;margin:0 0 8px}
+.ed-collection-bar .ed-collection{margin:0}
+.ed-manage-row{display:grid;grid-template-columns:1fr auto auto;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ed-manage-row small{color:var(--muted)}
+.ed-manage-row .ed-rule{grid-column:1 / -1}
+.ed-manage-row .ed-rule label{display:block;margin-top:6px}
+.ed-delete{display:flex;gap:4px;align-items:center;color:var(--muted)}
+#ed-dialog-body{max-height:62vh;overflow:auto;padding-right:4px}

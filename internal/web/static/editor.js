@@ -7,7 +7,8 @@ import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
 import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=7";
 import { rowHTML, spacerHTML } from "./editor-rows.js?v=5";
-import { collectionsDialog, fillCollectionFilter } from "./editor-collections.js?v=2";
+import { collectionsDialog, fillCollectionFilter } from "./editor-collections.js?v=3";
+import { manageCollections } from "./editor-collections-manage.js?v=2";
 import { scrollTopFor, stillCovers, windowFor } from "./virtual-rows.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
@@ -369,6 +370,7 @@ document.querySelector("thead").addEventListener("click", (event) => {
   state.focus = { row: 0, col: state.focus.col };
   loadRows();
 });
+$("#ed-manage-collections").addEventListener("click", () => manageCollections({ state, ask, status, reload: () => loadRows() }));
 $("#ed-collection").addEventListener("change", (event) => { state.collection = event.target.value; state.rows = []; loadRows(); });
 $("#ed-columns-list").addEventListener("change", (event) => {
   const id = event.target.dataset.column;

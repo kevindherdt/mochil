@@ -28,10 +28,38 @@ test("the dialog lists only collections that can be changed by hand, and says wh
 });
 
 test("the collection list is hidden when there are none, and marks the chosen one", () => {
-  const select = { hidden: false, innerHTML: "" };
+  const bar = { hidden: false };
+  const select = { parentElement: bar, innerHTML: "" };
   fillCollectionFilter(select, [], "");
-  assert.equal(select.hidden, true);
+  assert.equal(bar.hidden, true);
   fillCollectionFilter(select, [{ id: "1", name: "A <b>", smart: true, count: 2 }], "1");
-  assert.equal(select.hidden, false);
+  assert.equal(bar.hidden, false);
   assert.match(select.innerHTML, /selected>A &lt;b&gt; \(smart\) · 2/);
+});
+
+import { changesFrom, manageBody } from "../static/editor-collections-manage.js";
+
+const smart = { id: "s1", name: "Herbert", count: 2, rule: { author: "Frank Herbert", added_days: 0 } };
+const picked = { id: "p1", name: "Mine", count: 3 };
+const submitted = (values) => ({ get: (name) => (name in values ? values[name] : null) });
+const untouched = { "name:s1": "Herbert", "rule:s1:author": "Frank Herbert", "rule:s1:status": "", "name:p1": "Mine" };
+
+test("saving the manage dialog without touching anything changes nothing", () => {
+  assert.deepEqual(changesFrom(submitted(untouched), [smart, picked]), []);
+});
+
+test("a rename, a changed search and a delete each become one request", () => {
+  const changes = changesFrom(submitted({ ...untouched, "name:p1": " Reread ", "rule:s1:author": "", "rule:s1:query": "messiah", "rule:s1:added_days": "30", "rule:s1:status": "unread" }), [smart, picked]);
+  assert.deepEqual(changes, [
+    { method: "PATCH", id: "s1", body: { rule: { query: "messiah", author: "", series: "", tag: "", format: "", status: "unread", added_days: 30, missing_volumes: false } } },
+    { method: "PATCH", id: "p1", body: { name: "Reread" } },
+  ]);
+  assert.deepEqual(changesFrom(submitted({ ...untouched, "delete:p1": "on", "name:p1": "Other" }), [smart, picked]), [{ method: "DELETE", id: "p1" }], "a deleted collection is not also renamed");
+});
+
+test("only smart collections show a search, and names are escaped", () => {
+  const html = manageBody([smart, { ...picked, name: "<b>" }]);
+  assert.equal((html.match(/class="ed-rule"/g) || []).length, 1);
+  assert.match(html, /value="&lt;b&gt;"/);
+  assert.match(html, /value="Frank Herbert"/);
 });

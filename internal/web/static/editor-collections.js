@@ -44,6 +44,6 @@ export async function collectionsDialog({ state, api, ask, status, reload }) {
 
 // fillCollectionFilter fills the "show one collection" list, and says whether it should show at all.
 export function fillCollectionFilter(select, collections, chosen) {
-  select.hidden = collections.length === 0;
+  select.parentElement.hidden = collections.length === 0;
   select.innerHTML = `<option value="">All books</option>` + collections.map((c) => `<option value="${escapeHTML(c.id)}"${c.id === chosen ? " selected" : ""}>${escapeHTML(c.name)}${c.smart ? " (smart)" : ""} · ${c.count}</option>`).join("");
 }

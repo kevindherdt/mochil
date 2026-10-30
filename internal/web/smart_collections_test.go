@@ -165,3 +165,41 @@ func TestGapSeriesFindsSkippedWholeVolumesOnly(t *testing.T) {
 		t.Fatal("a rule can be only about missing volumes")
 	}
 }
+
+func TestSmartCollectionSearchCanBeChangedAndOnlyForSmartOnes(t *testing.T) {
+	server, _ := browseTestServer(t)
+	var smart, plain savedCollection
+	_ = json.Unmarshal(smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Herbert","library_id":"books","rule":{"author":"Frank Herbert"}}`).Body.Bytes(), &smart)
+	_ = json.Unmarshal(smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Mine","library_id":"books"}`).Body.Bytes(), &plain)
+	count := func() int {
+		var views []bookView
+		_ = json.Unmarshal(smartCollectionRequest(server, http.MethodGet, "/api/collections/"+smart.ID+"/books", "").Body.Bytes(), &views)
+		return len(views)
+	}
+	if count() != 2 {
+		t.Fatalf("starts with %d books", count())
+	}
+	if response := smartCollectionRequest(server, http.MethodPatch, "/api/collections/"+smart.ID, `{"rule":{"query":"messiah"}}`); response.Code != http.StatusOK {
+		t.Fatalf("change search: %d %s", response.Code, response.Body.String())
+	}
+	if count() != 1 {
+		t.Fatalf("after the search changed there are %d books, want 1 (the old author filter is gone)", count())
+	}
+	if response := smartCollectionRequest(server, http.MethodPatch, "/api/collections/"+smart.ID, `{"name":"Messiah","rule":{"query":"dune"}}`); response.Code != http.StatusOK {
+		t.Fatalf("rename and change together: %d", response.Code)
+	}
+	if got := server.collections.list(server.readingAccount(httptest.NewRequest(http.MethodGet, "/", nil)))[0]; got.Name != "Messiah" || got.Rule.Query != "dune" {
+		t.Fatalf("saved = %+v", got)
+	}
+	for body, want := range map[string]int{`{"rule":{}}`: http.StatusBadRequest, `{"rule":{"status":"nonsense","query":"x"}}`: http.StatusBadRequest, `{}`: http.StatusBadRequest} {
+		if response := smartCollectionRequest(server, http.MethodPatch, "/api/collections/"+smart.ID, body); response.Code != want {
+			t.Fatalf("%s: %d, want %d", body, response.Code, want)
+		}
+	}
+	if response := smartCollectionRequest(server, http.MethodPatch, "/api/collections/"+plain.ID, `{"rule":{"query":"x"}}`); response.Code != http.StatusBadRequest {
+		t.Fatalf("a collection of picked books has no search to change: %d", response.Code)
+	}
+	if response := smartCollectionRequest(server, http.MethodPatch, "/api/collections/"+plain.ID, `{"name":"Renamed"}`); response.Code != http.StatusOK {
+		t.Fatalf("rename still works: %d", response.Code)
+	}
+}
