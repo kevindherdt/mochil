@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"opdshelf/internal/catalog"
 	"opdshelf/internal/enrichment"
 	"opdshelf/internal/statefile"
 )
@@ -111,6 +112,17 @@ func onShelfBefore(match hardcoverMatch, had bool) bool {
 	return false
 }
 
+// setHardcoverIgnored stops or resumes sending a book's reading to Hardcover.
+func (m *multiServer) setHardcoverIgnored(lib Library, book catalog.Book, ignore bool) {
+	if ignore {
+		m.hardcoverIgnored.add(ignoredBook{Library: lib.ID, Book: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Reason: ignoredByYou, At: time.Now().Unix()})
+		return
+	}
+	m.hardcoverIgnored.remove(lib.ID, book.ID)
+	// Syncing again may put the book back on the shelf, which is what resuming means.
+	m.hardcoverMatches.forgetShelf(lib.ID, book.ID)
+}
+
 // apiHardcoverIgnore serves /api/metadata/hardcover/ignored (the list) and /ignore (stop or resume syncing a book).
 func (m *multiServer) apiHardcoverIgnore(w http.ResponseWriter, r *http.Request) {
 	if strings.HasSuffix(r.URL.Path, "/ignored") {
@@ -139,12 +151,6 @@ func (m *multiServer) apiHardcoverIgnore(w http.ResponseWriter, r *http.Request)
 		http.NotFound(w, r)
 		return
 	}
-	if input.Ignore {
-		m.hardcoverIgnored.add(ignoredBook{Library: lib.ID, Book: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Reason: ignoredByYou, At: time.Now().Unix()})
-	} else {
-		m.hardcoverIgnored.remove(lib.ID, book.ID)
-		// Syncing again may put the book back on the shelf, which is what resuming means.
-		m.hardcoverMatches.forgetShelf(lib.ID, book.ID)
-	}
+	m.setHardcoverIgnored(lib, book, input.Ignore)
 	writeJSON(w, http.StatusOK, map[string]any{"ignored": input.Ignore})
 }

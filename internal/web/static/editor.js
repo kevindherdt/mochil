@@ -9,6 +9,7 @@ import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v
 import { rowHTML, spacerHTML } from "./editor-rows.js?v=7";
 import { collectionsDialog, fillCollectionFilter } from "./editor-collections.js?v=3";
 import { manageCollections } from "./editor-collections-manage.js?v=2";
+import { hardcoverSyncDialog } from "./editor-hardcover.js?v=3";
 import { scrollTopFor, stillCovers, windowFor } from "./virtual-rows.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
@@ -25,7 +26,7 @@ root.dataset.palette = recall("bobobooks-palette") || "bobobooks";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
 const state = {
-  libraries: [], library: "", libraryFolder: "", collection: "", collections: [], filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
+  libraries: [], library: "", libraryFolder: "", collection: "", collections: [], hardcoverSync: false, filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
   sort: "", dir: "asc", pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
   density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
   widths: readWidths(recall("bobobooks-editor-widths")),
@@ -73,6 +74,7 @@ async function loadRows(append = false) {
   state.counts = reply?.counts ?? {};
   state.libraryFolder = reply?.library_folder ?? "";
   state.collections = reply?.collections ?? [];
+  state.hardcoverSync = Boolean(reply?.hardcover_sync);
   if (state.collection && !state.collections.some((c) => c.id === state.collection)) state.collection = ""; // it was deleted
   state.libraryTotal = reply?.library_total ?? 0;
   state.transferTo = reply?.transfer_to ?? [];
@@ -133,6 +135,7 @@ function render() {
   $("#ed-selected-count").textContent = `${count} selected`;
   $("#ed-move").hidden = $("#ed-copy").hidden = !state.transferTo.length;
   $("#ed-match").disabled = $("#ed-open").disabled = count !== 1;
+  $("#ed-hardcover").hidden = !state.hardcoverSync;
   const edits = pendingCount(state.pending) + state.resets.size;
   $("#ed-save").hidden = edits === 0;
   $("#ed-save-text").textContent = `${edits} unsaved ${edits === 1 ? "change" : "changes"}`;
@@ -260,6 +263,7 @@ const selectedRows = () => state.rows.filter((row) => state.selected.has(row.id)
 const apply = (changes) => { state.pending = merge(state.pending, changes, state.rows); render(); };
 
 const actions = {
+  hardcover: () => hardcoverSyncDialog({ state, api, ask, status, reload: () => loadRows() }),
   collections: () => collectionsDialog({ state, api, ask, status, reload: () => loadRows() }),
   open: () => window.open(`/reader/${encodeURIComponent(state.library)}/${encodeURIComponent([...state.selected][0])}`, "_blank", "noopener"),
   useMatches: () => {

@@ -37,7 +37,7 @@ export function createAudioItemView({ escapeHTML, relativePublishedDate, playlis
   function row(item, dashboard = false, showProgress = item.library_kind !== 'music') {
     const isPodcast = item.library_kind === 'podcasts'
     const fraction = item.progress?.duration_seconds > 0 ? Math.min(100, item.progress.position_seconds / item.progress.duration_seconds * 100) : 0
-    const played = !!item.progress?.finished
+    const played = !!item.progress?.finished && item.library_kind !== 'music' // a song that ended is not "played": it is just music
     const knownDuration = audioClock(item.duration_seconds)
     const meta = [context(item), knownDuration !== '0:00' ? knownDuration : '', played ? 'Played' : ''].filter(Boolean).join(' · ')
     const queueView = item.library_kind === 'music' && browse() === 'queue'

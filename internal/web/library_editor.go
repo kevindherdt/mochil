@@ -195,6 +195,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorMatches(w, r)
 	case "collections":
 		m.editorCollections(w, r)
+	case "hardcover-sync":
+		m.editorHardcoverSync(w, r)
 	case "import-library":
 		m.editorImportLibrary(w, r)
 	case "import-names":
@@ -287,7 +289,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	if end > len(rows) {
 		end = len(rows)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": len(rows), "library_total": len(books), "library_folder": lib.SourcePath, "collections": inCollections.list, "counts": counts, "items": rows[offset:end], "columns": m.editorColumns(), "transfer_to": m.transferTargets(lib)})
+	writeJSON(w, http.StatusOK, map[string]any{"total": len(rows), "library_total": len(books), "library_folder": lib.SourcePath, "collections": inCollections.list, "hardcover_sync": facts.on, "counts": counts, "items": rows[offset:end], "columns": m.editorColumns(), "transfer_to": m.transferTargets(lib)})
 }
 
 type editorEditRequest struct {

@@ -63,3 +63,19 @@ test("only smart collections show a search, and names are escaped", () => {
   assert.match(html, /value="&lt;b&gt;"/);
   assert.match(html, /value="Frank Herbert"/);
 });
+
+import { syncBody, syncMessage, syncRequest } from "../static/editor-hardcover.js";
+
+test("the Hardcover sync dialog leaves books out by default and puts them back on request", () => {
+  assert.deepEqual(syncRequest(form({ mode: "out" }), "books", ids), { library: "books", ids, ignore: true });
+  assert.deepEqual(syncRequest(form({ mode: "in" }), "books", ids), { library: "books", ids, ignore: false });
+  assert.match(syncBody(1), /This book's reading is sent .* while it is in the sync/);
+  assert.match(syncBody(3), /These 3 books' reading is sent .* while they are in the sync/);
+});
+
+test("the Hardcover sync message says what happened, including when nothing did", () => {
+  assert.equal(syncMessage(1, true), "1 book left out of the Hardcover sync.");
+  assert.equal(syncMessage(4, false), "4 books put back in the Hardcover sync.");
+  assert.match(syncMessage(0, true), /already left out/);
+  assert.match(syncMessage(0, false), /already in the sync/);
+});

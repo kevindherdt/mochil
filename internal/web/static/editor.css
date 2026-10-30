@@ -148,3 +148,4 @@ html,.ed-scroll,.ed-columns-list,.ed-changes,.ed-candidates{scrollbar-color:colo
 .ed-manage-row .ed-rule label{display:block;margin-top:6px}
 .ed-delete{display:flex;gap:4px;align-items:center;color:var(--muted)}
 #ed-dialog-body{max-height:62vh;overflow:auto;padding-right:4px}
+.ed-choice-column{flex-direction:column;gap:6px}

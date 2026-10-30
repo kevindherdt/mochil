@@ -97,3 +97,14 @@ test('a podcast episode says plainly whether the server has it, and the arrow sa
   assert.match(saved, /2 days ago · 1\.0 MB · On server/)
   assert.match(saved, /data-state="ready"/)
 })
+
+test('a song that has ended is not marked Played or greyed out, but a finished podcast episode and audiobook still are', () => {
+  const finished = { position_seconds: 100, duration_seconds: 100, finished: true }
+  const song = view().row({ library_id: 'music', id: '1', library_kind: 'music', title: 'Song', artist: 'Artist', duration_seconds: 125, progress: finished })
+  assert.doesNotMatch(song, /Played/)
+  assert.doesNotMatch(song, /is-played/)
+  for (const kind of ['podcasts', 'audiobooks']) {
+    const html = view().row({ library_id: kind, id: '1', library_kind: kind, title: 'Episode', duration_seconds: 125, progress: finished })
+    assert.match(html, /is-played/, kind)
+  }
+})

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/http"
 	"strings"
 	"time"
 
@@ -65,4 +66,45 @@ func (f hardcoverFacts) state(m *multiServer, lib Library, book catalog.Book) (s
 		return "linked", "Tied to a Hardcover book; nothing has been sent yet."
 	}
 	return "", ""
+}
+
+// editorHardcoverSync leaves the picked books out of the Hardcover sync, or puts them back in.
+func (m *multiServer) editorHardcoverSync(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !m.moduleOn("hardcover") {
+		http.Error(w, "Turn on the Hardcover module in Settings first.", http.StatusServiceUnavailable)
+		return
+	}
+	var in struct {
+		Library string   `json:"library"`
+		IDs     []string `json:"ids"`
+		Ignore  bool     `json:"ignore"`
+	}
+	if err := decodeJSONRequest(w, r, 4<<20, &in, true); err != nil || len(in.IDs) == 0 {
+		http.Error(w, "Pick some books first.", http.StatusBadRequest)
+		return
+	}
+	lib, ok := m.editorLibrary(w, in.Library)
+	if !ok {
+		return
+	}
+	if !publicationKind(lib.Kind) {
+		http.Error(w, "Hardcover sync is only for book libraries.", http.StatusBadRequest)
+		return
+	}
+	wanted := map[string]bool{}
+	for _, id := range in.IDs {
+		wanted[id] = true
+	}
+	changed := 0
+	for _, book := range lib.Store.Books() {
+		if wanted[book.ID] && m.hardcoverIgnored.has(lib.ID, book.ID) != in.Ignore {
+			m.setHardcoverIgnored(lib, book, in.Ignore)
+			changed++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"changed": changed})
 }
