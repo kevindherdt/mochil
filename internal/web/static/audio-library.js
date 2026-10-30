@@ -1,4 +1,5 @@
 import { favoriteTrackView } from './music-favorite-view.js?v=1'
+import {patchItems} from './audio-items-patch.js?v=2'
 import { loadSpokenMediaView } from './lazy-spoken-media-view.js?v=1'
 import { createLazyAudiobookChapters } from './lazy-audiobook-chapters.js?v=1'
 import { createMusicState } from './music-state.js?v=14'
@@ -44,7 +45,7 @@ import { audioGroupLabel, groupedAudioHTML } from './audio-group-view.js?v=1'
 import { createMusicDestinationState, restoreAudioDestination } from './destination-scroll-memory.js?v=1'
 import { createLoadingHeightGuard } from './loading-height-guard.js?v=1'
 import { createAudioRootCatalogue } from './audio-root-catalogue.js?v=1'
-import { createAudioSurfaceControls } from './audio-surface-controls.js?v=2'
+import { createAudioSurfaceControls } from './audio-surface-controls.js?v=3'
 
 export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNavigation = () => {}, isLibraryVisible = () => true }) {
   mountAudioPlayer(document)
@@ -112,7 +113,7 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
     const browse=activeKind==='music'?$('#music-browse').value:activeKind==='audiobooks'?$('#audiobook-browse').value:''
     const spokenView=spokenMediaSurface?.({kind:activeKind,browse,items,podcast:{feeds:podcastFeeds,show:podcastCatalogue.show,episodes:podcastCatalogue.episodes,total:podcastCatalogue.total},audiobook:{group:audiobookCatalogue.group,books:audiobookCatalogue.books,groups:audiobookCatalogue.series,groupType:audiobookCatalogue.groupType},layouts:{podcasts:$('#podcast-layout').value,audiobookSeries:$('#audiobook-series-layout').value,audiobookItems:$('#audiobook-item-layout').value},search:activeSearch,natural,row,audiobookCard,escapeHTML})
     if(spokenView){$('#status').textContent=spokenView.status;$('#audio-items').innerHTML=spokenView.html}
-    else if(activeKind==='music'&&browse!=='tracks') {const view=localMusicWindow.apply(musicLibraryView({browse,discovery,catalogue:musicCatalogue,playlists:music.playlists,selectedPlaylist:playlistController.selected,favorites:favoriteView(),queue:music.queue,items,layout:$('#music-layout').value,row,card:musicCard,albumRow:(item,index)=>musicAlbumRow(item,index),escapeHTML,loadErrors:music.loadErrors,collectionLimit:localMusicWindow.limit}));if(view){playlistController.setSelected(view.selectedPlaylist);$('#status').textContent=view.status;$('#audio-items').innerHTML=view.html}}
+    else if(activeKind==='music'&&browse!=='tracks') {const view=localMusicWindow.apply(musicLibraryView({browse,discovery,catalogue:musicCatalogue,playlists:music.playlists,selectedPlaylist:playlistController.selected,favorites:favoriteView(),queue:music.queue,items,layout:$('#music-layout').value,row,card:musicCard,albumRow:(item,index)=>musicAlbumRow(item,index),escapeHTML,loadErrors:music.loadErrors,collectionLimit:localMusicWindow.limit}));if(view){playlistController.setSelected(view.selectedPlaylist);$('#status').textContent=view.status;patchItems($('#audio-items'),view.html)}}
     else if(activeKind==='music'&&browse==='tracks') {const covers=$('#music-layout').value==='covers',markup=newItems.map(item=>covers?musicCard(item):row(item)).join(''),mode=append===true?'append':append==='prepend'?'prepend':'replace';$('#audio-items').classList.toggle('music-track-grid',covers);if(mode==='replace'){trackWindow.reset();$('#audio-items').innerHTML=markup||'<p class="empty-state">Nothing found here yet.</p>'}else{const insertion=trackWindow.begin(mode);$('#audio-items').insertAdjacentHTML(mode==='append'?'beforeend':'afterbegin',markup);const removed=trackWindow.finish(insertion);if(removed.start){items.splice(0,removed.start);startOffset+=removed.start}if(removed.end){items.splice(-removed.end,removed.end);nextCursor=''}}}
     else $('#audio-items').innerHTML=groupedAudioHTML(items,{label:groupLabel,row,escapeHTML,music:activeKind==='music',total})
     $('#audio-items').querySelectorAll('.audio-glyph').forEach(el=>artwork(el,find(el)?.artwork_url))

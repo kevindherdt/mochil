@@ -18,7 +18,8 @@ export function createAudioSurfaceControls({ $, musicDestinations, audiobookDest
 
   // Cover/list sits in the toolbar like the other shelves; it drives whichever layout setting fits what is on screen.
   const layoutSelect = () => {
-    if (kind === 'music') return $('#music-layout')
+    // Discover is a curated overview whose sections lay themselves out, so it has no cover/list choice.
+    if (kind === 'music') return $('#music-browse').value === 'discover' ? null : $('#music-layout')
     if (kind === 'podcasts') return $('#podcast-layout')
     if (kind === 'audiobooks') return ['series', 'authors'].includes($('#audiobook-browse').value) ? $('#audiobook-series-layout') : $('#audiobook-item-layout')
     return null
