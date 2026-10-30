@@ -1,16 +1,16 @@
-import { createAccountsSettings } from "./accounts-settings.js?v=10";
-import { createModulesSettings } from "./modules-settings.js?v=11";
+import { createAccountsSettings } from "./accounts-settings.js?v=11";
+import { createModulesSettings } from "./modules-settings.js?v=12";
 import { offerRestart } from "./restart-prompt.js?v=1";
-import { createNarrationVoices } from "./narration-voices-settings.js?v=14";
+import { createNarrationVoices } from "./narration-voices-settings.js?v=15";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=3";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
-import { createLibrarySettings } from "./library-settings.js?v=16";
-import { createPlaybackSettings } from "./playback-settings.js?v=10";
-import { createLoginLookSettings } from "./login-look-settings.js?v=8";
-import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=8";
-import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=11";
-import { createReadingSyncSettings } from "./reading-sync-settings.js?v=9";
-import { createStorageSettings } from "./storage-settings.js?v=10";
+import { createLibrarySettings } from "./library-settings.js?v=19";
+import { createPlaybackSettings } from "./playback-settings.js?v=11";
+import { createLoginLookSettings } from "./login-look-settings.js?v=9";
+import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=9";
+import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=12";
+import { createReadingSyncSettings } from "./reading-sync-settings.js?v=10";
+import { createStorageSettings } from "./storage-settings.js?v=11";
 import {
   attachFolderBrowse,
   createFolderPicker,
@@ -28,7 +28,7 @@ export function firstInvalidGlobalSetting(inputs) {
   );
 }
 
-export { defaultPreferredFormats } from "./library-settings.js?v=16";
+export { defaultPreferredFormats } from "./library-settings.js?v=19";
 
 export function createSettings({
   document,

@@ -1,4 +1,4 @@
-import { mountLibraryFormTemplate } from "./library-form-template.js?v=5";
+import { mountLibraryFormTemplate } from "./library-form-template.js?v=6";
 import { attachFolderBrowse } from "./folder-picker.js?v=1";
 import { iconForKind } from "./settings-icons.js?v=1";
 
@@ -283,6 +283,15 @@ export function createLibrarySettings({
           .querySelectorAll('[data-field="source.path"]')
           .forEach((input) => attachFolderBrowse(input, folderPicker));
       // A saved library can be hidden on this device; one still being created cannot yet.
+      const advanced = card.querySelector(".library-advanced");
+      const optionsToggle = card.querySelector(".library-options-toggle");
+      optionsToggle.onclick = () => (advanced.open = !advanced.open);
+      advanced.addEventListener("toggle", () => optionsToggle.setAttribute("aria-expanded", advanced.open));
+      // The help line stays for screen readers but shows as a hover hint, which keeps the options grid compact.
+      advanced.querySelectorAll("label").forEach((label) => {
+        const help = label.querySelector(".field-help, .check-field small");
+        if (help) label.title = help.textContent;
+      });
       const showToggle = card.querySelector(".library-show-toggle");
       const showLabel = card.querySelector(".library-show");
       showLabel.hidden = library.id.startsWith(pendingIdPrefix);

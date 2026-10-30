@@ -23,16 +23,16 @@ export const libraryFormHTML = `
           <option value="documents">Documents &amp; notes</option>
           <option value="vault">Obsidian vault</option>
         </select></label>
+        <label>Storage<select data-field="source.type">
+          <option value="filesystem">Local folder</option>
+          <option value="calibre">Calibre library</option>
+        </select></label>
         <label class="wide" data-source="filesystem">Folder path<input data-field="source.path" required placeholder="/media/books" /></label>
         <label class="wide" data-source="calibre">Calibre library folder<input data-field="source.path" required placeholder="/media/Calibre Library" /></label>
       </div>
       <details class="library-advanced">
         <summary>More options</summary>
         <div class="fields">
-          <label>Storage<select data-field="source.type">
-          <option value="filesystem">Local folder</option>
-          <option value="calibre">Calibre library</option>
-        </select></label>
           <label>Online metadata<select data-field="metadata_provider">
             <option value="">Disabled</option>
             <option value="openlibrary">Open Library</option>
@@ -73,6 +73,7 @@ export const libraryFormHTML = `
         </div>
       </details>
       <div class="library-form-footer">
+        <button type="button" class="library-options-toggle" aria-expanded="false">Options</button>
         <button type="button" class="scan-library" title="Find new files and refresh changed metadata">Scan now</button>
         <p class="library-scan-status" role="status"></p>
         <button class="remove" aria-label="Remove library">Remove library</button>
