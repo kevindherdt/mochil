@@ -65,7 +65,7 @@ export function createAudioItemView({ escapeHTML, relativePublishedDate, playlis
 
   function musicCard(item) {
     const duration = audioClock(item.duration_seconds)
-    const meta = [item.artist, item.album, duration !== '0:00' ? duration : ''].filter(Boolean).join(' · ')
+    const meta = [item.artist, duration !== '0:00' ? duration : ''].filter(Boolean).join(' · ') // the album is in the Albums tab; a card keeps to who and how long
     return `<article class="audio-item music-track-card" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}"><button class="audio-open"><span class="music-track-art" data-art="${escapeHTML(item.artwork_url || '')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 9l11-2M6 21c-2 0-3-1-3-2.5S4 16 6 16s3 1 3 2.5S8 21 6 21Zm11-2c-2 0-3-1-3-2.5s1-2.5 3-2.5 3 1 3 2.5S19 19 17 19Z"/></svg></span><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(meta)}</small></button><details class="audio-more"><summary aria-label="More options for ${escapeHTML(item.title)}"><svg viewBox="0 0 24 24" aria-hidden="true">${icons.more}</svg></summary><div>${musicActions(item)}</div></details></article>`
   }
 

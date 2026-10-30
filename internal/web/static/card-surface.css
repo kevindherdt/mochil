@@ -72,3 +72,9 @@
   :root:not([data-palette=eink]) .series-cover-grid .series-card .cover-frame::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='22' fill='%237fb2f7'/%3E%3Cpath d='m22 13 10 5-10 5-10-5ZM12 24l10 5 10-5' fill='none' stroke='%230d2243' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E")}
   :root:not([data-palette=eink]) .music-track-card .music-track-art::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='22' fill='%234fd1b8'/%3E%3Cpath d='M18.5 14.5v15l12-7.5Z' fill='%23062e27'/%3E%3C/svg%3E")}
 }
+/* Music cards: fewer, roomier columns like the sample; the card's own padding replaces the old negative margin. */
+.music-track-grid{grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:20px}
+.music-track-card{margin:0}
+.music-track-card>.audio-open>strong{display:block;margin-top:10px;font-size:var(--fs-15,15px)}
+.music-track-card>.audio-open>small{display:block;margin-top:2px;font-size:var(--fs-13,13px);opacity:.7}
+.music-track-grid{align-items:stretch}.music-track-card{align-content:start}

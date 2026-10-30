@@ -1,5 +1,5 @@
 import { createAudioContinueRail } from "./audio-continue-rail.js?v=1";
-import { createAudioItemView } from "./audio-item-view.js?v=11";
+import { createAudioItemView } from "./audio-item-view.js?v=12";
 import { createAudioArtworkLoader } from "./audio-artwork-loader.js?v=6";
 import { relativePublishedDate } from "./date-format.js?v=1";
 import { mountAudioPlayer } from "./audio-player-template.js?v=8";
@@ -37,7 +37,7 @@ export function createDeferredAudioController({ document, $, escapeHTML, request
   const ensure = lazyOnce(() =>
     Promise.all([
       loadFeatureStyles(document, ["/assets/audio-library.css?v=2", "/assets/audio-player.css?v=26", "/assets/audio-player-wide.css?v=1", "/assets/audio-table.css?v=1", "/assets/music-discovery.css?v=6", "/assets/music-library.css?v=41"]),
-      import("./audio-library.js?v=155"),
+      import("./audio-library.js?v=156"),
     ]).then(([, { createAudioLibrary }]) => {
       controller = createAudioLibrary({ document, $, escapeHTML, requestJSON, isLibraryVisible, setNavigation });
       return controller;
