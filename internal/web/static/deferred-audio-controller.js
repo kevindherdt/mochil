@@ -6,7 +6,7 @@ import { mountAudioPlayer } from "./audio-player-template.js?v=6";
 import { mountAudioLibrary } from "./audio-library-template.js?v=12";
 import { lazyOnce, reportLoadFailure } from "./lazy-once.js?v=1";
 import { createServerSave } from "./podcast-server-save.js?v=1";
-import { createPlayerTint } from "./audio-player-tint.js?v=2";
+import { createPlayerTint } from "./audio-player-tint.js?v=3";
 import { loadFeatureStyles } from "./feature-style-loader.js?v=1";
 import { hasSavedPlayer } from "./audio-player-restore.js?v=2";
 
@@ -36,7 +36,7 @@ export function createDeferredAudioController({ document, $, escapeHTML, request
 
   const ensure = lazyOnce(() =>
     Promise.all([
-      loadFeatureStyles(document, ["/assets/audio-library.css?v=2", "/assets/audio-player.css?v=22", "/assets/music-discovery.css?v=6", "/assets/music-library.css?v=41"]),
+      loadFeatureStyles(document, ["/assets/audio-library.css?v=2", "/assets/audio-player.css?v=24", "/assets/music-discovery.css?v=6", "/assets/music-library.css?v=41"]),
       import("./audio-library.js?v=151"),
     ]).then(([, { createAudioLibrary }]) => {
       controller = createAudioLibrary({ document, $, escapeHTML, requestJSON, isLibraryVisible, setNavigation });

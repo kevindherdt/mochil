@@ -20,6 +20,9 @@ export function dominantColour(data) {
   return `rgb(${Math.round(red / weight)} ${Math.round(green / weight)} ${Math.round(blue / weight)})`
 }
 
+/** A CSS url() for the cover, safe to put in a custom property. */
+export const backdropURL = src => `url("${String(src).replaceAll('"', '%22').replaceAll('\\', '%5C')}")`
+
 export function createPlayerTint({ player, art, document, MutationObserverClass = globalThis.MutationObserver }) {
   function paint(image) {
     try {
@@ -30,13 +33,15 @@ export function createPlayerTint({ player, art, document, MutationObserverClass 
       const colour = dominantColour(context.getImageData(0, 0, SIZE, SIZE).data)
       if (colour) player.style.setProperty('--art-tint', colour)
       else player.style.removeProperty('--art-tint')
+      player.style.setProperty('--art-image', backdropURL(image.currentSrc || image.src))
     } catch {
       player.style.removeProperty('--art-tint')
+      player.style.removeProperty('--art-image')
     }
   }
   function sync() {
     const image = art.querySelector('img')
-    if (!image) { player.style.removeProperty('--art-tint'); return }
+    if (!image) { player.style.removeProperty('--art-tint'); player.style.removeProperty('--art-image'); return }
     if (image.complete && image.naturalWidth) paint(image)
     else image.addEventListener('load', () => paint(image), { once: true })
   }

@@ -171,3 +171,6 @@
 .audio-player-queue>footer button:hover{background:var(--surface)}
 .audio-player-queue>footer button:disabled{opacity:.35;cursor:default}
 @media (max-width:680px){.audio-chapters{inset:58px 10px 108px}.audio-player-queue{inset:68px 10px 108px}}
+/* The cover that is playing, blurred and dimmed behind the whole sheet. */
+.audio-player.expanded::before{content:"";position:absolute;inset:-48px;z-index:-1;clip-path:inset(48px round var(--r-28));background:var(--art-image,none) center/cover;filter:blur(36px) saturate(1.3);opacity:.38;pointer-events:none}
+:root[data-palette=eink] .audio-player.expanded::before{display:none}
