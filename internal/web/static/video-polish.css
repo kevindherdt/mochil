@@ -36,6 +36,14 @@
 #video-index .video-cover-grid>.video-show .video-season>summary>small{justify-self:start;padding:3px 9px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--kind-video) 16%,transparent);color:var(--kind-video)}
 #video-index .video-cover-grid>.video-show .video-season[open]{padding:0}
 
+/* Episodes: boxed cards with an even rhythm; the technical line wraps to at most two lines. */
+#video-index .video-season-episodes.video-cover-grid{gap:14px 12px}
+#video-index .video-season-episodes.video-cover-grid>.video-item{content-visibility:visible;padding:8px;border:1px solid var(--card-border);border-radius:var(--r-12);background:color-mix(in srgb,var(--card-bg) 60%,transparent);transition:border-color .16s ease}
+#video-index .video-season-episodes.video-cover-grid>.video-item:is(:hover,:focus-within){border-color:var(--card-hover-border)}
+#video-index .video-season-episodes.video-cover-grid>.video-item .video-copy{gap:2px;padding-top:8px}
+#video-index .video-season-episodes.video-cover-grid>.video-item .video-copy strong{min-height:0;-webkit-line-clamp:2}
+#video-index .video-season-episodes.video-cover-grid>.video-item .video-copy small{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+
 /* List layout: tidy rows with poster-shaped thumbnails. */
 #video-index .video-list:not(.video-cover-grid) .video-show-art{width:38px;aspect-ratio:2/3}
 #video-index .video-list:not(.video-cover-grid)>.video-show>summary{grid-template-columns:38px minmax(0,1fr) 20px}

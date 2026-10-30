@@ -1,9 +1,10 @@
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
 import { createVideoMetadataReview } from "./video-metadata-review.js?v=2";
-import { createVideoPlayer } from "./video-player.js?v=11";
+import { createVideoPlayer } from "./video-player.js?v=12";
 import { mountVideoLibrary } from "./video-library-template.js?v=2";
-import { bindVideoShowPreferences } from "./video-show-preferences.js?v=1";
+import { bindVideoShowPreferences } from "./video-show-preferences.js?v=2";
+import { cleanVideoTitle } from "./video-format.js?v=2";
 
 function addArtwork(element, url) {
   if (!element || !url) return;
@@ -119,7 +120,7 @@ export function createVideoLibrary({
       item.episode > 0
         ? `S${String(item.season).padStart(2, "0")}E${String(item.episode).padStart(2, "0")}`
         : "";
-    const displayTitle = item.episode_title || item.title;
+    const displayTitle = item.episode_title || cleanVideoTitle(item.title);
     const playable = item.stream_url || item.hls_url;
     return `<article class="video-item">${playable ? `<button class="video-open" data-item="${escapeHTML(item.id)}" data-title="${escapeHTML(displayTitle)}">` : '<span class="video-open video-open--disabled">'}
       ${artworkMarkup(item.artwork_url)}

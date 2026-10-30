@@ -49,3 +49,11 @@ export function videoTimeLabel(seconds) {
     ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
     : `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
+
+const releaseTag = /\s+(?:(?:blu-?ray|bdrip|brrip|web-?dl|web-?rip|hdtv|dvdrip|remux)\b|(?:480|576|720|1080|2160)p\b).*$/i;
+
+/** A movie title for display: file names carry release tags ("… (2018) Bluray-1080p") that mean nothing in a poster grid. */
+export function cleanVideoTitle(title) {
+  const text = String(title || "");
+  return text.replace(releaseTag, "").trim() || text;
+}

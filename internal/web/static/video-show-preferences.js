@@ -1,7 +1,7 @@
 import {
   videoLanguageCode as languageCode,
   videoTrackLabel as trackLabel,
-} from "./video-format.js?v=1";
+} from "./video-format.js?v=2";
 
 export function videoLanguageOptions(episodes) {
   const audio = new Map();

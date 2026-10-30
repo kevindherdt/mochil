@@ -1,4 +1,4 @@
-import { videoTimeLabel } from './video-format.js?v=1'
+import { videoTimeLabel } from './video-format.js?v=2'
 
 const SKIP_SECONDS = 10
 const IDLE_MS = 3000

@@ -2,13 +2,13 @@ import { createVideoProgress } from "./video-progress.js?v=1";
 import { loadHLSClient } from "./hls-client.js?v=1";
 import { mountVideoPlayer } from "./video-player-template.js?v=2";
 import { effectivePlaybackQuality, qualityHLSURL } from "./playback-quality.js?v=2";
-import { createVideoControls } from "./video-controls.js?v=3";
+import { createVideoControls } from "./video-controls.js?v=4";
 import { createMediaSeekOrigin } from "./media-seek-origin.js?v=1";
 import {
   preferredVideoTrack,
   videoTimeLabel as timeLabel,
   videoTrackLabel as trackLabel,
-} from "./video-format.js?v=1";
+} from "./video-format.js?v=2";
 
 export function videoHLSURL(item, audioIndex, quality = 'high') {
   return `${qualityHLSURL(`/api/video-hls/${encodeURIComponent(item.library_id)}/${encodeURIComponent(item.id)}/${encodeURIComponent(audioIndex)}/index.m3u8`, quality)}?v=${encodeURIComponent(item.revision || "current")}-7`;
