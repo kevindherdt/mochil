@@ -1,4 +1,8 @@
 export const dashboardHTML = `
+  <section class="jump-rail" id="jump-rail" hidden>
+    <header><h2>Jump back in</h2></header>
+    <div class="jump-track" id="jump-track"></div>
+  </section>
   <div class="dashboard-lanes">
     <section class="reading-rail dashboard-reading" id="reading-rail" hidden>
       <header><h2 id="reading-heading">Continue reading</h2><button id="finished-toggle" aria-pressed="false">Finished</button></header>

@@ -1,6 +1,7 @@
 import { createBookCards } from "./book-cards.js?v=9";
 import { createCollections } from "./collections.js?v=13";
-import { createReadingDashboard } from "./reading-dashboard.js?v=10";
+import { createReadingDashboard } from "./reading-dashboard.js?v=11";
+import { createJumpBackIn } from "./jump-back-in.js?v=6";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=7";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=50";
 import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=73";
@@ -110,10 +111,12 @@ const readingDashboard = createReadingDashboard({
   installCoverFallbacks,
   isLibraryVisible: libraryVisibility.isVisible,
 });
-// Home loads Continue reading and Recently added together.
+const jumpBackIn = createJumpBackIn({ document, $, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks, isLibraryVisible: libraryVisibility.isVisible })
+// Home loads Continue reading, Jump back in and Recently added together.
 const loadContinueReading = readingDashboard.load;
 readingDashboard.load = (...args) => {
   recentRail.load();
+  jumpBackIn.load();
   return loadContinueReading(...args);
 };
 const mediaNavigator = createMediaSectionNavigator($("#media-alphabet"));
