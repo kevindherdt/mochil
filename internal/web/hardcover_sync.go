@@ -20,6 +20,9 @@ type hardcoverJob struct {
 	// progress is set for a job that sends how far the reader is, instead of started or finished.
 	progress   float64
 	isProgress bool
+	// isRating is set for a job that sends the reader's rating of the book, in stars (0 takes it off).
+	isRating bool
+	stars    float64
 }
 
 // startHardcoverSync sends "started" and "finished" to the Hardcover shelf, one at a time in the background.
@@ -116,8 +119,11 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 		for job := range jobs {
 			contained("hardcover sync", func() {
 				send := m.sendToHardcover
-				if job.isProgress {
+				switch {
+				case job.isProgress:
 					send = m.sendProgressToHardcover
+				case job.isRating:
+					send = m.sendRatingToHardcover
 				}
 				requested, err := send(job)
 				if err != nil && !errors.Is(err, enrichment.ErrHardcoverNoMatch) {

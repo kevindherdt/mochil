@@ -462,6 +462,8 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 		}
 		undos = append(undos, undo)
 	}
+	rated := ratedBooks(apply, resets, req.Reset)
+	account := m.readingAccount(r)
 	token := m.editorUndo.remember(func() error {
 		var failure error
 		for i := len(undos) - 1; i >= 0; i-- {
@@ -469,8 +471,12 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 				failure = errors.Join(failure, err)
 			}
 		}
+		if failure == nil {
+			m.sendRatingsToHardcover(account, lib, rated)
+		}
 		return failure
 	})
+	m.sendRatingsToHardcover(account, lib, rated)
 	writeJSON(w, http.StatusOK, map[string]any{"changed": len(preview), "undo": token})
 }
 

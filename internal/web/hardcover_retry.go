@@ -28,14 +28,19 @@ func newHardcoverRetries() *hardcoverRetries {
 
 func retryKey(job hardcoverJob) string {
 	kind := "status"
-	if job.isProgress {
+	switch {
+	case job.isProgress:
 		kind = "progress"
+	case job.isRating:
+		kind = "rating"
 	}
 	return job.account + "\x00" + job.library + "\x00" + job.book + "\x00" + kind + "\x00" + string(rune('0'+job.event))
 }
 
-// worthRetrying: progress and "finished" are; the repeating "reading" status is sent again by the next page turn.
-func worthRetrying(job hardcoverJob) bool { return job.isProgress || job.event == reading.Finished }
+// worthRetrying: progress, a rating and "finished" are; the repeating "reading" status is sent again by the next page turn.
+func worthRetrying(job hardcoverJob) bool {
+	return job.isProgress || job.isRating || job.event == reading.Finished
+}
 
 // failed schedules another try, or gives up once the delays are used up.
 func (r *hardcoverRetries) failed(job hardcoverJob, now time.Time) {
