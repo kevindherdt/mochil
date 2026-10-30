@@ -1,8 +1,9 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK } from "./editor-model.js?v=7";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK } from "./editor-model.js?v=9";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
 import { mountTools } from "./editor-tools.js?v=4";
+import { keepInView } from "./menu-in-view.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -257,7 +258,7 @@ const actions = {
     if (!Object.keys(changes).length) return "Nothing in the selection contains that text.";
     apply(changes); return "";
   }),
-  field: () => ask("Set a field", `<label>Field<select name="field">${COLUMNS.filter((c) => c.field && c.field !== "title").map((c) => `<option value="${c.field}">${escapeHTML(c.label)}</option>`).join("")}</select></label><label>New value<input type="text" name="value" autocomplete="off"></label><p>Tags and identifiers take a comma-separated list. A rating is 0 to 5 stars. Leave the value empty to take the field back to what the files say.</p>`, "Set field", (form) => {
+  field: () => ask("Set a field", `<label>Field<select name="field">${COLUMNS.filter((c) => c.field && c.field !== "title" && c.field !== "isbn").map((c) => `<option value="${c.field}">${escapeHTML(c.label)}</option>`).join("")}</select></label><label>New value<input type="text" name="value" autocomplete="off"></label><p>Tags and identifiers take a comma-separated list. A rating is 0 to 5 stars. Leave the value empty to take the field back to what the files say.</p>`, "Set field", (form) => {
     const field = form.get("field"), value = String(form.get("value") || "").trim();
     const problem = validate(field, value);
     if (problem) return problem;
@@ -371,6 +372,8 @@ async function start() {
   await loadRows();
 }
 start();
+keepInView($("#ed-tools"), $("#ed-tools-list"));
+keepInView($(".ed-columns:not(.ed-tools)"), $("#ed-columns-list"));
 mountTools({ list: $("#ed-tools-list"), details: $("#ed-tools"), context: () => ({ state, api, status, reload: () => loadRows() }) });
 
 
@@ -388,7 +391,8 @@ async function findMatches() {
   status("");
   if (!reply.candidates.length) { await ask("No matches", `<p>Hardcover has nothing for “${escapeHTML(row.title)}”. Try correcting the title first.</p>`, "OK", () => ""); return; }
   const list = reply.candidates.map((c, i) => `<label class="ed-candidate"><input type="radio" name="candidate" value="${i}" ${i === 0 ? "checked" : ""}><span><strong>${escapeHTML(c.title)}</strong><br>${escapeHTML((c.authors || []).join(", "))}${c.year ? ` · ${c.year}` : ""}</span><em>${scoreText(c.score)}</em></label>`).join("");
-  const hint = reply.clear ? "" : `<p class="ed-error">Several are close. Check which one is yours before taking anything.</p>`;
+  const unsure = reply.candidates.length === 1 ? "Only one match, and not a certain one. Check it is this book before taking anything." : "Several are close. Check which one is yours before taking anything.";
+  const hint = reply.clear ? "" : `<p class="ed-error">${unsure}</p>`;
   const picked = await ask(`Matches for “${row.title}”`, `${hint}<div class="ed-candidates">${list}</div><p class="ed-hint">Next you choose which fields to take.</p>`, "Choose fields", (form) => (form.get("candidate") === null ? "Pick a match." : ""));
   if (!picked) return;
   const candidate = reply.candidates[Number($("#ed-dialog-form").elements.candidate?.value ?? 0)] || reply.candidates[0];

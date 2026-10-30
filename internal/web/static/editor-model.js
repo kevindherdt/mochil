@@ -13,6 +13,7 @@ const BASE_COLUMNS = [
   { id: "published", label: "Published", field: "published", sort: "published" },
   { id: "language", label: "Language", field: "language", sort: "language" },
   { id: "rating", label: "Rating", field: "rating", sort: "rating", num: true },
+  { id: "isbn", label: "ISBN", field: "isbn" },
   { id: "identifiers", label: "Identifiers", field: "identifiers" },
   { id: "title_sort", label: "Title sort", field: "title_sort" },
   { id: "author_sort", label: "Author sort", field: "author_sort" },
@@ -41,7 +42,7 @@ export function setCustomColumns(definitions = []) {
   COLUMNS.length = 0;
   COLUMNS.push(...base.slice(0, at), ...custom, PROGRESS_COLUMN, WORDS_COLUMN, PAGES_COLUMN, ...base.slice(at));
   FIELDS.length = 0;
-  FIELDS.push(...COLUMNS.filter((column) => column.field).map((column) => column.field));
+  FIELDS.push(...COLUMNS.filter((column) => column.field && column.field !== "isbn").map((column) => column.field)); // ISBN is part of the identifiers on the server
 }
 setCustomColumns();
 export const defaultColumns = () => COLUMNS.filter((column) => column.on).map((column) => column.id);
@@ -49,7 +50,27 @@ export const defaultColumns = () => COLUMNS.filter((column) => column.on).map((c
 // visibleColumns keeps the order of COLUMNS and ignores ids it does not know, so an old saved choice cannot break the grid.
 export const visibleColumns = (ids) => COLUMNS.filter((column) => ids.includes(column.id));
 
+// The ISBN column is the "isbn:" entry of the identifiers; editing it changes only that entry and leaves the rest.
+const identifierParts = (text) => String(text || "").split(",").map((part) => part.trim()).filter(Boolean);
+export const isbnOf = (row) => (identifierParts(row.identifiers).find((part) => /^isbn:/i.test(part)) || "").replace(/^isbn:\s*/i, "");
+export function withIsbn(identifiers, isbn) {
+  const parts = identifierParts(identifiers), at = parts.findIndex((part) => /^isbn:/i.test(part));
+  if (at >= 0) { if (isbn) parts[at] = `isbn:${isbn}`; else parts.splice(at, 1); } // stays where it was, so an unchanged ISBN is no edit
+  else if (isbn) parts.push(`isbn:${isbn}`);
+  return parts.join(", ");
+}
+const isbnDigits = (text) => String(text || "").replace(/[\s-]/g, "").toUpperCase();
+
+// isValidIsbn checks the length and the check digit, so a mistyped digit is caught instead of saved.
+export function isValidIsbn(text) {
+  const digits = isbnDigits(text);
+  if (/^\d{13}$/.test(digits)) return [...digits].reduce((sum, d, i) => sum + Number(d) * (i % 2 ? 3 : 1), 0) % 10 === 0;
+  if (/^\d{9}[\dX]$/.test(digits)) return [...digits].reduce((sum, d, i) => sum + (d === "X" ? 10 : Number(d)) * (10 - i), 0) % 11 === 0;
+  return false;
+}
+
 export function fieldValue(row, field) {
+  if (field === "isbn") return isbnOf(row);
   if (field.startsWith("#")) return (row.custom || {})[field] || "";
   if (field === "authors") return (row.authors || []).join(" & ");
   if (field === "tags") return (row.tags || []).join(", ");
@@ -81,6 +102,7 @@ export function validate(field, value) {
     if (type === "yesno" && text && !/^(yes|y|true|1|no|n|false|0)$/i.test(text)) return "This column takes yes or no.";
   }
   if (field === "title" && !text) return "A title cannot be empty.";
+  if (field === "isbn" && text && !isValidIsbn(text)) return "An ISBN has 10 or 13 digits and a correct check digit.";
   if (field === "series_index" && text) {
     const number = Number(text);
     if (!Number.isFinite(number) || number <= 0) return "A volume number must be a positive number.";
@@ -100,6 +122,10 @@ export function validate(field, value) {
 
 // stage records one edit, or forgets it when the value is back to what the row already says.
 export function stage(pending, row, field, value) {
+  if (field === "isbn") {
+    const current = (pending[row.id] || {}).identifiers ?? row.identifiers;
+    return stage(pending, row, "identifiers", withIsbn(current, isbnDigits(value)));
+  }
   const next = { ...pending };
   const fields = { ...(next[row.id] || {}) };
   const text = String(value ?? "").trim();

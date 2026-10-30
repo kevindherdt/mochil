@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { COLUMNS, fieldValue, isValidIsbn, isbnOf, stage, validate, withIsbn, withPending } from "../static/editor-model.js";
+
+const row = { id: "a", identifiers: "goodreads:9, isbn:9780306406157, kobo:x" };
+
+test("the ISBN column shows the isbn entry of the identifiers", () => {
+  assert.ok(COLUMNS.find((column) => column.id === "isbn" && column.field === "isbn"));
+  assert.equal(isbnOf(row), "9780306406157");
+  assert.equal(fieldValue(row, "isbn"), "9780306406157");
+  assert.equal(isbnOf({ identifiers: "goodreads:9" }), "");
+  assert.equal(isbnOf({}), "");
+});
+
+test("only a correct 13- or 10-digit ISBN is accepted, with or without hyphens", () => {
+  assert.equal(isValidIsbn("978-0-306-40615-7"), true);
+  assert.equal(isValidIsbn("0306406152"), true);
+  assert.equal(isValidIsbn("080442957X"), true);
+  assert.equal(isValidIsbn("9780306406158"), false, "wrong check digit");
+  assert.equal(isValidIsbn("12345"), false);
+  assert.equal(validate("isbn", ""), "", "an empty ISBN removes it");
+  assert.notEqual(validate("isbn", "9780306406158"), "");
+});
+
+test("editing the ISBN changes only that entry of the identifiers, keeping its place", () => {
+  const next = stage({}, row, "isbn", "978-0-7432-7356-5");
+  assert.deepEqual(next, { a: { identifiers: "goodreads:9, isbn:9780743273565, kobo:x" } });
+  assert.equal(fieldValue(withPending(row, next), "isbn"), "9780743273565");
+  assert.deepEqual(stage({}, row, "isbn", "9780306406157"), {}, "the same ISBN is no edit");
+  assert.deepEqual(stage({}, row, "isbn", ""), { a: { identifiers: "goodreads:9, kobo:x" } });
+  assert.deepEqual(stage({}, { id: "b", identifiers: "" }, "isbn", "9780306406157"), { b: { identifiers: "isbn:9780306406157" } });
+});
+
+test("a second edit builds on the first instead of undoing it", () => {
+  const first = stage({}, row, "identifiers", "goodreads:9, isbn:9780306406157, kobo:y");
+  assert.deepEqual(stage(first, row, "isbn", "9780743273565"), { a: { identifiers: "goodreads:9, isbn:9780743273565, kobo:y" } });
+});
+
+test("withIsbn appends when there was none", () => {
+  assert.equal(withIsbn("hardcover:dune", "9780306406157"), "hardcover:dune, isbn:9780306406157");
+});
