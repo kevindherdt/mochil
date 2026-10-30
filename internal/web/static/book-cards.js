@@ -107,7 +107,7 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
       <span class="book-check" aria-hidden="true">${selectIcon}</span>
       ${bookMenu(book, true)}
       <a class="book-open" href="${book.read_url}" aria-label="Read ${escapeHTML(book.title)}">
-        <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${readAlongMarkup(book, 'cover')}${progressMarkup(book, 'cover')}</span>
+        <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${book.format ? `<span class="cover-tag">${escapeHTML(book.format.toUpperCase())}</span>` : ''}${readAlongMarkup(book, 'cover')}${progressMarkup(book, 'cover')}</span>
         <strong>${escapeHTML(book.title)}</strong>
       </a>
       <div class="book-meta"><small>${escapeHTML(author(book))}</small>${progressMarkup(book, 'label')}</div>

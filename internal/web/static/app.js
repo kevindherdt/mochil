@@ -1,4 +1,4 @@
-import { createBookCards } from "./book-cards.js?v=12";
+import { createBookCards } from "./book-cards.js?v=13";
 import { createCollections } from "./collections.js?v=13";
 import { createReadingDashboard } from "./reading-dashboard.js?v=14";
 import { createJumpBackIn } from "./jump-back-in.js?v=12";

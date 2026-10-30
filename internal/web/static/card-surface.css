@@ -21,7 +21,8 @@
   .recent-card,
   .music-group-grid:not(.list) .music-group-card,
   .podcast-card,
-  .audiobook-series-card
+  .audiobook-series-card,
+  .music-track-card
 ) {
   padding: var(--card-pad);
   border: 1px solid var(--card-border);
@@ -57,4 +58,17 @@
 /* Roomier covers on wider screens, the way the mock-ups breathe; phones keep their two columns. */
 @media (min-width: 761px) {
   .book-grid, .series-cover-grid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: clamp(22px, 2.4vw, 34px); }
+}
+/* A small format badge on the corner of a book cover. */
+.cover-tag{position:absolute;top:8px;left:8px;z-index:2;padding:3px 8px;border-radius:var(--r-6);background:var(--kind-book);color:var(--kind-book-ink);font-size:var(--fs-11,11px);font-weight:700;letter-spacing:.04em;box-shadow:0 2px 8px #0006;pointer-events:none}
+/* On hover a cover darkens and a round button shows what a click does: open (book), layers (series), play (music).
+   The same idea as the Gemini samples, drawn with one pseudo-element so each card module stays untouched. */
+@media (hover:hover) and (pointer:fine){
+  :root:not([data-palette=eink]) :is(.book-grid .book:not(.book-list-item) .cover-frame, .series-cover-grid .series-card .cover-frame, .music-track-card .music-track-art){position:relative}
+  :root:not([data-palette=eink]) :is(.book-grid .book:not(.book-list-item) .cover-frame, .series-cover-grid .series-card .cover-frame, .music-track-card .music-track-art)::after{content:"";position:absolute;inset:0;z-index:3;background:center/46px no-repeat;background-color:transparent;opacity:0;pointer-events:none;transition:opacity .2s ease,background-color .2s ease}
+  :root:not([data-palette=eink]):not([data-motion=reduced]) :is(.book-grid .book .cover-frame, .series-cover-grid .series-card .cover-frame, .music-track-card .music-track-art)::after{transition:opacity .2s ease,background-color .2s ease}
+  :root:not([data-palette=eink]) :is(.book-grid .book:not(.book-list-item):hover .cover-frame, .series-cover-grid .series-card:hover .cover-frame, .music-track-card:hover .music-track-art)::after{opacity:1;background-color:#0006}
+  :root:not([data-palette=eink]) .book-grid .book:not(.book-list-item) .cover-frame::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='22' fill='%237fb2f7'/%3E%3Cpath d='M22 15.5c-2-1.4-5-1.9-8-1.4v14c3-.5 6 0 8 1.4 2-1.4 5-1.9 8-1.4v-14c-3-.5-6 0-8 1.4ZM22 15.5v14' fill='none' stroke='%230d2243' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  :root:not([data-palette=eink]) .series-cover-grid .series-card .cover-frame::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='22' fill='%237fb2f7'/%3E%3Cpath d='m22 13 10 5-10 5-10-5ZM12 24l10 5 10-5' fill='none' stroke='%230d2243' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E")}
+  :root:not([data-palette=eink]) .music-track-card .music-track-art::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='22' fill='%234fd1b8'/%3E%3Cpath d='M18.5 14.5v15l12-7.5Z' fill='%23062e27'/%3E%3C/svg%3E")}
 }
