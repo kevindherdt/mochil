@@ -126,7 +126,7 @@ func editorMatches(row editorRow, filter, query string) bool {
 	case "issues":
 		var real bool
 		for _, issue := range row.Issues {
-			real = real || issue != "side_story"
+			real = real || (issue != "side_story" && !qualityIssues[issue])
 		}
 		if !real {
 			return false
@@ -175,6 +175,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorColumnsRequest(w, r)
 	case "count":
 		m.editorCount(w, r)
+	case "check":
+		m.editorCheck(w, r)
 	case "import-library":
 		m.editorImportLibrary(w, r)
 	case "import-names":
@@ -211,6 +213,13 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	}
 	books := lib.Store.Books()
 	issues := editorIssues(books)
+	for _, book := range books {
+		issues[book.ID] = append(issues[book.ID], quickQualityIssues(book)...)
+		if m.bookQuality != nil {
+			found, _ := m.bookQuality.Get(lib.ID, book.ID, book.Size, book.Modified)
+			issues[book.ID] = append(issues[book.ID], found...)
+		}
+	}
 	custom := map[string]map[string]string{}
 	if m.customColumns != nil {
 		custom = m.customColumns.Library(lib.ID)

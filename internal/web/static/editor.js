@@ -1,8 +1,8 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=6";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK } from "./editor-model.js?v=7";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
-import { mountTools } from "./editor-tools.js?v=3";
+import { mountTools } from "./editor-tools.js?v=4";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -75,6 +75,7 @@ function render() {
   document.querySelectorAll("[data-density]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.density === state.density)));
   $("#ed-filters").innerHTML = FILTERS.map(([id, label]) => {
     const count = id === "all" ? state.libraryTotal : id === "issues" ? ["duplicate", "no_author", "no_number"].reduce((n, k) => n + (state.counts[k] || 0), 0) : state.counts[id] || 0;
+    if (FOUND_BY_CHECK.has(id) && !count && state.filter !== id) return ""; // only after Tools > Check quality has found some
     return `<button type="button" data-filter="${id}" aria-pressed="${state.filter === id}">${label}<small>${count}</small></button>`;
   }).join("");
   const columns = visibleColumns(state.columns);

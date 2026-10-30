@@ -175,8 +175,14 @@ const ISSUE_TEXT = {
   no_author: "No author",
   no_number: "In a series but has no number",
   side_story: "Side story",
+  no_description: "No description",
+  no_isbn: "No ISBN",
+  no_cover: "No cover",
+  unreadable: "File will not open",
 };
 export const issueText = (issue) => ISSUE_TEXT[issue] || issue;
+// Filters that stay out of sight until the quality check has found something for them.
+export const FOUND_BY_CHECK = new Set(["no_cover", "unreadable"]);
 export const FILTERS = [
   ["all", "All"],
   ["issues", "Needs review"],
@@ -184,6 +190,10 @@ export const FILTERS = [
   ["no_number", "No number"],
   ["duplicate", "Duplicates"],
   ["side_story", "Side stories"],
+  ["no_description", "No description"],
+  ["no_isbn", "No ISBN"],
+  ["no_cover", "No cover"],
+  ["unreadable", "Will not open"],
   ["edited", "Edited"],
 ];
 

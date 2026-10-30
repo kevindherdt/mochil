@@ -33,3 +33,24 @@ test("Words and Pages are read-only, sortable, numeric columns that start hidden
   assert.equal(countText(0), "");
   assert.equal(countText(80250), "80,250");
 });
+
+test("Check quality starts the check on the selected books, watches it, then reloads and reports", async () => {
+  const check = TOOLS.find((tool) => tool.id === "check");
+  assert.ok(check);
+  const calls = [], said = [];
+  const replies = [{ status: "running", current: 1, total: 3 }, { status: "ready", message: "Checked 3 books; no missing covers or unreadable files" }];
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => realTimeout(fn, 0);
+  try {
+    await check.run({
+      state: { library: "books", selected: new Set(["a", "b"]) },
+      api: async (path, options) => { calls.push([path, options?.method, options?.body]); return options?.method === "POST" ? {} : replies.shift(); },
+      status: (text) => said.push(text),
+      reload: async () => said.push("reloaded"),
+    });
+  } finally { globalThis.setTimeout = realTimeout; }
+  assert.deepEqual(calls[0], ["/api/metadata/editor/check", "POST", { library: "books", ids: ["a", "b"] }]);
+  assert.match(said[0], /Checking 2 selected books/);
+  assert.match(said.at(-2), /reloaded/);
+  assert.match(said.at(-1), /^Checked 3 books/);
+});

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"opdshelf/internal/bookcheck"
 	"opdshelf/internal/bookstats"
 	"opdshelf/internal/catalog"
 	"opdshelf/internal/jobs"
@@ -56,6 +57,7 @@ func countServer(t *testing.T) *multiServer {
 	books := server.libraries[0].Store.Books()
 	for i := range books {
 		books[i].Format = "epub"
+		books[i].Size = 1
 	}
 	backend := epubBackend{staticBackend: staticBackend{books: books}, file: epubBytes(t, strings.Repeat("word ", 600))}
 	overrides := server.metadataOverrides
@@ -65,6 +67,9 @@ func countServer(t *testing.T) *multiServer {
 		t.Fatal(err)
 	}
 	server.bookStats = store
+	if server.bookQuality, err = bookcheck.Open(filepath.Join(t.TempDir(), "book-quality.json")); err != nil {
+		t.Fatal(err)
+	}
 	server.backgroundJobs = jobs.New(2, 64)
 	t.Cleanup(server.backgroundJobs.Close)
 	return server
