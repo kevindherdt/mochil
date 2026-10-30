@@ -1,0 +1,17 @@
+/* Phone only. The mini-player sits just above the bar; on wider screens none of this shows. */
+.bottom-nav{display:none}
+@media (max-width:600px){
+  :root{--bottom-nav-h:58px}
+  .bottom-nav{position:fixed;z-index:36;right:0;bottom:0;left:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  .bottom-nav>button,.bottom-nav summary{position:relative;display:grid;place-items:center;min-width:0;min-height:0;padding:0 4px;border:0;border-radius:0;background:transparent;color:var(--muted);font:600 var(--fs-13)/1 "Source Sans","Segoe UI",sans-serif;list-style:none;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bottom-nav summary::-webkit-details-marker{display:none}
+  .bottom-nav>button[aria-current=page]{color:var(--accent)}
+  .bottom-nav>button[aria-current=page]::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+  .bottom-nav-more{position:relative;display:block;height:100%}
+  .bottom-nav-more>summary{height:100%}
+  .bottom-nav-more>div{position:absolute;right:8px;bottom:calc(100% + 8px);display:grid;min-width:170px;padding:6px;border:1px solid var(--line);border-radius:var(--r-12);background:var(--surface);box-shadow:var(--shadow-3)}
+  .bottom-nav-more>div>button{min-height:44px;padding:0 12px;border:0;border-radius:var(--r-8);background:transparent;color:var(--text);font:600 var(--fs-14) "Source Sans",sans-serif;text-align:left;cursor:pointer}
+  body:has(.audio-player.expanded) .bottom-nav{display:none}
+  body.has-bottom-nav{padding-bottom:calc(var(--bottom-nav-h) + env(safe-area-inset-bottom))}
+  body.has-bottom-nav .audio-player{bottom:calc(var(--bottom-nav-h) + env(safe-area-inset-bottom))}
+}

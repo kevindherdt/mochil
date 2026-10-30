@@ -66,5 +66,18 @@ for (const layout of ['list', 'covers']) {
   await context.close()
 }
 
+{ // Phone bottom bar: shown, switches library, and the mini-player rests right above it.
+  const { page, context } = await phone('covers')
+  await openTracks(page)
+  await page.locator('#audio-items .audio-open').nth(2).tap()
+  await page.waitForTimeout(2000)
+  const gap = await page.evaluate(() => { const nav = document.querySelector('.bottom-nav').getBoundingClientRect(), player = document.querySelector('.audio-player').getBoundingClientRect(); return { navVisible: nav.height > 40, gap: Math.round(nav.top - player.bottom) } })
+  assert.ok(gap.navVisible, 'bottom bar missing on a phone')
+  assert.ok(Math.abs(gap.gap) <= 1, `mini-player is not resting on the bottom bar: ${gap.gap}px apart`)
+  await page.locator('.bottom-nav button', { hasText: 'Books' }).first().tap()
+  await page.waitForFunction(() => document.querySelector('#filters').selectedOptions[0].textContent === 'Books')
+  await context.close()
+}
+
 await browser.close()
 console.log('browser stability smoke passed')

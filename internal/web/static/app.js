@@ -30,6 +30,7 @@ import { createPublicationCatalogues } from "./publication-catalogues.js?v=20";
 import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
 import { createStatusToast } from "./status-toast.js?v=1";
 import { createLibraryMenu } from "./library-menu.js?v=3";
+import { mountBottomNav } from "./bottom-nav.js?v=1";
 import { createAlphabetPeek } from "./alphabet-peek.js?v=1";
 import { createPublicationDestinations } from "./publication-destinations.js?v=8";
 import { escapeHTML } from "./html.js?v=1";
@@ -207,6 +208,7 @@ const loadCurrentView = createLibraryViewRouter({
 createAlphabetPeek({ document, window });
 createStatusToast({ element: $("#status"), window });
 createLibraryMenu({ document, select: $("#filters") });
+mountBottomNav({ document, select: $("#filters") });
 const searchToggle = $("#search-toggle");
 const searchController = createSearchController({
   masthead: $(".masthead"),
