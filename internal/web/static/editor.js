@@ -5,6 +5,7 @@ import { attachSuggestions } from "./field-suggestions.js?v=3";
 import { mountTools, resumeJobs } from "./editor-tools.js?v=7";
 import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
+import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=5";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -23,6 +24,7 @@ const state = {
   libraries: [], library: "", libraryFolder: "", filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
   sort: "", dir: "asc", pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
   density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
+  widths: readWidths(recall("bobobooks-editor-widths")),
   columns: savedColumns(),
   transferTo: [], undoRescan: [],
 };
@@ -74,6 +76,8 @@ async function loadRows(append = false) {
 }
 
 const fitTable = fitHeight($(".ed-scroll"));
+const RESIZE = '<span class="ed-resize" data-resize title="Drag to resize; double-click to reset" aria-hidden="true"></span>';
+bindResize({ head: $("#ed-head"), grid: $("#ed-grid"), widths: state.widths, ids: () => visibleColumns(state.columns).map((column) => column.id), comfortable: () => state.density === "comfortable", onChange: (widths) => remember("bobobooks-editor-widths", JSON.stringify(widths)) });
 
 function render() {
   document.body.classList.toggle("ed-comfortable", state.density === "comfortable");
@@ -87,8 +91,9 @@ function render() {
   const editable = editableColumns();
   $("#ed-head").innerHTML = '<th class="ed-check"><input type="checkbox" id="ed-all" aria-label="Select all loaded books"></th><th class="ed-cover">Cover</th>' +
     columns.map((column) => column.sort
-      ? `<th class="${column.num ? "ed-num" : ""}" data-col-id="${column.id}" aria-sort="${state.sort === column.sort ? (state.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ed-sort" data-sort="${column.sort}">${escapeHTML(column.label)}<span class="ed-arrow" aria-hidden="true"></span></button></th>`
-      : `<th data-col-id="${column.id}">${escapeHTML(column.label)}</th>`).join("");
+      ? `<th class="${column.num ? "ed-num" : ""}" data-col-id="${column.id}" style="width:${widthOf(column.id, state.widths)}px" aria-sort="${state.sort === column.sort ? (state.dir === "desc" ? "descending" : "ascending") : "none"}"><button type="button" class="ed-sort" data-sort="${column.sort}">${escapeHTML(column.label)}<span class="ed-arrow" aria-hidden="true"></span></button>${RESIZE}</th>`
+      : `<th data-col-id="${column.id}" style="width:${widthOf(column.id, state.widths)}px">${escapeHTML(column.label)}${RESIZE}</th>`).join("");
+  $("#ed-grid").style.width = `${gridWidth(columns.map((column) => column.id), state.widths, state.density === "comfortable")}px`;
   $("#ed-all").checked = state.selected.size > 0 && state.selected.size === state.rows.length;
   $("#ed-all").onchange = (event) => { state.selected = event.target.checked ? new Set(state.rows.map((row) => row.id)) : new Set(); render(); };
   $("#ed-columns-list").innerHTML = COLUMNS.map((column) => `<label><input type="checkbox" data-column="${escapeHTML(column.id)}" ${state.columns.includes(column.id) ? "checked" : ""}> ${escapeHTML(column.label)}${column.custom ? `<button type="button" class="ed-quiet ed-remove-column" data-remove-column="${escapeHTML(column.id)}" aria-label="Remove column ${escapeHTML(column.label)}" title="Remove this column">×</button>` : ""}</label>`).join("") + '<button type="button" class="ed-add-column" data-add-column>＋ Add a column…</button>';
