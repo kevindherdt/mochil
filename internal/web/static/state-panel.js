@@ -3,13 +3,13 @@
 const escapeText = (value) =>
   String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
-export function describeProblem(error) {
+export function describeProblem(error, host = globalThis.location?.host || "") {
   const status = Number(error?.status) || 0;
   const message = String(error?.message || "");
   if (status === 401 || status === 403) return "Your session has ended. Sign in again to continue.";
   if (status >= 500) return "The server hit a problem. Try again in a moment.";
   if (status === 404) return "That item is no longer available.";
-  if (/failed to fetch|networkerror|load failed|offline/i.test(message)) return "You seem to be offline, or the server can't be reached.";
+  if (/failed to fetch|networkerror|load failed|offline/i.test(message)) return `You seem to be offline, or ${host || "the server"} can't be reached from this network. If other sites load, check your VPN, Private DNS or wifi settings.`;
   return "Something went wrong while loading this.";
 }
 

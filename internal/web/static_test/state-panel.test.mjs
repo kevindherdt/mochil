@@ -42,3 +42,9 @@ test("panel text is escaped and actions reach their handlers", () => {
   listener({ target: { closest: () => button } });
   assert.equal(clicked, "retry");
 });
+
+test("a network failure names the server and points at VPN or DNS", () => {
+  const text = describeProblem(new Error("Failed to fetch"), "opds.example.net");
+  assert.match(text, /opds\.example\.net/);
+  assert.match(text, /VPN|DNS/);
+});

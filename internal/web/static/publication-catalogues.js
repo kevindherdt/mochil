@@ -1,10 +1,10 @@
-import { createAuthorCatalogue } from './author-catalogue.js?v=5'
-import { createBookCatalogue } from './book-catalogue.js?v=6'
+import { createAuthorCatalogue } from './author-catalogue.js?v=6'
+import { createBookCatalogue } from './book-catalogue.js?v=7'
 import { createContinueCatalogue } from './continue-catalogue.js?v=1'
 import { createBookSortBar } from './book-sort-bar.js?v=3'
 import { watchBookLists } from './book-list-table.js?v=3'
 import { createReadingStrip } from './library-reading-strip.js?v=2'
-import { createSeriesCatalogue } from './series-catalogue.js?v=12'
+import { createSeriesCatalogue } from './series-catalogue.js?v=13'
 
 export function createPublicationCatalogues({
   $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager,

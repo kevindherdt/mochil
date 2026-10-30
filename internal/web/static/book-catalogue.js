@@ -1,4 +1,4 @@
-import { emptySpec, errorSpec, renderStatePanel } from "./state-panel.js?v=1";
+import { emptySpec, errorSpec, renderStatePanel } from "./state-panel.js?v=2";
 
 const stateHandlers = (retry) => ({
   retry,

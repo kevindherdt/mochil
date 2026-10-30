@@ -41,7 +41,7 @@ export function createLazyPodcastCatalogue(requestJSON) {
 export function createLazyAudiobookCatalogue(requestJSON, pageSize) {
   return createLazyCatalogue({
     load: async () => {
-      const { createAudiobookCatalogue } = await import('./audiobook-catalogue.js?v=2');
+      const { createAudiobookCatalogue } = await import('./audiobook-catalogue.js?v=3');
       return () => createAudiobookCatalogue({ requestJSON, pageSize });
     },
     empty: { group: '', series: [], books: [], total: 0, loading: false, groupType: 'series' },
