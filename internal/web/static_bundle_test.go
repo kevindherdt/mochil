@@ -11,7 +11,7 @@ const sampleIndex = `<html>
     <link rel="stylesheet" href="/assets/theme.css?v=2" />
     <link rel="stylesheet" href="/assets/other.css" />
   </head>
-  <body><script type="module" src="/assets/app.js?v=29"></script></body>
+  <body><script type="module" src="/assets/app.js?v=30"></script></body>
 </html>`
 
 const sampleManifest = `{"script":"dist/app-AAA.js","style":"dist/core-bbb.css","styles":["app.css","theme.css"],"preload":["dist/chunks/c-1.js"]}`
@@ -23,7 +23,7 @@ func TestBundledIndexSwapsInHashedAssets(t *testing.T) {
 			t.Fatalf("missing %q in\n%s", want, page)
 		}
 	}
-	for _, gone := range []string{"app.css", "theme.css", "app.js?v=29"} {
+	for _, gone := range []string{"app.css", "theme.css", "app.js?v=30"} {
 		if strings.Contains(page, gone) {
 			t.Fatalf("%q should have been replaced", gone)
 		}

@@ -166,6 +166,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorImport(w, r)
 	case "match":
 		m.editorMatch(w, r)
+	case "values":
+		m.editorValues(w, r)
 	case "columns":
 		m.editorColumnsRequest(w, r)
 	case "import-library":

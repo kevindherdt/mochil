@@ -1,6 +1,7 @@
 import { COLUMNS, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending } from "./editor-model.js?v=5";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
+import { attachSuggestions } from "./field-suggestions.js?v=3";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -130,6 +131,9 @@ function moveFocus(dRow, dCol) {
   if (cell) { cell.dataset.focus = "true"; cell.scrollIntoView({ block: "nearest", inline: "nearest" }); }
 }
 
+// Fields that suggest what the library already holds, and what separates several values in one cell.
+const SUGGESTED = { authors: "&", tags: ",", series: "", publisher: "", language: "" };
+
 function startEdit(initial) {
   const cell = cellAt(state.focus.row, state.focus.col);
   const row = state.rows[state.focus.row];
@@ -141,6 +145,13 @@ function startEdit(initial) {
   input.type = "text";
   input.value = initial ?? fieldValue(shown(row), field);
   input.setAttribute("aria-label", `Edit ${field.replace("_", " ")}`);
+  if (SUGGESTED[field]) {
+    const library = state.library;
+    attachSuggestions({
+      input, floating: true, separator: SUGGESTED[field],
+      fetchItems: async (text) => (await (await fetch(`/api/metadata/editor/values?library=${encodeURIComponent(library)}&field=${field}&q=${encodeURIComponent(text)}`, { credentials: "same-origin" })).json()),
+    });
+  }
   if (field === "series_index") input.inputMode = "decimal";
   cell.textContent = "";
   cell.append(input);

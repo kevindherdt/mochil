@@ -1,6 +1,6 @@
 import { mountCollectionDialog } from './collection-dialog-template.js?v=3'
 import { describeRule, fillRule, readRule } from './smart-collection-form.js?v=2'
-import { attachSuggestions } from './field-suggestions.js?v=2'
+import { attachSuggestions } from './field-suggestions.js?v=3'
 
 export function createCollections({ document, $, $$, escapeHTML, requestJSON, bookMarkup, installCoverFallbacks, getSelectedLibrary, getItemLayout, isActive, abortBrowse }) {
 mountCollectionDialog(document)
