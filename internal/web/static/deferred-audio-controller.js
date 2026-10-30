@@ -1,11 +1,12 @@
 import { createAudioContinueRail } from "./audio-continue-rail.js?v=1";
-import { createAudioItemView } from "./audio-item-view.js?v=12";
+import { createAudioItemView } from "./audio-item-view.js?v=13";
 import { createAudioArtworkLoader } from "./audio-artwork-loader.js?v=7";
 import { relativePublishedDate } from "./date-format.js?v=1";
 import { mountAudioPlayer } from "./audio-player-template.js?v=8";
 import { mountAudioLibrary } from "./audio-library-template.js?v=12";
 import { lazyOnce, reportLoadFailure } from "./lazy-once.js?v=1";
 import { createServerSave } from "./podcast-server-save.js?v=1";
+import { createDeviceSaved } from "./podcast-device-saved.js?v=1";
 import { createPlayerTint } from "./audio-player-tint.js?v=3";
 import { watchAlbumTint } from "./album-tint.js?v=3";
 import { loadFeatureStyles } from "./feature-style-loader.js?v=1";
@@ -20,6 +21,7 @@ export function createDeferredAudioController({ document, $, escapeHTML, request
   mountAudioLibrary(document);
   watchAlbumTint($("#audio-items"));
   createServerSave({ container: $("#audio-items"), requestJSON, status: $("#podcast-status") });
+  createDeviceSaved({ container: $("#audio-items") });
   let controller;
   let generation = 0;
   const artworkLoader = createAudioArtworkLoader();
@@ -38,8 +40,8 @@ export function createDeferredAudioController({ document, $, escapeHTML, request
 
   const ensure = lazyOnce(() =>
     Promise.all([
-      loadFeatureStyles(document, ["/assets/audio-library.css?v=2", "/assets/audio-player.css?v=26", "/assets/audio-player-wide.css?v=1", "/assets/audio-table.css?v=3", "/assets/music-discovery.css?v=6", "/assets/music-library.css?v=42"]),
-      import("./audio-library.js?v=160"),
+      loadFeatureStyles(document, ["/assets/audio-library.css?v=2", "/assets/audio-player.css?v=26", "/assets/audio-player-wide.css?v=1", "/assets/audio-table.css?v=3", "/assets/music-discovery.css?v=6", "/assets/music-library.css?v=42", "/assets/podcast-badges.css?v=1"]),
+      import("./audio-library.js?v=161"),
     ]).then(([, { createAudioLibrary }]) => {
       controller = createAudioLibrary({ document, $, escapeHTML, requestJSON, isLibraryVisible, setNavigation });
       return controller;

@@ -92,9 +92,10 @@ test('a podcast episode says plainly whether the server has it, and the arrow sa
   const missing = view().row(episode)
   assert.doesNotMatch(missing, /On server/)
   assert.match(missing, /data-action="server-save" data-state="idle"/)
-  assert.match(missing, /class="audio-quick-download audio-quick-device" href="\/episode" download/, 'saving to the device stays available')
+  assert.match(missing, /class="audio-quick-download audio-quick-device" data-state="idle" href="\/episode" download/, 'saving to the device stays available')
   const saved = view().row({ ...episode, server_downloaded: true })
-  assert.match(saved, /2 days ago · 1\.0 MB · On server/)
+  assert.match(saved, /2 days ago · 1\.0 MB<\/small>/)
+  assert.match(saved, /<em class="episode-badge" data-kind="server">On server<\/em>/)
   assert.match(saved, /data-state="ready"/)
 })
 
