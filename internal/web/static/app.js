@@ -1,5 +1,5 @@
 import { createBookCards } from "./book-cards.js?v=9";
-import { createCollections } from "./collections.js?v=8";
+import { createCollections } from "./collections.js?v=10";
 import { createReadingDashboard } from "./reading-dashboard.js?v=10";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=7";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=45";
@@ -27,7 +27,6 @@ import { createLibraryLoader } from "./library-loader.js?v=4";
 import { createLibraryState } from "./library-state.js?v=2";
 import { createPublicationCatalogues } from "./publication-catalogues.js?v=10";
 import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
-import { createCollectionsTab } from "./collections-tab.js?v=2";
 import { createRecentRail } from "./recent-rail.js?v=2";
 import { createStatusToast } from "./status-toast.js?v=1";
 import { createLibraryMenu } from "./library-menu.js?v=3";
@@ -229,10 +228,6 @@ const publicationDestinations = createPublicationDestinations({
     if (!collectionMode) { browseMode = destination; activeBucket = ""; localStorage.setItem("bobobooks-browse-by", destination); }
     renderAlphabet(); catalogueToolbar?.render(); loadCurrentView();
   },
-});
-createCollectionsTab({
-  document, requestJSON, select: $("#filters"),
-  getLibrary: libraryState.selected, isSelected: () => collectionMode,
 });
 createThemeController({
   document,
