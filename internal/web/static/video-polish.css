@@ -1,0 +1,51 @@
+/* Movies, TV and anime in the same card language as books and music: poster cards in a grid; an opened show becomes a wide hero with its seasons as cards. Loaded after app.css, so it only overrides. */
+#video-index .video-cover-grid:not(.video-season-episodes){display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:20px 16px;align-items:start}
+
+/* A closed show or movie: a boxed poster with its title and counts. */
+#video-index .video-cover-grid>.video-show:not([open]),#video-index #videos.video-cover-grid>.video-item{padding:var(--card-pad,12px);border:1px solid var(--card-border);border-radius:var(--card-radius,var(--r-16));background:var(--card-bg);transition:border-color .16s ease,transform .16s ease}
+#video-index .video-cover-grid>.video-show:not([open]):is(:hover,:focus-within),#video-index #videos.video-cover-grid>.video-item:is(:hover,:focus-within){border-color:var(--card-hover-border);transform:translateY(calc(var(--card-lift,2px) * -1))}
+#video-index .video-cover-grid>.video-show:not([open])>summary{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-height:0;padding:0}
+#video-index .video-cover-grid>.video-show:not([open])>summary>svg{display:none}
+#video-index .video-cover-grid>.video-show>summary .video-show-art,#video-index #videos.video-cover-grid>.video-item .video-art{width:100%;aspect-ratio:2/3;border:1px solid var(--card-border);border-radius:var(--r-10)}
+#video-index #videos.video-cover-grid>.video-item{content-visibility:visible}
+#video-index .video-cover-grid>.video-show>summary .video-show-copy,#video-index #videos.video-cover-grid>.video-item .video-copy{padding:0;gap:3px}
+#video-index .video-cover-grid .video-show-copy strong,#video-index #videos.video-cover-grid>.video-item .video-copy strong{display:-webkit-box;overflow:hidden;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-height:0;font:650 var(--fs-14)/1.25 "Source Sans","Segoe UI",sans-serif}
+#video-index .video-cover-grid .video-show-copy small,#video-index #videos.video-cover-grid>.video-item .video-copy small{color:var(--muted);font-size:var(--fs-12)}
+
+/* An opened show: a hero across the page, then its seasons. */
+#video-index .video-cover-grid>.video-show[open]{grid-column:1/-1;position:relative;isolation:isolate;overflow:hidden;padding:24px;border:1px solid var(--card-border);border-radius:var(--r-24);background:var(--card-bg)}
+#video-index .video-cover-grid>.video-show[open]::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse 70% 130% at 0 0,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%)}
+#video-index .video-cover-grid>.video-show[open]>summary{grid-template-columns:150px minmax(0,1fr);align-items:end;gap:24px;min-height:0;padding:0 0 22px}
+#video-index .video-cover-grid>.video-show[open]>summary .video-show-art{width:150px;box-shadow:var(--shadow-3)}
+#video-index .video-cover-grid>.video-show[open]>summary .video-show-copy{gap:8px}
+#video-index .video-cover-grid>.video-show[open]>summary .video-show-copy strong{display:block;white-space:normal;font:650 clamp(26px,3.4vw,38px)/1.1 Newsreader,Georgia,serif;letter-spacing:-.01em}
+#video-index .video-cover-grid>.video-show[open]>summary .video-show-copy small{font-size:var(--fs-14)}
+#video-index .video-cover-grid>.video-show[open]>summary>svg{position:absolute;top:20px;right:20px;width:22px;margin:0;color:var(--muted)}
+#video-index .video-cover-grid>.video-show .video-seasons{grid-template-columns:repeat(auto-fill,minmax(150px,170px));gap:16px}
+#video-index .video-show-metadata{padding:0 0 4px;border:0}
+#video-index .video-metadata-open{min-height:36px;padding:0 16px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:var(--r-pill);background:transparent;color:var(--accent);font:650 var(--fs-13) "Source Sans",sans-serif;cursor:pointer}
+#video-index .video-metadata-open:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+#video-index .show-playback{max-width:420px;border:0}
+#video-index .show-playback>summary{min-height:40px;border:0;color:var(--muted);font-weight:600}
+
+/* Season cards. */
+#video-index .video-cover-grid>.video-show .video-season:not([open]){padding:10px;border:1px solid var(--card-border);border-radius:var(--r-12);background:color-mix(in srgb,var(--card-bg) 70%,transparent);transition:border-color .16s ease}
+#video-index .video-cover-grid>.video-show .video-season:not([open]):hover{border-color:var(--card-hover-border)}
+#video-index .video-cover-grid>.video-show .video-season-art{border-radius:var(--r-8)}
+#video-index .video-cover-grid>.video-show .video-season>summary>span:nth-of-type(2){font:650 var(--fs-14)/1.2 "Source Sans",sans-serif}
+#video-index .video-cover-grid>.video-show .video-season>summary>small{justify-self:start;padding:3px 9px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--kind-video) 16%,transparent);color:var(--kind-video)}
+#video-index .video-cover-grid>.video-show .video-season[open]{padding:0}
+
+/* List layout: tidy rows with poster-shaped thumbnails. */
+#video-index .video-list:not(.video-cover-grid) .video-show-art{width:38px;aspect-ratio:2/3}
+#video-index .video-list:not(.video-cover-grid)>.video-show>summary{grid-template-columns:38px minmax(0,1fr) 20px}
+
+@media (max-width:600px){
+  #video-index .video-cover-grid:not(.video-season-episodes){grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+  #video-index .video-cover-grid>.video-show[open]{padding:16px}
+  #video-index .video-cover-grid>.video-show[open]>summary{grid-template-columns:104px minmax(0,1fr);gap:16px}
+  #video-index .video-cover-grid>.video-show[open]>summary .video-show-art{width:104px}
+  #video-index .video-cover-grid>.video-show .video-seasons{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){#video-index .video-cover-grid>*{transition:none!important}}
+:root[data-palette=eink] #video-index .video-cover-grid>.video-show[open]::before{display:none}
