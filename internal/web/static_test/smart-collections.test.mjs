@@ -4,12 +4,13 @@ import { createCollections } from "../static/collections.js";
 
 function fixture({ library = "books", existing = [] } = {}) {
   const nodes = {};
-  const node = (selector) => (nodes[selector] ||= { textContent: "", innerHTML: "", value: "", hidden: false, showModal() { this.opened = true; } });
+  const element = () => ({ setAttribute() {}, addEventListener() {}, append() {}, replaceChildren() {}, children: [] });
+  const node = (selector) => (nodes[selector] ||= { ...element(), parentElement: element(), textContent: "", innerHTML: "", value: "", hidden: false, showModal() { this.opened = true; } });
   node("#collection-dialog").querySelector = (selector) => node(selector);
   const heading = { textContent: "" };
   const document = {
     querySelector: (selector) => (selector === "#collection-dialog h2" ? heading : selector === "#collection-dialog" ? node(selector) : null),
-    createElement: () => ({}),
+    createElement: element,
     body: { append() {} },
     dispatchEvent() {},
   };
