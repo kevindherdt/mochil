@@ -338,6 +338,7 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 				Count     int                `json:"count"`
 				Members   []collectionMember `json:"members"`
 				Rule      *collectionRule    `json:"rule,omitempty"`
+				Covers    []string           `json:"covers"`
 			}
 			items := m.collections.list(account)
 			libraryID := r.URL.Query().Get("library")
@@ -346,7 +347,17 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 				if libraryID != "" && c.LibraryID != libraryID {
 					continue
 				}
-				out = append(out, summary{c.ID, c.Name, c.LibraryID, len(m.resolveCollection(account, c)), c.Members, c.Rule})
+				books := m.resolveCollection(account, c)
+				covers := []string{}
+				for _, book := range books {
+					if len(covers) == 3 {
+						break
+					}
+					if url := m.bookView(book.library, book.book).CoverURL; url != "" {
+						covers = append(covers, url)
+					}
+				}
+				out = append(out, summary{c.ID, c.Name, c.LibraryID, len(books), c.Members, c.Rule, covers})
 			}
 			writeJSON(w, 200, out)
 		case http.MethodPost:

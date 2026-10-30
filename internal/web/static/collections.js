@@ -59,11 +59,18 @@ async function openCollectionDialog() {
   $('#collection-dialog-status').textContent = 'Loading…'; $('#collection-dialog').showModal()
   try { await refreshCollections(); renderCollectionChoices(); $('#collection-dialog-status').textContent = '' } catch (error) { $('#collection-dialog-status').textContent = error.message }
 }
+// One card per collection, in the series-card style: the first cover in front and, for several books, a stack behind it.
+function collectionCardHTML(c) {
+  const covers = c.covers || [], count = Number(c.count) || 0
+  const stack = count > 1 && covers.length ? ` is-stack" style="--stack-cover:url('${escapeHTML(encodeURI(covers[1] || covers[0]))}')` : ''
+  const detail = `${c.rule ? `${describeRule(c.rule)} · ` : ''}${count} ${count === 1 ? 'book' : 'books'}`
+  return `<article class="series-card collection-card${stack}"><button data-id="${escapeHTML(c.id)}" aria-label="Open ${escapeHTML(c.name)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(covers[0] || '')}" data-title="${escapeHTML(c.name)}" alt=""><span class="series-count-badge" aria-label="${count} books">${count}</span></span><h2>${escapeHTML(c.name)}</h2><p>${escapeHTML(detail)}</p></button></article>`
+}
 async function loadCollections() {
   syncSaveSearch(false)
   abortBrowse(); $('#series-index').hidden = true; $('#book-catalog').hidden = true; $('#collection-index').hidden = false; delete $('#collection-index').dataset.open; $('#alphabet').hidden = true; $('#status').textContent = 'Opening collections…'
   const library = getSelectedLibrary()
-  try { await refreshCollections(library); if (library !== getSelectedLibrary() || !isActive()) return; $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = '<button type="button" class="collection-new-smart">New smart collection</button>' + (collections.length ? `<div class="collection-list">${collections.map(c => `<button data-id="${escapeHTML(c.id)}"><strong>${escapeHTML(c.name)}</strong><span>${c.rule ? `${escapeHTML(describeRule(c.rule))} · ` : ''}${c.count} ${c.count === 1 ? 'book' : 'books'}</span></button>`).join('')}</div>` : '<p class="empty-state">No collections yet. Save a book or series with the bookmark on its card, or make a smart collection that fills itself.</p>'); $('.collection-new-smart').onclick = () => { pendingMembers = []; pendingRule = {}; $('#collection-name').value = ''; openCollectionDialog() }; $$('.collection-list button').forEach(button => button.onclick = () => openCollection(button.dataset.id)) } catch (error) { $('#status').textContent = `Could not open collections: ${error.message}` }
+  try { await refreshCollections(library); if (library !== getSelectedLibrary() || !isActive()) return; $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = '<button type="button" class="collection-new-smart">New smart collection</button>' + (collections.length ? `<div class="series-cover-grid collection-grid">${collections.map(collectionCardHTML).join('')}</div>` : '<p class="empty-state">No collections yet. Save a book or series with the bookmark on its card, or make a smart collection that fills itself.</p>'); $('.collection-new-smart').onclick = () => { pendingMembers = []; pendingRule = {}; $('#collection-name').value = ''; openCollectionDialog() }; installCoverFallbacks($('#collection-index')); $$('.collection-grid button[data-id]').forEach(button => button.onclick = () => openCollection(button.dataset.id)) } catch (error) { $('#status').textContent = `Could not open collections: ${error.message}` }
 }
 async function openCollection(id) {
   const collection = collections.find(c => c.id === id); $('#status').textContent = `Opening ${collection.name}…`
