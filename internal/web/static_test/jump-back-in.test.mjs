@@ -19,7 +19,7 @@ test('everything in progress is merged, newest activity first, without finished,
 
 test('libraries that are hidden stay out, and the row is capped', () => {
   const many = Array.from({ length: 9 }, (_, i) => book('b' + i, i))
-  assert.equal(mergeJumpItems({ books: many }).length, 6)
+  assert.equal(mergeJumpItems({ books: many }, () => true, 6, 9).length, 6)
   assert.equal(mergeJumpItems({ books: many }, id => id !== 'b').length, 0)
 })
 
@@ -39,4 +39,15 @@ test('a book card is a link, a video card is a button, and both carry their type
   const v = jumpCardHTML({ type: 'video', item: video('x', 1) }, escapeHTML)
   assert.match(v, /^<button type="button" class="jump-card" data-jump-type="video" data-library="v" data-item="x"/)
   assert.match(v, /jump-tag">Video</)
+})
+
+test('no kind crowds out the others: the newest three of each, ordered together', () => {
+  const books = Array.from({ length: 6 }, (_, i) => book('b' + i, 100 - i))
+  const merged = mergeJumpItems({ books, videos: [video('show', 1)], audios: [audio('story', 2)] })
+  assert.deepEqual(merged.map(entry => entry.item.id), ['b0', 'b1', 'b2', 'story', 'show'])
+})
+
+test('a card with art carries it as a backdrop variable, with quotes and brackets in the address made safe', () => {
+  const html = jumpCardHTML({ type: 'book', item: { ...book('x', 1), cover_url: "/c/it's (1).jpg" } }, escapeHTML)
+  assert.match(html, /style="--art:url\('\/c\/it%27s%20%281%29\.jpg'\)"/)
 })

@@ -1,6 +1,6 @@
 export const dashboardHTML = `
   <section class="jump-rail" id="jump-rail" hidden>
-    <header><h2>Jump back in</h2></header>
+    <header><h2>Jump back in</h2><p>Pick up where you left off</p></header>
     <div class="jump-track" id="jump-track"></div>
   </section>
   <div class="dashboard-lanes">

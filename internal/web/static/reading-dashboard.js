@@ -1,4 +1,4 @@
-import { mountDashboard } from './dashboard-template.js?v=6'
+import { mountDashboard } from './dashboard-template.js?v=7'
 import { readAlongMarkup } from './read-along-badge.js?v=1'
 
 export function dashboardReadingTitle(item) {

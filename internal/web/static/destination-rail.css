@@ -13,3 +13,5 @@
 .destination-rail button.active{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
 .destination-rail button.active::after{display:none}
 :root[data-palette=eink] .destination-rail button.active{background:transparent;color:var(--text);text-decoration:underline;text-underline-offset:6px}
+/* The tabs sit together in one soft rounded group. */
+.destination-rail{padding:3px;border:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-radius:var(--r-12);background:color-mix(in srgb,var(--raised) 45%,transparent)}

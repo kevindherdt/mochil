@@ -67,12 +67,14 @@
 
 /* Jump back in: everything in progress in one row, each card tagged with what it is. */
 .jump-rail{margin:0 0 28px}
+.jump-rail>header p{margin:-8px 0 12px;color:var(--muted);font-size:var(--fs-13)}
 .jump-rail>header h2{margin:0 0 12px;font:720 var(--fs-22)/1.2 "Source Sans","Segoe UI",sans-serif;letter-spacing:-.02em}
 .jump-track{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,260px);gap:18px;padding:6px 8px 10px;margin-inline:-8px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.jump-card{display:grid;gap:3px;min-width:0;padding:8px;border:0;border-radius:var(--r-16);background:transparent;color:var(--text);font:inherit;text-align:left;text-decoration:none;cursor:pointer;scroll-snap-align:start;transition:background-color .18s ease,transform .18s ease}
-.jump-art{position:relative;display:block;aspect-ratio:16/10;overflow:hidden;border-radius:var(--r-12);background:var(--raised)}
+.jump-card{display:grid;gap:3px;min-width:0;padding:10px;border:1px solid color-mix(in srgb,var(--line) 65%,transparent);border-radius:var(--r-16);background:color-mix(in srgb,var(--surface) 80%,transparent);color:var(--text);font:inherit;text-align:left;text-decoration:none;cursor:pointer;scroll-snap-align:start;transition:background-color .18s ease,transform .18s ease}
+.jump-art{position:relative;display:block;aspect-ratio:16/10;overflow:hidden;isolation:isolate;border-radius:var(--r-12);background:var(--raised)}
+.jump-art::before{content:"";position:absolute;inset:-24px;z-index:-1;background:var(--art) center/cover;filter:blur(20px) saturate(1.15);opacity:.6}
 .jump-art img{width:100%;height:100%;object-fit:cover}
-.jump-card[data-kind="books"] .jump-art img,.jump-card[data-kind="light-novels"] .jump-art img,.jump-card[data-kind="manga"] .jump-art img{object-fit:contain;background:color-mix(in srgb,var(--bg) 60%,var(--raised))}
+.jump-card[data-kind="books"] .jump-art img,.jump-card[data-kind="light-novels"] .jump-art img,.jump-card[data-kind="manga"] .jump-art img{object-fit:contain;filter:drop-shadow(0 6px 14px #0007)}
 .jump-tag{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:var(--r-6);background:var(--accent);color:var(--accent-ink);font:700 var(--fs-11)/1.5 "Source Sans",sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .jump-go{position:absolute;right:8px;bottom:8px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--accent-ink);opacity:0;transform:translateY(8px);transition:opacity .18s ease,transform .18s ease}
 .jump-go svg{width:16px;height:16px;fill:currentColor}
@@ -81,7 +83,7 @@
 .jump-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .jump-card:focus-visible .jump-go{opacity:1;transform:none}
 @media(hover:hover) and (pointer:fine){
-  .jump-card:hover{background:color-mix(in srgb,var(--text) 6%,transparent)}
+  .jump-card:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:var(--surface)}
   .jump-card:hover .jump-go{opacity:1;transform:none}
   :root:not([data-motion=reduced]):not([data-palette=eink]) .jump-card:hover{transform:translateY(-3px)}
 }

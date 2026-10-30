@@ -8,7 +8,7 @@ const clock = seconds => {
 }
 
 /** One list, newest activity first, of what is in progress across books, video and audio (songs are not "continued"). */
-export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibraryVisible = () => true, limit = 6) {
+export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibraryVisible = () => true, limit = 6, perType = 3) {
   const entries = []
   for (const item of books) {
     if (item.updated_at && !item.finished && !item.dismissed && isLibraryVisible(item.library_id)) entries.push({ type: 'book', item, at: item.updated_at })
@@ -21,7 +21,9 @@ export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibra
     const progress = item.progress
     if (progress && !progress.finished && !progress.dismissed && item.library_kind !== 'music' && isLibraryVisible(item.library_id)) entries.push({ type: 'audio', item, at: progress.updated_at || 0 })
   }
-  return entries.sort((a, b) => b.at - a.at).slice(0, limit)
+  // No kind may crowd out the others: keep the newest few of each, then order them together.
+  const taken = { book: 0, video: 0, audio: 0 }
+  return entries.sort((a, b) => b.at - a.at).filter(entry => taken[entry.type]++ < perType).slice(0, limit)
 }
 
 /** How far along, in the words that fit the kind of thing it is. */
@@ -38,11 +40,12 @@ export function jumpCardHTML(entry, escapeHTML) {
   const art = type === 'book'
     ? `<img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url || '')}" data-title="${escapeHTML(title)}" alt="">`
     : item.artwork_url ? `<img loading="lazy" decoding="async" src="${escapeHTML(item.artwork_url)}" alt="">` : ''
+  const backdrop = art ? ` style="--art:url('${encodeURI(type === 'book' ? item.cover_url || '' : item.artwork_url).replaceAll("'", '%27').replaceAll('(', '%28').replaceAll(')', '%29')}')"` : ''
   const open = type === 'book'
     ? `<a class="jump-card" href="${escapeHTML(item.read_url)}"`
     : `<button type="button" class="jump-card" data-jump-type="${type}" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}"`
   const close = type === 'book' ? 'a' : 'button'
-  return `${open} data-kind="${escapeHTML(item.library_kind || type)}"><span class="jump-art">${art}<span class="jump-tag">${escapeHTML(kindLabel(item))}</span><span class="jump-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></svg></span></span><strong>${escapeHTML(title)}</strong><small>${escapeHTML([who, jumpDetail(entry)].filter(Boolean).join(' · '))}</small></${close}>`
+  return `${open} data-kind="${escapeHTML(item.library_kind || type)}"><span class="jump-art"${backdrop}>${art}<span class="jump-tag">${escapeHTML(kindLabel(item))}</span><span class="jump-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></svg></span></span><strong>${escapeHTML(title)}</strong><small>${escapeHTML([who, jumpDetail(entry)].filter(Boolean).join(' · '))}</small></${close}>`
 }
 
 /** The row on Home that mixes everything in progress. Opening a video or audio card presses the matching card in the lanes below, which already know how to start it. */
