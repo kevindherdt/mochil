@@ -1,16 +1,16 @@
-import { createAccountsSettings } from "./accounts-settings.js?v=4";
-import { createModulesSettings } from "./modules-settings.js?v=5";
+import { createAccountsSettings } from "./accounts-settings.js?v=6";
+import { createModulesSettings } from "./modules-settings.js?v=7";
 import { offerRestart } from "./restart-prompt.js?v=1";
-import { createNarrationVoices } from "./narration-voices-settings.js?v=9";
+import { createNarrationVoices } from "./narration-voices-settings.js?v=11";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=3";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
-import { createLibrarySettings } from "./library-settings.js?v=8";
-import { createPlaybackSettings } from "./playback-settings.js?v=5";
-import { createLoginLookSettings } from "./login-look-settings.js?v=3";
-import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=3";
-import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=6";
-import { createReadingSyncSettings } from "./reading-sync-settings.js?v=4";
-import { createStorageSettings } from "./storage-settings.js?v=5";
+import { createLibrarySettings } from "./library-settings.js?v=10";
+import { createPlaybackSettings } from "./playback-settings.js?v=7";
+import { createLoginLookSettings } from "./login-look-settings.js?v=5";
+import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=5";
+import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=8";
+import { createReadingSyncSettings } from "./reading-sync-settings.js?v=6";
+import { createStorageSettings } from "./storage-settings.js?v=7";
 import {
   attachFolderBrowse,
   createFolderPicker,
@@ -28,7 +28,7 @@ export function firstInvalidGlobalSetting(inputs) {
   );
 }
 
-export { defaultPreferredFormats } from "./library-settings.js?v=8";
+export { defaultPreferredFormats } from "./library-settings.js?v=10";
 
 export function createSettings({
   document,
@@ -88,6 +88,7 @@ export function createSettings({
   function markSettingsDirty() {
     settingsDirty = true;
     $("#settings-status").textContent = "Unsaved changes";
+    $("#discard").hidden = false;
   }
 
   // Account mutations are independent authenticated operations with their own
@@ -123,6 +124,7 @@ export function createSettings({
         (settings.libraries || []).map((library) => library.id),
       );
       settingsDirty = false;
+      $("#discard").hidden = true;
       $("#settings-status").textContent = "";
       renderSettings();
       readingSyncSettings.checkAndroidDownload();
@@ -184,6 +186,7 @@ export function createSettings({
         );
       }),
     );
+    $("#discard").onclick = () => openSettings();
     $("#save").onclick = async () => {
       librarySettings.commit();
       const invalid = invalidGlobalSetting();
@@ -224,6 +227,7 @@ export function createSettings({
           })
         ).data;
         settingsDirty = false;
+        $("#discard").hidden = true;
         onLibraryActivated(addedLibraryIDs);
         persistedLibraryIDs = new Set(
           settings.libraries.map((library) => library.id),

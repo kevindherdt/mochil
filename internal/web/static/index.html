@@ -175,6 +175,7 @@
           <div><h1>Settings</h1></div>
           <div class="settings-save">
             <p id="settings-status" role="status"></p>
+            <button type="button" id="discard" hidden>Discard changes</button>
             <button class="primary" id="save">Save changes</button>
           </div>
         </header>
@@ -183,25 +184,13 @@
             class="active"
             data-settings-tab="libraries"
             aria-pressed="true"
-          >
-            Libraries
-          </button>
-          <button data-settings-tab="modules" aria-pressed="false">Modules</button>
-          <button data-settings-tab="sync" aria-pressed="false">
-            Devices &amp; sync
-          </button>
-          <button data-settings-tab="playback" aria-pressed="false">
-            Playback
-          </button>
-          <button data-settings-tab="metadata" aria-pressed="false">
-            Metadata
-          </button>
-          <button data-settings-tab="appearance" aria-pressed="false">
-            Appearance
-          </button>
-          <button data-settings-tab="accounts" aria-pressed="false">
-            Accounts
-          </button>
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Libraries</span></button>
+          <button data-settings-tab="modules" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg><span>Modules</span></button>
+          <button data-settings-tab="sync" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4M6 3v4h4M18 21v-4h-4"/></svg><span>Devices &amp; sync</span></button>
+          <button data-settings-tab="playback" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/></svg><span>Playback</span></button>
+          <button data-settings-tab="metadata" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/></svg><span>Metadata</span></button>
+          <button data-settings-tab="appearance" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2.5 1.5-2.5H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="8" cy="11" r=".8"/><circle cx="12" cy="7.5" r=".8"/><circle cx="16" cy="11" r=".8"/></svg><span>Appearance</span></button>
+          <button data-settings-tab="accounts" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg><span>Accounts</span></button>
         </nav>
         <section class="settings-panel" data-settings-panel="libraries">
           <header class="libraries-head">
@@ -215,6 +204,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="/assets/app.js?v=476"></script>
+    <script type="module" src="/assets/app.js?v=478"></script>
   </body>
 </html>

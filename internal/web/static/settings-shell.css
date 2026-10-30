@@ -1,0 +1,15 @@
+/* Settings shell: on wide screens the sections sit in a left menu with icons; on phones they stay a scrolling row. Header holds Discard and Save. */
+#settings-view .settings-nav button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#settings-view .settings-nav button{display:inline-flex;align-items:center;gap:8px}
+#settings-view #discard{min-height:44px}
+
+@media (min-width:900px){
+  #settings-view:not([hidden]){display:grid;grid-template-columns:220px minmax(0,1fr);grid-template-areas:"head head" "nav panel";column-gap:40px;align-items:start;max-width:1160px}
+  #settings-view>.settings-head{grid-area:head;margin-bottom:28px}
+  #settings-view>.settings-nav{grid-area:nav;position:sticky;top:calc(var(--catalog-sticky-top,72px) + 8px);display:flex;flex-direction:column;gap:4px;border:0;padding:0;overflow:visible}
+  #settings-view>.settings-panel{grid-area:panel}
+  #settings-view>.settings-nav button{justify-content:flex-start;width:100%;min-height:44px;padding:0 14px;border:1px solid transparent;border-radius:var(--control-r);background:transparent;color:var(--muted);font:inherit;font-weight:600;text-align:left;box-shadow:none}
+  #settings-view>.settings-nav button:hover{color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent)}
+  #settings-view>.settings-nav button.active{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  #settings-view>.settings-nav button.active::after,#settings-view>.settings-nav button::after{display:none}
+}
