@@ -1,0 +1,50 @@
+/* The boxed-card look shared by every cover grid. Two things to know:
+   - To give another grid the look, add its card selector to the ONE list below; nothing else changes.
+   - To tune the look (or give one page a different one), set the --card-* tokens on that page; no selector is touched. */
+:root {
+  --card-pad: 10px;
+  --card-radius: var(--r-16);
+  --card-border: color-mix(in srgb, var(--line) 62%, transparent);
+  --card-bg: color-mix(in srgb, var(--surface) 78%, transparent);
+  --card-hover-border: color-mix(in srgb, var(--accent) 45%, var(--line));
+  --card-lift: -3px;
+}
+
+:is(
+  .book-grid .book:not(.book-list-item),
+  .series-cover-grid .series-card,
+  .recent-card,
+  .music-group-grid:not(.list) .music-group-card,
+  .podcast-card,
+  .audiobook-series-card
+) {
+  padding: var(--card-pad);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.recent-track { grid-auto-columns: clamp(118px, 10vw, 140px); gap: 14px; padding: 6px 4px 16px; }
+
+@media (hover: hover) and (pointer: fine) {
+  :is(
+    .book-grid .book:not(.book-list-item),
+    .series-cover-grid .series-card,
+    .recent-card,
+    .music-group-grid:not(.list) .music-group-card,
+    .podcast-card,
+    .audiobook-series-card
+  ):hover {
+    border-color: var(--card-hover-border);
+    background: var(--surface);
+  }
+  :root:not([data-motion=reduced]):not([data-palette=eink]) :is(
+    .book-grid .book:not(.book-list-item),
+    .series-cover-grid .series-card,
+    .recent-card,
+    .music-group-grid:not(.list) .music-group-card,
+    .podcast-card,
+    .audiobook-series-card
+  ):hover { transform: translateY(var(--card-lift)); }
+}
