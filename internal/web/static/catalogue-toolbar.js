@@ -16,6 +16,7 @@ export function createCatalogueToolbar({
   isVaultLibrary = () => false,
   renderAlphabet,
   loadCurrentView,
+  reflowCollection = () => false,
   getActiveView = () => 'library',
   openHome = () => {},
   openLibrary = () => {},
@@ -52,6 +53,7 @@ export function createCatalogueToolbar({
     storage.setItem("bobobooks-series-layout", value);
     storage.setItem("bobobooks-item-layout", value);
     renderBrowseControls();
+    if (getCollectionMode() && reflowCollection()) return;
     loadCurrentView();
   }
 

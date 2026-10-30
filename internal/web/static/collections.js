@@ -61,13 +61,13 @@ async function openCollectionDialog() {
 }
 async function loadCollections() {
   syncSaveSearch(false)
-  abortBrowse(); $('#series-index').hidden = true; $('#book-catalog').hidden = true; $('#collection-index').hidden = false; $('#alphabet').hidden = true; $('#status').textContent = 'Opening collections…'
+  abortBrowse(); $('#series-index').hidden = true; $('#book-catalog').hidden = true; $('#collection-index').hidden = false; delete $('#collection-index').dataset.open; $('#alphabet').hidden = true; $('#status').textContent = 'Opening collections…'
   const library = getSelectedLibrary()
   try { await refreshCollections(library); if (library !== getSelectedLibrary() || !isActive()) return; $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = '<button type="button" class="collection-new-smart">New smart collection</button>' + (collections.length ? `<div class="collection-list">${collections.map(c => `<button data-id="${escapeHTML(c.id)}"><strong>${escapeHTML(c.name)}</strong><span>${c.rule ? `${escapeHTML(describeRule(c.rule))} · ` : ''}${c.count} ${c.count === 1 ? 'book' : 'books'}</span></button>`).join('')}</div>` : '<p class="empty-state">No collections yet. Save a book or series with the bookmark on its card, or make a smart collection that fills itself.</p>'); $('.collection-new-smart').onclick = () => { pendingMembers = []; pendingRule = {}; $('#collection-name').value = ''; openCollectionDialog() }; $$('.collection-list button').forEach(button => button.onclick = () => openCollection(button.dataset.id)) } catch (error) { $('#status').textContent = `Could not open collections: ${error.message}` }
 }
 async function openCollection(id) {
   const collection = collections.find(c => c.id === id); $('#status').textContent = `Opening ${collection.name}…`
-  try { const data = (await requestJSON(`/api/collections/${encodeURIComponent(id)}/books`)).data; $('#status').textContent = `${data.length} ${data.length === 1 ? 'book' : 'books'}`; $('#collection-index').innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to collections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(collection.name)}</h2><p>${data.length} books</p></div></div><div class="grid ${getItemLayout() === 'list' ? 'book-list' : ''}">${data.map(book => bookMarkup(book,getItemLayout())).join('')}</div>`; $('.collection-index .back-button').onclick=loadCollections; installCoverFallbacks($('#collection-index')); installCollectionActions($('#collection-index')) } catch(error) { $('#status').textContent = error.message }
+  try { const data = (await requestJSON(`/api/collections/${encodeURIComponent(id)}/books`)).data; $('#status').textContent = `${data.length} ${data.length === 1 ? 'book' : 'books'}`; $('#collection-index').innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to collections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(collection.name)}</h2><p>${data.length} books</p></div></div><div class="grid book-grid ${getItemLayout() === 'list' ? 'book-list' : ''}">${data.map(book => bookMarkup(book,getItemLayout())).join('')}</div>`; $('#collection-index').dataset.open = id; $('.collection-index .back-button').onclick=loadCollections; installCoverFallbacks($('#collection-index')); installCollectionActions($('#collection-index')) } catch(error) { $('#status').textContent = error.message }
 }
 
 function bind() {
@@ -111,5 +111,12 @@ function saveSearch(query) {
   return openCollectionDialog()
 }
 
-return { bind, installActions: installCollectionActions, load: loadCollections, openFor, saveSearch, syncSaveSearch }
+// Switching Covers/List inside an opened collection redraws that collection instead of going back to the list of collections.
+function reflow() {
+  const id = $('#collection-index').dataset.open
+  if (!id || $('#collection-index').hidden) return false
+  openCollection(id)
+  return true
+}
+return { bind, reflow, installActions: installCollectionActions, load: loadCollections, openFor, saveSearch, syncSaveSearch }
 }

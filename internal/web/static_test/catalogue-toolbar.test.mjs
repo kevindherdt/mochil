@@ -80,6 +80,7 @@ function fixture({ vault = false, video = false, audio = false, documents = fals
     isVaultLibrary: () => vault,
     renderAlphabet: () => calls.push("alphabet"),
     loadCurrentView: () => calls.push("load"),
+    reflowCollection: () => (state.openCollection ? (calls.push("reflow"), true) : false),
     openLibrary: () => calls.push("load"),
     openHome: () => calls.push("home"),
   });
@@ -158,4 +159,18 @@ test("video shelves keep the layout switch and retire stale audio navigation", (
   toolbar.render();
   assert.equal(elements["#view-menu"].hidden, false);
   assert.equal(elements[".audio-browse-head"].hidden, true);
+});
+
+test("switching layout inside an opened collection redraws it instead of reloading the collections list", () => {
+  const { buttons, calls, state, toolbar } = fixture();
+  state.collection = true;
+  state.openCollection = true;
+  toolbar.render();
+  calls.length = 0;
+  buttons[1].onclick();
+  assert.deepEqual(calls, ["reflow"]);
+  state.openCollection = false;
+  calls.length = 0;
+  buttons[0].onclick();
+  assert.deepEqual(calls, ["load"]);
 });

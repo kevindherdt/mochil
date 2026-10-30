@@ -102,3 +102,9 @@
 .series-row .series-row-save::after,.series-cover-grid .series-card .series-save:not(.series-hub-save)::after{content:none}
 /* Inside one series or one author the A–Z strip has nothing to jump between. */
 .alphabet:has(~ .series-index :is(.series-hub,.series-focus-head)){display:none}
+/* A list inside an opened collection carries both classes; the list layout must beat the cover-grid columns. */
+.book-grid.book-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px}
+@media (max-width:760px){.book-grid.book-list{grid-template-columns:minmax(0,1fr);gap:8px}}
+@media (min-width:900px){.book-grid.book-list{grid-template-columns:minmax(0,1fr);gap:8px}}
+/* Style containment would restart the row counter at 1 in every row. */
+.book-list.is-numbered .book{contain:layout;content-visibility:visible}
