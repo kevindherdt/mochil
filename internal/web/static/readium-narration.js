@@ -6,6 +6,7 @@ import { chapterSentences } from './narration-text.js?v=2'
 import { readerLanguageChoices, readerVoiceOptionsHTML } from './narration-languages.js?v=1'
 import { createNarrationPlayer, narrationRates } from './narration-player.js?v=6'
 import { isMatterTitle } from './narration-clean.js?v=1'
+import { placeOf, readPlace, rememberedIndex, savePlace, startIndex } from './narration-resume.js?v=2'
 
 const MARK = 'bobo-narration'
 
@@ -38,7 +39,9 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   const inView = range => {
     const win = frame()
     const box = range.getClientRects()[0] || range.getBoundingClientRect()
-    return { box, visible: box.left >= -1 && box.left < (win?.innerWidth || 0) - 8, after: box.left >= (win?.innerWidth || 0) - 8 }
+    // Pages sit side by side (so left says where a sentence is), or one long page scrolls (so top does).
+    const wide = (win?.innerWidth || 0) - 8, tall = (win?.innerHeight || 0) - 8
+    return { box, visible: box.left >= -1 && box.left < wide && box.top >= -20 && box.top < tall, after: box.left >= wide || box.top >= tall }
   }
 
   // Chapter titles from the table of contents, to tell the story from the pages around it.
@@ -46,14 +49,42 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   const collect = links => { for (const link of links || []) { titles.set(String(link.href).split('#')[0], titles.get(String(link.href).split('#')[0]) ?? link.title); collect(link.children?.items ?? link.children) } }
   collect(publication?.manifest?.toc?.items ?? publication?.manifest?.toc)
   let preparing = null, wasActive = false, visibleRun = 0
+  // Where narration stopped is kept for this book, so it carries on from there and shows it when the book opens.
+  const placeName = `bobo.narration.place.${location.pathname}`
+  const hrefNow = () => navigator.currentLocator?.href ?? ''
+  let chapter = []
+  // The sentence a person has selected in the page, if any: narration starts there.
+  const selectedSentence = sentences => {
+    const selection = frame()?.getSelection?.()
+    if (!selection || selection.isCollapsed || !selection.rangeCount) return -1
+    const { startContainer, startOffset } = selection.getRangeAt(0)
+    const at = sentences.findIndex(sentence => { const range = rangeOf(sentence); return range && range.comparePoint(startContainer, startOffset) <= 0 })
+    if (at >= 0) selection.removeAllRanges() // the marked sentence takes its place
+    return at
+  }
   const audio = new Audio()
   audio.preload = 'auto'
+  const mark = sentence => {
+    const win = frame(), range = rangeOf(sentence)
+    if (!win?.CSS?.highlights || !range) return
+    savePlace(storage, placeName, placeOf(hrefNow(), sentence, Math.max(0, chapter.indexOf(sentence))))
+    const doc = win.document
+    if (!doc.getElementById('bobo-narration-style')) {
+      const style = doc.createElement('style')
+      style.id = 'bobo-narration-style'
+      style.textContent = `::highlight(${MARK}){background-color:rgba(240,154,114,.45)}`
+      doc.head.append(style)
+    }
+    win.CSS.highlights.set(MARK, new win.Highlight(range))
+  }
+
   const player = createNarrationPlayer({
     audio, storage, mediaSession: globalThis.navigator?.mediaSession,
-    loadSentences: async () => chapterSentences(frame()?.document),
+    loadSentences: async () => (chapter = chapterSentences(frame()?.document)),
     firstOnPage: sentences => {
-      const start = sentences.findIndex(sentence => { const range = rangeOf(sentence); return range && inView(range).visible })
-      return start < 0 ? 0 : start
+      const visibleAt = index => { const range = rangeOf(sentences[index]); return Boolean(range) && inView(range).visible }
+      const first = sentences.findIndex((_, index) => visibleAt(index))
+      return startIndex({ selected: selectedSentence(sentences), remembered: rememberedIndex(sentences, readPlace(storage, placeName), hrefNow()), visibleAt, first: first < 0 ? 0 : first })
     },
     fetchAudio: async (text, voice, signal) => {
       const response = await fetch('/api/narration/speak', {
@@ -63,19 +94,8 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
       if (!response.ok) throw new Error((await response.text().catch(() => '')).trim() || `Narration returned ${response.status}.`)
       return URL.createObjectURL(await response.blob())
     },
-    mark: sentence => {
-      const win = frame(), range = rangeOf(sentence)
-      if (!win?.CSS?.highlights || !range) return
-      const doc = win.document
-      if (!doc.getElementById('bobo-narration-style')) {
-        const style = doc.createElement('style')
-        style.id = 'bobo-narration-style'
-        style.textContent = `::highlight(${MARK}){background-color:rgba(240,154,114,.45)}`
-        doc.head.append(style)
-      }
-      win.CSS.highlights.set(MARK, new win.Highlight(range))
-    },
-    unmark: () => { try { frame()?.CSS?.highlights?.delete(MARK) } catch {} },
+    mark,
+    unmark: () => {}, // the sentence narration stopped at stays marked, so it is clear where it will carry on
     ensureVisible: async sentence => {
       // Only the newest request turns pages: skipping quickly would otherwise leave several loops each paging on.
       const mine = ++visibleRun
@@ -126,8 +146,23 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   let used = false
   try { used = storage.getItem(usedKey) === '1' } catch {}
   if (used && !status.loaded) warm()
+  // When the book opens, mark the sentence narration stopped at (the chapter takes a moment to appear).
+  const showPlace = async () => {
+    const place = readPlace(storage, placeName)
+    if (!place) return
+    for (let waited = 0; waited < 10000; waited += 300) {
+      const doc = frame()?.document
+      if (doc?.body?.childElementCount && hrefNow().split('#')[0] === place.href) {
+        const sentences = chapterSentences(doc), at = rememberedIndex(sentences, place, hrefNow())
+        if (at >= 0 && player.state === 'idle') { chapter = sentences; mark(sentences[at]) }
+        return
+      }
+      await new Promise(done => setTimeout(done, 300))
+    }
+  }
   button.hidden = false
   options.hidden = false
+  showPlace().catch(() => {})
   button.onclick = () => player.toggle()
   const voiceSelect = $('#narration-voice'), speedSelect = $('#narration-speed')
   // A language chooser narrows the list when the voices speak more than one; voices you made come first.
