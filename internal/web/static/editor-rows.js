@@ -1,5 +1,5 @@
 // What a row of the editor's table looks like, as markup. Only the rows in view are drawn (see virtual-rows.js).
-import { countText, fieldValue, folderOf, issueText, progressText, scoreText, shown as cellText } from "./editor-model.js?v=7";
+import { countText, fieldValue, folderOf, issueText, progressText, scoreText, shown as cellText } from "./editor-model.js?v=8";
 
 export const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -25,6 +25,7 @@ export function rowHTML(row, view, index, { columns, editable, state }) {
       case "match": return plain(row.match ? `${row.match.title} · ${scoreText(row.match.score)}${row.match_clear ? "" : " ?"}` : "", row.match_note);
       case "isbn_found": return plain(row.isbn_found || "", row.isbn_note);
       case "format": return plain((row.format || "").toUpperCase());
+      case "collections": return plain((row.collections || []).join(", "), (row.collections || []).join(", "));
       case "folder": return plain(folderOf(row), folderOf(row));
       case "library_folder": return plain(state.libraryFolder, state.libraryFolder);
       case "path": return plain(row.path, row.path);

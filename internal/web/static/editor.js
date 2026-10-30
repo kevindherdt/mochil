@@ -1,12 +1,13 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=14";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=15";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
 import { mountTools, resumeJobs } from "./editor-tools.js?v=8";
 import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
-import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=6";
-import { rowHTML, spacerHTML } from "./editor-rows.js?v=3";
+import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=7";
+import { rowHTML, spacerHTML } from "./editor-rows.js?v=5";
+import { collectionsDialog, fillCollectionFilter } from "./editor-collections.js?v=2";
 import { scrollTopFor, stillCovers, windowFor } from "./virtual-rows.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
@@ -23,7 +24,7 @@ root.dataset.palette = recall("bobobooks-palette") || "bobobooks";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
 const state = {
-  libraries: [], library: "", libraryFolder: "", filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
+  libraries: [], library: "", libraryFolder: "", collection: "", collections: [], filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
   sort: "", dir: "asc", pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
   density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
   widths: readWidths(recall("bobobooks-editor-widths")),
@@ -56,7 +57,7 @@ async function loadRows(append = false) {
   let reply;
   try {
     while (rows.length < target) {
-      const query = new URLSearchParams({ library: state.library, filter: state.filter, q: state.q, sort: state.sort, dir: state.dir, offset: String(rows.length), limit: String(PAGE) });
+      const query = new URLSearchParams({ library: state.library, filter: state.filter, q: state.q, sort: state.sort, dir: state.dir, collection: state.collection, offset: String(rows.length), limit: String(PAGE) });
       reply = await api(`/api/metadata/editor/books?${query}`);
       rows.push(...reply.items);
       if (!reply.items.length || rows.length >= reply.total) break;
@@ -70,6 +71,8 @@ async function loadRows(append = false) {
   state.total = reply?.total ?? 0;
   state.counts = reply?.counts ?? {};
   state.libraryFolder = reply?.library_folder ?? "";
+  state.collections = reply?.collections ?? [];
+  if (state.collection && !state.collections.some((c) => c.id === state.collection)) state.collection = ""; // it was deleted
   state.libraryTotal = reply?.library_total ?? 0;
   state.transferTo = reply?.transfer_to ?? [];
   const ids = new Set(rows.map((row) => row.id));
@@ -122,7 +125,7 @@ function render() {
   $("#ed-columns-list").innerHTML = COLUMNS.map((column) => `<label><input type="checkbox" data-column="${escapeHTML(column.id)}" ${state.columns.includes(column.id) ? "checked" : ""}> ${escapeHTML(column.label)}${column.custom ? `<button type="button" class="ed-quiet ed-remove-column" data-remove-column="${escapeHTML(column.id)}" aria-label="Remove column ${escapeHTML(column.label)}" title="Remove this column">×</button>` : ""}</label>`).join("") + '<button type="button" class="ed-add-column" data-add-column>＋ Add a column…</button>';
   drawn = null;
   drawRows();
-  $("#ed-more").hidden = true;
+  fillCollectionFilter($("#ed-collection"), state.collections, state.collection);
   status(state.total ? `Showing ${state.rows.length} of ${state.total} books` : "No books match.");
   const count = state.selected.size;
   $("#ed-selection").hidden = count === 0;
@@ -256,6 +259,7 @@ const selectedRows = () => state.rows.filter((row) => state.selected.has(row.id)
 const apply = (changes) => { state.pending = merge(state.pending, changes, state.rows); render(); };
 
 const actions = {
+  collections: () => collectionsDialog({ state, api, ask, status, reload: () => loadRows() }),
   open: () => window.open(`/reader/${encodeURIComponent(state.library)}/${encodeURIComponent([...state.selected][0])}`, "_blank", "noopener"),
   useMatches: () => {
     const changes = Object.fromEntries(selectedRows().map((row) => [row.id, fillFromMatch(row)]).filter(([, fields]) => Object.keys(fields).length));
@@ -365,7 +369,7 @@ document.querySelector("thead").addEventListener("click", (event) => {
   state.focus = { row: 0, col: state.focus.col };
   loadRows();
 });
-$("#ed-more").addEventListener("click", () => loadRows(true));
+$("#ed-collection").addEventListener("change", (event) => { state.collection = event.target.value; state.rows = []; loadRows(); });
 $("#ed-columns-list").addEventListener("change", (event) => {
   const id = event.target.dataset.column;
   if (!id) return;
@@ -379,7 +383,7 @@ $("#ed-columns-list").addEventListener("change", (event) => {
 document.addEventListener("click", (event) => { if (!event.target.closest("#ed-columns")) $("#ed-columns").open = false; });
 $("#ed-library").addEventListener("change", (event) => {
   if (pendingCount(state.pending) + state.resets.size && !confirm("You have unsaved changes in this library. Leave them behind?")) { event.target.value = state.library; return; }
-  state.library = event.target.value; state.pending = {}; state.resets = new Set(); state.selected = new Set(); state.rows = []; state.filter = "all";
+  state.library = event.target.value; state.collection = ""; state.pending = {}; state.resets = new Set(); state.selected = new Set(); state.rows = []; state.filter = "all";
   remember("bobobooks-editor-library", state.library);
   loadRows();
 });

@@ -19,6 +19,7 @@ const BASE_COLUMNS = [
   { id: "author_sort", label: "Author sort", field: "author_sort", sort: "author_sort" },
   { id: "description", label: "Description", field: "description", sort: "description" },
   { id: "format", label: "Format", sort: "format", on: true },
+  { id: "collections", label: "Collections", sort: "collections" },
   { id: "path", label: "File", sort: "path" },
   { id: "folder", label: "Folder", sort: "path" },
   { id: "library_folder", label: "Library folder", sort: "library_folder" },

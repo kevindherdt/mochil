@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/field-suggestions.css?v=1" />
-    <link rel="stylesheet" href="/assets/editor.css?v=18">
+    <link rel="stylesheet" href="/assets/editor.css?v=19">
 </head>
 <body>
   <header class="ed-top">
@@ -25,6 +25,7 @@
       <button type="button" data-density="comfortable" aria-pressed="false">Comfortable</button>
     </div>
   </header>
+  <select id="ed-collection" class="ed-collection" aria-label="Show one collection" hidden></select>
   <nav class="ed-filters" id="ed-filters" aria-label="Filter books"></nav>
   <div class="ed-selection" id="ed-selection" hidden>
     <strong id="ed-selected-count"></strong>
@@ -35,6 +36,7 @@
     <button type="button" data-action="replace">Find &amp; replace</button>
     <button type="button" data-action="useMatches" title="Fill empty fields from the certain Hardcover match of each selected book">Use clear matches</button>
     <button type="button" data-action="useIsbn" title="Take the ISBN found inside each selected book">Use found ISBN</button>
+    <button type="button" data-action="collections" id="ed-collections">Collections…</button>
     <button type="button" data-action="open" id="ed-open" title="Open the picked book in the reader (a new tab)">Open in reader</button>
     <button type="button" data-action="match" id="ed-match" title="Pick one book to look it up on Hardcover">Find matches</button>
     <button type="button" data-action="move" id="ed-move" hidden>Move to…</button>
@@ -51,7 +53,6 @@
         <tbody id="ed-body"></tbody>
       </table>
     </div>
-    <button type="button" id="ed-more" class="ed-more" hidden>Load more</button>
   </main>
   <footer class="ed-save" id="ed-save" hidden>
     <span id="ed-save-text"></span>
@@ -60,6 +61,6 @@
   </footer>
   <div class="ed-toast" id="ed-toast" role="status" hidden><span id="ed-toast-text"></span><button type="button" id="ed-undo">Undo</button></div>
   <dialog id="ed-dialog"><form method="dialog" id="ed-dialog-form"><h2 id="ed-dialog-title"></h2><div id="ed-dialog-body"></div><p class="ed-error" id="ed-dialog-error" role="alert"></p><div class="ed-dialog-actions"><button value="cancel" class="ed-quiet" id="ed-dialog-cancel">Cancel</button><button value="ok" class="ed-primary" id="ed-dialog-ok">OK</button></div></form></dialog>
-  <script type="module" src="/assets/editor.js?v=44"></script>
+  <script type="module" src="/assets/editor.js?v=46"></script>
 </body>
 </html>

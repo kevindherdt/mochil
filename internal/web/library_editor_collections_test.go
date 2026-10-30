@@ -1,0 +1,78 @@
+package web
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func collectionCall(t *testing.T, server *multiServer, body string) (int, map[string]any) {
+	t.Helper()
+	response := editorCall(server, http.MethodPost, "/api/metadata/editor/collections", body)
+	var reply map[string]any
+	_ = json.Unmarshal(response.Body.Bytes(), &reply)
+	return response.Code, reply
+}
+
+func collectionsOf(t *testing.T, server *multiServer, id string) []string {
+	t.Helper()
+	for _, row := range listEditor(t, server, "").Items {
+		if row.ID == id {
+			return row.Collections
+		}
+	}
+	t.Fatalf("no book %s", id)
+	return nil
+}
+
+func TestPickedBooksCanBeAddedToAndRemovedFromACollectionInOneGo(t *testing.T) {
+	server := editorTestServer(t)
+	server.collections, _ = newCollectionStore("")
+	code, reply := collectionCall(t, server, `{"library":"books","name":"Favourites","ids":["a1","a2","n1"]}`)
+	id, _ := reply["collection"].(string)
+	if code != http.StatusOK || reply["changed"] != float64(3) || id == "" {
+		t.Fatalf("create: %d %v", code, reply)
+	}
+	if got := collectionsOf(t, server, "a2"); len(got) != 1 || got[0] != "Favourites" {
+		t.Fatalf("a2 is in %v", got)
+	}
+	if got := collectionsOf(t, server, "s1"); len(got) != 0 {
+		t.Fatalf("s1 is in %v", got)
+	}
+	if _, reply = collectionCall(t, server, `{"library":"books","collection":"`+id+`","ids":["n1","s1"]}`); reply["changed"] != float64(1) {
+		t.Fatalf("adding one that is already in changes only the new one: %v", reply)
+	}
+	if _, reply = collectionCall(t, server, `{"library":"books","collection":"`+id+`","ids":["a1","a2"],"remove":true}`); reply["changed"] != float64(2) {
+		t.Fatalf("remove: %v", reply)
+	}
+	if got := collectionsOf(t, server, "a1"); len(got) != 0 {
+		t.Fatalf("a1 is still in %v", got)
+	}
+	if rows := listEditor(t, server, "&collection="+id).Items; len(rows) != 2 {
+		t.Fatalf("filtering by the collection gives %d books, want n1 and s1", len(rows))
+	}
+}
+
+func TestACollectionThatFillsItselfCannotBeChangedByHand(t *testing.T) {
+	server := editorTestServer(t)
+	server.collections, _ = newCollectionStore("")
+	smart, _ := server.collections.create(server.readingAccount(httptest.NewRequest(http.MethodGet, "/", nil)), "Dune things", "books", &collectionRule{Query: "dune"})
+	if code, _ := collectionCall(t, server, `{"library":"books","collection":"`+smart.ID+`","ids":["n1"]}`); code != http.StatusConflict {
+		t.Fatalf("code = %d, want 409", code)
+	}
+	if got := collectionsOf(t, server, "a1"); len(got) != 1 || got[0] != "Dune things" {
+		t.Fatalf("a smart collection still shows on its books: %v", got)
+	}
+}
+
+func TestACollectionNeedsBooksAndAName(t *testing.T) {
+	server := editorTestServer(t)
+	server.collections, _ = newCollectionStore("")
+	for _, body := range []string{`{"library":"books","name":"x","ids":[]}`, `{"library":"books","name":" ","ids":["a1"]}`, `{"library":"books","name":"` + strings.Repeat("n", 81) + `","ids":["a1"]}`} {
+		if code, _ := collectionCall(t, server, body); code != http.StatusBadRequest {
+			t.Fatalf("%s: code = %d", body, code)
+		}
+	}
+}

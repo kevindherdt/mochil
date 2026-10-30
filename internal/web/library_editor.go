@@ -93,6 +93,8 @@ type editorRow struct {
 	Match      *matchCandidate `json:"match,omitempty"`
 	MatchClear bool            `json:"match_clear"`
 	MatchNote  string          `json:"match_note"`
+	// Collections names the collections this book is in.
+	Collections []string `json:"collections"`
 }
 
 // editorIssues names what a person should look at on each book. Duplicates need the whole library, so they are found
@@ -188,6 +190,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorISBN(w, r)
 	case "matches":
 		m.editorMatches(w, r)
+	case "collections":
+		m.editorCollections(w, r)
 	case "import-library":
 		m.editorImportLibrary(w, r)
 	case "import-names":
@@ -232,6 +236,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 		custom = m.customColumns.Library(lib.ID)
 	}
 	account := m.readingAccount(r)
+	inCollections, within := m.editorMemberships(account, lib), query.Get("collection")
 	rows := make([]editorRow, 0, len(books))
 	counts := map[string]int{}
 	filter, search := query.Get("filter"), strings.TrimSpace(query.Get("q"))
@@ -241,6 +246,10 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 			Rating: float64(book.Rating) / 2, Description: book.Description, Identifiers: editorIdentifiers(book.Identifiers), TitleSort: book.TitleSort, AuthorSort: strings.Join(book.AuthorSort, " & "),
 			Path: book.Path, Edited: edited, Issues: issues[book.ID], Custom: custom[book.ID]}
 		m.addFindings(&row, lib, book)
+		row.Collections = append([]string{}, inCollections.names[book.ID]...)
+		if within != "" && !inCollections.books[within][book.ID] {
+			continue
+		}
 		if stats, counted := m.editorCounts(lib.ID, book); counted {
 			row.Words, row.Pages = stats.Words, stats.Pages
 		}
@@ -275,7 +284,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	if end > len(rows) {
 		end = len(rows)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": len(rows), "library_total": len(books), "library_folder": lib.SourcePath, "counts": counts, "items": rows[offset:end], "columns": m.editorColumns(), "transfer_to": m.transferTargets(lib)})
+	writeJSON(w, http.StatusOK, map[string]any{"total": len(rows), "library_total": len(books), "library_folder": lib.SourcePath, "collections": inCollections.list, "counts": counts, "items": rows[offset:end], "columns": m.editorColumns(), "transfer_to": m.transferTargets(lib)})
 }
 
 type editorEditRequest struct {

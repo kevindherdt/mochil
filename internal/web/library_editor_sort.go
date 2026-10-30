@@ -134,6 +134,10 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			if x, y := matchScoreOf(a), matchScoreOf(b); x != y {
 				return map[bool]int{true: -1, false: 1}[x < y]
 			}
+		case "collections":
+			if c := emptyLast(strings.Join(a.Collections, ", "), strings.Join(b.Collections, ", ")); c != 0 {
+				return c
+			}
 		case "status":
 			// The books with the most to look at come last when ascending, first when descending.
 			if x, y := len(a.Issues), len(b.Issues); x != y {
@@ -204,6 +208,8 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			return r.IsbnFound == ""
 		case "match":
 			return r.Match == nil
+		case "collections":
+			return len(r.Collections) == 0
 		}
 		return strings.HasPrefix(column, "#") && r.Custom[column] == ""
 	}
