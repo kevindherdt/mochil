@@ -1,4 +1,4 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch } from "./editor-model.js?v=12";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=13";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
@@ -19,7 +19,7 @@ root.dataset.palette = recall("bobobooks-palette") || "bobobooks";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
 const state = {
-  libraries: [], library: "", filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
+  libraries: [], library: "", libraryFolder: "", filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
   sort: "", dir: "asc", pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
   density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
   columns: savedColumns(),
@@ -64,6 +64,7 @@ async function loadRows(append = false) {
   state.rows = rows;
   state.total = reply?.total ?? 0;
   state.counts = reply?.counts ?? {};
+  state.libraryFolder = reply?.library_folder ?? "";
   state.libraryTotal = reply?.library_total ?? 0;
   state.transferTo = reply?.transfer_to ?? [];
   const ids = new Set(rows.map((row) => row.id));
@@ -103,6 +104,8 @@ function render() {
       if (column.id === "match") return `<td title="${escapeHTML(row.match_note || "")}">${escapeHTML(row.match ? `${row.match.title} · ${scoreText(row.match.score)}${row.match_clear ? "" : " ?"}` : "")}</td>`;
       if (column.id === "isbn_found") return `<td title="${escapeHTML(row.isbn_note || "")}">${escapeHTML(row.isbn_found || "")}</td>`;
       if (column.id === "format") return `<td>${escapeHTML((row.format || "").toUpperCase())}</td>`;
+      if (column.id === "folder") return `<td title="${escapeHTML(folderOf(row))}">${escapeHTML(folderOf(row))}</td>`;
+      if (column.id === "library_folder") return `<td title="${escapeHTML(state.libraryFolder)}">${escapeHTML(state.libraryFolder)}</td>`;
       if (column.id === "path") return `<td title="${escapeHTML(row.path)}">${escapeHTML(row.path)}</td>`;
       const badges = (row.issues || []).map((issue) => `<span class="ed-badge ${issue === "side_story" ? "" : "warn"}">${escapeHTML(issueText(issue))}</span>`).join("") +
         (state.resets.has(row.id) ? '<span class="ed-badge edited">Will reset</span>' : row.edited ? '<span class="ed-badge edited">Edited</span>' : "");

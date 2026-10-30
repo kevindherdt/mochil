@@ -76,6 +76,10 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			if c := number(a.SeriesIndex, b.SeriesIndex); c != 0 {
 				return c
 			}
+		case "path":
+			if c := text(a.Path, b.Path); c != 0 {
+				return c
+			}
 		case "format":
 			if c := text(a.Format, b.Format); c != 0 {
 				return c

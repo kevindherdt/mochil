@@ -68,3 +68,13 @@ test("taking a certain Hardcover match fills only empty fields and adds the link
   }
   assert.ok(COLUMNS.some((column) => column.id === "match" && column.field === undefined), "a read-only Hardcover match column");
 });
+
+test("Folder shows the folder a book sits in, and the file columns sort by path", async () => {
+  const { folderOf } = await import("../static/editor-model.js");
+  assert.equal(folderOf({ path: "Frank Herbert/Dune (12)/Dune.epub" }), "Frank Herbert/Dune (12)");
+  assert.equal(folderOf({ path: "loose.epub" }), "");
+  assert.equal(folderOf({}), "");
+  for (const id of ["path", "folder"]) assert.equal(COLUMNS.find((column) => column.id === id)?.sort, "path");
+  const library = COLUMNS.find((column) => column.id === "library_folder");
+  assert.ok(library && library.field === undefined, "read-only");
+});

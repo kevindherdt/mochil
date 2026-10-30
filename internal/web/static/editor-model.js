@@ -19,7 +19,9 @@ const BASE_COLUMNS = [
   { id: "author_sort", label: "Author sort", field: "author_sort" },
   { id: "description", label: "Description", field: "description" },
   { id: "format", label: "Format", sort: "format", on: true },
-  { id: "path", label: "File" },
+  { id: "path", label: "File", sort: "path" },
+  { id: "folder", label: "Folder", sort: "path" },
+  { id: "library_folder", label: "Library folder" },
   { id: "status", label: "Status", on: true },
 ];
 
@@ -33,6 +35,8 @@ const PAGES_COLUMN = { id: "pages", label: "Pages", sort: "pages", num: true };
 const FOUND_ISBN_COLUMN = { id: "isbn_found", label: "Found ISBN" };
 // The Hardcover book found for this one (Tools > Find Hardcover matches): read-only, taken only on request.
 const MATCH_COLUMN = { id: "match", label: "Hardcover match" };
+// folderOf is the folder a book sits in, inside its library ("Author/Title (12)"); empty for a book at the top.
+export const folderOf = (row) => String(row.path || "").split("/").slice(0, -1).join("/");
 export const countText = (n) => (n > 0 ? n.toLocaleString("en") : "");
 
 // COLUMNS and FIELDS are the base columns plus the person's own; setCustomColumns refreshes them in place, so the
