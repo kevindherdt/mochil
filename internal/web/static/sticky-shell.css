@@ -35,3 +35,5 @@ body:has(#library-view:not([hidden])) .shell-scrolled .masthead {
 @media(max-width:350px){.masthead{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));gap:0}.masthead-destination{width:min(112px,calc(100vw - 140px))}.masthead-actions{gap:0}}
 .masthead.searching{grid-template-columns:minmax(0,1fr) auto}.masthead.searching .masthead-destination,.masthead.searching .shell-context{display:none}.masthead.searching .search{width:min(520px,calc(100vw - 90px))}
 @media(max-width:760px){.masthead.searching{height:62px;grid-template-rows:44px;grid-template-areas:none}}
+/* The bar's blur makes a "fixed" menu inside it position against the bar, not the screen, so the phone bottom sheet ran off the top. Open menus switch it off. */
+.masthead:has(.audio-view-menu[open],.view-menu[open],.browse-controls details[open]){-webkit-backdrop-filter:none;backdrop-filter:none}

@@ -93,9 +93,9 @@
   nav.masthead.masthead:has(.shell-context:not([hidden])){grid-template-rows:40px 52px;row-gap:14px}
   .alphabet.alphabet-jump{margin:4px -14px 10px;padding:2px 14px;background:none;backdrop-filter:none;gap:0}
   .alphabet.alphabet-jump a,.alphabet.alphabet-jump button{min-width:30px;min-height:30px;padding:0;font-size:var(--fs-13)}
-  .series-cover-grid .series-card .series-save{position:absolute;top:18px;right:18px;width:32px;height:32px;min-height:0}
-  .series-cover-grid .series-card .series-save svg{width:16px;height:16px}
+  .series-cover-grid .series-card .series-save:not(.series-hub-save){position:absolute;top:18px;right:18px;width:32px;height:32px;min-height:0}
+  .series-cover-grid .series-card .series-save:not(.series-hub-save) svg{width:16px;height:16px}
   .series-cover-grid .series-card .series-count-badge{right:16px;bottom:16px}
 }
 /* The save button is already 44px; its extra invisible hit area reached over the open/close chevron and opened "Save to collection" by mistake. */
-.series-row .series-row-save::after,.series-cover-grid .series-card .series-save::after{content:none}
+.series-row .series-row-save::after,.series-cover-grid .series-card .series-save:not(.series-hub-save)::after{content:none}

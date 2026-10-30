@@ -23,3 +23,6 @@
 .series-hub .series-hub-save:hover{border-color:var(--card-hover-border)}
 @media (max-width:640px){.series-hub{padding:14px 16px 20px}.series-hub-body{flex-direction:column;align-items:flex-start;gap:16px}.series-hub-cover{width:130px}}
 :root[data-palette=eink] .series-hub::before,:root[data-palette=eink] .series-hub::after{display:none}
+/* The button is big already. Its invisible tap-area extension used to resolve against the whole hero (the button is not positioned), swallowing taps on the back arrow. */
+.series-hub .series-hub-save{position:relative}
+.series-hub .series-hub-save::after{content:none}
