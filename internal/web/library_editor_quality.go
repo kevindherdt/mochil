@@ -15,7 +15,7 @@ func bookCheckKey(library string) string { return "book-check:" + library }
 
 // qualityIssues are the findings of the quality check. They have their own filters and do not count towards "Needs
 // review", which is for things that are wrong with a book's catalogue entry.
-var qualityIssues = map[string]bool{"no_description": true, "no_isbn": true, "no_cover": true, "unreadable": true}
+var qualityIssues = map[string]bool{"no_description": true, "no_isbn": true, "no_cover": true, "unreadable": true, "isbn_found": true, "isbn_unsure": true}
 
 // quickQualityIssues needs nothing but the catalogue, so it is always on show.
 func quickQualityIssues(book catalog.Book) []string {
@@ -58,57 +58,13 @@ func checkBook(ctx context.Context, lib Library, book catalog.Book) []string {
 	return nil
 }
 
-// editorCheck starts the quality check for some books (or the whole library) in the background and reports how far it
-// has got, like the word count does.
-func (m *multiServer) editorCheck(w http.ResponseWriter, r *http.Request) {
-	if m.bookQuality == nil || m.backgroundJobs == nil {
-		http.Error(w, "The quality check is not available right now.", http.StatusServiceUnavailable)
-		return
-	}
-	if m.stopEditorJob(w, r, bookCheckKey) {
-		return
-	}
-	if r.Method == http.MethodGet {
-		state, found := m.backgroundJobs.State(bookCheckKey(r.URL.Query().Get("library")))
-		if !found {
-			writeJSON(w, http.StatusOK, map[string]any{"status": "idle"})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"status": state.Status, "current": state.ProgressCurrent, "total": state.ProgressTotal, "message": state.ProgressMessage, "error": state.Error})
-		return
-	}
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var req struct {
-		Library string   `json:"library"`
-		IDs     []string `json:"ids"`
-	}
-	if err := decodeJSONRequest(w, r, 1<<20, &req, true); err != nil {
-		http.Error(w, "The request could not be read.", http.StatusBadRequest)
-		return
-	}
-	lib, ok := m.editorLibrary(w, req.Library)
-	if !ok {
-		return
-	}
-	books := lib.Store.Books()
-	if len(req.IDs) > 0 {
-		wanted := map[string]bool{}
-		for _, id := range req.IDs {
-			wanted[id] = true
-		}
-		kept := books[:0:0]
-		for _, book := range books {
-			if wanted[book.ID] {
-				kept = append(kept, book)
-			}
-		}
-		books = kept
-	}
-	store := m.bookQuality
-	err := m.backgroundJobs.Submit(bookCheckKey(lib.ID), func(ctx context.Context) error {
+var checkJob = editorJob{
+	key:         bookCheckKey,
+	available:   func(m *multiServer) bool { return m.bookQuality != nil },
+	unavailable: "The quality check is not available right now.",
+	busy:        "The check is already running for this library.",
+	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, _ bool) (string, error) {
+		store := m.bookQuality
 		total := int64(len(books))
 		problems := 0
 		for index, book := range books {
@@ -126,7 +82,7 @@ func (m *multiServer) editorCheck(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err := store.Save(); err != nil {
-			return errors.New("the findings could not be saved")
+			return "", errors.New("the findings could not be saved")
 		}
 		message := "Checked " + strconv.Itoa(len(books)) + " books"
 		if problems > 0 {
@@ -134,16 +90,11 @@ func (m *multiServer) editorCheck(w http.ResponseWriter, r *http.Request) {
 		} else {
 			message += "; no missing covers or unreadable files"
 		}
-		jobs.Report(ctx, total, total, message)
-		return nil
-	})
-	if errors.Is(err, jobs.ErrDuplicate) {
-		http.Error(w, "The check is already running for this library.", http.StatusConflict)
-		return
-	}
-	if err != nil {
-		http.Error(w, "The quality check is not available right now.", http.StatusServiceUnavailable)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, map[string]any{"books": len(books)})
+		return message, nil
+	},
+}
+
+// editorCheck runs the quality check on some books (or the whole library) in the background.
+func (m *multiServer) editorCheck(w http.ResponseWriter, r *http.Request) {
+	m.serveEditorJob(w, r, checkJob)
 }

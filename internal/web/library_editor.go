@@ -86,6 +86,9 @@ type editorRow struct {
 	// Words and Pages come from counting the book (see library_editor_count.go); 0 means not counted.
 	Words int `json:"words"`
 	Pages int `json:"pages"`
+	// IsbnFound is the ISBN read out of the book itself (Tools > Find ISBNs), IsbnNote says why; both are empty if not searched.
+	IsbnFound string `json:"isbn_found"`
+	IsbnNote  string `json:"isbn_note"`
 }
 
 // editorIssues names what a person should look at on each book. Duplicates need the whole library, so they are found
@@ -177,6 +180,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorCount(w, r)
 	case "check":
 		m.editorCheck(w, r)
+	case "isbn":
+		m.editorISBN(w, r)
 	case "import-library":
 		m.editorImportLibrary(w, r)
 	case "import-names":
@@ -215,6 +220,16 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	issues := editorIssues(books)
 	for _, book := range books {
 		issues[book.ID] = append(issues[book.ID], quickQualityIssues(book)...)
+		if m.isbnFound != nil && !hasISBN(book) {
+			if result, searched := m.isbnFound.Get(lib.ID, book.ID, book.Size, book.Modified); searched {
+				switch {
+				case result.Own != "":
+					issues[book.ID] = append(issues[book.ID], "isbn_found")
+				case result.Ambiguous:
+					issues[book.ID] = append(issues[book.ID], "isbn_unsure")
+				}
+			}
+		}
 		if m.bookQuality != nil {
 			found, _ := m.bookQuality.Get(lib.ID, book.ID, book.Size, book.Modified)
 			issues[book.ID] = append(issues[book.ID], found...)
@@ -233,6 +248,11 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 		row := editorRow{ID: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Series: book.Series, SeriesIndex: book.SeriesIndex, Format: book.Format, Tags: append([]string{}, book.Tags...), Publisher: book.Publisher, Published: book.Published, Language: book.Language,
 			Rating: float64(book.Rating) / 2, Description: book.Description, Identifiers: editorIdentifiers(book.Identifiers), TitleSort: book.TitleSort, AuthorSort: strings.Join(book.AuthorSort, " & "),
 			Path: book.Path, Edited: edited, Issues: issues[book.ID], Custom: custom[book.ID]}
+		if m.isbnFound != nil && !hasISBN(book) {
+			if result, searched := m.isbnFound.Get(lib.ID, book.ID, book.Size, book.Modified); searched {
+				row.IsbnFound, row.IsbnNote = result.Own, isbnNote(result)
+			}
+		}
 		if stats, counted := m.editorCounts(lib.ID, book); counted {
 			row.Words, row.Pages = stats.Words, stats.Pages
 		}

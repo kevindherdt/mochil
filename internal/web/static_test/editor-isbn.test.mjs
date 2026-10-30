@@ -39,3 +39,17 @@ test("a second edit builds on the first instead of undoing it", () => {
 test("withIsbn appends when there was none", () => {
   assert.equal(withIsbn("hardcover:dune", "9780306406157"), "hardcover:dune, isbn:9780306406157");
 });
+
+test("a found ISBN is a read-only column, and taking it is an ordinary staged edit of the ISBN", async () => {
+  const { merge, FILTERS, FOUND_BY_CHECK, issueText, FIELDS } = await import("../static/editor-model.js");
+  const found = COLUMNS.find((column) => column.id === "isbn_found");
+  assert.ok(found && found.field === undefined, "read-only");
+  assert.ok(!FIELDS.includes("isbn_found"), "the server does not take it as a field");
+  for (const id of ["isbn_found", "isbn_unsure"]) {
+    assert.ok(FILTERS.some(([filter]) => filter === id), `${id} has a filter`);
+    assert.ok(FOUND_BY_CHECK.has(id), `${id} stays hidden until the search found some`);
+    assert.notEqual(issueText(id), id, `${id} has words`);
+  }
+  const row = { id: "a", identifiers: "hardcover:dune", isbn_found: "9780306406157" };
+  assert.deepEqual(merge({}, { a: { isbn: row.isbn_found } }, [row]), { a: { identifiers: "hardcover:dune, isbn:9780306406157" } });
+});

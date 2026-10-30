@@ -8,6 +8,8 @@ import (
 	"opdshelf/internal/bookcheck"
 	"opdshelf/internal/bookstats"
 	"opdshelf/internal/customcolumns"
+	"opdshelf/internal/filefacts"
+	"opdshelf/internal/isbn"
 	"path/filepath"
 	"strings"
 
@@ -166,6 +168,9 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		}
 		if m.bookQuality, err = bookcheck.Open(filepath.Join(filepath.Dir(overridePath), "book-quality.json")); err != nil {
 			return fmt.Errorf("open quality findings: %w", err)
+		}
+		if m.isbnFound, err = filefacts.Open[isbn.Result](filepath.Join(filepath.Dir(overridePath), "isbn-found.json")); err != nil {
+			return fmt.Errorf("open found ISBNs: %w", err)
 		}
 		m.customColumns, err = customcolumns.Open(filepath.Join(filepath.Dir(overridePath), "custom-columns.json"))
 		if err != nil {

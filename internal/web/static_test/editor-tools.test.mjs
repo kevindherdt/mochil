@@ -100,3 +100,20 @@ test("a page that opens while a job is running picks up watching it, and does no
   assert.deepEqual(shown, ["show", "hide"]);
   assert.match(said.at(-1), /^Checked 9 books/);
 });
+
+test("Find ISBNs is a tool that starts the ISBN job and can be stopped like the others", async () => {
+  const tool = TOOLS.find((entry) => entry.id === "isbn");
+  assert.ok(tool);
+  const calls = [], shown = [];
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => realTimeout(fn, 0);
+  try {
+    await tool.run({
+      state: { library: "books", selected: new Set() },
+      api: async (path, options) => { calls.push([options?.method || "GET", path]); return options?.method ? {} : { status: "ready", message: "Searched 4 books: 3 with a clear ISBN, 1 unsure, 0 with none" }; },
+      status: () => {}, reload: async () => {}, stop: { show: () => shown.push("show"), hide: () => shown.push("hide") },
+    });
+  } finally { globalThis.setTimeout = realTimeout; }
+  assert.deepEqual(calls[0], ["POST", "/api/metadata/editor/isbn"]);
+  assert.deepEqual(shown, ["show", "hide"]);
+});

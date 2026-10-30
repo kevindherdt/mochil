@@ -41,59 +41,13 @@ func countBook(ctx context.Context, lib Library, book catalog.Book) (bookstats.S
 	return bookstats.Count(acquired.Reader, book.Format, book.PageCount)
 }
 
-// editorCount starts counting words and pages for some books (or the whole library) in the background, and reports
-// how far it has got. Counting reads every file, so it runs once and the numbers are kept.
-func (m *multiServer) editorCount(w http.ResponseWriter, r *http.Request) {
-	if m.bookStats == nil || m.backgroundJobs == nil {
-		http.Error(w, "Counting is not available right now.", http.StatusServiceUnavailable)
-		return
-	}
-	if m.stopEditorJob(w, r, bookStatsKey) {
-		return
-	}
-	if r.Method == http.MethodGet {
-		library := r.URL.Query().Get("library")
-		state, found := m.backgroundJobs.State(bookStatsKey(library))
-		if !found {
-			writeJSON(w, http.StatusOK, map[string]any{"status": "idle"})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"status": state.Status, "current": state.ProgressCurrent, "total": state.ProgressTotal, "message": state.ProgressMessage, "error": state.Error})
-		return
-	}
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var req struct {
-		Library string   `json:"library"`
-		IDs     []string `json:"ids"`
-		Recount bool     `json:"recount"`
-	}
-	if err := decodeJSONRequest(w, r, 1<<20, &req, true); err != nil {
-		http.Error(w, "The request could not be read.", http.StatusBadRequest)
-		return
-	}
-	lib, ok := m.editorLibrary(w, req.Library)
-	if !ok {
-		return
-	}
-	books := lib.Store.Books()
-	if len(req.IDs) > 0 {
-		wanted := map[string]bool{}
-		for _, id := range req.IDs {
-			wanted[id] = true
-		}
-		kept := books[:0:0]
-		for _, book := range books {
-			if wanted[book.ID] {
-				kept = append(kept, book)
-			}
-		}
-		books = kept
-	}
-	store := m.bookStats
-	err := m.backgroundJobs.Submit(bookStatsKey(lib.ID), func(ctx context.Context) error {
+var countJob = editorJob{
+	key:         bookStatsKey,
+	available:   func(m *multiServer) bool { return m.bookStats != nil },
+	unavailable: "Counting is not available right now.",
+	busy:        "Counting is already running for this library.",
+	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, recount bool) (string, error) {
+		store := m.bookStats
 		total := int64(len(books))
 		skipped := 0
 		for index, book := range books {
@@ -101,7 +55,7 @@ func (m *multiServer) editorCount(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			jobs.Report(ctx, int64(index), total, "Counting words and pages")
-			if !req.Recount {
+			if !recount {
 				if _, have := store.Get(lib.ID, book.ID, book.Size, book.Modified); have {
 					continue
 				}
@@ -117,22 +71,18 @@ func (m *multiServer) editorCount(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err := store.Save(); err != nil {
-			return errors.New("the counts could not be saved")
+			return "", errors.New("the counts could not be saved")
 		}
 		message := "Counted " + strconv.Itoa(len(books)-skipped) + " books"
 		if skipped > 0 {
 			message += "; " + strconv.Itoa(skipped) + " could not be read or have nothing to count"
 		}
-		jobs.Report(ctx, total, total, message)
-		return nil
-	})
-	if errors.Is(err, jobs.ErrDuplicate) {
-		http.Error(w, "Counting is already running for this library.", http.StatusConflict)
-		return
-	}
-	if err != nil {
-		http.Error(w, "Counting is not available right now.", http.StatusServiceUnavailable)
-		return
-	}
-	writeJSON(w, http.StatusAccepted, map[string]any{"books": len(books)})
+		return message, nil
+	},
+}
+
+// editorCount counts words and pages for some books (or the whole library) in the background. Counting reads every
+// file, so it runs once and the numbers are kept.
+func (m *multiServer) editorCount(w http.ResponseWriter, r *http.Request) {
+	m.serveEditorJob(w, r, countJob)
 }

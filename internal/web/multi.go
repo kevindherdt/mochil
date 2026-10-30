@@ -9,6 +9,8 @@ import (
 	"opdshelf/internal/bookcheck"
 	"opdshelf/internal/bookstats"
 	"opdshelf/internal/customcolumns"
+	"opdshelf/internal/filefacts"
+	"opdshelf/internal/isbn"
 	"opdshelf/internal/narration"
 	"strings"
 	"sync"
@@ -156,8 +158,9 @@ type multiServer struct {
 	metadataJobs           *metadata.JobStore
 	metadataOverrides      *catalog.OverrideStore
 	customColumns          *customcolumns.Store
-	bookStats              *bookstats.Store // words and pages counted for the editor
-	bookQuality            *bookcheck.Store // what the editor's quality check found in each file
+	bookStats              *bookstats.Store              // words and pages counted for the editor
+	bookQuality            *bookcheck.Store              // what the editor's quality check found in each file
+	isbnFound              *filefacts.Store[isbn.Result] // the ISBNs the editor found by reading books
 	hardcoverLinks         *hardcoverLinkStore
 	hardcoverSkipped       hardcoverSkipped
 	hardcoverMatches       hardcoverMatches

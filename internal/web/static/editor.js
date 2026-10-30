@@ -1,8 +1,8 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK } from "./editor-model.js?v=10";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf } from "./editor-model.js?v=11";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
-import { mountTools, resumeJobs } from "./editor-tools.js?v=5";
+import { mountTools, resumeJobs } from "./editor-tools.js?v=6";
 import { keepInView } from "./menu-in-view.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
@@ -100,6 +100,7 @@ function render() {
       }
       if (column.id === "progress") return `<td class="ed-num">${escapeHTML(progressText(row))}</td>`;
       if (column.id === "words" || column.id === "pages") return `<td class="ed-num">${countText(row[column.id])}</td>`;
+      if (column.id === "isbn_found") return `<td title="${escapeHTML(row.isbn_note || "")}">${escapeHTML(row.isbn_found || "")}</td>`;
       if (column.id === "format") return `<td>${escapeHTML((row.format || "").toUpperCase())}</td>`;
       if (column.id === "path") return `<td title="${escapeHTML(row.path)}">${escapeHTML(row.path)}</td>`;
       const badges = (row.issues || []).map((issue) => `<span class="ed-badge ${issue === "side_story" ? "" : "warn"}">${escapeHTML(issueText(issue))}</span>`).join("") +
@@ -240,6 +241,12 @@ const selectedRows = () => state.rows.filter((row) => state.selected.has(row.id)
 const apply = (changes) => { state.pending = merge(state.pending, changes, state.rows); render(); };
 
 const actions = {
+  useIsbn: () => {
+    const picked = selectedRows().filter((row) => row.isbn_found && !isbnOf(row));
+    if (!picked.length) { toast("None of the selected books has a found ISBN to use. Run Tools > Find ISBNs first."); return; }
+    apply(Object.fromEntries(picked.map((row) => [row.id, { isbn: row.isbn_found }])));
+    status(`${picked.length} ISBN${picked.length === 1 ? "" : "s"} ready to review. Nothing is saved until you review and save.`);
+  },
   series: () => ask("Set series", '<label>Series for the selected books<input type="text" name="value" autocomplete="off"></label><p>Leave it empty to take the series back to what the files say.</p>', "Set series", (form) => { apply(setAll(selectedRows(), "series", form.get("value") || "")); return ""; }),
   authors: () => ask("Set author", '<label>Author (use " & " between several)<input type="text" name="value" autocomplete="off"></label>', "Set author", (form) => {
     if (!String(form.get("value") || "").trim()) return "Type an author, or use Reset to files to go back to the book's own.";

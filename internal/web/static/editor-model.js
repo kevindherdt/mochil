@@ -29,6 +29,8 @@ const PROGRESS_COLUMN = { id: "progress", label: "Progress", sort: "progress", n
 // Words and Pages come from counting the books (Tools > Count words and pages). Read-only, and off until chosen.
 const WORDS_COLUMN = { id: "words", label: "Words", sort: "words", num: true };
 const PAGES_COLUMN = { id: "pages", label: "Pages", sort: "pages", num: true };
+// The ISBN read out of the book itself (Tools > Find ISBNs): read-only, and taken into the ISBN column only on request.
+const FOUND_ISBN_COLUMN = { id: "isbn_found", label: "Found ISBN" };
 export const countText = (n) => (n > 0 ? n.toLocaleString("en") : "");
 
 // COLUMNS and FIELDS are the base columns plus the person's own; setCustomColumns refreshes them in place, so the
@@ -40,7 +42,7 @@ export function setCustomColumns(definitions = []) {
   const base = BASE_COLUMNS.slice();
   const at = base.findIndex((column) => column.id === "format");
   COLUMNS.length = 0;
-  COLUMNS.push(...base.slice(0, at), ...custom, PROGRESS_COLUMN, WORDS_COLUMN, PAGES_COLUMN, ...base.slice(at));
+  COLUMNS.push(...base.slice(0, at), ...custom, PROGRESS_COLUMN, WORDS_COLUMN, PAGES_COLUMN, FOUND_ISBN_COLUMN, ...base.slice(at));
   FIELDS.length = 0;
   FIELDS.push(...COLUMNS.filter((column) => column.field && column.field !== "isbn").map((column) => column.field)); // ISBN is part of the identifiers on the server
 }
@@ -205,10 +207,12 @@ const ISSUE_TEXT = {
   no_isbn: "No ISBN",
   no_cover: "No cover",
   unreadable: "File will not open",
+  isbn_found: "ISBN found in the book",
+  isbn_unsure: "ISBN: several, not sure which",
 };
 export const issueText = (issue) => ISSUE_TEXT[issue] || issue;
 // Filters that stay out of sight until the quality check has found something for them.
-export const FOUND_BY_CHECK = new Set(["no_cover", "unreadable"]);
+export const FOUND_BY_CHECK = new Set(["no_cover", "unreadable", "isbn_found", "isbn_unsure"]);
 export const FILTERS = [
   ["all", "All"],
   ["issues", "Needs review"],
@@ -220,6 +224,8 @@ export const FILTERS = [
   ["no_isbn", "No ISBN"],
   ["no_cover", "No cover"],
   ["unreadable", "Will not open"],
+  ["isbn_found", "ISBN found"],
+  ["isbn_unsure", "ISBN unsure"],
   ["edited", "Edited"],
 ];
 
