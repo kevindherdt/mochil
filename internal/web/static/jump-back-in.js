@@ -36,7 +36,7 @@ export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibra
 
 /** How far along, in the words that fit the kind of thing it is. */
 export function jumpDetail({ type, item }) {
-  if (type === 'book') return `${Math.round((item.fraction || 0) * 100)}% read`
+  if (type === 'book') return item.finished ? 'Finished' : `${Math.round((item.fraction || 0) * 100)}% read`
   const { position_seconds: position = 0, duration_seconds: duration = 0 } = item.progress
   return duration > position ? `${clock(duration - position)} left` : 'In progress'
 }

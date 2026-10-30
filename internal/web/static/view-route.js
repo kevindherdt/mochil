@@ -1,12 +1,24 @@
 // Keeps the current view in the URL hash so refresh, Back and Forward land on
-// the same place: "#/" Home, "#/settings", "#/library/<id>".
-export function createViewRoute({ window, getView, getLibrary, hasLibrary, showHome, showSettings, showLibrary }) {
+// the same place: "#/" Home, "#/settings", "#/library/<id>", and inside a
+// library the tab and an opened collection: "#/library/<id>/collections/<collection>".
+const TABS = ["series", "authors", "books", "collections"];
+
+export function parsePlace(rest) {
+  const [tab, collection] = rest.split("/").map((part) => decodeURIComponent(part || ""));
+  return { tab: TABS.includes(tab) ? tab : "", collection: tab === "collections" ? collection : "" };
+}
+
+export function createViewRoute({ window, getView, getLibrary, hasLibrary, showHome, showSettings, showLibrary, getPlace = () => ({}) }) {
   let applying = false;
 
   function current() {
     const view = getView();
     if (view === "settings") return "#/settings";
-    if (view === "library" && getLibrary()) return `#/library/${encodeURIComponent(getLibrary())}`;
+    if (view === "library" && getLibrary()) {
+      const { tab, collection } = getPlace();
+      const place = tab ? `/${tab}${collection ? `/${encodeURIComponent(collection)}` : ""}` : "";
+      return `#/library/${encodeURIComponent(getLibrary())}${place}`;
+    }
     return "#/";
   }
 
@@ -25,8 +37,9 @@ export function createViewRoute({ window, getView, getLibrary, hasLibrary, showH
     try {
       if (hash === "#/settings") showSettings();
       else if (hash.startsWith("#/library/")) {
-        const id = decodeURIComponent(hash.slice("#/library/".length));
-        if (hasLibrary(id)) showLibrary(id);
+        const [rawId, ...rest] = hash.slice("#/library/".length).split("/");
+        const id = decodeURIComponent(rawId);
+        if (hasLibrary(id)) showLibrary(id, parsePlace(rest.join("/")));
         else showHome();
       } else if (getView() !== "dashboard") showHome();
     } finally {
@@ -34,7 +47,15 @@ export function createViewRoute({ window, getView, getLibrary, hasLibrary, showH
     }
   }
 
+  // The tab or an opened collection changed: update the address without adding a history entry.
+  function sync() {
+    if (applying || getView() !== "library") return;
+    const next = current();
+    if (next !== (window.location.hash || "#/")) window.history.replaceState(null, "", next);
+  }
+
+  window.addEventListener("bobobooks:place", sync);
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);
-  return { write, restore };
+  return { write, restore, sync };
 }

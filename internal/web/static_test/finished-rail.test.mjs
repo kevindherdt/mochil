@@ -19,3 +19,9 @@ test('a card opens the book, offers Restore, and escapes the title', () => {
   assert.match(html, /finished-restore/)
   assert.ok(!html.includes('<b>X</b>'))
 })
+
+test('a finished card is the Jump back in card, labelled Finished', () => {
+  const html = finishedCardHTML({ id: '1', library_id: 'l', title: 'X', finished: true, read_url: '/r', cover_url: '/c.jpg' }, esc)
+  assert.match(html, /class="jump-card"/)
+  assert.match(html, /Finished/)
+})

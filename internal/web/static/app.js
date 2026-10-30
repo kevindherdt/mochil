@@ -1,10 +1,10 @@
 import { createBookCards } from "./book-cards.js?v=14";
-import { createCollections } from "./collections.js?v=16";
-import { createReadingDashboard } from "./reading-dashboard.js?v=15";
-import { createJumpBackIn } from "./jump-back-in.js?v=12";
+import { createCollections } from "./collections.js?v=19";
+import { createReadingDashboard } from "./reading-dashboard.js?v=16";
+import { createJumpBackIn } from "./jump-back-in.js?v=13";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=11";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=67";
-import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=77";
+import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=80";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=3";
 import { createBookSelection } from "./book-selection.js?v=2";
@@ -15,13 +15,13 @@ import { requestJSON } from "./http-json.js?v=2";
 import { loadPlaybackQualityPolicy } from "./playback-quality.js?v=2";
 import { createLibraryVisibility } from "./library-visibility.js?v=4";
 import { createActivityMonitor } from "./activity-monitor.js?v=5";
-import { createFinishedRail } from "./finished-rail.js?v=2";
+import { createFinishedRail } from "./finished-rail.js?v=4";
 import { createThemeController } from "./theme-controller.js?v=12";
 import { createSearchController } from "./search-controller.js?v=2";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
 import { createAppViewController } from "./app-view-controller.js?v=2";
-import { createViewRoute } from "./view-route.js?v=1";
+import { createViewRoute } from "./view-route.js?v=2";
 import { registerServiceWorker } from "./register-sw.js?v=2";
 import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
 import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=13";
@@ -226,7 +226,7 @@ const publicationDestinations = createPublicationDestinations({
   onSelect: destination => {
     collectionMode = destination === "collections";
     if (!collectionMode) { browseMode = destination; activeBucket = ""; localStorage.setItem("bobobooks-browse-by", destination); }
-    renderAlphabet(); catalogueToolbar?.render(); loadCurrentView();
+    renderAlphabet(); catalogueToolbar?.render(); loadCurrentView(); window.dispatchEvent(new Event("bobobooks:place"));
   },
 });
 createThemeController({
@@ -261,8 +261,11 @@ viewRoute = createViewRoute({
   hasLibrary: (id) => libraryState.visible().some((library) => library.id === id),
   showHome: () => viewController.show("dashboard"),
   showSettings: () => viewController.show("settings"),
-  showLibrary: (id) => {
-    collectionMode = false;
+  getPlace: () => ({ tab: collectionMode ? "collections" : browseMode, collection: collectionMode ? collectionsController.openId() : "" }),
+  showLibrary: (id, place) => {
+    collectionMode = place?.tab === "collections";
+    if (place?.tab && !collectionMode) { browseMode = place.tab; localStorage.setItem("bobobooks-browse-by", place.tab); }
+    collectionsController.openOnLoad(place?.collection);
     libraryState.select(id);
     viewController.show("library");
   },

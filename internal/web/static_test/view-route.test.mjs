@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createViewRoute } from "../static/view-route.js";
+import { createViewRoute, parsePlace } from "../static/view-route.js";
 
 function fixture({ hash = "", libraries = ["books", "wiki"] } = {}) {
-  const state = { view: "dashboard", library: "books", calls: [], pushed: [] };
+  const state = { view: "dashboard", library: "books", calls: [], pushed: [], places: [], place: {} };
   const listeners = {};
   const window = {
     location: { hash, pathname: "/", search: "" },
-    history: { pushState: (_s, _t, url) => { state.pushed.push(url); window.location.hash = url.slice(url.indexOf("#")); } },
+    history: {
+      pushState: (_s, _t, url) => { state.pushed.push(url); window.location.hash = url.slice(url.indexOf("#")); },
+      replaceState: (_s, _t, url) => { state.replaced = url; window.location.hash = url; },
+    },
     addEventListener: (type, fn) => (listeners[type] = fn),
   };
   const route = createViewRoute({
@@ -17,7 +20,8 @@ function fixture({ hash = "", libraries = ["books", "wiki"] } = {}) {
     hasLibrary: (id) => libraries.includes(id),
     showHome: () => { state.view = "dashboard"; state.calls.push("home"); },
     showSettings: () => { state.view = "settings"; state.calls.push("settings"); },
-    showLibrary: (id) => { state.view = "library"; state.library = id; state.calls.push(`library:${id}`); },
+    showLibrary: (id, place) => { state.view = "library"; state.library = id; state.places.push(place); state.calls.push(`library:${id}`); },
+    getPlace: () => state.place,
   });
   return { state, route, window, listeners };
 }
@@ -63,4 +67,19 @@ test("Back and Forward re-apply the hash", () => {
   f.window.location.hash = "#/";
   f.listeners.hashchange();
   assert.deepEqual(f.state.calls, ["library:books", "home"]);
+});
+
+test("the tab and an opened collection are kept in the hash and restored after a refresh", () => {
+  const { state, route, window } = fixture();
+  state.view = "library";
+  state.library = "wiki";
+  state.place = { tab: "collections", collection: "abc 1" };
+  route.sync();
+  assert.equal(window.location.hash, "#/library/wiki/collections/abc%201");
+  assert.deepEqual(state.pushed, [], "changing the tab never adds a history entry");
+  const again = fixture({ hash: "#/library/wiki/collections/abc%201" });
+  again.route.restore();
+  assert.deepEqual(again.state.places, [{ tab: "collections", collection: "abc 1" }]);
+  assert.deepEqual(parsePlace("authors"), { tab: "authors", collection: "" });
+  assert.deepEqual(parsePlace("nonsense/x"), { tab: "", collection: "" });
 });

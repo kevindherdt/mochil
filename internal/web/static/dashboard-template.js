@@ -5,7 +5,7 @@ export const dashboardHTML = `
   </section>
   <details class="finished-rail" id="finished-rail" hidden>
     <summary><span>Finished</span><b id="finished-count"></b></summary>
-    <div class="finished-track" id="finished-track"></div>
+    <div class="jump-track finished-track" id="finished-track"></div>
   </details>
   <div class="dashboard-lanes">
     <section class="reading-rail dashboard-reading" id="reading-rail" hidden>

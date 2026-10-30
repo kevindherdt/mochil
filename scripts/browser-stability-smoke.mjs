@@ -68,5 +68,17 @@ for (const layout of ['list', 'covers']) {
   await context.close()
 }
 
+{ // A refresh keeps the tab you were on (the address carries it).
+  const { page, context } = await phone('covers')
+  await page.goto(`${base}/#/library/books`)
+  await page.waitForSelector('.series-card .cover-frame')
+  await page.locator('.publication-destinations').getByText('Authors', { exact: true }).tap()
+  await page.waitForFunction(() => location.hash === '#/library/books/authors')
+  await page.reload()
+  await page.waitForFunction(() => location.hash === '#/library/books/authors')
+  await page.waitForSelector('.author-card')
+  await context.close()
+}
+
 await browser.close()
 console.log('browser stability smoke passed')

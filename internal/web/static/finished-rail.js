@@ -1,11 +1,13 @@
+import { jumpCardHTML } from './jump-back-in.js?v=13'
+
 /** Books you have finished, on Home under "Jump back in": a folded list that opens on demand, so Home stays about what is next. */
 export function finishedBooks(books, isLibraryVisible = () => true, limit = 24) {
   return books.filter(item => item.finished && !item.dismissed && isLibraryVisible(item.library_id)).slice(0, limit)
 }
 
 export function finishedCardHTML(item, escapeHTML) {
-  const title = escapeHTML(item.title || 'Untitled'), who = escapeHTML((item.authors || []).join(', '))
-  return `<article class="finished-item"><a class="finished-card" href="${escapeHTML(item.read_url)}" aria-label="Read ${title} again"><span class="finished-art"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url || '')}" data-title="${title}" alt=""></span><strong>${title}</strong>${who ? `<small>${who}</small>` : ''}</a><button type="button" class="finished-restore" data-library="${escapeHTML(item.library_id)}" data-book="${escapeHTML(item.id)}" aria-label="Move ${title} back to in progress">Restore</button></article>`
+  const title = escapeHTML(item.title || 'Untitled')
+  return `<article class="jump-item finished-item">${jumpCardHTML({ type: 'book', item }, escapeHTML)}<button type="button" class="finished-restore" data-library="${escapeHTML(item.library_id)}" data-book="${escapeHTML(item.id)}" aria-label="Move ${title} back to in progress">Restore</button></article>`
 }
 
 export function createFinishedRail({ document, $, escapeHTML, requestJSON, isLibraryVisible, releaseCovers, installCoverFallbacks }) {

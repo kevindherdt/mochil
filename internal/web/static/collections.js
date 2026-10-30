@@ -67,18 +67,24 @@ function collectionCardHTML(c) {
   return `<article class="series-card collection-card${stack}"><button data-id="${escapeHTML(c.id)}" aria-label="Open ${escapeHTML(c.name)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(covers[0] || '')}" data-title="${escapeHTML(c.name)}" alt=""><span class="series-count-badge" aria-label="${count} books">${count}</span></span><h2>${escapeHTML(c.name)}</h2><p>${escapeHTML(detail)}</p></button></article>`
 }
 function collectionRowHTML(c) {
-  const count = Number(c.count) || 0
-  return `<button data-id="${escapeHTML(c.id)}"><strong>${escapeHTML(c.name)}</strong><span>${c.rule ? `${escapeHTML(describeRule(c.rule))} · ` : ''}${count} ${count === 1 ? 'book' : 'books'}</span></button>`
+  const count = Number(c.count) || 0, cover = (c.covers || [])[0] || ''
+  const detail = c.rule ? describeRule(c.rule) : ''
+  return `<button class="collection-row" data-id="${escapeHTML(c.id)}"><span class="collection-row-cover"><img class="cover" decoding="async" data-src="${escapeHTML(cover)}" data-title="${escapeHTML(c.name)}" alt=""></span><strong>${escapeHTML(c.name)}</strong><span class="collection-row-detail">${escapeHTML(detail)}</span><b class="collection-row-count">${count} ${count === 1 ? 'book' : 'books'}</b></button>`
 }
+// The address bar follows the open collection, so a refresh comes back to it.
+let pendingOpen = ''
+const announcePlace = () => document.defaultView?.dispatchEvent(new Event('bobobooks:place'))
+function openOnLoad(id) { pendingOpen = id || '' }
+function openId() { return $('#collection-index').hidden ? '' : $('#collection-index').dataset.open || '' }
 async function loadCollections() {
   syncSaveSearch(false)
   abortBrowse(); $('#series-index').hidden = true; $('#book-catalog').hidden = true; $('#collection-index').hidden = false; delete $('#collection-index').dataset.open; $('#alphabet').hidden = true; $('#status').textContent = 'Opening collections…'
   const library = getSelectedLibrary()
-  try { await refreshCollections(library); if (library !== getSelectedLibrary() || !isActive()) return; $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = '<button type="button" class="collection-new-smart">New smart collection</button>' + (collections.length ? (getItemLayout() === 'list' ? `<div class="collection-list">${collections.map(collectionRowHTML).join('')}</div>` : `<div class="series-cover-grid collection-grid">${collections.map(collectionCardHTML).join('')}</div>`) : '<p class="empty-state">No collections yet. Save a book or series with the bookmark on its card, or make a smart collection that fills itself.</p>'); $('.collection-new-smart').onclick = () => { pendingMembers = []; pendingRule = {}; $('#collection-name').value = ''; openCollectionDialog() }; installCoverFallbacks($('#collection-index')); $$('.collection-grid button[data-id], .collection-list button[data-id]').forEach(button => button.onclick = () => openCollection(button.dataset.id)) } catch (error) { $('#status').textContent = `Could not open collections: ${error.message}` }
+  try { await refreshCollections(library); if (library !== getSelectedLibrary() || !isActive()) return; $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = '<button type="button" class="collection-new-smart">New smart collection</button>' + (collections.length ? (getItemLayout() === 'list' ? `<div class="collection-list"><div class="collection-head" aria-hidden="true"><span></span><span>Collection</span><span>Search</span><span>Books</span></div>${collections.map(collectionRowHTML).join('')}</div>` : `<div class="series-cover-grid collection-grid">${collections.map(collectionCardHTML).join('')}</div>`) : '<p class="empty-state">No collections yet. Save a book or series with the bookmark on its card, or make a smart collection that fills itself.</p>'); $('.collection-new-smart').onclick = () => { pendingMembers = []; pendingRule = {}; $('#collection-name').value = ''; openCollectionDialog() }; installCoverFallbacks($('#collection-index')); $$('.collection-grid button[data-id], .collection-list button[data-id]').forEach(button => button.onclick = () => openCollection(button.dataset.id)); const wanted = pendingOpen; pendingOpen = ''; if (wanted && collections.some(c => c.id === wanted)) return openCollection(wanted); announcePlace() } catch (error) { $('#status').textContent = `Could not open collections: ${error.message}` }
 }
 async function openCollection(id) {
   const collection = collections.find(c => c.id === id); $('#status').textContent = `Opening ${collection.name}…`
-  try { const data = (await requestJSON(`/api/collections/${encodeURIComponent(id)}/books`)).data; $('#status').textContent = `${data.length} ${data.length === 1 ? 'book' : 'books'}`; $('#collection-index').innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to collections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(collection.name)}</h2><p>${data.length} books</p></div></div><div class="grid book-grid ${getItemLayout() === 'list' ? 'book-list' : ''}">${data.map(book => bookMarkup(book,getItemLayout())).join('')}</div>`; $('#collection-index').dataset.open = id; $('.collection-index .back-button').onclick=loadCollections; installCoverFallbacks($('#collection-index')); installCollectionActions($('#collection-index')) } catch(error) { $('#status').textContent = error.message }
+  try { const data = (await requestJSON(`/api/collections/${encodeURIComponent(id)}/books`)).data; $('#status').textContent = `${data.length} ${data.length === 1 ? 'book' : 'books'}`; $('#collection-index').innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to collections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(collection.name)}</h2><p>${data.length} books</p></div></div><div class="grid book-grid ${getItemLayout() === 'list' ? 'book-list' : ''}">${data.map(book => bookMarkup(book,getItemLayout())).join('')}</div>`; $('#collection-index').dataset.open = id; announcePlace(); $('.collection-index .back-button').onclick=loadCollections; installCoverFallbacks($('#collection-index')); installCollectionActions($('#collection-index')) } catch(error) { $('#status').textContent = error.message }
 }
 
 function bind() {
@@ -129,5 +135,5 @@ function reflow() {
   openCollection(id)
   return true
 }
-return { bind, reflow, installActions: installCollectionActions, load: loadCollections, openFor, saveSearch, syncSaveSearch }
+return { bind, reflow, openOnLoad, openId, installActions: installCollectionActions, load: loadCollections, openFor, saveSearch, syncSaveSearch }
 }
