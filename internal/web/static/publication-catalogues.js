@@ -1,6 +1,7 @@
 import { createAuthorCatalogue } from './author-catalogue.js?v=5'
 import { createBookCatalogue } from './book-catalogue.js?v=6'
 import { createContinueCatalogue } from './continue-catalogue.js?v=1'
+import { createReadingStrip } from './library-reading-strip.js?v=2'
 import { createSeriesCatalogue } from './series-catalogue.js?v=8'
 
 export function createPublicationCatalogues({
@@ -34,5 +35,6 @@ export function createPublicationCatalogues({
   series.bind()
   authors.bind()
   const abortAll = () => [books, series, authors, continuing].forEach(catalogue => catalogue.abort())
-  return { books, series, authors, continuing, abortAll }
+  const readingStrip = createReadingStrip({ $, document, escapeHTML, requestJSON, libraryState, cards })
+  return { books, series, authors, continuing, readingStrip, abortAll }
 }
