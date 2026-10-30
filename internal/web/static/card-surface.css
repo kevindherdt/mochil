@@ -18,7 +18,6 @@
 :is(
   .book-grid .book:not(.book-list-item),
   .series-cover-grid .series-card,
-  .recent-card,
   .music-group-grid:not(.list) .music-group-card,
   .podcast-card,
   .audiobook-series-card,
@@ -31,13 +30,11 @@
   transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
 }
 
-.recent-track { grid-auto-columns: clamp(118px, 10vw, 140px); gap: 14px; padding: 6px 4px 16px; }
 
 @media (hover: hover) and (pointer: fine) {
   :is(
     .book-grid .book:not(.book-list-item),
     .series-cover-grid .series-card,
-    .recent-card,
     .music-group-grid:not(.list) .music-group-card,
     .podcast-card,
     .audiobook-series-card
@@ -48,7 +45,6 @@
   :root:not([data-motion=reduced]):not([data-palette=eink]) :is(
     .book-grid .book:not(.book-list-item),
     .series-cover-grid .series-card,
-    .recent-card,
     .music-group-grid:not(.list) .music-group-card,
     .podcast-card,
     .audiobook-series-card

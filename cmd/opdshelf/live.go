@@ -70,6 +70,8 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 	if a.sessions == nil {
 		a.sessions = web.NewSessionContinuity()
 	}
+	// "Remember me" sign-ins survive redeploys: hashed tokens in a private file beside the other state.
+	a.sessions.SetStorePath(filepath.Join(runtime.cacheDirectory, "sessions.json"))
 	// Optional modules are only constructed when they are on, so a books-only
 	// install runs no ffmpeg pools, artwork caches or analysis workers.
 	var (

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAlphabetPeek } from "../static/alphabet-peek.js";
-import { createRecentRail } from "../static/recent-rail.js";
 
 test("the A–Z rail wakes on scroll or near the right edge, then rests", async () => {
   const classes = new Set();

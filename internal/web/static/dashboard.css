@@ -48,16 +48,6 @@
 .dashboard-reading .reading-item i,
 .dashboard-reading .video-reading-item i{height:3px;border-radius:var(--r-4)}
 
-/* Recently added: a quiet row of covers under Continue reading. */
-.recent-rail{margin-top:34px}
-.recent-rail>header h2{margin:0 0 12px;font:720 var(--fs-22)/1.2 "Source Sans","Segoe UI",sans-serif;letter-spacing:-.02em}
-.recent-track{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(88px,8vw,100px);gap:12px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x proximity;scrollbar-width:none}
-.recent-track::-webkit-scrollbar{display:none}
-.recent-card{display:grid;align-content:start;gap:6px;color:var(--text);text-decoration:none;scroll-snap-align:start}
-.recent-card .cover-frame{display:block;width:100%;aspect-ratio:2/3;overflow:hidden;border-radius:var(--r-10)}
-.recent-card strong{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:var(--fs-14);line-height:1.25}
-.recent-card small{overflow:hidden;color:var(--muted);font-size:var(--fs-13);text-overflow:ellipsis;white-space:nowrap}
-.recent-rail[hidden]{display:none}
 
 /* Card rails scroll by touch: no scrollbars on narrow screens, and nothing scrolls sideways-and-down at once. */
 @media(max-width:1179px){

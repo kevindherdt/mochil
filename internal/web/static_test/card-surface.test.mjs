@@ -13,8 +13,8 @@ test('the boxed-card look is one stylesheet, driven by tokens, loaded by the app
 
 test('every grid card it styles still exists in the code that draws it, so a renamed class cannot silently lose the look', async () => {
   const css = await read('card-surface.css')
-  const sources = (await Promise.all(['book-cards.js', 'recent-rail.js', 'music-group-view.js', 'audio-item-view.js', 'audio-media-views.js', 'audio-library.js'].map(name => read(name).catch(() => '')))).join('\n')
-  for (const name of ['recent-card', 'music-group-card', 'podcast-card', 'audiobook-series-card']) {
+  const sources = (await Promise.all(['book-cards.js', 'music-group-view.js', 'audio-item-view.js', 'audio-media-views.js', 'audio-library.js'].map(name => read(name).catch(() => '')))).join('\n')
+  for (const name of ['music-group-card', 'podcast-card', 'audiobook-series-card']) {
     assert.match(css, new RegExp(`\\.${name}\\b`))
     assert.match(sources, new RegExp(name), `${name} is no longer drawn by any card module`)
   }

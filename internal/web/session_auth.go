@@ -58,6 +58,8 @@ type sessionAuth struct {
 
 	mu          sync.Mutex
 	sessions    map[[32]byte]webSession
+	store       *sessionStore // nil: sessions live only in memory
+	lastSaved   time.Time
 	loginTokens map[[32]byte]time.Time
 	failures    map[string]loginAttempts
 }
@@ -72,9 +74,17 @@ type SessionContinuity struct {
 	auth     *sessionAuth
 	// background survives handler replacements, so a changed setting shows on the next sign-in page.
 	background func() string
+	storePath  string
 }
 
 func NewSessionContinuity() *SessionContinuity { return &SessionContinuity{} }
+
+// SetStorePath makes "Remember me" sessions survive restarts, kept in a private file at path.
+func (s *SessionContinuity) SetStorePath(path string) {
+	s.mu.Lock()
+	s.storePath = path
+	s.mu.Unlock()
+}
 
 func (s *SessionContinuity) setLoginBackground(read func() string) {
 	s.mu.Lock()
@@ -91,6 +101,10 @@ func (s *SessionContinuity) wrap(username, password string, authenticate func(st
 		} else {
 			s.auth = newSessionAuthWith(username, password, authenticate, resolveIdentity)
 		}
+	}
+	if s.auth.store == nil && s.storePath != "" {
+		s.auth.store = newSessionStore(s.storePath, s.username, s.password)
+		s.auth.sessions = s.auth.store.load(time.Now())
 	}
 	auth := s.auth
 	background := s.background
@@ -250,6 +264,7 @@ func (a *sessionAuth) logout(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		delete(a.sessions, sessionKey(cookie.Value))
 		a.mu.Unlock()
+		a.persist()
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Path: "/", HttpOnly: true, Secure: requestIsHTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -275,7 +290,27 @@ func (a *sessionAuth) createSession(identity accounts.Identity, remember bool) (
 	}
 	a.sessions[sessionKey(token)] = webSession{created: now, seen: now, identity: identity, remember: remember}
 	a.mu.Unlock()
+	if remember {
+		a.persist()
+	}
 	return token, true
+}
+
+// persist writes the remembered sessions to disk, when a store is configured.
+func (a *sessionAuth) persist() {
+	if a.store == nil {
+		return
+	}
+	a.mu.Lock()
+	snapshot := make(map[[32]byte]webSession, len(a.sessions))
+	for key, session := range a.sessions {
+		if session.remember {
+			snapshot[key] = session
+		}
+	}
+	a.lastSaved = a.now()
+	a.mu.Unlock()
+	a.store.save(snapshot)
 }
 
 func (a *sessionAuth) validSession(r *http.Request) (accounts.Identity, bool) {
@@ -293,7 +328,11 @@ func (a *sessionAuth) validSession(r *http.Request) (accounts.Identity, bool) {
 	}
 	session.seen = now
 	a.sessions[key] = session
+	stale := session.remember && a.store != nil && now.Sub(a.lastSaved) > time.Hour
 	a.mu.Unlock()
+	if stale {
+		a.persist() // the idle limit counts from last use, so an hourly refresh is enough
+	}
 	identity, active := a.resolve(session.identity)
 	if !active {
 		a.mu.Lock()
