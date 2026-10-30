@@ -1,7 +1,8 @@
 import { createVideoProgress } from "./video-progress.js?v=1";
 import { loadHLSClient } from "./hls-client.js?v=1";
-import { mountVideoPlayer } from "./video-player-template.js?v=1";
+import { mountVideoPlayer } from "./video-player-template.js?v=2";
 import { effectivePlaybackQuality, qualityHLSURL } from "./playback-quality.js?v=2";
+import { createVideoControls } from "./video-controls.js?v=2";
 import { createMediaSeekOrigin } from "./media-seek-origin.js?v=1";
 import {
   preferredVideoTrack,
@@ -63,11 +64,7 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     if (!activeItem || event.pointerType === "touch") return;
     const duration = Number(activeItem.duration_seconds || video.duration);
     if (!Number.isFinite(duration) || duration <= 0) return;
-    const bounds = video.getBoundingClientRect();
-    if (event.clientY < bounds.bottom - 92 || event.clientY > bounds.bottom) {
-      hidePreview();
-      return;
-    }
+    const bounds = $("#video-seek").getBoundingClientRect();
     const fraction = Math.max(
       0,
       Math.min(1, (event.clientX - bounds.left) / bounds.width),
@@ -95,8 +92,12 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     image.src = `/api/video-previews/${encodeURIComponent(activeItem.library_id)}/${encodeURIComponent(activeItem.id)}/${seconds}.jpg?v=${encodeURIComponent(activeItem.revision || "")}`;
   }
 
-  video.addEventListener("pointermove", showPreview);
-  video.addEventListener("pointerleave", hidePreview);
+  $("#video-seek").addEventListener("pointermove", showPreview);
+  $("#video-seek").addEventListener("pointerleave", hidePreview);
+  createVideoControls({
+    document, $, player, video,
+    getDuration: () => Number(activeItem?.duration_seconds) || video.duration,
+  });
 
   function updateRuntime(item, prepared = 0) {
     const total = Number(item?.duration_seconds);

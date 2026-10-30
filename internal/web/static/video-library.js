@@ -1,7 +1,7 @@
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
 import { createVideoMetadataReview } from "./video-metadata-review.js?v=2";
-import { createVideoPlayer } from "./video-player.js?v=8";
+import { createVideoPlayer } from "./video-player.js?v=10";
 import { mountVideoLibrary } from "./video-library-template.js?v=2";
 import { bindVideoShowPreferences } from "./video-show-preferences.js?v=1";
 

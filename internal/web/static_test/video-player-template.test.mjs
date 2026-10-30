@@ -23,7 +23,7 @@ test("video player template retains every controller element contract", () => {
   ]) {
     assert.match(videoPlayerHTML, new RegExp(`id="${id}"`));
   }
-  assert.match(videoPlayerHTML, /controls playsinline preload="metadata"/);
+  assert.match(videoPlayerHTML, /playsinline preload="metadata"/);
   assert.match(videoPlayerHTML, /role="status"/);
 });
 

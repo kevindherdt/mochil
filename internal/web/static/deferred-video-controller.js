@@ -12,8 +12,8 @@ export function createDeferredVideoController({ document, $, escapeHTML, request
 
   const ensure = lazyOnce(() =>
     Promise.all([
-      loadFeatureStyles(document, ["/assets/video-player.css?v=3"]),
-      import("./video-library.js?v=51"),
+      loadFeatureStyles(document, ["/assets/video-player.css?v=3", "/assets/video-controls.css?v=1"]),
+      import("./video-library.js?v=52"),
     ]).then(([, { createVideoLibrary }]) => {
       controller = createVideoLibrary({ document, $, escapeHTML, requestJSON, isLibraryVisible, setNavigation });
       return controller;
