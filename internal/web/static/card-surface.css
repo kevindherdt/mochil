@@ -86,3 +86,4 @@
 .music-playlist-card .music-favorites-art svg{width:44%;height:44%;fill:var(--accent-ink);stroke:none}
 .music-favorites-entry{margin-bottom:18px}
 .music-favorites-heading{margin-bottom:12px}
+@media (max-width:899px){#audio-index[data-kind="music"] #audio-items>.audio-item:not(.music-track-card){contain-intrinsic-size:auto 58px}}
