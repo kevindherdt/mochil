@@ -63,3 +63,15 @@ test('calm palettes are registered, readable in both brightnesses, and never gre
     }
   }
 })
+
+test('every palette the app offers is defined in the shared token file, so pages that load only it (the editor, import) match', async () => {
+  const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
+  const controller = await readFile(new URL('../static/theme-controller.js', import.meta.url), 'utf8')
+  const offered = [...controller.match(/const palettes = new Set\(\[([^\]]*)\]/)[1].matchAll(/"([a-z]+)"/g)].map(match => match[1])
+  assert.ok(offered.length >= 9)
+  for (const palette of offered) {
+    for (const mode of ['dark', 'light']) {
+      assert.match(css, new RegExp(`data-palette="${palette}"\\]\\[data-theme="${mode}"\\]\\s*\\{[^}]*--bg:`), `${palette} ${mode} is not in theme-tokens.css`)
+    }
+  }
+})

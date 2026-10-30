@@ -117,3 +117,108 @@
   --error: #a73535;
   --shadow: 0 14px 35px #5a243020;
 }
+
+/* More palettes. They live here, not in app.css, so the library editor and the import page (which only load this file) look the same as the rest of the app. */
+:root[data-palette="eink"][data-theme="dark"] {
+  --bg:#000;
+  --surface:#000;
+  --raised:#171717;
+  --text:#fff;
+  --muted:#c9c9c9;
+  --line:#555;
+  --accent:#fff;
+  --accent-ink:#000;
+  --error:#fff;
+  --shadow:none;
+}
+
+:root[data-palette="eink"][data-theme="light"] {
+  --bg:#fff;
+  --surface:#fff;
+  --raised:#eee;
+  --text:#111;
+  --muted:#4a4a4a;
+  --line:#aaa;
+  --accent:#111;
+  --accent-ink:#fff;
+  --error:#111;
+  --shadow:none;
+}
+
+:root[data-palette="manjaro"][data-theme="dark"] {
+  --bg:#20242b;
+  --surface:#292e35;
+  --raised:#343a42;
+  --text:#f3f6f5;
+  --muted:#b3beb9;
+  --line:#465049;
+  --accent:#35bf85;
+  --accent-ink:#10251c;
+  --error:#ff8b82;
+  --shadow:0 16px 38px #10141899;
+}
+
+:root[data-palette="manjaro"][data-theme="light"] {
+  --bg:#f1f5f3;
+  --surface:#fff;
+  --raised:#e2ebe7;
+  --text:#17231e;
+  --muted:#586b62;
+  --line:#cad8d1;
+  --accent:#16865b;
+  --accent-ink:#fff;
+  --error:#a73535;
+  --shadow:0 14px 35px #244b381c;
+}
+
+:root[data-palette="ubuntu"][data-theme="dark"] {
+  --bg:#24151e;
+  --surface:#321d29;
+  --raised:#432637;
+  --text:#fff4f0;
+  --muted:#cfb5bf;
+  --line:#5b3549;
+  --accent:#e95420;
+  --accent-ink:#1f0d06;
+  --error:#ff8b82;
+  --shadow:0 16px 38px #14080f99;
+}
+
+:root[data-palette="ubuntu"][data-theme="light"] {
+  --bg:#f8f2f0;
+  --surface:#fff;
+  --raised:#efe1dc;
+  --text:#2c181f;
+  --muted:#765b64;
+  --line:#ddcbc6;
+  --accent:#c64114;
+  --accent-ink:#fff;
+  --error:#a43131;
+  --shadow:0 14px 35px #5e2d331c;
+}
+
+:root[data-palette="material"][data-theme="dark"] {
+  --bg:#111318;
+  --surface:#191c22;
+  --raised:#252932;
+  --text:#e4e6ee;
+  --muted:#c2c6d0;
+  --line:#44474f;
+  --accent:#adc6ff;
+  --accent-ink:#002e69;
+  --error:#ffb4ab;
+  --shadow:0 16px 38px #0008;
+}
+
+:root[data-palette="material"][data-theme="light"] {
+  --bg:#f9f9ff;
+  --surface:#fff;
+  --raised:#e8eaf2;
+  --text:#1a1b20;
+  --muted:#5f636c;
+  --line:#c4c6d0;
+  --accent:#3f5f90;
+  --accent-ink:#fff;
+  --error:#ba1a1a;
+  --shadow:0 14px 35px #263b601c;
+}
