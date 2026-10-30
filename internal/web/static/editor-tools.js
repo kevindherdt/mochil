@@ -22,6 +22,7 @@ async function watchJob({ state, api, status, reload, stop }, job, { start = tru
     catch (error) { status(error.message); return; }
   }
   let stopping = false;
+  let failures = 0;
   stop?.show(async () => {
     stopping = true;
     status("Stopping…");
@@ -31,7 +32,12 @@ async function watchJob({ state, api, status, reload, stop }, job, { start = tru
     for (;;) {
       await wait();
       let reply;
-      try { reply = await api(`${job.path}?library=${library}`); } catch (error) { status(error.message); return; }
+      try { reply = await api(`${job.path}?library=${library}`); failures = 0; }
+      catch (error) {
+        // The server may be restarting (it answers with a page, not data): wait a little before giving up.
+        if (++failures <= 12) { status("Waiting for the server…"); continue; }
+        status("Lost contact with the server. What was done is kept; start it again to continue."); return;
+      }
       if (reply.status === "ready" || reply.status === "failed") {
         await reload();
         status(reply.error || reply.message || job.done); // after the reload, which writes its own status

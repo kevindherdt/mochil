@@ -50,16 +50,18 @@ var isbnJob = editorJob{
 	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, recount bool) (string, error) {
 		store := m.isbnFound
 		total := int64(len(books))
-		var searched, clear, unsure, none, unreadable int
+		var searched, clear, unsure, none, unreadable, hadISBN, before int
 		for index, book := range books {
 			if ctx.Err() != nil {
 				break
 			}
 			jobs.Report(ctx, int64(index), total, "Looking for ISBNs")
 			if hasISBN(book) { // nothing to find
+				hadISBN++
 				continue
 			}
 			if _, have := store.Get(lib.ID, book.ID, book.Size, book.Modified); have && !recount {
+				before++
 				continue
 			}
 			result, err := findBookISBN(ctx, lib, book)
@@ -87,6 +89,9 @@ var isbnJob = editorJob{
 		message := "Searched " + strconv.Itoa(searched) + " books: " + strconv.Itoa(clear) + " with a clear ISBN, " + strconv.Itoa(unsure) + " unsure, " + strconv.Itoa(none) + " with none"
 		if unreadable > 0 {
 			message += "; " + strconv.Itoa(unreadable) + " could not be read"
+		}
+		if searched == 0 && unreadable == 0 {
+			message = "Nothing new to search: " + strconv.Itoa(hadISBN) + " already have an ISBN and " + strconv.Itoa(before) + " were searched before (their findings are kept)."
 		}
 		return message, nil
 	},
