@@ -218,10 +218,12 @@
   .track-menu > div {
     position: fixed;
     z-index: 50;
-    top: auto;
+    top: 72px;
     left: max(10px, env(safe-area-inset-left));
     right: max(10px, env(safe-area-inset-right));
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: auto;
+    max-height: calc(100dvh - 90px - env(safe-area-inset-bottom));
+    overflow-y: auto;
     width: auto;
     padding: 16px;
   }

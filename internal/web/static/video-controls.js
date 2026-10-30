@@ -4,7 +4,7 @@ const SKIP_SECONDS = 10
 const IDLE_MS = 3000
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
 
-/** The glass control bar of the video player: play, skip, seek, time, volume and full screen. It only drives the <video>. */
+/** The glass control bar of the video player: play, skip, seek, time, volume and full screen (of the page: Chrome refuses it on the dialog itself). It only drives the <video>. */
 export function createVideoControls({ document, $, player, video, getDuration = () => video.duration }) {
   const seek = $('#video-seek'), playButtons = [$('#video-play'), $('#video-centre-play')]
   const elapsed = $('#video-elapsed'), total = $('#video-total'), volume = $('#video-volume'), mute = $('#video-mute')
@@ -41,7 +41,7 @@ export function createVideoControls({ document, $, player, video, getDuration = 
   }
   function fullscreen() {
     if (document.fullscreenElement) document.exitFullscreen?.()
-    else if (player.requestFullscreen) player.requestFullscreen().catch?.(() => {})
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch?.(() => video.webkitEnterFullscreen?.())
     else video.webkitEnterFullscreen?.()
   }
   function wake() {

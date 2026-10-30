@@ -1,6 +1,6 @@
 /* Video player: full-window, with a glass control bar that fades out while playing. Loaded after video-player.css. */
 .video-player{width:100vw;height:100dvh;overflow:hidden;background:#000}
-.video-player header{position:absolute;z-index:4;top:0;left:0;right:0;height:84px;padding:14px 22px 0;align-items:flex-start;background:linear-gradient(#000c,transparent);transition:opacity .25s ease}
+.video-player header{position:absolute;z-index:6;top:0;left:0;right:0;height:84px;padding:14px 22px 0;align-items:flex-start;background:linear-gradient(#000c,transparent);transition:opacity .25s ease}
 .video-player header strong{font-size:var(--fs-18,18px);color:#fff}
 .video-stage{position:absolute;inset:0;height:auto}
 .video-player.is-idle header,.video-player.is-idle .video-controls{opacity:0;pointer-events:none}
