@@ -19,23 +19,16 @@ button:hover{filter:brightness(1.07);transform:translateY(-1px)}
 section>small{text-align:center}
 @media(prefers-reduced-motion:reduce){button,input{transition:none}button:hover{transform:none}}
 @media(max-width:480px){section{border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none;background:transparent;box-shadow:none;justify-content:center}}
-/* Our own backdrop: faded book spines on a shelf, drifting very slowly behind the card, instead of a plain gradient. */
-body{position:relative;overflow-x:hidden}
-body::before{content:"";position:fixed;inset:-10%;z-index:0;pointer-events:none;opacity:.5;filter:blur(2px);
-  background:
-    repeating-linear-gradient(90deg,
-      color-mix(in srgb,var(--accent) 60%,#000) 0 26px,transparent 26px 30px,
-      #3d5a80 30px 62px,transparent 62px 65px,
-      #7b4b94 65px 86px,transparent 86px 92px,
-      #4f7f6a 92px 128px,transparent 128px 131px,
-      #b5654a 131px 150px,transparent 150px 158px,
-      #5b6fa8 158px 196px,transparent 196px 200px);
-  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 38%,#000 62%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 38%,#000 62%,transparent 100%);
-  background-size:200px 100%;animation:spines 160s linear infinite}
-body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 0,var(--bg) 78%)}
 main{position:relative;z-index:1}
-@keyframes spines{to{background-position:-400px 0}}
-@media(prefers-reduced-motion:reduce){body::before{animation:none}}
 label.remember{display:flex;align-items:center;gap:10px;margin:-2px 0 0;font-weight:500;cursor:pointer}
 label.remember input{width:18px;height:18px;padding:0;border-radius:5px;accent-color:var(--accent);flex:0 0 auto}
-@media(max-width:480px){body::before{opacity:.35}}
+
+/* Optional backdrop "spines" (Settings > Appearance): faded book spines drifting slowly behind the card, on top of the glow. */
+html[data-login=spines] body::before{content:"";position:fixed;inset:-10%;z-index:0;pointer-events:none;opacity:.5;filter:blur(2px);
+  background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--accent) 60%,#000) 0 26px,transparent 26px 30px,#3d5a80 30px 62px,transparent 62px 65px,#7b4b94 65px 86px,transparent 86px 92px,#4f7f6a 92px 128px,transparent 128px 131px,#b5654a 131px 150px,transparent 150px 158px,#5b6fa8 158px 196px,transparent 196px 200px);
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 38%,#000 62%,transparent 100%);mask-image:linear-gradient(180deg,transparent 0,#000 38%,#000 62%,transparent 100%);
+  background-size:200px 100%;animation:spines 160s linear infinite}
+html[data-login=spines] body::after{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 0,var(--bg) 78%)}
+@keyframes spines{to{background-position:-400px 0}}
+@media(prefers-reduced-motion:reduce){html[data-login=spines] body::before{animation:none}}
+@media(max-width:480px){html[data-login=spines] body::before{opacity:.35}}

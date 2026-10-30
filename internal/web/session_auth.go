@@ -53,6 +53,7 @@ type sessionAuth struct {
 	authenticate    func(string, string) (accounts.Identity, bool)
 	resolveIdentity func(accounts.Identity) (accounts.Identity, bool)
 	authenticateMu  sync.RWMutex
+	loginBackground func() string // "glow" or "spines", read from the settings each time the page is drawn
 	now             func() time.Time
 
 	mu          sync.Mutex
@@ -69,9 +70,17 @@ type SessionContinuity struct {
 	username string
 	password string
 	auth     *sessionAuth
+	// background survives handler replacements, so a changed setting shows on the next sign-in page.
+	background func() string
 }
 
 func NewSessionContinuity() *SessionContinuity { return &SessionContinuity{} }
+
+func (s *SessionContinuity) setLoginBackground(read func() string) {
+	s.mu.Lock()
+	s.background = read
+	s.mu.Unlock()
+}
 
 func (s *SessionContinuity) wrap(username, password string, authenticate func(string, string) (accounts.Identity, bool), resolveIdentity func(accounts.Identity) (accounts.Identity, bool), next http.Handler, bypass func(*http.Request) bool) http.Handler {
 	s.mu.Lock()
@@ -84,7 +93,11 @@ func (s *SessionContinuity) wrap(username, password string, authenticate func(st
 		}
 	}
 	auth := s.auth
+	background := s.background
 	s.mu.Unlock()
+	auth.authenticateMu.Lock()
+	auth.loginBackground = background
+	auth.authenticateMu.Unlock()
 	if authenticate != nil {
 		auth.setAuthenticator(authenticate, resolveIdentity)
 	}
@@ -181,7 +194,18 @@ func (a *sessionAuth) loginPage(w http.ResponseWriter, r *http.Request, status i
 	}
 	a.rememberLoginToken(csrf)
 	w.WriteHeader(status)
-	_ = loginPageTemplate.Execute(w, map[string]string{"Next": safeNext(r.URL.Query().Get("next")), "Message": message, "CSRF": csrf})
+	_ = loginPageTemplate.Execute(w, map[string]string{"Next": safeNext(r.URL.Query().Get("next")), "Message": message, "CSRF": csrf, "Background": a.background()})
+}
+
+// background is the sign-in backdrop the settings ask for; anything unexpected falls back to the glow.
+func (a *sessionAuth) background() string {
+	a.authenticateMu.RLock()
+	read := a.loginBackground
+	a.authenticateMu.RUnlock()
+	if read != nil && read() == "spines" {
+		return "spines"
+	}
+	return "glow"
 }
 
 func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
@@ -422,5 +446,5 @@ func setAuthSecurityHeaders(w http.ResponseWriter) {
 }
 
 var loginPageTemplate = template.Must(template.New("login").Parse(`<!doctype html>
-<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>Sign in · BoboBooks</title><link rel="stylesheet" href="/assets/design-tokens.css"><link rel="stylesheet" href="/assets/login.css"></head>
+<html lang="en" data-theme="dark" data-login="{{.Background}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>Sign in · BoboBooks</title><link rel="stylesheet" href="/assets/design-tokens.css"><link rel="stylesheet" href="/assets/login.css?v=3"></head>
 <body><main><section aria-labelledby="login-title"><a class="wordmark" href="/login" aria-label="BoboBooks"><span>B</span> BoboBooks</a><div><h1 id="login-title">Welcome back</h1><p class="intro">Sign in to open your books and media.</p></div><form method="post" action="/login"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="{{.Next}}"><label>Username<input name="username" required maxlength="128" autocapitalize="none" autocomplete="username" spellcheck="false"></label><label>Password<input name="password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="remember"><input type="checkbox" name="remember" value="1" checked><span>Keep me signed in on this device</span></label>{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}<button type="submit">Sign in</button></form><small>Staying signed in lasts up to a month. Use a private window on shared devices; signing out ends it.</small></section></main></body></html>`))

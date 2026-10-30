@@ -347,3 +347,22 @@ func TestRememberMeKeepsTheSessionForAMonthAndOtherwiseTwelveHours(t *testing.T)
 		t.Fatalf("an idle ordinary session should expire and a remembered one should not")
 	}
 }
+
+func TestLoginBackgroundFollowsTheSettingAndFallsBackToGlow(t *testing.T) {
+	auth := newSessionAuth("reader", "secret")
+	if got := auth.background(); got != "glow" {
+		t.Fatalf("default background = %q", got)
+	}
+	for value, want := range map[string]string{"spines": "spines", "glow": "glow", "": "glow", "<script>": "glow"} {
+		auth.loginBackground = func() string { return value }
+		if got := auth.background(); got != want {
+			t.Fatalf("setting %q gave %q, want %q", value, got, want)
+		}
+	}
+	auth.loginBackground = func() string { return "spines" }
+	response := httptest.NewRecorder()
+	auth.loginPage(response, httptest.NewRequest(http.MethodGet, "/login", nil), http.StatusOK, "")
+	if !strings.Contains(response.Body.String(), `data-login="spines"`) {
+		t.Fatalf("login page did not carry the chosen backdrop: %s", response.Body.String())
+	}
+}

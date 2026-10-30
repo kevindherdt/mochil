@@ -1,15 +1,16 @@
-import { createAccountsSettings } from "./accounts-settings.js?v=2";
-import { createModulesSettings } from "./modules-settings.js?v=3";
+import { createAccountsSettings } from "./accounts-settings.js?v=4";
+import { createModulesSettings } from "./modules-settings.js?v=5";
 import { offerRestart } from "./restart-prompt.js?v=1";
-import { createNarrationVoices } from "./narration-voices-settings.js?v=7";
+import { createNarrationVoices } from "./narration-voices-settings.js?v=9";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=3";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
-import { createLibrarySettings } from "./library-settings.js?v=6";
-import { createPlaybackSettings } from "./playback-settings.js?v=3";
-import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=1";
-import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=4";
-import { createReadingSyncSettings } from "./reading-sync-settings.js?v=2";
-import { createStorageSettings } from "./storage-settings.js?v=3";
+import { createLibrarySettings } from "./library-settings.js?v=8";
+import { createPlaybackSettings } from "./playback-settings.js?v=5";
+import { createLoginLookSettings } from "./login-look-settings.js?v=3";
+import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=3";
+import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=6";
+import { createReadingSyncSettings } from "./reading-sync-settings.js?v=4";
+import { createStorageSettings } from "./storage-settings.js?v=5";
 import {
   attachFolderBrowse,
   createFolderPicker,
@@ -27,7 +28,7 @@ export function firstInvalidGlobalSetting(inputs) {
   );
 }
 
-export { defaultPreferredFormats } from "./library-settings.js?v=6";
+export { defaultPreferredFormats } from "./library-settings.js?v=8";
 
 export function createSettings({
   document,
@@ -45,6 +46,7 @@ export function createSettings({
   const folderPicker = createFolderPicker({ document, requestJSON });
   const accountsSettings = createAccountsSettings({ document, $, requestJSON });
   const managedIngestUI = createManagedIngestUI({ $, requestJSON });
+  const loginLook = createLoginLookSettings({ document, $, onDirty: markSettingsDirty });
   const playbackSettings = createPlaybackSettings({
     document,
     $,
@@ -103,6 +105,7 @@ export function createSettings({
     modulesSettings.load(moduleList, settings);
     narrationVoices.load(moduleList).catch(() => {});
     playbackSettings.load(settings.playback);
+    loginLook.load(settings.appearance);
     readingSyncSettings.load(settings.kosync, settings.public_url);
     metadataProviderSettings.load(
       settings.metadata_providers,
@@ -202,6 +205,7 @@ export function createSettings({
       const modulesChanged = modulesSettings.changed();
       modulesSettings.write(settings);
       playbackSettings.write(settings);
+      loginLook.write(settings);
       metadataProviderSettings.write(settings);
       readingSyncSettings.write(settings);
       const status = $("#settings-status");

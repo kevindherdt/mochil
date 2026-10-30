@@ -18,7 +18,7 @@ test('default web palette shares the softer Android Espresso and Oat surfaces', 
   assert.match(css, /--accent:\s*#bd5232/)
 })
 
-const calmPalettes = ['dusk', 'twilight', 'tide', 'rosewood']
+const calmPalettes = ['dusk', 'twilight', 'tide', 'rosewood', 'ember']
 
 function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255)

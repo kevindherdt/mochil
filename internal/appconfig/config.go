@@ -25,6 +25,8 @@ type Config struct {
 	CoverCache     CoverCache `json:"cover_cache"`
 	KoSync         KoSync     `json:"kosync"`
 	Playback       Playback   `json:"playback"`
+	// Appearance holds the few look settings that belong to the server, such as what is behind the sign-in card.
+	Appearance Appearance `json:"appearance,omitempty"`
 	// RetiredExternalSources exists only so strict decoding accepts old files.
 	// Decode clears it immediately; legacy credentials must never survive in the
 	// active runtime configuration.
@@ -63,6 +65,11 @@ type ManagedIngest struct {
 type MetadataProviders struct {
 	HardcoverToken string `json:"hardcover_token,omitempty"`
 	TMDBToken      string `json:"tmdb_token,omitempty"`
+}
+
+// Appearance: LoginBackground is "glow" (the default) or "spines".
+type Appearance struct {
+	LoginBackground string `json:"login_background,omitempty"`
 }
 
 type Playback struct {
@@ -322,6 +329,9 @@ func (cfg Config) Validate() error {
 	}
 	if len(cfg.MetadataProviders.HardcoverToken) > 4096 || len(cfg.MetadataProviders.TMDBToken) > 4096 {
 		return errors.New("metadata provider credentials must not exceed 4096 characters")
+	}
+	if bg := cfg.Appearance.LoginBackground; bg != "" && bg != "glow" && bg != "spines" {
+		return fmt.Errorf("appearance.login_background must be glow or spines")
 	}
 	if !validPlaybackQuality(cfg.Playback.WiFiQuality) || !validPlaybackQuality(cfg.Playback.MobileQuality) {
 		return errors.New("playback quality must be maximum, high, medium, or low")

@@ -14,6 +14,7 @@ const palettes = new Set([
   "twilight",
   "tide",
   "rosewood",
+  "ember",
 ]);
 const modes = new Set(["system", "light", "dark"]);
 const vaultWidths = new Set(["centered", "wide"]);
