@@ -1,4 +1,4 @@
-import { musicPlaylistCardsHTML } from './music-playlist-view.js?v=6'
+import { musicPlaylistCardsHTML } from './music-playlist-view.js?v=8'
 
 export function musicDiscoveryHTML(data, { row, card, escapeHTML, groupArtworkURL }) {
   const retry = label => `<p class="music-discovery-empty" role="status">${escapeHTML(label)} could not load. <button data-discovery-destination="discover">Retry</button></p>`

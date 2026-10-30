@@ -7,10 +7,8 @@ import {
 
 const destinations = [
   ['discover', 'Discover'],
-  ['recently-played', 'Recent'],
   ['albums', 'Albums'],
   ['artists', 'Artists'],
-  ['favorites', 'Favorites'],
   ['playlists', 'Playlists'],
   ['tracks', 'Tracks'],
   ['queue', 'Queue'],

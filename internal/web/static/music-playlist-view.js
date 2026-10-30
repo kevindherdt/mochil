@@ -45,12 +45,21 @@ export function musicPlaylistCardsHTML(playlists, escapeHTML, { limit = Infinity
     .join("")}</div>`;
 }
 
-export function musicPlaylistOverviewHTML(playlists, escapeHTML, layout = "covers") {
+// Favorites is the one built-in playlist: it sits first in Playlists and opens the favorites list.
+const favoritesCardHTML = (count, layout) => `<div class="music-playlist-grid${layout === "list" ? " list" : ""} music-favorites-entry"><button class="music-playlist-card" data-open-favorites><span class="music-playlist-art music-favorites-art" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z"/></svg></span><strong>Favorites</strong><small>${count.toLocaleString()} ${count === 1 ? "track" : "tracks"}</small></button></div>`;
+
+// A heading with a back arrow for lists that have no tab of their own (Favorites, Recently played).
+export function browseHeadingHTML(title, count, backTo, backLabel) {
+  return `<header class="music-playlist-heading music-favorites-heading"><button class="music-playlist-back" data-browse-back="${backTo}" aria-label="${backLabel}">${icons.back}</button><div><h2>${title}</h2><p>${count.toLocaleString()} ${count === 1 ? "track" : "tracks"}</p></div></header>`;
+}
+
+export function musicPlaylistOverviewHTML(playlists, escapeHTML, layout = "covers", favoriteCount = 0) {
   playlists = Array.isArray(playlists) ? playlists : [];
   const create = '<button class="music-playlist-new" data-new-playlist>New playlist</button>';
+  const favorites = favoritesCardHTML(favoriteCount, layout);
   if (!playlists.length)
-    return `${create}<p class="empty-state">Create a playlist to collect tracks here.</p>`;
-  return create + musicPlaylistCardsHTML(playlists, escapeHTML, { layout });
+    return `${create}${favorites}<p class="empty-state">Create a playlist to collect more tracks here.</p>`;
+  return create + favorites + musicPlaylistCardsHTML(playlists, escapeHTML, { layout });
 }
 
 export function musicPlaylistDetailHTML(playlist, row, escapeHTML) {

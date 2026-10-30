@@ -1,3 +1,4 @@
+import { mountBackdrop } from "./backdrop-controller.js?v=1";
 import { mountThemeSettings } from "./theme-settings-template.js?v=5";
 import { mountVaultSettings } from "./vault-settings-template.js?v=1";
 import { mountReaderEngine } from "./reader-engine.js?v=2";
@@ -34,6 +35,7 @@ export function createThemeController({
     mountThemeSettings(document);
     mountVaultSettings(document);
     mountReaderEngine(document, storage);
+    mountBackdrop(document, root, storage);
     paletteSelect ??= document.querySelector("#theme-palette");
     modeSelect ??= document.querySelector("#theme-mode");
     vaultWidthSelect ??= document.querySelector("#vault-width");

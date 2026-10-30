@@ -39,6 +39,15 @@ export function createMusicPlaylistController({
       $('#playlist-name').focus()
       return true
     }
+    // Favorites lives inside Playlists and Recently played inside Discover: no tabs of their own, a back arrow instead.
+    const goTo = value => {
+      const browse = $('#music-browse')
+      browse.value = value
+      browse.onchange?.()
+    }
+    if (event.target.closest('[data-open-favorites]')) { goTo('favorites'); return true }
+    const back = event.target.closest('[data-browse-back]')
+    if (back) { goTo(back.dataset.browseBack); return true }
     const openButton = event.target.closest('[data-open-playlist]')
     if (openButton) {
       setSelected(openButton.dataset.openPlaylist)

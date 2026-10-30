@@ -4,7 +4,7 @@ import test from "node:test";
 import { destinationAfterSwipe, railOverflow, railScrollTarget } from "../static/music-destinations.js";
 
 test("music destination swipe follows the visible destination order", () => {
-  assert.equal(destinationAfterSwipe("discover", -80), "recently-played");
+  assert.equal(destinationAfterSwipe("discover", -80), "albums");
   assert.equal(destinationAfterSwipe("artists", 80), "albums");
   assert.equal(destinationAfterSwipe("tracks", -80), "queue");
 });

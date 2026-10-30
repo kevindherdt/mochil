@@ -1,6 +1,6 @@
-import { musicDiscoveryHTML } from './music-discovery.js?v=8'
+import { musicDiscoveryHTML } from './music-discovery.js?v=10'
 import { musicGroupArtworkURL, musicGroupGridHTML, musicTrackGroupHeadingHTML } from './music-group-view.js?v=7'
-import { musicPlaylistDetailHTML, musicPlaylistOverviewHTML } from './music-playlist-view.js?v=6'
+import { browseHeadingHTML, musicPlaylistDetailHTML, musicPlaylistOverviewHTML } from './music-playlist-view.js?v=8'
 import { musicTrackCollectionHTML } from './music-track-collection.js?v=1'
 
 /** Pure composition for every bounded music destination except the virtualized Tracks feed. */
@@ -15,7 +15,7 @@ export function musicLibraryView({ browse, discovery, catalogue, playlists, sele
     const visible = list.slice(0, collectionLimit)
     return {
       status: '',
-      html: musicTrackCollectionHTML(visible, {
+      html: browseHeadingHTML('Recently played', list.length, 'discover', 'Back to Discover') + musicTrackCollectionHTML(visible, {
         layout,
         row: item => row(item, false, false),
         card,
@@ -46,13 +46,13 @@ export function musicLibraryView({ browse, discovery, catalogue, playlists, sele
     const current = playlist ? selectedPlaylist : ''
     return {
       status: loadErrors.playlists ? `Could not load playlists: ${loadErrors.playlists}` : '',
-      html: playlist ? musicPlaylistDetailHTML(playlist, row, escapeHTML) : musicPlaylistOverviewHTML(playlists, escapeHTML, layout),
+      html: playlist ? musicPlaylistDetailHTML(playlist, row, escapeHTML) : musicPlaylistOverviewHTML(playlists, escapeHTML, layout, favorites.length),
       selectedPlaylist: current,
     }
   }
   if (browse === 'favorites') return {
     status: loadErrors.favorites ? `Could not load favorites: ${loadErrors.favorites}` : '',
-    html: musicTrackCollectionHTML(favorites.slice(0, collectionLimit), { layout, row, card, empty: 'Tracks you favorite will appear here.' }),
+    html: browseHeadingHTML('Favorites', favorites.length, 'playlists', 'Back to playlists') + musicTrackCollectionHTML(favorites.slice(0, collectionLimit), { layout, row, card, empty: 'Tracks you favorite will appear here.' }),
     selectedPlaylist,
     hasMore: favorites.length > collectionLimit,
   }

@@ -119,7 +119,7 @@
 }
 
 /* More palettes. They live here, not in app.css, so the library editor and the import page (which only load this file) look the same as the rest of the app. */
-/* Ember: the sign-in screen's glow, a warm amber light on the left and a violet one on the right, carried through the app. */
+/* Ember: the sign-in screen's warm colours. Its glow is the Glow background (Appearance), which Ember turns on by default. */
 :root[data-palette="ember"][data-theme="dark"] {
   --bg: #292421;
   --surface: #302b26;
@@ -144,10 +144,6 @@
   --error: #a73535;
   --shadow: 0 14px 35px #5a2a1a20;
 }
-:root[data-palette="ember"] body {
-  background: radial-gradient(circle at 24% 22%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 55%), radial-gradient(circle at 78% 78%, #7c5cff22, transparent 55%), var(--bg) fixed;
-}
-
 :root[data-palette="eink"][data-theme="dark"] {
   --bg:#000;
   --surface:#000;
