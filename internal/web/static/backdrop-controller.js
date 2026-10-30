@@ -25,7 +25,7 @@ export function mountBackdrop(document, root, storage) {
   if (!document.querySelector('#theme-backdrop')) {
     const options = BACKDROPS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')
     document.querySelector('#theme-mode')?.closest('label')?.insertAdjacentHTML('afterend',
-      `<label>Background<select id="theme-backdrop" autocomplete="off">${options}</select></label><small>Drawn from the theme's own colours, so it follows the palette and light or dark. Saved only in this browser.</small>`)
+      `<label>Background<select id="theme-backdrop" autocomplete="off">${options}</select></label><small>Drawn from the theme's own colours, so it follows the palette and light or dark.</small>`)
   }
   const select = document.querySelector('#theme-backdrop')
   if (select) {
