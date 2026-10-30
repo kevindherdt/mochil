@@ -67,3 +67,21 @@
 @media (hover:hover) and (pointer:fine){.reading-card:hover{border-color:var(--kind-book);box-shadow:0 14px 28px -14px #000a,0 0 22px 1px color-mix(in srgb,var(--kind-book) 20%,transparent)}.reading-card:hover strong{color:var(--kind-book)}}
 @media (max-width:760px){.reading-strip{margin-bottom:18px}.reading-track{display:flex;overflow-x:auto;gap:12px;scroll-snap-type:x proximity;padding-bottom:6px}.reading-card{flex:0 0 min(84%,300px);scroll-snap-align:start}}
 @media (prefers-reduced-motion:reduce){.reading-card{transition:none}}
+/* Header row, row numbers (turning into an open icon on hover) and the sort control. */
+.book-list-head{display:none}
+.book-sort{display:flex;justify-content:flex-end;margin:0 18px 12px 0}
+.book-sort label{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:var(--fs-13)}
+.book-sort select{height:36px;padding:0 12px;border:1px solid var(--card-border);border-radius:var(--r-10);background:var(--card-bg);color:var(--text);font:inherit;font-size:var(--fs-13);cursor:pointer}
+.book-sort select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (min-width:900px){
+  .book-list-head{display:grid;grid-template-columns:48px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.2fr) 190px;gap:18px;margin:0 55px 6px 15px;padding:0 0 8px;border-bottom:1px solid var(--card-border);color:var(--muted);font-size:var(--fs-11);font-weight:650;letter-spacing:.08em;text-transform:uppercase}
+  .book-list-head span:first-child{display:none}
+  .book-list-head.is-numbered span:nth-child(2){display:block}
+  .book-list-head:not(.is-numbered) span:nth-child(2){display:block}
+  .book-list-head.is-numbered{grid-template-columns:28px 48px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.2fr) 190px}
+  .book-list-head.is-numbered span:first-child{display:block;text-align:center}
+  .book-list.is-numbered{counter-reset:row}
+  .book-list.is-numbered .book-list-item .book-open{grid-template-columns:28px 48px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.2fr) 190px}
+  .book-list.is-numbered .book-list-item .book-open::before{counter-increment:row;content:counter(row);display:grid;place-items:center;width:28px;height:28px;color:var(--muted);font-size:var(--fs-12);font-variant-numeric:tabular-nums}
+  .book-list.is-numbered .book-list-item:hover .book-open::before,.book-list.is-numbered .book-list-item:focus-within .book-open::before{content:"";background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237fb2f7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5ZM12 6.5v13'/%3E%3C/svg%3E") center/18px no-repeat}
+}

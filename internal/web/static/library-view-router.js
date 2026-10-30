@@ -13,6 +13,7 @@ export function createLibraryViewRouter({
     $("#audio-index").hidden = true;
     $("#document-index").hidden = true;
     catalogues.readingStrip?.hide();
+    catalogues.sortBar?.hide();
     $("#alphabet").hidden = isCollectionMode() || getBrowseMode() === "continue" || getBrowseMode() === "recent";
     if (!libraryState.visible().length) {
       catalogues.abortAll();
@@ -94,6 +95,7 @@ export function createLibraryViewRouter({
     else {
       $("#series-index").hidden = true;
       $("#book-catalog").hidden = false;
+      catalogues.sortBar?.show();
       catalogues.books.load(true);
     }
   }

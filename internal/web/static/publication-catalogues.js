@@ -1,6 +1,8 @@
 import { createAuthorCatalogue } from './author-catalogue.js?v=5'
 import { createBookCatalogue } from './book-catalogue.js?v=6'
 import { createContinueCatalogue } from './continue-catalogue.js?v=1'
+import { createBookSortBar } from './book-sort-bar.js?v=2'
+import { watchBookLists } from './book-list-table.js?v=3'
 import { createReadingStrip } from './library-reading-strip.js?v=2'
 import { createSeriesCatalogue } from './series-catalogue.js?v=10'
 
@@ -10,9 +12,11 @@ export function createPublicationCatalogues({
   getActiveBucket, onNavigationChange, setCurrentBucket,
 }) {
   let books, series, authors, continuing
+  const sortBar = createBookSortBar({ $, document, reload: () => books.load(true) })
+  watchBookLists(document.querySelector('#library-view') || document.body, { document, window })
   books = createBookCatalogue({
     $, requestJSON, createBoundedWindow, createContinuousPager, cards, collections, libraryState,
-    getItemLayout, getSort: () => getBrowseMode() === 'recent' ? 'recent' : '',
+    getItemLayout, getSort: () => getBrowseMode() === 'recent' ? 'recent' : sortBar.get(),
     isActive: () => ['books', 'recent'].includes(getBrowseMode()),
     abortSeries: () => { series?.abort(); authors?.abort(); continuing?.abort() },
     onNavigationChange, setCurrentBucket,
@@ -36,5 +40,5 @@ export function createPublicationCatalogues({
   authors.bind()
   const abortAll = () => [books, series, authors, continuing].forEach(catalogue => catalogue.abort())
   const readingStrip = createReadingStrip({ $, document, escapeHTML, requestJSON, libraryState, cards })
-  return { books, series, authors, continuing, readingStrip, abortAll }
+  return { books, series, authors, continuing, readingStrip, sortBar, abortAll }
 }
