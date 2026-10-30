@@ -1,3 +1,4 @@
+import { applyCoverTint } from './cover-tint.js?v=3'
 import { bookReadingState } from './book-progress.js?v=1'
 
 const BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>'
@@ -53,6 +54,7 @@ export function seriesHubHTML(item, { escapeHTML, authors, saveIcon }) {
 
 /** Keeps the hub's progress line and button in step with the books the page has loaded so far. */
 export function bindSeriesHub(root, total) {
+  applyCoverTint(root.querySelector('.series-hub'), root.querySelector('.series-hub-cover img'))
   const books = []
   const progress = root.querySelector('#series-hub-progress'), button = root.querySelector('#series-hub-continue')
   function update() {

@@ -99,3 +99,5 @@
 }
 /* The save button is already 44px; its extra invisible hit area reached over the open/close chevron and opened "Save to collection" by mistake. */
 .series-row .series-row-save::after,.series-cover-grid .series-card .series-save:not(.series-hub-save)::after{content:none}
+/* Inside one series or one author the A–Z strip has nothing to jump between. */
+.alphabet:has(~ .series-index :is(.series-hub,.series-focus-head)){display:none}

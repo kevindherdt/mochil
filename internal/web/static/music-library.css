@@ -102,3 +102,5 @@
   :root:not([data-motion=reduced]):not([data-palette=eink]) .music-track-card:hover .music-track-art{box-shadow:0 10px 22px -10px #000a}
 }
 .music-track-art{transition:box-shadow .18s ease}
+/* An opened album's header takes its colour from the cover (--tint, set by album-tint.js). */
+.music-group-heading.featured{--tint:transparent;background:linear-gradient(90deg,color-mix(in srgb,var(--tint) 32%,var(--bg)),color-mix(in srgb,var(--bg) 96%,transparent) 75%)}

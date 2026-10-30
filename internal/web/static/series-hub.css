@@ -26,3 +26,7 @@
 /* The button is big already. Its invisible tap-area extension used to resolve against the whole hero (the button is not positioned), swallowing taps on the back arrow. */
 .series-hub .series-hub-save{position:relative}
 .series-hub .series-hub-save::after{content:none}
+/* The hero takes its colour from the cover (--tint, set by cover-tint.js); until the cover is read it uses the accent. */
+.series-hub{--tint:var(--accent)}
+.series-hub::after{background:radial-gradient(ellipse 80% 90% at 12% 0%,color-mix(in srgb,var(--tint) 42%,transparent),transparent 72%),linear-gradient(180deg,transparent,color-mix(in srgb,var(--bg) 55%,transparent))}
+.series-hub{border-color:color-mix(in srgb,var(--tint) 30%,var(--card-border))}

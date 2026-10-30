@@ -1,5 +1,8 @@
 import { createBoundedImageLoader } from './bounded-image-loader.js?v=3'
 
+// Covers that already loaded in this page. A list redrawn after a click puts them back at once instead of fading each one in again.
+const shown = new Set()
+
 export function createAudioArtworkLoader({ IntersectionObserverClass = globalThis.IntersectionObserver, concurrency = 4 } = {}) {
   const loader = createBoundedImageLoader({ concurrency })
   const observer = IntersectionObserverClass
@@ -20,14 +23,16 @@ export function createAudioArtworkLoader({ IntersectionObserverClass = globalThi
     image.decoding = 'async'
     image.fetchPriority = immediate ? 'high' : 'low'
     image.dataset.src = url
-    image.addEventListener('load', () => image.classList.add('loaded'), { once: true })
+    const again = shown.has(url)
+    if (again) image.classList.add('loaded', 'again')
+    image.addEventListener('load', () => { shown.add(url); image.classList.add('loaded') }, { once: true })
     image.addEventListener('error', () => {
       image.remove()
       // A tile left with nothing in it gets a placeholder (see cover-loading.css) instead of staying a blank block.
       if (!element.children.length && !element.textContent.trim()) element.dataset.artFailed = ''
     }, { once: true })
     element.append(image)
-    if (immediate || !observer) loader.enqueue(image)
+    if (immediate || !observer || again) loader.enqueue(image)
     else observer.observe(element)
   }
 

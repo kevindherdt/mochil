@@ -1,5 +1,5 @@
 import { visibleCatalogueBucket } from './catalog-scroll-position.js?v=1'
-import { bindSeriesHub, seriesHubHTML } from './series-hub.js?v=2'
+import { bindSeriesHub, seriesHubHTML } from './series-hub.js?v=5'
 import { createListReturn } from './catalogue-return.js?v=1'
 import { emptySpec, errorSpec, renderStatePanel } from './state-panel.js?v=1'
 
