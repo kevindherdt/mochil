@@ -96,3 +96,12 @@ test('each kind of card gets its colour family, and every family has a chip colo
     assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${family} chip text is hard to read`)
   }
 })
+
+test('a book opens with a book icon, everything else plays', () => {
+  const book1 = jumpCardHTML({ type: 'book', item: book('x', 1) }, escapeHTML)
+  assert.match(book1, /jump-go is-open/)
+  assert.doesNotMatch(book1, /m8 5 11 7-11 7V5Z/)
+  const video1 = jumpCardHTML({ type: 'video', item: video('x', 1) }, escapeHTML)
+  assert.match(video1, /m8 5 11 7-11 7V5Z/)
+  assert.doesNotMatch(video1, /is-open/)
+})

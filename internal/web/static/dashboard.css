@@ -102,3 +102,8 @@
 .jump-tag{display:inline-flex;align-items:center;gap:5px}
 .jump-tag-audio{display:inline-grid;place-items:center}
 .jump-tag-audio svg{width:11px;height:11px;fill:currentColor}
+.jump-go.is-open svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+@media(hover:hover) and (pointer:fine){
+  .jump-card:hover strong{color:var(--kind,var(--accent))}
+  :root:not([data-palette=eink]) .jump-card:hover{box-shadow:0 16px 30px -14px #000a,0 0 22px 1px color-mix(in srgb,var(--kind,var(--accent)) 20%,transparent)}
+}
