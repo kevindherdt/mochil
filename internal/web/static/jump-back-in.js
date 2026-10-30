@@ -8,7 +8,7 @@ const clock = seconds => {
 }
 
 /** One list, newest activity first, of what is in progress across books, video and audio (songs are not "continued"). */
-export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibraryVisible = () => true, limit = 6, perType = 3) {
+export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibraryVisible = () => true, limit = 8, perType = 4) {
   const entries = []
   for (const item of books) {
     if (item.updated_at && !item.finished && !item.dismissed && isLibraryVisible(item.library_id)) entries.push({ type: 'book', item, at: item.updated_at })
@@ -48,9 +48,23 @@ export function jumpCardHTML(entry, escapeHTML) {
   return `${open} data-kind="${escapeHTML(item.library_kind || type)}"><span class="jump-art"${backdrop}>${art}<span class="jump-tag">${escapeHTML(kindLabel(item))}</span><span class="jump-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></svg></span></span><strong>${escapeHTML(title)}</strong><small>${escapeHTML([who, jumpDetail(entry)].filter(Boolean).join(' · '))}</small></${close}>`
 }
 
+/** How to hide (or bring back) one in-progress item: each kind has its own endpoint. */
+export function dismissRequest(type, item, dismissed) {
+  const where = `${encodeURIComponent(item.library_id)}/${encodeURIComponent(item.id)}`
+  if (type === 'book') return { url: `/api/reading/${where}/${dismissed ? 'dismiss' : 'show'}`, options: { method: 'POST' } }
+  return { url: `/api/${type === 'video' ? 'video' : 'audio'}-progress/${where}`, options: { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dismissed }) } }
+}
+
+/** A card plus the small button that takes it off the row. */
+export function jumpItemHTML(entry, escapeHTML) {
+  const title = escapeHTML(entry.item.title || 'Untitled')
+  return `<article class="jump-item">${jumpCardHTML(entry, escapeHTML)}<button type="button" class="jump-dismiss" data-jump-dismiss data-jump-type="${entry.type}" data-library="${escapeHTML(entry.item.library_id)}" data-item="${escapeHTML(entry.item.id)}" data-title="${title}" aria-label="Remove ${title} from Jump back in" title="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></article>`
+}
+
 /** The row on Home that mixes everything in progress. Opening a video or audio card presses the matching card in the lanes below, which already know how to start it. */
 export function createJumpBackIn({ document, $, escapeHTML, requestJSON, isLibraryVisible, releaseCovers, installCoverFallbacks }) {
-  let request = 0
+  let request = 0, undoTimer
+  let shown = new Map()
   async function load() {
     const mine = ++request
     const section = $('#jump-rail'), track = $('#jump-track')
@@ -61,12 +75,37 @@ export function createJumpBackIn({ document, $, escapeHTML, requestJSON, isLibra
     ])
     if (mine !== request) return
     const entries = mergeJumpItems({ books, videos, audios }, isLibraryVisible)
-    section.hidden = entries.length < 2
+    section.hidden = entries.length < 1
     releaseCovers(track)
-    track.innerHTML = section.hidden ? '' : entries.map(entry => jumpCardHTML(entry, escapeHTML)).join('')
+    track.innerHTML = section.hidden ? '' : entries.map(entry => jumpItemHTML(entry, escapeHTML)).join('')
     installCoverFallbacks(track)
+    shown = new Map(entries.map(entry => [`${entry.type}/${entry.item.library_id}/${entry.item.id}`, entry]))
+  }
+
+  async function dismiss(button) {
+    const { jumpType, library, item, title } = button.dataset
+    const entry = shown.get(`${jumpType}/${library}/${item}`)
+    if (!entry) return
+    const send = async dismissed => {
+      const { url, options } = dismissRequest(jumpType, entry.item, dismissed)
+      const response = await fetch(url, options)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      await load()
+    }
+    button.disabled = true
+    try {
+      await send(true)
+      const toast = $('#undo-toast')
+      $('#undo-message').textContent = `Removed “${title}”`
+      $('#undo-action').onclick = async () => { await send(false); toast.hidden = true }
+      toast.hidden = false
+      clearTimeout(undoTimer)
+      undoTimer = setTimeout(() => { toast.hidden = true }, 8000)
+    } catch { button.disabled = false }
   }
   document.addEventListener('click', event => {
+    const remove = event.target.closest?.('[data-jump-dismiss]')
+    if (remove) { void dismiss(remove); return }
     const card = event.target.closest?.('.jump-card[data-jump-type]')
     if (!card) return
     const { library, item, jumpType } = card.dataset

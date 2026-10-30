@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { jumpCardHTML, jumpDetail, kindLabel, mergeJumpItems } from '../static/jump-back-in.js'
+import { dismissRequest, jumpCardHTML, jumpDetail, jumpItemHTML, kindLabel, mergeJumpItems } from '../static/jump-back-in.js'
 
 const escapeHTML = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
 const book = (id, at, extra = {}) => ({ id, library_id: 'b', library_kind: 'books', title: id, authors: ['A'], cover_url: '/c', read_url: '/r/' + id, fraction: 0.5, updated_at: at, ...extra })
@@ -20,6 +20,7 @@ test('everything in progress is merged, newest activity first, without finished,
 test('libraries that are hidden stay out, and the row is capped', () => {
   const many = Array.from({ length: 9 }, (_, i) => book('b' + i, i))
   assert.equal(mergeJumpItems({ books: many }, () => true, 6, 9).length, 6)
+  assert.equal(mergeJumpItems({ books: many }).length, 4)
   assert.equal(mergeJumpItems({ books: many }, id => id !== 'b').length, 0)
 })
 
@@ -44,10 +45,29 @@ test('a book card is a link, a video card is a button, and both carry their type
 test('no kind crowds out the others: the newest three of each, ordered together', () => {
   const books = Array.from({ length: 6 }, (_, i) => book('b' + i, 100 - i))
   const merged = mergeJumpItems({ books, videos: [video('show', 1)], audios: [audio('story', 2)] })
-  assert.deepEqual(merged.map(entry => entry.item.id), ['b0', 'b1', 'b2', 'story', 'show'])
+  assert.deepEqual(merged.map(entry => entry.item.id), ['b0', 'b1', 'b2', 'b3', 'story', 'show'])
 })
 
 test('a card with art carries it as a backdrop variable, with quotes and brackets in the address made safe', () => {
   const html = jumpCardHTML({ type: 'book', item: { ...book('x', 1), cover_url: "/c/it's (1).jpg" } }, escapeHTML)
   assert.match(html, /style="--art:url\('\/c\/it%27s%20%281%29\.jpg'\)"/)
+})
+
+test('each kind is hidden through its own endpoint, and the same call brings it back', () => {
+  const item = { library_id: 'l/1', id: 'x y' }
+  assert.deepEqual(dismissRequest('book', item, true), { url: '/api/reading/l%2F1/x%20y/dismiss', options: { method: 'POST' } })
+  assert.equal(dismissRequest('book', item, false).url, '/api/reading/l%2F1/x%20y/show')
+  const video = dismissRequest('video', item, true)
+  assert.equal(video.url, '/api/video-progress/l%2F1/x%20y')
+  assert.equal(video.options.method, 'PATCH')
+  assert.equal(JSON.parse(video.options.body).dismissed, true)
+  assert.equal(JSON.parse(dismissRequest('audio', item, false).options.body).dismissed, false)
+  assert.match(dismissRequest('audio', item, true).url, /^\/api\/audio-progress\//)
+})
+
+test('a card is wrapped with a remove button that names the item and escapes it', () => {
+  const html = jumpItemHTML({ type: 'video', item: { ...video('x', 1), title: '<i>"x"' } }, escapeHTML)
+  assert.match(html, /^<article class="jump-item"><button type="button" class="jump-card"/)
+  assert.match(html, /data-jump-dismiss data-jump-type="video" data-library="v" data-item="x"/)
+  assert.doesNotMatch(html, /<i>/)
 })
