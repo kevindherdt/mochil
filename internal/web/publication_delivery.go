@@ -167,6 +167,14 @@ func (m *multiServer) cover(w http.ResponseWriter, r *http.Request) {
 			cover, err = provider.Cover(r.Context(), book)
 		} else {
 			cover, err = archiveCover(r.Context(), lib.Store, book)
+			if err != nil {
+				// The file has no cover of its own: use an image lying beside it, if any.
+				if sidecar, found := catalog.SidecarCoverCapability(lib.Store); found {
+					if image, sidecarErr := sidecar.SidecarCover(r.Context(), book); sidecarErr == nil {
+						cover, err = image, nil
+					}
+				}
+			}
 		}
 	}
 	if err != nil {
