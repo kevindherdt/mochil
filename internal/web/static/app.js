@@ -1,4 +1,4 @@
-import { createBookCards } from "./book-cards.js?v=11";
+import { createBookCards } from "./book-cards.js?v=12";
 import { createCollections } from "./collections.js?v=13";
 import { createReadingDashboard } from "./reading-dashboard.js?v=14";
 import { createJumpBackIn } from "./jump-back-in.js?v=12";
@@ -26,7 +26,7 @@ import { errorSpec, renderStatePanel } from "./state-panel.js?v=1";
 import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=12";
 import { createLibraryLoader } from "./library-loader.js?v=4";
 import { createLibraryState } from "./library-state.js?v=2";
-import { createPublicationCatalogues } from "./publication-catalogues.js?v=13";
+import { createPublicationCatalogues } from "./publication-catalogues.js?v=14";
 import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
 import { createStatusToast } from "./status-toast.js?v=1";
 import { createLibraryMenu } from "./library-menu.js?v=3";

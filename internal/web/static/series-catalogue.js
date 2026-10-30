@@ -1,4 +1,5 @@
 import { visibleCatalogueBucket } from './catalog-scroll-position.js?v=1'
+import { bindSeriesHub, seriesHubHTML } from './series-hub.js?v=2'
 import { createListReturn } from './catalogue-return.js?v=1'
 import { emptySpec, errorSpec, renderStatePanel } from './state-panel.js?v=1'
 
@@ -104,6 +105,7 @@ export function createSeriesCatalogue({
     );
     cards.installCoverFallbacks(grid);
     collections.installActions(grid);
+    target.dispatchEvent(new CustomEvent("series-books", { detail: result.data }));
     const itemTotal =
       Number(result.response.headers.get("X-Total-Count")) ||
       result.data.length;
@@ -121,7 +123,11 @@ export function createSeriesCatalogue({
     listReturn.remember();
     disconnectDetailPagers();
     cards.releaseCovers(index);
-    index.innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to series"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(item.name)}</h2><p>${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}</p></div></div><div class="series-focus-books"><p>Loading books…</p></div>`;
+    index.innerHTML = `${seriesHubHTML(item, { escapeHTML, authors: seriesContext(item, false), saveIcon: cards.bookmarkIcon })}<div class="series-focus-books"><p>Loading books…</p></div>`;
+    const feedHub = bindSeriesHub(index, item.count);
+    index.querySelector(".series-focus-books").addEventListener("series-books", (event) => feedHub(event.detail));
+    cards.installCoverFallbacks(index);
+    collections.installActions(index);
     index.querySelector(".back-button").onclick = () => listReturn.restore();
     const target = index.querySelector(".series-focus-books");
     try {

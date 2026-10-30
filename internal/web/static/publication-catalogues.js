@@ -2,7 +2,7 @@ import { createAuthorCatalogue } from './author-catalogue.js?v=5'
 import { createBookCatalogue } from './book-catalogue.js?v=6'
 import { createContinueCatalogue } from './continue-catalogue.js?v=1'
 import { createReadingStrip } from './library-reading-strip.js?v=2'
-import { createSeriesCatalogue } from './series-catalogue.js?v=8'
+import { createSeriesCatalogue } from './series-catalogue.js?v=10'
 
 export function createPublicationCatalogues({
   $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager,

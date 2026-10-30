@@ -83,10 +83,10 @@ function installCoverFallbacks(root = document) {
 }
 
 // The extra columns of the list rows on wide screens: creator, series (or format) and a progress line.
-function listColumns(book) {
+function listColumns(book, inSeries) {
   const state = bookReadingState(book)
   const index = book.series_index != null ? ` #${Number(book.series_index)}` : ''
-  const where = book.series ? `${book.series}${index}` : ''
+  const where = inSeries ? (book.series_index != null ? `Vol. ${Number(book.series_index)}` : '') : book.series ? `${book.series}${index}` : ''
   const meter = state.finished ? '<b>Read</b>' : state.percentage ? `<span class="book-list-meter-bar" style="--progress:${state.percentage}%"></span><b>${state.percentage}%</b>` : ''
   return `<span class="book-list-col book-list-creator">${escapeHTML(author(book))}</span><span class="book-list-col book-list-series">${where ? escapeHTML(where) : book.format ? `<i>${escapeHTML(book.format.toUpperCase())}</i>` : ''}</span><span class="book-list-col book-list-meter">${meter}</span>`
 }
@@ -98,7 +98,7 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
       <a class="book-open" href="${book.read_url}">
         <span class="book-list-cover"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt=""></span>
         <span class="book-list-copy${showListAuthor ? '' : ' book-list-copy--title-only'}"><strong>${escapeHTML(book.title)}</strong>${showListAuthor ? `<small>${escapeHTML(author(book))}</small>` : ''}${readAlongMarkup(book, 'label')}${progressMarkup(book, 'label')}</span>
-        ${listColumns(book)}
+        ${listColumns(book, !showListAuthor)}
       </a>
       ${bookMenu(book)}
     </article>`
