@@ -2,6 +2,7 @@ export const audioPlayerHTML = `
   <audio id="audio-element" preload="metadata" hidden></audio>
   <audio id="audio-gapless-element" preload="auto" hidden></audio>
   <input class="audio-seek" id="audio-seek" type="range" min="0" max="1000" value="0" aria-label="Playback position" />
+  <span class="audio-vinyl" aria-hidden="true"></span>
   <span class="audio-art-play" id="audio-art">
     <span id="audio-player-art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 9l11-2" /></svg></span>
   </span>

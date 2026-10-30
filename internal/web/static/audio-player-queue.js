@@ -59,12 +59,13 @@ export function createAudioPlayerQueue({ $, escapeHTML, key, onSelect, onShow = 
     if (restoreFocus) toggle.focus()
   }
 
-  function show() {
+  function show({ focus = true } = {}) {
     onShow()
     followActive = true
     render()
     panel.hidden = false
     toggle.setAttribute('aria-expanded', 'true')
+    if (!focus) return
     const target = panel.querySelector('[aria-current="true"]')
       || panel.querySelector('[data-queue-index]') || $('#audio-queue-close')
     target.focus()
@@ -91,6 +92,22 @@ export function createAudioPlayerQueue({ $, escapeHTML, key, onSelect, onShow = 
     toggle.hidden = current?.library_kind !== 'music'
     if (!panel.hidden) render()
     if (toggle.hidden) close()
+    dock()
+  }
+
+  // On a big screen the expanded player keeps the queue open beside the cover, like a desktop player.
+  const player = panel.closest?.('.audio-player'), wide = globalThis.matchMedia?.('(min-width:1100px) and (min-height:620px)')
+  let docked = false
+  function dock() {
+    if (!player || !wide) return
+    const want = player.classList.contains('expanded') && wide.matches && !toggle.hidden
+    if (want && panel.hidden) show({ focus: false })
+    else if (!want && docked) close()
+    docked = want
+  }
+  if (player && wide && typeof MutationObserver === 'function') {
+    new MutationObserver(dock).observe(player, { attributes: true, attributeFilter: ['class'] })
+    wide.addEventListener?.('change', dock)
   }
 
   return { close, sync }
