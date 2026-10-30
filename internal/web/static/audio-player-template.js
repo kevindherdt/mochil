@@ -9,9 +9,11 @@ export const audioPlayerHTML = `
     <strong id="audio-title"></strong><small id="audio-context"></small><span id="audio-source-facts"></span>
   </button>
   <span class="audio-bar-skip">
+    <button class="audio-bar-extra" id="audio-bar-shuffle" aria-label="Enable shuffle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3c5 0 5 10 10 10h3m-4-3 4 3-4 3M4 17h3c2 0 3-1.5 4-3m3-4c1-2 2-3 3-3h3m-4-3 4 3-4 3" /></svg></button>
     <button id="audio-bar-previous" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14m12-13-9 6 9 6Z" /></svg></button>
     <button class="audio-bar-play" id="audio-play" aria-label="Play"><svg class="audio-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7 9 5-9 5Z" /></svg></button>
     <button id="audio-bar-next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 6l9 6-9 6Z" /></svg></button>
+    <button class="audio-bar-extra" id="audio-bar-repeat" data-mode="off" aria-label="Repeat off" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 3 4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3" /></svg></button>
     <button id="audio-bar-close" aria-label="Close player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg></button>
   </span>
   <button class="audio-retry" id="audio-retry" hidden>Try again</button>
@@ -34,6 +36,10 @@ export const audioPlayerHTML = `
   </section>
   <button class="audio-player-collapse" id="audio-collapse" hidden aria-label="Collapse player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
   <button class="audio-player-favorite" id="audio-player-favorite" hidden aria-label="Add to favorites" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.5 13A5 5 0 0 1 12 6.5 5 5 0 0 1 19.5 13Z" /></svg></button>
+  <span class="audio-volume">
+    <button id="audio-mute" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path class="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /><path class="slash" d="m16 9 5 6m0-6-5 6" /></svg></button>
+    <input id="audio-volume" type="range" min="0" max="100" value="100" aria-label="Volume" />
+  </span>
   <details class="audio-player-more">
     <summary aria-label="More playback options"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="12" cy="19" r="1.4" /></svg></summary>
     <div>

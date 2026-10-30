@@ -1,3 +1,5 @@
+import { afterEnded, createBarControls } from './audio-bar-controls.js?v=3'
+
 export function applyAudioShuffle(value, playbackOrder, buttons) {
   const enabled = playbackOrder.setShuffled(value)
   for (const button of buttons) {
@@ -32,9 +34,10 @@ export function bindAudioTransport({
   const setShuffle = value => applyAudioShuffle(
     value,
     playbackOrder,
-    [$('#audio-player-shuffle-large')],
+    [$('#audio-player-shuffle-large'), $('#audio-bar-shuffle')],
   )
-  $('#audio-player-shuffle-large').onclick = () => setShuffle(!playbackOrder.shuffled)
+  for (const id of ['audio-player-shuffle-large', 'audio-bar-shuffle']) $(`#${id}`).onclick = () => setShuffle(!playbackOrder.shuffled)
+  const barControls = createBarControls({ $, decks: [primaryAudio, secondaryAudio] })
   $('#audio-play').onclick = () => {
     const audio = getAudio()
     audio.paused ? audio.play() : audio.pause()
@@ -99,9 +102,14 @@ export function bindAudioTransport({
       if (deck !== getAudio()) return
       const active = getActive()
       save(true, active, deck)
-      const next = adjacentItem(1)
-      const prepared = directPlaybackEnabled() && active?.library_kind === 'music' ? gapless.take(next) : null
-      openNextAudioItem(next, prepared, open)
+      const plan = afterEnded(barControls.repeatMode(), adjacentItem(1), playbackOrder.ordered()[0])
+      if (plan.restart) {
+        deck.currentTime = 0
+        deck.play()
+        return
+      }
+      const prepared = directPlaybackEnabled() && active?.library_kind === 'music' ? gapless.take(plan.item) : null
+      openNextAudioItem(plan.item, prepared, open)
     })
   }
   bindAudioEvents(primaryAudio)

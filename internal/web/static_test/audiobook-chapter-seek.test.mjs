@@ -34,7 +34,7 @@ test('chapter lookup and explicit seeking follow the active audio deck',()=>{
 
 test('both previous controls claim restarting the current item but not track navigation',()=>{
   const elements=new Map(),events=[]
-  const $=s=>{if(!elements.has(s))elements.set(s,{});return elements.get(s)}
+  const $=s=>{if(!elements.has(s))elements.set(s,{dataset:{},style:{setProperty(){}},classList:{toggle(){}},setAttribute(){}});return elements.get(s)}
   const deck={currentTime:30,addEventListener(){}}
   bindAudioTransport({$,primaryAudio:deck,secondaryAudio:{addEventListener(){}},
     playerChrome:{},getAudio:()=>deck,progress:{claim(){events.push(['claim',deck.currentTime])}},
