@@ -1,5 +1,6 @@
 import { mountBackdrop } from "./backdrop-controller.js?v=3";
 import { mountThemeSettings } from "./theme-settings-template.js?v=7";
+import { mountThemeSwatches } from "./theme-swatches.js?v=1";
 import { mountVaultSettings } from "./vault-settings-template.js?v=1";
 import { mountReaderEngine } from "./reader-engine.js?v=2";
 import { savedTapZones } from "./tap-zones.js?v=2";
@@ -33,6 +34,7 @@ export function createThemeController({
 }) {
   if (document) {
     mountThemeSettings(document);
+    mountThemeSwatches(document);
     mountVaultSettings(document);
     mountReaderEngine(document, storage);
     mountBackdrop(document, root, storage);

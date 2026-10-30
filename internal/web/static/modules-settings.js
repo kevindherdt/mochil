@@ -1,5 +1,6 @@
 // Settings → Modules: switch optional parts of BoboBooks on or off. The core
 // (books, comics, manga, reading position, sync, accounts) is always on.
+import { iconForModule } from "./settings-icons.js?v=1";
 const escapeHTML = (value) =>
   String(value).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
@@ -28,8 +29,8 @@ export function moduleLibraryCount(module, settings) {
 }
 
 export function moduleRowHTML(module, enabled, count) {
-  const usage = !(module.kinds || []).length ? (enabled ? "Running" : "Off") : count === 0 ? "No libraries use it yet" : `${count} ${count === 1 ? "library" : "libraries"}${enabled ? "" : " hidden while off"}`;
-  return `<div class="module-row"><div><strong>${escapeHTML(module.name)}</strong><span>${escapeHTML(module.description)}</span><small>${usage}</small></div><button type="button" class="module-switch" role="switch" aria-checked="${enabled}" aria-label="${escapeHTML(module.name)}" data-module="${escapeHTML(module.id)}"></button></div>`;
+  const usage = !(module.kinds || []).length ? "" : count === 0 ? "No libraries use it yet" : `${count} ${count === 1 ? "library" : "libraries"}${enabled ? "" : " hidden while off"}`;
+  return `<div class="module-row"><i class="ico" data-icon="${iconForModule(module.id)}" aria-hidden="true"></i><div><strong>${escapeHTML(module.name)}<em class="module-pill" data-state="${enabled ? "on" : "off"}">${enabled ? "Running" : "Off"}</em></strong><span>${escapeHTML(module.description)}</span>${usage ? `<small>${usage}</small>` : ""}</div><button type="button" class="module-switch" role="switch" aria-checked="${enabled}" aria-label="${escapeHTML(module.name)}" data-module="${escapeHTML(module.id)}"></button></div>`;
 }
 
 export function createModulesSettings({ document, $, onDirty = () => {} }) {

@@ -1,5 +1,6 @@
-import { mountLibraryFormTemplate } from "./library-form-template.js?v=3";
+import { mountLibraryFormTemplate } from "./library-form-template.js?v=4";
 import { attachFolderBrowse } from "./folder-picker.js?v=1";
+import { iconForKind } from "./settings-icons.js?v=1";
 
 export function defaultPreferredFormats(kind) {
   return ["comics", "manga"].includes(kind)
@@ -271,6 +272,7 @@ export function createLibrarySettings({
       const updateSummary = () => {
         card.querySelector(".library-name").textContent =
           library.name || "New library";
+        card.querySelector(".library-icon").dataset.icon = iconForKind(library.kind);
         const items = visibility.count(library.id);
         card.querySelector(".library-summary-meta").textContent =
           [kindLabel(library.kind), storageLabel(library.source.type), Number.isFinite(items) ? `${items.toLocaleString()} items` : ""].filter(Boolean).join(" · ");
@@ -370,7 +372,8 @@ export function createLibrarySettings({
         onDirty();
         const added = $("#library-settings .library-form:last-child");
         added.open = true;
-        added.querySelector("input")?.focus();
+        added.scrollIntoView?.({ block: "center", behavior: "smooth" });
+        added.querySelector("input")?.focus({ preventScroll: true });
       };
     },
     load(nextLibraries = []) {

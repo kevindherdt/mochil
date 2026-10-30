@@ -1,4 +1,5 @@
-:root[data-palette="bobobooks"][data-theme="dark"] {
+:root[data-palette="bobobooks"][data-theme="dark"],
+[data-swatch][data-palette="bobobooks"][data-theme="dark"] {
   --bg: #211d1a;
   --surface: #2a2521;
   --raised: #352f2a;
@@ -9,7 +10,8 @@
   --accent-ink: #211d1a;
 }
 
-:root[data-palette="bobobooks"][data-theme="light"] {
+:root[data-palette="bobobooks"][data-theme="light"],
+[data-swatch][data-palette="bobobooks"][data-theme="light"] {
   --bg: #f1e8dc;
   --surface: #f8f0e6;
   --raised: #e6dacb;
@@ -21,7 +23,8 @@
 }
 
 /* Calm palettes: soft mid-tones rather than black or white, none of them green. */
-:root[data-palette="dusk"][data-theme="dark"] {
+:root[data-palette="dusk"][data-theme="dark"],
+[data-swatch][data-palette="dusk"][data-theme="dark"] {
   --bg: #343a4d;
   --surface: #3d4459;
   --raised: #485068;
@@ -33,7 +36,8 @@
   --error: #ff9a94;
   --shadow: 0 14px 35px #14182899;
 }
-:root[data-palette="dusk"][data-theme="light"] {
+:root[data-palette="dusk"][data-theme="light"],
+[data-swatch][data-palette="dusk"][data-theme="light"] {
   --bg: #dde1ea;
   --surface: #e9ecf3;
   --raised: #cdd2df;
@@ -45,7 +49,8 @@
   --error: #a73535;
   --shadow: 0 14px 35px #2a345a22;
 }
-:root[data-palette="twilight"][data-theme="dark"] {
+:root[data-palette="twilight"][data-theme="dark"],
+[data-swatch][data-palette="twilight"][data-theme="dark"] {
   --bg: #2c2a40;
   --surface: #353350;
   --raised: #413e60;
@@ -57,7 +62,8 @@
   --error: #ff9aa8;
   --shadow: 0 14px 35px #12102899;
 }
-:root[data-palette="twilight"][data-theme="light"] {
+:root[data-palette="twilight"][data-theme="light"],
+[data-swatch][data-palette="twilight"][data-theme="light"] {
   --bg: #e8e6f2;
   --surface: #f2f0f9;
   --raised: #dad7ec;
@@ -69,7 +75,8 @@
   --error: #a73545;
   --shadow: 0 14px 35px #2d2a5c1f;
 }
-:root[data-palette="tide"][data-theme="dark"] {
+:root[data-palette="tide"][data-theme="dark"],
+[data-swatch][data-palette="tide"][data-theme="dark"] {
   --bg: #232d3b;
   --surface: #2b3647;
   --raised: #364356;
@@ -81,7 +88,8 @@
   --error: #ff9a94;
   --shadow: 0 14px 35px #0c142099;
 }
-:root[data-palette="tide"][data-theme="light"] {
+:root[data-palette="tide"][data-theme="light"],
+[data-swatch][data-palette="tide"][data-theme="light"] {
   --bg: #e8eff5;
   --surface: #f3f7fb;
   --raised: #d9e4ee;
@@ -93,7 +101,8 @@
   --error: #a73535;
   --shadow: 0 14px 35px #1e3a5a1f;
 }
-:root[data-palette="rosewood"][data-theme="dark"] {
+:root[data-palette="rosewood"][data-theme="dark"],
+[data-swatch][data-palette="rosewood"][data-theme="dark"] {
   --bg: #2e2427;
   --surface: #382c31;
   --raised: #44363c;
@@ -105,7 +114,8 @@
   --error: #ffb0a8;
   --shadow: 0 14px 35px #1a0e1299;
 }
-:root[data-palette="rosewood"][data-theme="light"] {
+:root[data-palette="rosewood"][data-theme="light"],
+[data-swatch][data-palette="rosewood"][data-theme="light"] {
   --bg: #f5eaeb;
   --surface: #fcf3f4;
   --raised: #ebd9dc;
@@ -120,7 +130,8 @@
 
 /* More palettes. They live here, not in app.css, so the library editor and the import page (which only load this file) look the same as the rest of the app. */
 /* Ember: the sign-in screen's warm colours. Its glow is the Glow background (Appearance), which Ember turns on by default. */
-:root[data-palette="ember"][data-theme="dark"] {
+:root[data-palette="ember"][data-theme="dark"],
+[data-swatch][data-palette="ember"][data-theme="dark"] {
   --bg: #292421;
   --surface: #302b26;
   --raised: #3a342e;
@@ -132,7 +143,8 @@
   --error: #f28b7b;
   --shadow: 0 14px 35px #0009;
 }
-:root[data-palette="ember"][data-theme="light"] {
+:root[data-palette="ember"][data-theme="light"],
+[data-swatch][data-palette="ember"][data-theme="light"] {
   --bg: #f3ebe3;
   --surface: #faf4ee;
   --raised: #eadfd4;
@@ -144,7 +156,8 @@
   --error: #a73535;
   --shadow: 0 14px 35px #5a2a1a20;
 }
-:root[data-palette="eink"][data-theme="dark"] {
+:root[data-palette="eink"][data-theme="dark"],
+[data-swatch][data-palette="eink"][data-theme="dark"] {
   --bg:#000;
   --surface:#000;
   --raised:#171717;
@@ -157,7 +170,8 @@
   --shadow:none;
 }
 
-:root[data-palette="eink"][data-theme="light"] {
+:root[data-palette="eink"][data-theme="light"],
+[data-swatch][data-palette="eink"][data-theme="light"] {
   --bg:#fff;
   --surface:#fff;
   --raised:#eee;
@@ -170,7 +184,8 @@
   --shadow:none;
 }
 
-:root[data-palette="manjaro"][data-theme="dark"] {
+:root[data-palette="manjaro"][data-theme="dark"],
+[data-swatch][data-palette="manjaro"][data-theme="dark"] {
   --bg:#20242b;
   --surface:#292e35;
   --raised:#343a42;
@@ -183,7 +198,8 @@
   --shadow:0 16px 38px #10141899;
 }
 
-:root[data-palette="manjaro"][data-theme="light"] {
+:root[data-palette="manjaro"][data-theme="light"],
+[data-swatch][data-palette="manjaro"][data-theme="light"] {
   --bg:#f1f5f3;
   --surface:#fff;
   --raised:#e2ebe7;
@@ -196,7 +212,8 @@
   --shadow:0 14px 35px #244b381c;
 }
 
-:root[data-palette="ubuntu"][data-theme="dark"] {
+:root[data-palette="ubuntu"][data-theme="dark"],
+[data-swatch][data-palette="ubuntu"][data-theme="dark"] {
   --bg:#24151e;
   --surface:#321d29;
   --raised:#432637;
@@ -209,7 +226,8 @@
   --shadow:0 16px 38px #14080f99;
 }
 
-:root[data-palette="ubuntu"][data-theme="light"] {
+:root[data-palette="ubuntu"][data-theme="light"],
+[data-swatch][data-palette="ubuntu"][data-theme="light"] {
   --bg:#f8f2f0;
   --surface:#fff;
   --raised:#efe1dc;
@@ -222,7 +240,8 @@
   --shadow:0 14px 35px #5e2d331c;
 }
 
-:root[data-palette="material"][data-theme="dark"] {
+:root[data-palette="material"][data-theme="dark"],
+[data-swatch][data-palette="material"][data-theme="dark"] {
   --bg:#111318;
   --surface:#191c22;
   --raised:#252932;
@@ -235,7 +254,8 @@
   --shadow:0 16px 38px #0008;
 }
 
-:root[data-palette="material"][data-theme="light"] {
+:root[data-palette="material"][data-theme="light"],
+[data-swatch][data-palette="material"][data-theme="light"] {
   --bg:#f9f9ff;
   --surface:#fff;
   --raised:#e8eaf2;

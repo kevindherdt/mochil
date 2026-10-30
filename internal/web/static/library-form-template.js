@@ -1,6 +1,7 @@
 export const libraryFormHTML = `
   <details class="library-form">
     <summary>
+      <i class="ico library-icon" aria-hidden="true"></i>
       <span><strong class="library-name">New library</strong><small class="library-summary-meta"></small></span>
       <label class="library-show" title="Show this library on this device"><input type="checkbox" role="switch" class="library-show-toggle" /></label>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg>
