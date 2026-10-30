@@ -1,4 +1,4 @@
-import { readAlongMarkup } from './read-along-badge.js?v=1';
+import { readAlongMarkup } from './read-along-badge.js?v=2';
 
 // Home's "Recently added" row: the newest publications across visible shelves.
 export function createRecentRail({ $, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks, isLibraryVisible = () => true, limit = 14 }) {

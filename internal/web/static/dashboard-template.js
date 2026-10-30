@@ -19,10 +19,6 @@ export const dashboardHTML = `
       </section>
     </div>
   </div>
-  <section class="recent-rail" id="recent-rail" hidden>
-    <header><h2>Recently added</h2></header>
-    <div class="recent-track" id="recent-track"></div>
-  </section>
   <p class="dashboard-empty" id="dashboard-empty" hidden>Media you start will wait for you here.</p>`;
 
 export const dashboardUndoHTML = `<span id="undo-message"></span><button id="undo-action">Undo</button>`;

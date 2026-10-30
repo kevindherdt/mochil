@@ -2,7 +2,7 @@
    - To give another grid the look, add its card selector to the ONE list below; nothing else changes.
    - To tune the look (or give one page a different one), set the --card-* tokens on that page; no selector is touched. */
 :root {
-  --card-pad: 10px;
+  --card-pad: 12px;
   --card-radius: var(--r-16);
   --card-border: color-mix(in srgb, var(--line) 62%, transparent);
   --card-bg: color-mix(in srgb, var(--surface) 78%, transparent);
@@ -47,4 +47,9 @@
     .podcast-card,
     .audiobook-series-card
   ):hover { transform: translateY(var(--card-lift)); }
+}
+
+/* Roomier covers on wider screens, the way the mock-ups breathe; phones keep their two columns. */
+@media (min-width: 761px) {
+  .book-grid, .series-cover-grid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: clamp(22px, 2.4vw, 34px); }
 }

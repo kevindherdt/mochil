@@ -1,5 +1,5 @@
-import { mountDashboard } from './dashboard-template.js?v=7'
-import { readAlongMarkup } from './read-along-badge.js?v=1'
+import { mountDashboard } from './dashboard-template.js?v=8'
+import { readAlongMarkup } from './read-along-badge.js?v=2'
 
 export function dashboardReadingTitle(item) {
   const title = String(item?.title || '').trim() || 'Untitled'
@@ -55,7 +55,6 @@ async function loadReadingRail(showFinished = readingFinished) {
     const items = (readingFinished ? finished : active).slice(0, 4)
     const rail = $('#reading-rail')
     rail.hidden = !active.length && !finished.length
-    $('#dashboard-empty').hidden = !rail.hidden || !$('#recent-rail').hidden
     if (rail.hidden) return
     $('#reading-heading').textContent = readingFinished ? 'Finished books' : 'Continue reading'
     const toggle = $('#finished-toggle')

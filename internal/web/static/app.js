@@ -1,7 +1,7 @@
-import { createBookCards } from "./book-cards.js?v=9";
+import { createBookCards } from "./book-cards.js?v=10";
 import { createCollections } from "./collections.js?v=13";
-import { createReadingDashboard } from "./reading-dashboard.js?v=12";
-import { createJumpBackIn } from "./jump-back-in.js?v=8";
+import { createReadingDashboard } from "./reading-dashboard.js?v=14";
+import { createJumpBackIn } from "./jump-back-in.js?v=10";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=7";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=52";
 import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=73";
@@ -28,7 +28,6 @@ import { createLibraryLoader } from "./library-loader.js?v=4";
 import { createLibraryState } from "./library-state.js?v=2";
 import { createPublicationCatalogues } from "./publication-catalogues.js?v=10";
 import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
-import { createRecentRail } from "./recent-rail.js?v=2";
 import { createStatusToast } from "./status-toast.js?v=1";
 import { createLibraryMenu } from "./library-menu.js?v=3";
 import { createAlphabetPeek } from "./alphabet-peek.js?v=1";
@@ -97,10 +96,6 @@ function activateLibraries(ids) {
   // newly created libraries because they cannot already be hidden locally.
   libraryLoader?.load();
 }
-const recentRail = createRecentRail({
-  $, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks,
-  isLibraryVisible: libraryVisibility.isVisible,
-});
 const readingDashboard = createReadingDashboard({
   document,
   $,
@@ -112,10 +107,9 @@ const readingDashboard = createReadingDashboard({
   isLibraryVisible: libraryVisibility.isVisible,
 });
 const jumpBackIn = createJumpBackIn({ document, $, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks, isLibraryVisible: libraryVisibility.isVisible })
-// Home loads Continue reading, Jump back in and Recently added together.
+// Home loads Continue reading (kept for its data) and Jump back in together.
 const loadContinueReading = readingDashboard.load;
 readingDashboard.load = (...args) => {
-  recentRail.load();
   jumpBackIn.load();
   return loadContinueReading(...args);
 };

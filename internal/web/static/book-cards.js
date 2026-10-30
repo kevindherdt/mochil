@@ -1,6 +1,6 @@
 import { createBoundedImageLoader } from './bounded-image-loader.js?v=3'
 import { bookReadingState } from './book-progress.js?v=1'
-import { readAlongMarkup } from './read-along-badge.js?v=1'
+import { readAlongMarkup } from './read-along-badge.js?v=2'
 
 export function createBookCards({ escapeHTML }) {
 const bookmarkIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.8L6 21V4.5Z"/></svg>'

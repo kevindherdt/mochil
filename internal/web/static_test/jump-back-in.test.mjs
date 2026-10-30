@@ -71,3 +71,9 @@ test('a card is wrapped with a remove button that names the item and escapes it'
   assert.match(html, /data-jump-dismiss data-jump-type="video" data-library="v" data-item="x"/)
   assert.doesNotMatch(html, /<i>/)
 })
+
+test('a book with its own recording shows headphones in its tag; one without does not', () => {
+  assert.match(jumpCardHTML({ type: 'book', item: { ...book('x', 1), read_along: true } }, escapeHTML), /jump-tag-audio/)
+  assert.doesNotMatch(jumpCardHTML({ type: 'book', item: book('x', 1) }, escapeHTML), /jump-tag-audio/)
+  assert.doesNotMatch(jumpCardHTML({ type: 'video', item: { ...video('x', 1), read_along: true } }, escapeHTML), /jump-tag-audio/)
+})
