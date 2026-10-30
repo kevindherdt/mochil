@@ -105,7 +105,7 @@ func (m *multiServer) apiBooks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	queryValue, bucketValue, sortValue := r.URL.Query().Get("q"), r.URL.Query().Get("bucket"), strings.TrimSpace(r.URL.Query().Get("sort"))
-	if sortValue != "" && sortValue != "recent" {
+	if sortValue != "" && sortValue != "recent" && sortValue != "author" && sortValue != "series" {
 		http.Error(w, "Book sort is invalid", http.StatusBadRequest)
 		return
 	}

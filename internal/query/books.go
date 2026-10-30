@@ -103,6 +103,8 @@ func (s *Service) Books(request BooksRequest) BooksResult {
 			}
 			return items[i].Book.ID < items[j].Book.ID
 		})
+	} else if request.Sort == "author" || request.Sort == "series" {
+		sortBooksByName(items, request.Sort)
 	} else if request.Series != nil || len(selected) > 1 {
 		sort.SliceStable(items, func(i, j int) bool {
 			if request.Series != nil && items[i].LibraryID == items[j].LibraryID {

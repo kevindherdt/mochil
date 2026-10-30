@@ -1,11 +1,11 @@
 const STORAGE_KEY = 'bobobooks-book-sort'
-const OPTIONS = [['', 'Title (A–Z)'], ['recent', 'Recently added']]
+const OPTIONS = [['', 'Title (A–Z)'], ['author', 'Author'], ['series', 'Series'], ['recent', 'Recently added']]
 
 export function readBookSort(storage = globalThis.localStorage) {
   try { const value = storage.getItem(STORAGE_KEY); return OPTIONS.some(([key]) => key === value) ? value : '' } catch (_) { return '' }
 }
 
-/** "Sort by" above the All books list. The server knows two orders for books, so those are the two choices. */
+/** "Sort by" above the All books list: the orders the server can produce for books. */
 export function createBookSortBar({ $, document, reload, storage = globalThis.localStorage }) {
   let bar, sort = readBookSort(storage)
   function element() {

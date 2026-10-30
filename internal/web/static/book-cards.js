@@ -88,7 +88,7 @@ function listColumns(book, inSeries) {
   const index = book.series_index != null ? ` #${Number(book.series_index)}` : ''
   const where = inSeries ? (book.series_index != null ? `Vol. ${Number(book.series_index)}` : '') : book.series ? `${book.series}${index}` : ''
   const meter = state.finished ? '<b>Read</b>' : state.percentage ? `<span class="book-list-meter-bar" style="--progress:${state.percentage}%"></span><b>${state.percentage}%</b>` : ''
-  return `<span class="book-list-col book-list-creator">${escapeHTML(author(book))}</span><span class="book-list-col book-list-series">${where ? escapeHTML(where) : book.format ? `<i>${escapeHTML(book.format.toUpperCase())}</i>` : ''}</span><span class="book-list-col book-list-meter">${meter}</span>`
+  return `<span class="book-list-col book-list-creator">${escapeHTML(author(book))}</span><span class="book-list-col book-list-series">${where ? escapeHTML(where) : '<em>—</em>'}</span><span class="book-list-col book-list-meter">${meter}</span>`
 }
 
 function bookMarkup(book, layout = 'covers', showListAuthor = true) {
