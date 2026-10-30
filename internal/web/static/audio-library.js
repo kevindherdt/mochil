@@ -1,5 +1,5 @@
 import { favoriteTrackView } from './music-favorite-view.js?v=1'
-import {patchItems} from './audio-items-patch.js?v=2'
+import {patchItems} from './audio-items-patch.js?v=3'
 import { loadSpokenMediaView } from './lazy-spoken-media-view.js?v=1'
 import { createLazyAudiobookChapters } from './lazy-audiobook-chapters.js?v=1'
 import { createMusicState } from './music-state.js?v=14'
