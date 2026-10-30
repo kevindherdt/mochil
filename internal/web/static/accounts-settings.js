@@ -26,7 +26,7 @@ export function createAccountsSettings({ document, $, requestJSON }) {
     const summary = element('summary')
     const identity = element('span', 'account-identity')
     identity.append(element('strong', '', account.username), element('small', '', `${account.role === 'administrator' ? 'Administrator' : 'Reader'}${account.id === currentAccountID ? ' · Current account' : ''}`))
-    summary.append(identity, element('span', `account-state${account.disabled ? ' disabled' : ''}`, account.disabled ? 'Disabled' : 'Active'))
+    summary.append(element('span', 'account-avatar', account.username.trim().slice(0, 2).toUpperCase()), identity, element('span', `account-state${account.disabled ? ' disabled' : ''}`, account.disabled ? 'Disabled' : 'Active'))
     row.append(summary)
     const body = element('div', 'account-actions')
     const resetToggle = element('button', '', 'Reset password'); resetToggle.type = 'button'
