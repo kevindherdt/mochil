@@ -4,7 +4,7 @@ import { createContinueCatalogue } from './continue-catalogue.js?v=1'
 import { createBookSortBar } from './book-sort-bar.js?v=3'
 import { watchBookLists } from './book-list-table.js?v=3'
 import { createReadingStrip } from './library-reading-strip.js?v=2'
-import { createSeriesCatalogue } from './series-catalogue.js?v=13'
+import { createSeriesCatalogue } from './series-catalogue.js?v=14'
 
 export function createPublicationCatalogues({
   $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager,
