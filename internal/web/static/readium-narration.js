@@ -4,7 +4,7 @@
 // on to the next chapter).
 import { chapterSentences } from './narration-text.js?v=2'
 import { readerLanguageChoices, readerVoiceOptionsHTML } from './narration-languages.js?v=1'
-import { createNarrationPlayer, narrationRates } from './narration-player.js?v=6'
+import { createNarrationPlayer, narrationRates } from './narration-player.js?v=7'
 import { isMatterTitle } from './narration-clean.js?v=1'
 import { placeOf, readPlace, rememberedIndex, savePlace, startIndex } from './narration-resume.js?v=2'
 
@@ -19,7 +19,7 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   } catch { return null }
   if (!status?.available) return null
 
-  const button = $('#narrate'), options = $('#narrate-options'), dialog = $('#narration-dialog')
+  const button = $('#narrate'), section = $('#narration-settings'), dialog = $('#reader-settings')
   const frame = () => navigator._cframes?.[0]?.window
   const paint = () => { button.dataset.state = player.state; button.setAttribute('aria-pressed', String(player.state === 'playing')) }
   const notify = message => {
@@ -161,7 +161,7 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
     }
   }
   button.hidden = false
-  options.hidden = false
+  section.hidden = false
   showPlace().catch(() => {})
   button.onclick = () => player.toggle()
   const voiceSelect = $('#narration-voice'), speedSelect = $('#narration-speed')
@@ -185,20 +185,25 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   if (player.voice !== voiceSelect.value) player.setVoice(voiceSelect.value)
   speedSelect.innerHTML = narrationRates.map(rate => `<option value="${rate}">${rate}×</option>`).join('')
   speedSelect.value = String(player.rate)
-  options.textContent = `${player.rate}×`
-  $('#close-narration').onclick = () => dialog.close()
   voiceSelect.onchange = () => { player.setVoice(voiceSelect.value); warm() }
-  speedSelect.onchange = () => { player.setRate(Number(speedSelect.value)); options.textContent = `${player.rate}×` }
+  speedSelect.onchange = () => player.setRate(Number(speedSelect.value))
   const sleepSelect = $('#narration-sleep'), sleepLeft = $('#narration-sleep-left')
   const showSleep = () => {
     const ms = player.sleepRemainingMs()
     sleepLeft.textContent = ms ? `Pauses in ${Math.ceil(ms / 60000)} min` : player.sleepAtChapterEnd ? 'Pauses at the end of this chapter' : ''
-    options.title = ms ? `Read aloud · sleeps in ${Math.ceil(ms / 60000)} min` : 'Narration voice and speed'
     if (!ms && !player.sleepAtChapterEnd) sleepSelect.value = '0'
   }
   sleepSelect.onchange = () => { player.setSleep(sleepSelect.value === 'chapter' ? 'chapter' : Number(sleepSelect.value)); showSleep() }
   setInterval(showSleep, 15000)
-  options.onclick = () => { showSleep(); dialog.showModal(); warm() }
+  $('#settings-open').addEventListener('click', () => { showSleep(); warm() }) // the reader opens the dialog; this prepares the voice
   paint()
-  return { player, dialog }
+  // Double-click a word, or triple-click a paragraph, to carry on reading from there: it starts narration, or jumps to it.
+  const carryOn = () => { if (player.state === 'idle') player.toggle(); else player.seek(selectedSentence) }
+  const frameLoaded = win => {
+    if (win.document.boboCarryOn) return // already listening in this chapter
+    win.document.boboCarryOn = true
+    win.document.addEventListener('dblclick', carryOn)
+    win.document.addEventListener('click', event => { if (event.detail === 3) carryOn() })
+  }
+  return { player, dialog, frameLoaded }
 }

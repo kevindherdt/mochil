@@ -227,6 +227,17 @@ export function createNarrationPlayer({
       wake?.('jump')
       if (state === 'paused') setState('loading')
     },
+    /** Jumps to the sentence `pick` chooses from the chapter's sentences (-1 for none) while narration is on. */
+    seek(pick) {
+      if (state === 'idle' || !sentences.length) return false
+      const at = pick(sentences)
+      if (!(at >= 0)) return false
+      index = Math.min(sentences.length - 1, at)
+      audio.pause()
+      wake?.('jump')
+      if (state === 'paused') setState('loading')
+      return true
+    },
     /** Pauses after this many minutes (0 for never), or at 'chapter' end. */
     setSleep(mode) {
       sleepAtChapterEnd = mode === 'chapter'

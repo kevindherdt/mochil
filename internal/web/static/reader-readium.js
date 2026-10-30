@@ -7,11 +7,11 @@ import { createReaderPositionSync } from '/assets/reader-position-sync.js?v=5'
 import { selectInitialReadingPosition } from '/assets/reader-remote-position.js?v=3'
 import { anchorFromFrame, findTextRatio, positionFromLocator, resolveRemotePosition } from '/assets/readium-sync.js?v=2'
 import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
-import { mountReadiumNarration } from '/assets/readium-narration.js?v=12'
+import { mountReadiumNarration } from '/assets/readium-narration.js?v=14'
 import { createReaderSearch } from '/assets/reader-search.js?v=3'
 import { createReaderHardcover } from '/assets/reader-hardcover.js?v=3'
 import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
-import { tapAction, savedTapZones, nextTapZones } from '/assets/tap-zones.js?v=2'
+import { tapAction, savedTapZones } from '/assets/tap-zones.js?v=2'
 import { applyMotion } from '/assets/motion-preference.js?v=1'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js?v=2'
 
@@ -62,12 +62,13 @@ let fontSize = Number(localStorage.getItem(sizeKey)) || 1
 let navigator
 let dialog
 let readAlong
+let narration
 let bookSearch
 
 function handleKey(event) {
   if (event.key === 'ArrowRight' || event.key === 'PageDown') step(1)
   else if (event.key === 'ArrowLeft' || event.key === 'PageUp') step(-1)
-  else if (event.key === 'Escape' && !dialog?.open) $('#reader-back').click()
+  else if (event.key === 'Escape' && !document.querySelector('dialog[open]')) $('#reader-back').click()
 }
 
 // The preview opens EPUBs only. Anything else, or any book it cannot render,
@@ -194,6 +195,7 @@ try {
         bookSearch?.attachDocument(frameWindow.document)
         frameWindow.document.addEventListener('pointerdown', () => timing?.begin('tap'), { passive: true })
         readAlong?.frameLoaded(frameWindow)
+        narration?.frameLoaded(frameWindow)
         timing?.add(`frame ready ${frameWindow.document.body?.innerText.length ?? 0} chars`)
       } catch {}
     },
@@ -224,7 +226,7 @@ try {
   loadReadAlong(base + 'overlay.json').then(clips => {
     if (!clips) {
       // Books without recorded narration can be read by the server's voice instead.
-      mountReadiumNarration({ $, navigator, order, step, Locator, publication, title: () => $('#title').textContent }).catch(() => {})
+      mountReadiumNarration({ $, navigator, order, step, Locator, publication, title: () => $('#title').textContent }).then(mounted => { narration = mounted; if (mounted) try { mounted.frameLoaded(navigator._cframes?.[0]?.window) } catch {} }).catch(() => {})
       return
     }
     readAlong = createReadAlong({
@@ -261,15 +263,24 @@ try {
 
   $('#prev').onclick = () => step(-1)
   $('#next').onclick = () => step(1)
-  const tapButton = $('#tap-zones')
-  tapButton.textContent = `Taps: ${tapZones}`
-  tapButton.onclick = () => {
-    tapZones = nextTapZones(tapZones)
+  const tapSelect = $('#tap-zones-select')
+  tapSelect.value = tapZones
+  tapSelect.onchange = () => {
+    tapZones = tapSelect.value
     try { localStorage.setItem('bobobooks-tap-zones', tapZones) } catch { /* not remembered */ }
-    tapButton.textContent = `Taps: ${tapZones}`
   }
-  $('#smaller').onclick = () => { fontSize = Math.max(0.7, +(fontSize - 0.1).toFixed(2)); localStorage.setItem(sizeKey, fontSize); applyPreferences() }
-  $('#larger').onclick = () => { fontSize = Math.min(2.4, +(fontSize + 0.1).toFixed(2)); localStorage.setItem(sizeKey, fontSize); applyPreferences() }
+  const readout = $('#size-readout')
+  const resize = delta => {
+    fontSize = Math.min(2.4, Math.max(0.7, +(fontSize + delta).toFixed(2)))
+    localStorage.setItem(sizeKey, fontSize)
+    readout.textContent = `${Math.round(fontSize * 100)}%`
+    applyPreferences()
+  }
+  readout.textContent = `${Math.round(fontSize * 100)}%`
+  $('#smaller').onclick = $('#size-down').onclick = () => resize(-0.1)
+  $('#larger').onclick = $('#size-up').onclick = () => resize(0.1)
+  $('#settings-open').onclick = () => $('#reader-settings').showModal()
+  $('#close-settings').onclick = () => $('#reader-settings').close()
   const seek = $('#seek')
   seek.addEventListener('change', () => {
     const target = Number(seek.value) / 1000

@@ -16,9 +16,8 @@
 #narrate[data-state="playing"] .ra-pause{display:block}
 #narrate[data-state="loading"]{opacity:.6}
 #narrate svg{fill:currentColor}
-#narrate-options{width:auto;min-width:44px;padding:0 8px;font:600 13px/1 "Source Sans","Segoe UI",sans-serif}
-#narrate[hidden],#narrate-options[hidden]{display:none}
-.narration-options{display:grid;gap:14px;padding-top:6px}.narration-options label{display:grid;gap:6px;color:var(--muted);font-size:var(--fs-14)}.narration-options select{font:inherit;font-size:var(--fs-16);padding:10px;border-radius:var(--r-10);border:1px solid var(--line,#8884);background:var(--bg);color:var(--text)}
+#settings-open svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#narrate[hidden]{display:none}
 #narration-sleep-left{min-height:1.2em;color:var(--muted)}
 
 #tap-zones{white-space:nowrap;font-size:var(--fs-13);width:auto;min-width:44px;padding:0 10px}
@@ -32,3 +31,26 @@
   #toc{padding:0 10px}
   #toc span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
+
+/* Dialogs are solid: the page must not show through them. */
+:root{--dialog:#211e1b}:root[data-theme=light]{--dialog:#fffaf2}
+dialog,dialog header{background:var(--dialog)}
+/* Search: the results scroll inside the dialog, and the last one is never cut off. */
+#book-search[open]{display:flex;flex-direction:column;overflow:hidden}
+#book-search-results{flex:1 1 auto;min-height:0;max-height:none;padding-bottom:24px}
+/* Settings: small sections, one heading each. */
+.rs-body{display:grid;gap:18px;padding:2px 18px 20px}
+.rs-section{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.rs-section:first-child{border-top:0;padding-top:0}
+.rs-section h3{margin:0;color:var(--muted);font:650 12px/1.2 inherit;letter-spacing:.06em;text-transform:uppercase}
+.rs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--text)}
+.rs-row select,.rs-field select{height:40px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-8);background:var(--raised);color:var(--text);font:inherit}
+.rs-row select{min-width:140px}
+.rs-stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:var(--r-8);background:var(--raised)}
+.rs-stepper button{width:40px;height:38px;border:0;background:transparent;color:var(--text);font:inherit;font-size:20px;cursor:pointer}
+.rs-stepper output{min-width:54px;text-align:center;font-variant-numeric:tabular-nums}
+.rs-field{display:grid;gap:5px;color:var(--muted);font-size:var(--fs-14)}
+.rs-field select{width:100%}
+.rs-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rs-note{margin:0;color:var(--muted);font-size:var(--fs-14)}.rs-note:empty{display:none}
+.rs-section[hidden],.rs-field[hidden]{display:none}

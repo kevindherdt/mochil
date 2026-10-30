@@ -290,3 +290,14 @@ test('skipping while the next sentence is still being fetched is not undone when
   assert.ok(!audio.played.includes('speech:Two.'), 'the abandoned sentence is not read')
   player.stop()
 })
+
+test('seeking jumps to the sentence that was picked, and does nothing when nothing is chosen or narration is off', async () => {
+  const { audio, player } = setup(['A one.', 'B two.', 'C three.', 'D four.'])
+  assert.equal(player.seek(() => 2), false, 'nothing to jump in while idle')
+  player.toggle()
+  await until(() => audio.played.length === 1, 'first')
+  assert.equal(player.seek(() => -1), false)
+  assert.equal(player.seek(sentences => sentences.findIndex(sentence => sentence.text.startsWith('D'))), true)
+  await until(() => audio.played.length === 2, 'after seek')
+  assert.equal(audio.played[1], 'speech:D four.')
+})
