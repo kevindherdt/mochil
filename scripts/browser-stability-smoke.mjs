@@ -62,6 +62,8 @@ for (const layout of ['list', 'covers']) {
   await page.waitForSelector('.series-hub .back-button')
   const top = await page.evaluate(() => { const r = document.querySelector('.series-hub .back-button').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('button')?.className })
   assert.equal(top, 'back-button', `the back arrow is covered by: ${top}`)
+  const bar = await page.evaluate(() => ({ bar: document.querySelector('.masthead').getBoundingClientRect().bottom, rail: document.querySelector('.shell-context .destination-rail').getBoundingClientRect().bottom }))
+  assert.ok(bar.rail <= bar.bar - 2, `the tab row spills over the bottom of the top bar (${bar.rail} vs ${bar.bar})`)
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#alphabet')).display), 'none', 'A-Z strip should be hidden inside a series')
   await context.close()
 }
