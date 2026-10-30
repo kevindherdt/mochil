@@ -4,6 +4,7 @@ import { blockedText, confirmText, doneText, transferRequest } from "./editor-tr
 import { attachSuggestions } from "./field-suggestions.js?v=3";
 import { mountTools, resumeJobs } from "./editor-tools.js?v=7";
 import { keepInView } from "./menu-in-view.js?v=2";
+import { fitHeight } from "./fit-height.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -72,6 +73,8 @@ async function loadRows(append = false) {
   render();
 }
 
+const fitTable = fitHeight($(".ed-scroll"));
+
 function render() {
   document.body.classList.toggle("ed-comfortable", state.density === "comfortable");
   document.querySelectorAll("[data-density]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.density === state.density)));
@@ -126,6 +129,7 @@ function render() {
   const edits = pendingCount(state.pending) + state.resets.size;
   $("#ed-save").hidden = edits === 0;
   $("#ed-save-text").textContent = `${edits} unsaved ${edits === 1 ? "change" : "changes"}`;
+  fitTable(); // what is above the table may have changed size
 }
 
 // ---- editing a cell -------------------------------------------------------------------------------------------
