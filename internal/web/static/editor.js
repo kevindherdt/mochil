@@ -1,4 +1,4 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=13";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=14";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
@@ -6,7 +6,7 @@ import { mountTools, resumeJobs } from "./editor-tools.js?v=8";
 import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
 import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=6";
-import { rowHTML, spacerHTML } from "./editor-rows.js?v=2";
+import { rowHTML, spacerHTML } from "./editor-rows.js?v=3";
 import { scrollTopFor, stillCovers, windowFor } from "./virtual-rows.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);

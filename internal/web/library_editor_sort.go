@@ -110,6 +110,35 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			if c := text(x, y); c != 0 {
 				return c
 			}
+		case "identifiers":
+			if c := emptyLast(a.Identifiers, b.Identifiers); c != 0 {
+				return c
+			}
+		case "title_sort":
+			if c := emptyLast(a.TitleSort, b.TitleSort); c != 0 {
+				return c
+			}
+		case "author_sort":
+			if c := emptyLast(a.AuthorSort, b.AuthorSort); c != 0 {
+				return c
+			}
+		case "description":
+			if c := emptyLast(a.Description, b.Description); c != 0 {
+				return c
+			}
+		case "isbn_found":
+			if c := emptyLast(a.IsbnFound, b.IsbnFound); c != 0 {
+				return c
+			}
+		case "match":
+			if x, y := matchScoreOf(a), matchScoreOf(b); x != y {
+				return map[bool]int{true: -1, false: 1}[x < y]
+			}
+		case "status":
+			// The books with the most to look at come last when ascending, first when descending.
+			if x, y := len(a.Issues), len(b.Issues); x != y {
+				return map[bool]int{true: -1, false: 1}[x < y]
+			}
 		case "words":
 			if a.Words != b.Words {
 				return map[bool]int{true: -1, false: 1}[a.Words < b.Words]
@@ -163,6 +192,18 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 			return r.Pages == 0
 		case "progress":
 			return r.Progress == 0
+		case "identifiers":
+			return r.Identifiers == ""
+		case "title_sort":
+			return r.TitleSort == ""
+		case "author_sort":
+			return r.AuthorSort == ""
+		case "description":
+			return r.Description == ""
+		case "isbn_found":
+			return r.IsbnFound == ""
+		case "match":
+			return r.Match == nil
 		}
 		return strings.HasPrefix(column, "#") && r.Custom[column] == ""
 	}
@@ -175,6 +216,14 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 		}
 		return compare(rows[i], rows[j]) < 0
 	})
+}
+
+// matchScoreOf is how good the best Hardcover match found for a book is; 0 if none was found.
+func matchScoreOf(row editorRow) float64 {
+	if row.Match == nil {
+		return 0
+	}
+	return row.Match.Score
 }
 
 // rowISBN is the isbn entry of a row's identifiers ("goodreads:9, isbn:978…").

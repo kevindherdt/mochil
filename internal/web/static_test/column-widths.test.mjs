@@ -87,3 +87,7 @@ test("pressing anywhere but the handle does nothing", () => {
 test("the standard columns together fit a normal laptop window", () => {
   assert.ok(gridWidth(["title", "authors", "series", "series_index", "format", "status"], {}, false) <= 1100);
 });
+
+test("every column can be sorted by clicking its heading", () => {
+  for (const column of COLUMNS) assert.ok(column.sort, `${column.id} has no sort`);
+});

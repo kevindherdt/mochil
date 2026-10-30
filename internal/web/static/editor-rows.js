@@ -1,5 +1,5 @@
 // What a row of the editor's table looks like, as markup. Only the rows in view are drawn (see virtual-rows.js).
-import { countText, fieldValue, folderOf, issueText, progressText, scoreText, shown as cellText } from "./editor-model.js?v=6";
+import { countText, fieldValue, folderOf, issueText, progressText, scoreText, shown as cellText } from "./editor-model.js?v=7";
 
 export const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 

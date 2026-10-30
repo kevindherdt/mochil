@@ -30,3 +30,23 @@ func TestTheEditorSaysWhereTheLibraryLivesAndCanSortByPath(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryEditorColumnCanBeSorted(t *testing.T) {
+	rows := []editorRow{
+		{ID: "a", Title: "A", Identifiers: "isbn:2", TitleSort: "b", AuthorSort: "y", Description: "zeta", IsbnFound: "222", Match: &matchCandidate{Score: 0.5}, Issues: []string{"x", "y"}},
+		{ID: "b", Title: "B", Identifiers: "isbn:1", TitleSort: "a", AuthorSort: "x", Description: "alpha", IsbnFound: "111", Match: &matchCandidate{Score: 0.9}, Issues: []string{"x"}},
+		{ID: "c", Title: "C"},
+	}
+	want := map[string]string{"identifiers": "bac", "title_sort": "bac", "author_sort": "bac", "description": "bac", "isbn_found": "bac", "match": "abc", "status": "cba"}
+	for column, order := range want {
+		sorted := append([]editorRow(nil), rows...)
+		sortEditorRows(sorted, column, false)
+		got := ""
+		for _, row := range sorted {
+			got += row.ID
+		}
+		if got != order {
+			t.Errorf("sorting by %s gives %s, want %s", column, got, order)
+		}
+	}
+}
