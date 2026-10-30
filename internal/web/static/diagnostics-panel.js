@@ -50,18 +50,20 @@ export function diagnosticsHTML(data) {
 }
 
 export function mountDiagnostics(document, fetchJSON = (url) => fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))) {
-  const panel = document.querySelector('[data-settings-panel="modules"]');
+  const panel = document.querySelector('[data-settings-panel="diagnostics"]');
   if (!panel || panel.querySelector("#diagnostics")) return;
   panel.insertAdjacentHTML("beforeend", `<details class="settings-accordion" id="diagnostics"><summary><span><strong>Diagnostics</strong><small>Server health at a glance</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body" id="diagnostics-body" aria-live="polite"></div></details>`);
   const details = panel.querySelector("#diagnostics");
   const body = panel.querySelector("#diagnostics-body");
-  details.addEventListener("toggle", async () => {
-    if (!details.open) return;
+  const load = async () => {
     body.textContent = "Loading…";
     try {
       body.innerHTML = diagnosticsHTML(await fetchJSON("/api/diagnostics"));
     } catch {
       body.textContent = "Diagnostics are unavailable right now.";
     }
-  });
+  };
+  details.addEventListener("toggle", () => (details.open ? load() : undefined));
+  // Its own tab: opening the tab opens the section and refreshes the numbers.
+  document.querySelector('[data-settings-tab="diagnostics"]')?.addEventListener?.("click", () => (details.open ? load() : (details.open = true)));
 }

@@ -40,13 +40,14 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
 
   function mount() {
     if (root) return root
-    // After the module list and its footnote, so the footnote still sits with the list it describes.
-    const list = document.querySelector('.module-note') || document.querySelector('#module-list')
+    // Narration has its own Settings tab; the voices sit right under its heading.
+    const list = document.querySelector('[data-settings-panel="narration"] > header')
     if (!list) return null
     root = document.createElement('details')
     root.className = 'settings-accordion nv'
     root.id = 'narration-voices'
     root.hidden = true
+    root.open = true
     list.after(root)
     root.addEventListener('click', onClick)
     root.addEventListener('submit', onSubmit)

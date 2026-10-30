@@ -140,3 +140,10 @@
 #settings-view .media-support-note{margin:10px 0 0;padding:0;background:none;font-size:12px}
 @media (max-width:760px){#settings-view .library-form-body>.fields{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){#settings-view .library-options-toggle::after{transition:none}}
+
+/* Narration and Diagnostics have their own tabs: the section shows open and its heading row is hidden. */
+#settings-view :is(#narration-voices,#diagnostics)>summary{display:none}
+#settings-view :is(#narration-voices,#diagnostics){border:0;background:none}
+#settings-view :is(#narration-voices,#diagnostics)>:is(.settings-accordion-body,div){padding:0}
+#settings-view .panel-empty{margin:16px 0 0;color:var(--muted)}
+#settings-view [data-settings-panel=narration]:has(#narration-voices:not([hidden])) .panel-empty{display:none}

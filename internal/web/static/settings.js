@@ -1,16 +1,16 @@
-import { createAccountsSettings } from "./accounts-settings.js?v=11";
-import { createModulesSettings } from "./modules-settings.js?v=12";
+import { createAccountsSettings } from "./accounts-settings.js?v=13";
+import { createModulesSettings } from "./modules-settings.js?v=14";
 import { offerRestart } from "./restart-prompt.js?v=1";
-import { createNarrationVoices } from "./narration-voices-settings.js?v=15";
-import { mountDiagnostics } from "./diagnostics-panel.js?v=3";
+import { createNarrationVoices } from "./narration-voices-settings.js?v=18";
+import { mountDiagnostics } from "./diagnostics-panel.js?v=4";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
-import { createLibrarySettings } from "./library-settings.js?v=19";
-import { createPlaybackSettings } from "./playback-settings.js?v=11";
-import { createLoginLookSettings } from "./login-look-settings.js?v=9";
-import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=9";
-import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=12";
-import { createReadingSyncSettings } from "./reading-sync-settings.js?v=10";
-import { createStorageSettings } from "./storage-settings.js?v=11";
+import { createLibrarySettings } from "./library-settings.js?v=21";
+import { createPlaybackSettings } from "./playback-settings.js?v=13";
+import { createLoginLookSettings } from "./login-look-settings.js?v=11";
+import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=11";
+import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=14";
+import { createReadingSyncSettings } from "./reading-sync-settings.js?v=12";
+import { createStorageSettings } from "./storage-settings.js?v=13";
 import {
   attachFolderBrowse,
   createFolderPicker,
@@ -28,7 +28,7 @@ export function firstInvalidGlobalSetting(inputs) {
   );
 }
 
-export { defaultPreferredFormats } from "./library-settings.js?v=19";
+export { defaultPreferredFormats } from "./library-settings.js?v=21";
 
 export function createSettings({
   document,
@@ -163,8 +163,9 @@ export function createSettings({
             panel.hidden =
               panel.dataset.settingsPanel !== button.dataset.settingsTab;
           });
-          $(".settings-save").hidden =
-            button.dataset.settingsTab === "accounts";
+          $(".settings-save").hidden = ["accounts", "narration", "diagnostics"].includes(
+            button.dataset.settingsTab,
+          );
           button.scrollIntoView({ block: "nearest", inline: "nearest" });
           try { sessionStorage.setItem("bobobooks-settings-tab", button.dataset.settingsTab); } catch { /* private mode */ }
         }),
