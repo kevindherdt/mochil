@@ -87,3 +87,5 @@
 .music-favorites-entry{margin-bottom:18px}
 .music-favorites-heading{margin-bottom:12px}
 @media (max-width:899px){#audio-index[data-kind="music"] #audio-items>.audio-item:not(.music-track-card){contain-intrinsic-size:auto 58px}}
+/* Rows that are skipped while off screen have to guess their height, and every wrong guess moves the page under your finger. Music lists are paged and covers load lazily, so they render in full. */
+#audio-index[data-kind="music"] #audio-items>.audio-item{content-visibility:visible}
