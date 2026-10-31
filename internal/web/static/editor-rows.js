@@ -1,4 +1,5 @@
 // What a row of the editor's table looks like, as markup. Only the rows in view are drawn (see virtual-rows.js).
+import { badgeHTML, okBadgeHTML } from "./editor-badges.js?v=2";
 import { countText, fieldValue, folderOf, issueText, progressText, scoreText, shown as cellText } from "./editor-model.js?v=9";
 
 export const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -34,8 +35,9 @@ export function rowHTML(row, view, index, { columns, editable, state }) {
       case "library_folder": return plain(state.libraryFolder, state.libraryFolder);
       case "path": return plain(row.path, row.path);
     }
-    const badges = (row.issues || []).map((issue) => `<span class="ed-badge ${issue === "side_story" ? "" : "warn"}">${escapeHTML(issueText(issue))}</span>`).join("") +
-      (state.resets.has(row.id) ? '<span class="ed-badge edited">Will reset</span>' : row.edited ? '<span class="ed-badge edited">Edited</span>' : "");
+    const marked = state.resets.has(row.id) ? '<span class="ed-badge edited">Will reset</span>' : row.edited ? '<span class="ed-badge edited">Edited</span>' : "";
+    const found = (row.issues || []).map((issue) => badgeHTML(issue, issueText(issue), row.id, escapeHTML)).join("");
+    const badges = found + marked || okBadgeHTML();
     return `<td>${clip(badges)}</td>`;
   }).join("");
   const cover = state.density === "comfortable" ? `<img loading="lazy" alt="" src="/covers/${encodeURIComponent(state.library)}/${encodeURIComponent(row.id)}">` : "";

@@ -21,3 +21,5 @@ body[data-look=modern] .ed-badge.warn{background:color-mix(in srgb,#e6a23c 24%,t
 body[data-look=modern] .ed-badge.edited{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)}
 body[data-look=modern] .ed-save{background:color-mix(in srgb,var(--surface) 80%,transparent);backdrop-filter:blur(14px)}
 body[data-look=modern] dialog{border-radius:var(--r-16,16px);box-shadow:0 20px 60px #0008}
+body[data-look=modern] .ed-badge[data-tone=bad]{background:color-mix(in srgb,var(--danger,#d64545) 16%,transparent)}
+body[data-look=modern] .ed-badge[data-tone=good]{background:color-mix(in srgb,#3fa56b 18%,transparent)}

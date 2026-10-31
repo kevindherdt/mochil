@@ -1,4 +1,4 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=16";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns as baseVisibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=16";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
@@ -7,7 +7,8 @@ import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
 import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=8";
 import { mountLook } from "./editor-look.js?v=1";
-import { rowHTML, spacerHTML } from "./editor-rows.js?v=7";
+import { rowHTML, spacerHTML } from "./editor-rows.js?v=9";
+import { applyOrder, mountColumnDrag } from "./editor-column-order.js?v=2";
 import { collectionsDialog, fillCollectionFilter } from "./editor-collections.js?v=9";
 import { manageCollections } from "./editor-collections-manage.js?v=2";
 import { hardcoverSyncDialog } from "./editor-hardcover.js?v=3";
@@ -31,17 +32,21 @@ const state = {
   sort: "", dir: "asc", pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
   density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
   widths: readWidths(recall("bobobooks-editor-widths")),
-  columns: savedColumns(),
+  columns: savedColumns(), order: savedOrder(),
   transferTo: [], undoRescan: [],
 };
 
 function savedColumns() {
   try {
     const ids = JSON.parse(recall("bobobooks-editor-columns") || "null");
-    if (Array.isArray(ids) && visibleColumns(ids).some((column) => column.field)) return ids;
+    if (Array.isArray(ids) && baseVisibleColumns(ids).some((column) => column.field)) return ids;
   } catch (_) {}
   return defaultColumns();
 }
+function savedOrder() {
+  try { const ids = JSON.parse(recall("bobobooks-editor-column-order") || "[]"); return Array.isArray(ids) ? ids : []; } catch (_) { return []; }
+}
+function visibleColumns(ids) { return applyOrder(baseVisibleColumns(ids), state.order); }
 // The editable columns that are showing, in order: the keyboard moves between these.
 const editableColumns = () => visibleColumns(state.columns).filter((column) => column.field);
 
@@ -126,7 +131,7 @@ function render() {
   $("#ed-grid").style.width = `${gridWidth(columns.map((column) => column.id), state.widths, state.density === "comfortable")}px`;
   $("#ed-all").checked = state.selected.size > 0 && state.selected.size === state.rows.length;
   $("#ed-all").onchange = (event) => { state.selected = event.target.checked ? new Set(state.rows.map((row) => row.id)) : new Set(); render(); };
-  $("#ed-columns-list").innerHTML = COLUMNS.map((column) => `<label><input type="checkbox" data-column="${escapeHTML(column.id)}" ${state.columns.includes(column.id) ? "checked" : ""}> ${escapeHTML(column.label)}${column.custom ? `<button type="button" class="ed-quiet ed-remove-column" data-remove-column="${escapeHTML(column.id)}" aria-label="Remove column ${escapeHTML(column.label)}" title="Remove this column">×</button>` : ""}</label>`).join("") + '<button type="button" class="ed-add-column" data-add-column>＋ Add a column…</button>';
+  $("#ed-columns-list").innerHTML = applyOrder(COLUMNS, state.order).map((column) => `<label draggable="true" data-column-row="${escapeHTML(column.id)}"><span class="ed-grip" aria-hidden="true">⋮⋮</span><input type="checkbox" data-column="${escapeHTML(column.id)}" ${state.columns.includes(column.id) ? "checked" : ""}> ${escapeHTML(column.label)}${column.custom ? `<button type="button" class="ed-quiet ed-remove-column" data-remove-column="${escapeHTML(column.id)}" aria-label="Remove column ${escapeHTML(column.label)}" title="Remove this column">×</button>` : ""}</label>`).join("") + '<button type="button" class="ed-add-column" data-add-column>＋ Add a column…</button>';
   drawn = null;
   drawRows();
   fillCollectionFilter($("#ed-collection"), state.collections, state.collection);
@@ -386,6 +391,23 @@ $("#ed-columns-list").addEventListener("change", (event) => {
   state.focus = { row: state.focus.row, col: Math.min(state.focus.col, editableColumns().length - 1) };
   remember("bobobooks-editor-columns", JSON.stringify(next));
   render();
+});
+mountColumnDrag({
+  list: $("#ed-columns-list"),
+  ids: () => applyOrder(COLUMNS, state.order).map((column) => column.id),
+  onMove: (order, focusId) => {
+    state.order = order;
+    remember("bobobooks-editor-column-order", JSON.stringify(order));
+    render();
+    if (focusId) $(`#ed-columns-list [data-column-row="${focusId}"] input`)?.focus();
+  },
+});
+$("#ed-body").addEventListener("click", (event) => {
+  const id = event.target.closest("[data-fetch]")?.dataset.fetch;
+  if (!id) return;
+  state.selected = new Set([id]);
+  render();
+  findMatches();
 });
 document.addEventListener("click", (event) => { if (!event.target.closest("#ed-columns")) $("#ed-columns").open = false; });
 $("#ed-library").addEventListener("change", (event) => {
