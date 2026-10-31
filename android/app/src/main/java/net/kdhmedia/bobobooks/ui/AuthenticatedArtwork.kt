@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,12 +38,14 @@ fun AuthenticatedArtwork(
         }.build()
         ImageRequest.Builder(context).data(url).httpHeaders(headers).build()
     }
-    // The tile shows through while loading and when there is no artwork, so rows keep one shape.
-    Box(modifier.clip(RoundedCornerShape(cornerRadius)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    // The tile shows through while loading and when there is no artwork, so rows keep one shape. It shimmers only while an image is on its way.
+    var loading by remember(model) { mutableStateOf(url.isNotBlank()) }
+    Box(modifier.clip(RoundedCornerShape(cornerRadius)).then(if (loading) Modifier.shimmer() else Modifier.background(MaterialTheme.colorScheme.surfaceVariant))) {
         if (url.isNotBlank()) AsyncImage(
             model = model,
             contentDescription = "Artwork for $title",
             contentScale = contentScale,
+            onState = { loading = it is coil3.compose.AsyncImagePainter.State.Loading || it is coil3.compose.AsyncImagePainter.State.Empty },
             modifier = Modifier.fillMaxSize(),
         )
     }

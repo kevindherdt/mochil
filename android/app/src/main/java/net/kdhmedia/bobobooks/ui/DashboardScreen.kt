@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -76,7 +79,7 @@ fun DashboardScreen(
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
       LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.loading && state.reading.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
-            item { AccessibleLoadingIndicator("Loading Home", Modifier.fillMaxWidth().height(180.dp), size = 30.dp) }
+            item { HomeSkeleton() }
         } else if (state.error != null) {
             item {
                 Column(
@@ -132,8 +135,8 @@ private fun WatchingRow(item: VideoItem, artworkUrl: String, authorizationHeader
     var menuExpanded by remember { mutableStateOf(false) }
     Box {
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Continue watching ${item.displayTitle}", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
-            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(horizontal = 20.dp, vertical = 8.dp),
+        Modifier.homeCard().combinedClickable(onClickLabel = "Continue watching ${item.displayTitle}", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
+            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         AuthenticatedArtwork(artworkUrl, authorizationHeader, item.displayTitle, Modifier.size(width = 72.dp, height = 44.dp))
@@ -153,7 +156,7 @@ private fun WatchingRow(item: VideoItem, artworkUrl: String, authorizationHeader
 @Composable
 private fun HeldRow(item: ContinueReading, coverUrl: String, authorizationHeader: String?, label: String, action: String, onAction: () -> Unit) {
     val title = dashboardReadingTitle(item.book)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.homeCard().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         AuthenticatedArtwork(coverUrl, authorizationHeader, item.book.title, Modifier.size(width = 40.dp, height = 56.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -175,14 +178,15 @@ private fun ReadingRow(item: ContinueReading, coverUrl: String, authorizationHea
     var menuExpanded by remember { mutableStateOf(false) }
     Box {
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Continue reading $title", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
-            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(horizontal = 20.dp, vertical = 8.dp),
+        Modifier.homeCard().combinedClickable(onClickLabel = "Continue reading $title", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
+            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         AuthenticatedArtwork(coverUrl, authorizationHeader, item.book.title, Modifier.size(width = 40.dp, height = 56.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${(fraction * 100).toInt()}% read", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(progress = { fraction.toFloat() }, Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)), drawStopIndicator = {})
             if (item.book.readAlong) ReadAlongLabel()
         }
     }
@@ -204,8 +208,8 @@ private fun ListeningRow(item: ContinueListening, artworkUrl: String, authorizat
     var menuExpanded by remember { mutableStateOf(false) }
     Box {
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Continue listening to ${item.track.title}", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
-            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(horizontal = 20.dp, vertical = 8.dp),
+        Modifier.homeCard().combinedClickable(onClickLabel = "Continue listening to ${item.track.title}", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
+            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         AuthenticatedArtwork(artworkUrl, authorizationHeader, item.track.title, Modifier.size(48.dp))

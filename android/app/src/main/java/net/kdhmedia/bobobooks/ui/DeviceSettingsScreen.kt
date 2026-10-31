@@ -117,7 +117,7 @@ fun DeviceSettingsScreen(
                 FilterChip(selected = category == choice, onClick = { category = choice }, label = { Text(choice.label) })
             }
         }
-        when (category) {
+        SettingsSurface { when (category) {
             SettingsCategory.General -> {
                 SectionTitle("Server")
                 Text("Connected server", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -152,7 +152,7 @@ fun DeviceSettingsScreen(
                 PerformanceSettings(diagnosticsState, onDiagnosticsEnabled, onSendDiagnostics, onClearDiagnostics)
                 CrashSettings(crashState, onSendCrashReport, onDiscardCrashReport)
             }
-        }
+        } }
     }
     if (showDeletion) AnnotationDeletionDialog(
         confirmation = confirmation,
@@ -318,7 +318,7 @@ private fun AnnotationDeletionDialog(confirmation: String, deleting: Boolean, on
 }
 
 @Composable
-internal fun SectionTitle(title: String) = Text(title, modifier = Modifier.padding(start = 8.dp, top = 28.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+internal fun SectionTitle(title: String) = Text(title, modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 2.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 
 @Composable
 private fun ReleaseNoteSection(title: String, items: List<String>) {
