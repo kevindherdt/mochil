@@ -1,0 +1,32 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { recentPages, sinceText, vaultHomeHTML } from '../static/vault-home.js'
+
+const esc = text => String(text)
+const now = Date.parse('2026-10-31T12:00:00Z')
+const pages = [
+  { id: 'a', path: 'Work/old.md', title: 'Old', format: 'md', modified: '2026-10-01T00:00:00Z' },
+  { id: 'b', path: 'new.md', title: 'New', format: 'md', modified: '2026-10-31T08:00:00Z' },
+  { id: 'c', path: 'pic.png', title: 'Pic', format: 'png', modified: '2026-10-31T09:00:00Z' },
+  { kind: 'folder', path: 'Work' },
+]
+
+test('recent pages are the newest markdown pages first', () => {
+  assert.deepEqual(recentPages(pages).map(page => page.id), ['b', 'a'])
+})
+
+test('dates read as words for the last week', () => {
+  assert.equal(sinceText('2026-10-31T01:00:00Z', now), 'Today')
+  assert.equal(sinceText('2026-10-30T01:00:00Z', now), 'Yesterday')
+  assert.equal(sinceText('2026-10-28T01:00:00Z', now), '3 days ago')
+})
+
+test('the home offers actions and recent pages; read-only vaults get no write actions; an empty vault keeps the message', () => {
+  const html = vaultHomeHTML(pages, { message: 'x', writable: true, escapeHTML: esc, now })
+  assert.match(html, /data-vault-create="page"/)
+  assert.match(html, /data-vault-daily/)
+  assert.match(html, /data-document="b"/)
+  const readOnly = vaultHomeHTML(pages, { message: 'x', writable: false, escapeHTML: esc, now })
+  assert.doesNotMatch(readOnly, /data-vault-create|data-vault-daily/)
+  assert.equal(vaultHomeHTML([], { message: 'No pages yet.', writable: true, escapeHTML: esc }), '<p class="vault-empty">No pages yet.</p>')
+})

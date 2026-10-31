@@ -22,7 +22,7 @@ function fixture() {
     isVaultPage, vaultPageEntries, createVaultPageResolver, parseVaultReference, jumpToVaultHeading,
     localStorage:{getItem(){return null},setItem(){}}, matchMedia:()=>({matches:false}),
     CSS:{escape:String}, renderMarkdown:String, bindCodeCopy(){}, mountDocumentLibrary(){},
-    createVaultMarkdownRenderer:()=>String,
+    createVaultMarkdownRenderer:()=>String, vaultHomeHTML:(entries,o)=>'<p class="vault-empty">'+o.message+'</p>',
     bindVaultTasks(){}, vaultNoteHTML:()=>'', mountVaultOutline(){}, dropRepeatedTitle(){}, mountBacklinks(){}, mountVaultExtras:()=>({openSwitcher(){},showTag(){},noteOpened(){}}), graphButtonHTML:"", mountVaultSwitcher:()=>({open(){}}), newPagePath:v=>v,
     mountVaultCreate(){}, mountVaultEditor(){}, launchVaultEditor(){}, createVaultTree:()=>()=>'',
     createContinuousPager:()=>({refresh(){}}), createBoundedWindow:()=>({reset(){}}),

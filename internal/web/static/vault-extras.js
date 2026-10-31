@@ -5,6 +5,7 @@ import { mountVaultDrag } from './vault-dnd.js?v=1'
 import { openTagPage, loadTags } from './vault-tags.js?v=1'
 import { newPagePath } from './vault-find.js?v=1'
 import { createVaultTabs } from './vault-tabs.js?v=1'
+import { vaultHomeHTML } from './vault-home.js?v=2'
 import { isVaultPage } from './vault-pages.js?v=1'
 import { dailyPath, defaultDaily, dailyTemplate, templatePages, expandTemplate, formatDate, DAILY_FOLDER } from './vault-daily.js?v=1'
 
@@ -13,6 +14,7 @@ export const graphButtonHTML = '<button type="button" class="vault-graph-open" d
 export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library, items, entries, writable, active, openText, reload, expandFolder = () => {} }) {
   const inVault = () => document.body?.classList.contains('vault-reading')
   const pageById = id => items().find(entry => entry.id === id)
+  const homeHTML = () => vaultHomeHTML(items(), { message: 'Choose a page from the vault.', writable: writable(), escapeHTML })
 
   function showTag(tag) {
     const pane = $('#documents .vault-pane')
@@ -169,7 +171,7 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
       const wasActive = tabs.active === close.dataset.tabClose
       const next = tabs.close(close.dataset.tabClose)
       if (wasActive && next && pageByPath(next)) openText(pageByPath(next))
-      else if (wasActive) { pane().innerHTML = '<p class="vault-empty">Choose a page from the vault.</p>'; tabs.mount(pane()) }
+      else if (wasActive) { pane().innerHTML = homeHTML(); tabs.mount(pane()) }
       else tabs.mount(pane())
     } else if (tab && pageByPath(tab.dataset.tabPath)) openText(pageByPath(tab.dataset.tabPath))
   })
