@@ -32,6 +32,7 @@ type readingView struct {
 	Revision     int64   `json:"revision"`
 	DeviceID     string  `json:"device_id,omitempty"`
 	Finished     bool    `json:"finished,omitempty"`
+	Status       string  `json:"status,omitempty"`
 	FinishedAt   int64   `json:"finished_at,omitempty"`
 	KoSyncSeenAt int64   `json:"kosync_seen_at,omitempty"`
 }
@@ -102,12 +103,16 @@ func (m *multiServer) readingView(position readingPosition) (readingView, bool) 
 	if !ok {
 		return readingView{}, false
 	}
-	return readingView{bookView: m.bookView(lib, book), CFI: position.CFI, Fraction: position.Fraction, UpdatedAt: position.UpdatedAt, Revision: position.Revision, DeviceID: position.DeviceID, Finished: position.Finished, FinishedAt: position.FinishedAt, KoSyncSeenAt: position.KoSyncSeenAt}, true
+	return readingView{bookView: m.bookView(lib, book), CFI: position.CFI, Fraction: position.Fraction, UpdatedAt: position.UpdatedAt, Revision: position.Revision, DeviceID: position.DeviceID, Finished: position.Finished, Status: position.Status, FinishedAt: position.FinishedAt, KoSyncSeenAt: position.KoSyncSeenAt}, true
 }
 
 func (m *multiServer) apiReading(w http.ResponseWriter, r *http.Request) {
 	if m.reading == nil || r.Method != http.MethodGet {
 		http.NotFound(w, r)
+		return
+	}
+	if r.URL.Query().Get("held") == "true" {
+		writeJSON(w, http.StatusOK, m.heldReadingViews(m.readingAccount(r)))
 		return
 	}
 	finished := r.URL.Query().Get("finished") == "true"

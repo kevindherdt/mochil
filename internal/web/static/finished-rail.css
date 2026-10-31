@@ -7,6 +7,6 @@
 .finished-rail>summary b{padding:2px 9px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--kind-book) 16%,transparent);color:var(--kind-book);font-size:var(--fs-12)}
 .finished-rail[open]>summary{color:var(--text)}
 .finished-track{padding-top:12px}
-.finished-item .finished-restore{position:absolute;top:20px;right:20px;min-height:30px;padding:0 12px;border:1px solid color-mix(in srgb,var(--text) 25%,transparent);border-radius:var(--r-pill);background:color-mix(in srgb,var(--bg) 72%,transparent);color:var(--text);font:650 var(--fs-12) "Source Sans",sans-serif;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.finished-item .finished-restore:hover{border-color:var(--accent);color:var(--accent)}
-.finished-item .finished-restore:disabled{opacity:.5}
+.finished-item :is(.finished-restore,.held-resume){position:absolute;top:20px;right:20px;min-height:30px;padding:0 12px;border:1px solid color-mix(in srgb,var(--text) 25%,transparent);border-radius:var(--r-pill);background:color-mix(in srgb,var(--bg) 72%,transparent);color:var(--text);font:650 var(--fs-12) "Source Sans",sans-serif;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.finished-item :is(.finished-restore,.held-resume):hover{border-color:var(--accent);color:var(--accent)}
+.finished-item :is(.finished-restore,.held-resume):disabled{opacity:.5}

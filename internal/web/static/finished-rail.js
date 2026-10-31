@@ -1,4 +1,5 @@
-import { jumpCardHTML } from './jump-back-in.js?v=13'
+import { jumpCardHTML } from './jump-back-in.js?v=14'
+import { createHeldRail } from './held-rail.js?v=4'
 
 /** Books you have finished, on Home under "Jump back in": a folded list that opens on demand, so Home stays about what is next. */
 export function finishedBooks(books, isLibraryVisible = () => true, limit = 24) {
@@ -12,7 +13,8 @@ export function finishedCardHTML(item, escapeHTML) {
 
 export function createFinishedRail({ document, $, escapeHTML, requestJSON, isLibraryVisible, releaseCovers, installCoverFallbacks }) {
   let request = 0
-  async function load() {
+  const held = createHeldRail({ document, $, escapeHTML, requestJSON, isLibraryVisible, releaseCovers, installCoverFallbacks })
+  async function loadFinished() {
     const mine = ++request
     const section = $('#finished-rail'), track = $('#finished-track')
     if (!section || !track) return
@@ -31,8 +33,9 @@ export function createFinishedRail({ document, $, escapeHTML, requestJSON, isLib
       if (!button) return
       button.disabled = true
       const response = await fetch(`/api/reading/${encodeURIComponent(button.dataset.library)}/${encodeURIComponent(button.dataset.book)}/restore`, { method: 'POST' }).catch(() => null)
-      if (response?.ok) await load(); else button.disabled = false
+      if (response?.ok) await loadFinished(); else button.disabled = false
     })
   }
+  const load = () => Promise.all([loadFinished(), held.load()])
   return { load }
 }

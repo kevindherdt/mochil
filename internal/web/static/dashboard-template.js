@@ -7,6 +7,10 @@ export const dashboardHTML = `
     <summary><span>Finished</span><b id="finished-count"></b></summary>
     <div class="jump-track finished-track" id="finished-track"></div>
   </details>
+  <details class="finished-rail held-rail" id="held-rail" hidden>
+    <summary><span>On hold &amp; dropped</span><b id="held-count"></b></summary>
+    <div class="jump-track finished-track" id="held-track"></div>
+  </details>
   <div class="dashboard-lanes">
     <section class="reading-rail dashboard-reading" id="reading-rail" hidden>
       <header><h2 id="reading-heading">Continue reading</h2><button id="finished-toggle" aria-pressed="false">Finished</button></header>

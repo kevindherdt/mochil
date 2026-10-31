@@ -2,6 +2,7 @@ package reading
 
 import (
 	"errors"
+	"sort"
 	"time"
 )
 
@@ -71,4 +72,21 @@ func (s *Store) clear(account, libraryID, bookID string) (Position, error) {
 	previous := cloneStoreData(s.data)
 	delete(s.data.Accounts[account], readingKey(libraryID, bookID))
 	return Position{LibraryID: libraryID, BookID: bookID}, s.persistLocked(previous)
+}
+
+// ListHeld returns the books the reader put on hold or dropped, newest first.
+func (s *Store) ListHeld(account string, limit int) []Position {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var held []Position
+	for _, position := range s.data.Accounts[account] {
+		if position.Status != "" {
+			held = append(held, clonePosition(position))
+		}
+	}
+	sort.Slice(held, func(i, j int) bool { return positionBefore(held[i], held[j]) })
+	if limit > 0 && len(held) > limit {
+		held = held[:limit]
+	}
+	return held
 }
