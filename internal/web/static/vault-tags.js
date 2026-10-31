@@ -6,12 +6,12 @@ export async function loadTags(library, requestJSON) {
   return Array.isArray(data) ? data : []
 }
 
-export function tagPageHTML({ tag, pages, libraryName, escapeHTML }) {
+export function tagPageHTML({ tag, pages, libraryName, escapeHTML, heading = `#${tag}`, crumb = 'Tags', none = 'No pages use this tag.' }) {
   const rows = pages.map(page => {
     const folder = pageName(page).split('/').slice(0, -1).join(' / ')
     return `<li><button type="button" data-document="${escapeHTML(page.id)}"><span>${escapeHTML(page.title)}</span>${folder ? `<small>${escapeHTML(folder)}</small>` : ''}</button></li>`
   }).join('')
-  return `<header class="vault-notebar"><nav class="vault-crumbs" aria-label="Location"><span>${escapeHTML(libraryName || 'Vault')}</span><i aria-hidden="true">/</i><span>Tags</span></nav></header><h1 class="vault-title">#${escapeHTML(tag)}</h1><section class="vault-backlinks vault-tag-pages"><h2>Pages <span>${pages.length}</span></h2>${pages.length ? `<ul>${rows}</ul>` : '<p class="vault-empty">No pages use this tag.</p>'}</section>`
+  return `<header class="vault-notebar"><nav class="vault-crumbs" aria-label="Location"><span>${escapeHTML(libraryName || 'Vault')}</span><i aria-hidden="true">/</i><span>${escapeHTML(crumb)}</span></nav></header><h1 class="vault-title">${escapeHTML(heading)}</h1><section class="vault-backlinks vault-tag-pages"><h2>Pages <span>${pages.length}</span></h2>${pages.length ? `<ul>${rows}</ul>` : `<p class="vault-empty">${escapeHTML(none)}</p>`}</section>`
 }
 
 export async function openTagPage({ pane, tag, library, libraryName, items, requestJSON, escapeHTML }) {

@@ -370,3 +370,26 @@ func (s *Store) save(items []Item) error {
 	}
 	return os.Rename(name, s.cache)
 }
+
+// Properties lists the front-matter values of Markdown pages, with the pages that carry each.
+func (s *Store) Properties() ([]PropertyGroup, error) {
+	groups, err := s.text.Properties()
+	if err != nil {
+		return nil, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]PropertyGroup, 0, len(groups))
+	for _, group := range groups {
+		ids := make([]string, 0, len(group.IDs))
+		for _, id := range group.IDs {
+			if item, ok := s.byID[id]; ok && item.Format == "md" {
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 0 {
+			out = append(out, PropertyGroup{Key: group.Key, Value: group.Value, IDs: ids})
+		}
+	}
+	return out, nil
+}

@@ -72,7 +72,7 @@ test('tag search puts prefix matches and busy tags first', () => {
 test('the page view shows properties as rows and #tags as links, never inside code', () => {
   const render = createVaultMarkdownRenderer([], 'v')
   const html = render('---\ntags: [work]\nstatus: open\n---\n# T\nText #idea and `#code` and a # heading', 'T.md')
-  assert.match(html, /<dt>status<\/dt><dd><span>open<\/span>/)
+  assert.match(html, /<dt>status<\/dt><dd><span><a class="vault-prop" href="#prop:status=open">open<\/a><\/span>/)
   assert.match(html, /href="#tag:work"/)
   assert.match(html, /href="#tag:idea"/)
   assert.doesNotMatch(html, /href="#tag:code"/)

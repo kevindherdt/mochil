@@ -1,6 +1,7 @@
 import {renderMarkdown} from './markdown-renderer.js?v=1'
 import {createVaultAssetResolver} from './vault-assets.js?v=1'
 import {splitVaultFrontmatter, parseProperties} from './vault-frontmatter.js?v=2'
+import {propertyHref} from './vault-properties.js?v=3'
 
 const escapeHTML = value => String(value).replace(/[&<>"']/g, character => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
@@ -16,6 +17,7 @@ function propertyValue(key, value) {
   const wiki = /^\[\[([^\]|]+)(?:\|([^\]]+))?\]\]$/.exec(value)
   if (wiki) return `<a href="#vault:${encodeURIComponent(wiki[1].trim())}">${escapeHTML((wiki[2] || wiki[1]).trim())}</a>`
   if (/^tags?$/i.test(key)) return tagPill(value.replace(/^#/, ''))
+  if (value.length <= 60) return `<a class="vault-prop" href="${propertyHref(key, value)}">${escapeHTML(value)}</a>`
   return escapeHTML(value)
 }
 

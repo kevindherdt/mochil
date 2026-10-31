@@ -1,8 +1,9 @@
 // Wiring for the wiki's navigation helpers: quick switcher, tag pages and
 // drag-to-move. The library owns the data; this only connects the pieces.
-import { mountVaultSwitcher } from './vault-switcher.js?v=3'
+import { mountVaultSwitcher } from './vault-switcher.js?v=4'
 import { mountVaultDrag } from './vault-dnd.js?v=1'
-import { openTagPage, loadTags } from './vault-tags.js?v=1'
+import { openTagPage, loadTags } from './vault-tags.js?v=2'
+import { openPropertyPage, parsePropertyHref } from './vault-properties.js?v=3'
 import { newPagePath } from './vault-find.js?v=1'
 import { createVaultTabs } from './vault-tabs.js?v=1'
 import { vaultHomeHTML, tagRowHTML } from './vault-home.js?v=3'
@@ -19,6 +20,12 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
   function showTag(tag) {
     const pane = $('#documents .vault-pane')
     if (pane) openTagPage({ pane, tag, library: library(), libraryName: items()[0]?.library_name, items: items(), requestJSON, escapeHTML })
+      .catch(error => { pane.innerHTML = `<section class="document-reader-error"><p>${escapeHTML(error.message)}</p></section>` })
+  }
+
+  function showProperty({ key, value }) {
+    const pane = $('#documents .vault-pane')
+    if (pane) openPropertyPage({ pane, key, value, library: library(), libraryName: items()[0]?.library_name, items: items(), requestJSON, escapeHTML })
       .catch(error => { pane.innerHTML = `<section class="document-reader-error"><p>${escapeHTML(error.message)}</p></section>` })
   }
 
@@ -43,6 +50,12 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
   })
 
   const root = $('#documents')
+  root.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href^="#prop:"]')
+    if (!link) return
+    event.preventDefault()
+    showProperty(parsePropertyHref(link.getAttribute('href')))
+  })
   // The home page lists the vault's tags once they arrive.
   const fillHomeTags = () => {
     const box = root.querySelector('[data-home-tags]:not([data-filled])')

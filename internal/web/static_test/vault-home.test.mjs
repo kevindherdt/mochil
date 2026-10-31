@@ -38,3 +38,9 @@ test('the tag row lists the most used tags first and links each to its page', as
   assert.match(html, /href="#tag:a"/)
   assert.equal(tagRowHTML([], esc), '')
 })
+
+test('a property link carries its key and value and reads back', async () => {
+  const { propertyHref, parsePropertyHref } = await import('../static/vault-properties.js')
+  const href = propertyHref('Status', 'In progress = 2')
+  assert.deepEqual(parsePropertyHref(href), { key: 'status', value: 'In progress = 2' })
+})
