@@ -39,5 +39,12 @@ export function vaultHomeHTML(entries, { message, writable, escapeHTML, now }) {
     const folder = String(page.path || '').split('/').slice(0, -1).join(' / ')
     return `<li><button type="button" data-document="${escapeHTML(page.id)}"><strong>${escapeHTML(page.title)}</strong><small>${escapeHTML(folder)}</small><time>${escapeHTML(sinceText(page.modified, now))}</time></button></li>`
   }).join('')
-  return `<section class="vault-home"><h2>Pick up your notes</h2><div class="vault-home-actions">${actions}</div><h3>Recently edited</h3><ul class="vault-recent">${rows}</ul></section>`
+  return `<section class="vault-home"><h2>Pick up your notes</h2><div class="vault-home-actions">${actions}</div><div class="vault-home-tags" data-home-tags hidden></div><h3>Recently edited</h3><ul class="vault-recent">${rows}</ul></section>`
+}
+
+/** Fills the home's tag row once the tags have loaded: the most used first, each opening the pages that carry it. */
+export function tagRowHTML(groups, escapeHTML, limit = 24) {
+  const top = groups.slice().sort((a, b) => b.ids.length - a.ids.length || a.tag.localeCompare(b.tag)).slice(0, limit)
+  if (!top.length) return ''
+  return `<h3>Tags</h3><p>${top.map(group => `<a class="vault-tag" href="#tag:${encodeURIComponent(group.tag)}">#${escapeHTML(group.tag)} <small>${group.ids.length}</small></a>`).join('')}</p>`
 }

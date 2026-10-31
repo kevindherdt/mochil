@@ -10,11 +10,11 @@ import { createVaultTree } from "./vault-tree.js?v=3";
 import { bindCodeCopy } from "./code-copy.js?v=1";
 import { mountDocumentLibrary } from "./document-library-template.js?v=2";
 import { mountVaultCreate } from "./vault-create.js?v=1";
-import { vaultHomeHTML } from "./vault-home.js?v=2";
+import { vaultHomeHTML } from "./vault-home.js?v=3";
 import { vaultNoteHTML, mountVaultOutline, dropRepeatedTitle } from "./vault-note.js?v=3";
 import { launchVaultEditor } from "./vault-edit-launch.js?v=36";
 import { mountBacklinks } from "./vault-backlinks.js?v=1";
-import { mountVaultExtras, graphButtonHTML } from "./vault-extras.js?v=9";
+import { mountVaultExtras, graphButtonHTML } from "./vault-extras.js?v=12";
 import { createVaultAssetResolver } from "./vault-assets.js?v=1";
 
 export function createDocumentLibrary({

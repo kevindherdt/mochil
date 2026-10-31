@@ -30,3 +30,11 @@ test('the home offers actions and recent pages; read-only vaults get no write ac
   assert.doesNotMatch(readOnly, /data-vault-create|data-vault-daily/)
   assert.equal(vaultHomeHTML([], { message: 'No pages yet.', writable: true, escapeHTML: esc }), '<p class="vault-empty">No pages yet.</p>')
 })
+
+test('the tag row lists the most used tags first and links each to its page', async () => {
+  const { tagRowHTML } = await import('../static/vault-home.js')
+  const html = tagRowHTML([{ tag: 'b', ids: ['1'] }, { tag: 'a', ids: ['1', '2'] }], esc)
+  assert.ok(html.indexOf('#a') < html.indexOf('#b'))
+  assert.match(html, /href="#tag:a"/)
+  assert.equal(tagRowHTML([], esc), '')
+})

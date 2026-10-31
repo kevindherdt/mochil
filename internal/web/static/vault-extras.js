@@ -5,7 +5,7 @@ import { mountVaultDrag } from './vault-dnd.js?v=1'
 import { openTagPage, loadTags } from './vault-tags.js?v=1'
 import { newPagePath } from './vault-find.js?v=1'
 import { createVaultTabs } from './vault-tabs.js?v=1'
-import { vaultHomeHTML } from './vault-home.js?v=2'
+import { vaultHomeHTML, tagRowHTML } from './vault-home.js?v=3'
 import { isVaultPage } from './vault-pages.js?v=1'
 import { dailyPath, defaultDaily, dailyTemplate, templatePages, expandTemplate, formatDate, DAILY_FOLDER } from './vault-daily.js?v=1'
 
@@ -43,6 +43,14 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
   })
 
   const root = $('#documents')
+  // The home page lists the vault's tags once they arrive.
+  const fillHomeTags = () => {
+    const box = root.querySelector('[data-home-tags]:not([data-filled])')
+    if (!box) return
+    box.dataset.filled = 'true'
+    loadTags(library(), requestJSON).then(groups => { const html = tagRowHTML(groups, escapeHTML); if (html && box.isConnected) { box.innerHTML = html; box.hidden = false } }, () => {})
+  }
+  new MutationObserver(fillHomeTags).observe(root, { childList: true, subtree: true })
   // <details> toggles do not bubble, so listen while the event travels down.
   root.addEventListener('toggle', event => { if (event.target.open && event.target.matches?.('.vault-folder')) expandFolder(event.target) }, true)
   const say = message => {

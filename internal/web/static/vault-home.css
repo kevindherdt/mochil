@@ -13,3 +13,8 @@
 .vault-recent small{grid-area:f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
 .vault-recent small:empty{display:none}
 .vault-recent time{grid-area:d;align-self:center;color:var(--muted);font-size:var(--fs-13)}
+.vault-home-tags p{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.vault-home-tags .vault-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--surface);color:var(--text);text-decoration:none}
+.vault-home-tags .vault-tag:hover{border-color:var(--accent);color:var(--accent)}
+.vault-home-tags .vault-tag small{color:var(--muted)}
+.vault-home-tags h3{margin-top:30px}
