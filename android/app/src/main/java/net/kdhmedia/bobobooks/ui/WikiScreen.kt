@@ -126,6 +126,9 @@ private fun WikiTree(state: WikiState, bindings: WikiBindings, modifier: Modifie
             }
         }
     }
+    // Sorting every page on each recomposition would be wasted work in a large vault.
+    val recentPages = remember(state.entries) { recentWikiPages(state.entries) }
+    val recent = if (query.isBlank()) recentPages else emptyList()
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (searching) {
@@ -147,7 +150,6 @@ private fun WikiTree(state: WikiState, bindings: WikiBindings, modifier: Modifie
             }
             state.entries.isEmpty() -> Text("This vault has no pages yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                val recent = if (query.isBlank()) recentWikiPages(state.entries) else emptyList()
                 if (recent.isNotEmpty()) {
                     item(key = "recent-title", contentType = "title") {
                         Text("Recently edited", Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
