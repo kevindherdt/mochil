@@ -21,13 +21,13 @@ import { createSearchController } from "./search-controller.js?v=2";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
 import { createAppViewController } from "./app-view-controller.js?v=2";
-import { createViewRoute } from "./view-route.js?v=2";
+import { createViewRoute } from "./view-route.js?v=4";
 import { registerServiceWorker } from "./register-sw.js?v=2";
 import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
 import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=13";
 import { createLibraryLoader } from "./library-loader.js?v=4";
 import { createLibraryState } from "./library-state.js?v=2";
-import { createPublicationCatalogues } from "./publication-catalogues.js?v=23";
+import { createPublicationCatalogues } from "./publication-catalogues.js?v=25";
 import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
 import { createStatusToast } from "./status-toast.js?v=1";
 import { createLibraryMenu } from "./library-menu.js?v=3";
@@ -261,11 +261,11 @@ viewRoute = createViewRoute({
   hasLibrary: (id) => libraryState.visible().some((library) => library.id === id),
   showHome: () => viewController.show("dashboard"),
   showSettings: () => viewController.show("settings"),
-  getPlace: () => ({ tab: collectionMode ? "collections" : browseMode, collection: collectionMode ? collectionsController.openId() : "" }),
+  getPlace: () => ({ tab: collectionMode ? "collections" : browseMode, collection: collectionMode ? collectionsController.openId() : "", detail: collectionMode ? "" : (browseMode === "series" ? seriesCatalogue : browseMode === "authors" ? authorCatalogue : null)?.opened() || "" }),
   showLibrary: (id, place) => {
     collectionMode = place?.tab === "collections";
     if (place?.tab && !collectionMode) { browseMode = place.tab; localStorage.setItem("bobobooks-browse-by", place.tab); }
-    collectionsController.openOnLoad(place?.collection);
+    collectionsController.openOnLoad(place?.collection); (place?.tab === "series" ? seriesCatalogue : authorCatalogue)?.openOnLoad(place?.tab === "series" || place?.tab === "authors" ? place.detail : "");
     libraryState.select(id);
     viewController.show("library");
   },

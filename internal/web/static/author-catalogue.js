@@ -1,4 +1,5 @@
 import { visibleCatalogueBucket } from './catalog-scroll-position.js?v=1'
+import { createDetailRestore } from './detail-restore.js?v=3'
 import { createListReturn } from './catalogue-return.js?v=1'
 import { emptySpec, errorSpec, renderStatePanel } from './state-panel.js?v=2'
 
@@ -25,6 +26,7 @@ export function createAuthorCatalogue({
   let loading = false
   let pager
   const index = $('#series-index')
+  const restore = createDetailRestore()
 
   function installActions(search) {
     cards.installCoverFallbacks(index)
@@ -40,6 +42,7 @@ export function createAuthorCatalogue({
   async function open(author, search) {
     listReturn.remember()
     if (!author) return
+    restore.set(author.name)
     cards.releaseCovers(index)
     index.innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to authors"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(author.name)}</h2><p>${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</p></div></div><div class="series-focus-books"><p>Loading books…</p></div>`
     index.querySelector('.back-button').onclick = () => listReturn.restore()
@@ -96,15 +99,22 @@ export function createAuthorCatalogue({
       total = 0
       $('#status').textContent = 'Opening authors…'
     }
+    const wanted = append ? '' : restore.take()
+    if (!append) restore.set('')
     const params = new URLSearchParams({ limit: 80 })
     if (libraryState.selected()) params.set('library', libraryState.selected())
     if (getActiveBucket()) params.set('bucket', getActiveBucket())
     const search = $('#search').value.trim()
     if (search) params.set('q', search)
     if (append) params.set('offset', authors.length)
+    if (wanted) params.set('q', wanted)
     try {
       const result = await requestJSON(`/api/authors?${params}`, { signal: currentRequest.signal })
       if (getBrowseMode() !== 'authors' || request !== currentRequest) return false
+      if (wanted) {
+        open(result.data.find(item => item.name === wanted) || { library_id: libraryState.selected(), name: wanted }, '')
+        return true
+      }
       total = Number(result.response.headers.get('X-Total-Count')) || result.data.length
       $('#status').textContent = ''
       render(result.data, append, search)
@@ -135,5 +145,5 @@ export function createAuthorCatalogue({
     const bucket = visibleCatalogueBucket(index.querySelectorAll('.author-card[data-bucket], .author-row[data-bucket]'), top)
     if (bucket) setCurrentBucket(bucket)
   }
-  return { abort, bind, load, open, updateCurrentFromScroll }
+  return { abort, bind, load, open, updateCurrentFromScroll, openOnLoad: restore.openOnLoad, opened: restore.opened }
 }

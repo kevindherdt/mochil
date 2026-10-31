@@ -79,7 +79,12 @@ test("the tab and an opened collection are kept in the hash and restored after a
   assert.deepEqual(state.pushed, [], "changing the tab never adds a history entry");
   const again = fixture({ hash: "#/library/wiki/collections/abc%201" });
   again.route.restore();
-  assert.deepEqual(again.state.places, [{ tab: "collections", collection: "abc 1" }]);
-  assert.deepEqual(parsePlace("authors"), { tab: "authors", collection: "" });
-  assert.deepEqual(parsePlace("nonsense/x"), { tab: "", collection: "" });
+  assert.deepEqual(again.state.places, [{ tab: "collections", collection: "abc 1", detail: "" }]);
+  assert.deepEqual(parsePlace("authors"), { tab: "authors", collection: "", detail: "" });
+  assert.deepEqual(parsePlace("nonsense/x"), { tab: "", collection: "", detail: "" });
+});
+
+test("an opened series or author is named in the address and read back from it", () => {
+  assert.deepEqual(parsePlace("series/The%20Expanse"), { tab: "series", collection: "", detail: "The Expanse" });
+  assert.deepEqual(parsePlace("authors/Frank%20Herbert"), { tab: "authors", collection: "", detail: "Frank Herbert" });
 });

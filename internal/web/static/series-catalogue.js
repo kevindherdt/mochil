@@ -1,6 +1,7 @@
 import { visibleCatalogueBucket } from './catalog-scroll-position.js?v=1'
 import { bindSeriesHub, seriesHubHTML } from './series-hub.js?v=6'
 import { createListReturn } from './catalogue-return.js?v=1'
+import { createDetailRestore } from './detail-restore.js?v=3'
 import { emptySpec, errorSpec, renderStatePanel } from './state-panel.js?v=2'
 
 const stateHandlers = (retry) => ({
@@ -46,6 +47,7 @@ export function createSeriesCatalogue({
   let loading = false;
   let pager;
   const detailPagers = new Set();
+  const restore = createDetailRestore();
   const index = $("#series-index");
 
   const context = (item) => seriesContext(item, !libraryState.selected());
@@ -120,6 +122,7 @@ export function createSeriesCatalogue({
 
   async function open(item, search) {
     if (!item) return;
+    restore.set(item.name);
     listReturn.remember();
     disconnectDetailPagers();
     cards.releaseCovers(index);
@@ -233,18 +236,25 @@ export function createSeriesCatalogue({
       total = 0;
       $("#status").textContent = "Opening the series index…";
     }
+    const wanted = append ? "" : restore.take();
+    if (!append) restore.set("");
     const query = new URLSearchParams({ limit: 80 });
     if (libraryState.selected()) query.set("library", libraryState.selected());
     if (getActiveBucket()) query.set("bucket", getActiveBucket());
     const search = $("#search").value.trim();
     if (search) query.set("q", search);
     if (append) query.set("offset", groups.length);
+    if (wanted) query.set("q", wanted);
     try {
       const result = await requestJSON(`/api/series?${query}`, {
         signal: currentRequest.signal,
       });
       if (getBrowseMode() !== "series" || request !== currentRequest)
         return false;
+      if (wanted) {
+        open(result.data.find((item) => item.name === wanted) || { library_id: libraryState.selected(), name: wanted, count: 0, authors: [] }, "");
+        return true;
+      }
       total =
         Number(result.response.headers.get("X-Total-Count")) ||
         result.data.length;
@@ -290,5 +300,5 @@ export function createSeriesCatalogue({
     if (bucket) setCurrentBucket(bucket)
   }
 
-  return { abort, bind, load, open, updateCurrentFromScroll };
+  return { abort, bind, load, open, updateCurrentFromScroll, openOnLoad: restore.openOnLoad, opened: restore.opened };
 }

@@ -5,7 +5,7 @@ const TABS = ["series", "authors", "books", "collections"];
 
 export function parsePlace(rest) {
   const [tab, collection] = rest.split("/").map((part) => decodeURIComponent(part || ""));
-  return { tab: TABS.includes(tab) ? tab : "", collection: tab === "collections" ? collection : "" };
+  return { tab: TABS.includes(tab) ? tab : "", collection: tab === "collections" ? collection : "", detail: tab === "series" || tab === "authors" ? collection || "" : "" };
 }
 
 export function createViewRoute({ window, getView, getLibrary, hasLibrary, showHome, showSettings, showLibrary, getPlace = () => ({}) }) {
@@ -15,8 +15,9 @@ export function createViewRoute({ window, getView, getLibrary, hasLibrary, showH
     const view = getView();
     if (view === "settings") return "#/settings";
     if (view === "library" && getLibrary()) {
-      const { tab, collection } = getPlace();
-      const place = tab ? `/${tab}${collection ? `/${encodeURIComponent(collection)}` : ""}` : "";
+      const { tab, collection, detail } = getPlace();
+      const named = collection || detail;
+      const place = tab ? `/${tab}${named ? `/${encodeURIComponent(named)}` : ""}` : "";
       return `#/library/${encodeURIComponent(getLibrary())}${place}`;
     }
     return "#/";
