@@ -46,10 +46,11 @@ internal fun SeriesGrid(state: LibraryState, coverUrl: (SeriesSummary) -> String
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         items(state.series, key = { catalogueItemIdentityKey(it.libraryId, it.name) }) { series ->
-            Column(Modifier.combinedClickable(onClickLabel = "Open ${series.name}", role = Role.Button, onClick = { onOpen(series) }, onLongClickLabel = "Add ${series.name} to collection", onLongClick = { onCollect(series) }), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.gridCard().combinedClickable(onClickLabel = "Open ${series.name}", role = Role.Button, onClick = { onOpen(series) }, onLongClickLabel = "Add ${series.name} to collection", onLongClick = { onCollect(series) }).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box {
                     PublicationArtwork(coverUrl(series), header, "Cover of ${series.name}", Modifier.fillMaxWidth().aspectRatio(0.75f))
-                    Surface(Modifier.align(Alignment.TopEnd).padding(8.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+                    CollectButton("Add ${series.name} to a collection", { onCollect(series) }, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                    Surface(Modifier.align(Alignment.BottomEnd).padding(8.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
                         Text(seriesCountLabel(series.count), Modifier.padding(horizontal = 7.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)
                     }
                 }

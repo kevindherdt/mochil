@@ -26,6 +26,16 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -215,8 +225,7 @@ private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGro
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BrowseModeMenu(state.grouping, PublicationGrouping.entries.map { BrowseModeOption(it, publicationGroupingLabel(it)) }, "Publication", onGrouping)
-        Box(Modifier.weight(1f))
+        PublicationModeTabs(state.grouping, onGrouping, Modifier.weight(1f))
         if (state.grouping != PublicationGrouping.Collections) {
             IconButton(onClick = onToggleSearch) {
                 Icon(
@@ -257,4 +266,44 @@ private fun visibleBooks(state: LibraryState): List<BookSummary> {
             }
         }
         .toList()
+}
+
+private val PrimaryGroupings = listOf(PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Books, PublicationGrouping.Collections)
+
+/** The four ways of browsing as one row of pills, like the web; Continue and Recently added sit behind the dots. */
+@Composable
+private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (PublicationGrouping) -> Unit, modifier: Modifier = Modifier) {
+    var more by remember { mutableStateOf(false) }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    Row(
+        modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
+            .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), shape)
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            PrimaryGroupings.forEach { grouping ->
+                val on = grouping == selected
+                Text(
+                    if (grouping == PublicationGrouping.Books) "All" else publicationGroupingLabel(grouping),
+                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                        .selectable(on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(grouping) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.titleSmall, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                )
+            }
+        }
+        Box {
+            IconButton(onClick = { more = true }, Modifier.size(36.dp)) {
+                Icon(Icons.Default.MoreVert, "More ways to browse", tint = if (selected !in PrimaryGroupings) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.DropdownMenu(more, { more = false }) {
+                listOf(PublicationGrouping.Continue, PublicationGrouping.Recent).forEach { grouping ->
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(publicationGroupingLabel(grouping)) }, onClick = { more = false; onSelect(grouping) })
+                }
+            }
+        }
+    }
 }

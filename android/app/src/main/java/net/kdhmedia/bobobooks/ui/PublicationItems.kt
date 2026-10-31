@@ -120,10 +120,11 @@ internal fun BookList(books: List<BookSummary>, coverUrl: (BookSummary) -> Strin
 
 @Composable
 private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit) {
-    Column(Modifier.combinedClickable(onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) }, onLongClickLabel = "Add ${book.title} to collection", onLongClick = { onCollect(book) }), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.gridCard().combinedClickable(onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) }, onLongClickLabel = "Add ${book.title} to collection", onLongClick = { onCollect(book) }).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
             PublicationArtwork(coverUrl, header, "Cover of ${book.title}", Modifier.fillMaxWidth().aspectRatio(0.67f))
             if (book.readAlong) ReadAlongBadge(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp))
+            CollectButton("Add ${book.title} to a collection", { onCollect(book) }, Modifier.align(Alignment.TopEnd).padding(6.dp))
             if (book.readingFraction != null || book.finished) LinearProgressIndicator(
                 progress = { if (book.finished) 1f else book.readingFraction?.toFloat() ?: 0f },
                 modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.BottomCenter),

@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,4 +53,24 @@ internal fun StatusPill(text: String, positive: Boolean = false, modifier: Modif
         modifier.clip(RoundedCornerShape(50)).background(tone.copy(alpha = .16f)).padding(horizontal = 10.dp, vertical = 3.dp),
         style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tone,
     )
+}
+
+/** A cover card in a grid: the same bordered surface the web uses, so a cover and its title read as one object. */
+@Composable
+internal fun Modifier.gridCard(): Modifier = this
+    .clip(RoundedCornerShape(18.dp))
+    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .5f))
+    .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), RoundedCornerShape(18.dp))
+
+/** The small round "add to a collection" button on a cover. */
+@Composable
+internal fun CollectButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.material3.Surface(
+        onClick, modifier.size(32.dp), shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = .78f), contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        androidx.compose.foundation.layout.Box(Modifier.semantics { contentDescription = label }, contentAlignment = androidx.compose.ui.Alignment.Center) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.BookmarkAdd, null, Modifier.size(18.dp))
+        }
+    }
 }
