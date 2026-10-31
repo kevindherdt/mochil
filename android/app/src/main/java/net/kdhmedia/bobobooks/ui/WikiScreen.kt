@@ -52,6 +52,7 @@ import net.kdhmedia.bobobooks.wiki.WikiMarkdownDocument
 import net.kdhmedia.bobobooks.wiki.WikiState
 import net.kdhmedia.bobobooks.wiki.parseWikiMarkdownDocument
 import net.kdhmedia.bobobooks.wiki.WikiTreeIndex
+import net.kdhmedia.bobobooks.wiki.recentWikiPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -146,6 +147,21 @@ private fun WikiTree(state: WikiState, bindings: WikiBindings, modifier: Modifie
             }
             state.entries.isEmpty() -> Text("This vault has no pages yet.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
             else -> LazyColumn(Modifier.fillMaxSize()) {
+                val recent = if (query.isBlank()) recentWikiPages(state.entries) else emptyList()
+                if (recent.isNotEmpty()) {
+                    item(key = "recent-title", contentType = "title") {
+                        Text("Recently edited", Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items(recent, key = { "recent:${it.path}" }, contentType = { "recent" }) { entry ->
+                        WikiTreeRow(entry, false, state.page?.id == entry.id, bindings.toggle, flat = true) { selected ->
+                            if (state.editing && state.draft != state.page?.content.orEmpty()) pendingSelection = selected
+                            else bindings.select(selected)
+                        }
+                    }
+                    item(key = "all-title", contentType = "title") {
+                        Text("All pages", Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 2.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 items(visibleEntries, key = { "${it.kind}:${it.path}" }, contentType = { it.kind }) { entry ->
                     WikiTreeRow(entry, entry.path in state.expanded, state.page?.id == entry.id, bindings.toggle) { selected ->
                         if (state.editing && state.draft != state.page?.content.orEmpty()) pendingSelection = selected
@@ -165,16 +181,23 @@ private fun WikiTree(state: WikiState, bindings: WikiBindings, modifier: Modifie
 }
 
 @Composable
-private fun WikiTreeRow(entry: WikiEntry, expanded: Boolean, selected: Boolean, onToggle: (String) -> Unit, onSelect: (WikiEntry) -> Unit) {
+private fun WikiTreeRow(entry: WikiEntry, expanded: Boolean, selected: Boolean, onToggle: (String) -> Unit, flat: Boolean = false, onSelect: (WikiEntry) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable { if (entry.isFolder) onToggle(entry.path) else onSelect(entry) }
-            .padding(start = (12 + entry.depth * 16).dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = (12 + (if (flat) 0 else entry.depth) * 16).dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (entry.isFolder) Icon(if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight, contentDescription = if (expanded) "Collapse folder" else "Expand folder")
         Icon(if (entry.isFolder) Icons.Default.Folder else Icons.Outlined.Description, contentDescription = null, tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
             Text(entry.label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+            if (flat && entry.path.contains('/')) Text(
+                entry.path.substringBeforeLast('/').replace("/", " / "),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (entry.matchSnippet.isNotBlank()) Text(
                 entry.matchSnippet,
                 maxLines = 2,

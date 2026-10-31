@@ -146,7 +146,7 @@ internal class WikiClient : WikiRemote {
     private fun encode(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8.toString())
     private fun segment(value: String) = encode(value).replace("+", "%20")
     private fun JSONObject.wikiEntry() = WikiEntry(
-        optString("kind", "page"), optString("id"), getString("path"), optString("title"), optString("format"), optString("match_snippet"), optString("revision"),
+        optString("kind", "page"), optString("id"), getString("path"), optString("title"), optString("format"), optString("match_snippet"), optString("revision"), optString("modified"),
     )
 }
 

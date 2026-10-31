@@ -1,6 +1,6 @@
 package net.kdhmedia.bobobooks.wiki
 
-data class WikiEntry(val kind: String, val id: String = "", val path: String, val title: String = "", val format: String = "", val matchSnippet: String = "", val revision: String = "") {
+data class WikiEntry(val kind: String, val id: String = "", val path: String, val title: String = "", val format: String = "", val matchSnippet: String = "", val revision: String = "", val modified: String = "") {
     val isFolder get() = kind == "folder"
     val depth get() = path.count { it == '/' }
     val label get() = if (isFolder) path.substringAfterLast('/') else title.ifBlank { path.substringAfterLast('/').substringBeforeLast('.') }
