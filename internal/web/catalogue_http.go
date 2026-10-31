@@ -39,6 +39,7 @@ type bookReadingProgressView struct {
 	Fraction  float64 `json:"fraction"`
 	UpdatedAt int64   `json:"updated_at"`
 	Finished  bool    `json:"finished,omitempty"`
+	Status    string  `json:"status,omitempty"`
 }
 
 type bookNavigationView struct {
@@ -371,7 +372,7 @@ func (m *multiServer) bookViewWithProgress(account string, lib Library, book cat
 	}
 	position, exists := m.reading.Get(account, lib.ID, book.ID)
 	if exists {
-		view.Reading = &bookReadingProgressView{Fraction: position.Fraction, UpdatedAt: position.UpdatedAt, Finished: position.Finished}
+		view.Reading = &bookReadingProgressView{Fraction: position.Fraction, UpdatedAt: position.UpdatedAt, Finished: position.Finished, Status: position.Status}
 	}
 	return view
 }

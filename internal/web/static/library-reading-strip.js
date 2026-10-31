@@ -1,4 +1,4 @@
-import { bookReadingState } from './book-progress.js?v=1'
+import { bookReadingState } from './book-progress.js?v=2'
 
 const LIMIT = 6
 const FRESH_MS = 20_000

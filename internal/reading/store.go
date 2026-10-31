@@ -179,6 +179,9 @@ func (s *Store) SetDismissed(account, libraryID, bookID string, dismissed bool) 
 	}
 	previous := cloneStoreData(s.data)
 	position.Dismissed = dismissed
+	if !dismissed {
+		position.Status = ""
+	}
 	position.Revision++
 	positions[key] = position
 	return clonePosition(position), s.persistLocked(previous)

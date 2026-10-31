@@ -1,4 +1,4 @@
-import { createBookCards } from "./book-cards.js?v=14";
+import { createBookCards } from "./book-cards.js?v=16";
 import { createCollections } from "./collections.js?v=19";
 import { createReadingDashboard } from "./reading-dashboard.js?v=16";
 import { createJumpBackIn } from "./jump-back-in.js?v=13";
@@ -7,7 +7,7 @@ import { createDeferredAudioController } from "./deferred-audio-controller.js?v=
 import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=98";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=3";
-import { createBookSelection } from "./book-selection.js?v=2";
+import { createBookSelection } from "./book-selection.js?v=4";
 import { createCatalogAlphabet } from "./catalog-alphabet.js?v=3";
 import { createMediaSectionNavigator } from "./media-section-navigator.js?v=2";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
@@ -27,7 +27,7 @@ import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
 import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=13";
 import { createLibraryLoader } from "./library-loader.js?v=4";
 import { createLibraryState } from "./library-state.js?v=2";
-import { createPublicationCatalogues } from "./publication-catalogues.js?v=22";
+import { createPublicationCatalogues } from "./publication-catalogues.js?v=23";
 import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
 import { createStatusToast } from "./status-toast.js?v=1";
 import { createLibraryMenu } from "./library-menu.js?v=3";
@@ -80,7 +80,7 @@ const collectionsController = createCollections({
   },
 });
 collectionsController.bind();
-createBookSelection({ document, collections: collectionsController });
+createBookSelection({ document, collections: collectionsController, reload: () => loadCurrentView() });
 loadPlaybackQualityPolicy(requestJSON);
 
 let libraryLoader;

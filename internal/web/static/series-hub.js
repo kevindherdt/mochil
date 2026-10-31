@@ -1,5 +1,5 @@
 import { applyCoverTint } from './cover-tint.js?v=3'
-import { bookReadingState } from './book-progress.js?v=1'
+import { bookReadingState } from './book-progress.js?v=2'
 
 const BACK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>'
 

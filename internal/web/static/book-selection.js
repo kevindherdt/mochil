@@ -1,8 +1,10 @@
 // Pick several books and act on them together. One way in on every device:
 // the card menu's Select. Shortcuts: Ctrl/Shift-click, or press and hold on touch.
+import { createBookStatus } from './book-status.js?v=2'
 const HOLD_MS = 480
 
-export function createBookSelection({ document, collections }) {
+export function createBookSelection({ document, collections, reload }) {
+  createBookStatus({ document, reload })
   const chosen = new Map()
   let bar
   let holdTimer

@@ -142,7 +142,7 @@ func (m *multiServer) readingViews(account string, finished bool, libraryID stri
 func (m *multiServer) apiReadingBook(w http.ResponseWriter, r *http.Request) {
 	remainder := strings.TrimPrefix(r.URL.Path, "/api/reading/")
 	action := ""
-	for _, suffix := range []string{"/finish", "/restore", "/dismiss", "/show", "/kosync-seen", "/kosync-link", "/history"} {
+	for _, suffix := range []string{"/finish", "/restore", "/dismiss", "/show", "/status", "/kosync-seen", "/kosync-link", "/history"} {
 		if strings.HasSuffix(remainder, suffix) {
 			action, remainder = strings.TrimPrefix(suffix, "/"), strings.TrimSuffix(remainder, suffix)
 			break
@@ -155,6 +155,10 @@ func (m *multiServer) apiReadingBook(w http.ResponseWriter, r *http.Request) {
 	}
 	account := m.readingAccount(r)
 	if action != "" {
+		if action == "status" {
+			m.apiReadingStatus(w, r, lib, book, account)
+			return
+		}
 		if action == "history" {
 			switch r.Method {
 			case http.MethodGet:

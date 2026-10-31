@@ -41,6 +41,7 @@ type Position struct {
 	Finished        bool              `json:"finished,omitempty"`
 	FinishedAt      int64             `json:"finished_at,omitempty"`
 	Dismissed       bool              `json:"dismissed,omitempty"`
+	Status          string            `json:"status,omitempty"` // on_hold or dropped; empty otherwise
 	KoSyncSeenAt    int64             `json:"kosync_seen_at,omitempty"`
 	KoSyncDocument  string            `json:"kosync_document,omitempty"`
 	KoSyncDocuments []string          `json:"kosync_documents,omitempty"`

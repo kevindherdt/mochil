@@ -1,5 +1,6 @@
 import { createBoundedImageLoader } from './bounded-image-loader.js?v=3'
-import { bookReadingState } from './book-progress.js?v=1'
+import { bookReadingState } from './book-progress.js?v=2'
+import { statusMenuHTML } from './book-status.js?v=2'
 import { readAlongMarkup } from './read-along-badge.js?v=2'
 
 export function createBookCards({ escapeHTML }) {
@@ -11,7 +12,7 @@ const imageLoader = createBoundedImageLoader()
 
 function bookMenu(book, overlay = false) {
   const title = escapeHTML(book.title)
-  return `<details class="book-more${overlay ? ' book-more--overlay' : ''}"><summary aria-label="More options for ${title}">${moreIcon}</summary><div><button type="button" class="book-select">${selectIcon}<span>Select</span></button><button class="collection-save" data-type="book" data-library="${escapeHTML(book.library_id)}" data-book="${escapeHTML(book.id)}">${bookmarkIcon}<span>Save to collection</span></button><a href="${book.download_url}" download>${downloadIcon}<span>Download</span></a></div></details>`
+  return `<details class="book-more${overlay ? ' book-more--overlay' : ''}"><summary aria-label="More options for ${title}">${moreIcon}</summary><div><button type="button" class="book-select">${selectIcon}<span>Select</span></button><button class="collection-save" data-type="book" data-library="${escapeHTML(book.library_id)}" data-book="${escapeHTML(book.id)}">${bookmarkIcon}<span>Save to collection</span></button>${statusMenuHTML(book, escapeHTML)}<a href="${book.download_url}" download>${downloadIcon}<span>Download</span></a></div></details>`
 }
 
 function author(book) {

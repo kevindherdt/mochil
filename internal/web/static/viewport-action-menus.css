@@ -3,6 +3,7 @@
     content-visibility:visible!important;
     contain:none!important;
     z-index:90!important;
+    transform:none!important;
   }
   :is(.audio-more,.book-more,.document-more).viewport-menu>div{
     position:fixed!important;
