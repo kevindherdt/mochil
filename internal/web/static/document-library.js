@@ -1,5 +1,5 @@
 import { renderMarkdown } from "./markdown-renderer.js?v=1";
-import { createVaultMarkdownRenderer } from "./vault-markdown.js?v=5";
+import { createVaultMarkdownRenderer } from "./vault-markdown.js?v=6";
 import { parseVaultReference, jumpToVaultHeading } from "./vault-heading.js?v=1";
 import { createVaultPageResolver } from "./vault-page-resolver.js?v=1";
 import { bindVaultTasks } from "./vault-task.js?v=1";
@@ -14,7 +14,7 @@ import { vaultHomeHTML } from "./vault-home.js?v=3";
 import { vaultNoteHTML, mountVaultOutline, dropRepeatedTitle } from "./vault-note.js?v=3";
 import { launchVaultEditor } from "./vault-edit-launch.js?v=36";
 import { mountBacklinks } from "./vault-backlinks.js?v=1";
-import { mountVaultExtras, graphButtonHTML } from "./vault-extras.js?v=14";
+import { mountVaultExtras, graphButtonHTML } from "./vault-extras.js?v=17";
 import { createVaultAssetResolver } from "./vault-assets.js?v=1";
 
 export function createDocumentLibrary({

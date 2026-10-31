@@ -4,6 +4,7 @@ import { mountVaultSwitcher } from './vault-switcher.js?v=4'
 import { mountVaultDrag } from './vault-dnd.js?v=1'
 import { openTagPage, loadTags } from './vault-tags.js?v=2'
 import { openPropertyPage, parsePropertyHref } from './vault-properties.js?v=3'
+import { editableRows, openPropertiesDialog, withProperties } from './vault-properties-edit.js?v=3'
 import { newPagePath } from './vault-find.js?v=1'
 import { createVaultTabs } from './vault-tabs.js?v=1'
 import { vaultHomeHTML, tagRowHTML } from './vault-home.js?v=3'
@@ -50,6 +51,24 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
   })
 
   const root = $('#documents')
+  root.addEventListener('click', async event => {
+    if (!event.target.closest?.('[data-edit-properties]') || !writable()) return
+    event.preventDefault()
+    const item = items().find(entry => entry.id === active())
+    if (!item) return
+    const { data } = await requestJSON(item.text_url)
+    const rows = editableRows(data.content)
+    if (!rows) return
+    openPropertiesDialog({
+      document, rows, escapeHTML,
+      save: async next => {
+        await requestJSON(`/api/vaults/${encodeURIComponent(item.library_id)}/pages/${encodeURIComponent(item.id)}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revision: data.edit_revision, content: withProperties(data.content, next) }),
+        })
+        openText(item)
+      },
+    })
+  })
   root.addEventListener('click', event => {
     const link = event.target.closest?.('a[href^="#prop:"]')
     if (!link) return

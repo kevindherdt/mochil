@@ -49,3 +49,15 @@ body.vault-reading .vault-library-view .vault-browser{width:100%;margin-inline:0
 body.vault-reading #document-index{padding-inline:0}
 .vault-properties a.vault-prop{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}
 .vault-properties a.vault-prop:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.vault-properties-edit{margin:6px 0 0;padding:4px 12px;border:1px solid var(--line);border-radius:var(--r-pill);background:none;color:var(--muted);font:inherit;font-size:var(--fs-13);cursor:pointer}
+.vault-properties-edit:hover{border-color:var(--accent);color:var(--accent)}
+.vault-prop-dialog{width:min(34rem,calc(100vw - 32px));padding:20px;border:1px solid var(--line);border-radius:var(--r-16);background:var(--surface);color:var(--text)}
+.vault-prop-dialog::backdrop{background:rgb(0 0 0/.45)}
+.vault-prop-dialog h2{margin:0 0 14px;font:650 22px/1.1 Newsreader,Georgia,serif}
+.prop-row{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
+.prop-row input{min-height:var(--control-h,40px);padding:0 10px;border:1px solid var(--line);border-radius:var(--control-r,8px);background:var(--bg,transparent);color:inherit;font:inherit}
+.prop-row button{width:36px;border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer}
+.prop-actions{display:flex;align-items:center;gap:14px;margin:12px 0}
+.prop-actions label{color:var(--muted);font-size:var(--fs-13)}
+.prop-error{min-height:1.2em;margin:0;color:var(--danger,#d64545)}
+.vault-prop-dialog footer{display:flex;justify-content:flex-end;gap:8px}

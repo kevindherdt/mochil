@@ -21,11 +21,11 @@ function propertyValue(key, value) {
   return escapeHTML(value)
 }
 
-function propertiesHTML(text) {
+function propertiesHTML(text, writable = false) {
   const rows = parseProperties(text)
   if (!rows) return `<details class="vault-properties"><summary>Properties</summary><pre><code>${escapeHTML(text)}</code></pre></details>`
   const body = rows.map(row => `<div><dt>${escapeHTML(row.key)}</dt><dd>${row.values.map(value => `<span${row.list ? ' class="vault-chip"' : ''}>${propertyValue(row.key, value)}</span>`).join('')}</dd></div>`).join('')
-  return `<details class="vault-properties"><summary>Properties</summary><dl>${body}</dl></details>`
+  return `<details class="vault-properties"><summary>Properties</summary><dl>${body}</dl>${writable ? '<button type="button" class="vault-properties-edit" data-edit-properties>Edit</button>' : ''}</details>`
 }
 
 // A #tag starts a word and is not digits only; headings ("# Title") never match.
@@ -39,7 +39,7 @@ export function createVaultMarkdownRenderer(entries, libraryId) {
   const resolve = createVaultAssetResolver(entries, libraryId)
   return (value, pagePath, {writable = false} = {}) => {
     const {properties, body} = splitVaultFrontmatter(value)
-    const metadata = properties?.trim() ? propertiesHTML(properties) : ''
+    const metadata = properties?.trim() ? propertiesHTML(properties, writable) : ''
     return metadata + renderMarkdown(body, {
     tables: true,
     renderTask(text, offset, renderInline) {

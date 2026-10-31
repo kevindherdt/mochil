@@ -44,3 +44,14 @@ test('a property link carries its key and value and reads back', async () => {
   const href = propertyHref('Status', 'In progress = 2')
   assert.deepEqual(parsePropertyHref(href), { key: 'status', value: 'In progress = 2' })
 })
+
+test('properties are written back as simple YAML and the body is never touched', async () => {
+  const { propertiesToYAML, withProperties, editableRows } = await import('../static/vault-properties-edit.js')
+  const note = '---\nstatus: draft\naliases:\n  - One\n---\n# Title\n\nBody: stays #as is\n'
+  const rows = editableRows(note)
+  assert.equal(propertiesToYAML(rows), 'status: draft\naliases:\n  - One\n')
+  rows[0].values = ['in: progress']
+  assert.equal(withProperties(note, rows), '---\nstatus: "in: progress"\naliases:\n  - One\n---\n# Title\n\nBody: stays #as is\n')
+  assert.equal(withProperties(note, []), '# Title\n\nBody: stays #as is\n')
+  assert.equal(editableRows('# no header'), null)
+})
