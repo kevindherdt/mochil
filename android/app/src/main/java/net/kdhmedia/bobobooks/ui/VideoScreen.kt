@@ -240,9 +240,9 @@ private fun VideoShowGrid(state: VideoState, artworkUrl: (String) -> String, aut
 
 @Composable
 private fun VideoShowList(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onOpen: (VideoShow) -> Unit, onLoadMore: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp)) {
         rowItems(state.shows, key = { it.sourceName }) { show ->
-            Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.homeCard().clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, Modifier.size(width = 58.dp, height = 82.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(show.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -282,9 +282,9 @@ private fun VideoItems(state: VideoState, artworkUrl: (String) -> String, author
 
 @Composable
 private fun VideoItemList(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onPlay: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onLoadMore: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp)) {
         rowItems(state.items, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { item ->
-            VideoItemActionSurface(item, onPlay, onSetWatched) { actionModifier -> Row(actionModifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            VideoItemActionSurface(item, onPlay, onSetWatched) { actionModifier -> Row(Modifier.homeCard().then(actionModifier).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, if (item.episode > 0) Modifier.size(width = 96.dp, height = 54.dp) else Modifier.size(width = 72.dp, height = 96.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(item.displayTitle, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)

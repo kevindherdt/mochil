@@ -35,6 +35,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import net.kdhmedia.bobobooks.catalogue.readingStatus
+import net.kdhmedia.bobobooks.catalogue.ReadingStatus
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -108,7 +113,7 @@ internal fun BookGrid(books: List<BookSummary>, coverUrl: (BookSummary) -> Strin
 @Composable
 internal fun BookList(books: List<BookSummary>, coverUrl: (BookSummary) -> String?, header: String?, state: LibraryState?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit, onMore: () -> Unit, onRetry: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
-        items(books, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { book -> BookRow(book, coverUrl(book), header, onRead, onCollect) }
+        items(books, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { book -> BookRow(book, coverUrl(book), header, onRead, onCollect, card = true) }
         if (state != null) publicationPaging(state, onMore, onRetry)
     }
 }
@@ -130,9 +135,9 @@ private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRe
 }
 
 @Composable
-internal fun BookRow(book: BookSummary, coverUrl: String?, header: String?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit, indent: Boolean = false, showAuthors: Boolean = true) {
+internal fun BookRow(book: BookSummary, coverUrl: String?, header: String?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit, indent: Boolean = false, showAuthors: Boolean = true, card: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) }, onLongClickLabel = "Add ${book.title} to collection", onLongClick = { onCollect(book) }).padding(start = if (indent) 48.dp else 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        (if (card) Modifier.homeCard() else Modifier.fillMaxWidth()).combinedClickable(onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) }, onLongClickLabel = "Add ${book.title} to collection", onLongClick = { onCollect(book) }).padding(start = if (card) 12.dp else if (indent) 48.dp else 20.dp, end = if (card) 12.dp else 4.dp, top = if (card) 12.dp else 8.dp, bottom = if (card) 12.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -141,6 +146,7 @@ internal fun BookRow(book: BookSummary, coverUrl: String?, header: String?, onRe
             Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (showAuthors && book.authors.isNotEmpty()) Text(book.authors.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (book.readAlong) ReadAlongLabel(Modifier.padding(top = 2.dp))
+            book.readingStatus().takeIf { it == ReadingStatus.OnHold || it == ReadingStatus.Dropped }?.let { StatusPill(it.label, modifier = Modifier.padding(top = 4.dp)) }
             if (book.readingFraction != null || book.finished) LinearProgressIndicator(
                 progress = { if (book.finished) 1f else book.readingFraction?.toFloat() ?: 0f },
                 modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(3.dp),
@@ -173,11 +179,13 @@ internal fun PublicationArtwork(url: String?, header: String?, description: Stri
         val headers = NetworkHeaders.Builder().apply { if (header != null) set("Authorization", header) }.build()
         ImageRequest.Builder(context).data(url).httpHeaders(headers).build()
     }
+    var loading by remember(model) { mutableStateOf(!url.isNullOrBlank()) }
     AsyncImage(
         model = model,
         contentDescription = description,
         contentScale = ContentScale.Crop,
-        modifier = modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        onState = { loading = it is coil3.compose.AsyncImagePainter.State.Loading || it is coil3.compose.AsyncImagePainter.State.Empty },
+        modifier = modifier.clip(RoundedCornerShape(12.dp)).then(if (loading) Modifier.shimmer() else Modifier.background(MaterialTheme.colorScheme.surfaceVariant)),
     )
 }
 
