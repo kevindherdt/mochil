@@ -88,7 +88,7 @@ fun DashboardScreen(
                     Button(onClick = onRefresh) { Text("Try again") }
                 }
             }
-        } else if (state.reading.isEmpty() && state.held.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
+        } else if (state.reading.isEmpty() && state.held.isEmpty() && state.finished.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
             item { Text("Media you start will wait for you here.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             if (state.reading.isNotEmpty()) {
@@ -100,7 +100,13 @@ fun DashboardScreen(
             if (state.held.isNotEmpty()) {
                 item { DashboardSectionTitle("On hold & dropped") }
                 items(state.held, key = { "held:${it.book.libraryId}:${it.book.id}" }) { item ->
-                    HeldRow(item, coverUrl(item.book), authorizationHeader) { onResumeHeld(item.book) }
+                    HeldRow(item, coverUrl(item.book), authorizationHeader, if (item.book.status == "dropped") "Dropped" else "On hold", "Resume") { onResumeHeld(item.book) }
+                }
+            }
+            if (state.finished.isNotEmpty()) {
+                item { DashboardSectionTitle("Finished") }
+                items(state.finished, key = { "finished:${it.book.libraryId}:${it.book.id}" }) { item ->
+                    HeldRow(item, coverUrl(item.book), authorizationHeader, "Read", "Restore") { onResumeHeld(item.book) }
                 }
             }
             if (state.listening.isNotEmpty()) {
@@ -145,15 +151,15 @@ private fun WatchingRow(item: VideoItem, artworkUrl: String, authorizationHeader
 }
 
 @Composable
-private fun HeldRow(item: ContinueReading, coverUrl: String, authorizationHeader: String?, onResume: () -> Unit) {
+private fun HeldRow(item: ContinueReading, coverUrl: String, authorizationHeader: String?, label: String, action: String, onAction: () -> Unit) {
     val title = dashboardReadingTitle(item.book)
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         AuthenticatedArtwork(coverUrl, authorizationHeader, item.book.title, Modifier.size(width = 40.dp, height = 56.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (item.book.status == "dropped") "Dropped" else "On hold", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = onResume) { Text("Resume") }
+        TextButton(onClick = onAction) { Text(action) }
     }
 }
 

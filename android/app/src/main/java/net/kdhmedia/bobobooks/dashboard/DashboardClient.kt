@@ -42,6 +42,8 @@ class DashboardClient {
 
     fun held(credential: DeviceCredential): List<ContinueReading> = array(credential, "/api/android/v1/reading?held=true&limit=$HOME_SECTION_LIMIT").map(::continueReading)
 
+    fun finished(credential: DeviceCredential): List<ContinueReading> = array(credential, "/api/android/v1/reading?finished=true&limit=$HOME_SECTION_LIMIT").map(::continueReading)
+
     fun listening(credential: DeviceCredential): List<ContinueListening> = PerformanceDiagnostics.measure("network", "load_dashboard_listening") { array(credential, "/api/android/v1/audio-progress?continue=1&limit=$HOME_SECTION_LIMIT") }.mapNotNull(::continueListening)
 
     fun dismissReading(credential: DeviceCredential, book: BookSummary) {
