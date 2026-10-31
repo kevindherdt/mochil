@@ -45,7 +45,7 @@ internal fun AuthorBrowse(state: LibraryState, artwork: (AuthorSummary) -> Strin
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             items(state.authors, key = { catalogueItemIdentityKey(it.libraryId, it.name) }) { author ->
-                Column(Modifier.clickable(onClickLabel = "Open ${author.name}") { onOpen(author) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.gridCard().clickable(onClickLabel = "Open ${author.name}") { onOpen(author) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PublicationArtwork(artwork(author), header, "Representative cover for ${author.name}", Modifier.fillMaxWidth().aspectRatio(.75f))
                     Text(author.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${author.count} ${if (author.count == 1) "book" else "books"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -57,7 +57,7 @@ internal fun AuthorBrowse(state: LibraryState, artwork: (AuthorSummary) -> Strin
         LazyColumn(Modifier.fillMaxSize()) {
             items(state.authors, key = { catalogueItemIdentityKey(it.libraryId, it.name) }) { author ->
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${author.name}") { onOpen(author) }.padding(horizontal = 20.dp, vertical = 14.dp),
+                    Modifier.homeCard().clickable(onClickLabel = "Open ${author.name}") { onOpen(author) }.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {

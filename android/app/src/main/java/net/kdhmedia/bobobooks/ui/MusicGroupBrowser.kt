@@ -66,7 +66,7 @@ internal fun ArtistAlbums(
 internal fun GroupCoverGrid(state: MusicState, artworkUrl: (AudioGroup) -> String, header: String?, onOpen: (AudioGroup) -> Unit, onMore: () -> Unit, onRetry: () -> Unit) {
     LazyVerticalGrid(columns = GridCells.Adaptive(136.dp), contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
         items(state.groups, key = AudioGroup::stableKey) { group ->
-            Column(Modifier.clickable(onClickLabel = "Open ${group.name}", role = Role.Button) { onOpen(group) }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.gridCard().clickable(onClickLabel = "Open ${group.name}", role = Role.Button) { onOpen(group) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AuthenticatedArtwork(artworkUrl(group), header, group.name, Modifier.fillMaxWidth().aspectRatio(1f))
                 Text(group.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(groupCaption(group, state.libraryKind), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -227,7 +227,7 @@ private fun ContinueWatching(items: List<VideoItem>, artworkUrl: (String) -> Str
 private fun VideoShowGrid(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onOpen: (VideoShow) -> Unit, onLoadMore: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     LazyVerticalGrid(GridCells.Adaptive(132.dp), modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         items(state.shows, key = { it.sourceName }) { show ->
-            Column(Modifier.clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.gridCard().clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
                 Text(show.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (show.watchedCount > 0 || show.inProgressCount > 0) LinearProgressIndicator({ if (show.completed) 1f else show.watchFraction }, Modifier.fillMaxWidth().height(3.dp))

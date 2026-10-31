@@ -45,8 +45,8 @@ internal fun PublicationCollections(
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
             items(state.collections, key = PublicationCollection::id) { collection ->
                 Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open ${collection.name}") { onOpen(collection) }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    Modifier.homeCard().clickable(role = Role.Button, onClickLabel = "Open ${collection.name}") { onOpen(collection) }
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
