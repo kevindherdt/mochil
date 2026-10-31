@@ -112,7 +112,9 @@ func (m *multiServer) apiReading(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Get("held") == "true" {
-		writeJSON(w, http.StatusOK, m.heldReadingViews(m.readingAccount(r)))
+		limit := 0
+		_, _ = fmt.Sscanf(r.URL.Query().Get("limit"), "%d", &limit)
+		writeJSON(w, http.StatusOK, m.heldReadingViews(m.readingAccount(r), limit))
 		return
 	}
 	finished := r.URL.Query().Get("finished") == "true"

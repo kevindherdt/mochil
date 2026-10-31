@@ -3,6 +3,8 @@ package net.kdhmedia.bobobooks.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -35,15 +38,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.catalogue.CollectionPickerState
 import net.kdhmedia.bobobooks.catalogue.PublicationCollection
+import net.kdhmedia.bobobooks.catalogue.ReadingStatus
+import net.kdhmedia.bobobooks.catalogue.readingStatus
 import net.kdhmedia.bobobooks.catalogue.contains
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun CollectionPickerSheet(
     state: CollectionPickerState,
     onToggle: (PublicationCollection) -> Unit,
     onCreate: (String) -> Unit,
     onShowBookDetails: (net.kdhmedia.bobobooks.catalogue.BookSummary) -> Unit,
+    onSetReadingStatus: (String) -> Unit,
     onClose: () -> Unit,
 ) {
     val target = state.target ?: return
@@ -58,6 +64,19 @@ internal fun CollectionPickerSheet(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 ) { Text("Book details", Modifier.fillMaxWidth().padding(horizontal = 8.dp)) }
                 HorizontalDivider()
+                Text("Reading status", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                val current = book.readingStatus()
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReadingStatus.entries.forEach { option ->
+                        FilterChip(
+                            selected = option == current,
+                            onClick = { onSetReadingStatus(option.wire) },
+                            enabled = !state.statusBusy,
+                            label = { Text(option.label) },
+                        )
+                    }
+                }
+                HorizontalDivider(Modifier.padding(top = 12.dp))
                 Text("Collections", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
             }
             when {

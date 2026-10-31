@@ -17,6 +17,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -53,6 +54,7 @@ fun DashboardScreen(
     authorizationHeader: String?,
     onRead: (BookSummary) -> Unit,
     onDismissReading: (BookSummary) -> Unit,
+    onResumeHeld: (BookSummary) -> Unit,
     onListen: (AudioTrack) -> Unit,
     onDismissListening: (ContinueListening) -> Unit,
     onWatch: (VideoItem) -> Unit,
@@ -86,13 +88,19 @@ fun DashboardScreen(
                     Button(onClick = onRefresh) { Text("Try again") }
                 }
             }
-        } else if (state.reading.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
+        } else if (state.reading.isEmpty() && state.held.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
             item { Text("Media you start will wait for you here.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             if (state.reading.isNotEmpty()) {
                 item { DashboardSectionTitle("Continue reading") }
                 items(state.reading, key = { "book:${it.book.libraryId}:${it.book.id}" }) { item ->
                     ReadingRow(item, coverUrl(item.book), authorizationHeader, { onRead(item.book) }) { onDismissReading(item.book) }
+                }
+            }
+            if (state.held.isNotEmpty()) {
+                item { DashboardSectionTitle("On hold & dropped") }
+                items(state.held, key = { "held:${it.book.libraryId}:${it.book.id}" }) { item ->
+                    HeldRow(item, coverUrl(item.book), authorizationHeader) { onResumeHeld(item.book) }
                 }
             }
             if (state.listening.isNotEmpty()) {
@@ -133,6 +141,19 @@ private fun WatchingRow(item: VideoItem, artworkUrl: String, authorizationHeader
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
         }
+    }
+}
+
+@Composable
+private fun HeldRow(item: ContinueReading, coverUrl: String, authorizationHeader: String?, onResume: () -> Unit) {
+    val title = dashboardReadingTitle(item.book)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        AuthenticatedArtwork(coverUrl, authorizationHeader, item.book.title, Modifier.size(width = 40.dp, height = 56.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (item.book.status == "dropped") "Dropped" else "On hold", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = onResume) { Text("Resume") }
     }
 }
 

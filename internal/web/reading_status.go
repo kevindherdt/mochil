@@ -34,8 +34,11 @@ func (m *multiServer) apiReadingStatus(w http.ResponseWriter, r *http.Request, l
 }
 
 // heldReadingViews lists the books this reader put on hold or dropped, for the Home shelf.
-func (m *multiServer) heldReadingViews(account string) []readingView {
-	positions := m.reading.ListHeld(account, 100)
+func (m *multiServer) heldReadingViews(account string, limit int) []readingView {
+	if limit <= 0 || limit > 100 {
+		limit = 100
+	}
+	positions := m.reading.ListHeld(account, limit)
 	out := make([]readingView, 0, len(positions))
 	for _, position := range positions {
 		if view, ok := m.readingView(position); ok {

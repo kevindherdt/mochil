@@ -40,7 +40,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             if (snapshot != null) {
                 refreshInFlight = false
                 if (generation != refreshGeneration) return@launch
-                mutableState.value = snapshot.toDashboardState()
+                mutableState.value = snapshot.toDashboardState().copy(held = mutableState.value.held)
+                loadHeld(saved, generation)
                 return@launch
             }
             val reading = async(Dispatchers.IO) { runCatching { client.reading(saved) } }
@@ -56,8 +57,31 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 listening = homeItems(listeningResult.getOrDefault(emptyList()).filter(::isLongFormListening)),
                 watching = homeItems(watchingResult.getOrDefault(emptyList()).filter { !it.dismissed && it.resumeSeconds > 0 && it.progressFraction < .95f && it.playable }),
                 loading = false,
+                held = mutableState.value.held,
                 error = if (readingResult.isFailure && listeningResult.isFailure && watchingResult.isFailure) "Could not load your activity." else null,
             )
+            loadHeld(saved, generation)
+        }
+    }
+
+    private fun loadHeld(saved: net.kdhmedia.bobobooks.auth.DeviceCredential, generation: Long) {
+        viewModelScope.launch {
+            val held = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.held(saved) } }.getOrNull() ?: return@launch
+            if (generation == refreshGeneration) mutableState.value = mutableState.value.copy(held = held)
+        }
+    }
+
+    /** Puts a shelved book back into Continue reading, keeping its place. */
+    fun resumeHeld(book: BookSummary) {
+        val saved = credential ?: return
+        refreshGeneration++
+        viewModelScope.launch {
+            runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { net.kdhmedia.bobobooks.catalogue.ReadingStatusClient().set(saved, book.libraryId, book.id, "reading") } }
+                .onSuccess {
+                    mutableState.value = mutableState.value.copy(held = mutableState.value.held.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id })
+                    refresh()
+                }
+                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not resume this book.", loading = false) }
         }
     }
 

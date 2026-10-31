@@ -252,6 +252,7 @@ internal fun MobileLibraryRoute(
         collectionViewModel::toggle,
         collectionViewModel::create,
         libraryViewModel::showBookDetails,
+        collectionViewModel::setReadingStatus,
         collectionViewModel::close,
     )
 }

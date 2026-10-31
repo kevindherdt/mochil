@@ -18,4 +18,21 @@ class BookSummaryParserTest {
         assertEquals(0.72, requireNotNull(book.readingFraction), 0.0001)
         assertTrue(book.finished)
     }
+
+    @Test
+    fun shelvedBooksCarryTheirStatusAndMapToTheMenuChoice() {
+        val held = JSONObject("""{"id":"one","library_id":"books","title":"One","reading_progress":{"fraction":0.3,"status":"on_hold"}}""").toBookSummary()
+        assertEquals("on_hold", held.status)
+        assertEquals(ReadingStatus.OnHold, held.readingStatus())
+        assertEquals(ReadingStatus.Read, held.withReadingStatus("read").readingStatus())
+        assertEquals(ReadingStatus.Reading, held.withReadingStatus("reading").readingStatus())
+        assertEquals(ReadingStatus.Unread, held.withReadingStatus("unread").readingStatus())
+        assertEquals(ReadingStatus.Dropped, held.withReadingStatus("dropped").readingStatus())
+    }
+
+    @Test
+    fun theHomeListReadsTheStatusFromTheTopLevelOfAReadingEntry() {
+        val held = JSONObject("""{"id":"one","library_id":"books","title":"One","fraction":0.2,"status":"dropped"}""").toBookSummary()
+        assertEquals(ReadingStatus.Dropped, held.readingStatus())
+    }
 }

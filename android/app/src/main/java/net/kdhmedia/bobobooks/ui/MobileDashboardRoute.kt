@@ -57,6 +57,7 @@ internal fun MobileDashboardRoute(
         authorizationHeader = libraryViewModel.authorizationHeader(),
         onRead = libraryViewModel::readBook,
         onDismissReading = dashboardViewModel::dismissReading,
+        onResumeHeld = dashboardViewModel::resumeHeld,
         onListen = { track ->
             val saved = dashboardState.listening.firstOrNull {
                 it.track.libraryId == track.libraryId && it.track.id == track.id

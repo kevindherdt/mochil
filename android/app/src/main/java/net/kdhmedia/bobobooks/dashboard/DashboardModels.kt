@@ -16,6 +16,8 @@ data class DashboardState(
     val reading: List<ContinueReading> = emptyList(),
     val listening: List<ContinueListening> = emptyList(),
     val watching: List<VideoItem> = emptyList(),
+    /** Books the reader put on hold or dropped: out of Continue reading, kept here with a way back. */
+    val held: List<ContinueReading> = emptyList(),
     val loading: Boolean = true,
     val error: String? = null,
 )

@@ -49,6 +49,24 @@ class CollectionViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    /** Sets the reader's own label for the open book: unread, reading, read, on_hold or dropped. */
+    fun setReadingStatus(status: String) {
+        val saved = credential ?: return fail("This device is no longer connected.")
+        val book = mutableState.value.book ?: return
+        if (mutableState.value.statusBusy) return
+        mutableState.value = mutableState.value.copy(statusBusy = true, message = null)
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { ReadingStatusClient().set(saved, book.libraryId, book.id, status) } }
+                .onSuccess {
+                    val current = mutableState.value
+                    if (current.book?.id != book.id) return@onSuccess
+                    mutableState.value = current.copy(statusBusy = false, book = book.withReadingStatus(status), message = readingStatusMessage(status))
+                    mutableChanges.tryEmit(book.libraryId)
+                }
+                .onFailure { if (mutableState.value.book?.id == book.id) fail("Could not change the reading status.") }
+        }
+    }
+
     fun create(name: String) {
         val normalized = name.trim().take(80)
         val target = mutableState.value.target ?: return
@@ -84,5 +102,5 @@ class CollectionViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    private fun fail(message: String) { mutableState.value = mutableState.value.copy(loading = false, busyId = null, creating = false, message = message) }
+    private fun fail(message: String) { mutableState.value = mutableState.value.copy(loading = false, busyId = null, creating = false, statusBusy = false, message = message) }
 }

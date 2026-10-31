@@ -27,6 +27,8 @@ data class BookSummary(
     val finished: Boolean = false,
     /** An EPUB that carries its own recorded narration. */
     val readAlong: Boolean = false,
+    /** "on_hold" or "dropped" when the reader shelved the book; empty otherwise. */
+    val status: String = "",
 ) : java.io.Serializable
 
 data class SeriesSummary(
@@ -78,6 +80,7 @@ internal fun JSONObject.toBookSummary(): BookSummary {
         language = optString("language"), description = optString("description"), size = optLong("size"),
         readingFraction = fraction, finished = progress?.optBoolean("finished") ?: optBoolean("finished"),
         readAlong = optBoolean("read_along"),
+        status = (progress ?: this).optString("status"),
     )
 }
 

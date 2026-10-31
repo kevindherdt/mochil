@@ -25,6 +25,7 @@ data class CollectionPickerState(
     val loading: Boolean = false,
     val busyId: String? = null,
     val creating: Boolean = false,
+    val statusBusy: Boolean = false,
     val message: String? = null,
 )
 
