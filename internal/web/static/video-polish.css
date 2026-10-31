@@ -1,5 +1,5 @@
 /* Movies, TV and anime in the same card language as books and music: poster cards in a grid; an opened show becomes a wide hero with its seasons as cards. Loaded after app.css, so it only overrides. */
-#video-index .video-cover-grid:not(.video-season-episodes){display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:20px 16px;align-items:start}
+#video-index .video-cover-grid:not(.video-season-episodes){display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--grid-min,196px),1fr));gap:var(--grid-gap,clamp(22px,2.4vw,34px));align-items:start}
 
 /* A closed show or movie: a boxed poster with its title and counts. */
 #video-index .video-cover-grid>.video-show:not([open]),#video-index #videos.video-cover-grid>.video-item{padding:var(--card-pad,12px);border:1px solid var(--card-border);border-radius:var(--card-radius,var(--r-16));background:var(--card-bg);transition:border-color .16s ease,transform .16s ease}
