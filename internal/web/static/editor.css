@@ -162,3 +162,8 @@ html,.ed-scroll,.ed-columns-list,.ed-changes,.ed-candidates{scrollbar-color:colo
 .ed-fetch:hover{text-decoration:underline}
 .ed-grip{color:var(--muted);letter-spacing:-2px;cursor:grab}
 .ed-columns-list label[draggable=true]:active{cursor:grabbing}
+/* The collection picker and Manage collections line up with the filter chips: same side gap, same pill shape and height. */
+.ed-collection-bar{margin:0;padding:6px 16px 0}
+.ed-collection-bar select.ed-collection{min-height:34px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--surface);color:var(--text);font:inherit}
+.ed-collection-bar button#ed-manage-collections{min-height:34px;padding:0 14px;border-radius:var(--r-pill);border-color:transparent;color:var(--muted);font:inherit;cursor:pointer}
+.ed-collection-bar button#ed-manage-collections:hover{color:var(--accent);border-color:var(--accent)}
