@@ -86,3 +86,12 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, content: @Composable ()
     }
     CompositionLocalProvider(LocalReduceMotion provides chosen.reduceMotion) { MaterialTheme(colorScheme = colors, content = content) }
 }
+
+/** The colour a theme family is known by, for the little dot beside its name in Settings. */
+fun AppPalette.swatch(dark: Boolean): Color = when (this) {
+    AppPalette.BoboBooks -> if (dark) Espresso else Oat
+    AppPalette.EInk -> if (dark) EInkDark else EInkLight
+    AppPalette.Manjaro -> if (dark) ManjaroDark else ManjaroLight
+    AppPalette.Ubuntu -> if (dark) UbuntuDark else UbuntuLight
+    AppPalette.Material -> if (dark) MaterialDark else MaterialLight
+}.primary

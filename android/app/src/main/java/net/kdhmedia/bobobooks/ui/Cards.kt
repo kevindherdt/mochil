@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -74,3 +76,32 @@ internal fun CollectButton(label: String, onClick: () -> Unit, modifier: Modifie
         }
     }
 }
+
+/** A row of pill tabs in one rounded container, the same control Books uses for Series, Authors and All. */
+@Composable
+internal fun <T> PillTabs(choices: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    androidx.compose.foundation.layout.Row(
+        modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), shape).padding(4.dp)
+            .androidx_horizontalScroll(),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+    ) {
+        choices.forEach { choice ->
+            val on = choice == selected
+            Text(
+                label(choice),
+                Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .androidx_selectable(on) { onSelect(choice) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleSmall, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Modifier.androidx_horizontalScroll(): Modifier = this.then(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()))
+
+private fun Modifier.androidx_selectable(on: Boolean, onClick: () -> Unit): Modifier =
+    this.selectable(on, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick)

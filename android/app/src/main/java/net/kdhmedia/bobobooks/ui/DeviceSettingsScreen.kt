@@ -3,6 +3,11 @@ package net.kdhmedia.bobobooks.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import net.kdhmedia.bobobooks.ui.theme.swatch
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -112,19 +117,19 @@ fun DeviceSettingsScreen(
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
             Text("Settings", modifier = Modifier.padding(start = 8.dp, top = 8.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         }
-        LazyRow(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(SettingsCategory.entries, key = SettingsCategory::name) { choice ->
-                FilterChip(selected = category == choice, onClick = { category = choice }, label = { Text(choice.label) })
-            }
-        }
+        PillTabs(SettingsCategory.entries, category, SettingsCategory::label, { category = it }, Modifier.padding(top = 12.dp))
         SettingsSurface { when (category) {
             SettingsCategory.General -> {
                 SectionTitle("Server")
-                Text("Connected server", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(serverUrl, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyLarge)
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(serverUrl, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    StatusPill("Connected", positive = true)
+                }
                 serverAddressMessage?.let { Text(it, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = if (it == "Server address updated.") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
-                OutlinedButton(onClick = { showServerAddress = true }, enabled = !serverAddressChanging, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("Change server address") }
-                OutlinedButton(onClick = { showDisconnect = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("Disconnect server") }
+                Row(Modifier.padding(start = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { showServerAddress = true }, enabled = !serverAddressChanging) { Text("Change address") }
+                    TextButton(onClick = { showDisconnect = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Disconnect") }
+                }
                 if (BuildConfig.SELF_UPDATE_ENABLED) UpdateSettings(updateState, onCheckForUpdates, onInstallUpdate)
             }
             SettingsCategory.Appearance -> AppearanceSettings(themeSelection, onThemeSelection)
@@ -195,10 +200,11 @@ private enum class SettingsCategory(val label: String) {
 
 @Composable
 private fun AppearanceSettings(selection: AppThemeSelection, onSelection: (AppThemeSelection) -> Unit) {
+    val isDark = when (selection.mode) { AppThemeMode.System -> androidx.compose.foundation.isSystemInDarkTheme(); AppThemeMode.Dark -> true; AppThemeMode.Light -> false }
     Text("Theme family", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         AppPalette.entries.chunked(3).forEach { choices -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            choices.forEach { palette -> FilterChip(selected = selection.palette == palette, onClick = { onSelection(selection.copy(palette = palette)) }, label = { Text(palette.label) }) }
+            choices.forEach { palette -> FilterChip(selected = selection.palette == palette, onClick = { onSelection(selection.copy(palette = palette)) }, label = { Text(palette.label) }, leadingIcon = { Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(palette.swatch(isDark))) }) }
         } }
     }
     Text("Brightness", modifier = Modifier.padding(start = 8.dp, top = 12.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
