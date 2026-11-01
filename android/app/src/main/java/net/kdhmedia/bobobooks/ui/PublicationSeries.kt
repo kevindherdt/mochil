@@ -51,13 +51,15 @@ internal fun SeriesGrid(state: LibraryState, coverUrl: (SeriesSummary) -> String
     ) {
         items(state.series, key = { catalogueItemIdentityKey(it.libraryId, it.name) }) { series ->
             Column(Modifier.gridCard().combinedClickable(onClickLabel = "Open ${series.name}", role = Role.Button, onClick = { onOpen(series) }, onLongClickLabel = "Add ${series.name} to collection", onLongClick = { onCollect(series) }).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box {
-                    if (series.count > 1) SeriesStack(coverUrl(series), header, series.name, Modifier.fillMaxWidth(.88f).aspectRatio(0.75f).align(Alignment.Center))
-                    PublicationArtwork(coverUrl(series), header, "Cover of ${series.name}", if (series.count > 1) Modifier.fillMaxWidth(.88f).aspectRatio(0.75f).align(Alignment.Center) else Modifier.fillMaxWidth().aspectRatio(0.75f))
+                // The outer box keeps every card's title on one line; a stack sits centred inside it with room for the tilt.
+                Box(Modifier.fillMaxWidth().aspectRatio(0.75f), contentAlignment = Alignment.Center) { Box(Modifier.fillMaxWidth(if (series.count > 1) .88f else 1f)) {
+                    if (series.count > 1) SeriesStack(coverUrl(series), header, series.name, Modifier.fillMaxWidth().aspectRatio(0.75f))
+                    PublicationArtwork(coverUrl(series), header, "Cover of ${series.name}", Modifier.fillMaxWidth().aspectRatio(0.75f))
                     CollectButton("Add ${series.name} to a collection", { onCollect(series) }, Modifier.align(Alignment.TopEnd).padding(6.dp))
                     Surface(Modifier.align(Alignment.BottomEnd).padding(8.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
                         Text(seriesCountLabel(series.count), Modifier.padding(horizontal = 7.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)
                     }
+                }
                 }
                 Text(series.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 series.authors.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
