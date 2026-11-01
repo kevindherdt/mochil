@@ -53,7 +53,7 @@ internal fun SeriesGrid(state: LibraryState, coverUrl: (SeriesSummary) -> String
             Column(Modifier.gridCard().combinedClickable(onClickLabel = "Open ${series.name}", role = Role.Button, onClick = { onOpen(series) }, onLongClickLabel = "Add ${series.name} to collection", onLongClick = { onCollect(series) }).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box {
                     if (series.count > 1) SeriesStack(Modifier.fillMaxWidth().aspectRatio(0.75f))
-                    PublicationArtwork(coverUrl(series), header, "Cover of ${series.name}", Modifier.fillMaxWidth().aspectRatio(0.75f))
+                    PublicationArtwork(coverUrl(series), header, "Cover of ${series.name}", if (series.count > 1) Modifier.fillMaxWidth(.88f).aspectRatio(0.75f).align(Alignment.Center) else Modifier.fillMaxWidth().aspectRatio(0.75f))
                     CollectButton("Add ${series.name} to a collection", { onCollect(series) }, Modifier.align(Alignment.TopEnd).padding(6.dp))
                     Surface(Modifier.align(Alignment.BottomEnd).padding(8.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
                         Text(seriesCountLabel(series.count), Modifier.padding(horizontal = 7.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)

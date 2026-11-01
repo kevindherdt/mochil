@@ -225,7 +225,7 @@ private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGro
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PublicationModeTabs(state.grouping, onGrouping, Modifier.weight(1f))
+        PublicationModeTabs(state.grouping, onGrouping, state.currentLayout() == PublicationLayout.Covers, { onLayout(if (state.currentLayout() == PublicationLayout.Covers) PublicationLayout.List else PublicationLayout.Covers) }, Modifier.weight(1f))
         if (state.grouping != PublicationGrouping.Collections) {
             IconButton(onClick = onToggleSearch) {
                 Icon(
@@ -234,12 +234,6 @@ private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGro
                     tint = if (searchExpanded || filterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        IconButton(onClick = { onLayout(if (state.currentLayout() == PublicationLayout.Covers) PublicationLayout.List else PublicationLayout.Covers) }) {
-            Icon(
-                if (state.currentLayout() == PublicationLayout.Covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
-                contentDescription = if (state.currentLayout() == PublicationLayout.Covers) "Use list view" else "Use cover view",
-            )
         }
     }
 }
@@ -272,7 +266,7 @@ private val PrimaryGroupings = listOf(PublicationGrouping.Series, PublicationGro
 
 /** The four ways of browsing as one row of pills, like the web; Continue and Recently added sit behind the dots. */
 @Composable
-private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (PublicationGrouping) -> Unit, modifier: Modifier = Modifier) {
+private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (PublicationGrouping) -> Unit, covers: Boolean, onToggleLayout: () -> Unit, modifier: Modifier = Modifier) {
     var more by remember { mutableStateOf(false) }
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     Row(
@@ -297,12 +291,14 @@ private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (Public
         }
         Box {
             IconButton(onClick = { more = true }, Modifier.size(36.dp)) {
-                Icon(Icons.Default.MoreVert, "More ways to browse", tint = if (selected !in PrimaryGroupings) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.MoreVert, "More browse options", tint = if (selected !in PrimaryGroupings) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             androidx.compose.material3.DropdownMenu(more, { more = false }) {
                 listOf(PublicationGrouping.Continue, PublicationGrouping.Recent).forEach { grouping ->
                     androidx.compose.material3.DropdownMenuItem(text = { Text(publicationGroupingLabel(grouping)) }, onClick = { more = false; onSelect(grouping) })
                 }
+                androidx.compose.material3.HorizontalDivider()
+                androidx.compose.material3.DropdownMenuItem(text = { Text(if (covers) "Show as list" else "Show covers") }, onClick = { more = false; onToggleLayout() })
             }
         }
     }
