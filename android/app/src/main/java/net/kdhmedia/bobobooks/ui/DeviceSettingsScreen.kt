@@ -120,7 +120,7 @@ fun DeviceSettingsScreen(
         PillTabs(SettingsCategory.entries, category, SettingsCategory::label, { category = it }, Modifier.padding(top = 12.dp))
         SettingsSurface { when (category) {
             SettingsCategory.General -> {
-                SectionTitle("Server")
+                SettingsCard("Server") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(serverUrl, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     StatusPill("Connected", positive = true)
@@ -130,15 +130,17 @@ fun DeviceSettingsScreen(
                     OutlinedButton(onClick = { showServerAddress = true }, enabled = !serverAddressChanging) { Text("Change address") }
                     TextButton(onClick = { showDisconnect = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Disconnect") }
                 }
+                }
                 if (BuildConfig.SELF_UPDATE_ENABLED) UpdateSettings(updateState, onCheckForUpdates, onInstallUpdate)
             }
-            SettingsCategory.Appearance -> AppearanceSettings(themeSelection, onThemeSelection)
+            SettingsCategory.Appearance -> SettingsCard("Theme") { AppearanceSettings(themeSelection, onThemeSelection) }
             SettingsCategory.Libraries -> {
-                SectionTitle("Libraries on this device")
-                LibraryVisibilitySettings(libraries, visibleLibraryIds, deviceClass, onLibraryVisibility, showSaved = showSaved, showSources = showSources, onDestinationVisibility = onDestinationVisibility)
-                SectionTitle("Other sources")
+                SettingsCard("Libraries on this device") { LibraryVisibilitySettings(libraries, visibleLibraryIds, deviceClass, onLibraryVisibility, showSaved = showSaved, showSources = showSources, onDestinationVisibility = onDestinationVisibility)
+                }
+                SettingsCard("Other sources") {
                 OutlinedButton(onClick = { showOpds = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("OPDS catalogues") }
                 OutlinedButton(onClick = { showWebDav = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("WebDAV libraries") }
+                }
             }
             SettingsCategory.Downloads -> DownloadSettings(downloadLocation, onChooseDownloadFolder, onUseAppStorage)
             SettingsCategory.Reading -> {
@@ -147,10 +149,9 @@ fun DeviceSettingsScreen(
                 ReadAloudSettings()
             }
             SettingsCategory.Playback -> {
-                PlaybackQualitySettings()
+                SettingsCard(null) { PlaybackQualitySettings() }
                 ReplayGainSettings(replayGainMode, onReplayGainMode)
-                SectionTitle("Video subtitles")
-                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { SubtitleAppearanceSettings() }
+                SettingsCard("Video subtitles") { Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { SubtitleAppearanceSettings() } }
             }
             SettingsCategory.Privacy -> {
                 AnnotationSettings(annotationPrivacyState, onExportAnnotations) { confirmation = ""; showDeletion = true }
@@ -223,7 +224,7 @@ private fun AppearanceSettings(selection: AppThemeSelection, onSelection: (AppTh
 
 @Composable
 private fun UpdateSettings(state: AppUpdateState, onCheck: () -> Unit, onInstall: () -> Unit) {
-    SectionTitle("App updates")
+    SettingsCard("App updates") {
     Text("Installed version ${BuildConfig.VERSION_NAME}", modifier = Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (state.checking || state.downloading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp))
     state.message?.let { Text(it, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -233,11 +234,12 @@ private fun UpdateSettings(state: AppUpdateState, onCheck: () -> Unit, onInstall
     Button(onClick = if (state.downloadPath != null) onInstall else onCheck, enabled = !state.checking && !state.downloading, modifier = Modifier.padding(start = 8.dp, top = 8.dp)) {
         Text(if (state.downloadPath != null) "Download update" else "Check for updates")
     }
+    }
 }
 
 @Composable
 private fun DownloadSettings(location: DownloadLocation, onChoose: () -> Unit, onPrivate: () -> Unit) {
-    SectionTitle("Download location")
+    SettingsCard("Download location") {
     Text(location.label, modifier = Modifier.padding(start = 8.dp, top = 4.dp), style = MaterialTheme.typography.bodyLarge)
     Text(
         if (location.treeUri == null) {
@@ -257,31 +259,34 @@ private fun DownloadSettings(location: DownloadLocation, onChoose: () -> Unit, o
         Button(onClick = onChoose) { Text(if (location.treeUri == null) "Choose folder" else "Change folder") }
         if (location.treeUri != null) TextButton(onClick = onPrivate) { Text("Use app storage") }
     }
+    }
 }
 
 @Composable
 private fun AnnotationSettings(state: AnnotationPrivacyState, onExport: () -> Unit, onDelete: () -> Unit) {
-    SectionTitle("Annotations")
+    SettingsCard("Annotations") {
     Text("Export a private JSON backup of synchronized highlights and notes, or remove the server copy. Highlights stored in reading apps remain on those devices and may synchronize again.", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     state.message?.let { Text(it, Modifier.padding(horizontal = 8.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = if (state.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
     Row(Modifier.padding(start = 8.dp, top = 4.dp)) {
         Button(onClick = onExport, enabled = !state.exporting && !state.deleting) { Text(if (state.exporting) "Exporting…" else "Export backup") }
         TextButton(onClick = onDelete, enabled = !state.exporting && !state.deleting, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete server copy") }
     }
+    }
 }
 
 @Composable
 private fun ReplayGainSettings(mode: ReplayGainMode, onMode: (ReplayGainMode) -> Unit) {
-    SectionTitle("ReplayGain")
+    SettingsCard("ReplayGain") {
     Text("Normalize music volume using embedded or analyzed loudness metadata. Peak values prevent clipping when available.", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         ReplayGainMode.entries.forEach { choice -> FilterChip(selected = mode == choice, onClick = { onMode(choice) }, label = { Text(choice.name) }) }
+    }
     }
 }
 
 @Composable
 private fun PerformanceSettings(state: PerformanceDiagnosticsState, onEnabled: (Boolean) -> Unit, onSend: () -> Unit, onClear: () -> Unit) {
-    SectionTitle("Performance diagnostics")
+    SettingsCard("Performance diagnostics") {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text("Help improve BoboBooks", style = MaterialTheme.typography.bodyLarge)
@@ -295,16 +300,18 @@ private fun PerformanceSettings(state: PerformanceDiagnosticsState, onEnabled: (
         Button(onClick = onSend, enabled = state.pending > 0 && !state.sending) { Text(if (state.sending) "Sending…" else "Send now") }
         TextButton(onClick = onClear, enabled = state.pending > 0 && !state.sending) { Text("Clear") }
     }
+    }
 }
 
 @Composable
 private fun CrashSettings(state: CrashReportState, onSend: () -> Unit, onDiscard: () -> Unit) {
     if (!state.pending && state.message == null) return
-    SectionTitle("Diagnostics")
+    SettingsCard("Diagnostics") {
     Text(state.message ?: "A bounded crash report is saved on this device. It contains app/device versions and stack frames, but no credentials, server address, book titles, or media paths.", modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (state.pending) Row(Modifier.padding(start = 8.dp, top = 4.dp)) {
         Button(onClick = onSend, enabled = !state.sending) { Text(if (state.sending) "Sending…" else "Send crash report") }
         TextButton(onClick = onDiscard, enabled = !state.sending) { Text("Delete") }
+    }
     }
 }
 

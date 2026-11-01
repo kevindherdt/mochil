@@ -28,6 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -48,6 +52,7 @@ internal fun SeriesGrid(state: LibraryState, coverUrl: (SeriesSummary) -> String
         items(state.series, key = { catalogueItemIdentityKey(it.libraryId, it.name) }) { series ->
             Column(Modifier.gridCard().combinedClickable(onClickLabel = "Open ${series.name}", role = Role.Button, onClick = { onOpen(series) }, onLongClickLabel = "Add ${series.name} to collection", onLongClick = { onCollect(series) }).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box {
+                    if (series.count > 1) SeriesStack(Modifier.fillMaxWidth().aspectRatio(0.75f))
                     PublicationArtwork(coverUrl(series), header, "Cover of ${series.name}", Modifier.fillMaxWidth().aspectRatio(0.75f))
                     CollectButton("Add ${series.name} to a collection", { onCollect(series) }, Modifier.align(Alignment.TopEnd).padding(6.dp))
                     Surface(Modifier.align(Alignment.BottomEnd).padding(8.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
@@ -130,3 +135,13 @@ internal fun shouldShowBookAuthors(bookAuthors: List<String>, seriesAuthors: Lis
 }
 
 private fun normalizedAuthor(value: String) = value.trim().lowercase()
+
+/** Two tinted tiles peeking out behind a series cover, tilted either way, so a series reads as a pile of books. */
+@Composable
+private fun SeriesStack(modifier: Modifier) {
+    val edge = MaterialTheme.colorScheme.outline.copy(alpha = .35f)
+    Box(modifier) {
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = -4f; translationX = -6f }.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = .16f)).border(1.dp, edge, RoundedCornerShape(12.dp)))
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = 3f; translationX = 6f }.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)).border(1.dp, edge, RoundedCornerShape(12.dp)))
+    }
+}

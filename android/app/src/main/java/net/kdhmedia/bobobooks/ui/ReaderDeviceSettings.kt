@@ -56,7 +56,7 @@ internal fun ReaderDefaultSettings(customFonts: CustomFontViewModel = viewModel(
     fun update(transform: ReaderPreferences.() -> ReaderPreferences) {
         preferences = preferences.transform().also(store::save)
     }
-    SectionTitle("Reader defaults")
+    SettingsCard("Reader defaults") {
     Text("Font", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(ReaderFont.entries.filterNot { it == ReaderFont.Custom }, key = ReaderFont::name) { font ->
@@ -111,11 +111,12 @@ internal fun ReaderDefaultSettings(customFonts: CustomFontViewModel = viewModel(
     }
     Text("For e-ink screens: pure black on white with slightly heavier strokes.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("Publisher font preserves the EPUB's own typography. Imported fonts are copied into private app storage so they remain available offline.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
 internal fun ReaderHardwareSettings(volumePageTurn: Boolean, onVolumePageTurn: (Boolean) -> Unit) {
-    SectionTitle("Turning pages")
+    SettingsCard("Turning pages") {
     TapZoneSettings()
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -123,6 +124,7 @@ internal fun ReaderHardwareSettings(volumePageTurn: Boolean, onVolumePageTurn: (
             Text("Page Up and Page Down always work. Enable this for BOOX and other e-ink devices that report their page buttons as volume keys.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = volumePageTurn, onCheckedChange = onVolumePageTurn)
+    }
     }
 }
 
@@ -147,7 +149,7 @@ internal fun ReadAloudSettings() {
     val preferences = remember(context) { NarrationPreferences(context) }
     var voiceSpeed by remember { mutableStateOf(preferences.speed()) }
     var recordingSpeed by remember { mutableStateOf(preferences.recordingSpeed()) }
-    SectionTitle("Read aloud")
+    SettingsCard("Read aloud") {
     Text("Voice speed", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(narrationSpeeds, key = { "voice:$it" }) { speed ->
@@ -161,4 +163,5 @@ internal fun ReadAloudSettings() {
         }
     }
     Text("The voice is the server's reading voice. Recording is a book that carries its own narration. The voice itself is chosen in the book's read-aloud menu.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }

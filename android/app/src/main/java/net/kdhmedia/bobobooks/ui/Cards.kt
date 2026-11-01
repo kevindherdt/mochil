@@ -34,16 +34,24 @@ internal fun Modifier.homeCard(): Modifier = this
     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f))
     .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), CardShape)
 
-/** One rounded surface holding a settings tab's sections. */
+/** A settings tab's cards, one under the other. */
 @Composable
 internal fun SettingsSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().padding(top = 14.dp, bottom = 24.dp).clip(CardShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
-            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), CardShape)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        content = content,
-    )
+    Column(modifier.fillMaxWidth().padding(bottom = 24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp), content = content)
+}
+
+/** One group of related settings on its own rounded card, with its heading above it, as the web groups them. */
+@Composable
+internal fun SettingsCard(title: String?, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        if (title != null) Text(title, Modifier.padding(start = 6.dp, bottom = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Column(
+            Modifier.fillMaxWidth().clip(CardShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
+                .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), CardShape)
+                .padding(horizontal = 6.dp, vertical = 10.dp),
+            content = content,
+        )
+    }
 }
 
 /** A small label with a state in it: always words, never colour alone, so it reads on e-ink. */
