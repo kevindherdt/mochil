@@ -171,9 +171,8 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
 @Composable
 private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, spotlight: TvSpotlight?, onSpotlight: (TvSpotlight) -> Unit, onOpenMovie: (VideoItem) -> Unit) {
     val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
-    // A shelf of matched TMDB posters is a poster wall like Plex and Emby; stills from the files stay wide.
-    val posterShelf = if (state.selectedShow == null && state.shows.isNotEmpty()) state.shows.any { tvIsPosterArtwork(artwork(it.artworkPath)) } && state.shows.all { it.artworkPath.isBlank() || tvIsPosterArtwork(artwork(it.artworkPath)) }
-        else state.items.isNotEmpty() && state.items.all { tvIsPosterArtwork(artwork(it.artworkPath)) }
+    // The library level is always a poster wall like Plex and Emby, matched or not; the episodes inside a show stay wide stills.
+    val posterShelf = state.selectedShow == null
     val ratio = if (posterShelf) TvArtworkRatio.Portrait else TvArtworkRatio.Landscape
     TvMediaGrid(paging, minColumnWidth = if (posterShelf) 150.dp else 210.dp, positionKey = positionKey, positions = positions) {
         // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed panel.
