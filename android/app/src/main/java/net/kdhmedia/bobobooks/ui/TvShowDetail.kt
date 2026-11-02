@@ -60,9 +60,8 @@ internal fun tvShowPlayTarget(items: List<VideoItem>): VideoItem? =
 
 internal fun tvShowMeta(show: VideoShow): String = listOfNotNull(
     show.year.takeIf { it > 0 }?.toString(),
-    "${show.seasons.size} ${if (show.seasons.size == 1) "season" else "seasons"}",
-    "${show.count} ${if (show.count == 1) "episode" else "episodes"}",
-    show.watchLabel.takeIf { show.watchedCount > 0 || show.inProgressCount > 0 },
+    tvCount(show.seasons.size, "season"),
+    tvCount(show.count, "episode"),
 ).joinToString(" · ")
 
 internal fun tvEpisodeLabel(item: VideoItem): String = listOfNotNull(
@@ -102,7 +101,7 @@ internal fun TvShowDetail(
             Row(Modifier.fillMaxWidth().height(210.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 AuthenticatedArtwork(artwork(show.artworkPath), auth, show.name, Modifier.fillMaxHeight().aspectRatio(2f / 3f), cornerRadius = 14.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(show.name, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(tvShowMeta(show), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (show.overview.isNotBlank()) Text(show.overview, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Box(Modifier.weight(1f))
@@ -197,7 +196,7 @@ private fun TvEpisodeRow(
                 )
             }
             Column(Modifier.weight(1f).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(item.displayTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(tvEpisodeLabel(item), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             if (item.finished) Icon(Icons.Default.CheckCircle, "Watched", Modifier.padding(end = 18.dp).size(28.dp), tint = MaterialTheme.colorScheme.primary)
@@ -234,7 +233,7 @@ internal fun TvMovieDetail(
     Row(modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 8.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         AuthenticatedArtwork(art, auth, item.displayTitle, Modifier.fillMaxHeight().aspectRatio(2f / 3f), cornerRadius = 16.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(item.displayTitle, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
             tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
             if (item.progressFraction > 0f && !item.finished) LinearProgressIndicator(progress = { item.progressFraction }, modifier = Modifier.width(320.dp).height(5.dp))

@@ -16,7 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,76 +93,129 @@ internal fun TvHomeScreen(
             else -> runCatching { firstFocus.requestFocus() }
         }
     }
-    LazyColumn(
-        Modifier.fillMaxSize().focusRestorer().focusGroup(),
-        contentPadding = PaddingValues(start = 12.dp, end = 44.dp, top = 24.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        if (state.loading && state.listening.isEmpty() && state.watching.isEmpty()) {
-            item { AccessibleLoadingIndicator("Loading Home", Modifier.fillMaxWidth().height(180.dp)) }
-        } else if (state.error != null) {
-            item {
-                Column(
-                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Text(state.error, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus).tvFocusBorder()) { Text("Try again") }
+    val firstWatching = state.watching.firstOrNull()
+    val firstListening = state.listening.firstOrNull()
+    val initial = when {
+        firstWatching != null -> TvHomeFocus("Continue watching", tvCleanTitle(firstWatching.displayTitle), videoContext(firstWatching), videoArtworkUrl(firstWatching), firstWatching.progressFraction)
+        firstListening != null -> TvHomeFocus("Continue listening", firstListening.track.title, firstListening.track.artist.ifBlank { "Unknown artist" }, artworkUrl(firstListening.track), listeningFraction(firstListening))
+        else -> null
+    }
+    var focus by remember { mutableStateOf<TvHomeFocus?>(null) }
+    val shown = focus ?: initial
+    val background = MaterialTheme.colorScheme.background
+    Box(Modifier.fillMaxSize()) {
+        // The thing under the remote becomes the backdrop, so Home always looks like what you are about to watch.
+        shown?.let { current ->
+            Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.78f).fillMaxHeight(.82f)) {
+                androidx.compose.animation.Crossfade(current.art, animationSpec = androidx.compose.animation.core.tween(350), label = "tvHomeBackdrop") { art ->
+                    AuthenticatedArtwork(art, authorizationHeader, current.title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                }
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background, .55f to background.copy(alpha = .55f), 1f to Color.Transparent)))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.4f to Color.Transparent, 1f to background)))
+            }
+        }
+        Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 44.dp, top = 28.dp)) {
+            Column(Modifier.fillMaxWidth(.6f).height(190.dp).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (shown != null) {
+                    Text(shown.label.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    Text(shown.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(shown.detail, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (shown.progress > 0f) Text("${(shown.progress * 100).toInt()}% watched", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        } else if (state.listening.isEmpty() && state.watching.isEmpty()) {
-            item { Text("Start something on BoboBooks and it will appear here.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        } else {
-            val heroWatching = state.watching.firstOrNull()
-            val heroListening = state.listening.firstOrNull().takeIf { heroWatching == null }
-            if (heroWatching != null) item(key = "hero") { TvHeroCard("Continue watching", videoArtworkUrl(heroWatching), heroWatching.displayTitle, videoContext(heroWatching), authorizationHeader, heroWatching.progressFraction, { onWatch(heroWatching) }, { onDismissWatching(heroWatching) }, Modifier.focusRequester(firstFocus)) }
-            if (heroListening != null) item(key = "hero") { TvHeroCard("Continue listening", artworkUrl(heroListening.track), heroListening.track.title, heroListening.track.artist.ifBlank { "Unknown artist" }, authorizationHeader, listeningFraction(heroListening), { onListen(heroListening) }, { onDismissListening(heroListening) }, Modifier.focusRequester(firstFocus), square = true) }
-            val moreWatching = if (heroWatching != null) state.watching.drop(1) else state.watching
-            val moreListening = if (heroListening != null) state.listening.drop(1) else state.listening
-            if (moreWatching.isNotEmpty()) item(key = "watching") { TvSection("Continue watching", moreWatching, { catalogueItemIdentityKey(it.libraryId, it.id) }, { videoArtworkUrl(it) }, { it.displayTitle }, { videoContext(it) }, authorizationHeader, onWatch, onDismissWatching, progress = VideoItem::progressFraction) }
-            if (moreListening.isNotEmpty()) item(key = "listening") { TvSection("Continue listening", moreListening, { it.track.identityKey }, { artworkUrl(it.track) }, { it.track.title }, { it.track.artist.ifBlank { "Unknown artist" } }, authorizationHeader, onOpen = onListen, onDismiss = onDismissListening, progress = ::listeningFraction, square = true) }
+            LazyColumn(
+                Modifier.weight(1f).focusRestorer().focusGroup(),
+                contentPadding = PaddingValues(bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (state.loading && empty) {
+                    item { AccessibleLoadingIndicator("Loading Home", Modifier.fillMaxWidth().height(180.dp)) }
+                } else if (state.error != null) {
+                    item {
+                        Column(
+                            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text(state.error, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus).tvFocusBorder()) { Text("Try again") }
+                        }
+                    }
+                } else if (empty) {
+                    item { Text("Start something on BoboBooks and it will appear here.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } else {
+                    if (state.watching.isNotEmpty()) item(key = "watching") {
+                        TvSection("Continue watching", state.watching, { catalogueItemIdentityKey(it.libraryId, it.id) }, authorizationHeader, onWatch, onDismissWatching, firstFocus = firstFocus.takeIf { firstWatching != null },
+                            art = { videoArtworkUrl(it) }, name = { tvCleanTitle(it.displayTitle) }, detail = { videoContext(it) }, progress = VideoItem::progressFraction,
+                            onFocused = { focus = TvHomeFocus("Continue watching", tvCleanTitle(it.displayTitle), videoContext(it), videoArtworkUrl(it), it.progressFraction) })
+                    }
+                    if (state.listening.isNotEmpty()) item(key = "listening") {
+                        TvSection("Continue listening", state.listening, { it.track.identityKey }, authorizationHeader, onListen, onDismissListening, firstFocus = firstFocus.takeIf { firstWatching == null },
+                            art = { artworkUrl(it.track) }, name = { it.track.title }, detail = { it.track.artist.ifBlank { "Unknown artist" } }, progress = ::listeningFraction, square = true,
+                            onFocused = { focus = TvHomeFocus("Continue listening", it.track.title, it.track.artist.ifBlank { "Unknown artist" }, artworkUrl(it.track), listeningFraction(it)) })
+                    }
+                }
+            }
         }
     }
 }
+
+private data class TvHomeFocus(val label: String, val title: String, val detail: String, val art: String, val progress: Float)
 
 @Composable
 private fun <T> TvSection(
     title: String,
     values: List<T>,
     itemKey: (T) -> Any,
-    artwork: (T) -> String,
-    itemTitle: (T) -> String,
-    detail: (T) -> String,
     authorizationHeader: String?,
     onOpen: (T) -> Unit,
-    onDismiss: ((T) -> Unit)? = null,
-    progress: (T) -> Float = { 0f },
+    onDismiss: ((T) -> Unit)?,
+    firstFocus: FocusRequester?,
+    art: (T) -> String,
+    name: (T) -> String,
+    detail: (T) -> String,
+    progress: (T) -> Float,
+    onFocused: (T) -> Unit,
     square: Boolean = false,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        LazyRow(
-            modifier = Modifier.focusRestorer().focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(values, key = itemKey) { value -> TvResumeCard(artwork(value), itemTitle(value), detail(value), authorizationHeader, progress(value), { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } }, square) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+        LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            itemsIndexed(values, key = { _, value -> itemKey(value) }) { index, value ->
+                val tileTitle = name(value)
+                TvResumeFrame(
+                    tileTitle, { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } },
+                    Modifier.width(if (square) 150.dp else 236.dp).aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                    RoundedCornerShape(12.dp),
+                    onFocused = { onFocused(value) },
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        AuthenticatedArtwork(art(value), authorizationHeader, tileTitle, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .82f)))))
+                        Column(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = 12.dp)) {
+                            Text(tileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(detail(value), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (progress(value) > 0f) LinearProgressIndicator(progress = { progress(value).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.BottomCenter))
+                    }
+                }
+            }
         }
     }
 }
 
 /** One focusable Home tile: opens on click, offers "Remove from Home" on long press and as an accessibility action. */
 @Composable
-private fun TvResumeFrame(title: String, onClick: () -> Unit, onDismiss: (() -> Unit)?, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape, content: @Composable () -> Unit) {
+private fun TvResumeFrame(title: String, onClick: () -> Unit, onDismiss: (() -> Unit)?, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape, onFocused: () -> Unit = {}, content: @Composable () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
         Card(
-            modifier = modifier.onFocusChanged { focused = it.isFocused }
+            modifier = modifier.onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
                 .tvRemoteLongPress(onDismiss != null) { menuExpanded = true }
                 .tvFocusVisual(focused, shape),
             shape = shape,
-            colors = CardDefaults.cardColors(containerColor = if (focused) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .62f) else MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             androidx.compose.foundation.layout.Box(
                 Modifier.fillMaxSize().combinedClickable(
@@ -184,54 +241,10 @@ private fun TvResumeFrame(title: String, onClick: () -> Unit, onDismiss: (() -> 
     }
 }
 
-@Composable
-private fun TvResumeCard(artwork: String, title: String, detail: String, authorizationHeader: String?, progress: Float, onClick: () -> Unit, onDismiss: (() -> Unit)? = null, square: Boolean = false) {
-    val width = if (square) 220.dp else 320.dp
-    TvResumeFrame(title, onClick, onDismiss, Modifier.width(width), RoundedCornerShape(14.dp)) {
-        Column {
-            androidx.compose.foundation.layout.Box {
-                AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 16f / 9f))
-                if (progress > 0f) LinearProgressIndicator(
-                    progress = { progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(5.dp).align(Alignment.BottomCenter),
-                )
-            }
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-/** The one thing to pick up first: big art, the title, how far along, and a Resume cue. */
-@Composable
-private fun TvHeroCard(label: String, artwork: String, title: String, detail: String, authorizationHeader: String?, progress: Float, onClick: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, square: Boolean = false) {
-    TvResumeFrame(title, onClick, onDismiss, modifier.fillMaxWidth().height(190.dp), RoundedCornerShape(18.dp)) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxHeight().aspectRatio(if (square) 1f else 16f / 9f)) {
-                AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
-                if (progress > 0f) LinearProgressIndicator(
-                    progress = { progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(6.dp).align(Alignment.BottomCenter),
-                )
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(label.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(detail, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp)) {
-                    Text(if (progress > 0f) "Resume · ${(progress * 100).toInt()}%" else "Play", Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    }
-}
-
 private fun listeningFraction(item: ContinueListening): Float =
     if (item.durationSeconds > 0) (item.positionSeconds / item.durationSeconds).toFloat().coerceIn(0f, 1f) else 0f
 
 private fun videoContext(item: VideoItem): String = listOfNotNull(
-    item.show.takeIf(String::isNotBlank),
+    item.show.takeIf(String::isNotBlank)?.let(::tvCleanTitle),
     item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" },
-).joinToString(" · ").ifBlank { "${(item.progressFraction * 100).toInt()}% watched" }
+).joinToString(" · ").ifBlank { item.progressFraction.takeIf { it > 0f }?.let { "${(it * 100).toInt()}% watched" }.orEmpty() }

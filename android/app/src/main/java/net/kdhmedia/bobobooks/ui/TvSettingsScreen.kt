@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -120,8 +121,13 @@ fun TvSettingsScreen(
                 (notes.newFeatures + notes.fixes + notes.performance).forEach { Text("• $it", style = MaterialTheme.typography.bodyLarge) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onCheckUpdate, enabled = !update.checking && !update.downloading, modifier = Modifier.tvFocusBorder()) { Text("Check for updates") }
-                if (update.availableVersion != null) Button(onClick = onInstallUpdate, enabled = !update.downloading, modifier = Modifier.tvFocusBorder()) { Text(stringResource(net.kdhmedia.bobobooks.R.string.tv_update_install_action, update.availableVersion)) }
+                // A disabled button cannot hold focus, which threw the remote back to the menu mid-check; stay focusable and ignore presses instead.
+                val installFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                Button(onClick = { if (!update.checking && !update.downloading) onCheckUpdate() }, modifier = Modifier.tvFocusBorder()) { Text(if (update.checking) "Checking…" else "Check for updates") }
+                if (update.availableVersion != null) {
+                    LaunchedEffect(update.availableVersion) { runCatching { installFocus.requestFocus() } }
+                    Button(onClick = { if (!update.downloading) onInstallUpdate() }, modifier = Modifier.focusRequester(installFocus).tvFocusBorder()) { Text(if (update.downloading) "Downloading…" else stringResource(net.kdhmedia.bobobooks.R.string.tv_update_install_action, update.availableVersion)) }
+                }
                 if (update.checking || update.downloading) CircularProgressIndicator()
             }
             Text(stringResource(net.kdhmedia.bobobooks.R.string.tv_update_install_help), color = MaterialTheme.colorScheme.onSurfaceVariant)
