@@ -69,7 +69,7 @@ internal fun tvEpisodeLabel(item: VideoItem): String = listOfNotNull(
     item.durationSeconds.takeIf { it > 0 }?.let { "${(it / 60).toInt().coerceAtLeast(1)} min" },
 ).joinToString(" · ")
 
-/** A show opened on TV: its art and story at the top, a Play button, the seasons, then the episodes in order. */
+/** A show opened on TV: its backdrop behind a compact title, story and Play button, the seasons, then a rail of episodes. */
 @Composable
 internal fun TvShowDetail(
     show: VideoShow,
@@ -83,48 +83,57 @@ internal fun TvShowDetail(
     onFocus: (TvFocusDetail) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
+    val railState = rememberLazyListState()
     val target = tvShowPlayTarget(state.items)
-    LaunchedEffect(listState, state.nextOffset, state.loadingMore) {
+    TvBackdropEffect(show.backdropPath.takeIf(String::isNotBlank)?.let(artwork) ?: artwork(show.artworkPath))
+    LaunchedEffect(railState, state.nextOffset, state.loadingMore) {
         if (state.nextOffset == null || state.loadingMore) return@LaunchedEffect
-        snapshotFlow { listState.layoutInfo.let { it.totalItemsCount to (it.visibleItemsInfo.lastOrNull()?.index ?: -1) } }
+        snapshotFlow { railState.layoutInfo.let { it.totalItemsCount to (it.visibleItemsInfo.lastOrNull()?.index ?: -1) } }
             .distinctUntilChanged()
             .collect { (total, last) -> if (last >= total - 3) onMore() }
     }
-    LazyColumn(
-        modifier.fillMaxSize().focusRestorer().focusGroup(),
-        state = listState,
-        contentPadding = PaddingValues(start = 12.dp, end = 44.dp, top = 8.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item(key = "header") {
-            Row(Modifier.fillMaxWidth().height(210.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                AuthenticatedArtwork(artwork(show.artworkPath), auth, show.name, Modifier.fillMaxHeight().aspectRatio(2f / 3f), cornerRadius = 14.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(tvShowMeta(show), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (show.overview.isNotBlank()) Text(show.overview, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Box(Modifier.weight(1f))
-                    target?.let { next ->
-                        TvPlayPill(
-                            label = if (next.resumeSeconds > 0) "Resume · S${next.season}E${next.episode}" else if (state.items.any { it.finished }) "Next · S${next.season}E${next.episode}" else "Play",
-                            onClick = { onPlay(next) },
-                            modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
+    Column(modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 64.dp, bottom = 96.dp).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (show.overview.isNotBlank()) Text(show.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            target?.let { next ->
+                TvPlayPill(
+                    label = if (next.resumeSeconds > 0) "Resume · S${next.season}E${next.episode}" else if (state.items.any { it.finished }) "Next · S${next.season}E${next.episode}" else "Play",
+                    onClick = { onPlay(next) },
+                    modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
+                )
+            }
+            if (show.seasons.size > 1) show.seasons.forEach { season ->
+                TvPill("Season $season", selected = state.selectedSeason == season, onClick = { onSeason(season) })
+            }
+        }
+        Box(Modifier.weight(1f))
+        LazyRow(
+            Modifier.fillMaxWidth().focusRestorer().focusGroup(),
+            state = railState,
+            contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(state.items, key = VideoItem::id, contentType = { "tv-episode" }) { episode ->
+                var menu by remember(episode.id) { mutableStateOf(false) }
+                Box(Modifier.width(230.dp)) {
+                    TvMediaCard(
+                        tvCleanTitle(episode.displayTitle), tvEpisodeLabel(episode), artwork(episode.artworkPath), auth, TvArtworkRatio.Landscape,
+                        { onPlay(episode) },
+                        progress = episode.progressFraction, completed = episode.finished,
+                        onLongClick = { menu = true },
+                    ) { onFocus(TvFocusDetail(episode.displayTitle, tvEpisodeLabel(episode))) }
+                    TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (episode.finished) "Mark as unwatched" else "Mark as watched") },
+                            onClick = { menu = false; onSetWatched(episode, !episode.finished) },
+                            modifier = Modifier.tvFocusBorder(),
                         )
                     }
                 }
-            }
-        }
-        if (show.seasons.size > 1) item(key = "seasons") {
-            LazyRow(Modifier.focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(show.seasons, key = { it }) { season ->
-                    TvPill("Season $season", selected = state.selectedSeason == season, onClick = { onSeason(season) })
-                }
-            }
-        }
-        items(state.items, key = VideoItem::id, contentType = { "tv-episode" }) { episode ->
-            TvEpisodeRow(episode, auth, artwork(episode.artworkPath), onPlay = { onPlay(episode) }, onSetWatched = { onSetWatched(episode, it) }) {
-                onFocus(TvFocusDetail(episode.displayTitle, tvEpisodeLabel(episode)))
             }
         }
     }
@@ -166,51 +175,6 @@ internal fun TvPill(label: String, selected: Boolean, onClick: () -> Unit, modif
     }
 }
 
-@Composable
-private fun TvEpisodeRow(
-    item: VideoItem,
-    auth: String?,
-    art: String,
-    onPlay: () -> Unit,
-    onSetWatched: (Boolean) -> Unit,
-    onFocused: () -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    var menu by remember(item.id) { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
-    Box {
-        Row(
-            Modifier.fillMaxWidth().height(96.dp)
-                .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
-                .tvRemoteLongPress { menu = true }
-                .tvFocusVisual(focused, shape, focusedScale = 1.02f)
-                .background(if (focused) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .62f) else MaterialTheme.colorScheme.surface, shape)
-                .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onPlay, onLongClick = { menu = true }),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.fillMaxHeight().aspectRatio(16f / 9f)) {
-                AuthenticatedArtwork(art, auth, item.displayTitle, Modifier.fillMaxSize(), cornerRadius = 14.dp)
-                if (item.progressFraction > 0f || item.finished) LinearProgressIndicator(
-                    progress = { if (item.finished) 1f else item.progressFraction },
-                    modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.BottomCenter),
-                )
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(tvEpisodeLabel(item), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
-            if (item.finished) Icon(Icons.Default.CheckCircle, "Watched", Modifier.padding(end = 18.dp).size(28.dp), tint = MaterialTheme.colorScheme.primary)
-        }
-        TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(
-                text = { Text(if (item.finished) "Mark as unwatched" else "Mark as watched") },
-                onClick = { menu = false; onSetWatched(!item.finished) },
-                modifier = Modifier.tvFocusBorder(),
-            )
-        }
-    }
-}
-
 internal fun tvMovieMeta(item: VideoItem): String = listOfNotNull(
     item.year.takeIf { it > 0 }?.toString(),
     item.durationSeconds.takeIf { it > 0 }?.let { seconds ->
@@ -220,32 +184,32 @@ internal fun tvMovieMeta(item: VideoItem): String = listOfNotNull(
     "Watched".takeIf { item.finished },
 ).joinToString(" · ")
 
-/** A movie opened on TV: its poster and story with Play (or Resume) and a watched toggle, before anything starts. */
+/** A movie opened on TV: its backdrop behind a compact title and story, with Play (or Resume) and a watched toggle. */
 @Composable
 internal fun TvMovieDetail(
     item: VideoItem,
     auth: String?,
     art: String,
+    backdrop: String,
     onPlay: () -> Unit,
     onSetWatched: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 8.dp, bottom = 96.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        AuthenticatedArtwork(art, auth, item.displayTitle, Modifier.fillMaxHeight().aspectRatio(2f / 3f), cornerRadius = 16.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
-            if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(320.dp), 5.dp)
-            Box(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                TvPlayPill(
-                    label = if (item.resumeSeconds > 0 && !item.finished) "Resume" else "Play",
-                    onClick = onPlay,
-                    modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
-                )
-                TvPill(if (item.finished) "Mark unwatched" else "Mark watched", selected = false, onClick = { onSetWatched(!item.finished) })
-            }
+    TvBackdropEffect(backdrop.ifBlank { art })
+    Column(modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth(.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(280.dp), 5.dp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TvPlayPill(
+                label = if (item.resumeSeconds > 0 && !item.finished) "Resume" else "Play",
+                onClick = onPlay,
+                modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
+            )
+            TvPill(if (item.finished) "Mark unwatched" else "Mark watched", selected = false, onClick = { onSetWatched(!item.finished) })
         }
     }
 }
