@@ -1,6 +1,8 @@
 // Replaces the browser's native <select> popup with a small themed listbox.
 // The select stays in the page as the single source of truth (it is hidden from
 // view and assistive tech), so every existing handler keeps working unchanged.
+import { kindIconSVG } from "./kind-icons.js?v=1";
+
 export function createLibraryMenu({ document, select }) {
   const host = select.closest(".shelf-switcher");
   if (!host || host.dataset.menu) return null;
@@ -34,6 +36,10 @@ export function createLibraryMenu({ document, select }) {
       item.id = `library-option-${option.value}`;
       const name = document.createElement("span");
       name.textContent = option.textContent;
+      if (option.dataset.kind) {
+        item.dataset.kind = option.dataset.kind;
+        item.insertAdjacentHTML("afterbegin", kindIconSVG(option.dataset.kind));
+      }
       item.append(name);
       if (option.dataset.count) {
         const count = document.createElement("small");

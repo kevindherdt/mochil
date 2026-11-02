@@ -34,7 +34,11 @@ export function destinationAfterKey(destinations, current, key) {
 
 export function createDestinationRail({ element, destinations, attribute, getValue, setValue, onChange, gestureSurface, swipeExclusion = 'button, a, input, select, textarea, summary, [role=slider]' }) {
   element.classList.add('destination-rail')
-  element.innerHTML = destinations.map(([value, label]) => `<button type="button" ${attribute}="${value}" aria-pressed="false">${label}</button>`).join('')
+  // A destination may carry an icon path as a third item: the button then shows the icon, and the label beside it only when
+  // it is the current one or there is room (see destination-rail.css).
+  element.innerHTML = destinations.map(([value, label, icon]) => icon
+    ? `<button type="button" ${attribute}="${value}" aria-pressed="false" aria-label="${label}" title="${label}" class="has-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span></button>`
+    : `<button type="button" ${attribute}="${value}" aria-pressed="false">${label}</button>`).join('')
   const selector = `[${attribute}]`
   function updateOverflow() {
     const overflow = railOverflow(element.scrollLeft, element.clientWidth, element.scrollWidth)

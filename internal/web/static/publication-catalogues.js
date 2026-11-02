@@ -16,8 +16,8 @@ export function createPublicationCatalogues({
   watchBookLists(document.querySelector('#library-view') || document.body, { document, window })
   books = createBookCatalogue({
     $, requestJSON, createBoundedWindow, createContinuousPager, cards, collections, libraryState,
-    getItemLayout, getSort: () => getBrowseMode() === 'recent' ? 'recent' : sortBar.get(),
-    isActive: () => ['books', 'recent'].includes(getBrowseMode()),
+    getItemLayout, getSort: () => ['recent', 'discover'].includes(getBrowseMode()) ? 'recent' : sortBar.get(),
+    isActive: () => ['books', 'recent', 'discover'].includes(getBrowseMode()),
     abortSeries: () => { series?.abort(); authors?.abort(); continuing?.abort() },
     onNavigationChange, setCurrentBucket,
   })

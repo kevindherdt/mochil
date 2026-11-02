@@ -14,7 +14,7 @@ export function createLibraryViewRouter({
     $("#document-index").hidden = true;
     catalogues.readingStrip?.hide();
     catalogues.sortBar?.hide();
-    $("#alphabet").hidden = isCollectionMode() || getBrowseMode() === "continue" || getBrowseMode() === "recent";
+    $("#alphabet").hidden = isCollectionMode() || ["continue", "recent", "discover"].includes(getBrowseMode());
     if (!libraryState.visible().length) {
       catalogues.abortAll();
       videoLibrary.abort();
@@ -95,7 +95,8 @@ export function createLibraryViewRouter({
     else {
       $("#series-index").hidden = true;
       $("#book-catalog").hidden = false;
-      catalogues.sortBar?.show();
+      // Discover is what is in progress, then what is new: the shelves in newest-first order, without the sort bar.
+      if (getBrowseMode() !== "discover") catalogues.sortBar?.show();
       catalogues.books.load(true);
     }
   }

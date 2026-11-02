@@ -15,3 +15,10 @@
 :root[data-palette=eink] .destination-rail button.active{background:transparent;color:var(--text);text-decoration:underline;text-underline-offset:6px}
 /* The tabs sit together in one soft rounded group. */
 .destination-rail{padding:3px;border:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-radius:var(--r-12);background:color-mix(in srgb,var(--raised) 45%,transparent)}
+
+/* Icon tabs: the current tab shows its name, the others only their icon, until the screen is wide enough for every name. */
+.destination-rail button.has-icon{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.destination-rail button.has-icon svg{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.destination-rail button.has-icon span{display:none}
+.destination-rail button.has-icon.active span{display:inline}
+@media(min-width:760px){.destination-rail button.has-icon span{display:inline}}

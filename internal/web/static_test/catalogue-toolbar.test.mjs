@@ -140,7 +140,8 @@ test("video and document shelves drive their own layout selects", () => {
 test("Home is part of the destination selector without becoming a library",()=>{
   const {calls,elements,state,toolbar}=fixture()
   toolbar.render()
-  assert.match(elements["#filters"].innerHTML,/value="__home__">Home/)
+  assert.match(elements["#filters"].innerHTML,/value="__home__" data-kind="home">Home/)
+  assert.match(elements["#filters"].innerHTML,/value="__settings__" data-kind="settings">Settings/)
   assert.doesNotMatch(elements["#filters"].innerHTML,/All shelves/)
   elements["#filters"].onchange({target:{...elements["#filters"],value:"__home__"}})
   assert.equal(state.selected,"books")

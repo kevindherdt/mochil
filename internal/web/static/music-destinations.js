@@ -3,7 +3,7 @@ import {
   destinationAfterSwipe as destinationAfterSwipeIn,
   railOverflow,
   railScrollTarget,
-} from './destination-rail.js?v=3'
+} from './destination-rail.js?v=4'
 
 const destinations = [
   ['discover', 'Discover'],

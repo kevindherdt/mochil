@@ -68,7 +68,7 @@ export function createCatalogueToolbar({
     selector.innerHTML = options
       .map(
         (item) =>
-          `<option value="${escapeHTML(item.id)}"${Number.isFinite(item.count) ? ` data-count="${item.count}"` : ""}>${escapeHTML(item.name)}</option>`,
+          `<option value="${escapeHTML(item.id)}" data-kind="${escapeHTML(item.kind || ({ __home__: "home", __settings__: "settings", __editor__: "editor" })[item.id] || "")}"${Number.isFinite(item.count) ? ` data-count="${item.count}"` : ""}>${escapeHTML(item.name)}</option>`,
       )
       .join("");
     selector.value = getActiveView() === 'dashboard' ? '__home__' : getActiveView() === 'settings' ? '__settings__' : libraryState.selected();

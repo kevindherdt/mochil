@@ -72,11 +72,30 @@ for (const layout of ['list', 'covers']) {
   const { page, context } = await phone('covers')
   await page.goto(`${base}/#/library/books`)
   await page.waitForSelector('.series-card .cover-frame')
-  await page.locator('.publication-destinations').getByText('Authors', { exact: true }).tap()
+  await page.locator('[data-publication-destination=authors]').tap()
   await page.waitForFunction(() => location.hash === '#/library/books/authors')
   await page.reload()
   await page.waitForFunction(() => location.hash === '#/library/books/authors')
   await page.waitForSelector('.author-card')
+  await context.close()
+}
+
+{ // Discover is the first tab: what is in progress, then what is new, without the A-Z strip; icon tabs keep their names for screen readers.
+  const { page, context } = await phone('covers')
+  await page.goto(`${base}/#/library/books`)
+  await page.waitForSelector('.series-card .cover-frame')
+  const labels = await page.evaluate(() => [...document.querySelectorAll('.publication-destinations button')].map(button => button.getAttribute('aria-label') || button.textContent.trim()))
+  assert.deepEqual(labels, ['Discover', 'Series', 'Authors', 'All', 'Collections'])
+  await page.locator('[data-publication-destination=discover]').tap()
+  await page.waitForFunction(() => location.hash === '#/library/books/discover')
+  await page.waitForSelector('#book-catalog:not([hidden])')
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#alphabet')).display), 'none', 'A-Z strip should be hidden on Discover')
+  const names = await page.evaluate(() => [...document.querySelectorAll('.publication-destinations button')].filter(button => button.querySelector('span') && getComputedStyle(button.querySelector('span')).display !== 'none').map(button => button.getAttribute('aria-label')))
+  assert.deepEqual(names, ['Discover'], 'only the current tab shows its name on a phone')
+  await page.locator('.library-menu-button').tap()
+  const menu = await page.evaluate(() => ({ items: document.querySelectorAll('.library-menu-list li').length, icons: document.querySelectorAll('.library-menu-list li svg.kind-icon').length, last: document.querySelector('.library-menu-list li:last-child').textContent }))
+  assert.ok(menu.items >= 3 && menu.icons === menu.items, `every menu entry has an icon (${menu.icons} of ${menu.items})`)
+  assert.equal(menu.last, 'Settings')
   await context.close()
 }
 

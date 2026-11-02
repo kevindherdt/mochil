@@ -1,7 +1,7 @@
 // Keeps the current view in the URL hash so refresh, Back and Forward land on
 // the same place: "#/" Home, "#/settings", "#/library/<id>", and inside a
 // library the tab and an opened collection: "#/library/<id>/collections/<collection>".
-const TABS = ["series", "authors", "books", "collections"];
+const TABS = ["discover", "series", "authors", "books", "collections"];
 
 export function parsePlace(rest) {
   const [tab, collection] = rest.split("/").map((part) => decodeURIComponent(part || ""));
