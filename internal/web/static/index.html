@@ -78,21 +78,7 @@
             <path d="M12 7v5l3 2" /></svg
           ><span class="activity-dot"></span>
         </button>
-        <a class="icon-button" id="editor-link" href="/editor" target="_blank" rel="noopener" aria-label="Library editor" title="Library editor" hidden
-          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" /></svg></a
-        >
-        <button
-          class="icon-button"
-          data-view="settings"
-          aria-label="Settings"
-          aria-pressed="false"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h7m4 0h5M4 17h5m4 0h7" />
-            <circle cx="13" cy="7" r="2" />
-            <circle cx="11" cy="17" r="2" />
-          </svg>
-        </button>
+        <button class="icon-button" data-view="settings" aria-label="Settings" aria-pressed="false" hidden></button>
       </div>
     </nav>
     <main>
@@ -210,10 +196,11 @@
             </div>
             <button class="add" id="add-library" type="button">Add library</button>
           </header>
+          <label class="check-field" id="editor-menu-toggle" hidden><input type="checkbox" /><span>Show the library editor in the Home and library menu</span></label>
           <div id="library-settings"></div>
         </section>
       </section>
     </main>
-    <script type="module" src="/assets/app.js?v=504"></script>
+    <script type="module" src="/assets/app.js?v=505"></script>
   </body>
 </html>

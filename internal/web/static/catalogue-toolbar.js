@@ -20,6 +20,9 @@ export function createCatalogueToolbar({
   getActiveView = () => 'library',
   openHome = () => {},
   openLibrary = () => {},
+  openSettings = () => {},
+  openEditor = () => {},
+  extraDestinations = () => [],
   onRendered = () => {},
 }) {
   // One Covers/List switch for whatever shelf is open. The per-shelf selects
@@ -59,7 +62,8 @@ export function createCatalogueToolbar({
 
   function render() {
     const libraries = libraryState.visible();
-    const options = [{ id: "__home__", name: "Home" }, ...libraries];
+    // Settings and the editor are pages in this menu rather than icons in the top bar.
+    const options = [{ id: "__home__", name: "Home" }, ...libraries, ...extraDestinations(), { id: "__settings__", name: "Settings" }];
     const selector = $("#filters");
     selector.innerHTML = options
       .map(
@@ -67,7 +71,7 @@ export function createCatalogueToolbar({
           `<option value="${escapeHTML(item.id)}"${Number.isFinite(item.count) ? ` data-count="${item.count}"` : ""}>${escapeHTML(item.name)}</option>`,
       )
       .join("");
-    selector.value = getActiveView() === 'dashboard' ? '__home__' : libraryState.selected();
+    selector.value = getActiveView() === 'dashboard' ? '__home__' : getActiveView() === 'settings' ? '__settings__' : libraryState.selected();
     const videoShelf = isVideoLibrary();
     const audioShelf = isAudioLibrary();
     const documentShelf = isDocumentLibrary();
@@ -93,6 +97,8 @@ export function createCatalogueToolbar({
   function bind() {
     $("#filters").onchange = (event) => {
       if(event.target.value==='__home__'){openHome();event.target.focus();return}
+      if (event.target.value === "__settings__") { openSettings(); event.target.focus(); return; }
+      if (event.target.value === "__editor__") { openEditor(); render(); event.target.focus(); return; }
       // Re-picking the library already on screen is a no-op; from Settings or
       // Home it still has to take you there.
       if (event.target.value === libraryState.selected() && getActiveView() === "library") return;

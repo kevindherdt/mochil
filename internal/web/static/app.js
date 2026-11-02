@@ -24,7 +24,7 @@ import { createAppViewController } from "./app-view-controller.js?v=2";
 import { createViewRoute } from "./view-route.js?v=4";
 import { registerServiceWorker } from "./register-sw.js?v=2";
 import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
-import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=13";
+import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=14";
 import { createLibraryLoader } from "./library-loader.js?v=4";
 import { createLibraryState } from "./library-state.js?v=2";
 import { createPublicationCatalogues } from "./publication-catalogues.js?v=25";
@@ -35,7 +35,7 @@ import { createAlphabetPeek } from "./alphabet-peek.js?v=1";
 import { createPublicationDestinations } from "./publication-destinations.js?v=8";
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
-import { showEditorLink } from "./editor-link.js?v=2";
+import { createEditorMenu, editorAvailable } from "./editor-link.js?v=3";
 import { followKeyboard } from "./keyboard-viewport.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
@@ -271,7 +271,11 @@ viewRoute = createViewRoute({
   },
 });
 
+const editorMenu = createEditorMenu({ onChange: () => catalogueToolbar?.render() });
 catalogueToolbar = createCatalogueToolbar({
+  extraDestinations: editorMenu.entries,
+  openSettings: () => viewController.show("settings"),
+  openEditor: () => window.open("/editor", "_blank", "noopener"),
   reflowCollection: () => collectionsController.reflow(),
   $,
   $$,
@@ -341,4 +345,11 @@ shellLayout = createShellLayout({
 
 libraryLoader.load().then(() => viewRoute.restore());
 registerServiceWorker();
-void showEditorLink(document, fetch);
+const editorToggle = $("#editor-menu-toggle");
+const editorToggleInput = editorToggle?.querySelector("input");
+if (editorToggleInput) editorToggleInput.onchange = () => editorMenu.setShown(editorToggleInput.checked);
+void editorAvailable(document, fetch).then((available) => {
+  if (editorToggle) editorToggle.hidden = !available;
+  if (editorToggleInput) editorToggleInput.checked = editorMenu.shown();
+  editorMenu.setAvailable(available);
+});
