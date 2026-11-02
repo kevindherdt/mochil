@@ -69,3 +69,10 @@
 /* Video libraries have no tabs, so the layout toggle sits flush right beside the other bar icons (the tab grid left an empty column after it). */
 body:has(#video-index:not([hidden])) .browse-controls{display:flex;justify-content:flex-end}
 body:has(#video-index:not([hidden])) .browse-controls::before{display:none}
+
+/* Library-wide TMDB matching bar above the shelf. */
+.video-bulk-match{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 16px}
+.video-bulk-match button{min-height:36px;padding:0 16px;border:1px solid var(--card-border);border-radius:999px;background:var(--card-bg);color:inherit;cursor:pointer}
+.video-bulk-match small{opacity:.75}
+.video-bulk-match [data-bulk-results]{flex-basis:100%;display:grid;gap:8px}
+.video-bulk-match ul{margin:6px 0 0;padding-left:20px;max-height:240px;overflow:auto}

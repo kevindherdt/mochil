@@ -29,7 +29,7 @@ func administratorOnly(path, method string) bool {
 	if path == "/api/jobs" {
 		return method != http.MethodGet && method != http.MethodHead
 	}
-	if strings.HasPrefix(path, "/api/metadata/") || strings.HasPrefix(path, "/api/publication-metadata/") || strings.HasPrefix(path, "/api/video-metadata/") || strings.HasPrefix(path, "/api/video-show-metadata/") {
+	if strings.HasPrefix(path, "/api/metadata/") || strings.HasPrefix(path, "/api/publication-metadata/") || strings.HasPrefix(path, "/api/video-metadata/") || strings.HasPrefix(path, "/api/video-metadata-match/") || strings.HasPrefix(path, "/api/video-show-metadata/") {
 		return true
 	}
 	if path == "/api/podcast-feeds" || strings.HasPrefix(path, "/api/podcast-feeds/") || path == "/api/podcast-downloads" || strings.HasPrefix(path, "/api/podcast-downloads/") {
