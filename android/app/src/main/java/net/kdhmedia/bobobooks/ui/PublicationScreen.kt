@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Layers
@@ -71,6 +71,7 @@ fun PublicationScreen(
     authorCoverUrl: (AuthorSummary) -> String?,
     authorizationHeader: String?,
     onGrouping: (PublicationGrouping) -> Unit,
+    onSort: (String) -> Unit,
     onLayout: (PublicationLayout) -> Unit,
     onOpenSeries: (SeriesSummary) -> Unit,
     onCloseSeries: () -> Unit,
@@ -95,7 +96,7 @@ fun PublicationScreen(
             BackHandler(onBack = if (state.selectedBook != null) onCloseBook else if (state.selectedAuthor != null) onCloseAuthor else onCloseSeries)
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(.43f)) {
-                    PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, authorizationHeader, onGrouping, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
+                    PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
                 }
                 VerticalDivider()
                 Box(Modifier.weight(.57f)) {
@@ -114,7 +115,7 @@ fun PublicationScreen(
             BackHandler(onBack = onCloseAuthor)
             AuthorDetail(requireNotNull(state.selectedAuthor), state, coverUrl, authorizationHeader, onCloseAuthor, onRetrySeries, onLoadMore, onReadBook, collectionActions)
         } else {
-            PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, authorizationHeader, onGrouping, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
+            PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
         }
     }
 }
@@ -127,6 +128,7 @@ private fun PublicationBrowse(
     authorCoverUrl: (AuthorSummary) -> String?,
     authorizationHeader: String?,
     onGrouping: (PublicationGrouping) -> Unit,
+    onSort: (String) -> Unit,
     onLayout: (PublicationLayout) -> Unit,
     searchExpanded: Boolean,
     onToggleSearch: () -> Unit,
@@ -144,7 +146,7 @@ private fun PublicationBrowse(
     onRetry: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        PublicationControls(state, onGrouping, onLayout, searchExpanded, state.query.isNotBlank() || state.bucket.isNotBlank() || state.downloadedOnly) {
+        PublicationControls(state, onGrouping, onSort, onLayout, searchExpanded, state.query.isNotBlank() || state.bucket.isNotBlank() || state.downloadedOnly) {
             onToggleSearch()
         }
         MotionVisibility(searchExpanded && state.grouping != PublicationGrouping.Collections) {
@@ -164,7 +166,7 @@ private fun PublicationBrowse(
         if (state.openError != null) {
             Text(state.openError, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-        Box(Modifier.fillMaxSize().swipeBetweenTabs(PrimaryGroupings, state.grouping, onGrouping)) { when {
+        Box(Modifier.fillMaxSize()) { when {
             state.grouping == PublicationGrouping.Series && state.series.isEmpty() -> PublicationEmpty("No series were found on this shelf.")
             state.grouping == PublicationGrouping.Authors && state.authors.isEmpty() -> PublicationEmpty("No authors were found on this shelf.")
             publicationGroupingUsesBookEmptyState(state.grouping) && visibleBooks(state).isEmpty() -> PublicationEmpty(if (state.downloadedOnly) "No downloaded books on this shelf." else when (state.grouping) { PublicationGrouping.Continue -> "Books you start will appear here."; PublicationGrouping.Recent -> "No recently added books were found."; else -> "This shelf has no books." })
@@ -226,11 +228,11 @@ private fun AlphabetRail(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGrouping) -> Unit, onLayout: (PublicationLayout) -> Unit, searchExpanded: Boolean, filterActive: Boolean, onToggleSearch: () -> Unit) {
+private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGrouping) -> Unit, onSort: (String) -> Unit, onLayout: (PublicationLayout) -> Unit, searchExpanded: Boolean, filterActive: Boolean, onToggleSearch: () -> Unit) {
     val covers = state.currentLayout() == PublicationLayout.Covers
-    // Search and the options menu sit at the right of the library switcher, so the tabs get the whole row below it.
+    // One row only: the library switcher, then search and the View menu. No tab row, so the covers start right below.
     HeaderActions {
-        var more by remember { mutableStateOf(false) }
+        var open by remember { mutableStateOf(false) }
         if (state.grouping != PublicationGrouping.Collections) IconButton(onClick = onToggleSearch) {
             Icon(
                 Icons.Default.Search,
@@ -239,19 +241,35 @@ private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGro
             )
         }
         Box {
-            IconButton(onClick = { more = true }) {
-                Icon(Icons.Default.MoreVert, "More browse options", tint = if (state.grouping == PublicationGrouping.Recent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            androidx.compose.material3.DropdownMenu(more, { more = false }) {
-                androidx.compose.material3.DropdownMenuItem(text = { Text(publicationGroupingLabel(PublicationGrouping.Recent)) }, onClick = { more = false; onGrouping(PublicationGrouping.Recent) })
+            IconButton(onClick = { open = true }) { Icon(Icons.Outlined.Tune, "View options", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            androidx.compose.material3.DropdownMenu(open, { open = false }) {
+                @Composable
+                fun choice(label: String, on: Boolean, click: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(label, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
+                    onClick = { open = false; click() },
+                )
+                publicationViewChoices.forEach { grouping -> choice(publicationViewLabel(grouping), state.grouping == grouping) { onGrouping(grouping) } }
                 androidx.compose.material3.HorizontalDivider()
-                androidx.compose.material3.DropdownMenuItem(text = { Text(if (covers) "Show as list" else "Show covers") }, onClick = { more = false; onLayout(if (covers) PublicationLayout.List else PublicationLayout.Covers) })
+                Text("All books by", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                publicationSortChoices.forEach { (key, label) ->
+                    choice(label, (state.grouping == PublicationGrouping.Books && state.sort == key) || (key == "recent" && state.grouping == PublicationGrouping.Recent)) { onSort(key) }
+                }
+                androidx.compose.material3.HorizontalDivider()
+                choice(if (covers) "Show as list" else "Show covers", false) { onLayout(if (covers) PublicationLayout.List else PublicationLayout.Covers) }
             }
         }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        PublicationModeTabs(state.grouping, onGrouping, Modifier.fillMaxWidth())
-    }
+}
+
+internal val publicationViewChoices = listOf(PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Continue, PublicationGrouping.Collections)
+internal val publicationSortChoices = listOf("" to "Title", "author" to "Author", "series" to "Series", "recent" to "Recently added")
+
+internal fun publicationViewLabel(grouping: PublicationGrouping) = when (grouping) {
+    PublicationGrouping.Continue -> "In progress"
+    PublicationGrouping.Series -> "Series"
+    PublicationGrouping.Authors -> "Authors"
+    PublicationGrouping.Collections -> "Collections"
+    else -> publicationGroupingLabel(grouping)
 }
 
 internal fun publicationGroupingLabel(grouping: PublicationGrouping) = when (grouping) {
@@ -276,54 +294,4 @@ private fun visibleBooks(state: LibraryState): List<BookSummary> {
             }
         }
         .toList()
-}
-
-internal val PrimaryGroupings = listOf(PublicationGrouping.Continue, PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Books, PublicationGrouping.Collections)
-
-/** Discover (what is in progress), Series, Authors, All and Collections as one row of icon tabs, like the web; only the chosen one shows its name. Recently added is in the options menu beside the switcher. */
-@Composable
-private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (PublicationGrouping) -> Unit, modifier: Modifier = Modifier) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-    val requesters = remember { PrimaryGroupings.associateWith { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
-    // On a narrow screen the row scrolls; keep the chosen pill fully in view.
-    androidx.compose.runtime.LaunchedEffect(selected) { requesters[selected]?.bringIntoView() }
-    Row(
-        modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
-            .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), shape)
-            .padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-            PrimaryGroupings.forEach { grouping ->
-                val on = grouping == selected
-                Row(
-                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                        .bringIntoViewRequester(requesters.getValue(grouping))
-                        .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                        .selectable(on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(grouping) }
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    Icon(publicationGroupingIcon(grouping), publicationTabLabel(grouping), Modifier.size(22.dp), tint = tint)
-                    if (on) Text(publicationTabLabel(grouping), Modifier.padding(start = 5.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-internal fun publicationTabLabel(grouping: PublicationGrouping) = when (grouping) {
-    PublicationGrouping.Continue -> "Discover"
-    PublicationGrouping.Books -> "All"
-    else -> publicationGroupingLabel(grouping)
-}
-
-private fun publicationGroupingIcon(grouping: PublicationGrouping) = when (grouping) {
-    PublicationGrouping.Continue -> androidx.compose.material.icons.Icons.Outlined.AutoAwesome
-    PublicationGrouping.Series -> androidx.compose.material.icons.Icons.Outlined.Layers
-    PublicationGrouping.Authors -> androidx.compose.material.icons.Icons.Outlined.Person
-    PublicationGrouping.Books -> androidx.compose.material.icons.Icons.Outlined.GridView
-    PublicationGrouping.Collections -> androidx.compose.material.icons.Icons.Outlined.FolderOpen
-    PublicationGrouping.Recent -> androidx.compose.material.icons.Icons.Outlined.Schedule
 }

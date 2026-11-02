@@ -135,6 +135,7 @@ internal fun MobileLibraryRoute(
         authorizationHeader = libraryViewModel.authorizationHeader(),
         onSelectLibrary = libraryViewModel::select,
         onPublicationGrouping = libraryViewModel::setGrouping,
+        onPublicationSort = libraryViewModel::setSort,
         onPublicationLayout = libraryViewModel::setLayout,
         onOpenSeries = libraryViewModel::openSeries,
         onCloseSeries = libraryViewModel::closeSeries,

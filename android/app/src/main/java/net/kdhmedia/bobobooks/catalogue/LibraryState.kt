@@ -5,6 +5,8 @@ data class LibraryState(
     val libraries: List<LibrarySummary> = emptyList(),
     val selected: LibrarySummary? = null,
     val grouping: PublicationGrouping = PublicationGrouping.Series,
+    /** How the ungrouped list of all books is ordered: "" for title, or "author", "series", "recent". */
+    val sort: String = "",
     val seriesLayout: PublicationLayout = PublicationLayout.Covers,
     val booksLayout: PublicationLayout = PublicationLayout.Covers,
     val query: String = "",
@@ -74,7 +76,7 @@ fun PublicationGrouping.isGrouped(): Boolean =
     this == PublicationGrouping.Series || this == PublicationGrouping.Authors
 
 internal fun LibraryState.bookSort(): String =
-    if (grouping == PublicationGrouping.Recent) "recent" else ""
+    when (grouping) { PublicationGrouping.Recent -> "recent"; PublicationGrouping.Books -> sort; else -> "" }
 
 internal fun toggledPublicationBucket(current: String, selected: String): String =
     if (current == selected) "" else selected

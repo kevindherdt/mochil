@@ -10,6 +10,8 @@ internal class LibraryNavigationStore(context: Context) {
     private val preferences = context.getSharedPreferences("library_navigation", Context.MODE_PRIVATE)
 
     fun grouping(): PublicationGrouping = preferences.enumValue("grouping", PublicationGrouping.Series)
+    fun sort(): String = preferences.getString("sort", "")?.takeIf { it in setOf("", "author", "series", "recent") } ?: ""
+    fun setSort(sort: String) { preferences.edit().putString("sort", sort).apply() }
     fun seriesLayout(): PublicationLayout = preferences.enumValue("series_layout", PublicationLayout.Covers)
     fun booksLayout(): PublicationLayout = preferences.enumValue("books_layout", PublicationLayout.Covers)
 

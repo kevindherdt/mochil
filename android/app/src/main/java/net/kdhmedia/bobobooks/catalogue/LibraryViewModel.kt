@@ -42,9 +42,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     val visibleLibraries = visibility.filter(libraries)
                     val selected = navigation.selected(visibleLibraries)
                     val grouping = navigation.grouping()
+                    val sort = navigation.sort()
                     val seriesLayout = navigation.seriesLayout()
                     val booksLayout = navigation.booksLayout()
-                    update { copy(allLibraries = libraries, libraries = visibleLibraries, selected = selected, grouping = grouping, seriesLayout = seriesLayout, booksLayout = booksLayout, initialLoading = false, offlineOnly = false) }
+                    update { copy(allLibraries = libraries, libraries = visibleLibraries, selected = selected, grouping = grouping, sort = sort, seriesLayout = seriesLayout, booksLayout = booksLayout, initialLoading = false, offlineOnly = false) }
                     if (selected?.isPublicationLibrary() == true) loadFirstPage(selected)
                 }
                 .onFailure { failure ->
@@ -132,6 +133,17 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         contentRequests.advanceGroup()
         update { copy(grouping = grouping, selectedSeries = null, selectedAuthor = null, selectedCollection = null, selectedBook = null, expandedSeries = null, seriesBooks = emptyList(), groupNextCursor = null) }
         navigation.setGrouping(grouping)
+        loadFirstPage(library)
+    }
+
+    /** Shows every book in one list ordered by title, author, series or when it was added. */
+    fun setSort(sort: String) {
+        val library = mutableState.value.selected ?: return
+        if (mutableState.value.grouping == PublicationGrouping.Books && mutableState.value.sort == sort) return
+        contentRequests.advanceGroup()
+        update { copy(grouping = PublicationGrouping.Books, sort = sort, selectedSeries = null, selectedAuthor = null, selectedCollection = null, selectedBook = null, expandedSeries = null, seriesBooks = emptyList(), groupNextCursor = null) }
+        navigation.setGrouping(PublicationGrouping.Books)
+        navigation.setSort(sort)
         loadFirstPage(library)
     }
 

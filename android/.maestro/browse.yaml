@@ -8,9 +8,12 @@ appId: net.kdhmedia.bobobooks
     visible: "Series"
     timeout: 30000
 - takeScreenshot: series
+- tapOn: "View options"
 - tapOn: "Authors"
 - takeScreenshot: authors
-- tapOn: "All"
+- tapOn: "View options"
+- tapOn: "Title"
 - takeScreenshot: all
+- tapOn: "View options"
 - tapOn: "Collections"
 - takeScreenshot: collections
