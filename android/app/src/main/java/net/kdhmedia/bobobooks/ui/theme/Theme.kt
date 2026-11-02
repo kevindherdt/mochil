@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 
 private fun dark(primary: Long, background: Long, surface: Long, raised: Long, text: Long = 0xFFF4EEE6, muted: Long = 0xFFB8AEA3): ColorScheme {
@@ -81,24 +82,40 @@ private val MaterialLight = light(0xFF3F5F90, 0xFFF9F9FF, 0xFFFFFFFF, 0xFFE8EAF2
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
 @Composable
-fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, content: @Composable () -> Unit) {
+fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cinema: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val chosen = selection ?: remember(context) { AppThemePreferences(context).load() }
     val isDark = when (chosen.mode) { AppThemeMode.System -> isSystemInDarkTheme(); AppThemeMode.Dark -> true; AppThemeMode.Light -> false }
-    val colors: ColorScheme = when (chosen.palette) {
-        AppPalette.Twilight -> if (isDark) TwilightDark else TwilightLight
-        AppPalette.BoboBooks -> if (isDark) Espresso else Oat
-        AppPalette.EInk -> if (isDark) EInkDark else EInkLight
-        AppPalette.Manjaro -> if (isDark) ManjaroDark else ManjaroLight
-        AppPalette.Ubuntu -> if (isDark) UbuntuDark else UbuntuLight
+    val picked: ColorScheme = when (chosen.palette) {
+        AppPalette.Twilight -> if (isDark || cinema) TwilightDark else TwilightLight
+        AppPalette.BoboBooks -> if (isDark || cinema) Espresso else Oat
+        AppPalette.EInk -> if (isDark || cinema) EInkDark else EInkLight
+        AppPalette.Manjaro -> if (isDark || cinema) ManjaroDark else ManjaroLight
+        AppPalette.Ubuntu -> if (isDark || cinema) UbuntuDark else UbuntuLight
         AppPalette.Material -> when { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDark -> dynamicDarkColorScheme(context); Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context); isDark -> MaterialDark; else -> MaterialLight }
     }
+    val colors = if (cinema) picked.asCinema() else picked
     CompositionLocalProvider(LocalReduceMotion provides chosen.reduceMotion) {
         MaterialTheme(colorScheme = colors) {
             // Twilight wears a faint glow of its accent and amber, like the web; it sits over the screen and never takes touches.
             if (glow && chosen.palette == AppPalette.Twilight) Box(Modifier.fillMaxSize()) { content(); TwilightGlow(isDark) } else content()
         }
     }
+}
+
+/** On a TV the room is dim and the artwork carries the colour, so the base goes near-black and keeps only the theme's accent. */
+private fun ColorScheme.asCinema(): ColorScheme {
+    val base = Color(0xFF0C0D12)
+    val card = Color(0xFF171921)
+    val raised = Color(0xFF232632)
+    return copy(
+        background = base, surface = card, surfaceVariant = raised, secondaryContainer = raised,
+        primaryContainer = primary.copy(alpha = .30f).compositeOver(raised),
+        onBackground = Color(0xFFF3F4F8), onSurface = Color(0xFFF3F4F8), onPrimaryContainer = Color(0xFFFFFFFF),
+        onSurfaceVariant = Color(0xFFADB1C2), outline = Color(0xFFADB1C2),
+        primary = if (primary.luminance() < .35f) primary.copy(alpha = 1f).compositeOver(Color.White.copy(alpha = .35f)) else primary,
+        onPrimary = base,
+    )
 }
 
 @Composable
