@@ -1,5 +1,18 @@
 package net.kdhmedia.bobobooks.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
@@ -151,10 +164,19 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
         TvMovieDetail(movie, auth, artwork(movie.artworkPath), { onVideo(movie) }, { onSetWatched(movie, it) })
         return
     }
+    var spotlight by remember(positionKey) { mutableStateOf<TvSpotlight?>(null) }
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+        TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(200.dp))
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { TvVideoPosters(state, auth, artwork, onShow, onVideo, onSetWatched, onMore, onFocus, positionKey, positions, { spotlight = it }) { openMovie = it } }
+    }
+}
+
+@Composable
+private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSpotlight: (TvSpotlight) -> Unit, onOpenMovie: (VideoItem) -> Unit) {
     val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
     // Posters sit about six to a row; the wide episode stills about four.
     TvMediaGrid(paging, minColumnWidth = if (state.selectedShow != null) 200.dp else 120.dp, positionKey = positionKey, positions = positions) {
-        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), tvCount(value.count, "episode"), artwork(value.artworkPath), auth, TvArtworkRatio.Portrait, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onFocus(TvFocusDetail(value.name, "${value.watchLabel} · ${value.seasons.size} ${if (value.seasons.size == 1) "season" else "seasons"}")) } }
+        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), tvCount(value.count, "episode"), artwork(value.artworkPath), auth, TvArtworkRatio.Portrait, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
             Box {
@@ -163,12 +185,12 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
                     listOfNotNull(value.show.takeIf { it.isNotBlank() && state.selectedShow == null }, value.episode.takeIf { it > 0 }?.let { "S${value.season} · E$it" }).joinToString(" · "),
                     artwork(value.artworkPath), auth,
                     if (state.selectedShow != null) TvArtworkRatio.Landscape else TvArtworkRatio.Portrait,
-                    { if (state.libraryKind == "movies") openMovie = value else onVideo(value) },
+                    { if (state.libraryKind == "movies") onOpenMovie(value) else onVideo(value) },
                     progress = value.progressFraction,
                     completed = value.finished,
                     onLongClick = { menu = true },
                     focusIdentity = TvGridFocusIdentity(positionKey, videoFocusKey(value), positions),
-                ) { onFocus(TvFocusDetail(value.displayTitle, videoFocusContext(value))) }
+                ) { onSpotlight(TvSpotlight(tvCleanTitle(value.displayTitle), tvMovieMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.displayTitle, "")) }
                 TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(if (value.finished) "Mark as unwatched" else "Mark as watched") },
@@ -293,3 +315,27 @@ private fun formatTvDuration(seconds: Double): String {
 }
 
 private fun Double.compactNumber(): String = if (this % 1.0 == 0.0) toLong().toString() else toString().trimEnd('0').trimEnd('.')
+
+internal data class TvSpotlight(val title: String, val meta: String, val overview: String, val art: String)
+
+/** The focused poster's art spread behind its title, facts and synopsis, so a shelf reads like the other TV media apps. */
+@Composable
+private fun TvSpotlightPanel(spotlight: TvSpotlight?, auth: String?, modifier: Modifier) {
+    val background = MaterialTheme.colorScheme.background
+    Box(modifier) {
+        spotlight?.let { current ->
+            Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.7f).fillMaxHeight()) {
+                androidx.compose.animation.Crossfade(current.art, animationSpec = androidx.compose.animation.core.tween(300), label = "tvSpotlightArt") { art ->
+                    AuthenticatedArtwork(art, auth, current.title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                }
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to background, .6f to background.copy(alpha = .6f), 1f to androidx.compose.ui.graphics.Color.Transparent)))
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(.5f to androidx.compose.ui.graphics.Color.Transparent, 1f to background)))
+            }
+            Column(Modifier.fillMaxWidth(.55f).padding(start = 8.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(current.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (current.meta.isNotBlank()) Text(current.meta, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (current.overview.isNotBlank()) Text(current.overview, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
