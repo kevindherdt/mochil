@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -228,30 +227,16 @@ private fun ContinueWatching(items: List<VideoItem>, artworkUrl: (String) -> Str
 private fun VideoShowGrid(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onOpen: (VideoShow) -> Unit, onLoadMore: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     LazyVerticalGrid(GridCells.Adaptive(132.dp), modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         items(state.shows, key = { it.sourceName }) { show ->
-            Column(Modifier.clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box {
-                    AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f), cornerRadius = 12.dp)
-                    val unwatched = (show.count - show.watchedCount).coerceAtLeast(0)
-                    if (unwatched > 0 && !show.completed) Text(
-                        unwatched.toString(),
-                        Modifier.align(Alignment.TopEnd).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .72f), androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 10.dp, topEnd = 12.dp)).padding(horizontal = 9.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color.White,
-                    )
-                    if (show.watchedCount > 0 && !show.completed) LinearProgressIndicator({ show.watchFraction }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp))
-                }
-                Text(show.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(videoShowSubtitle(show), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Column(Modifier.gridCard().clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+                Text(show.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (show.watchedCount > 0 || show.inProgressCount > 0) LinearProgressIndicator({ if (show.completed) 1f else show.watchFraction }, Modifier.fillMaxWidth().height(3.dp))
+                Text(show.watchLabel, style = MaterialTheme.typography.labelSmall, color = if (show.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         videoPaging(state, onLoadMore, onRetry)
     }
 }
-
-/** What sits under a show's title: its year when known, and how many seasons it has. */
-internal fun videoShowSubtitle(show: VideoShow): String = listOfNotNull(
-    show.year.takeIf { it > 0 }?.toString(),
-    "${show.seasons.size} ${if (show.seasons.size == 1) "season" else "seasons"}".takeIf { show.seasons.isNotEmpty() },
-).joinToString(" · ").ifBlank { "${show.count} ${if (show.count == 1) "episode" else "episodes"}" }
 
 @Composable
 private fun VideoShowList(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onOpen: (VideoShow) -> Unit, onLoadMore: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
@@ -285,7 +270,6 @@ private fun VideoItems(state: VideoState, artworkUrl: (String) -> String, author
                         item.episode > 0 -> "Episode ${item.episode}"
                         item.resumeSeconds > 0 -> "${(item.resumeSeconds / 60).toInt()} min watched"
                         !item.playable -> "Unsupported on this server"
-                        item.year > 0 -> item.year.toString()
                         else -> "Play"
                     }
                     Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
