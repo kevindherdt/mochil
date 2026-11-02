@@ -18,7 +18,7 @@ export function mountVideoMetadataMatch({ host, libraryID, requestJSON, escapeHT
 		let total = 0
 		for (;;) {
 			status.textContent = `${apply ? 'Saving' : 'Checking'}… ${matched.length + uncertain.length}${total ? ` of ${total}` : ''}`
-			const page = (await requestJSON(endpoint(apply, offset))).data
+			const page = (await requestJSON(endpoint(apply, offset), { method: 'POST' })).data
 			matched.push(...(page.matched || []))
 			uncertain.push(...(page.uncertain || []))
 			total = page.unmatched_total
