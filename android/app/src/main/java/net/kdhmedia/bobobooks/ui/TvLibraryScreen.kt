@@ -1,5 +1,6 @@
 package net.kdhmedia.bobobooks.ui
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -204,7 +206,10 @@ internal fun TvLibraryScreen(
                 focusedDetail = focusedDetail,
                 modifier = Modifier.weight(1f).padding(start = 28.dp),
             )
-            if (contextualModes.isNotEmpty() && !searchOpen) TvBrowseModePicker(contextualModes, ::selectMode, compact = true)
+            if (contextualModes.isNotEmpty() && !searchOpen) {
+                if (tvModesFitAsTabs(contextualModes)) TvBrowseModeTabs(contextualModes, ::selectMode)
+                else TvBrowseModePicker(contextualModes, ::selectMode, compact = true)
+            }
             if (searchOpen) {
                 OutlinedTextField(
                     value = searchDraft,
@@ -262,6 +267,17 @@ private fun TvLibraryHeader(libraryName: String, browseContext: String, focusedD
             Text(libraryName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (browseContext.isNotBlank()) Text(browseContext, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** A handful of plain views (Continue, Series, Authors…) read best as tabs; long lists of sorts and filters stay in the menu. */
+internal fun tvModesFitAsTabs(modes: List<TvBrowseMode>): Boolean =
+    modes.size in 2..6 && modes.none { it.id.startsWith("season:") || it.id.startsWith("podcast-") || it.id.startsWith("layout:") }
+
+@Composable
+private fun TvBrowseModeTabs(modes: List<TvBrowseMode>, onSelect: (TvBrowseMode) -> Unit) {
+    Row(Modifier.padding(end = 10.dp).focusRestorer().focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        modes.forEach { mode -> TvPill(mode.label, selected = mode.selected, onClick = { onSelect(mode) }) }
     }
 }
 
