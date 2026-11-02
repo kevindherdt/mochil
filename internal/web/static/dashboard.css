@@ -97,3 +97,5 @@
   .jump-card:hover strong{color:var(--kind,var(--accent))}
   :root:not([data-palette=eink]) .jump-card:hover{box-shadow:0 16px 30px -14px #000a,0 0 22px 1px color-mix(in srgb,var(--kind,var(--accent)) 20%,transparent)}
 }
+
+@media(max-width:760px){.jump-rail>header p{display:none}.jump-rail>header h2{font-size:1.25rem}}

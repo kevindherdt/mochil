@@ -16,8 +16,10 @@ export function createLibraryMenu({ document, select }) {
   button.className = "library-menu-button";
   button.setAttribute("aria-haspopup", "listbox");
   button.setAttribute("aria-expanded", "false");
+  const mark = document.createElement("i");
+  mark.className = "library-menu-mark";
   const label = document.createElement("span");
-  button.append(label);
+  button.append(mark, label);
   const list = document.createElement("ul");
   list.className = "library-menu-list";
   list.setAttribute("role", "listbox");
@@ -51,6 +53,10 @@ export function createLibraryMenu({ document, select }) {
     });
     list.replaceChildren(...items);
     label.textContent = select.selectedOptions[0]?.textContent || "";
+    const current = select.selectedOptions[0];
+    mark.innerHTML = current?.dataset.kind ? kindIconSVG(current.dataset.kind) : "";
+    mark.dataset.kind = current?.dataset.kind || "";
+    button.setAttribute("aria-label", `${label.textContent}, change library`);
   }
 
   function highlight(index) {

@@ -14,3 +14,15 @@
 .library-menu-enhanced .shelf-chevron{display:none}
 .library-menu-button::after{content:"";position:absolute;right:13px;top:50%;width:16px;height:16px;margin-top:-8px;background:currentColor;opacity:.6;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 10 4 4 4-4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 10 4 4 4-4'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .18s}
 .library-menu-button[aria-expanded=true]::after{transform:rotate(180deg)}
+
+/* On a phone the switcher is the current library's icon in its colour and a chevron; the name is in the list and the label. */
+.library-menu-mark{display:none}
+.library-menu-mark .kind-icon{width:22px;height:22px;fill:none;stroke:var(--kind,var(--text));stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:760px){
+  .shelf-switcher.library-menu-enhanced{width:72px;grid-template-columns:minmax(0,1fr)}
+  .library-menu-button{padding:0 24px 0 12px}
+  .library-menu-button::after{right:8px}
+  .library-menu-mark{display:inline-flex}
+  .library-menu-button span{display:none}
+  .library-menu-list{min-width:220px}
+}

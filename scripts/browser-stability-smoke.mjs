@@ -93,6 +93,8 @@ for (const layout of ['list', 'covers']) {
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#alphabet')).display), 'none', 'A-Z strip should be hidden on Discover')
   const names = await page.evaluate(() => [...document.querySelectorAll('.publication-destinations button')].filter(button => button.querySelector('span') && getComputedStyle(button.querySelector('span')).display !== 'none').map(button => button.getAttribute('aria-label')))
   assert.deepEqual(names, ['Discover'], 'only the current tab shows its name on a phone')
+  const switcher = await page.evaluate(() => ({ width: document.querySelector('.shelf-switcher').getBoundingClientRect().width, icon: !!document.querySelector('.library-menu-mark svg'), name: getComputedStyle(document.querySelector('.library-menu-button span')).display }))
+  assert.ok(switcher.width <= 80 && switcher.icon && switcher.name === 'none', `the library switcher is an icon on a phone (${JSON.stringify(switcher)})`)
   await page.locator('.library-menu-button').tap()
   const menu = await page.evaluate(() => ({ items: document.querySelectorAll('.library-menu-list li').length, icons: document.querySelectorAll('.library-menu-list li svg.kind-icon').length, last: document.querySelector('.library-menu-list li:last-child').textContent }))
   assert.ok(menu.items >= 3 && menu.icons === menu.items, `every menu entry has an icon (${menu.icons} of ${menu.items})`)

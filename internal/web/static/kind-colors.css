@@ -1,14 +1,14 @@
 /* One strong colour per kind of library, the same on the phone app. A card reads it from data-kind; unknown kinds keep their family colour. */
-:is(.jump-card,.library-menu-list li)[data-kind=books],.jump-card[data-kind=mixed],.jump-card[data-kind=calibre]{--kind:#7fb2f7;--kind-ink:#0d2243}
-:is(.jump-card,.library-menu-list li):is([data-kind=lightnovels],[data-kind=light-novels],[data-kind=novels]){--kind:#ff8fc0;--kind-ink:#3a0b22}
-:is(.jump-card,.library-menu-list li)[data-kind=manga]{--kind:#ffa45c;--kind-ink:#331700}
-:is(.jump-card,.library-menu-list li)[data-kind=comics]{--kind:#ff7a7a;--kind-ink:#3a0a0a}
-:is(.jump-card,.library-menu-list li)[data-kind=movies]{--kind:#ffd666;--kind-ink:#352800}
-:is(.jump-card,.library-menu-list li)[data-kind=tv]{--kind:#6fdc9a;--kind-ink:#08301a}
-:is(.jump-card,.library-menu-list li):is([data-kind=anime],[data-kind=video]){--kind:#b69cfb;--kind-ink:#1d1038}
-:is(.jump-card,.library-menu-list li)[data-kind=music]{--kind:#5cc8f2;--kind-ink:#06293a}
-:is(.jump-card,.library-menu-list li)[data-kind=audiobooks]{--kind:#4fd1b8;--kind-ink:#062e27}
-:is(.jump-card,.library-menu-list li)[data-kind=podcasts]{--kind:#c3e94a;--kind-ink:#222c00}
+:is(.jump-card,.library-menu-list li,.library-menu-mark):is([data-kind=books],[data-kind=mixed],[data-kind=calibre]){--kind:#7fb2f7;--kind-ink:#0d2243}
+:is(.jump-card,.library-menu-list li,.library-menu-mark):is([data-kind=lightnovels],[data-kind=light-novels],[data-kind=novels]){--kind:#ff8fc0;--kind-ink:#3a0b22}
+:is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=manga]{--kind:#ffa45c;--kind-ink:#331700}
+:is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=comics]{--kind:#ff7a7a;--kind-ink:#3a0a0a}
+:is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=movies]{--kind:#ffd666;--kind-ink:#352800}
+:is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=tv]{--kind:#6fdc9a;--kind-ink:#08301a}
+:is(.jump-card,.library-menu-list li,.library-menu-mark):is([data-kind=anime],[data-kind=video]){--kind:#b69cfb;--kind-ink:#1d1038}
+:is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=music]{--kind:#5cc8f2;--kind-ink:#06293a}
+:is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=audiobooks]{--kind:#4fd1b8;--kind-ink:#062e27}
+:is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=podcasts]{--kind:#c3e94a;--kind-ink:#222c00}
 /* The tag is an icon on a solid chip of the kind colour. */
 .jump-card .jump-tag{padding:5px;border-radius:var(--r-pill);line-height:0}
 .jump-tag .kind-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

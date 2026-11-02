@@ -14,6 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Close
@@ -263,9 +269,9 @@ private fun visibleBooks(state: LibraryState): List<BookSummary> {
         .toList()
 }
 
-private val PrimaryGroupings = listOf(PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Books, PublicationGrouping.Collections)
+private val PrimaryGroupings = listOf(PublicationGrouping.Continue, PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Books, PublicationGrouping.Collections)
 
-/** The four ways of browsing as one row of pills, like the web; Continue and Recently added sit behind the dots. */
+/** Discover (what is in progress), Series, Authors, All and Collections as one row of icon tabs, like the web; only the chosen one shows its name. Recently added sits behind the dots. */
 @Composable
 private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (PublicationGrouping) -> Unit, covers: Boolean, onToggleLayout: () -> Unit, modifier: Modifier = Modifier) {
     var more by remember { mutableStateOf(false) }
@@ -282,16 +288,18 @@ private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (Public
         Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             PrimaryGroupings.forEach { grouping ->
                 val on = grouping == selected
-                Text(
-                    if (grouping == PublicationGrouping.Books) "All" else publicationGroupingLabel(grouping),
+                Row(
                     Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                         .bringIntoViewRequester(requesters.getValue(grouping))
                         .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                         .selectable(on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(grouping) }
-                        .padding(horizontal = 9.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.titleSmall, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                )
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    Icon(publicationGroupingIcon(grouping), publicationTabLabel(grouping), Modifier.size(22.dp), tint = tint)
+                    if (on) Text(publicationTabLabel(grouping), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
+                }
             }
         }
         Box {
@@ -299,7 +307,7 @@ private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (Public
                 Icon(Icons.Default.MoreVert, "More browse options", tint = if (selected !in PrimaryGroupings) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             androidx.compose.material3.DropdownMenu(more, { more = false }) {
-                listOf(PublicationGrouping.Continue, PublicationGrouping.Recent).forEach { grouping ->
+                listOf(PublicationGrouping.Recent).forEach { grouping ->
                     androidx.compose.material3.DropdownMenuItem(text = { Text(publicationGroupingLabel(grouping)) }, onClick = { more = false; onSelect(grouping) })
                 }
                 androidx.compose.material3.HorizontalDivider()
@@ -307,4 +315,19 @@ private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (Public
             }
         }
     }
+}
+
+internal fun publicationTabLabel(grouping: PublicationGrouping) = when (grouping) {
+    PublicationGrouping.Continue -> "Discover"
+    PublicationGrouping.Books -> "All"
+    else -> publicationGroupingLabel(grouping)
+}
+
+private fun publicationGroupingIcon(grouping: PublicationGrouping) = when (grouping) {
+    PublicationGrouping.Continue -> androidx.compose.material.icons.Icons.Outlined.AutoAwesome
+    PublicationGrouping.Series -> androidx.compose.material.icons.Icons.Outlined.Layers
+    PublicationGrouping.Authors -> androidx.compose.material.icons.Icons.Outlined.Person
+    PublicationGrouping.Books -> androidx.compose.material.icons.Icons.Outlined.GridView
+    PublicationGrouping.Collections -> androidx.compose.material.icons.Icons.Outlined.FolderOpen
+    PublicationGrouping.Recent -> androidx.compose.material.icons.Icons.Outlined.Schedule
 }
