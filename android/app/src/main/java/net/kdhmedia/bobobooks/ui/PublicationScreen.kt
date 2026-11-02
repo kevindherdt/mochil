@@ -227,21 +227,30 @@ private fun AlphabetRail(selected: String, onSelect: (String) -> Unit) {
 
 @Composable
 private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGrouping) -> Unit, onLayout: (PublicationLayout) -> Unit, searchExpanded: Boolean, filterActive: Boolean, onToggleSearch: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PublicationModeTabs(state.grouping, onGrouping, state.currentLayout() == PublicationLayout.Covers, { onLayout(if (state.currentLayout() == PublicationLayout.Covers) PublicationLayout.List else PublicationLayout.Covers) }, Modifier.weight(1f))
-        if (state.grouping != PublicationGrouping.Collections) {
-            IconButton(onClick = onToggleSearch) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = if (searchExpanded) "Close search and filters" else "Search and filter",
-                    tint = if (searchExpanded || filterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    val covers = state.currentLayout() == PublicationLayout.Covers
+    // Search and the options menu sit at the right of the library switcher, so the tabs get the whole row below it.
+    HeaderActions {
+        var more by remember { mutableStateOf(false) }
+        if (state.grouping != PublicationGrouping.Collections) IconButton(onClick = onToggleSearch) {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = if (searchExpanded) "Close search and filters" else "Search and filter",
+                tint = if (searchExpanded || filterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box {
+            IconButton(onClick = { more = true }) {
+                Icon(Icons.Default.MoreVert, "More browse options", tint = if (state.grouping == PublicationGrouping.Recent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.DropdownMenu(more, { more = false }) {
+                androidx.compose.material3.DropdownMenuItem(text = { Text(publicationGroupingLabel(PublicationGrouping.Recent)) }, onClick = { more = false; onGrouping(PublicationGrouping.Recent) })
+                androidx.compose.material3.HorizontalDivider()
+                androidx.compose.material3.DropdownMenuItem(text = { Text(if (covers) "Show as list" else "Show covers") }, onClick = { more = false; onLayout(if (covers) PublicationLayout.List else PublicationLayout.Covers) })
             }
         }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        PublicationModeTabs(state.grouping, onGrouping, Modifier.fillMaxWidth())
     }
 }
 
@@ -271,10 +280,9 @@ private fun visibleBooks(state: LibraryState): List<BookSummary> {
 
 private val PrimaryGroupings = listOf(PublicationGrouping.Continue, PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Books, PublicationGrouping.Collections)
 
-/** Discover (what is in progress), Series, Authors, All and Collections as one row of icon tabs, like the web; only the chosen one shows its name. Recently added sits behind the dots. */
+/** Discover (what is in progress), Series, Authors, All and Collections as one row of icon tabs, like the web; only the chosen one shows its name. Recently added is in the options menu beside the switcher. */
 @Composable
-private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (PublicationGrouping) -> Unit, covers: Boolean, onToggleLayout: () -> Unit, modifier: Modifier = Modifier) {
-    var more by remember { mutableStateOf(false) }
+private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (PublicationGrouping) -> Unit, modifier: Modifier = Modifier) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     val requesters = remember { PrimaryGroupings.associateWith { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
     // On a narrow screen the row scrolls; keep the chosen pill fully in view.
@@ -300,18 +308,6 @@ private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (Public
                     Icon(publicationGroupingIcon(grouping), publicationTabLabel(grouping), Modifier.size(22.dp), tint = tint)
                     if (on) Text(publicationTabLabel(grouping), Modifier.padding(start = 5.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
                 }
-            }
-        }
-        Box {
-            IconButton(onClick = { more = true }, Modifier.size(36.dp)) {
-                Icon(Icons.Default.MoreVert, "More browse options", tint = if (selected !in PrimaryGroupings) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            androidx.compose.material3.DropdownMenu(more, { more = false }) {
-                listOf(PublicationGrouping.Recent).forEach { grouping ->
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(publicationGroupingLabel(grouping)) }, onClick = { more = false; onSelect(grouping) })
-                }
-                androidx.compose.material3.HorizontalDivider()
-                androidx.compose.material3.DropdownMenuItem(text = { Text(if (covers) "Show as list" else "Show covers") }, onClick = { more = false; onToggleLayout() })
             }
         }
     }

@@ -107,7 +107,7 @@ internal fun MobileLibraryRail(
     }
 }
 
-internal val MOBILE_LIBRARY_RAIL_HEIGHT = 56.dp
+internal val MOBILE_LIBRARY_RAIL_HEIGHT = 48.dp
 internal val MOBILE_CONTENT_GUTTER = 16.dp
 
 internal fun isRailLibrarySelected(destination: MobileShellDestination, selectedLibraryId: String?, libraryId: String): Boolean =
