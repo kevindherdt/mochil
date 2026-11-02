@@ -174,7 +174,7 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
     // The library level is always a poster wall like Plex and Emby, matched or not; the episodes inside a show stay wide stills.
     val posterShelf = state.selectedShow == null
     val ratio = if (posterShelf) TvArtworkRatio.Portrait else TvArtworkRatio.Landscape
-    TvMediaGrid(paging, minColumnWidth = if (posterShelf) 150.dp else 210.dp, positionKey = positionKey, positions = positions) {
+    TvMediaGrid(paging, minColumnWidth = if (posterShelf) 118.dp else 210.dp, positionKey = positionKey, positions = positions) {
         // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed panel.
         item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(272.dp)) }
         if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
