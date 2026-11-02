@@ -76,3 +76,13 @@ body:has(#video-index:not([hidden])) .browse-controls::before{display:none}
 .video-bulk-match small{opacity:.75}
 .video-bulk-match [data-bulk-results]{flex-basis:100%;display:grid;gap:8px}
 .video-bulk-match ul{margin:6px 0 0;padding-left:20px;max-height:240px;overflow:auto}
+
+#video-index .video-show-overview{display:none;margin:4px 0 0;max-width:68ch;color:var(--muted);font-size:var(--fs-14);line-height:1.5;display:none}
+#video-index .video-cover-grid>.video-show[open] .video-show-overview{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#video-index .video-metadata-current{display:grid;gap:10px;padding:0}
+#video-index .video-metadata-current>small{color:var(--muted)}
+#video-index .video-metadata-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#video-index .video-metadata-actions :is(button,a){display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid var(--card-border);border-radius:var(--r-pill);background:transparent;color:var(--text);font:600 var(--fs-13)/1 "Source Sans",sans-serif;text-decoration:none;cursor:pointer}
+#video-index .video-metadata-actions :is(button,a):is(:hover,:focus-visible){border-color:var(--card-hover-border)}
+#video-index .video-metadata-actions .remove{color:var(--error)}
+#video-index .video-cover-grid>.video-show .video-seasons{margin-top:6px}
