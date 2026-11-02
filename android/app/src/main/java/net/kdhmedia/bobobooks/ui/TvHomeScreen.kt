@@ -96,7 +96,7 @@ internal fun TvHomeScreen(
     val firstWatching = state.watching.firstOrNull()
     val firstListening = state.listening.firstOrNull()
     val initial = when {
-        firstWatching != null -> TvHomeFocus("Continue watching", tvCleanTitle(firstWatching.displayTitle), videoContext(firstWatching), videoArtworkUrl(firstWatching), firstWatching.progressFraction)
+        firstWatching != null -> TvHomeFocus("Continue watching", tvCleanTitle(firstWatching.displayTitle), videoContext(firstWatching), videoArtworkUrl(firstWatching), firstWatching.progressFraction, firstWatching.overview)
         firstListening != null -> TvHomeFocus("Continue listening", firstListening.track.title, firstListening.track.artist.ifBlank { "Unknown artist" }, artworkUrl(firstListening.track), listeningFraction(firstListening))
         else -> null
     }
@@ -119,8 +119,9 @@ internal fun TvHomeScreen(
                 if (shown != null) {
                     Text(shown.label.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     Text(shown.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(shown.detail, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (shown.progress > 0f) Text("${(shown.progress * 100).toInt()}% watched", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% watched" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
+                    if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (shown.overview.isNotBlank()) Text(shown.overview, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
             LazyColumn(
@@ -147,7 +148,7 @@ internal fun TvHomeScreen(
                     if (state.watching.isNotEmpty()) item(key = "watching") {
                         TvSection("Continue watching", state.watching, { catalogueItemIdentityKey(it.libraryId, it.id) }, authorizationHeader, onWatch, onDismissWatching, firstFocus = firstFocus.takeIf { firstWatching != null },
                             art = { videoArtworkUrl(it) }, name = { tvCleanTitle(it.displayTitle) }, detail = { videoContext(it) }, progress = VideoItem::progressFraction,
-                            onFocused = { focus = TvHomeFocus("Continue watching", tvCleanTitle(it.displayTitle), videoContext(it), videoArtworkUrl(it), it.progressFraction) })
+                            onFocused = { focus = TvHomeFocus("Continue watching", tvCleanTitle(it.displayTitle), videoContext(it), videoArtworkUrl(it), it.progressFraction, it.overview) })
                     }
                     if (state.listening.isNotEmpty()) item(key = "listening") {
                         TvSection("Continue listening", state.listening, { it.track.identityKey }, authorizationHeader, onListen, onDismissListening, firstFocus = firstFocus.takeIf { firstWatching == null },
@@ -160,7 +161,7 @@ internal fun TvHomeScreen(
     }
 }
 
-private data class TvHomeFocus(val label: String, val title: String, val detail: String, val art: String, val progress: Float)
+private data class TvHomeFocus(val label: String, val title: String, val detail: String, val art: String, val progress: Float, val overview: String = "")
 
 @Composable
 private fun <T> TvSection(
@@ -247,4 +248,4 @@ private fun listeningFraction(item: ContinueListening): Float =
 private fun videoContext(item: VideoItem): String = listOfNotNull(
     item.show.takeIf(String::isNotBlank)?.let(::tvCleanTitle),
     item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" },
-).joinToString(" · ").ifBlank { item.progressFraction.takeIf { it > 0f }?.let { "${(it * 100).toInt()}% watched" }.orEmpty() }
+).joinToString(" · ")
