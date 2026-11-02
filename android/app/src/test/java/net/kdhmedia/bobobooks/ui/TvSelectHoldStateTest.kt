@@ -42,8 +42,16 @@ class TvSelectHoldStateTest {
         val state = TvSelectHoldState()
 
         assertEquals(TvHoldResult.Trigger, state.handle(true, KeyEvent.ACTION_DOWN, 1, true))
-        state.releaseOwnedByPopup()
         assertEquals(TvHoldResult.Pass, state.handle(true, KeyEvent.ACTION_DOWN, 0, false))
         assertEquals(TvHoldResult.Pass, state.handle(true, KeyEvent.ACTION_UP, 0, false))
+    }
+
+    @Test
+    fun theReleaseThatEndsAHoldNeverCountsAsAClick() {
+        val state = TvSelectHoldState()
+
+        assertEquals(TvHoldResult.Trigger, state.handle(true, KeyEvent.ACTION_DOWN, 1, true))
+        assertEquals(TvHoldResult.Consume, state.handle(true, KeyEvent.ACTION_DOWN, 2, true))
+        assertEquals(TvHoldResult.Consume, state.handle(true, KeyEvent.ACTION_UP, 0, false))
     }
 }

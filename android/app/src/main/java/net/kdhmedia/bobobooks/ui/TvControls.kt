@@ -72,6 +72,8 @@ internal class TvSelectHoldState {
 
     fun handle(select: Boolean, action: Int, repeatCount: Int, longPress: Boolean): TvHoldResult {
         if (!select) return TvHoldResult.Pass
+        // A fresh press starts over, so a release the popup took never leaves the next click swallowed.
+        if (action == KeyEvent.ACTION_DOWN && !longPress && repeatCount == 0) triggered = false
         if (action == KeyEvent.ACTION_DOWN && (longPress || repeatCount > 0)) {
             if (triggered) return TvHoldResult.Consume
             triggered = true
@@ -83,9 +85,6 @@ internal class TvSelectHoldState {
         }
         return TvHoldResult.Pass
     }
-
-    /** The popup consumes the opening key-up, so the card must not await it. */
-    fun releaseOwnedByPopup() { triggered = false }
 }
 
 internal class TvContextMenuInputGuard {
@@ -120,8 +119,8 @@ internal fun Modifier.tvRemoteLongPress(enabled: Boolean = true, onLongPress: ()
         when (hold.handle(tvRemoteAction(native.keyCode) == TvRemoteAction.Select, native.action, native.repeatCount, native.isLongPress)) {
             TvHoldResult.Pass -> false
             TvHoldResult.Trigger -> {
+                // The card keeps swallowing this hold's release: if it arrives before the menu has focus, it must not count as a click and start playback.
                 onLongPress()
-                hold.releaseOwnedByPopup()
                 true
             }
             TvHoldResult.Consume -> true
