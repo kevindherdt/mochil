@@ -46,8 +46,8 @@ internal fun TvBackdropLayer(art: State<String>, authorizationHeader: String?) {
                     AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize().blur(48.dp), cornerRadius = 0.dp)
                     AuthenticatedArtwork(url, authorizationHeader, "", Modifier.align(Alignment.TopEnd).padding(end = 96.dp, top = 40.dp).fillMaxHeight(.62f).aspectRatio(2f / 3f), cornerRadius = 8.dp)
                 }
-                // Frames from a video are wide and fill the screen; album and show covers only lend their colours as a soft glow.
-                "video-artwork" in url -> AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                // Frames and TMDB backdrops are wide and fill the screen; album and show covers only lend their colours as a soft glow.
+                "video-artwork" in url || "backdrop=1" in url -> AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize(), cornerRadius = 0.dp)
                 else -> AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize().blur(56.dp), cornerRadius = 0.dp)
             }
         }

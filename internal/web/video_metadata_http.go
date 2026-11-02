@@ -124,13 +124,14 @@ func (m *multiServer) videoMetadataArtworkHTTP(w http.ResponseWriter, r *http.Re
 		return
 	}
 	value, exists := m.videoMetadata.Get(libraryID, itemID)
-	if !exists || value.ArtworkURL == "" {
+	source := metadataImageSource(value, r)
+	if !exists || source == "" {
 		http.NotFound(w, r)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	path, contentType, err := m.metadataArtwork.Fetch(ctx, value.ArtworkURL)
+	path, contentType, err := m.metadataArtwork.Fetch(ctx, source)
 	if err != nil {
 		http.Error(w, "Artwork is temporarily unavailable", http.StatusBadGateway)
 		return
@@ -153,13 +154,14 @@ func (m *multiServer) videoShowMetadataArtworkHTTP(w http.ResponseWriter, r *htt
 		return
 	}
 	value, exists := m.videoMetadata.GetShow(libraryID, show)
-	if !exists || value.ArtworkURL == "" {
+	source := metadataImageSource(value, r)
+	if !exists || source == "" {
 		http.NotFound(w, r)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	path, contentType, fetchErr := m.metadataArtwork.Fetch(ctx, value.ArtworkURL)
+	path, contentType, fetchErr := m.metadataArtwork.Fetch(ctx, source)
 	if fetchErr != nil {
 		http.Error(w, "Artwork is temporarily unavailable", http.StatusBadGateway)
 		return
@@ -167,4 +169,12 @@ func (m *multiServer) videoShowMetadataArtworkHTTP(w http.ResponseWriter, r *htt
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	http.ServeFile(w, r, path)
+}
+
+// metadataImageSource is the saved poster, or with ?backdrop=1 the saved wide backdrop.
+func metadataImageSource(value video.MetadataOverride, r *http.Request) string {
+	if r.URL.Query().Get("backdrop") == "1" {
+		return value.BackdropURL
+	}
+	return value.ArtworkURL
 }

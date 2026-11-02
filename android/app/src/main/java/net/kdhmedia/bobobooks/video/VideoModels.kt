@@ -22,6 +22,7 @@ data class VideoItem(
     val revision: String = "",
     val year: Int = 0,
     val overview: String = "",
+    val backdropPath: String = "",
 ) {
     val displayTitle: String get() = episodeTitle.ifBlank { title }
     val playable: Boolean get() = streamPath.isNotBlank() || hlsPath.isNotBlank()
@@ -39,6 +40,7 @@ data class VideoShow(
     val inProgressCount: Int = 0,
     val year: Int = 0,
     val overview: String = "",
+    val backdropPath: String = "",
 ) {
     val watchFraction: Float get() = if (count > 0) (watchedCount.toFloat() / count).coerceIn(0f, 1f) else 0f
     val completed: Boolean get() = count > 0 && watchedCount >= count

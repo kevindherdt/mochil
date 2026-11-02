@@ -98,3 +98,14 @@ func TestSlowArtworkDownloadDoesNotBlockCachedOrDuplicateRequests(t *testing.T) 
 		t.Fatalf("slow image downloaded %d times, want one shared download", calls.Load())
 	}
 }
+
+func TestTMDBBackdropURLValidation(t *testing.T) {
+	if !ValidTMDBBackdropURL("https://image.tmdb.org/t/p/w1280/wide.jpg") || !ValidProviderArtworkURL("https://image.tmdb.org/t/p/w1280/wide.jpg") {
+		t.Fatal("TMDB backdrop rejected")
+	}
+	for _, value := range []string{"https://image.tmdb.org/t/p/original/wide.jpg", "http://image.tmdb.org/t/p/w1280/wide.jpg", "https://image.tmdb.org/t/p/w1280/wide.jpg?x=1", "https://evil.test/t/p/w1280/wide.jpg"} {
+		if ValidTMDBBackdropURL(value) {
+			t.Fatalf("unsafe backdrop accepted: %s", value)
+		}
+	}
+}

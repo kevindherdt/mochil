@@ -165,6 +165,12 @@ func ValidTMDBArtworkURL(raw string) bool {
 	return err == nil && parsed.Scheme == "https" && parsed.Host == "image.tmdb.org" && strings.HasPrefix(parsed.Path, "/t/p/w342/") && parsed.RawQuery == "" && parsed.Fragment == ""
 }
 
+// ValidTMDBBackdropURL accepts only the wide backdrop size TMDB serves from its image host.
+func ValidTMDBBackdropURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	return err == nil && parsed.Scheme == "https" && parsed.Host == "image.tmdb.org" && strings.HasPrefix(parsed.Path, "/t/p/w1280/") && parsed.RawQuery == "" && parsed.Fragment == ""
+}
+
 // ValidProviderArtworkURL confines server-side artwork fetches to image hosts
 // emitted by supported metadata adapters. It deliberately rejects credentials,
 // ports, query strings, and arbitrary redirects.
@@ -173,7 +179,7 @@ func ValidProviderArtworkURL(raw string) bool {
 	if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.Port() != "" || parsed.Fragment != "" {
 		return false
 	}
-	if ValidTMDBArtworkURL(raw) {
+	if ValidTMDBArtworkURL(raw) || ValidTMDBBackdropURL(raw) {
 		return true
 	}
 	if parsed.Hostname() == "assets.hardcover.app" {

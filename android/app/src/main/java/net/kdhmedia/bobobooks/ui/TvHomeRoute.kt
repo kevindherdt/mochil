@@ -31,6 +31,7 @@ internal fun TvHomeRoute(
             else musicViewModel.artworkUrl(it)
         },
         videoArtworkUrl = { videoViewModel.artworkUrl(it.artworkPath) },
+        videoBackdropUrl = { item -> item.backdropPath.takeIf(String::isNotBlank)?.let(videoViewModel::artworkUrl).orEmpty() },
         authorizationHeader = libraryViewModel.authorizationHeader(),
         onListen = { item ->
             dashboardViewModel.resolveListening(item) { track ->

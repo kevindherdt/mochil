@@ -73,6 +73,7 @@ internal fun TvHomeScreen(
     state: DashboardState,
     artworkUrl: (AudioTrack) -> String,
     videoArtworkUrl: (VideoItem) -> String,
+    videoBackdropUrl: (VideoItem) -> String = { "" },
     authorizationHeader: String?,
     onListen: (ContinueListening) -> Unit,
     onWatch: (VideoItem) -> Unit,
@@ -96,7 +97,7 @@ internal fun TvHomeScreen(
     val firstWatching = state.watching.firstOrNull()
     val firstListening = state.listening.firstOrNull()
     val initial = when {
-        firstWatching != null -> TvHomeFocus("Continue watching", tvCleanTitle(firstWatching.displayTitle), videoContext(firstWatching), videoArtworkUrl(firstWatching), firstWatching.progressFraction, firstWatching.overview)
+        firstWatching != null -> TvHomeFocus("Continue watching", tvCleanTitle(firstWatching.displayTitle), videoContext(firstWatching), videoArtworkUrl(firstWatching), firstWatching.progressFraction, firstWatching.overview, videoBackdropUrl(firstWatching))
         firstListening != null -> TvHomeFocus("Continue listening", firstListening.track.title, firstListening.track.artist.ifBlank { "Unknown artist" }, artworkUrl(firstListening.track), listeningFraction(firstListening))
         else -> null
     }
@@ -105,7 +106,7 @@ internal fun TvHomeScreen(
     val background = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxSize()) {
         // The thing under the remote becomes the screen backdrop, so Home always looks like what you are about to watch.
-        TvBackdropEffect(shown?.art.orEmpty())
+        TvBackdropEffect(shown?.let { it.backdrop.ifBlank { it.art } }.orEmpty())
         Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 44.dp, top = 28.dp)) {
             Column(Modifier.fillMaxWidth(.5f).height(132.dp).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (shown != null) {
@@ -139,7 +140,7 @@ internal fun TvHomeScreen(
                     if (state.watching.isNotEmpty()) item(key = "watching") {
                         TvSection("Continue watching", state.watching, { catalogueItemIdentityKey(it.libraryId, it.id) }, authorizationHeader, onWatch, onDismissWatching, firstFocus = firstFocus.takeIf { firstWatching != null },
                             art = { videoArtworkUrl(it) }, name = { tvCleanTitle(it.displayTitle) }, detail = { videoContext(it) }, progress = VideoItem::progressFraction,
-                            onFocused = { focus = TvHomeFocus("Continue watching", tvCleanTitle(it.displayTitle), videoContext(it), videoArtworkUrl(it), it.progressFraction, it.overview) })
+                            onFocused = { focus = TvHomeFocus("Continue watching", tvCleanTitle(it.displayTitle), videoContext(it), videoArtworkUrl(it), it.progressFraction, it.overview, videoBackdropUrl(it)) })
                     }
                     if (state.listening.isNotEmpty()) item(key = "listening") {
                         TvSection("Continue listening", state.listening, { it.track.identityKey }, authorizationHeader, onListen, onDismissListening, firstFocus = firstFocus.takeIf { firstWatching == null },
@@ -152,7 +153,7 @@ internal fun TvHomeScreen(
     }
 }
 
-private data class TvHomeFocus(val label: String, val title: String, val detail: String, val art: String, val progress: Float, val overview: String = "")
+private data class TvHomeFocus(val label: String, val title: String, val detail: String, val art: String, val progress: Float, val overview: String = "", val backdrop: String = "")
 
 @Composable
 private fun <T> TvSection(

@@ -20,6 +20,7 @@ type MetadataOverride struct {
 	Year       int    `json:"year,omitempty"`
 	Overview   string `json:"overview,omitempty"`
 	ArtworkURL string `json:"artwork_url,omitempty"`
+	BackdropURL string `json:"backdrop_url,omitempty"`
 	ProviderID string `json:"provider_id,omitempty"`
 	Provider   string `json:"provider,omitempty"`
 }
@@ -117,6 +118,9 @@ func (s *MetadataStore) set(key, libraryID, identity string, value MetadataOverr
 	}
 	if value.ArtworkURL != "" && !enrichment.ValidTMDBArtworkURL(value.ArtworkURL) {
 		return errors.New("invalid TMDB artwork URL")
+	}
+	if value.BackdropURL != "" && !enrichment.ValidTMDBBackdropURL(value.BackdropURL) {
+		return errors.New("invalid TMDB backdrop URL")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

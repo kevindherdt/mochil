@@ -177,7 +177,7 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
     TvMediaGrid(paging, minColumnWidth = if (posterShelf) 118.dp else 210.dp, positionKey = positionKey, positions = positions) {
         // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed panel.
         item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(236.dp)) }
-        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
+        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath), value.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty())); onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
             Box {
@@ -191,7 +191,7 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
                     completed = value.finished,
                     onLongClick = { menu = true },
                     focusIdentity = TvGridFocusIdentity(positionKey, videoFocusKey(value), positions),
-                ) { onSpotlight(TvSpotlight(tvCleanTitle(value.displayTitle), tvMovieMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.displayTitle, "")) }
+                ) { onSpotlight(TvSpotlight(tvCleanTitle(value.displayTitle), tvMovieMeta(value), value.overview, artwork(value.artworkPath), value.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty())); onFocus(TvFocusDetail(value.displayTitle, "")) }
                 TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(if (value.finished) "Mark as unwatched" else "Mark as watched") },
@@ -319,7 +319,7 @@ private fun formatTvDuration(seconds: Double): String {
 
 private fun Double.compactNumber(): String = if (this % 1.0 == 0.0) toLong().toString() else toString().trimEnd('0').trimEnd('.')
 
-internal data class TvSpotlight(val title: String, val meta: String, val overview: String, val art: String)
+internal data class TvSpotlight(val title: String, val meta: String, val overview: String, val art: String, val backdrop: String = "")
 
 /** The focused poster's art spread behind its title, facts and synopsis, so a shelf reads like the other TV media apps. */
 @Composable
@@ -327,7 +327,7 @@ private fun TvSpotlightPanel(spotlight: TvSpotlight?, auth: String?, modifier: M
     val background = MaterialTheme.colorScheme.background
     Box(modifier) {
         spotlight?.let { current ->
-            TvBackdropEffect(current.art)
+            TvBackdropEffect(current.backdrop.ifBlank { current.art })
             Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp, top = 64.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(current.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (current.meta.isNotBlank()) Text(current.meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

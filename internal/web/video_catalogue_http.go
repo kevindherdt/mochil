@@ -20,6 +20,7 @@ type videoView struct {
 	HLSURL      string                  `json:"hls_url,omitempty"`
 	Progress    *video.Progress         `json:"progress,omitempty"`
 	ArtworkURL  string                  `json:"artwork_url,omitempty"`
+	BackdropURL string                  `json:"backdrop_url,omitempty"`
 	Year        int                     `json:"year,omitempty"`
 	Overview    string                  `json:"overview,omitempty"`
 	Metadata    *video.MetadataOverride `json:"metadata_override,omitempty"`
@@ -41,6 +42,7 @@ type videoShowView struct {
 	Seasons          []videoSeasonView       `json:"seasons"`
 	Other            bool                    `json:"other,omitempty"`
 	ArtworkURL       string                  `json:"artwork_url,omitempty"`
+	BackdropURL      string                  `json:"backdrop_url,omitempty"`
 	Year             int                     `json:"year,omitempty"`
 	Overview         string                  `json:"overview,omitempty"`
 	MetadataOverride *video.MetadataOverride `json:"metadata_override,omitempty"`
@@ -230,7 +232,7 @@ func (m *multiServer) apiVideoShows(w http.ResponseWriter, r *http.Request) {
 		}
 		item, _ := library.Video.Item(group.itemID)
 		artworkURL := "/api/video-artwork/" + url.PathEscape(library.ID) + "/" + url.PathEscape(group.itemID) + "?scope=show&v=" + url.QueryEscape(item.Revision)
-		displayName := name
+		displayName, backdropURL := name, ""
 		var override *video.MetadataOverride
 		if name != "Other videos" {
 			if saved, exists := showOverrides[name]; exists {
@@ -241,9 +243,12 @@ func (m *multiServer) apiVideoShows(w http.ResponseWriter, r *http.Request) {
 				if saved.ArtworkURL != "" {
 					artworkURL = "/api/video-show-metadata-artwork/" + url.PathEscape(library.ID) + "?show=" + url.QueryEscape(name)
 				}
+				if saved.BackdropURL != "" {
+					backdropURL = "/api/video-show-metadata-artwork/" + url.PathEscape(library.ID) + "?backdrop=1&show=" + url.QueryEscape(name)
+				}
 			}
 		}
-		view := videoShowView{Name: displayName, SourceName: name, ItemID: group.itemID, Count: group.total, WatchedCount: group.watched, InProgressCount: group.active, Seasons: seasons, Other: name == "Other videos", ArtworkURL: artworkURL, MetadataOverride: override}
+		view := videoShowView{Name: displayName, SourceName: name, ItemID: group.itemID, Count: group.total, WatchedCount: group.watched, InProgressCount: group.active, Seasons: seasons, Other: name == "Other videos", ArtworkURL: artworkURL, BackdropURL: backdropURL, MetadataOverride: override}
 		if override != nil {
 			view.Year, view.Overview = override.Year, override.Overview
 		}
@@ -276,6 +281,7 @@ func (m *multiServer) videoView(account string, library Library, item video.Item
 		}
 	}
 	artworkURL := "/api/video-artwork/" + url.PathEscape(library.ID) + "/" + url.PathEscape(item.ID) + "?v=" + url.QueryEscape(item.Revision)
+	backdropURL := ""
 	var override *video.MetadataOverride
 	if m.videoMetadata != nil {
 		if saved, exists := m.videoMetadata.Get(library.ID, item.ID); exists {
@@ -286,9 +292,12 @@ func (m *multiServer) videoView(account string, library Library, item video.Item
 			if saved.ArtworkURL != "" {
 				artworkURL = "/api/video-metadata-artwork/" + url.PathEscape(library.ID) + "/" + url.PathEscape(item.ID)
 			}
+			if saved.BackdropURL != "" {
+				backdropURL = "/api/video-metadata-artwork/" + url.PathEscape(library.ID) + "/" + url.PathEscape(item.ID) + "?backdrop=1"
+			}
 		}
 	}
-	view := videoView{Item: item, LibraryName: library.Name, StreamURL: streamURL, HLSURL: hlsURL, Progress: progress, ArtworkURL: artworkURL, Metadata: override}
+	view := videoView{Item: item, LibraryName: library.Name, StreamURL: streamURL, HLSURL: hlsURL, Progress: progress, ArtworkURL: artworkURL, BackdropURL: backdropURL, Metadata: override}
 	if override != nil {
 		view.Year, view.Overview = override.Year, override.Overview
 	}

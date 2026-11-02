@@ -119,6 +119,7 @@ func (t *TMDB) Search(ctx context.Context, query TMDBQuery) ([]Suggestion, error
 			FirstAir    string `json:"first_air_date"`
 			Overview    string `json:"overview"`
 			PosterPath  string `json:"poster_path"`
+			BackdropPath string `json:"backdrop_path"`
 		} `json:"results"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(nil, response.Body, 1<<20)).Decode(&payload); err != nil {
@@ -140,6 +141,9 @@ func (t *TMDB) Search(ctx context.Context, query TMDBQuery) ([]Suggestion, error
 		suggestion := Suggestion{Title: name, Year: year(date), Overview: boundedText(item.Overview, 2000), MediaType: mediaType, Provider: "TMDB", ProviderID: id, SourceURL: "https://www.themoviedb.org/" + mediaType + "/" + id}
 		if strings.HasPrefix(item.PosterPath, "/") && !strings.Contains(item.PosterPath, "..") {
 			suggestion.CoverURL = "https://image.tmdb.org/t/p/w342" + item.PosterPath
+		}
+		if strings.HasPrefix(item.BackdropPath, "/") && !strings.Contains(item.BackdropPath, "..") {
+			suggestion.BackdropURL = "https://image.tmdb.org/t/p/w1280" + item.BackdropPath
 		}
 		results = append(results, suggestion)
 	}

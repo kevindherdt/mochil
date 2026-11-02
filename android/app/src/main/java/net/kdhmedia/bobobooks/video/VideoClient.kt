@@ -22,7 +22,7 @@ class VideoClient {
             VideoShow(
                 value.optString("name", "Untitled show"), value.optString("source_name"), value.optString("item_id"), value.optInt("count"),
                 value.optJSONArray("seasons")?.requireAtMost(MAX_VIDEO_SEASONS, "Video seasons")?.mapObjects { it.optInt("number") }.orEmpty(), value.optString("artwork_url"),
-                value.optInt("watched_count"), value.optInt("in_progress_count"), value.optInt("year"), value.optString("overview"),
+                value.optInt("watched_count"), value.optInt("in_progress_count"), value.optInt("year"), value.optString("overview"), value.optString("backdrop_url"),
             )
         }
 
@@ -73,7 +73,7 @@ class VideoClient {
             id = value.getString("id"), libraryId = value.getString("library_id"), title = value.optString("title", "Untitled video"), episodeTitle = value.optString("episode_title"),
             show = value.optString("show"), season = value.optInt("season"), episode = value.optInt("episode"),
             durationSeconds = value.optDouble("duration_seconds").takeIf(Double::isFinite) ?: 0.0,
-            artworkPath = value.optString("artwork_url"), revision = value.optString("revision"), streamPath = value.optString("stream_url"), hlsPath = value.optString("hls_url"),
+            artworkPath = value.optString("artwork_url"), backdropPath = value.optString("backdrop_url"), revision = value.optString("revision"), streamPath = value.optString("stream_url"), hlsPath = value.optString("hls_url"),
             resumeSeconds = progress?.optDouble("position_seconds")?.takeIf(Double::isFinite) ?: 0.0,
             subtitles = value.optJSONArray("subtitle_streams")?.requireAtMost(MAX_VIDEO_SUBTITLES, "Video subtitles")?.let { subtitles ->
                 (0 until subtitles.length()).mapNotNull { index -> subtitles.getJSONObject(index).takeIf { it.optBoolean("text") }?.let { subtitle ->
