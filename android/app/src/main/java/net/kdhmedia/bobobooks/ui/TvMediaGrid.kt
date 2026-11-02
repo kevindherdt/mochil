@@ -230,7 +230,7 @@ internal fun TvWideMediaCard(
 internal val LocalTvGridFocused = androidx.compose.runtime.staticCompositionLocalOf { mutableStateOf(false) }
 
 /** Matched shows and movies carry a tall TMDB poster; everything else on a wide tile is a wide still. */
-internal fun tvIsPosterArtwork(url: String) = "metadata-artwork" in url
+internal fun tvIsPosterArtwork(url: String) = "metadata-artwork" in url && "backdrop=1" !in url
 
 /** Art that fills a wide area: a wide still is cropped to fit, a tall poster sits whole on the right over a dimmed blur of itself. */
 @Composable
