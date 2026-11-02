@@ -12,6 +12,7 @@ import (
 	"opdshelf/internal/filefacts"
 	"opdshelf/internal/isbn"
 	"opdshelf/internal/narration"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -235,6 +236,9 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		hardcover:       enrichment.NewHardcover(cfg.HardcoverToken, nil),
 		metadataArtwork: enrichment.NewArtworkCache(cfg.VideoMetadataArtworkCache, cfg.VideoMetadataArtworkBytes, nil),
 		managedIngest:   cfg.ManagedIngest,
+	}
+	if cfg.VideoMetadataState != "" {
+		m.tmdb.PersistEpisodes(filepath.Join(filepath.Dir(cfg.VideoMetadataState), "tmdb-episodes.json"))
 	}
 	if cfg.Modules != nil && cfg.Modules["narration"] {
 		m.narration = narration.New(cfg.Narration)

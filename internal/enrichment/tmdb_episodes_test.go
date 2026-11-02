@@ -36,3 +36,23 @@ func TestSeasonEpisodesReadsNamesStoriesAndStillsOnceADay(t *testing.T) {
 		t.Fatal("a non-numeric show id was accepted")
 	}
 }
+
+func TestSeasonEpisodesSurviveARestart(t *testing.T) {
+	path := t.TempDir() + "/tmdb-episodes.json"
+	calls := 0
+	client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"episodes":[{"episode_number":3,"name":"Three"}]}`)), Header: http.Header{}}, nil
+	})}
+	first := NewTMDB("secret", client)
+	first.PersistEpisodes(path)
+	if _, err := first.SeasonEpisodes(context.Background(), "5", 1); err != nil {
+		t.Fatal(err)
+	}
+	second := NewTMDB("secret", client)
+	second.PersistEpisodes(path)
+	episodes, err := second.SeasonEpisodes(context.Background(), "5", 1)
+	if err != nil || episodes[3].Name != "Three" || calls != 1 {
+		t.Fatalf("episodes = %#v, %v after %d TMDB calls", episodes, err, calls)
+	}
+}
