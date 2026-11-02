@@ -171,19 +171,22 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
 @Composable
 private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, spotlight: TvSpotlight?, onSpotlight: (TvSpotlight) -> Unit, onOpenMovie: (VideoItem) -> Unit) {
     val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
-    // Posters sit about six to a row; the wide episode stills about four.
-    TvMediaGrid(paging, minColumnWidth = 210.dp, positionKey = positionKey, positions = positions) {
+    // A shelf of matched TMDB posters is a poster wall like Plex and Emby; stills from the files stay wide.
+    val posterShelf = if (state.selectedShow == null && state.shows.isNotEmpty()) state.shows.any { tvIsPosterArtwork(artwork(it.artworkPath)) } && state.shows.all { it.artworkPath.isBlank() || tvIsPosterArtwork(artwork(it.artworkPath)) }
+        else state.items.isNotEmpty() && state.items.all { tvIsPosterArtwork(artwork(it.artworkPath)) }
+    val ratio = if (posterShelf) TvArtworkRatio.Portrait else TvArtworkRatio.Landscape
+    TvMediaGrid(paging, minColumnWidth = if (posterShelf) 150.dp else 210.dp, positionKey = positionKey, positions = positions) {
         // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed panel.
         item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(272.dp)) }
-        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), tvCount(value.count, "episode"), artwork(value.artworkPath), auth, TvArtworkRatio.Landscape, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
+        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
             Box {
                 TvMediaCard(
                     tvCleanTitle(value.displayTitle),
-                    listOfNotNull(value.show.takeIf { it.isNotBlank() && state.selectedShow == null }, value.episode.takeIf { it > 0 }?.let { "S${value.season} · E$it" }).joinToString(" · "),
+                    listOfNotNull(value.show.takeIf { it.isNotBlank() && state.selectedShow == null }, value.episode.takeIf { it > 0 }?.let { "S${value.season} · E$it" }, value.year.takeIf { it > 0 && posterShelf && value.episode <= 0 }?.toString()).joinToString(" · "),
                     artwork(value.artworkPath), auth,
-                    TvArtworkRatio.Landscape,
+                    ratio,
                     { if (state.libraryKind == "movies") onOpenMovie(value) else onVideo(value) },
                     progress = value.progressFraction,
                     completed = value.finished,
