@@ -99,7 +99,7 @@ class PerformanceDiagnosticsStore(context: Context) {
             "load_webdav_folder", "download_webdav_media", "stream_webdav_media", "index_webdav_library",
             "video_codec_error", "video_media_error", "video_network_error", "video_server_error", "video_storage_error",
             "webdav_auth_error", "webdav_not_found_error", "webdav_endpoint_error", "webdav_redirect_error", "webdav_server_error", "webdav_range_error", "webdav_reference_error", "webdav_response_error", "webdav_transport_error",
-            "playback_error", "audio_decoder_error", "audio_network_error", "audio_source_error", "audio_playback_error", "open_epub", "open_comic",
+            "playback_error", "audio_decoder_error", "audio_network_error", "audio_source_error", "audio_parsing_error", "audio_track_error", "audio_unspecified_error", "audio_playback_error", "open_epub", "open_comic",
             "video_ready", "video_fallback", "video_buffering_timeout", "video_reconnect_retry", "video_buffering_reconnect",
             "highlight_action_selected", "highlight_locator_resolved", "highlight_state_saved",
             "highlight_decorations_applied", "highlight_selection_cleared", "highlight_action_mode_finished",

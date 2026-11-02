@@ -259,6 +259,9 @@ internal fun playbackDiagnosticName(errorCodeName: String): String = when {
     "DECOD" in errorCodeName || "FORMAT" in errorCodeName -> "audio_decoder_error"
     "NETWORK" in errorCodeName || "TIMEOUT" in errorCodeName -> "audio_network_error"
     "IO_" in errorCodeName -> "audio_source_error"
+    "PARSING" in errorCodeName -> "audio_parsing_error"
+    "AUDIO_TRACK" in errorCodeName -> "audio_track_error"
+    "UNSPECIFIED" in errorCodeName || "REMOTE" in errorCodeName || "RUNTIME" in errorCodeName -> "audio_unspecified_error"
     else -> "audio_playback_error"
 }
 

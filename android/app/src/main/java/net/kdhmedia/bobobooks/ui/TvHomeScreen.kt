@@ -115,9 +115,8 @@ internal fun TvHomeScreen(
             }
         }
         Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 44.dp, top = 28.dp)) {
-            Column(Modifier.fillMaxWidth(.6f).height(190.dp).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(.6f).height(170.dp).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (shown != null) {
-                    Text(shown.label.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     Text(shown.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% watched" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
                     if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -186,7 +185,7 @@ private fun <T> TvSection(
                 val tileTitle = name(value)
                 TvResumeFrame(
                     tileTitle, { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } },
-                    Modifier.width(if (square) 150.dp else 236.dp).aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                    Modifier.width(if (square) 170.dp else 300.dp).aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
                     RoundedCornerShape(12.dp),
                     onFocused = { onFocused(value) },
                 ) {
