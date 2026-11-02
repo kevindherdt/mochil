@@ -1,6 +1,9 @@
 package web
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 func TestAndroidDeviceTokenIsPersistentHashedAndBounded(t *testing.T) {
 	path := t.TempDir() + "/android-devices.json"
@@ -49,5 +52,34 @@ func TestAndroidDeviceCanRevokeItself(t *testing.T) {
 	}
 	if _, _, ok := store.authenticate(token); ok {
 		t.Fatal("revoked token still authenticates")
+	}
+}
+
+func TestFailedRevocationKeepsEveryDeviceInOrder(t *testing.T) {
+	for _, target := range []int{0, 1, 2} {
+		store, err := newAndroidDeviceStore(t.TempDir() + "/android-devices.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, name := range []string{"A", "B", "C"} {
+			_, id, err := store.issue("reader", name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
+		}
+		blocker := t.TempDir() + "/file"
+		if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		store.path = blocker + "/android-devices.json" // the parent is a file, so saving fails
+		if err := store.revoke("reader", ids[target]); err == nil {
+			t.Fatal("revocation reported success although saving failed")
+		}
+		got := store.devices.Accounts["reader"]
+		if len(got) != 3 || got[0].ID != ids[0] || got[1].ID != ids[1] || got[2].ID != ids[2] {
+			t.Fatalf("target %d: devices after failed revoke = %+v", target, got)
+		}
 	}
 }

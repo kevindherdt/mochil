@@ -56,6 +56,7 @@ type sessionAuth struct {
 	loginBackground func() string // "glow" or "spines", read from the settings each time the page is drawn
 	now             func() time.Time
 
+	persistMu   sync.Mutex // snapshot and write happen as one step, so an older snapshot cannot land after a newer one
 	mu          sync.Mutex
 	sessions    map[[32]byte]webSession
 	store       *sessionStore // nil: sessions live only in memory
@@ -84,6 +85,15 @@ func (s *SessionContinuity) SetStorePath(path string) {
 	s.mu.Lock()
 	s.storePath = path
 	s.mu.Unlock()
+}
+
+func (s *SessionContinuity) revokeAccount(account string) {
+	s.mu.Lock()
+	auth := s.auth
+	s.mu.Unlock()
+	if auth != nil {
+		auth.revokeAccount(account)
+	}
 }
 
 func (s *SessionContinuity) setLoginBackground(read func() string) {
@@ -296,11 +306,25 @@ func (a *sessionAuth) createSession(identity accounts.Identity, remember bool) (
 	return token, true
 }
 
+// revokeAccount signs an account out everywhere in the browser.
+func (a *sessionAuth) revokeAccount(account string) {
+	a.mu.Lock()
+	for key, session := range a.sessions {
+		if session.identity.ID == account {
+			delete(a.sessions, key)
+		}
+	}
+	a.mu.Unlock()
+	a.persist()
+}
+
 // persist writes the remembered sessions to disk, when a store is configured.
 func (a *sessionAuth) persist() {
 	if a.store == nil {
 		return
 	}
+	a.persistMu.Lock()
+	defer a.persistMu.Unlock()
 	a.mu.Lock()
 	snapshot := make(map[[32]byte]webSession, len(a.sessions))
 	for key, session := range a.sessions {

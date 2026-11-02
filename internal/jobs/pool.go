@@ -132,6 +132,7 @@ func (p *Pool) Submit(key string, run func(context.Context) error) error {
 		delete(p.done, key)
 		delete(p.pending, key)
 		p.removeOrderLocked(key)
+		_ = p.persistLocked() // the queued record written above must not outlive the rejection
 		p.mu.Unlock()
 		return ErrQueueFull
 	}

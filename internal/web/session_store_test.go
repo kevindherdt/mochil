@@ -7,7 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"opdshelf/internal/accounts"
 )
 
 func continuity(path string) (*SessionContinuity, http.Handler) {
@@ -89,5 +93,26 @@ func TestSigningOutRemovesTheRememberedSessionFromDisk(t *testing.T) {
 	_, after := continuity(path)
 	if got := openWith(after, cookie); got == http.StatusNoContent {
 		t.Fatal("a signed-out session must not come back after a restart")
+	}
+}
+
+func TestLogoutStaysLoggedOutAfterConcurrentPersists(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	identity := accounts.Identity{ID: "acct_reader", Username: "reader", Role: accounts.RoleUser}
+	auth := newSessionAuth("owner", "pw")
+	auth.store = newSessionStore(path, "owner", "pw")
+	token, _ := auth.createSession(identity, true)
+	var wait sync.WaitGroup
+	for range 20 {
+		wait.Add(1)
+		go func() { defer wait.Done(); auth.persist() }()
+	}
+	auth.mu.Lock()
+	delete(auth.sessions, sessionKey(token))
+	auth.mu.Unlock()
+	auth.persist()
+	wait.Wait()
+	if len(newSessionStore(path, "owner", "pw").load(time.Now())) != 0 {
+		t.Fatal("a signed-out remembered session came back from disk")
 	}
 }

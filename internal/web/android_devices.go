@@ -111,7 +111,7 @@ func (s *androidDeviceStore) revoke(account, deviceID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	previous := append([]androidDevice(nil), s.devices.Accounts[account]...)
-	remaining := previous[:0]
+	remaining := make([]androidDevice, 0, len(previous))
 	for _, device := range previous {
 		if device.ID != deviceID {
 			remaining = append(remaining, device)
@@ -120,7 +120,7 @@ func (s *androidDeviceStore) revoke(account, deviceID string) error {
 	if len(remaining) == len(previous) {
 		return nil
 	}
-	s.devices.Accounts[account] = append([]androidDevice(nil), remaining...)
+	s.devices.Accounts[account] = remaining
 	if err := s.saveLocked(); err != nil {
 		s.devices.Accounts[account] = previous
 		return err

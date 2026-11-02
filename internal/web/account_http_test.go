@@ -330,3 +330,36 @@ func accountDeleteRequest(id, confirmation string, identity accounts.Identity) *
 	request.Header.Set("Content-Type", "application/json")
 	return request.WithContext(contextWithIdentity(request.Context(), identity))
 }
+
+func TestPasswordResetEndsEveryExistingSignIn(t *testing.T) {
+	directory := t.TempDir()
+	accountStore, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := accountStore.Create("reader", "reader password", accounts.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	devices, _ := newAndroidDeviceStore(filepath.Join(directory, "android.json"))
+	jellyfin, _ := newAndroidDeviceStore(filepath.Join(directory, "jellyfin.json"))
+	koDevices, _ := newKoReaderDeviceStore(filepath.Join(directory, "koreader.json"))
+	androidToken, _, _ := devices.issue(reader.ID, "Phone")
+	jellyfinToken, _, _ := jellyfin.issue(reader.ID, "TV")
+	dropped := ""
+	m := &multiServer{accounts: accountStore, androidDevices: devices, jellyfinDevices: jellyfin, devices: koDevices, dropSessions: func(id string) { dropped = id }}
+	response := httptest.NewRecorder()
+	m.applyAccountAction(response, httptest.NewRequest(http.MethodPost, "/api/accounts/"+reader.ID, nil), reader.ID, "reset_password", "a brand new password")
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("reset status = %d %s", response.Code, response.Body.String())
+	}
+	if dropped != reader.ID {
+		t.Fatalf("browser sessions dropped for %q", dropped)
+	}
+	if _, _, ok := devices.authenticate(androidToken); ok {
+		t.Fatal("Android token survived the password reset")
+	}
+	if _, _, ok := jellyfin.authenticate(jellyfinToken); ok {
+		t.Fatal("Jellyfin token survived the password reset")
+	}
+}

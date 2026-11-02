@@ -11,6 +11,12 @@ func administratorOnly(path, method string) bool {
 	if path == "/api/settings" || path == "/api/folders" || path == "/api/library-scan" || path == "/api/metadata/provider-connection" || path == "/api/video-preferences" || path == "/api/source-connection" {
 		return true
 	}
+	if path == "/api/diagnostics" {
+		return true
+	}
+	if strings.HasPrefix(path, "/api/narration/voices/") {
+		return method == http.MethodPatch || method == http.MethodDelete
+	}
 	if path == "/api/accounts" || strings.HasPrefix(path, "/api/accounts/") {
 		return true
 	}

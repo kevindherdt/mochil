@@ -5,6 +5,8 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.UUID
 import net.kdhmedia.bobobooks.auth.EncryptedPayloadStore
+import net.kdhmedia.bobobooks.auth.connectionsWith
+import net.kdhmedia.bobobooks.auth.requireSaved
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,34 +21,35 @@ class WebDavConnectionStore(context: Context) {
         require((username.isBlank()) == password.isBlank()) { "Enter both the WebDAV username and password, or leave both empty." }
         val normalized = validatedWebDavUrl(url).toString()
         val connection = WebDavConnection(webDavConnectionId(normalized, username), name.trim(), normalized, username, password, UUID.randomUUID().toString())
-        save(decode().filterNot { it.id == connection.id } + connection)
+        save(connectionsWith(decode(strict = true), connection, MAX_CONNECTIONS) { it.id })
         return connection
     }
 
     @Synchronized fun update(id: String, name: String, url: String, username: String, password: String): WebDavConnection {
-        val values = decode()
+        val values = decode(strict = true)
         val existing = values.firstOrNull { it.id == id } ?: error("This WebDAV connection no longer exists.")
         val connection = updatedWebDavConnection(existing, name, url, username, password, values)
         save(values.map { if (it.id == id) connection else it })
         return connection
     }
 
-    @Synchronized fun remove(id: String) = save(decode().filterNot { it.id == id })
+    @Synchronized fun remove(id: String) = save(decode(strict = true).filterNot { it.id == id })
 
-    private fun decode(): List<WebDavConnection> = runCatching {
-        val values = JSONArray(encrypted.load()?.decodeToString() ?: "[]")
+    // Mutations read strictly: unreadable storage must stop the change, not be replaced by an empty list.
+    private fun decode(strict: Boolean = false): List<WebDavConnection> = runCatching {
+        val values = JSONArray((if (strict) encrypted.loadStrict() else encrypted.load())?.decodeToString() ?: "[]")
         List(minOf(values.length(), MAX_CONNECTIONS)) { index -> values.getJSONObject(index).run {
             val id = getString("id")
             WebDavConnection(id, getString("name").take(120), validatedWebDavUrl(getString("url")).toString(), optString("username").take(320), optString("password").take(2_048), optString("cache_generation", id).take(64))
         } }
-    }.getOrDefault(emptyList())
+    }.let { if (strict) it.getOrThrow() else it.getOrDefault(emptyList()) }
 
     private fun save(connections: List<WebDavConnection>) {
         val payload = JSONArray().apply { connections.take(MAX_CONNECTIONS).forEach { value -> put(JSONObject().apply {
             put("id", value.id); put("name", value.name); put("url", value.rootUrl); put("username", value.username); put("password", value.password); put("cache_generation", value.cacheGeneration)
         }) } }.toString().encodeToByteArray()
         require(payload.size <= MAX_PAYLOAD_BYTES) { "Too many WebDAV connections are configured." }
-        encrypted.save(payload)
+        requireSaved(encrypted.save(payload))
     }
 
     companion object { const val MAX_CONNECTIONS = 50; const val MAX_PAYLOAD_BYTES = 256 * 1024 }

@@ -181,6 +181,7 @@ type multiServer struct {
 	calibreError           string
 	devices                *koReaderDeviceStore
 	androidDevices         *androidDeviceStore
+	dropSessions           func(account string) // signs an account out of every browser
 	jellyfinDevices        *androidDeviceStore
 	androidPairings        *androidPairingStore
 	androidDiagnosticStore *androidDiagnosticStore
@@ -285,6 +286,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		if sessions == nil {
 			sessions = NewSessionContinuity()
 		}
+		m.dropSessions = sessions.revokeAccount
 		sessions.setLoginBackground(func() string {
 			if cfg.ConfigJSON == nil {
 				return ""

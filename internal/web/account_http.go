@@ -113,7 +113,9 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 	case "enable":
 		err = m.accounts.SetDisabled(id, false)
 	case "reset_password":
-		err = m.accounts.ResetPassword(id, password)
+		if err = m.accounts.ResetPassword(id, password); err == nil {
+			err = m.revokeCredentials(id)
+		}
 	case "confirm_recovery":
 		err = m.accounts.ConfirmRecovery(current.ID, password)
 	default:
@@ -125,6 +127,40 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// revokeCredentials ends every sign-in an account holds, so a reset password
+// leaves nobody signed in with the old one.
+func (m *multiServer) revokeCredentials(account string) error {
+	if m.dropSessions != nil {
+		m.dropSessions(account)
+	}
+	var first error
+	for _, revoke := range []func(string) error{
+		func(id string) error {
+			if m.androidDevices != nil {
+				return m.androidDevices.revokeAccount(id)
+			}
+			return nil
+		},
+		func(id string) error {
+			if m.jellyfinDevices != nil {
+				return m.jellyfinDevices.revokeAccount(id)
+			}
+			return nil
+		},
+		func(id string) error {
+			if m.devices != nil {
+				return m.devices.revokeAccount(id)
+			}
+			return nil
+		},
+	} {
+		if err := revoke(account); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
 }
 
 func writeAccountError(w http.ResponseWriter, err error) {

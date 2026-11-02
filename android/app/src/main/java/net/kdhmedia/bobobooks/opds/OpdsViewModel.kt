@@ -81,8 +81,9 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun remove(connection: OpdsConnection) {
-        store.remove(connection.id)
-        mutableState.value = OpdsState(connections = store.list(), message = "${connection.name} removed. Downloaded books are unchanged.")
+        runCatching { store.remove(connection.id) }
+            .onSuccess { mutableState.value = OpdsState(connections = store.list(), message = "${connection.name} removed. Downloaded books are unchanged.") }
+            .onFailure { mutableState.value = mutableState.value.copy(message = it.message ?: "Could not remove this OPDS catalogue.") }
     }
 
     fun select(id: String) = load(id, null, emptyList(), append = false)

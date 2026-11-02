@@ -116,3 +116,30 @@ func TestPersistentPoolDoesNotRestoreRejectedQueueEntry(t *testing.T) {
 		t.Fatal("rejected queue entry was persisted")
 	}
 }
+
+func TestRejectedSubmissionIsNotOnDiskImmediately(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "jobs.json")
+	pool, err := NewPersistent(1, 1, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, release := make(chan struct{}), make(chan struct{})
+	defer func() { close(release); pool.Close() }()
+	if err := pool.Submit("running", func(context.Context) error { close(started); <-release; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	if err := pool.Submit("queued", func(context.Context) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.Submit("rejected", func(context.Context) error { return nil }); !errors.Is(err, ErrQueueFull) {
+		t.Fatalf("full queue error = %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "rejected") {
+		t.Fatalf("rejected job is still recorded on disk: %s", data)
+	}
+}

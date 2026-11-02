@@ -84,3 +84,24 @@ func TestOrdinaryAccountCannotReachGlobalControls(t *testing.T) {
 		t.Fatalf("personal reading route status=%d body=%s", response.Code, response.Body.String())
 	}
 }
+
+func TestAdministratorOnlyCoversDiagnosticsAndSharedVoiceChanges(t *testing.T) {
+	for _, request := range [][2]string{
+		{"/api/diagnostics", http.MethodGet},
+		{"/api/narration/voices/one", http.MethodPatch},
+		{"/api/narration/voices/one", http.MethodDelete},
+	} {
+		if !administratorOnly(request[0], request[1]) {
+			t.Errorf("not gated: %s %s", request[1], request[0])
+		}
+	}
+	for _, request := range [][2]string{
+		{"/api/narration/voices/one/sample", http.MethodGet},
+		{"/api/narration/voices", http.MethodPost},
+		{"/api/narration/voices", http.MethodGet},
+	} {
+		if administratorOnly(request[0], request[1]) {
+			t.Errorf("gated although ordinary users need it: %s %s", request[1], request[0])
+		}
+	}
+}

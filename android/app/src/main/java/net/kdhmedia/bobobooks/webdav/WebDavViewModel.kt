@@ -79,8 +79,13 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
     fun remove(connection: WebDavConnection) {
         if (mutableState.value.selectedId == connection.id) { loadJob?.cancel(); indexJob?.cancel() }
         viewModelScope.launch {
+            val removed = withContext(Dispatchers.IO) { runCatching { store.remove(connection.id) } }
+            if (removed.isFailure) {
+                mutableState.value = mutableState.value.copy(message = removed.exceptionOrNull()?.message ?: "Could not remove this WebDAV connection.", messageIsError = true)
+                return@launch
+            }
             val connections = withContext(Dispatchers.IO) {
-                store.remove(connection.id); pageCache.removeConnection(connection.id); indexStore.remove(connection.id); streamReferences.removeConnection(connection.id); store.list()
+                pageCache.removeConnection(connection.id); indexStore.remove(connection.id); streamReferences.removeConnection(connection.id); store.list()
             }
             mutableState.value = WebDavState(connections = connections, message = "${connection.name} removed. Downloaded media is unchanged.")
             connections.firstOrNull()?.let { select(it.id) }

@@ -4,6 +4,8 @@ import android.content.Context
 import java.security.MessageDigest
 import java.util.UUID
 import net.kdhmedia.bobobooks.auth.EncryptedPayloadStore
+import net.kdhmedia.bobobooks.auth.connectionsWith
+import net.kdhmedia.bobobooks.auth.requireSaved
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,13 +22,13 @@ class OpdsConnectionStore(context: Context) {
         require(username.length <= 320 && password.length <= 2048) { "The OPDS credentials are too long." }
         val id = stableConnectionId(normalized, username)
         val connection = OpdsConnection(id, name.trim(), normalized, username, password, UUID.randomUUID().toString())
-        save(decode().filterNot { it.id == id } + connection)
+        save(connectionsWith(decode(strict = true), connection, MAX_CONNECTIONS) { it.id })
         return connection
     }
 
     @Synchronized
     fun update(id: String, name: String, catalogueUrl: String, username: String, password: String): OpdsConnection {
-        val values = decode()
+        val values = decode(strict = true)
         val existing = values.firstOrNull { it.id == id } ?: error("This OPDS catalogue no longer exists.")
         val connection = updatedOpdsConnection(existing, name, catalogueUrl, username, password, values)
         save(values.map { if (it.id == id) connection else it })
@@ -34,15 +36,16 @@ class OpdsConnectionStore(context: Context) {
     }
 
     @Synchronized
-    fun remove(id: String) = save(decode().filterNot { it.id == id })
+    fun remove(id: String) = save(decode(strict = true).filterNot { it.id == id })
 
-    private fun decode(): List<OpdsConnection> = runCatching {
-        val values = JSONArray(encrypted.load()?.decodeToString() ?: "[]")
+    // Mutations read strictly: unreadable storage must stop the change, not be replaced by an empty list.
+    private fun decode(strict: Boolean = false): List<OpdsConnection> = runCatching {
+        val values = JSONArray((if (strict) encrypted.loadStrict() else encrypted.load())?.decodeToString() ?: "[]")
         List(minOf(values.length(), MAX_CONNECTIONS)) { index -> values.getJSONObject(index).run {
             val id = getString("id")
             OpdsConnection(id, getString("name").take(120), validatedHttps(getString("url")).toString(), optString("username").take(320), optString("password").take(2048), optString("cache_generation", id).take(64))
         } }
-    }.getOrDefault(emptyList())
+    }.let { if (strict) it.getOrThrow() else it.getOrDefault(emptyList()) }
 
     private fun save(connections: List<OpdsConnection>) {
         val values = JSONArray().apply { connections.take(MAX_CONNECTIONS).forEach { connection -> put(JSONObject().apply {
@@ -51,7 +54,7 @@ class OpdsConnectionStore(context: Context) {
         }) } }
         val bytes = values.toString().encodeToByteArray()
         require(bytes.size <= MAX_PAYLOAD_BYTES) { "Too many OPDS connections are configured." }
-        encrypted.save(bytes)
+        requireSaved(encrypted.save(bytes))
     }
 
     companion object {
