@@ -140,7 +140,8 @@ internal fun TvPublicationGrid(state: LibraryState, auth: String?, bookArt: (Boo
 @Composable
 internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore) {
     val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
-    TvMediaGrid(paging, positionKey = positionKey, positions = positions) {
+    // Posters sit about six to a row; the wide episode stills about four.
+    TvMediaGrid(paging, minColumnWidth = if (state.selectedShow != null) 200.dp else 120.dp, positionKey = positionKey, positions = positions) {
         if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(value.name, value.watchLabel, artwork(value.artworkPath), auth, TvArtworkRatio.Portrait, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onFocus(TvFocusDetail(value.name, "${value.watchLabel} · ${value.seasons.size} ${if (value.seasons.size == 1) "season" else "seasons"}")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
@@ -173,7 +174,7 @@ internal fun TvAudioGrid(state: MusicState, visibleTracks: List<AudioTrack>, aut
     val paging = TvPagingState(state.nextCursor != null || state.nextOffset != null, state.loadingMore, onMore)
     val visibleGroups = tvAudioGroups(state)
     if (state.selectedGroup == null && visibleGroups.isNotEmpty() && state.grouping != MusicGrouping.Discover) {
-        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 200.dp, positionKey = positionKey, positions = positions) {
+        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 130.dp, positionKey = positionKey, positions = positions) {
             items(visibleGroups, key = AudioGroup::stableKey, contentType = { if (state.layout == MusicLayout.List) "audio-group-row" else "audio-group-cover" }) { value ->
                 val focused = { onFocus(TvFocusDetail(value.name, listOf(value.subtitle, "${value.count} items").filter(String::isNotBlank).joinToString(" · "))) }
                 val focusIdentity = TvGridFocusIdentity(positionKey, audioGroupFocusKey(value), positions)
@@ -185,7 +186,7 @@ internal fun TvAudioGrid(state: MusicState, visibleTracks: List<AudioTrack>, aut
         val tracks = remember(state.grouping, state.discoveryPlayed, state.discoveryRecent, state.favoriteTracks, visibleTracks) {
             if (state.grouping == MusicGrouping.Discover) tvDiscoveryTracks(state) else visibleTracks
         }
-        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 200.dp, positionKey = positionKey, positions = positions) {
+        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 130.dp, positionKey = positionKey, positions = positions) {
             items(tracks, key = AudioTrack::id, contentType = { if (state.layout == MusicLayout.List) "audio-track-row" else "audio-track-cover" }) { value ->
                 var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
                 val focused = { onFocus(TvFocusDetail(value.title, audioFocusContext(value))) }

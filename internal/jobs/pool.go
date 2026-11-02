@@ -119,7 +119,7 @@ func (p *Pool) Submit(key string, run func(context.Context) error) error {
 		delete(p.done, key)
 		delete(p.pending, key)
 		p.removeOrderLocked(key)
-		_ = p.persistLocked()
+		p.persistOrLog("submit rollback")
 		p.mu.Unlock()
 		return err
 	}
@@ -132,7 +132,7 @@ func (p *Pool) Submit(key string, run func(context.Context) error) error {
 		delete(p.done, key)
 		delete(p.pending, key)
 		p.removeOrderLocked(key)
-		_ = p.persistLocked() // the queued record written above must not outlive the rejection
+		p.persistOrLog("queue-full rollback") // the queued record written above must not outlive the rejection
 		p.mu.Unlock()
 		return ErrQueueFull
 	}
@@ -192,7 +192,7 @@ func (p *Pool) Cancel(key string) bool {
 		p.closeDoneLocked(key)
 	}
 	p.pruneLocked()
-	_ = p.persistLocked()
+	p.persistOrLog("before-run")
 	return true
 }
 func (p *Pool) State(key string) (State, bool) {
@@ -230,7 +230,7 @@ func (p *Pool) Close() {
 		p.closeDoneLocked(key)
 	}
 	p.pruneLocked()
-	_ = p.persistLocked()
+	p.persistOrLog("cancel")
 	p.mu.Unlock()
 	p.wait.Wait()
 }
@@ -269,7 +269,7 @@ func (p *Pool) execute(job task) {
 	state.Status = "running"
 	state.StartedAt = &now
 	p.states[job.key] = state
-	_ = p.persistLocked()
+	p.persistOrLog("running")
 	p.mu.Unlock()
 	err := runContained(job.run, ctx)
 	cancel()
@@ -297,7 +297,7 @@ func (p *Pool) execute(job task) {
 	delete(p.pending, job.key)
 	p.closeDoneLocked(job.key)
 	p.pruneLocked()
-	_ = p.persistLocked()
+	p.persistOrLog("finished")
 }
 
 func (p *Pool) report(key string, owner *completion, current, total int64, message string) {
@@ -313,7 +313,7 @@ func (p *Pool) report(key string, owner *completion, current, total int64, messa
 	p.states[key] = state
 	now := time.Now().UTC()
 	if now.Sub(p.lastPersist[key]) >= 2*time.Second || (total > 0 && current == total) {
-		_ = p.persistLocked()
+		p.persistOrLog("progress")
 		p.lastPersist[key] = now
 	}
 }
@@ -372,4 +372,11 @@ func runContained(run func(context.Context) error, ctx context.Context) (err err
 		}
 	}()
 	return run(ctx)
+}
+
+// persistOrLog saves job state where the caller cannot act on a failure; the failure is reported to operators instead of dropped.
+func (p *Pool) persistOrLog(transition string) {
+	if err := p.persistLocked(); err != nil {
+		slog.Error("job state could not be saved", "transition", transition, "error", err)
+	}
 }

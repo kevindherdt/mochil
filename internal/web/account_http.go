@@ -114,7 +114,11 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 		err = m.accounts.SetDisabled(id, false)
 	case "reset_password":
 		if err = m.accounts.ResetPassword(id, password); err == nil {
-			err = m.revokeCredentials(id)
+			if revokeErr := m.revokeCredentials(id); revokeErr != nil {
+				// The password is already changed; resetting again retries ending the old sign-ins.
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "The password was changed, but some old sign-ins could not be ended. Reset it again to retry"})
+				return
+			}
 		}
 	case "confirm_recovery":
 		err = m.accounts.ConfirmRecovery(current.ID, password)
@@ -132,10 +136,10 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 // revokeCredentials ends every sign-in an account holds, so a reset password
 // leaves nobody signed in with the old one.
 func (m *multiServer) revokeCredentials(account string) error {
-	if m.dropSessions != nil {
-		m.dropSessions(account)
-	}
 	var first error
+	if m.dropSessions != nil {
+		first = m.dropSessions(account)
+	}
 	for _, revoke := range []func(string) error{
 		func(id string) error {
 			if m.androidDevices != nil {

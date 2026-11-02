@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -48,6 +49,18 @@ type Summary struct {
 	Role     string `json:"role"`
 	Disabled bool   `json:"disabled"`
 }
+
+// passwordChecks bounds how many password hashes are compared at the same moment. A burst of sign-in attempts then queues
+// instead of running dozens of expensive comparisons in parallel, and the rest of the server keeps its CPU.
+var passwordChecks = make(chan struct{}, max(2, runtime.NumCPU()))
+
+func comparePassword(hash, password []byte) error {
+	passwordChecks <- struct{}{}
+	defer func() { <-passwordChecks }()
+	return compareHash(hash, password)
+}
+
+var compareHash = bcrypt.CompareHashAndPassword
 
 func (i Identity) Administrator() bool { return i.Role == RoleAdministrator }
 
@@ -123,12 +136,12 @@ func (s *Store) Authenticate(username, password string) (Identity, error) {
 	index, ok := s.byUsername[normalized]
 	if !ok {
 		s.mu.RUnlock()
-		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(password))
+		_ = comparePassword(dummyPasswordHash, []byte(password))
 		return Identity{}, ErrInvalidCredentials
 	}
 	value := s.data.Accounts[index]
 	s.mu.RUnlock()
-	if value.Disabled || bcrypt.CompareHashAndPassword([]byte(value.PasswordHash), []byte(password)) != nil {
+	if value.Disabled || comparePassword([]byte(value.PasswordHash), []byte(password)) != nil {
 		return Identity{}, ErrInvalidCredentials
 	}
 	return Identity{ID: value.ID, Username: value.Username, Role: value.Role}, nil
@@ -187,7 +200,7 @@ func (s *Store) ConfirmRecovery(id, password string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	index := s.indexByIDLocked(id)
-	if index < 0 || s.data.Accounts[index].Disabled || s.data.Accounts[index].Role != RoleAdministrator || bcrypt.CompareHashAndPassword([]byte(s.data.Accounts[index].PasswordHash), []byte(password)) != nil {
+	if index < 0 || s.data.Accounts[index].Disabled || s.data.Accounts[index].Role != RoleAdministrator || comparePassword([]byte(s.data.Accounts[index].PasswordHash), []byte(password)) != nil {
 		return ErrInvalidCredentials
 	}
 	if !s.data.RecoveryEnabled {

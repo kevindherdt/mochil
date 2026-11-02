@@ -122,7 +122,7 @@ func writeVaultMutationError(w http.ResponseWriter, err error) {
 // vaultAttachment stores a pasted or uploaded image: the file name comes in the
 // query, the bytes in the body. The response says where the page can show it.
 func (m *multiServer) vaultAttachment(w http.ResponseWriter, r *http.Request, library Library) {
-	r.Body = http.MaxBytesReader(w, r.Body, vaultwriter.MaximumAttachmentBytes+1)
+	limitRequestBody(w, r, vaultwriter.MaximumAttachmentBytes+1, uploadBodyBudget)
 	data, err := io.ReadAll(r.Body)
 	if err != nil || len(data) > vaultwriter.MaximumAttachmentBytes {
 		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "That image is too large (12 MB at most)"})

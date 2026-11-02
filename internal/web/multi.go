@@ -181,7 +181,7 @@ type multiServer struct {
 	calibreError           string
 	devices                *koReaderDeviceStore
 	androidDevices         *androidDeviceStore
-	dropSessions           func(account string) // signs an account out of every browser
+	dropSessions           func(account string) error // signs an account out of every browser
 	jellyfinDevices        *androidDeviceStore
 	androidPairings        *androidPairingStore
 	androidDiagnosticStore *androidDiagnosticStore

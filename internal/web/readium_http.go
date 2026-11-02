@@ -18,6 +18,8 @@ import (
 	"opdshelf/internal/webpub"
 )
 
+const readiumEntryPolicy = "sandbox; script-src 'none'; object-src 'none'"
+
 // readiumBook serves an EPUB as a Readium Web Publication so the optional
 // Readium reader can render it: /api/readium/<library>/<book>/manifest.json
 // and, for every archive entry, /api/readium/<library>/<book>/<entry path>.
@@ -42,6 +44,9 @@ func (m *multiServer) readiumBook(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// Book content is untrusted. The reader fetches these entries and renders them in its own frames, but a chapter opened
+	// directly would otherwise run its scripts as this origin; a sandbox without allow-scripts keeps it inert.
+	w.Header().Set("Content-Security-Policy", readiumEntryPolicy)
 	if kind := derivedKind(entry); kind != "" {
 		if body, ok := readiumDerived.get(derivedKey(lib.ID, book, kind)); ok {
 			writeDerived(w, entry, body)
@@ -179,7 +184,11 @@ func buildDerived(kind string, epub epubFile, book catalog.Book) ([]byte, int) {
 			return nil, http.StatusUnprocessableEntity
 		}
 		if kind == "positions" {
-			value = manifest.Positions()
+			positions, err := manifest.Positions()
+			if err != nil {
+				return nil, http.StatusUnprocessableEntity
+			}
+			value = positions
 			break
 		}
 		if manifest.Metadata.Title == "" {

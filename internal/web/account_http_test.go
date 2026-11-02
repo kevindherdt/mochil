@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -347,7 +348,7 @@ func TestPasswordResetEndsEveryExistingSignIn(t *testing.T) {
 	androidToken, _, _ := devices.issue(reader.ID, "Phone")
 	jellyfinToken, _, _ := jellyfin.issue(reader.ID, "TV")
 	dropped := ""
-	m := &multiServer{accounts: accountStore, androidDevices: devices, jellyfinDevices: jellyfin, devices: koDevices, dropSessions: func(id string) { dropped = id }}
+	m := &multiServer{accounts: accountStore, androidDevices: devices, jellyfinDevices: jellyfin, devices: koDevices, dropSessions: func(id string) error { dropped = id; return nil }}
 	response := httptest.NewRecorder()
 	m.applyAccountAction(response, httptest.NewRequest(http.MethodPost, "/api/accounts/"+reader.ID, nil), reader.ID, "reset_password", "a brand new password")
 	if response.Code != http.StatusNoContent {
@@ -361,5 +362,26 @@ func TestPasswordResetEndsEveryExistingSignIn(t *testing.T) {
 	}
 	if _, _, ok := jellyfin.authenticate(jellyfinToken); ok {
 		t.Fatal("Jellyfin token survived the password reset")
+	}
+}
+
+func TestPasswordResetReportsSignInsThatCouldNotBeEnded(t *testing.T) {
+	directory := t.TempDir()
+	accountStore, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := accountStore.Create("reader", "reader password", accounts.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{accounts: accountStore, dropSessions: func(string) error { return errors.New("disk full") }}
+	response := httptest.NewRecorder()
+	m.applyAccountAction(response, httptest.NewRequest(http.MethodPost, "/api/accounts/"+reader.ID, nil), reader.ID, "reset_password", "a brand new password")
+	if response.Code != http.StatusInternalServerError || !strings.Contains(response.Body.String(), "Reset it again") {
+		t.Fatalf("a failed revocation must be visible: %d %s", response.Code, response.Body.String())
+	}
+	if _, err := accountStore.Authenticate("reader", "a brand new password"); err != nil {
+		t.Fatal("the password change itself should have been kept")
 	}
 }

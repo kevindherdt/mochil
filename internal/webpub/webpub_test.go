@@ -3,6 +3,8 @@ package webpub
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -108,7 +110,7 @@ func TestPositionsSpanTheBookInOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := manifest.Positions()
+	list, _ := manifest.Positions()
 	if list.Total != 4 {
 		t.Fatalf("want 3 positions in a.html and 1 in b.html, got %d", list.Total)
 	}
@@ -145,7 +147,7 @@ func TestImageOnlyDocumentsSplitIntoOnePagePerImage(t *testing.T) {
 	if manifest.TOC[0].Href != manifest.ReadingOrder[0].Href {
 		t.Fatalf("navigation must follow the split document: %+v", manifest.TOC)
 	}
-	if manifest.Positions().Total != 10 {
+	if list, _ := manifest.Positions(); list.Total != 10 {
 		t.Fatal("each generated page is one position")
 	}
 }
@@ -162,5 +164,28 @@ func TestDocumentsWithTextAreNeverSplit(t *testing.T) {
 	manifest, err := Build(bytes.NewReader(data), int64(len(data)))
 	if err != nil || len(manifest.ReadingOrder) != 1 || IsVirtual(manifest.ReadingOrder[0].Href) {
 		t.Fatalf("prose with figures must stay one chapter: %v %+v", err, manifest.ReadingOrder)
+	}
+}
+
+func TestPositionsRefuseDeclaredSizesBeyondTheBudget(t *testing.T) {
+	manifest := &Manifest{
+		ReadingOrder: []Link{{Href: "a.xhtml"}, {Href: "b.xhtml"}},
+		sizes:        map[string]int64{"a.xhtml": 1 << 62, "b.xhtml": -5},
+	}
+	if _, err := manifest.Positions(); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("an absurd declared size must be refused, got %v", err)
+	}
+	many := &Manifest{sizes: map[string]int64{}}
+	for i := 0; i < 20000; i++ {
+		href := fmt.Sprintf("c%d.xhtml", i)
+		many.ReadingOrder = append(many.ReadingOrder, Link{Href: href})
+		many.sizes[href] = 8 << 20
+	}
+	if _, err := many.Positions(); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("a total beyond the budget must be refused, got %v", err)
+	}
+	small := &Manifest{ReadingOrder: []Link{{Href: "a.xhtml"}}, sizes: map[string]int64{"a.xhtml": -5}}
+	if list, err := small.Positions(); err != nil || list.Total != 1 {
+		t.Fatalf("a bogus negative size still gives one position: %d %v", list.Total, err)
 	}
 }

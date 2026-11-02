@@ -105,7 +105,7 @@ func (m *multiServer) narrationSpeak(w http.ResponseWriter, r *http.Request) {
 		Text  string `json:"text"`
 		Voice string `json:"voice"`
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	limitRequestBody(w, r, 16<<10, smallBodyBudget)
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Text == "" {
 		http.Error(w, "Send the text to speak.", http.StatusBadRequest)
 		return
@@ -137,7 +137,7 @@ func (m *multiServer) narrationWarm(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Voice string `json:"voice"`
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<10)
+	limitRequestBody(w, r, 1<<10, smallBodyBudget)
 	_ = json.NewDecoder(r.Body).Decode(&request)
 	w.WriteHeader(http.StatusAccepted)
 	if m.narration == nil || !m.narration.Available() {
@@ -200,7 +200,7 @@ func (m *multiServer) narrationClone(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Narration is not set up on this server.", http.StatusServiceUnavailable)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, narration.MaxSampleBytes+(64<<10))
+	limitRequestBody(w, r, narration.MaxSampleBytes+(64<<10), uploadBodyBudget)
 	if err := r.ParseMultipartForm(1 << 20); err != nil {
 		http.Error(w, "Send the recording and a name.", http.StatusBadRequest)
 		return
@@ -243,7 +243,7 @@ func (m *multiServer) narrationVoice(w http.ResponseWriter, r *http.Request, res
 		var request struct {
 			Name string `json:"name"`
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+		limitRequestBody(w, r, 4<<10, smallBodyBudget)
 		if json.NewDecoder(r.Body).Decode(&request) != nil {
 			http.Error(w, "Send a name.", http.StatusBadRequest)
 			return

@@ -16,7 +16,14 @@ import (
 const (
 	maximumDocumentBytes = 4 << 20
 	maximumItems         = 20000
+	// A position stands for about 1 KiB of chapter text, so this allows books of roughly 100 MB of text. Archive
+	// metadata can claim any size, so the budget is checked before anything is allocated from it.
+	maximumPositions  = 100000
+	maximumEntryBytes = int64(1) << 32
 )
+
+// ErrTooLarge means a publication declares more content than positions are generated for.
+var ErrTooLarge = errors.New("webpub: publication is too large to number")
 
 type Link struct {
 	Href       string         `json:"href"`
@@ -144,7 +151,7 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 			continue
 		}
 		link := Link{Href: href, Type: item.MediaType}
-		manifest.sizes[href] = int64(files[href].UncompressedSize64)
+		manifest.sizes[href] = min(int64(min(files[href].UncompressedSize64, uint64(maximumEntryBytes))), maximumEntryBytes)
 		if ref.Linear == "no" {
 			link.Properties = map[string]any{"linear": "no"}
 		}
@@ -306,12 +313,15 @@ type PositionList struct {
 
 const bytesPerPosition = 1024
 
-func (m *Manifest) Positions() PositionList {
+func (m *Manifest) Positions() (PositionList, error) {
 	var total int64
 	counts := make([]int64, len(m.ReadingOrder))
 	for i, link := range m.ReadingOrder {
-		counts[i] = max(1, (m.sizes[link.Href]+bytesPerPosition-1)/bytesPerPosition)
+		counts[i] = max(1, (min(max(m.sizes[link.Href], 0), maximumEntryBytes)+bytesPerPosition-1)/bytesPerPosition)
 		total += counts[i]
+		if total > maximumPositions {
+			return PositionList{}, ErrTooLarge
+		}
 	}
 	list := PositionList{Positions: make([]map[string]any, 0, total)}
 	var number int64
@@ -329,7 +339,7 @@ func (m *Manifest) Positions() PositionList {
 		}
 	}
 	list.Total = len(list.Positions)
-	return list
+	return list, nil
 }
 
 func readZipBytes(file *zip.File) ([]byte, error) {

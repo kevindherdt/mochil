@@ -23,7 +23,9 @@ type ArtworkCache struct {
 	directory string
 	maximum   int64
 	client    *http.Client
-	mu        sync.Mutex
+	mu        sync.Mutex // guards the in-flight table and cache eviction, never held during network or file transfer
+	inflight  map[string]*artworkCall
+	slots     chan struct{}
 }
 
 func NewArtworkCache(directory string, maximum int64, client *http.Client) *ArtworkCache {
@@ -38,6 +40,17 @@ func NewArtworkCache(directory string, maximum int64, client *http.Client) *Artw
 	return &ArtworkCache{directory: directory, maximum: maximum, client: client}
 }
 
+type artworkCall struct {
+	done       chan struct{}
+	path, mime string
+	err        error
+}
+
+// maximumArtworkDownloads bounds how many remote images are fetched at once.
+const maximumArtworkDownloads = 4
+
+// Fetch returns a cached copy of an approved artwork image, downloading it once when it is missing. Cache hits never wait
+// for a download, concurrent requests for the same image share one download, and waiting honours the caller's context.
 func (c *ArtworkCache) Fetch(ctx context.Context, raw string) (string, string, error) {
 	if !ValidProviderArtworkURL(raw) {
 		return "", "", errors.New("unsupported artwork source")
@@ -47,14 +60,55 @@ func (c *ArtworkCache) Fetch(ctx context.Context, raw string) (string, string, e
 	}
 	digest := sha256.Sum256([]byte(raw))
 	base := hex.EncodeToString(digest[:])
+	if path, mime, ok := c.cached(base); ok {
+		return path, mime, nil
+	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	if c.inflight == nil {
+		c.inflight = map[string]*artworkCall{}
+		c.slots = make(chan struct{}, maximumArtworkDownloads)
+	}
+	if call, running := c.inflight[base]; running {
+		c.mu.Unlock()
+		select {
+		case <-call.done:
+			return call.path, call.mime, call.err
+		case <-ctx.Done():
+			return "", "", ctx.Err()
+		}
+	}
+	call := &artworkCall{done: make(chan struct{})}
+	c.inflight[base] = call
+	slots := c.slots
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		delete(c.inflight, base)
+		c.mu.Unlock()
+		close(call.done)
+	}()
+	select {
+	case slots <- struct{}{}:
+		defer func() { <-slots }()
+	case <-ctx.Done():
+		call.err = ctx.Err()
+		return "", "", call.err
+	}
+	call.path, call.mime, call.err = c.download(ctx, raw, base)
+	return call.path, call.mime, call.err
+}
+
+func (c *ArtworkCache) cached(base string) (string, string, bool) {
 	for _, extension := range []string{".jpg", ".png", ".webp"} {
 		path := filepath.Join(c.directory, base+extension)
 		if _, err := os.Stat(path); err == nil {
-			return path, mimeForExtension(extension), nil
+			return path, mimeForExtension(extension), true
 		}
 	}
+	return "", "", false
+}
+
+func (c *ArtworkCache) download(ctx context.Context, raw, base string) (string, string, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
 		return "", "", err
@@ -100,7 +154,9 @@ func (c *ArtworkCache) Fetch(ctx context.Context, raw string) (string, string, e
 	if err := os.Rename(temporaryName, path); err != nil {
 		return "", "", err
 	}
+	c.mu.Lock()
 	c.evictLocked(path)
+	c.mu.Unlock()
 	return path, contentType, nil
 }
 

@@ -87,13 +87,14 @@ func (s *SessionContinuity) SetStorePath(path string) {
 	s.mu.Unlock()
 }
 
-func (s *SessionContinuity) revokeAccount(account string) {
+func (s *SessionContinuity) revokeAccount(account string) error {
 	s.mu.Lock()
 	auth := s.auth
 	s.mu.Unlock()
-	if auth != nil {
-		auth.revokeAccount(account)
+	if auth == nil {
+		return nil
 	}
+	return auth.revokeAccount(account)
 }
 
 func (s *SessionContinuity) setLoginBackground(read func() string) {
@@ -233,7 +234,7 @@ func (a *sessionAuth) background() string {
 }
 
 func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	limitRequestBody(w, r, 8<<10, smallBodyBudget)
 	if err := r.ParseForm(); err != nil {
 		a.loginPage(w, r, http.StatusBadRequest, "Could not read that sign-in request.")
 		return
@@ -307,7 +308,7 @@ func (a *sessionAuth) createSession(identity accounts.Identity, remember bool) (
 }
 
 // revokeAccount signs an account out everywhere in the browser.
-func (a *sessionAuth) revokeAccount(account string) {
+func (a *sessionAuth) revokeAccount(account string) error {
 	a.mu.Lock()
 	for key, session := range a.sessions {
 		if session.identity.ID == account {
@@ -315,13 +316,13 @@ func (a *sessionAuth) revokeAccount(account string) {
 		}
 	}
 	a.mu.Unlock()
-	a.persist()
+	return a.persist()
 }
 
 // persist writes the remembered sessions to disk, when a store is configured.
-func (a *sessionAuth) persist() {
+func (a *sessionAuth) persist() error {
 	if a.store == nil {
-		return
+		return nil
 	}
 	a.persistMu.Lock()
 	defer a.persistMu.Unlock()
@@ -334,7 +335,7 @@ func (a *sessionAuth) persist() {
 	}
 	a.lastSaved = a.now()
 	a.mu.Unlock()
-	a.store.save(snapshot)
+	return a.store.save(snapshot)
 }
 
 func (a *sessionAuth) validSession(r *http.Request) (accounts.Identity, bool) {

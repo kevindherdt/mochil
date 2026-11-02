@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestArtworkCacheOnlyFetchesBoundedTMDBImages(t *testing.T) {
@@ -43,5 +46,55 @@ func TestProviderArtworkURLValidation(t *testing.T) {
 		if ValidProviderArtworkURL(value) {
 			t.Fatalf("unsafe artwork URL accepted: %s", value)
 		}
+	}
+}
+
+func TestSlowArtworkDownloadDoesNotBlockCachedOrDuplicateRequests(t *testing.T) {
+	release := make(chan struct{})
+	var started sync.WaitGroup
+	started.Add(1)
+	var calls atomic.Int32
+	client := &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if strings.Contains(request.URL.Path, "slow") {
+			calls.Add(1)
+			started.Done()
+			<-release
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"image/jpeg"}}, Body: io.NopCloser(strings.NewReader("jpeg")), ContentLength: 4}, nil
+	})}
+	cache := NewArtworkCache(t.TempDir(), 1<<20, client)
+	if _, _, err := cache.Fetch(context.Background(), "https://image.tmdb.org/t/p/w342/fast.jpg"); err != nil {
+		t.Fatal(err)
+	}
+	slow := "https://image.tmdb.org/t/p/w342/slow.jpg"
+	results := make(chan error, 2)
+	go func() { _, _, err := cache.Fetch(context.Background(), slow); results <- err }()
+	started.Wait()
+	// A cache hit and a different image are served while the slow one is still in flight.
+	done := make(chan error, 1)
+	go func() { _, _, err := cache.Fetch(context.Background(), "https://image.tmdb.org/t/p/w342/fast.jpg"); done <- err }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a cached image waited behind a slow download")
+	}
+	// A duplicate request shares the download, and a cancelled waiter returns promptly.
+	go func() { _, _, err := cache.Fetch(context.Background(), slow); results <- err }()
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, _, err := cache.Fetch(ctx, slow); err == nil {
+		t.Fatal("a cancelled waiter should return its context error")
+	}
+	close(release)
+	for range 2 {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("slow image downloaded %d times, want one shared download", calls.Load())
 	}
 }

@@ -62,7 +62,7 @@ internal enum class TvArtworkRatio(val aspect: Float) {
 internal val LocalTvContentFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
 
 @Composable
-internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 200.dp, positionKey: String = "default", positions: TvGridPositionStore? = null, content: LazyGridScope.() -> Unit) {
+internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120.dp, positionKey: String = "default", positions: TvGridPositionStore? = null, content: LazyGridScope.() -> Unit) {
     val restored = positions?.get(positionKey)
     val gridState = remember(positionKey) { LazyGridState(restored?.index ?: 0, restored?.offset ?: 0) }
     DisposableEffect(positionKey, gridState, positions) {
@@ -82,8 +82,8 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 200
         state = gridState,
         modifier = Modifier.fillMaxSize().then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier).focusRestorer().focusGroup(),
         contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 80.dp),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         content()
         if (paging?.error != null) item("paging-error", span = { GridItemSpan(maxLineSpan) }, contentType = "paging-error") {
@@ -246,9 +246,9 @@ internal fun TvMediaCard(
                     Icon(Icons.Default.Check, contentDescription = "Finished", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(5.dp))
                 }
             }
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

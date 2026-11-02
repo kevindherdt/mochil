@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -70,9 +71,9 @@ func (s *sessionStore) load(now time.Time) map[[32]byte]webSession {
 	return loaded
 }
 
-// save writes the remembered sessions. It is best effort: a failed write only
-// means sessions are forgotten at the next restart, as before.
-func (s *sessionStore) save(sessions map[[32]byte]webSession) {
+// save writes the remembered sessions and reports a failed write. Most callers can only carry on (sessions are then forgotten
+// at the next restart), but revoking an account's sessions must know whether the removal reached the disk.
+func (s *sessionStore) save(sessions map[[32]byte]webSession) error {
 	file := sessionFile{Version: 1, Fingerprint: s.fingerprint}
 	for key, session := range sessions {
 		if !session.remember {
@@ -83,18 +84,24 @@ func (s *sessionStore) save(sessions map[[32]byte]webSession) {
 	}
 	data, err := json.Marshal(file)
 	if err != nil {
-		return
+		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".sessions-*")
 	if err != nil {
-		return
+		return err
 	}
 	name := temporary.Name()
 	_, writeErr := temporary.Write(data)
 	closeErr := temporary.Close()
-	if writeErr != nil || closeErr != nil || os.Chmod(name, 0o600) != nil || os.Rename(name, s.path) != nil {
+	if err := errors.Join(writeErr, closeErr, os.Chmod(name, 0o600)); err != nil {
 		_ = os.Remove(name)
+		return err
 	}
+	if err := os.Rename(name, s.path); err != nil {
+		_ = os.Remove(name)
+		return err
+	}
+	return nil
 }

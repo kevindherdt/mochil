@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,5 +142,28 @@ func TestRejectedSubmissionIsNotOnDiskImmediately(t *testing.T) {
 	}
 	if strings.Contains(string(data), "rejected") {
 		t.Fatalf("rejected job is still recorded on disk: %s", data)
+	}
+}
+
+func TestFailedStateSaveIsReportedNotDropped(t *testing.T) {
+	pool, err := NewPersistent(1, 1, filepath.Join(t.TempDir(), "jobs.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pool.persistPath = filepath.Join(blocker, "jobs.json") // the parent is a file, so every save fails
+	var logged strings.Builder
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	defer slog.SetDefault(previous)
+	pool.mu.Lock()
+	pool.persistOrLog("finished")
+	pool.mu.Unlock()
+	if !strings.Contains(logged.String(), "job state could not be saved") || !strings.Contains(logged.String(), "finished") {
+		t.Fatalf("a failed save left no trace: %q", logged.String())
 	}
 }

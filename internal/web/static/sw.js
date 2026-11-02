@@ -19,14 +19,30 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
+    // Only BoboBooks' own caches are ever removed; another app on this origin keeps its own.
     for (const name of await caches.keys()) {
-      if (name !== SHELL && name !== ASSETS) await caches.delete(name);
+      if (name.startsWith("bobobooks-") && name !== SHELL && name !== ASSETS) await caches.delete(name);
     }
     await self.clients.claim();
   })());
 });
 
-const immutable = (path) => path.startsWith("/assets/dist/") || path.startsWith("/assets/fonts/") || path.startsWith("/assets/icons/");
+// Built bundles carry a content hash in their name, so a cached copy is never stale. Fonts and icons keep their URL when
+// their bytes change, so they are served from the cache and refreshed behind the scenes.
+const hashed = (path) => path.startsWith("/assets/dist/");
+const refreshed = (path) => path.startsWith("/assets/fonts/") || path.startsWith("/assets/icons/");
+// Old builds pile up as bundles are replaced; the oldest entries go once the cache holds more than this.
+const MAXIMUM_ASSETS = 300;
+
+async function remember(cache, request, response) {
+  try {
+    await cache.put(request, response);
+    const keys = await cache.keys();
+    for (const key of keys.slice(0, Math.max(0, keys.length - MAXIMUM_ASSETS))) await cache.delete(key);
+  } catch {
+    // A full or blocked cache only means the next load goes to the network.
+  }
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -34,14 +50,21 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (immutable(url.pathname)) {
+  if (hashed(url.pathname) || refreshed(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(ASSETS);
       const hit = await cache.match(request);
-      if (hit) return hit;
-      const response = await fetch(request);
-      if (response.ok) cache.put(request, response.clone());
-      return response;
+      const refresh = async () => {
+        const response = await fetch(request);
+        if (response.ok) await remember(cache, request, response.clone());
+        return response;
+      };
+      if (hit && hashed(url.pathname)) return hit;
+      if (hit) {
+        event.waitUntil(refresh().catch(() => {}));
+        return hit;
+      }
+      return refresh();
     })());
     return;
   }
