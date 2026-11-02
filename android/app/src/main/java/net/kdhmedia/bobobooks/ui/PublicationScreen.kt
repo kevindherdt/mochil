@@ -164,7 +164,7 @@ private fun PublicationBrowse(
         if (state.openError != null) {
             Text(state.openError, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-        when {
+        Box(Modifier.fillMaxSize().swipeBetweenTabs(PrimaryGroupings, state.grouping, onGrouping)) { when {
             state.grouping == PublicationGrouping.Series && state.series.isEmpty() -> PublicationEmpty("No series were found on this shelf.")
             state.grouping == PublicationGrouping.Authors && state.authors.isEmpty() -> PublicationEmpty("No authors were found on this shelf.")
             publicationGroupingUsesBookEmptyState(state.grouping) && visibleBooks(state).isEmpty() -> PublicationEmpty(if (state.downloadedOnly) "No downloaded books on this shelf." else when (state.grouping) { PublicationGrouping.Continue -> "Books you start will appear here."; PublicationGrouping.Recent -> "No recently added books were found."; else -> "This shelf has no books." })
@@ -174,7 +174,7 @@ private fun PublicationBrowse(
             state.grouping == PublicationGrouping.Collections -> PublicationCollections(state, coverUrl, authorizationHeader, onOpenCollection, onCloseCollection, onReadBook, collectionActions.book)
             state.currentLayout() == PublicationLayout.Covers -> BookGrid(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
             else -> BookList(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
-        }
+        } }
     }
 }
 
@@ -278,7 +278,7 @@ private fun visibleBooks(state: LibraryState): List<BookSummary> {
         .toList()
 }
 
-private val PrimaryGroupings = listOf(PublicationGrouping.Continue, PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Books, PublicationGrouping.Collections)
+internal val PrimaryGroupings = listOf(PublicationGrouping.Continue, PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Books, PublicationGrouping.Collections)
 
 /** Discover (what is in progress), Series, Authors, All and Collections as one row of icon tabs, like the web; only the chosen one shows its name. Recently added is in the options menu beside the switcher. */
 @Composable
