@@ -86,6 +86,7 @@ internal fun TvNowPlayingScreen(
         }
         return
     }
+    TvBackdropEffect(artworkUrl(track))
     val transportFocus = remember { FocusRequester() }
     val focusSession = remember { TvNowPlayingFocusSession() }
     LaunchedEffect(track.libraryId, track.id, showingQueue) {
@@ -94,7 +95,7 @@ internal fun TvNowPlayingScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TvIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", navigateBack)
-            Text("Now playing", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text("Now playing", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
             TvTextButton("Queue", { showingQueue = !showingQueue }, active = showingQueue)
             TvIconButton(Icons.Default.Close, "Close player", onClick = {
@@ -111,7 +112,7 @@ internal fun TvNowPlayingScreen(
             return@Column
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(42.dp), verticalAlignment = Alignment.CenterVertically) {
-            AuthenticatedArtwork(artworkUrl(track), authorizationHeader, track.title, Modifier.size(310.dp).aspectRatio(1f))
+            AuthenticatedArtwork(artworkUrl(track), authorizationHeader, track.title, Modifier.size(310.dp).aspectRatio(1f), cornerRadius = 16.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(track.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
