@@ -81,7 +81,11 @@ internal fun isTelevisionDevice(activity: ComponentActivity): Boolean =
     isTelevisionUi(
         activity.resources.configuration.uiMode,
         activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
-    )
+    ) || debugTelevisionPreview(activity)
+
+/** Debug builds only: a file in the app's private storage previews the TV interface on a phone emulator. */
+private fun debugTelevisionPreview(activity: ComponentActivity): Boolean =
+    BuildConfig.DEBUG && java.io.File(activity.filesDir, "force-tv").exists()
 
 internal fun isTelevisionUi(uiMode: Int, hasLeanbackFeature: Boolean): Boolean =
     uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION || hasLeanbackFeature

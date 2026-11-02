@@ -1,0 +1,16 @@
+appId: net.kdhmedia.bobobooks
+---
+# Run ./tv-preview.sh on first; ./tv-preview.sh off restores the phone view.
+- launchApp
+- waitForAnimationToEnd
+- takeScreenshot: tv-home
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Center
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: tv-library
+- pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Down
+- takeScreenshot: tv-library-focus
+- pressKey: Back
+- takeScreenshot: tv-back

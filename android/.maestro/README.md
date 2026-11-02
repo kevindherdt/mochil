@@ -10,3 +10,9 @@ Flows run against a throwaway BoboBooks server on the host, not a real library.
    `settings.yaml` expects the library row already scrolled to its end (`adb shell input swipe 280 52 20 52`, twice).
 
 Screenshots land in `~/.maestro/tests/<run>/<flow>/takeScreenshot/`.
+
+## TV preview
+
+Debug builds only: `./tv-preview.sh on` creates `files/force-tv` in the app's private storage and sets the screen to 1920x1080, so the
+TV interface renders on the phone emulator; `./tv-preview.sh off` restores the phone view. `maestro test --format NOOP tv.yaml` then
+walks the TV home and library with D-pad keys and takes screenshots. Release builds ignore the flag.
