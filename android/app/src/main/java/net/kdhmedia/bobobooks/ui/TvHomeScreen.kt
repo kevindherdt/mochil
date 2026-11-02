@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -133,8 +135,14 @@ internal fun TvHomeScreen(
         } else if (state.listening.isEmpty() && state.watching.isEmpty()) {
             item { Text("Start something on BoboBooks and it will appear here.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
-            if (state.watching.isNotEmpty()) item { TvSection("Continue watching", state.watching, { catalogueItemIdentityKey(it.libraryId, it.id) }, { videoArtworkUrl(it) }, { it.displayTitle }, { videoContext(it) }, authorizationHeader, onWatch, onDismissWatching, progress = VideoItem::progressFraction) }
-            if (state.listening.isNotEmpty()) item { TvSection("Continue listening", state.listening, { it.track.identityKey }, { artworkUrl(it.track) }, { it.track.title }, { it.track.artist.ifBlank { "Unknown artist" } }, authorizationHeader, onOpen = onListen, onDismiss = onDismissListening, progress = { if (it.durationSeconds > 0) (it.positionSeconds / it.durationSeconds).toFloat().coerceIn(0f, 1f) else 0f }) }
+            val heroWatching = state.watching.firstOrNull()
+            val heroListening = state.listening.firstOrNull().takeIf { heroWatching == null }
+            if (heroWatching != null) item(key = "hero") { TvHeroCard("Continue watching", videoArtworkUrl(heroWatching), heroWatching.displayTitle, videoContext(heroWatching), authorizationHeader, heroWatching.progressFraction, { onWatch(heroWatching) }, { onDismissWatching(heroWatching) }) }
+            if (heroListening != null) item(key = "hero") { TvHeroCard("Continue listening", artworkUrl(heroListening.track), heroListening.track.title, heroListening.track.artist.ifBlank { "Unknown artist" }, authorizationHeader, listeningFraction(heroListening), { onListen(heroListening) }, { onDismissListening(heroListening) }, square = true) }
+            val moreWatching = if (heroWatching != null) state.watching.drop(1) else state.watching
+            val moreListening = if (heroListening != null) state.listening.drop(1) else state.listening
+            if (moreWatching.isNotEmpty()) item(key = "watching") { TvSection("Continue watching", moreWatching, { catalogueItemIdentityKey(it.libraryId, it.id) }, { videoArtworkUrl(it) }, { it.displayTitle }, { videoContext(it) }, authorizationHeader, onWatch, onDismissWatching, progress = VideoItem::progressFraction) }
+            if (moreListening.isNotEmpty()) item(key = "listening") { TvSection("Continue listening", moreListening, { it.track.identityKey }, { artworkUrl(it.track) }, { it.track.title }, { it.track.artist.ifBlank { "Unknown artist" } }, authorizationHeader, onOpen = onListen, onDismiss = onDismissListening, progress = ::listeningFraction, square = true) }
         }
     }
 }
@@ -214,6 +222,7 @@ private fun <T> TvSection(
     onOpen: (T) -> Unit,
     onDismiss: ((T) -> Unit)? = null,
     progress: (T) -> Float = { 0f },
+    square: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -221,25 +230,25 @@ private fun <T> TvSection(
             modifier = Modifier.focusRestorer().focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(values, key = itemKey) { value -> TvResumeCard(artwork(value), itemTitle(value), detail(value), authorizationHeader, progress(value), { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } }) }
+            items(values, key = itemKey) { value -> TvResumeCard(artwork(value), itemTitle(value), detail(value), authorizationHeader, progress(value), { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } }, square) }
         }
     }
 }
 
+/** One focusable Home tile: opens on click, offers "Remove from Home" on long press and as an accessibility action. */
 @Composable
-private fun TvResumeCard(artwork: String, title: String, detail: String, authorizationHeader: String?, progress: Float, onClick: () -> Unit, onDismiss: (() -> Unit)? = null) {
+private fun TvResumeFrame(title: String, onClick: () -> Unit, onDismiss: (() -> Unit)?, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape, content: @Composable () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
     androidx.compose.foundation.layout.Box {
         Card(
-            modifier = Modifier.width(246.dp).height(88.dp).onFocusChanged { focused = it.isFocused }
+            modifier = modifier.onFocusChanged { focused = it.isFocused }
                 .tvRemoteLongPress(onDismiss != null) { menuExpanded = true }
                 .tvFocusVisual(focused, shape),
             shape = shape,
             colors = CardDefaults.cardColors(containerColor = if (focused) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .62f) else MaterialTheme.colorScheme.surface),
         ) {
-            Row(
+            androidx.compose.foundation.layout.Box(
                 Modifier.fillMaxSize().combinedClickable(
                     onClickLabel = "Open $title",
                     onLongClickLabel = if (onDismiss == null) null else "More options",
@@ -252,20 +261,7 @@ private fun TvResumeCard(artwork: String, title: String, detail: String, authori
                         true
                     })
                 },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                androidx.compose.foundation.layout.Box(Modifier.size(88.dp)) {
-                    AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize())
-                    if (progress > 0f) LinearProgressIndicator(
-                        progress = { progress.coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.BottomCenter),
-                    )
-                }
-                Column(Modifier.weight(1f).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+            ) { content() }
         }
         if (onDismiss != null) TvContextDropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(text = { Text("Remove from Home") }, modifier = Modifier.tvFocusBorder(), onClick = {
@@ -275,6 +271,53 @@ private fun TvResumeCard(artwork: String, title: String, detail: String, authori
         }
     }
 }
+
+@Composable
+private fun TvResumeCard(artwork: String, title: String, detail: String, authorizationHeader: String?, progress: Float, onClick: () -> Unit, onDismiss: (() -> Unit)? = null, square: Boolean = false) {
+    val width = if (square) 220.dp else 320.dp
+    TvResumeFrame(title, onClick, onDismiss, Modifier.width(width), RoundedCornerShape(14.dp)) {
+        Column {
+            androidx.compose.foundation.layout.Box {
+                AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 16f / 9f))
+                if (progress > 0f) LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(5.dp).align(Alignment.BottomCenter),
+                )
+            }
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** The one thing to pick up first: big art, the title, how far along, and a Resume cue. */
+@Composable
+private fun TvHeroCard(label: String, artwork: String, title: String, detail: String, authorizationHeader: String?, progress: Float, onClick: () -> Unit, onDismiss: () -> Unit, square: Boolean = false) {
+    TvResumeFrame(title, onClick, onDismiss, Modifier.fillMaxWidth().height(230.dp), RoundedCornerShape(18.dp)) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxHeight().aspectRatio(if (square) 1f else 16f / 9f)) {
+                AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                if (progress > 0f) LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).align(Alignment.BottomCenter),
+                )
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label.uppercase(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp)) {
+                    Text(if (progress > 0f) "Resume · ${(progress * 100).toInt()}%" else "Play", Modifier.padding(horizontal = 22.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+private fun listeningFraction(item: ContinueListening): Float =
+    if (item.durationSeconds > 0) (item.positionSeconds / item.durationSeconds).toFloat().coerceIn(0f, 1f) else 0f
 
 private fun videoContext(item: VideoItem): String = listOfNotNull(
     item.show.takeIf(String::isNotBlank),

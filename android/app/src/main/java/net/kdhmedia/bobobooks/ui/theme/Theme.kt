@@ -2,6 +2,8 @@ package net.kdhmedia.bobobooks.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -12,6 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +64,8 @@ private fun light(primary: Long, background: Long, surface: Long, raised: Long, 
     )
 }
 
+private val TwilightDark = dark(0xFFB9A6FF, 0xFF2C2A40, 0xFF353350, 0xFF413E60, 0xFFEFEDF8, 0xFFBAB7D4)
+private val TwilightLight = light(0xFF5A47C2, 0xFFE8E6F2, 0xFFF2F0F9, 0xFFDAD7EC, 0xFF26233B, 0xFF5D5A7B)
 private val Espresso = dark(0xFFF09A72, 0xFF211D1A, 0xFF2A2521, 0xFF352F2A, muted = 0xFFC0B3A6)
 private val Oat = light(0xFFBD5232, 0xFFF1E8DC, 0xFFF8F0E6, 0xFFE6DACB)
 private val EInkDark = dark(0xFFFFFFFF, 0xFF000000, 0xFF000000, 0xFF171717, 0xFFFFFFFF, 0xFFC9C9C9)
@@ -78,17 +86,35 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, content: @Composable ()
     val chosen = selection ?: remember(context) { AppThemePreferences(context).load() }
     val isDark = when (chosen.mode) { AppThemeMode.System -> isSystemInDarkTheme(); AppThemeMode.Dark -> true; AppThemeMode.Light -> false }
     val colors: ColorScheme = when (chosen.palette) {
+        AppPalette.Twilight -> if (isDark) TwilightDark else TwilightLight
         AppPalette.BoboBooks -> if (isDark) Espresso else Oat
         AppPalette.EInk -> if (isDark) EInkDark else EInkLight
         AppPalette.Manjaro -> if (isDark) ManjaroDark else ManjaroLight
         AppPalette.Ubuntu -> if (isDark) UbuntuDark else UbuntuLight
         AppPalette.Material -> when { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDark -> dynamicDarkColorScheme(context); Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context); isDark -> MaterialDark; else -> MaterialLight }
     }
-    CompositionLocalProvider(LocalReduceMotion provides chosen.reduceMotion) { MaterialTheme(colorScheme = colors, content = content) }
+    CompositionLocalProvider(LocalReduceMotion provides chosen.reduceMotion) {
+        MaterialTheme(colorScheme = colors) {
+            // Twilight wears a faint glow of its accent and amber, like the web; it sits over the screen and never takes touches.
+            if (chosen.palette == AppPalette.Twilight) Box(Modifier.fillMaxSize()) { content(); TwilightGlow(isDark) } else content()
+        }
+    }
+}
+
+@Composable
+private fun TwilightGlow(dark: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    val amber = Color(0xFFF0A35A)
+    Box(Modifier.fillMaxSize().drawWithCache {
+        val first = Brush.radialGradient(listOf(accent.copy(alpha = if (dark) .16f else .10f), Color.Transparent), center = Offset(size.width * .15f, size.height * .08f), radius = size.maxDimension * .7f)
+        val second = Brush.radialGradient(listOf(amber.copy(alpha = if (dark) .12f else .08f), Color.Transparent), center = Offset(size.width * .88f, size.height * .92f), radius = size.maxDimension * .65f)
+        onDrawWithContent { drawRect(first); drawRect(second) }
+    })
 }
 
 /** The colour a theme family is known by, for the little dot beside its name in Settings. */
 fun AppPalette.swatch(dark: Boolean): Color = when (this) {
+    AppPalette.Twilight -> if (dark) TwilightDark else TwilightLight
     AppPalette.BoboBooks -> if (dark) Espresso else Oat
     AppPalette.EInk -> if (dark) EInkDark else EInkLight
     AppPalette.Manjaro -> if (dark) ManjaroDark else ManjaroLight

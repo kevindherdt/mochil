@@ -1,0 +1,12 @@
+appId: net.kdhmedia.bobobooks
+---
+# Needs ./tv-preview.sh on. Home with a hero and rows when there is watch progress on the server.
+- launchApp
+- extendedWaitUntil:
+    visible: "Movies"
+    timeout: 30000
+- takeScreenshot: tv-home-hero
+- pressKey: Remote Dpad Down
+- takeScreenshot: tv-home-down
+- pressKey: Remote Dpad Down
+- takeScreenshot: tv-home-row

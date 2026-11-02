@@ -1,0 +1,9 @@
+appId: net.kdhmedia.bobobooks
+---
+- launchApp
+- takeScreenshot: twilight-home
+- tapOn: "Testbooks"
+- extendedWaitUntil:
+    visible: "Series"
+    timeout: 30000
+- takeScreenshot: twilight-series

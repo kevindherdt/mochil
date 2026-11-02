@@ -1,6 +1,6 @@
 /** Backgrounds behind the app. They are painted from the palette's own colours (see backdrops.css), so any palette can wear any of them. */
 export const BACKDROPS = [
-  ['', 'Automatic (Glow with Ember, otherwise none)'],
+  ['', 'Automatic (Glow with Twilight and Ember, otherwise none)'],
   ['none', 'None · flat colour'],
   ['glow', 'Glow · amber and violet light'],
   ['spines', 'Book spines · faded, drifting'],
@@ -15,7 +15,7 @@ const known = new Set(BACKDROPS.map(([value]) => value))
 export function resolveBackdrop(choice, palette) {
   const picked = known.has(choice) ? choice : ''
   if (picked) return picked
-  return palette === 'ember' ? 'glow' : 'none'
+  return palette === 'ember' || palette === 'twilight' ? 'glow' : 'none'
 }
 
 export function mountBackdrop(document, root, storage) {

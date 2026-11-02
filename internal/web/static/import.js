@@ -9,7 +9,7 @@ const recall = (key) => { try { return localStorage.getItem(key); } catch (_) { 
 
 const root = document.documentElement;
 const mode = recall("bobobooks-theme-mode") || recall("bobobooks-theme") || "system";
-root.dataset.palette = recall("bobobooks-palette") || "bobobooks";
+root.dataset.palette = recall("bobobooks-palette") || "twilight";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
 

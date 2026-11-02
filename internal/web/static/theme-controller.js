@@ -43,13 +43,13 @@ export function createThemeController({
     vaultWidthSelect ??= document.querySelector("#vault-width");
     motionToggle ??= document.querySelector("#reduce-motion");
   }
-  let palette = storage.getItem("bobobooks-palette") || "bobobooks";
+  let palette = storage.getItem("bobobooks-palette") || "twilight";
   let mode =
     storage.getItem("bobobooks-theme-mode") ||
     storage.getItem("bobobooks-theme") ||
     storage.getItem("opdshelf-theme") ||
     "system";
-  if (!palettes.has(palette)) palette = "bobobooks";
+  if (!palettes.has(palette)) palette = "twilight";
   if (!modes.has(mode)) mode = "system";
   let vaultWidth = storage.getItem("bobobooks-vault-width") || "centered";
   if (!vaultWidths.has(vaultWidth)) vaultWidth = "centered";

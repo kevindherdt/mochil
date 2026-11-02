@@ -4,6 +4,7 @@ import { BACKDROPS, resolveBackdrop } from '../static/backdrop-controller.js'
 
 test('automatic gives Ember its glow and everything else a flat background', () => {
   assert.equal(resolveBackdrop('', 'ember'), 'glow')
+  assert.equal(resolveBackdrop('', 'twilight'), 'glow')
   assert.equal(resolveBackdrop('', 'dusk'), 'none')
   assert.equal(resolveBackdrop('aurora', 'ember'), 'aurora')
   assert.equal(resolveBackdrop('none', 'ember'), 'none')

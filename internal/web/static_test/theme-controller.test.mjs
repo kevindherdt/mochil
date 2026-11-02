@@ -42,7 +42,7 @@ test("theme controller validates stored values and follows the device", () => {
     { "bobobooks-palette": "invalid", "bobobooks-theme-mode": "system" },
     false,
   );
-  assert.equal(state.root.dataset.palette, "bobobooks");
+  assert.equal(state.root.dataset.palette, "twilight");
   assert.equal(state.root.dataset.theme, "light");
   assert.equal(state.toggle["aria-label"], "Use dark theme");
 });

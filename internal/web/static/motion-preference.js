@@ -7,7 +7,7 @@ export function motionReduced(storage, palette, deviceAsksForLess = false) {
 }
 
 export function applyMotion(root, storage, win = globalThis) {
-  const palette = storage.getItem("bobobooks-palette") || "bobobooks";
+  const palette = storage.getItem("bobobooks-palette") || "twilight";
   const asksForLess = Boolean(win.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
   root.dataset.motion = motionReduced(storage, palette, asksForLess) ? "reduced" : "full";
 }
