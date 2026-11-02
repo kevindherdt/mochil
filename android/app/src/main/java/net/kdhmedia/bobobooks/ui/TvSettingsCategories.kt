@@ -52,7 +52,7 @@ internal fun TvSettingsCategoryList(selected: TvSettingsCategory, updatesEnabled
                 onClick = { onSelected(category) },
                 modifier = Modifier.fillMaxWidth().height(56.dp)
                     .then(if (index == 0) Modifier.focusRequester(initialFocus) else Modifier)
-                    .onFocusChanged { focused = it.isFocused }
+                    .onFocusChanged { focused = it.isFocused; if (it.isFocused && selected != category) onSelected(category) }
                     .tvFocusVisual(focused, shape, selected == category, focusedScale = 1f),
                 shape = shape,
                 colors = CardDefaults.cardColors(containerColor = if (focused || selected == category) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .72f) else MaterialTheme.colorScheme.surface),

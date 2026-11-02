@@ -16,7 +16,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,8 +44,16 @@ internal fun Modifier.tvFocusVisual(
     shape: Shape,
     selected: Boolean = false,
     focusedScale: Float = TV_CARD_FOCUS_SCALE,
-): Modifier = this
-    .then(if (focused && focusedScale != 1f) Modifier.scale(focusedScale).zIndex(1f) else Modifier)
+): Modifier {
+    // The grow-and-settle is what makes moving across a shelf feel connected; it is skipped for reduced motion.
+    val reduceMotion = LocalReduceMotion.current
+    val scale by animateFloatAsState(
+        if (focused) focusedScale else 1f,
+        if (reduceMotion) snap() else tween(durationMillis = 150, easing = FastOutSlowInEasing),
+        label = "tvFocusScale",
+    )
+    return this
+    .then(if (scale != 1f) Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.zIndex(if (focused) 1f else .5f) else Modifier)
     .then(
         when {
             focused -> Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape)
@@ -48,6 +61,7 @@ internal fun Modifier.tvFocusVisual(
             else -> Modifier
         },
     )
+}
 
 internal class TvSelectHoldState {
     private var triggered = false

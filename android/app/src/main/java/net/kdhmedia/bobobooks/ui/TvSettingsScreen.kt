@@ -12,8 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,13 +72,12 @@ fun TvSettingsScreen(
     val contentScroll = rememberScrollState()
     LaunchedEffect(category) { contentScroll.scrollTo(0) }
     Column(
-        Modifier.fillMaxSize().observeTvReadiness(readiness).padding(horizontal = 56.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        Modifier.fillMaxSize().observeTvReadiness(readiness).padding(start = 28.dp, end = 44.dp, top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TvIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back to Home", onBack)
             Column(Modifier.padding(start = 10.dp)) {
-                Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+                Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             }
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(28.dp)) {

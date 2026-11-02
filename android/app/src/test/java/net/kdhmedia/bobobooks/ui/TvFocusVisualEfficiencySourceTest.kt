@@ -11,7 +11,7 @@ class TvFocusVisualEfficiencySourceTest {
     fun sharedFocusVisualsDoNotAttachIdleGraphicsOrBorders() {
         val controls = Files.readString(Paths.get("src/main/java/net/kdhmedia/bobobooks/ui/TvControls.kt"))
         val helper = controls.substringAfter("fun Modifier.tvFocusVisual").substringBefore("internal class TvSelectHoldState")
-        assertTrue(helper.contains("if (focused && focusedScale != 1f)"))
+        assertTrue(helper.contains("if (scale != 1f)"))
         assertTrue(helper.contains("else -> Modifier"))
 
         listOf("TvHomeScreen.kt", "TvAlphabetGrid.kt", "TvSettingsCategories.kt").forEach { name ->

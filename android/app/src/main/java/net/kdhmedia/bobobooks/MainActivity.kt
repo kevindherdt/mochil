@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferences = remember { AppThemePreferences(applicationContext) }
             val selection = remember { mutableStateOf(preferences.load()) }
-            BoboBooksTheme(selection.value) {
+            BoboBooksTheme(selection.value, glow = !isTelevisionDevice(this)) {
                 net.kdhmedia.bobobooks.ui.RecordAppFirstFrame(isTelevisionDevice(this), activityStartedAt)
                 BoboBooksApp(television = isTelevisionDevice(this), themeSelection = selection.value, onThemeSelection = { preferences.save(it); selection.value = it })
             }

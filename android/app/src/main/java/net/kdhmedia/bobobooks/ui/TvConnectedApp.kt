@@ -98,7 +98,7 @@ internal fun TvConnectedApp(
     val showRail = route != TvRoute.NowPlaying
     // Back from the top of any screen lands on the navigation rail; Back from the rail goes Home.
     val leaveToRail = { railFocus.requestFocus(); Unit }
-    Box(Modifier.fillMaxSize().padding(start = if (showRail) TvNavRailWidth else 0.dp, bottom = if (showRail && playbackDockVisible) 104.dp else 0.dp)) { when (route) {
+    Box(Modifier.fillMaxSize().padding(start = if (showRail) TvNavRailWidth else 0.dp, bottom = if (showRail && playbackDockVisible) 88.dp else 0.dp)) { when (route) {
         TvRoute.Settings -> TvSettingsRoute(loginViewModel, libraryViewModel, appUpdateViewModel, themeSelection, onThemeSelection, leaveToRail)
         TvRoute.NowPlaying -> TvNowPlayingScreen(
             playbackViewModel = playbackViewModel,

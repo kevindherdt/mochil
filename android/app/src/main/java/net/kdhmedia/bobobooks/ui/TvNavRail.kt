@@ -1,7 +1,11 @@
 package net.kdhmedia.bobobooks.ui
 
 import android.view.KeyEvent
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -127,8 +131,12 @@ internal fun TvNavRail(
     val current = remember { FocusRequester() }
     val currentIsListed = selectedKey == TV_RAIL_HOME || selectedKey == TV_RAIL_SETTINGS ||
         libraries.any { tvRailLibraryKey(it.id) == selectedKey }
-    val width = if (expanded) TvNavRailOpenWidth else TvNavRailWidth
-    Box(modifier.fillMaxHeight().width(width).animateContentSize().then(if (expanded) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier)) {
+    val width by animateDpAsState(
+        if (expanded) TvNavRailOpenWidth else TvNavRailWidth,
+        if (LocalReduceMotion.current) snap() else tween(durationMillis = 170, easing = FastOutSlowInEasing),
+        label = "tvRailWidth",
+    )
+    Box(modifier.fillMaxHeight().width(width).then(if (expanded) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier)) {
         Column(
             Modifier.fillMaxHeight().width(width)
                 .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp)

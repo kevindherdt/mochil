@@ -81,7 +81,7 @@ private val MaterialLight = light(0xFF3F5F90, 0xFFF9F9FF, 0xFFFFFFFF, 0xFFE8EAF2
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
 @Composable
-fun BoboBooksTheme(selection: AppThemeSelection? = null, content: @Composable () -> Unit) {
+fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val chosen = selection ?: remember(context) { AppThemePreferences(context).load() }
     val isDark = when (chosen.mode) { AppThemeMode.System -> isSystemInDarkTheme(); AppThemeMode.Dark -> true; AppThemeMode.Light -> false }
@@ -96,7 +96,7 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, content: @Composable ()
     CompositionLocalProvider(LocalReduceMotion provides chosen.reduceMotion) {
         MaterialTheme(colorScheme = colors) {
             // Twilight wears a faint glow of its accent and amber, like the web; it sits over the screen and never takes touches.
-            if (chosen.palette == AppPalette.Twilight) Box(Modifier.fillMaxSize()) { content(); TwilightGlow(isDark) } else content()
+            if (glow && chosen.palette == AppPalette.Twilight) Box(Modifier.fillMaxSize()) { content(); TwilightGlow(isDark) } else content()
         }
     }
 }

@@ -44,7 +44,7 @@ internal fun BoxScope.TvPlaybackDock(
     track ?: return
     val shape = RoundedCornerShape(14.dp)
     Surface(
-        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 56.dp, bottom = 24.dp).width(480.dp)
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 44.dp, bottom = 12.dp).width(480.dp)
             .focusRestorer().focusGroup(),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceVariant,
