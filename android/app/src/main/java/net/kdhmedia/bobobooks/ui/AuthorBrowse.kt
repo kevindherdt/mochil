@@ -47,7 +47,7 @@ internal fun AuthorBrowse(state: LibraryState, artwork: (AuthorSummary) -> Strin
             items(state.authors, key = { catalogueItemIdentityKey(it.libraryId, it.name) }) { author ->
                 Column(Modifier.gridCard().clickable(onClickLabel = "Open ${author.name}") { onOpen(author) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PublicationArtwork(artwork(author), header, "Representative cover for ${author.name}", Modifier.fillMaxWidth().aspectRatio(.75f))
-                    Text(author.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(author.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${author.count} ${if (author.count == 1) "book" else "books"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

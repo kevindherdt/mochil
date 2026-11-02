@@ -229,7 +229,7 @@ private fun VideoShowGrid(state: VideoState, artworkUrl: (String) -> String, aut
         items(state.shows, key = { it.sourceName }) { show ->
             Column(Modifier.gridCard().clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
-                Text(show.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(show.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (show.watchedCount > 0 || show.inProgressCount > 0) LinearProgressIndicator({ if (show.completed) 1f else show.watchFraction }, Modifier.fillMaxWidth().height(3.dp))
                 Text(show.watchLabel, style = MaterialTheme.typography.labelSmall, color = if (show.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }

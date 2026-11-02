@@ -180,7 +180,7 @@ private fun PodcastShowGrid(state: PodcastState, artworkUrl: (PodcastShow) -> St
         items(state.shows, key = PodcastShow::id) { show ->
             Column(Modifier.gridCard().clickable(onClickLabel = "Open ${show.title}", role = Role.Button) { onOpen(show) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AuthenticatedArtwork(artworkUrl(show), header, show.title, Modifier.fillMaxWidth().aspectRatio(1f))
-                Row(verticalAlignment = Alignment.Top) { Text(show.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); PodcastShowMenu(show, onPolicy, onRefresh, onRemove) }
+                Row(verticalAlignment = Alignment.Top) { Text(show.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); PodcastShowMenu(show, onPolicy, onRefresh, onRemove) }
                 Text(episodeCount(show), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 show.feedNote()?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error) }
             }

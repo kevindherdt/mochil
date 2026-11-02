@@ -61,8 +61,8 @@ internal fun SeriesGrid(state: LibraryState, coverUrl: (SeriesSummary) -> String
                     }
                 }
                 }
-                Text(series.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                series.authors.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Text(series.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                series.authors.let { Text(it.joinToString(), minLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         publicationPaging(state, onMore, onRetry)

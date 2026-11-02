@@ -68,7 +68,7 @@ internal fun GroupCoverGrid(state: MusicState, artworkUrl: (AudioGroup) -> Strin
         items(state.groups, key = AudioGroup::stableKey) { group ->
             Column(Modifier.gridCard().clickable(onClickLabel = "Open ${group.name}", role = Role.Button) { onOpen(group) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AuthenticatedArtwork(artworkUrl(group), header, group.name, Modifier.fillMaxWidth().aspectRatio(1f))
-                Text(group.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(group.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(groupCaption(group, state.libraryKind), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
