@@ -203,10 +203,9 @@ private enum class SettingsCategory(val label: String) {
 private fun AppearanceSettings(selection: AppThemeSelection, onSelection: (AppThemeSelection) -> Unit) {
     val isDark = when (selection.mode) { AppThemeMode.System -> androidx.compose.foundation.isSystemInDarkTheme(); AppThemeMode.Dark -> true; AppThemeMode.Light -> false }
     Text("Theme family", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AppPalette.entries.chunked(3).forEach { choices -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            choices.forEach { palette -> FilterChip(selected = selection.palette == palette, onClick = { onSelection(selection.copy(palette = palette)) }, label = { Text(palette.label) }, leadingIcon = { Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(palette.swatch(isDark))) }) }
-        } }
+    // Wraps by itself: a fixed three per row squeezed the last chip into a one-letter-wide column on a narrow phone.
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AppPalette.entries.forEach { palette -> FilterChip(selected = selection.palette == palette, onClick = { onSelection(selection.copy(palette = palette)) }, label = { Text(palette.label, maxLines = 1) }, leadingIcon = { Box(Modifier.size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(palette.swatch(isDark))) }) }
     }
     Text("Brightness", modifier = Modifier.padding(start = 8.dp, top = 12.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
