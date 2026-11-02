@@ -175,8 +175,8 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
 private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSpotlight: (TvSpotlight) -> Unit, onOpenMovie: (VideoItem) -> Unit) {
     val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
     // Posters sit about six to a row; the wide episode stills about four.
-    TvMediaGrid(paging, minColumnWidth = if (state.selectedShow != null) 200.dp else 120.dp, positionKey = positionKey, positions = positions) {
-        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), tvCount(value.count, "episode"), artwork(value.artworkPath), auth, TvArtworkRatio.Portrait, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
+    TvMediaGrid(paging, minColumnWidth = 210.dp, positionKey = positionKey, positions = positions) {
+        if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), tvCount(value.count, "episode"), artwork(value.artworkPath), auth, TvArtworkRatio.Landscape, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
             Box {
@@ -184,7 +184,7 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
                     tvCleanTitle(value.displayTitle),
                     listOfNotNull(value.show.takeIf { it.isNotBlank() && state.selectedShow == null }, value.episode.takeIf { it > 0 }?.let { "S${value.season} · E$it" }).joinToString(" · "),
                     artwork(value.artworkPath), auth,
-                    if (state.selectedShow != null) TvArtworkRatio.Landscape else TvArtworkRatio.Portrait,
+                    TvArtworkRatio.Landscape,
                     { if (state.libraryKind == "movies") onOpenMovie(value) else onVideo(value) },
                     progress = value.progressFraction,
                     completed = value.finished,

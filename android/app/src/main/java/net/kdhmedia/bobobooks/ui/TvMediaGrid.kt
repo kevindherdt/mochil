@@ -5,6 +5,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +68,7 @@ internal enum class TvArtworkRatio(val aspect: Float) {
 internal val LocalTvContentFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120.dp, positionKey: String = "default", positions: TvGridPositionStore? = null, content: LazyGridScope.() -> Unit) {
     val restored = positions?.get(positionKey)
     val gridState = remember(positionKey) { LazyGridState(restored?.index ?: 0, restored?.offset ?: 0) }
@@ -81,6 +84,7 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120
             if (shouldLoadTvPage(total, lastVisible, currentPaging.hasNextPage, currentPaging.loading)) currentPaging.onLoadNextPage()
         }
     }
+    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvGridBringIntoView) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minColumnWidth),
         state = gridState,
@@ -97,6 +101,24 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120
             }
         } else if (paging?.loading == true) item("paging-progress", contentType = "paging-progress") {
             AccessibleLoadingIndicator("Loading more items", Modifier.height(220.dp), size = 28.dp)
+        }
+    }
+    }
+}
+
+/**
+ * Focused cards grow a little, which pushes their bounds just past the viewport edge; the default behaviour then scrolls
+ * to compensate and back again on the next move, so the grid seemed to wobble. Only a card that is really off screen scrolls.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private val TvGridBringIntoView = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val slack = size * .12f
+        val trailing = offset + size
+        return when {
+            offset >= -slack && trailing <= containerSize + slack -> 0f
+            offset < 0f -> offset
+            else -> trailing - containerSize
         }
     }
 }
@@ -221,8 +243,9 @@ internal fun TvMediaCard(
     if (restoreFocus) focusIdentity.let { identity ->
         LaunchedEffect(identity.routeKey, identity.itemKey) { focusRequester.requestFocus() }
     }
-    val shape = RoundedCornerShape(14.dp)
-    // Art first: the poster is the card, and the title rides on a soft shade over its foot, like the other TV media apps.
+    val shape = RoundedCornerShape(12.dp)
+    val overlay = ratio == TvArtworkRatio.Landscape
+    // Wide stills carry their title on a shade over the art; covers already hold lettering, so their caption sits under them.
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
@@ -237,22 +260,40 @@ internal fun TvMediaCard(
             }
             .tvFocusVisual(focused, shape, focusedScale = 1.06f),
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = if (overlay) MaterialTheme.colorScheme.surface else if (focused) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(ratio.aspect)) {
-            AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.5f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .82f)))))
-            Column(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = if (progress > 0f || completed) 12.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column {
+            Box(Modifier.fillMaxWidth().aspectRatio(ratio.aspect)) {
+                AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                if (overlay) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .85f)))))
+                    Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = if (progress > 0f || completed) 14.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (progress > 0f || completed) TvProgressBar(if (completed) 1f else progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
+                if (completed) Surface(Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.Black.copy(alpha = .55f)) {
+                    Icon(Icons.Default.Check, contentDescription = "Finished", tint = Color.White, modifier = Modifier.padding(5.dp))
+                }
             }
-            if (progress > 0f || completed) LinearProgressIndicator(
-                progress = { if (completed) 1f else progress.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(5.dp).align(Alignment.BottomCenter),
-            )
-            if (completed) Surface(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp), shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
-                Icon(Icons.Default.Check, contentDescription = "Finished", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(5.dp))
+            if (!overlay) Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle.ifBlank { " " }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
+
+/** A slim rounded progress strip: accent fill over a pale track, readable on any artwork. */
+@Composable
+internal fun TvProgressBar(fraction: Float, modifier: Modifier = Modifier, height: Dp = 5.dp) {
+    val shape = RoundedCornerShape(50)
+    Box(modifier.height(height).background(Color.White.copy(alpha = .28f), shape).clip(shape)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(MaterialTheme.colorScheme.primary, shape))
+    }
+}
+
+/** Frosted surface: a translucent dark pane with a hairline edge, so artwork behind it shows through softly. */
+internal fun Modifier.tvGlass(shape: androidx.compose.ui.graphics.Shape, alpha: Float = .78f): Modifier =
+    this.background(Color(0xFF14161D).copy(alpha = alpha), shape).border(1.dp, Color.White.copy(alpha = .10f), shape)

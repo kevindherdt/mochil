@@ -47,10 +47,10 @@ internal fun BoxScope.TvPlaybackDock(
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 44.dp, bottom = 12.dp).width(480.dp)
             .focusRestorer().focusGroup(),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = androidx.compose.ui.graphics.Color.Transparent,
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().tvGlass(shape, .86f).padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

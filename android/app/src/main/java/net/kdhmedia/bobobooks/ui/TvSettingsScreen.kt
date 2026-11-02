@@ -123,10 +123,10 @@ fun TvSettingsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 // A disabled button cannot hold focus, which threw the remote back to the menu mid-check; stay focusable and ignore presses instead.
                 val installFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                Button(onClick = { if (!update.checking && !update.downloading) onCheckUpdate() }, modifier = Modifier.tvFocusBorder()) { Text(if (update.checking) "Checking…" else "Check for updates") }
+                TvButton(if (update.checking) "Checking…" else "Check for updates", { if (!update.checking && !update.downloading) onCheckUpdate() })
                 if (update.availableVersion != null) {
                     LaunchedEffect(update.availableVersion) { runCatching { installFocus.requestFocus() } }
-                    Button(onClick = { if (!update.downloading) onInstallUpdate() }, modifier = Modifier.focusRequester(installFocus).tvFocusBorder()) { Text(if (update.downloading) "Downloading…" else stringResource(net.kdhmedia.bobobooks.R.string.tv_update_install_action, update.availableVersion)) }
+                    TvButton(if (update.downloading) "Downloading…" else stringResource(net.kdhmedia.bobobooks.R.string.tv_update_install_action, update.availableVersion), { if (!update.downloading) onInstallUpdate() }, Modifier.focusRequester(installFocus), primary = true)
                 }
                 if (update.checking || update.downloading) CircularProgressIndicator()
             }
@@ -135,7 +135,7 @@ fun TvSettingsScreen(
         if (category == TvSettingsCategory.Connection) TvSettingsGroup("Connection") {
             Text(serverUrl, style = MaterialTheme.typography.titleMedium)
             Text("The server address and account stay encrypted on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = { confirmDisconnect = true }, modifier = Modifier.tvFocusBorder()) { Text("Disconnect this TV") }
+            TvButton("Disconnect this TV", { confirmDisconnect = true })
         }
         if (category == TvSettingsCategory.Connection) TvSettingsGroup("TV readiness") {
             TvReadinessCheck(readiness)
@@ -151,14 +151,14 @@ fun TvSettingsScreen(
             Text("${diagnosticsState.pending} ${if (diagnosticsState.pending == 1) "event" else "events"} waiting on this TV", color = MaterialTheme.colorScheme.onSurfaceVariant)
             diagnosticsState.message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onSendDiagnostics, enabled = diagnosticsState.pending > 0 && !diagnosticsState.sending, modifier = Modifier.tvFocusBorder()) { Text(if (diagnosticsState.sending) "Sending…" else "Send performance logs") }
-                TextButton(onClick = onClearDiagnostics, enabled = diagnosticsState.pending > 0 && !diagnosticsState.sending, modifier = Modifier.tvFocusBorder()) { Text("Clear") }
+                TvButton(if (diagnosticsState.sending) "Sending…" else "Send performance logs", onSendDiagnostics, enabled = diagnosticsState.pending > 0 && !diagnosticsState.sending)
+                TvButton("Clear", onClearDiagnostics, enabled = diagnosticsState.pending > 0 && !diagnosticsState.sending)
             }
             if (crashState.pending || crashState.message != null) {
                 Text(crashState.message ?: "A bounded crash report is saved on this TV.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (crashState.pending) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = onSendCrashReport, enabled = !crashState.sending, modifier = Modifier.tvFocusBorder()) { Text(if (crashState.sending) "Sending…" else "Send crash report") }
-                    TextButton(onClick = onDiscardCrashReport, enabled = !crashState.sending, modifier = Modifier.tvFocusBorder()) { Text("Delete") }
+                    TvButton(if (crashState.sending) "Sending…" else "Send crash report", onSendCrashReport, enabled = !crashState.sending)
+                    TvButton("Delete", onDiscardCrashReport, enabled = !crashState.sending)
                 }
             }
         }

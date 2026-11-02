@@ -1,5 +1,9 @@
 package net.kdhmedia.bobobooks.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.ColumnScope
@@ -168,4 +172,28 @@ internal fun Modifier.tvFocusBorder(): Modifier {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     return this.onFocusChanged { focused = it.isFocused }.tvFocusVisual(focused, shape, focusedScale = 1f)
+}
+
+/** The one TV action button: a rounded pill, accent-filled when primary, frosted when not, and lit up under the remote. */
+@Composable
+internal fun TvButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, enabled: Boolean = true) {
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val shape = androidx.compose.foundation.shape.CircleShape
+    val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val fill = when {
+        primary -> if (focused) accent else accent.copy(alpha = .86f)
+        else -> androidx.compose.ui.graphics.Color.White.copy(alpha = if (focused) .22f else .10f)
+    }
+    val ink = if (primary) androidx.compose.material3.MaterialTheme.colorScheme.onPrimary else androidx.compose.ui.graphics.Color.White
+    androidx.compose.foundation.layout.Box(
+        modifier.height(48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .tvFocusVisual(focused, shape, focusedScale = 1.05f)
+            .background(fill, shape)
+            .clickable(enabled = enabled, interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 24.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.compose.material3.Text(text, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = ink.copy(alpha = if (enabled) 1f else .45f), maxLines = 1)
+    }
 }

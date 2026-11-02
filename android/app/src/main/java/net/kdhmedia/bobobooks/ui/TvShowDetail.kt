@@ -236,7 +236,7 @@ internal fun TvMovieDetail(
             Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
             tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
-            if (item.progressFraction > 0f && !item.finished) LinearProgressIndicator(progress = { item.progressFraction }, modifier = Modifier.width(320.dp).height(5.dp))
+            if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(320.dp), 5.dp)
             Box(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvPlayPill(

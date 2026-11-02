@@ -136,7 +136,7 @@ internal fun TvNavRail(
         if (LocalReduceMotion.current) snap() else tween(durationMillis = 170, easing = FastOutSlowInEasing),
         label = "tvRailWidth",
     )
-    Box(modifier.fillMaxHeight().width(width).then(if (expanded) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier)) {
+    Box(modifier.fillMaxHeight().width(width).then(if (expanded) Modifier.background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to androidx.compose.ui.graphics.Color(0xFF0C0D12).copy(alpha = .99f), .8f to androidx.compose.ui.graphics.Color(0xFF0C0D12).copy(alpha = .97f), 1f to androidx.compose.ui.graphics.Color.Transparent)) else Modifier)) {
         Column(
             Modifier.fillMaxHeight().width(width)
                 .padding(start = 30.dp, end = 10.dp, top = 20.dp, bottom = 20.dp)
@@ -176,14 +176,14 @@ private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, s
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     val tint = when {
-        focused -> MaterialTheme.colorScheme.onPrimaryContainer
+        focused -> androidx.compose.ui.graphics.Color.White
         selected -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(
         modifier.fillMaxWidth().height(48.dp)
             .onFocusChanged { focused = it.isFocused }
-            .background(if (focused) MaterialTheme.colorScheme.primaryContainer else if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else androidx.compose.ui.graphics.Color.Transparent, shape)
+            .background(if (focused) androidx.compose.ui.graphics.Color.White.copy(alpha = .18f) else if (selected) androidx.compose.ui.graphics.Color.White.copy(alpha = .08f) else androidx.compose.ui.graphics.Color.Transparent, shape)
             .semantics { this.selected = selected }
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 11.dp),
@@ -192,7 +192,7 @@ private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, s
         Icon(icon, contentDescription = if (expanded) null else label, Modifier.size(26.dp), tint = tint)
         if (expanded) {
             Spacer(Modifier.width(14.dp))
-            Text(label, color = if (focused) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = if (focused) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

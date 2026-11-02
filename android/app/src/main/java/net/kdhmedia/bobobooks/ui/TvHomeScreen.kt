@@ -197,7 +197,7 @@ private fun <T> TvSection(
                             Text(tileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(detail(value), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (progress(value) > 0f) LinearProgressIndicator(progress = { progress(value).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.BottomCenter))
+                        if (progress(value) > 0f) TvProgressBar(progress(value), Modifier.fillMaxWidth().align(Alignment.BottomCenter), 4.dp)
                     }
                 }
             }
