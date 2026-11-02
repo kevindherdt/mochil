@@ -123,6 +123,10 @@ func (m *multiServer) videoMetadataArtworkHTTP(w http.ResponseWriter, r *http.Re
 		http.NotFound(w, r)
 		return
 	}
+	if r.URL.Query().Get("still") == "1" {
+		m.videoEpisodeStill(w, r, library, itemID)
+		return
+	}
 	value, exists := m.videoMetadata.Get(libraryID, itemID)
 	source := metadataImageSource(value, r)
 	if !exists || source == "" {

@@ -25,6 +25,7 @@ type TMDB struct {
 	gate   chan struct{}
 	mu     sync.Mutex
 	cache  map[string]cacheEntry
+	episodes map[string]episodeCacheEntry
 }
 
 func NewTMDB(token string, client *http.Client) *TMDB {

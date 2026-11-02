@@ -115,7 +115,11 @@ func (m *multiServer) apiVideos(w http.ResponseWriter, r *http.Request) {
 	end := min(offset+limit, total)
 	out := make([]videoView, 0, end-offset)
 	for _, item := range filtered[offset:end] {
-		out = append(out, m.videoView(m.readingAccount(r), library, item))
+		view := m.videoView(m.readingAccount(r), library, item)
+		if show != "" {
+			view = m.withEpisodeDetail(r.Context(), library, view)
+		}
+		out = append(out, view)
 	}
 	w.Header().Set("X-Total-Count", strconv.Itoa(total))
 	writeJSON(w, http.StatusOK, out)
