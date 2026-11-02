@@ -91,7 +91,7 @@ internal fun MobileLibraryRail(
                 DropdownMenuItem(
                     text = { Text(name, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(icon, null, tint = tint) },
-                    trailingIcon = count?.let { { Text(it.toString(), color = muted, style = MaterialTheme.typography.labelMedium) } },
+                    trailingIcon = count?.let { { Text(java.text.NumberFormat.getIntegerInstance().format(it), color = muted, style = MaterialTheme.typography.labelMedium) } },
                     onClick = { open = false; click() },
                 )
             }
