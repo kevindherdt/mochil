@@ -185,7 +185,7 @@ private fun <T> TvSection(
                 val tileTitle = name(value)
                 TvResumeFrame(
                     tileTitle, { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } },
-                    Modifier.width(if (square) 170.dp else 300.dp).aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                    Modifier.width(if (square) 150.dp else 236.dp).aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
                     RoundedCornerShape(12.dp),
                     onFocused = { onFocused(value) },
                 ) {

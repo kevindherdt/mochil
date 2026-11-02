@@ -94,7 +94,7 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, c
         AppPalette.Ubuntu -> if (isDark || cinema) UbuntuDark else UbuntuLight
         AppPalette.Material -> when { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDark -> dynamicDarkColorScheme(context); Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context); isDark -> MaterialDark; else -> MaterialLight }
     }
-    val colors = if (cinema) picked.asCinema() else picked
+    val colors = if (cinema) picked.asCinema(if (chosen.palette == AppPalette.Twilight) Color(0xFFF0A35A) else null) else picked
     CompositionLocalProvider(LocalReduceMotion provides chosen.reduceMotion) {
         MaterialTheme(colorScheme = colors) {
             // Twilight wears a faint glow of its accent and amber, like the web; it sits over the screen and never takes touches.
@@ -104,13 +104,14 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, c
 }
 
 /** On a TV the room is dim and the artwork carries the colour, so the base goes near-black and keeps only the theme's accent. */
-private fun ColorScheme.asCinema(): ColorScheme {
+private fun ColorScheme.asCinema(accentOverride: Color? = null): ColorScheme {
+    val primary = accentOverride ?: this.primary
     val base = Color(0xFF0C0D12)
     val card = Color(0xFF171921)
     val raised = Color(0xFF232632)
     return copy(
         background = base, surface = card, surfaceVariant = raised, secondaryContainer = raised,
-        primaryContainer = primary.copy(alpha = .30f).compositeOver(raised),
+        primaryContainer = primary.copy(alpha = .22f).compositeOver(raised),
         onBackground = Color(0xFFF3F4F8), onSurface = Color(0xFFF3F4F8), onPrimaryContainer = Color(0xFFFFFFFF),
         onSurfaceVariant = Color(0xFFADB1C2), outline = Color(0xFFADB1C2),
         primary = if (primary.luminance() < .35f) primary.copy(alpha = 1f).compositeOver(Color.White.copy(alpha = .35f)) else primary,
