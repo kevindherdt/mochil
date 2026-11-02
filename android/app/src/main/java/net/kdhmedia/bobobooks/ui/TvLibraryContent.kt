@@ -96,9 +96,11 @@ internal fun tvPublicationBooks(state: LibraryState): List<BookSummary> =
 @Composable
 internal fun TvPodcastGrid(state: PodcastState, auth: String?, showArt: (PodcastShow) -> String, episodeArt: (AudioTrack) -> String, onShow: (PodcastShow) -> Unit, onEpisode: (AudioTrack) -> Unit, onSetPlayed: (AudioTrack, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore) {
     val paging = TvPagingState(state.nextCursor != null || state.nextOffset != null, state.loadingMore, onMore)
+    var backdropArt by remember { mutableStateOf("") }
+    TvBackdropEffect(backdropArt)
     if (state.selectedShow == null) {
-        TvMediaGrid(paging, positionKey = positionKey, positions = positions) {
-            items(state.shows, key = PodcastShow::id, contentType = { "podcast-show" }) { value -> TvMediaCard(value.title, "${value.episodeCount} episodes", showArt(value), auth, TvArtworkRatio.Square, { onShow(value) }, focusIdentity = TvGridFocusIdentity(positionKey, podcastShowFocusKey(value), positions)) { onFocus(TvFocusDetail(value.title, "${value.episodeCount} episodes", tvFocusDescription(value.description))) } }
+        TvMediaGrid(paging, minColumnWidth = 130.dp, positionKey = positionKey, positions = positions) {
+            items(state.shows, key = PodcastShow::id, contentType = { "podcast-show" }) { value -> TvMediaCard(value.title, "${value.episodeCount} episodes", showArt(value), auth, TvArtworkRatio.Square, { onShow(value) }, focusIdentity = TvGridFocusIdentity(positionKey, podcastShowFocusKey(value), positions)) { backdropArt = showArt(value); onFocus(TvFocusDetail(value.title, "${value.episodeCount} episodes", tvFocusDescription(value.description))) } }
         }
     } else {
         TvMediaGrid(paging, minColumnWidth = 270.dp, positionKey = positionKey, positions = positions) {
@@ -117,7 +119,7 @@ internal fun TvPodcastGrid(state: PodcastState, auth: String?, showArt: (Podcast
                         completed = progress.completed,
                         onLongClick = { menu = true },
                         focusIdentity = TvGridFocusIdentity(positionKey, podcastEpisodeFocusKey(value), positions),
-                    ) { onFocus(TvFocusDetail(value.title, audioFocusContext(value))) }
+                    ) { backdropArt = episodeArt(value); onFocus(TvFocusDetail(value.title, audioFocusContext(value))) }
                     TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text(tvPodcastPlayedActionLabel(value.finished, updating)) },
