@@ -8,15 +8,15 @@ import org.junit.Test
 
 class PublicationViewSheetTest {
     @Test
-    fun allBooksIsOnForBothItsOrdersAndTheOldRecentView() {
-        assertTrue(publicationShowSelected(PublicationGrouping.Books, PublicationGrouping.Books))
-        assertTrue(publicationShowSelected(PublicationGrouping.Recent, PublicationGrouping.Books))
-        assertFalse(publicationShowSelected(PublicationGrouping.Series, PublicationGrouping.Books))
+    fun theUngroupedListIsOnForBothItsOrdersAndTheOldRecentView() {
+        assertTrue(publicationGroupSelected(PublicationGrouping.Books, PublicationGrouping.Books))
+        assertTrue(publicationGroupSelected(PublicationGrouping.Recent, PublicationGrouping.Books))
+        assertFalse(publicationGroupSelected(PublicationGrouping.Series, PublicationGrouping.Books))
     }
 
     @Test
     fun theChoicesAreNamedForWhatYouSee() {
-        assertEquals(listOf("Series", "Authors", "All books", "Collections", "In progress"), publicationShowChoices.map(::publicationShowLabel))
-        assertEquals(listOf("Title", "Author", "Series", "Recently added"), publicationSortChoices.map { it.second })
+        assertEquals(listOf("Series", "Authors", "None"), publicationGroupChoices.map(::publicationGroupLabel))
+        assertEquals(listOf("Title", "Author", "Recently added"), publicationOrderChoices.map { it.second })
     }
 }

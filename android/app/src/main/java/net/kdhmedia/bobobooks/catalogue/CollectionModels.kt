@@ -13,6 +13,7 @@ data class PublicationCollection(
     val libraryId: String,
     val count: Int,
     val members: List<CollectionMember>,
+    val covers: List<String> = emptyList(),
 )
 
 data class CollectionTarget(val label: String, val member: CollectionMember)

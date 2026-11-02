@@ -25,26 +25,24 @@ import net.kdhmedia.bobobooks.catalogue.PublicationGrouping
 import net.kdhmedia.bobobooks.catalogue.PublicationLayout
 import net.kdhmedia.bobobooks.catalogue.currentLayout
 
-/** What a book library can show. "All books" is the one with a sort, so its sort row only appears once it is chosen. */
-internal val publicationShowChoices = listOf(PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Books, PublicationGrouping.Collections, PublicationGrouping.Continue)
-internal val publicationSortChoices = listOf("" to "Title", "author" to "Author", "series" to "Series", "recent" to "Recently added")
+/** The ways books can be grouped; "None" is the plain list of every book, the only one with an order of its own. */
+internal val publicationGroupChoices = listOf(PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Books)
+internal val publicationOrderChoices = listOf("" to "Title", "author" to "Author", "recent" to "Recently added")
 
-internal fun publicationShowLabel(grouping: PublicationGrouping) = when (grouping) {
-    PublicationGrouping.Continue -> "In progress"
-    PublicationGrouping.Books, PublicationGrouping.Recent -> "All books"
+internal fun publicationGroupLabel(grouping: PublicationGrouping) = when (grouping) {
     PublicationGrouping.Series -> "Series"
     PublicationGrouping.Authors -> "Authors"
-    PublicationGrouping.Collections -> "Collections"
+    else -> "None"
 }
 
-/** Recently added is the same list as All books ordered by date, so both count as "All books" being on. */
-internal fun publicationShowSelected(current: PublicationGrouping, choice: PublicationGrouping) =
+/** Recently added is the same list as the plain list ordered by date, so both count as "None" being on. */
+internal fun publicationGroupSelected(current: PublicationGrouping, choice: PublicationGrouping) =
     current == choice || (choice == PublicationGrouping.Books && current == PublicationGrouping.Recent)
 
 /**
- * One small sheet for how a library looks: what to show, how to order the books when it is all books, and covers or list.
- * Every choice is a chip, so the current state reads at a glance; the sheet closes after a choice, except picking All books, which
- * leaves the sort row in view.
+ * One small sheet for how a library looks: how to group the books, how to order them when they are not grouped, whether to keep only
+ * the ones being read, and covers or list. Every choice is a chip, so the current state reads at a glance. Series keep their own
+ * order inside a group (by number, then title) and authors theirs, so there is nothing more to order there.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -56,23 +54,25 @@ internal fun PublicationViewSheet(
     onClose: () -> Unit,
 ) {
     val covers = state.currentLayout() == PublicationLayout.Covers
-    val allBooks = state.grouping == PublicationGrouping.Books || state.grouping == PublicationGrouping.Recent
+    val inProgress = state.grouping == PublicationGrouping.Continue
+    val plain = state.grouping == PublicationGrouping.Books || state.grouping == PublicationGrouping.Recent
     ModalBottomSheet(onDismissRequest = onClose) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 4.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetLabel("Show")
+            SheetLabel("Group by")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                publicationShowChoices.forEach { choice ->
+                publicationGroupChoices.forEach { choice ->
                     FilterChip(
-                        selected = publicationShowSelected(state.grouping, choice),
+                        selected = !inProgress && publicationGroupSelected(state.grouping, choice),
                         onClick = { onGrouping(choice); if (choice != PublicationGrouping.Books) onClose() },
-                        label = { Text(publicationShowLabel(choice)) },
+                        label = { Text(publicationGroupLabel(choice)) },
                     )
                 }
+                if (LocalExpandedMobileNavigation.current) FilterChip(selected = state.grouping == PublicationGrouping.Collections, onClick = { onGrouping(PublicationGrouping.Collections); onClose() }, label = { Text("Collections") })
             }
-            if (allBooks) {
+            if (plain) {
                 SheetLabel("Order by")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    publicationSortChoices.forEach { (key, label) ->
+                    publicationOrderChoices.forEach { (key, label) ->
                         FilterChip(
                             selected = (state.grouping == PublicationGrouping.Books && state.sort == key) || (state.grouping == PublicationGrouping.Recent && key == "recent"),
                             onClick = { onSort(key); onClose() },
@@ -80,6 +80,14 @@ internal fun PublicationViewSheet(
                         )
                     }
                 }
+            }
+            SheetLabel("Show")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = inProgress,
+                    onClick = { onGrouping(if (inProgress) PublicationGrouping.Series else PublicationGrouping.Continue); onClose() },
+                    label = { Text("Only books in progress") },
+                )
             }
             SheetLabel("Layout")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

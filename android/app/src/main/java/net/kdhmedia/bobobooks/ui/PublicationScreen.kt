@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.catalogue.BookSummary
 import net.kdhmedia.bobobooks.catalogue.AuthorSummary
 import net.kdhmedia.bobobooks.catalogue.LibraryState
+import net.kdhmedia.bobobooks.catalogue.PublicationCollection
 import net.kdhmedia.bobobooks.catalogue.PublicationGrouping
 import net.kdhmedia.bobobooks.catalogue.PublicationLayout
 import net.kdhmedia.bobobooks.catalogue.SeriesSummary
@@ -69,6 +70,7 @@ fun PublicationScreen(
     coverUrl: (BookSummary) -> String?,
     seriesCoverUrl: (SeriesSummary) -> String?,
     authorCoverUrl: (AuthorSummary) -> String?,
+    collectionCoverUrl: (PublicationCollection) -> String?,
     authorizationHeader: String?,
     onGrouping: (PublicationGrouping) -> Unit,
     onSort: (String) -> Unit,
@@ -96,7 +98,7 @@ fun PublicationScreen(
             BackHandler(onBack = if (state.selectedBook != null) onCloseBook else if (state.selectedAuthor != null) onCloseAuthor else onCloseSeries)
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(.43f)) {
-                    PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
+                    PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, collectionCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
                 }
                 VerticalDivider()
                 Box(Modifier.weight(.57f)) {
@@ -115,7 +117,7 @@ fun PublicationScreen(
             BackHandler(onBack = onCloseAuthor)
             AuthorDetail(requireNotNull(state.selectedAuthor), state, coverUrl, authorizationHeader, onCloseAuthor, onRetrySeries, onLoadMore, onReadBook, collectionActions)
         } else {
-            PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
+            PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, collectionCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
         }
     }
 }
@@ -126,6 +128,7 @@ private fun PublicationBrowse(
     coverUrl: (BookSummary) -> String?,
     seriesCoverUrl: (SeriesSummary) -> String?,
     authorCoverUrl: (AuthorSummary) -> String?,
+    collectionCoverUrl: (PublicationCollection) -> String?,
     authorizationHeader: String?,
     onGrouping: (PublicationGrouping) -> Unit,
     onSort: (String) -> Unit,
@@ -173,7 +176,7 @@ private fun PublicationBrowse(
             state.grouping == PublicationGrouping.Series && state.currentLayout() == PublicationLayout.Covers -> SeriesGrid(state, seriesCoverUrl, authorizationHeader, onOpenSeries, collectionActions.series, onLoadMore, onRetry)
             state.grouping == PublicationGrouping.Series -> SeriesList(state, coverUrl, authorizationHeader, onOpenSeries, onReadBook, collectionActions, onLoadMore, onRetry, onRetrySeries)
             state.grouping == PublicationGrouping.Authors -> AuthorBrowse(state, authorCoverUrl, authorizationHeader, onOpenAuthor, onLoadMore, onRetry)
-            state.grouping == PublicationGrouping.Collections -> PublicationCollections(state, coverUrl, authorizationHeader, onOpenCollection, onCloseCollection, onReadBook, collectionActions.book)
+            state.grouping == PublicationGrouping.Collections -> PublicationCollections(state, coverUrl, collectionCoverUrl, authorizationHeader, onOpenCollection, onCloseCollection, onReadBook, collectionActions.book)
             state.currentLayout() == PublicationLayout.Covers -> BookGrid(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
             else -> BookList(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
         } }

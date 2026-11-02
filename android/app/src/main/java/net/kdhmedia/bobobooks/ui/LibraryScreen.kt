@@ -36,6 +36,7 @@ import net.kdhmedia.bobobooks.catalogue.BookSummary
 import net.kdhmedia.bobobooks.catalogue.AuthorSummary
 import net.kdhmedia.bobobooks.catalogue.LibraryState
 import net.kdhmedia.bobobooks.catalogue.LibrarySummary
+import net.kdhmedia.bobobooks.catalogue.PublicationCollection
 import net.kdhmedia.bobobooks.catalogue.PublicationGrouping
 import net.kdhmedia.bobobooks.catalogue.PublicationLayout
 import net.kdhmedia.bobobooks.catalogue.SeriesSummary
@@ -73,6 +74,7 @@ fun LibraryScreen(
     coverUrl: (BookSummary) -> String?,
     seriesCoverUrl: (SeriesSummary) -> String?,
     authorCoverUrl: (AuthorSummary) -> String?,
+    collectionCoverUrl: (PublicationCollection) -> String?,
     authorizationHeader: String?,
     onSelectLibrary: (LibrarySummary) -> Unit,
     onPublicationGrouping: (PublicationGrouping) -> Unit,
@@ -130,7 +132,10 @@ fun LibraryScreen(
     val headerSlot = remember(expandedNavigation) { if (expandedNavigation) null else { content: HeaderActionsContent? -> headerActions = content } }
     androidx.compose.runtime.CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
     Column(Modifier.fillMaxSize()) {
-            LibraryHeader(state, onSelectLibrary, onRetry, onOpenSettings, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources, headerActions)
+            LibraryHeader(state, onSelectLibrary, onRetry, onOpenSettings, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources,
+                // Collections is a place within a book library, so it lives in the switcher menu.
+                if (state.selected?.isPublicationLibrary() == true) ({ onPublicationGrouping(PublicationGrouping.Collections) }) else null,
+                state.grouping == PublicationGrouping.Collections, headerActions)
             when {
                 state.initialLoading -> AccessibleLoadingIndicator("Loading libraries", Modifier.fillMaxSize())
                 state.error != null && state.books.isEmpty() && state.series.isEmpty() && state.authors.isEmpty() -> CenteredStatus {
@@ -176,6 +181,7 @@ fun LibraryScreen(
                     coverUrl = coverUrl,
                     seriesCoverUrl = seriesCoverUrl,
                     authorCoverUrl = authorCoverUrl,
+                    collectionCoverUrl = collectionCoverUrl,
                     authorizationHeader = authorizationHeader,
                     onGrouping = onPublicationGrouping,
                     onSort = onPublicationSort,
@@ -207,10 +213,10 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryHeader(state: LibraryState, onSelect: (LibrarySummary) -> Unit, onRetry: () -> Unit, onOpenSettings: () -> Unit, onOpenHome: () -> Unit, showSaved: Boolean, showSources: Boolean, onOpenSaved: () -> Unit, onOpenSources: () -> Unit, actions: HeaderActionsContent?) {
+private fun LibraryHeader(state: LibraryState, onSelect: (LibrarySummary) -> Unit, onRetry: () -> Unit, onOpenSettings: () -> Unit, onOpenHome: () -> Unit, showSaved: Boolean, showSources: Boolean, onOpenSaved: () -> Unit, onOpenSources: () -> Unit, onOpenCollections: (() -> Unit)?, collectionsOn: Boolean, actions: HeaderActionsContent?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = MOBILE_CONTENT_GUTTER)) {
         if (!LocalExpandedMobileNavigation.current) Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { MobileLibraryRail(state.libraries, state.selected, MobileShellDestination.Library, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources, onOpenSettings, onSelect) }
+            Box(Modifier.weight(1f)) { MobileLibraryRail(state.libraries, state.selected, MobileShellDestination.Library, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources, onOpenSettings, onSelect, onOpenCollections, collectionsOn) }
             actions?.invoke(this)
         }
         if (state.offlineOnly) Row(verticalAlignment = Alignment.CenterVertically) {

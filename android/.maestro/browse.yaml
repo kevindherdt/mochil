@@ -12,8 +12,8 @@ appId: net.kdhmedia.bobobooks
 - tapOn: "Authors"
 - takeScreenshot: authors
 - tapOn: "View options"
-- tapOn: "Title"
+- tapOn: "None"
 - takeScreenshot: all
-- tapOn: "View options"
+- tapOn: ".*change library"
 - tapOn: "Collections"
 - takeScreenshot: collections

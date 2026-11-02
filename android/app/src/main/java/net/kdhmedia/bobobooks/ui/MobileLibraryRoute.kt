@@ -132,6 +132,7 @@ internal fun MobileLibraryRoute(
         coverUrl = libraryViewModel::coverUrl,
         seriesCoverUrl = libraryViewModel::seriesCoverUrl,
         authorCoverUrl = libraryViewModel::authorCoverUrl,
+        collectionCoverUrl = libraryViewModel::collectionCoverUrl,
         authorizationHeader = libraryViewModel.authorizationHeader(),
         onSelectLibrary = libraryViewModel::select,
         onPublicationGrouping = libraryViewModel::setGrouping,

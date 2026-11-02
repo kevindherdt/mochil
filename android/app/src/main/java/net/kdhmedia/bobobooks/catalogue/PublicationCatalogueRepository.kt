@@ -34,6 +34,7 @@ internal class PublicationCatalogueRepository(
 
     fun coverUrl(credential: DeviceCredential, book: BookSummary) = catalogue.coverUrl(credential, book)
     fun seriesCoverUrl(credential: DeviceCredential, series: SeriesSummary) = catalogue.seriesCoverUrl(credential, series)
+    fun collectionCoverUrl(credential: DeviceCredential, collection: PublicationCollection) = catalogue.collectionCoverUrl(credential, collection)
     fun authorCoverUrl(credential: DeviceCredential, author: AuthorSummary) = catalogue.authorCoverUrl(credential, author)
 
     private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }

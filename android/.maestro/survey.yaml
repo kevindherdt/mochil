@@ -8,7 +8,7 @@ appId: net.kdhmedia.bobobooks
     visible: "Series"
     timeout: 30000
 - tapOn: "View options"
-- tapOn: "Title"
+- tapOn: "None"
 - takeScreenshot: books-all
 - tapOn:
     point: 50%, 40%

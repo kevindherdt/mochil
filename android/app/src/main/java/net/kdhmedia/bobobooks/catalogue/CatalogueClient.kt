@@ -98,6 +98,11 @@ class CatalogueClient {
     fun coverUrl(credential: DeviceCredential, book: BookSummary): String =
         "${credential.serverUrl}/api/android/v1/covers/${encodePath(book.libraryId)}/${encodePath(book.id)}"
 
+    /** The first cover of a collection, or null when it holds nothing with a cover. */
+    fun collectionCoverUrl(credential: DeviceCredential, collection: PublicationCollection): String? =
+        collection.covers.firstOrNull()?.substringAfter("/covers/", missingDelimiterValue = "")?.takeIf(String::isNotBlank)
+            ?.let { "${credential.serverUrl}/api/android/v1/covers/$it" }
+
     fun seriesCoverUrl(credential: DeviceCredential, series: SeriesSummary): String? {
         val path = series.coverPath ?: return null
         val coverPath = path.substringAfter("/covers/", missingDelimiterValue = "")

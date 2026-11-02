@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "0.18.81"
-	androidAppVersionCode = 332
+	androidAppVersion     = "0.18.82"
+	androidAppVersionCode = 333
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {

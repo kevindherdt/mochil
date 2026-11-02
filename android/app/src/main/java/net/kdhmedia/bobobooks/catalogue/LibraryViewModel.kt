@@ -349,6 +349,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun coverUrl(book: BookSummary): String? = credential?.let { catalogue.coverUrl(it, book) }
     fun seriesCoverUrl(series: SeriesSummary): String? = credential?.let { catalogue.seriesCoverUrl(it, series) }
+    fun collectionCoverUrl(collection: PublicationCollection): String? = credential?.let { catalogue.collectionCoverUrl(it, collection) }
     fun authorCoverUrl(author: AuthorSummary): String? = credential?.let { catalogue.authorCoverUrl(it, author) }
     fun authorizationHeader(): String? = credential?.let { "Bearer ${it.token}" }
 

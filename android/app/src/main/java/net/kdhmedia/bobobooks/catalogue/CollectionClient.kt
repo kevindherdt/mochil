@@ -59,6 +59,7 @@ internal class CollectionClient {
     private fun JSONObject.collection() = PublicationCollection(
         id = getString("id"), name = optString("name", "Collection"), libraryId = getString("library_id"), count = optInt("count"),
         members = optJSONArray("members")?.requireAtMost(MAX_COLLECTION_ITEMS, "Collection members")?.let { values -> List(values.length()) { values.getJSONObject(it).member() } }.orEmpty(),
+        covers = optJSONArray("covers")?.let { values -> List(minOf(values.length(), 3)) { values.optString(it) }.filter(String::isNotBlank) }.orEmpty(),
     )
 
     private fun JSONObject.member() = CollectionMember(optString("type"), optString("library_id"), optString("book_id"), optString("series"))

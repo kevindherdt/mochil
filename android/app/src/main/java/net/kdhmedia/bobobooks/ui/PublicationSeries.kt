@@ -140,7 +140,7 @@ private fun normalizedAuthor(value: String) = value.trim().lowercase()
 
 /** Two more copies of the cover peek out behind the front one, tilted either way and darkened, as on the web. The image is already loaded, so this costs no extra request. */
 @Composable
-private fun SeriesStack(url: String?, header: String?, name: String, modifier: Modifier) {
+internal fun SeriesStack(url: String?, header: String?, name: String, modifier: Modifier) {
     Box(modifier) {
         StackedCover(url, header, name, Modifier.matchParentSize(), rotation = -4f, shiftX = -7f, dim = .45f)
         StackedCover(url, header, name, Modifier.matchParentSize(), rotation = 3.5f, shiftX = 7f, dim = .3f)

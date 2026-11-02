@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -62,6 +63,8 @@ internal fun MobileLibraryRail(
     onOpenSources: () -> Unit,
     onOpenSettings: () -> Unit,
     onSelectLibrary: (LibrarySummary) -> Unit,
+    onOpenCollections: (() -> Unit)? = null,
+    collectionsOn: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -100,6 +103,7 @@ internal fun MobileLibraryRail(
                 val style = mediaKindStyle(library.kind)
                 entry(style.icon, style.color, library.name, library.count.takeIf { it > 0 }, isRailLibrarySelected(destination, selectedLibrary?.id, library.id)) { onSelectLibrary(library) }
             }
+            onOpenCollections?.let { entry(Icons.Outlined.FolderOpen, muted, "Collections", null, collectionsOn, it) }
             if (showSaved) entry(Icons.Default.Bookmark, muted, "Saved", null, destination == MobileShellDestination.Saved, onOpenSaved)
             if (showSources) entry(Icons.Outlined.Cloud, muted, "Sources", null, destination == MobileShellDestination.Sources, onOpenSources)
             entry(Icons.Default.Settings, muted, "Settings", null, destination == MobileShellDestination.Settings, onOpenSettings)
