@@ -1,0 +1,15 @@
+/* One strong colour per kind of library, the same on the phone app. A card reads it from data-kind; unknown kinds keep their family colour. */
+.jump-card[data-kind=books],.jump-card[data-kind=mixed],.jump-card[data-kind=calibre]{--kind:#7fb2f7;--kind-ink:#0d2243}
+.jump-card:is([data-kind=lightnovels],[data-kind=light-novels],[data-kind=novels]){--kind:#ff8fc0;--kind-ink:#3a0b22}
+.jump-card[data-kind=manga]{--kind:#ffa45c;--kind-ink:#331700}
+.jump-card[data-kind=comics]{--kind:#ff7a7a;--kind-ink:#3a0a0a}
+.jump-card[data-kind=movies]{--kind:#ffd666;--kind-ink:#352800}
+.jump-card[data-kind=tv]{--kind:#6fdc9a;--kind-ink:#08301a}
+.jump-card:is([data-kind=anime],[data-kind=video]){--kind:#b69cfb;--kind-ink:#1d1038}
+.jump-card[data-kind=music]{--kind:#5cc8f2;--kind-ink:#06293a}
+.jump-card[data-kind=audiobooks]{--kind:#4fd1b8;--kind-ink:#062e27}
+.jump-card[data-kind=podcasts]{--kind:#c3e94a;--kind-ink:#222c00}
+/* The tag is an icon on a solid chip of the kind colour. */
+.jump-tag{padding:5px;border-radius:var(--r-pill);line-height:0}
+.jump-tag .kind-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.reading-copy .jump-tag{padding:5px}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { dismissRequest, kindFamily, jumpCardHTML, jumpDetail, jumpItemHTML, kindLabel, mergeJumpItems } from '../static/jump-back-in.js'
+import { dismissRequest, kindFamily, kindIcon, jumpCardHTML, jumpDetail, jumpItemHTML, kindLabel, mergeJumpItems } from '../static/jump-back-in.js'
 
 const escapeHTML = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
 const book = (id, at, extra = {}) => ({ id, library_id: 'b', library_kind: 'books', title: id, authors: ['A'], cover_url: '/c', read_url: '/r/' + id, fraction: 0.5, updated_at: at, ...extra })
@@ -29,18 +29,19 @@ test('details speak the language of each kind', () => {
   assert.equal(jumpDetail({ type: 'book', item: book('x', 1) }), '50% read')
   assert.equal(jumpDetail({ type: 'video', item: video('x', 1) }), '20 min left')
   assert.equal(jumpDetail({ type: 'audio', item: audio('x', 1) }), '1 h 6 min left')
-  assert.equal(kindLabel({ library_kind: 'light-novels' }), 'Novel')
+  assert.equal(kindLabel({ library_kind: 'light-novels' }), 'Light novel')
+  assert.equal(kindLabel({ library_kind: 'tv' }), 'TV show')
   assert.equal(kindLabel({ library_kind: 'mystery' }), 'Media')
 })
 
 test('a book card is a link, a video card is a button, and both carry their type tag and escape the title', () => {
   const b = jumpCardHTML({ type: 'book', item: { ...book('x', 1), title: '<b>"x"' } }, escapeHTML)
   assert.match(b, /^<a class="jump-card" href="\/r\/x"/)
-  assert.match(b, /jump-tag">Book</)
+  assert.match(b, /jump-tag" role="img" aria-label="Book" title="Book"><svg class="kind-icon"/)
   assert.doesNotMatch(b, /<b>/)
   const v = jumpCardHTML({ type: 'video', item: video('x', 1) }, escapeHTML)
   assert.match(v, /^<button type="button" class="jump-card" data-jump-type="video" data-library="v" data-item="x"/)
-  assert.match(v, /jump-tag">Video</)
+  assert.match(v, /jump-tag" role="img" aria-label="Video" title="Video"><svg class="kind-icon"/)
 })
 
 test('no kind crowds out the others: the newest three of each, ordered together', () => {
@@ -104,4 +105,19 @@ test('a book opens with a book icon, everything else plays', () => {
   const video1 = jumpCardHTML({ type: 'video', item: video('x', 1) }, escapeHTML)
   assert.match(video1, /m8 5 11 7-11 7V5Z/)
   assert.doesNotMatch(video1, /is-open/)
+})
+
+test('every kind of library has its own icon and a strong colour whose text reads against it', async () => {
+  const css = await readFile(new URL('../static/kind-colors.css', import.meta.url), 'utf8')
+  const lum = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+  const rules = [...css.matchAll(/--kind:(#[0-9a-f]{6});--kind-ink:(#[0-9a-f]{6})/gi)]
+  assert.ok(rules.length >= 10)
+  for (const [, fill, ink] of rules) {
+    const [light, dark] = [lum(fill), lum(ink)].sort((a, b) => b - a)
+    assert.ok((light + 0.05) / (dark + 0.05) >= 4.5, `${fill} on ${ink}`)
+  }
+  assert.equal(new Set(rules.map(rule => rule[1])).size, rules.length)
+  const icons = new Set()
+  for (const kind of ['books', 'lightnovels', 'manga', 'comics', 'movies', 'tv', 'anime', 'music', 'audiobooks', 'podcasts']) icons.add(kindIcon({ library_kind: kind }))
+  assert.equal(icons.size, 10)
 })
