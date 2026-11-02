@@ -1,0 +1,27 @@
+appId: net.kdhmedia.bobobooks
+---
+# Needs ./tv-preview.sh on. Opens TV Series from the rail, enters a show, walks the episode list.
+- launchApp
+- extendedWaitUntil:
+    visible: "Continue watching"
+    timeout: 30000
+- pressKey: Remote Dpad Left
+- repeat:
+    times: 5
+    commands:
+      - pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: "TV Series"
+    timeout: 20000
+- takeScreenshot: show-0-shows
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: "Episode 1"
+    timeout: 20000
+- takeScreenshot: show-1-detail
+- pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Down
+- takeScreenshot: show-2-episodes
+- pressKey: Back
+- takeScreenshot: show-3-back

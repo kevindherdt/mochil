@@ -138,7 +138,19 @@ internal fun TvPublicationGrid(state: LibraryState, auth: String?, bookArt: (Boo
 }
 
 @Composable
-internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore) {
+internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSeason: (Int) -> Unit) {
+    state.selectedShow?.let { show ->
+        TvShowDetail(show, state, auth, artwork, onSeason, onVideo, onSetWatched, onMore, onFocus)
+        return
+    }
+    // Movies open a detail page first, like the other TV media apps; Back returns to the shelf.
+    var openMovie by remember(positionKey) { mutableStateOf<VideoItem?>(null) }
+    openMovie?.let { selected ->
+        val movie = state.items.firstOrNull { it.id == selected.id } ?: selected
+        androidx.activity.compose.BackHandler { openMovie = null }
+        TvMovieDetail(movie, auth, artwork(movie.artworkPath), { onVideo(movie) }, { onSetWatched(movie, it) })
+        return
+    }
     val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
     // Posters sit about six to a row; the wide episode stills about four.
     TvMediaGrid(paging, minColumnWidth = if (state.selectedShow != null) 200.dp else 120.dp, positionKey = positionKey, positions = positions) {
@@ -151,7 +163,7 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
                     listOfNotNull(value.show.takeIf { it.isNotBlank() && state.selectedShow == null }, value.episode.takeIf { it > 0 }?.let { "S${value.season} · E$it" }).joinToString(" · "),
                     artwork(value.artworkPath), auth,
                     if (state.selectedShow != null) TvArtworkRatio.Landscape else TvArtworkRatio.Portrait,
-                    { onVideo(value) },
+                    { if (state.libraryKind == "movies") openMovie = value else onVideo(value) },
                     progress = value.progressFraction,
                     completed = value.finished,
                     onLongClick = { menu = true },

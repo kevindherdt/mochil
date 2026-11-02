@@ -1,0 +1,22 @@
+appId: net.kdhmedia.bobobooks
+---
+# Needs ./tv-preview.sh on. Movies from the rail: open one to its detail page, then Back to the shelf.
+- launchApp
+- extendedWaitUntil:
+    visible: "Continue watching"
+    timeout: 30000
+- pressKey: Remote Dpad Left
+- repeat:
+    times: 4
+    commands:
+      - pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: "Movies"
+    timeout: 20000
+- pressKey: Remote Dpad Center
+- takeScreenshot: movie-0-detail
+- pressKey: Remote Dpad Right
+- takeScreenshot: movie-1-watched-pill
+- pressKey: Back
+- takeScreenshot: movie-2-back

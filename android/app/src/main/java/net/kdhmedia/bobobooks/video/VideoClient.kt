@@ -22,7 +22,7 @@ class VideoClient {
             VideoShow(
                 value.optString("name", "Untitled show"), value.optString("source_name"), value.optString("item_id"), value.optInt("count"),
                 value.optJSONArray("seasons")?.requireAtMost(MAX_VIDEO_SEASONS, "Video seasons")?.mapObjects { it.optInt("number") }.orEmpty(), value.optString("artwork_url"),
-                value.optInt("watched_count"), value.optInt("in_progress_count"),
+                value.optInt("watched_count"), value.optInt("in_progress_count"), value.optInt("year"), value.optString("overview"),
             )
         }
 
@@ -83,6 +83,7 @@ class VideoClient {
             dismissed = progress?.optBoolean("dismissed") ?: false,
             finished = progress?.optBoolean("finished") ?: false,
             progressRevision = progress?.optLong("revision") ?: 0,
+            year = value.optInt("year"), overview = value.optString("overview"),
         )
     }
 

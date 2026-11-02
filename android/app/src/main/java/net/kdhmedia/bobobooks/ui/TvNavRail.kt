@@ -185,7 +185,7 @@ private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, s
             .onFocusChanged { focused = it.isFocused }
             .background(if (focused) MaterialTheme.colorScheme.primaryContainer else if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else androidx.compose.ui.graphics.Color.Transparent, shape)
             .semantics { this.selected = selected }
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
