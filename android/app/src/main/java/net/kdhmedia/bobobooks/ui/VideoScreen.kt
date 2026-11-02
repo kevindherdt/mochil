@@ -200,7 +200,7 @@ private fun ContinueWatching(items: List<VideoItem>, artworkUrl: (String) -> Str
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                        LinearProgressIndicator({ item.progressFraction }, Modifier.fillMaxWidth().height(2.dp))
+                        ThinProgress({ item.progressFraction }, Modifier.fillMaxWidth().height(2.dp))
                         Text(item.displayTitle, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
@@ -219,12 +219,11 @@ private fun ContinueWatching(items: List<VideoItem>, artworkUrl: (String) -> Str
 private fun VideoShowGrid(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onOpen: (VideoShow) -> Unit, onLoadMore: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     LazyVerticalGrid(GridCells.Adaptive(132.dp), modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         items(state.shows, key = { it.sourceName }) { show ->
-            Column(Modifier.gridCard().clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
-                Text(show.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (show.watchedCount > 0 || show.inProgressCount > 0) LinearProgressIndicator({ if (show.completed) 1f else show.watchFraction }, Modifier.fillMaxWidth().height(3.dp))
-                Text(show.watchLabel, style = MaterialTheme.typography.labelSmall, color = if (show.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            VideoCard(
+                art = { AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, it) }, aspect = 2f / 3f,
+                title = show.name, caption = show.caption(),
+                modifier = Modifier.gridCard().clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }.padding(10.dp),
+            )
         }
         videoPaging(state, onLoadMore, onRetry)
     }
@@ -232,16 +231,15 @@ private fun VideoShowGrid(state: VideoState, artworkUrl: (String) -> String, aut
 
 @Composable
 private fun VideoShowList(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onOpen: (VideoShow) -> Unit, onLoadMore: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp)) {
+    LazyColumn(modifier.fillMaxSize()) {
         rowItems(state.shows, key = { it.sourceName }) { show ->
-            Row(Modifier.homeCard().clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, Modifier.size(width = 58.dp, height = 82.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(show.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${show.watchLabel} · ${show.seasons.size} seasons", style = MaterialTheme.typography.labelSmall, color = if (show.completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (show.watchedCount > 0 || show.inProgressCount > 0) LinearProgressIndicator({ if (show.completed) 1f else show.watchFraction }, Modifier.fillMaxWidth().height(3.dp))
-                }
-            }
+            val seasons = if (show.seasons.size == 1) "1 season" else "${show.seasons.size} seasons"
+            val caption = show.caption().let { it.copy(text = "${it.text} · $seasons") }
+            VideoListRow(
+                art = { AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, Modifier.size(40.dp, 60.dp)) },
+                artWidth = 40.dp, artHeight = 60.dp, title = show.name, caption = caption,
+                modifier = Modifier.clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) },
+            )
         }
         videoPaging(state, onLoadMore, onRetry)
     }
@@ -254,18 +252,14 @@ private fun VideoItems(state: VideoState, artworkUrl: (String) -> String, author
     } else {
         LazyVerticalGrid(GridCells.Adaptive(132.dp), modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             items(state.items, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { item ->
-                VideoItemActionSurface(item, onPlay, onSetWatched) { actionModifier -> Column(actionModifier, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, Modifier.fillMaxWidth().aspectRatio(if (item.episode > 0) 16f / 9f else 2f / 3f))
-                    VideoWatchProgress(item)
-                    Text(item.displayTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val detail = when {
-                        item.episode > 0 -> "Episode ${item.episode}"
-                        item.resumeSeconds > 0 -> "${(item.resumeSeconds / 60).toInt()} min watched"
-                        !item.playable -> "Unsupported on this server"
-                        else -> "Play"
-                    }
-                    Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } }
+                VideoItemActionSurface(item, onPlay, onSetWatched) { actionModifier ->
+                    VideoCard(
+                        art = { AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, it) },
+                        aspect = if (item.episode > 0) 16f / 9f else 2f / 3f,
+                        title = item.displayTitle, caption = item.caption(),
+                        modifier = actionModifier.gridCard().padding(10.dp),
+                    )
+                }
             }
             videoPaging(state, onLoadMore, onRetry)
         }
@@ -274,21 +268,19 @@ private fun VideoItems(state: VideoState, artworkUrl: (String) -> String, author
 
 @Composable
 private fun VideoItemList(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onPlay: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onLoadMore: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp)) {
+    LazyColumn(modifier.fillMaxSize()) {
         rowItems(state.items, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { item ->
-            VideoItemActionSurface(item, onPlay, onSetWatched) { actionModifier -> Row(Modifier.homeCard().then(actionModifier).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, if (item.episode > 0) Modifier.size(width = 96.dp, height = 54.dp) else Modifier.size(width = 72.dp, height = 96.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(item.displayTitle, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val context = listOfNotNull(
-                        item.episode.takeIf { it > 0 }?.let { "S${item.season.toString().padStart(2, '0')}E${it.toString().padStart(2, '0')}" },
-                        item.resumeSeconds.takeIf { it > 0 }?.let { "Resume at ${(it / 60).toInt()} min" },
-                        if (item.playable) null else "Unsupported on this server",
-                    ).joinToString(" · ")
-                    Text(context.ifBlank { "Play" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    VideoWatchProgress(item)
-                }
-            } }
+            val episode = item.episode > 0
+            val width = if (episode) 80.dp else 40.dp
+            val height = if (episode) 45.dp else 60.dp
+            val code = if (episode) "S${item.season.toString().padStart(2, '0')}E${item.episode.toString().padStart(2, '0')}" else null
+            val caption = item.caption().let { c -> if (code == null) c else c.copy(text = listOf(code, c.text.removePrefix("Episode ${item.episode}").trim(' ', '·')).filter(String::isNotBlank).joinToString(" · ")) }
+            VideoItemActionSurface(item, onPlay, onSetWatched) { actionModifier ->
+                VideoListRow(
+                    art = { AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, Modifier.size(width, height)) },
+                    artWidth = width, artHeight = height, title = item.displayTitle, caption = caption, modifier = actionModifier,
+                )
+            }
         }
         videoPaging(state, onLoadMore, onRetry)
     }
@@ -348,14 +340,5 @@ private fun VideoItemActionSurface(item: VideoItem, onPlay: (VideoItem) -> Unit,
                 onClick = { menuExpanded = false; onSetWatched(item, !item.finished) },
             )
         }
-    }
-}
-
-@Composable
-private fun VideoWatchProgress(item: VideoItem) {
-    if (item.resumeSeconds <= 0 && !item.finished) return
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        LinearProgressIndicator({ if (item.finished) 1f else item.progressFraction }, Modifier.fillMaxWidth().height(3.dp))
-        if (item.finished) Text("Played", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
     }
 }

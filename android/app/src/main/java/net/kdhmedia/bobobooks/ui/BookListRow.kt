@@ -102,6 +102,6 @@ internal fun BookTableRow(book: BookSummary, coverUrl: String?, header: String?,
 private fun ListCover(book: BookSummary, coverUrl: String?, header: String?, width: Dp, height: Dp, fraction: Float?) {
     Box(Modifier.size(width, height).clip(RoundedCornerShape(4.dp))) {
         PublicationArtwork(coverUrl, header, "Cover of ${book.title}", Modifier.size(width, height))
-        if (fraction != null) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomCenter))
+        if (fraction != null) ThinProgress(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomCenter))
     }
 }

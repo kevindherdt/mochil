@@ -127,7 +127,7 @@ private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRe
             PublicationArtwork(coverUrl, header, "Cover of ${book.title}", Modifier.fillMaxWidth().aspectRatio(0.67f))
             if (book.readAlong) ReadAlongBadge(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp))
             CollectButton("Add ${book.title} to a collection", { onCollect(book) }, Modifier.align(Alignment.TopEnd).padding(6.dp))
-            if (book.readingFraction != null || book.finished) LinearProgressIndicator(
+            if (book.readingFraction != null || book.finished) ThinProgress(
                 progress = { if (book.finished) 1f else book.readingFraction?.toFloat() ?: 0f },
                 modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.BottomCenter),
             )
@@ -150,7 +150,7 @@ internal fun BookRow(book: BookSummary, coverUrl: String?, header: String?, onRe
             if (showAuthors && book.authors.isNotEmpty()) Text(book.authors.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (book.readAlong) ReadAlongLabel(Modifier.padding(top = 2.dp))
             book.readingStatus().takeIf { it == ReadingStatus.OnHold || it == ReadingStatus.Dropped }?.let { StatusPill(it.label, modifier = Modifier.padding(top = 4.dp)) }
-            if (book.readingFraction != null || book.finished) LinearProgressIndicator(
+            if (book.readingFraction != null || book.finished) ThinProgress(
                 progress = { if (book.finished) 1f else book.readingFraction?.toFloat() ?: 0f },
                 modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(3.dp),
             )

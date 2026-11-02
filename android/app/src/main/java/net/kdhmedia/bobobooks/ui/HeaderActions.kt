@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,10 @@ internal fun HeaderActions(content: HeaderActionsContent) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically, content = content)
         return
     }
-    SideEffect { slot(content) }
-    DisposableEffect(slot) { onDispose { slot(null) } }
+    // The slot gets one stable wrapper that reads the latest content, so a tap always sees the state of the screen as it is now.
+    val latest by rememberUpdatedState(content)
+    DisposableEffect(slot) {
+        slot { latest(this) }
+        onDispose { slot(null) }
+    }
 }
