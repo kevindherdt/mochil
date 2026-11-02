@@ -20,6 +20,9 @@ func TestConfidentMatchNeedsSameWordsAndYear(t *testing.T) {
 	if !ConfidentMatch("Spider-Man: Homecoming", 2017, "Spider Man Homecoming", 2017) {
 		t.Fatal("punctuation must not matter")
 	}
+	if !ConfidentMatch("When They Cry - Higurashi", 2006, "Higurashi: When They Cry", 2006) || ConfidentMatch("When They Cry - Higurashi", 0, "Higurashi: When They Cry", 0) {
+		t.Fatal("reordered words match only with an agreeing year")
+	}
 	if ConfidentMatch("Dune", 1984, "Dune", 2021) {
 		t.Fatal("a different year is a different film")
 	}

@@ -2,6 +2,7 @@ package video
 
 import (
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -54,8 +55,18 @@ func NormalizeTitle(value string) string {
 // year when the name states one. Anything less is left for a person to decide.
 func ConfidentMatch(wantTitle string, wantYear int, gotTitle string, gotYear int) bool {
 	want, got := NormalizeTitle(wantTitle), NormalizeTitle(gotTitle)
-	if want == "" || want != got {
+	if want == "" {
 		return false
 	}
-	return wantYear == 0 || gotYear == 0 || wantYear == gotYear
+	if want == got {
+		return wantYear == 0 || gotYear == 0 || wantYear == gotYear
+	}
+	// "When They Cry - Higurashi" and "Higurashi: When They Cry" are one show; reordered words count only when both years are stated and agree.
+	return wantYear != 0 && wantYear == gotYear && sortedWords(want) == sortedWords(got)
+}
+
+func sortedWords(normalized string) string {
+	words := strings.Fields(normalized)
+	sort.Strings(words)
+	return strings.Join(words, " ")
 }
