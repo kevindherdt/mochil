@@ -72,6 +72,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.apiVideoMetadata(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/video-show-metadata/"):
 		m.apiVideoShowMetadata(w, r)
+	case strings.HasPrefix(r.URL.Path, "/api/video-details/"):
+		m.apiVideoDetails(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/video-previews/"):
 		m.videoPreviewHTTP(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/audio-artwork/"):

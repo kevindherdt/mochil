@@ -27,6 +27,8 @@ type TMDB struct {
 	cache  map[string]cacheEntry
 	episodes map[string]episodeCacheEntry
 	episodePath string
+	details     map[string]storedDetails
+	detailsPath string
 }
 
 func NewTMDB(token string, client *http.Client) *TMDB {

@@ -143,6 +143,19 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Asks the server for a show's or movie's TMDB facts once; the page shows them when they arrive and nothing changes if there are none. */
+    fun loadDetails(show: VideoShow?, item: VideoItem?) {
+        val saved = credential ?: return
+        val libraryId = mutableState.value.libraryId
+        val key = if (show != null) "show:${show.sourceName}" else "item:${item?.id.orEmpty()}"
+        if (libraryId.isBlank() || key in mutableState.value.details || (show == null && item == null)) return
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { client.details(saved, libraryId, show?.sourceName, item?.id) } }.onSuccess { found ->
+                mutableState.value = mutableState.value.copy(details = mutableState.value.details + (key to found))
+            }
+        }
+    }
+
     fun artworkUrl(path: String): String = credential?.let { client.absolute(it, path) }.orEmpty()
     fun authorizationHeader(): String? = credential?.let { "Bearer ${it.token}" }
 

@@ -68,6 +68,7 @@ internal fun TvLibraryRoute(
         setWatched = videoViewModel::setWatched,
         selectSeason = videoViewModel::selectSeason,
         loadMore = videoViewModel::loadMore,
+        loadDetails = videoViewModel::loadDetails,
     )
     val basePodcastActions = TvPodcastActions(
         openShow = podcastViewModel::openShow,

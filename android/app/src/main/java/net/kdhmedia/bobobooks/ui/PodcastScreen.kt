@@ -134,8 +134,7 @@ private fun PodcastBrowse(
     onToggleSearch: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f))
+        HeaderActions {
             IconButton(onClick = onSubscribe, enabled = !state.subscriptionBusy) { Icon(Icons.Default.Add, contentDescription = "Subscribe to a podcast") }
             IconButton(onClick = onToggleSearch) {
                 Icon(Icons.Default.Search, contentDescription = "Search podcast shows", tint = if (searchExpanded || state.query.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

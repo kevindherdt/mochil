@@ -26,6 +26,20 @@ class VideoClient {
             )
         }
 
+    /** The genres, runtime, age rating and score for one matched show (by its source name) or movie (by item id); empty when there is no match. */
+    fun details(credential: DeviceCredential, libraryId: String, show: String?, itemId: String?): VideoTitleDetails {
+        val path = "/api/android/v1/video-details/${encodePath(libraryId)}?" + if (show != null) "show=${encode(show)}" else "item=${encode(itemId.orEmpty())}"
+        val connection = openCatalogue(credential, path)
+        return try {
+            if (connection.responseCode !in 200..299) return VideoTitleDetails()
+            val value = JSONObject(connection.inputStream.use { it.readBoundedResponseText() })
+            VideoTitleDetails(
+                genres = value.optJSONArray("genres")?.let { list -> (0 until minOf(list.length(), 4)).map { list.optString(it) }.filter(String::isNotBlank) }.orEmpty(),
+                runtimeMinutes = value.optInt("runtime_minutes"), rating = value.optDouble("rating", 0.0), certification = value.optString("certification"),
+            )
+        } finally { connection.disconnect() }
+    }
+
     fun continueWatching(credential: DeviceCredential): List<VideoItem> =
         PerformanceDiagnostics.measure("network", "load_dashboard_watching") { array(credential, "/api/android/v1/video-progress?continue=1&limit=5").requireAtMost(5, "Continue watching") }.mapObjects(::video)
 

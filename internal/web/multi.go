@@ -239,6 +239,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 	}
 	if cfg.VideoMetadataState != "" {
 		m.tmdb.PersistEpisodes(filepath.Join(filepath.Dir(cfg.VideoMetadataState), "tmdb-episodes.json"))
+		m.tmdb.PersistDetails(filepath.Join(filepath.Dir(cfg.VideoMetadataState), "tmdb-details.json"))
 	}
 	if cfg.Modules != nil && cfg.Modules["narration"] {
 		m.narration = narration.New(cfg.Narration)

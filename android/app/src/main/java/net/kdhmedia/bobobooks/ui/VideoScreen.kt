@@ -145,28 +145,20 @@ private fun VideoSinglePane(
 
 @Composable
 private fun VideoToolbar(state: VideoState, onLayout: (VideoLayout) -> Unit, onSearchOpen: (Boolean) -> Unit, onSearch: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (state.searchOpen) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = onSearch,
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text("Search this library") },
-                trailingIcon = { IconButton(onClick = { onSearchOpen(false) }) { Icon(Icons.Default.Close, "Close search") } },
-            )
-        } else {
-            if (state.selectedShow == null) {
-                Box(Modifier.weight(1f))
-            } else {
-                Text("Episodes", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            }
-            IconButton(onClick = { onSearchOpen(true) }) { Icon(Icons.Default.Search, "Search videos") }
-        }
+    HeaderActions {
+        if (!state.searchOpen) IconButton(onClick = { onSearchOpen(true) }) { Icon(Icons.Default.Search, "Search videos") }
         IconButton(onClick = { onLayout(if (state.layout == VideoLayout.Covers) VideoLayout.List else VideoLayout.Covers) }) {
             Icon(if (state.layout == VideoLayout.Covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (state.layout == VideoLayout.Covers) "Use list view" else "Use cover view")
         }
     }
+    if (state.searchOpen) OutlinedTextField(
+        value = state.query,
+        onValueChange = onSearch,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        singleLine = true,
+        placeholder = { Text("Search this library") },
+        trailingIcon = { IconButton(onClick = { onSearchOpen(false) }) { Icon(Icons.Default.Close, "Close search") } },
+    )
 }
 
 @Composable

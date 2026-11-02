@@ -17,6 +17,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,8 +124,12 @@ fun LibraryScreen(
     onOpenSaved: () -> Unit,
     onOpenSources: () -> Unit,
 ) {
+    var headerActions by remember { mutableStateOf<HeaderActionsContent?>(null) }
+    val expandedNavigation = LocalExpandedMobileNavigation.current
+    val headerSlot = remember(expandedNavigation) { if (expandedNavigation) null else { content: HeaderActionsContent? -> headerActions = content } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
     Column(Modifier.fillMaxSize()) {
-            LibraryHeader(state, onSelectLibrary, onRetry, onOpenSettings, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources)
+            LibraryHeader(state, onSelectLibrary, onRetry, onOpenSettings, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources, headerActions)
             when {
                 state.initialLoading -> AccessibleLoadingIndicator("Loading libraries", Modifier.fillMaxSize())
                 state.error != null && state.books.isEmpty() && state.series.isEmpty() && state.authors.isEmpty() -> CenteredStatus {
@@ -192,12 +201,16 @@ fun LibraryScreen(
                 else -> CenteredStatus { Text("No libraries are available.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
     }
+    }
 }
 
 @Composable
-private fun LibraryHeader(state: LibraryState, onSelect: (LibrarySummary) -> Unit, onRetry: () -> Unit, onOpenSettings: () -> Unit, onOpenHome: () -> Unit, showSaved: Boolean, showSources: Boolean, onOpenSaved: () -> Unit, onOpenSources: () -> Unit) {
+private fun LibraryHeader(state: LibraryState, onSelect: (LibrarySummary) -> Unit, onRetry: () -> Unit, onOpenSettings: () -> Unit, onOpenHome: () -> Unit, showSaved: Boolean, showSources: Boolean, onOpenSaved: () -> Unit, onOpenSources: () -> Unit, actions: HeaderActionsContent?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = MOBILE_CONTENT_GUTTER)) {
-        if (!LocalExpandedMobileNavigation.current) MobileLibraryRail(state.libraries, state.selected, MobileShellDestination.Library, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources, onOpenSettings, onSelect)
+        if (!LocalExpandedMobileNavigation.current) Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { MobileLibraryRail(state.libraries, state.selected, MobileShellDestination.Library, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources, onOpenSettings, onSelect) }
+            actions?.invoke(this)
+        }
         if (state.offlineOnly) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Offline · local downloads only", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             TextButton(onClick = onRetry) { Text("Retry") }

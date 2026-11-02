@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -47,14 +48,29 @@ internal fun TvBackdropLayer(art: State<String>, authorizationHeader: String?) {
                     AuthenticatedArtwork(url, authorizationHeader, "", Modifier.align(Alignment.TopEnd).padding(end = 96.dp, top = 40.dp).fillMaxHeight(.62f).aspectRatio(2f / 3f), cornerRadius = 8.dp)
                 }
                 // Frames and TMDB backdrops are wide and fill the screen; album and show covers only lend their colours as a soft glow.
-                "video-artwork" in url || "backdrop=1" in url -> AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                "video-artwork" in url || "backdrop=1" in url -> TvWideArtBlock(url, authorizationHeader, background)
                 else -> AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize().blur(56.dp), cornerRadius = 0.dp)
             }
         }
-        if (art.value.isNotBlank()) {
+        // Posters and covers still get the full-screen scrim; wide art carries its own fades (see TvWideArtBlock).
+        if (art.value.isNotBlank() && !tvIsWideArtwork(art.value)) {
             Box(Modifier.fillMaxSize().background(background.copy(alpha = .3f)))
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background.copy(alpha = .92f), .45f to background.copy(alpha = .5f), 1f to Color.Transparent)))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.3f to Color.Transparent, .8f to background.copy(alpha = .94f))))
+        }
+    }
+}
+
+internal fun tvIsWideArtwork(url: String): Boolean = !tvIsPosterArtwork(url) && ("video-artwork" in url || "backdrop=1" in url)
+
+/** Wide art sits in the upper right, like Plex: it dissolves into the dark on its left and bottom edges, leaving the left and lower screen for text and rows. */
+@Composable
+private fun TvWideArtBlock(url: String, authorizationHeader: String?, background: Color) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.74f).fillMaxHeight(.8f)) {
+            AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize(), cornerRadius = 0.dp)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background, .38f to background.copy(alpha = .55f), .75f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to background)))
         }
     }
 }

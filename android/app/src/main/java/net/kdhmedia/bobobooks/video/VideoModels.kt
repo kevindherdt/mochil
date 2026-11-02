@@ -52,6 +52,9 @@ data class VideoShow(
     }
 }
 
+/** What TMDB adds about a whole show or movie: genres, minutes per episode or film, age rating and score. */
+data class VideoTitleDetails(val genres: List<String> = emptyList(), val runtimeMinutes: Int = 0, val rating: Double = 0.0, val certification: String = "")
+
 data class VideoState(
     val libraryId: String = "",
     val libraryKind: String = "",
@@ -71,6 +74,7 @@ data class VideoState(
     val itemNextOffset: Int? = null,
     val itemPagingError: String? = null,
     val error: String? = null,
+    val details: Map<String, VideoTitleDetails> = emptyMap(),
 ) {
     private val showingShows: Boolean get() = selectedShow == null && libraryKind in setOf("tv", "anime")
     val loadingMore: Boolean get() = if (showingShows) showLoadingMore else itemLoadingMore

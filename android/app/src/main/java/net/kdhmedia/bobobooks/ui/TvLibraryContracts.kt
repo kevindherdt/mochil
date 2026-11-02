@@ -60,6 +60,7 @@ internal data class TvVideoActions(
     val setWatched: (VideoItem, Boolean) -> Unit = { _, _ -> },
     val selectSeason: (Int) -> Unit = {},
     val loadMore: () -> Unit = {},
+    val loadDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> },
 )
 
 internal data class TvPodcastActions(

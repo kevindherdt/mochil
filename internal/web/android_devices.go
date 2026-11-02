@@ -304,6 +304,8 @@ func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {
 		forward := r.Clone(r.Context())
 		forward.Header.Set("X-BoboBooks-Android-Audio", "1")
 		forwardAndroidPath(forward, "/api/android/v1/audio-hls/", "/api/audio-hls/", m.audioHLSHTTP, w)
+	case strings.HasPrefix(r.URL.Path, "/api/android/v1/video-details/"):
+		forwardAndroidPath(r, "/api/android/v1/video-details/", "/api/video-details/", m.apiVideoDetails, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/video-artwork/"):
 		forwardAndroidPath(r, "/api/android/v1/video-artwork/", "/api/video-artwork/", m.videoArtworkHTTP, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/video-previews/"):

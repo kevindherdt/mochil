@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import net.kdhmedia.bobobooks.video.VideoItem
 import net.kdhmedia.bobobooks.video.VideoShow
 import net.kdhmedia.bobobooks.video.VideoState
+import net.kdhmedia.bobobooks.video.VideoTitleDetails
 
 /** What the big button on a show should do: pick up the first unfinished episode, else start from the top. */
 internal fun tvShowPlayTarget(items: List<VideoItem>): VideoItem? =
@@ -81,8 +82,11 @@ internal fun TvShowDetail(
     onSetWatched: (VideoItem, Boolean) -> Unit,
     onMore: () -> Unit,
     onFocus: (TvFocusDetail) -> Unit,
+    onDetails: (VideoShow?, VideoItem?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
+    LaunchedEffect(show.sourceName) { onDetails(show, null) }
+    val details = state.details["show:${show.sourceName}"]
     val railState = rememberLazyListState()
     val target = tvShowPlayTarget(state.items)
     TvBackdropEffect(show.backdropPath.takeIf(String::isNotBlank)?.let(artwork) ?: artwork(show.artworkPath))
@@ -95,7 +99,8 @@ internal fun TvShowDetail(
     Column(modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 64.dp, bottom = 96.dp).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(show.year, details), details)
+            else Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (show.overview.isNotBlank()) Text(show.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -194,12 +199,16 @@ internal fun TvMovieDetail(
     onPlay: () -> Unit,
     onSetWatched: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    details: VideoTitleDetails? = null,
+    onDetails: () -> Unit = {},
 ) {
+    LaunchedEffect(item.id) { onDetails() }
     TvBackdropEffect(backdrop.ifBlank { art })
     Column(modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.fillMaxWidth(.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (details != null && tvFactsLine(item.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(item.year, details), details)
+            else tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
             if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(280.dp), 5.dp)
         }
