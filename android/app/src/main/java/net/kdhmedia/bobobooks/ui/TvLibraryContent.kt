@@ -207,11 +207,13 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
 @Composable
 internal fun TvAudioGrid(state: MusicState, visibleTracks: List<AudioTrack>, auth: String?, groupArt: (AudioGroup) -> String, trackArt: (AudioTrack) -> String, onGroup: (AudioGroup) -> Unit, onTrack: (AudioTrack) -> Unit, onPlayNext: (AudioTrack) -> Unit, onAddToQueue: (AudioTrack) -> Unit, onToggleFavorite: (AudioTrack) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore) {
     val paging = TvPagingState(state.nextCursor != null || state.nextOffset != null, state.loadingMore, onMore)
+    var backdropArt by remember { mutableStateOf("") }
+    TvBackdropEffect(backdropArt)
     val visibleGroups = tvAudioGroups(state)
     if (state.selectedGroup == null && visibleGroups.isNotEmpty() && state.grouping != MusicGrouping.Discover) {
         TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 130.dp, positionKey = positionKey, positions = positions) {
             items(visibleGroups, key = AudioGroup::stableKey, contentType = { if (state.layout == MusicLayout.List) "audio-group-row" else "audio-group-cover" }) { value ->
-                val focused = { onFocus(TvFocusDetail(value.name, listOf(value.subtitle, "${value.count} items").filter(String::isNotBlank).joinToString(" · "))) }
+                val focused = { backdropArt = groupArt(value); onFocus(TvFocusDetail(value.name, listOf(value.subtitle, "${value.count} items").filter(String::isNotBlank).joinToString(" · "))) }
                 val focusIdentity = TvGridFocusIdentity(positionKey, audioGroupFocusKey(value), positions)
                 if (state.layout == MusicLayout.List) TvWideMediaCard(value.name, value.subtitle, groupArt(value), auth, { onGroup(value) }, focusIdentity = focusIdentity, onFocused = focused)
                 else TvMediaCard(value.name, value.subtitle, groupArt(value), auth, TvArtworkRatio.Square, { onGroup(value) }, focusIdentity = focusIdentity, onFocused = focused)
@@ -224,7 +226,7 @@ internal fun TvAudioGrid(state: MusicState, visibleTracks: List<AudioTrack>, aut
         TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 130.dp, positionKey = positionKey, positions = positions) {
             items(tracks, key = AudioTrack::id, contentType = { if (state.layout == MusicLayout.List) "audio-track-row" else "audio-track-cover" }) { value ->
                 var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
-                val focused = { onFocus(TvFocusDetail(value.title, audioFocusContext(value))) }
+                val focused = { backdropArt = trackArt(value); onFocus(TvFocusDetail(value.title, audioFocusContext(value))) }
                 val progress = audiobookProgress(value, state.libraryKind)
                 Box {
                     val openActions = if (value.libraryKind == "music") ({ menu = true }) else null

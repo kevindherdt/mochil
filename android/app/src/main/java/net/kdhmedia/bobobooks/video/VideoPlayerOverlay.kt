@@ -36,8 +36,11 @@ internal class VideoPlayerOverlay(
         background = roundedBackground(0xE61A1A1E.toInt(), dp(12).toFloat())
         addView(audioAction)
         addView(subtitleAction)
-        addView(menuAction("Rotate", R.drawable.ic_player_rotate) { onRotate() })
-        addView(menuAction("Picture in picture", R.drawable.ic_player_pip) { onPictureInPicture() })
+        // A TV is never turned on its side and rarely floats a window, so those two only clutter its menu.
+        if (!isTelevision) {
+            addView(menuAction("Rotate", R.drawable.ic_player_rotate) { onRotate() })
+            addView(menuAction("Picture in picture", R.drawable.ic_player_pip) { onPictureInPicture() })
+        }
         addView(menuAction("Close video", R.drawable.ic_player_close) { onClose() })
         visibility = GONE
     }

@@ -40,14 +40,33 @@ internal fun TvBackdropLayer(art: State<String>, authorizationHeader: String?) {
     val background = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxSize()) {
         Crossfade(art.value, animationSpec = tween(400), label = "tvBackdrop") { url ->
-            if (url.isBlank()) return@Crossfade
-            if (tvIsPosterArtwork(url)) Box(Modifier.fillMaxSize()) {
-                AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize().blur(48.dp), cornerRadius = 0.dp)
-                AuthenticatedArtwork(url, authorizationHeader, "", Modifier.align(Alignment.TopEnd).padding(end = 96.dp, top = 40.dp).fillMaxHeight(.62f).aspectRatio(2f / 3f), cornerRadius = 8.dp)
-            } else AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize(), cornerRadius = 0.dp)
+            when {
+                url.isBlank() -> TvAmbientGlow()
+                tvIsPosterArtwork(url) -> Box(Modifier.fillMaxSize()) {
+                    AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize().blur(48.dp), cornerRadius = 0.dp)
+                    AuthenticatedArtwork(url, authorizationHeader, "", Modifier.align(Alignment.TopEnd).padding(end = 96.dp, top = 40.dp).fillMaxHeight(.62f).aspectRatio(2f / 3f), cornerRadius = 8.dp)
+                }
+                // Frames from a video are wide and fill the screen; album and show covers only lend their colours as a soft glow.
+                "video-artwork" in url -> AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                else -> AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize().blur(56.dp), cornerRadius = 0.dp)
+            }
         }
-        Box(Modifier.fillMaxSize().background(background.copy(alpha = .3f)))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background.copy(alpha = .92f), .45f to background.copy(alpha = .5f), 1f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.3f to Color.Transparent, .8f to background.copy(alpha = .94f))))
+        if (art.value.isNotBlank()) {
+            Box(Modifier.fillMaxSize().background(background.copy(alpha = .3f)))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background.copy(alpha = .92f), .45f to background.copy(alpha = .5f), 1f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.3f to Color.Transparent, .8f to background.copy(alpha = .94f))))
+        }
     }
+}
+
+/** Soft colour pools on the near-black screen for when nothing is focused or there is no art to borrow from. */
+@Composable
+private fun TvAmbientGlow() {
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    Box(
+        Modifier.fillMaxSize()
+            .background(Brush.radialGradient(listOf(primary.copy(alpha = .30f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(1500f, 120f), radius = 1100f))
+            .background(Brush.radialGradient(listOf(tertiary.copy(alpha = .22f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(200f, 1000f), radius = 1000f)),
+    )
 }
