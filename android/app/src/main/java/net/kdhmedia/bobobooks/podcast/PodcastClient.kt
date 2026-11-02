@@ -118,9 +118,12 @@ class PodcastClient {
         } finally { connection.disconnect() }
     }
 
+    /**
+     * The audio list names a web route (`/podcast-media/…`) that does not accept a device token, so the player got an
+     * error page instead of audio. The device route serves both streamed and server-downloaded episodes.
+     */
     fun streamUrl(credential: DeviceCredential, episode: AudioTrack) =
-        episode.streamPath.takeIf { it.startsWith("/") }?.let { credential.serverUrl + it }
-            ?: "${credential.serverUrl}/api/android/v1/podcast-stream/${segment(episode.id)}"
+        "${credential.serverUrl}/api/android/v1/podcast-stream/${segment(episode.id)}"
 
     fun latestProgress(credential: DeviceCredential, episode: AudioTrack): AudioTrack {
         val path = "/api/android/v1/audio-progress/${segment(episode.libraryId)}/${segment(episode.id)}"
