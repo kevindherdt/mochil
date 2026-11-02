@@ -3,7 +3,7 @@ import { createCollections } from "./collections.js?v=19";
 import { createReadingDashboard } from "./reading-dashboard.js?v=17";
 import { createJumpBackIn } from "./jump-back-in.js?v=14";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=13";
-import { createDeferredAudioController } from "./deferred-audio-controller.js?v=69";
+import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
 import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=105";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=3";
@@ -35,7 +35,7 @@ import { createAlphabetPeek } from "./alphabet-peek.js?v=1";
 import { createPublicationDestinations } from "./publication-destinations.js?v=8";
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
-import { createEditorMenu, editorAvailable } from "./editor-link.js?v=3";
+import { createEditorMenu } from "./editor-link.js?v=5";
 import { followKeyboard } from "./keyboard-viewport.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
@@ -271,11 +271,9 @@ viewRoute = createViewRoute({
   },
 });
 
-const editorMenu = createEditorMenu({ onChange: () => catalogueToolbar?.render() });
+const editorMenu = createEditorMenu({ document, fetchImpl: fetch, onChange: () => catalogueToolbar?.render() });
 catalogueToolbar = createCatalogueToolbar({
-  extraDestinations: editorMenu.entries,
-  openSettings: () => viewController.show("settings"),
-  openEditor: () => window.open("/editor", "_blank", "noopener"),
+  ...editorMenu.toolbar, openSettings: () => viewController.show("settings"),
   reflowCollection: () => collectionsController.reflow(),
   $,
   $$,
@@ -345,11 +343,3 @@ shellLayout = createShellLayout({
 
 libraryLoader.load().then(() => viewRoute.restore());
 registerServiceWorker();
-const editorToggle = $("#editor-menu-toggle");
-const editorToggleInput = editorToggle?.querySelector("input");
-if (editorToggleInput) editorToggleInput.onchange = () => editorMenu.setShown(editorToggleInput.checked);
-void editorAvailable(document, fetch).then((available) => {
-  if (editorToggle) editorToggle.hidden = !available;
-  if (editorToggleInput) editorToggleInput.checked = editorMenu.shown();
-  editorMenu.setAvailable(available);
-});

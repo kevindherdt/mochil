@@ -158,8 +158,9 @@ class PodcastClient {
         } finally { connection.disconnect() }
     }
 
+    /** The audio list names the web route (`/api/podcast-artwork/…`), which rejects a device token; only a device route is used as listed. */
     fun episodeArtworkUrl(credential: DeviceCredential, episode: AudioTrack) =
-        episode.artworkPath.takeIf { it.startsWith("/") }?.let { credential.serverUrl + it }
+        episode.artworkPath.takeIf { it.startsWith("/api/android/v1/") }?.let { credential.serverUrl + it }
             ?: "${credential.serverUrl}/api/android/v1/podcast-artwork/${segment(episode.id)}"
 
     fun showArtworkUrl(credential: DeviceCredential, show: PodcastShow) =

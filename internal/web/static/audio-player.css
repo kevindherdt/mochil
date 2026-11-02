@@ -115,13 +115,14 @@
 .audio-player.expanded .audio-time{grid-column:1/-1;grid-row:5;justify-self:stretch;justify-content:space-between;margin-top:-2px;padding:0}
 .audio-player.expanded .audio-time i{display:none}
 
-.audio-player.expanded .audio-expanded-transport{grid-column:1/-1;grid-row:6;display:flex;align-items:center;justify-content:space-between;margin-top:6px;padding-inline:var(--sp-4)}
+.audio-player.expanded .audio-expanded-transport{grid-column:1/-1;grid-row:6;display:flex;align-items:center;justify-content:center;gap:clamp(6px,3.5vw,18px);margin-top:6px;padding-inline:var(--sp-4)}
 .audio-player.expanded .audio-expanded-transport button,.audio-player.expanded .audio-player-favorite,.audio-player.expanded .audio-player-more>summary{display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:50%;background:transparent;color:var(--text)}
 .audio-player.expanded .audio-expanded-transport button svg,.audio-player.expanded .audio-player-favorite svg,.audio-player.expanded .audio-player-more>summary svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .audio-player.expanded .audio-expanded-transport button:hover,.audio-player.expanded .audio-player-favorite:hover,.audio-player.expanded .audio-player-more>summary:hover{background:var(--raised)}
 .audio-player.expanded .audio-expanded-transport #audio-player-shuffle-large,.audio-player.expanded .audio-expanded-transport #audio-queue-toggle{color:var(--muted)}
 .audio-player.expanded .audio-expanded-transport #audio-player-shuffle-large.active{color:var(--accent)}
-.audio-player.expanded .audio-expanded-transport #audio-queue-toggle[hidden]{display:none}
+/* Kept in place but unseen (podcasts have no queue), so the play button stays in the middle. */
+.audio-player.expanded .audio-expanded-transport #audio-queue-toggle[hidden]{display:grid;visibility:hidden;pointer-events:none}
 .audio-player.expanded .audio-expanded-transport #audio-play-large{width:68px;height:68px;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 40%,transparent)}
 .audio-player.expanded .audio-expanded-transport #audio-play-large svg{width:28px;height:28px;fill:currentColor;stroke:none}
 .audio-player.expanded .audio-expanded-transport #audio-play-large:hover{background:var(--accent);filter:brightness(1.06)}

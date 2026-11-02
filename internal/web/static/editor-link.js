@@ -18,16 +18,19 @@ export async function editorAvailable(document, fetchImpl) {
 const storageKey = "bobobooks-editor-in-menu-v1";
 
 /** Whether the editor is a page in the Home/library menu: offered by the server, and not hidden on this device. */
-export function createEditorMenu({ storage = globalThis.localStorage, onChange = () => {} } = {}) {
+export function createEditorMenu({ storage = globalThis.localStorage, onChange = () => {}, document = null, fetchImpl = null } = {}) {
   let available = false;
   const read = () => {
     try { return storage?.getItem(storageKey) !== "0"; } catch (_) { return true; }
   };
   let shown = read();
-  return {
+  const entries = () => (available && shown ? [{ id: "__editor__", name: "Library editor" }] : []);
+  const menu = {
     available: () => available,
     shown: () => shown,
-    entries: () => (available && shown ? [{ id: "__editor__", name: "Library editor" }] : []),
+    entries,
+    // What the Home/library menu needs: the extra entry, and what choosing it does.
+    toolbar: { extraDestinations: entries, openEditor: () => globalThis.open?.("/editor", "_blank", "noopener") },
     setAvailable(value) {
       if (available === value) return;
       available = value;
@@ -39,4 +42,18 @@ export function createEditorMenu({ storage = globalThis.localStorage, onChange =
       onChange();
     },
   };
+  if (document && fetchImpl) void startEditorMenu({ document, fetchImpl, menu });
+  return menu;
+}
+
+/** Finds out whether the editor is offered, and wires the Settings checkbox that hides its menu entry on this device. */
+export function startEditorMenu({ document, fetchImpl, menu }) {
+  const toggle = document.querySelector("#editor-menu-toggle");
+  const input = toggle?.querySelector("input");
+  if (input) input.onchange = () => menu.setShown(input.checked);
+  return editorAvailable(document, fetchImpl).then((available) => {
+    if (toggle) toggle.hidden = !available;
+    if (input) input.checked = menu.shown();
+    menu.setAvailable(available);
+  });
 }
