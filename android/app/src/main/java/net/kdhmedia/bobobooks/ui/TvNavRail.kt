@@ -69,8 +69,8 @@ import net.kdhmedia.bobobooks.catalogue.LibraryViewModel
 import net.kdhmedia.bobobooks.catalogue.shellProjection
 
 /** Width the rail always occupies; it opens over the content, never pushing it, while it has focus. */
-internal val TvNavRailWidth = 76.dp
-private val TvNavRailOpenWidth = 244.dp
+internal val TvNavRailWidth = 92.dp
+private val TvNavRailOpenWidth = 264.dp
 
 internal const val TV_RAIL_HOME = "home"
 internal const val TV_RAIL_SETTINGS = "settings"
@@ -139,7 +139,7 @@ internal fun TvNavRail(
     Box(modifier.fillMaxHeight().width(width).then(if (expanded) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier)) {
         Column(
             Modifier.fillMaxHeight().width(width)
-                .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp)
+                .padding(start = 30.dp, end = 10.dp, top = 20.dp, bottom = 20.dp)
                 .onFocusChanged { expanded = it.hasFocus }
                 .focusRequester(entry)
                 .focusProperties { enter = { if (currentIsListed) current else FocusRequester.Default } }

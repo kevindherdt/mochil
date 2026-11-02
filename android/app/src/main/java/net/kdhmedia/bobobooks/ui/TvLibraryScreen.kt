@@ -247,16 +247,10 @@ internal fun TvLibraryScreen(
 
 @Composable
 private fun TvLibraryHeader(libraryName: String, browseContext: String, focusedDetail: TvFocusDetailState, modifier: Modifier = Modifier) {
-    val detail = focusedDetail.value
     Row(modifier.height(62.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(libraryName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (browseContext.isNotBlank()) Text(browseContext, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        detail?.let {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(listOf(it.metadata, it.description).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
         }
     }
 }

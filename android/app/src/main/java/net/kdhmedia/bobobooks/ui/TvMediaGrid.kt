@@ -2,7 +2,11 @@ package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -218,11 +222,11 @@ internal fun TvMediaCard(
         LaunchedEffect(identity.routeKey, identity.itemKey) { focusRequester.requestFocus() }
     }
     val shape = RoundedCornerShape(14.dp)
+    // Art first: the poster is the card, and the title rides on a soft shade over its foot, like the other TV media apps.
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
             .tvRemoteLongPress(onLongClick != null) { onLongClick?.invoke() }
-            .then(if (focused) Modifier.scale(TV_CARD_FOCUS_SCALE).zIndex(1f) else Modifier)
             .then(if (focusIdentity != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 focused = it.isFocused
@@ -231,24 +235,23 @@ internal fun TvMediaCard(
                     onFocused()
                 }
             }
-            .then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier),
+            .tvFocusVisual(focused, shape, focusedScale = 1.06f),
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = if (focused) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .62f) else MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
-        Column {
-            Box {
-                AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxWidth().aspectRatio(ratio.aspect))
-                if (progress > 0f || completed) LinearProgressIndicator(
-                    progress = { if (completed) 1f else progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(5.dp).align(Alignment.BottomCenter),
-                )
-                if (completed) Surface(Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp), shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
-                    Icon(Icons.Default.Check, contentDescription = "Finished", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(5.dp))
-                }
+        Box(Modifier.fillMaxWidth().aspectRatio(ratio.aspect)) {
+            AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.5f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .82f)))))
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = if (progress > 0f || completed) 12.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (progress > 0f || completed) LinearProgressIndicator(
+                progress = { if (completed) 1f else progress.coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(5.dp).align(Alignment.BottomCenter),
+            )
+            if (completed) Surface(Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp), shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
+                Icon(Icons.Default.Check, contentDescription = "Finished", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(5.dp))
             }
         }
     }
