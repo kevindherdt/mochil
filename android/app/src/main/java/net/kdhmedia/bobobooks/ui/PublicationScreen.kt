@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -269,6 +270,9 @@ private val PrimaryGroupings = listOf(PublicationGrouping.Series, PublicationGro
 private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (PublicationGrouping) -> Unit, covers: Boolean, onToggleLayout: () -> Unit, modifier: Modifier = Modifier) {
     var more by remember { mutableStateOf(false) }
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val requesters = remember { PrimaryGroupings.associateWith { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
+    // On a narrow screen the row scrolls; keep the chosen pill fully in view.
+    androidx.compose.runtime.LaunchedEffect(selected) { requesters[selected]?.bringIntoView() }
     Row(
         modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
             .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), shape)
@@ -281,6 +285,7 @@ private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (Public
                 Text(
                     if (grouping == PublicationGrouping.Books) "All" else publicationGroupingLabel(grouping),
                     Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        .bringIntoViewRequester(requesters.getValue(grouping))
                         .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                         .selectable(on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(grouping) }
                         .padding(horizontal = 9.dp, vertical = 8.dp),

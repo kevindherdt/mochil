@@ -1,0 +1,21 @@
+appId: net.kdhmedia.bobobooks
+---
+- clearState
+- launchApp
+- tapOn: "Connect BoboBooks server"
+- tapOn: "Server address"
+- inputText: "https://10.0.2.2:18443"
+- hideKeyboard
+- tapOn: "Username"
+- inputText: "kevindherdt"
+- hideKeyboard
+- tapOn: "Password"
+- inputText: "testpw"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Sign in"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Books"
+    timeout: 30000
+- takeScreenshot: after-sign-in

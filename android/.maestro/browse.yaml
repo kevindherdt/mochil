@@ -1,0 +1,14 @@
+appId: net.kdhmedia.bobobooks
+---
+- launchApp
+- tapOn: "Testbooks"
+- extendedWaitUntil:
+    visible: "Series"
+    timeout: 30000
+- takeScreenshot: series
+- tapOn: "Authors"
+- takeScreenshot: authors
+- tapOn: "All"
+- takeScreenshot: all
+- tapOn: "Collections"
+- takeScreenshot: collections
