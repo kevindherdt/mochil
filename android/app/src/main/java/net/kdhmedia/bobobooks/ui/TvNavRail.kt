@@ -1,0 +1,190 @@
+package net.kdhmedia.bobobooks.ui
+
+import android.view.KeyEvent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import net.kdhmedia.bobobooks.catalogue.LibraryShellProjection
+import net.kdhmedia.bobobooks.catalogue.LibrarySummary
+import net.kdhmedia.bobobooks.catalogue.LibraryViewModel
+import net.kdhmedia.bobobooks.catalogue.shellProjection
+
+/** Width the rail always occupies; it opens over the content, never pushing it, while it has focus. */
+internal val TvNavRailWidth = 76.dp
+private val TvNavRailOpenWidth = 244.dp
+
+internal const val TV_RAIL_HOME = "home"
+internal const val TV_RAIL_SETTINGS = "settings"
+internal fun tvRailLibraryKey(id: String) = "library:$id"
+
+/** The rail entry that matches the screen being shown, so Left always lands on "where I am". */
+internal fun tvRailSelectedKey(route: String, selectedLibraryId: String?): String? = when (route) {
+    "Home" -> TV_RAIL_HOME
+    "Settings" -> TV_RAIL_SETTINGS
+    "Library" -> selectedLibraryId?.let(::tvRailLibraryKey)
+    else -> null
+}
+
+internal fun tvRailIcon(kind: String): ImageVector = when (kind) {
+    "movies" -> Icons.Default.Movie
+    "tv", "anime" -> Icons.Default.Tv
+    "music" -> Icons.Default.Album
+    "audiobooks" -> Icons.Default.Headphones
+    "podcasts" -> Icons.Default.Mic
+    "books", "lightnovels", "manga", "comics", "mixed", "calibre" -> Icons.Default.AutoStories
+    else -> Icons.Default.VideoLibrary
+}
+
+/**
+ * The one place to move between Home, every library and Settings. A slim icon column that opens with labels when it
+ * has focus; Left from any screen's left edge reaches it, and Back from it goes Home.
+ */
+/** Watches only the library list and selection, so catalogue paging never recomposes the rail. */
+@Composable
+internal fun TvNavRailHost(
+    libraryViewModel: LibraryViewModel,
+    route: String,
+    onHome: () -> Unit,
+    onLibrary: (LibrarySummary) -> Unit,
+    onSettings: () -> Unit,
+    onBack: () -> Unit,
+    entry: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    val flow = remember(libraryViewModel) { libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged() }
+    val shell by flow.collectAsStateWithLifecycle(initialValue = LibraryShellProjection())
+    TvNavRail(shell.libraries, tvRailSelectedKey(route, shell.selected?.id), onHome, onLibrary, onSettings, onBack, entry, modifier)
+}
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+internal fun TvNavRail(
+    libraries: List<LibrarySummary>,
+    selectedKey: String?,
+    onHome: () -> Unit,
+    onLibrary: (LibrarySummary) -> Unit,
+    onSettings: () -> Unit,
+    onBack: () -> Unit,
+    entry: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val current = remember { FocusRequester() }
+    val currentIsListed = selectedKey == TV_RAIL_HOME || selectedKey == TV_RAIL_SETTINGS ||
+        libraries.any { tvRailLibraryKey(it.id) == selectedKey }
+    val width = if (expanded) TvNavRailOpenWidth else TvNavRailWidth
+    Box(modifier.fillMaxHeight().width(width).animateContentSize().then(if (expanded) Modifier.background(MaterialTheme.colorScheme.surface) else Modifier)) {
+        Column(
+            Modifier.fillMaxHeight().width(width)
+                .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp)
+                .onFocusChanged { expanded = it.hasFocus }
+                .focusRequester(entry)
+                .focusProperties { enter = { if (currentIsListed) current else FocusRequester.Default } }
+                .focusGroup()
+                .onPreviewKeyEvent { event ->
+                    if (event.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyUp) onBack()
+                    true
+                },
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val focusManager = LocalFocusManager.current
+            fun item(key: String, tap: () -> Unit): () -> Unit = {
+                // Choosing where you already are just steps into it, rather than reloading it.
+                if (key == selectedKey) focusManager.moveFocus(FocusDirection.Right) else tap()
+            }
+            TvNavRailItem("Home", Icons.Default.Home, expanded, selectedKey == TV_RAIL_HOME,
+                if (selectedKey == TV_RAIL_HOME) Modifier.focusRequester(current) else Modifier, item(TV_RAIL_HOME, onHome))
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(libraries, key = LibrarySummary::id) { library ->
+                    val key = tvRailLibraryKey(library.id)
+                    TvNavRailItem(library.name, tvRailIcon(library.kind), expanded, selectedKey == key,
+                        if (selectedKey == key) Modifier.focusRequester(current) else Modifier, item(key) { onLibrary(library) })
+                }
+            }
+            TvNavRailItem("Settings", Icons.Default.Settings, expanded, selectedKey == TV_RAIL_SETTINGS,
+                if (selectedKey == TV_RAIL_SETTINGS) Modifier.focusRequester(current) else Modifier, item(TV_RAIL_SETTINGS, onSettings))
+        }
+    }
+}
+
+@Composable
+private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    val tint = when {
+        focused -> MaterialTheme.colorScheme.onPrimaryContainer
+        selected -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier.fillMaxWidth().height(48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .background(if (focused) MaterialTheme.colorScheme.primaryContainer else if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .14f) else androidx.compose.ui.graphics.Color.Transparent, shape)
+            .semantics { this.selected = selected }
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = if (expanded) null else label, Modifier.size(26.dp), tint = tint)
+        if (expanded) {
+            Spacer(Modifier.width(14.dp))
+            Text(label, color = if (focused) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}

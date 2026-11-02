@@ -1,6 +1,5 @@
 package net.kdhmedia.bobobooks.ui
 
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Search
@@ -32,8 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,9 +74,7 @@ internal fun TvLibraryScreen(
     val focusedDetail = remember(library.selected?.id) { TvFocusDetailState() }
     val searchFocus = remember { FocusRequester() }
     val searchButtonFocus = remember { FocusRequester() }
-    val entryFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
-    var railHasFocus by remember { mutableStateOf(false) }
     var restoreSearchButtonFocus by remember(library.selected?.id) { mutableStateOf(false) }
     val atBrowseRoot = library.selectedCollection == null && library.selectedSeries == null && library.selectedAuthor == null && music.selectedGroup == null && music.selectedArtist == null && video.selectedShow == null && podcasts.selectedShow == null
     val browseModes = tvBrowseModes(library.selected?.kind.orEmpty(), library.grouping, music.grouping, atBrowseRoot)
@@ -153,27 +147,16 @@ internal fun TvLibraryScreen(
             }
         }
     }
-    // A hierarchy transition replaces the focused card. Recover to the stable,
-    // visible edge rail; filters, paging, layout, and shoulder switching do not.
-    LaunchedEffect(contentRouteKey) {
-        if (!rememberedFocusVisible) entryFocus.requestFocus()
-    }
     LaunchedEffect(positionKey, rememberedFocusVisible) {
-        if (rememberedFocusKey != null && !rememberedFocusVisible) {
-            focusedDetail.clear()
-            entryFocus.requestFocus()
-        }
+        if (rememberedFocusKey != null && !rememberedFocusVisible) focusedDetail.clear()
     }
     LaunchedEffect(positionKey) { focusedDetail.clear() }
-    // Opening a library or a series first rests on the Back button, because the
-    // content is still loading. Once it shows, move on to the first card unless
-    // the person has already gone somewhere else (search, a mode menu).
+    // Once a library or a series has loaded, put focus on its first card (or the one that was focused last time),
+    // unless the person is typing a search.
     val contentReady = library.selected != null && activeError == null && !activeItemsEmpty && !tvLibraryLoading(library, music, video, podcasts)
     var autoFocused by remember(contentRouteKey) { mutableStateOf(false) }
-    LaunchedEffect(contentRouteKey, contentReady, railHasFocus) {
-        if (autoFocused || !contentReady) return@LaunchedEffect
-        if (rememberedFocusVisible) { autoFocused = true; return@LaunchedEffect }
-        if (!railHasFocus) return@LaunchedEffect
+    LaunchedEffect(contentRouteKey, contentReady, searchOpen) {
+        if (autoFocused || !contentReady || searchOpen) return@LaunchedEffect
         repeat(4) {
             if (runCatching { contentFocus.requestFocus() }.getOrDefault(false)) { autoFocused = true; return@LaunchedEffect }
             kotlinx.coroutines.delay(80)
@@ -204,13 +187,14 @@ internal fun TvLibraryScreen(
         actions.navigation.selectLibrary(library.libraries[next])
         true
     }) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             TvLibraryHeader(
                 libraryName = library.selected?.name ?: "Libraries",
                 browseContext = tvBrowseContext(library, music, video, podcasts),
                 focusedDetail = focusedDetail,
-                modifier = Modifier.weight(1f).padding(start = 8.dp),
+                modifier = Modifier.weight(1f).padding(start = 28.dp),
             )
+            if (contextualModes.isNotEmpty() && !searchOpen) TvBrowseModePicker(contextualModes, ::selectMode, compact = true)
             if (searchOpen) {
                 OutlinedTextField(
                     value = searchDraft,
@@ -243,7 +227,6 @@ internal fun TvLibraryScreen(
             if (library.selected?.kind == "music") actions.audio.selectBucket(nextBucket) else actions.publications.selectBucket(nextBucket)
         }
         Row(Modifier.fillMaxWidth().weight(1f)) {
-        TvLibraryEdgeRail(actions.navigation.back, contextualModes, ::selectMode, entryFocus, { railHasFocus = it })
         androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides contentFocus) { Box(Modifier.weight(1f)) { when {
             library.selected == null -> AccessibleLoadingIndicator("Loading libraries", Modifier.fillMaxSize())
             library.selected.isPublicationLibraryForTv() && (library.initialLoading || library.groupLoading) -> AccessibleLoadingIndicator("Loading ${library.selected.name}", Modifier.fillMaxSize())
@@ -259,18 +242,6 @@ internal fun TvLibraryScreen(
             else -> TvEmptyLibrary("This library type is not ready for TV browsing yet.")
         } } }
         }
-    }
-}
-
-@Composable
-private fun TvLibraryEdgeRail(onBack: () -> Unit, modes: List<TvBrowseMode>, onMode: (TvBrowseMode) -> Unit, entryFocus: FocusRequester, onFocusWithin: (Boolean) -> Unit) {
-    Column(
-        Modifier.width(80.dp).fillMaxSize().padding(start = 24.dp).onFocusChanged { onFocusWithin(it.hasFocus) }.focusRestorer().focusGroup(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-    ) {
-        TvIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack, Modifier.focusRequester(entryFocus))
-        if (modes.isNotEmpty()) TvBrowseModePicker(modes, onMode, compact = true)
     }
 }
 

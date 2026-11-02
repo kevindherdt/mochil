@@ -9,9 +9,9 @@ class TvHomeRouteEfficiencySourceTest {
     private val source = File("src/main/java/net/kdhmedia/bobobooks/ui/TvHomeRoute.kt").readText()
 
     @Test
-    fun `tv home observes only selector state instead of the complete catalogue`() {
-        assertTrue(source.contains(".map { state -> state.shellProjection() }"))
-        assertTrue(source.contains(".distinctUntilChanged()"))
+    fun `tv home never observes the catalogue, the rail owns the library list`() {
+        assertFalse(source.contains("libraryViewModel.state"))
+        assertTrue(File("src/main/java/net/kdhmedia/bobobooks/ui/TvNavRail.kt").readText().contains(".map { it.shellProjection() }"))
         assertFalse(source.contains("val library by libraryViewModel.state.collectAsStateWithLifecycle()"))
     }
 }

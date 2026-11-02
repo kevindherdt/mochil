@@ -1,0 +1,39 @@
+appId: net.kdhmedia.bobobooks
+---
+# Needs ./tv-preview.sh on. Walks the navigation rail with the D-pad: open it, pick a library, come back, leave.
+- launchApp
+- extendedWaitUntil:
+    visible: "Continue watching"
+    timeout: 30000
+- takeScreenshot: rail-0-home
+- pressKey: Remote Dpad Left
+- takeScreenshot: rail-1-open
+- pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Down
+- takeScreenshot: rail-2-on-library
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: "Movies"
+    timeout: 20000
+- takeScreenshot: rail-3-library
+- pressKey: Remote Dpad Left
+- takeScreenshot: rail-4-back-on-rail
+- pressKey: Back
+- takeScreenshot: rail-5-after-back
+# Settings and back out again: the old controls got stuck here.
+- pressKey: Remote Dpad Left
+- repeat:
+    times: 8
+    commands:
+      - pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: ".*[Ss]ettings.*"
+    timeout: 15000
+- takeScreenshot: rail-6-settings
+- pressKey: Remote Dpad Left
+- takeScreenshot: rail-7-settings-left
+- pressKey: Back
+- takeScreenshot: rail-8-settings-back

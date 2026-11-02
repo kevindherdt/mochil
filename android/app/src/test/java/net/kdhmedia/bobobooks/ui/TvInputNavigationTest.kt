@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import net.kdhmedia.bobobooks.catalogue.LibrarySummary
@@ -48,50 +49,22 @@ class TvInputNavigationTest {
         assertEquals(2, adjacentLibraryIndex(7, 3, TvLibraryDirection.Previous))
     }
 
-    @Test fun `home and library pass shoulder input through when no adjacent shelf exists`() {
-        val home = source("TvHomeScreen.kt")
-        val library = source("TvLibraryScreen.kt")
-
-        assertTrue(home.contains("if (next < 0) return@onPreviewKeyEvent false"))
-        assertTrue(library.contains("if (next < 0) return@onPreviewKeyEvent false"))
+    @Test fun `library passes shoulder input through when no adjacent shelf exists`() {
+        assertTrue(source("TvLibraryScreen.kt").contains("if (next < 0) return@onPreviewKeyEvent false"))
     }
 
-    @Test fun homeReturnFocusFollowsTheLastEntryControl() {
-        var focus = TvHomeEntryFocus.Library
-        focus = focus.after(TvHomeFocusEvent.SettingsOpened)
-        assertEquals(TvHomeEntryFocus.Settings, focus)
-
-        focus = focus.after(TvHomeFocusEvent.SettingsFocused)
-        assertEquals(TvHomeEntryFocus.Settings, focus)
-
-        focus = focus.after(TvHomeFocusEvent.LibraryFocused)
-        assertEquals(TvHomeEntryFocus.Library, focus)
-
-        focus = focus.after(TvHomeFocusEvent.LibraryOpened)
-        assertEquals(TvHomeEntryFocus.Library, focus)
+    @Test fun railHighlightsWhereYouAre() {
+        assertEquals(TV_RAIL_HOME, tvRailSelectedKey("Home", "music"))
+        assertEquals(TV_RAIL_SETTINGS, tvRailSelectedKey("Settings", "music"))
+        assertEquals(tvRailLibraryKey("music"), tvRailSelectedKey("Library", "music"))
+        assertNull(tvRailSelectedKey("Library", null))
+        assertNull(tvRailSelectedKey("NowPlaying", "music"))
     }
 
-    @Test fun homeFocusFallsBackWhenTheSelectedLibraryWasHidden() {
-        val visible = listOf(
-            LibrarySummary(id = "books", name = "Books", kind = "books", count = 12),
-            LibrarySummary(id = "music", name = "Music", kind = "music", count = 24),
-        )
-
-        assertEquals("music", tvHomeLibraryFocusId(visible, "music"))
-        assertEquals("books", tvHomeLibraryFocusId(visible, "hidden-library"))
-        assertEquals("books", tvHomeLibraryFocusId(visible, null))
-        assertNull(tvHomeLibraryFocusId(emptyList(), "hidden-library"))
-    }
-
-    @Test fun homeFocusRestorationTracksLibrarySelectionButNotSettingsContent() {
-        assertNotEquals(
-            tvHomeEntryFocusKey(TvHomeEntryFocus.Library, "books"),
-            tvHomeEntryFocusKey(TvHomeEntryFocus.Library, "music"),
-        )
-        assertEquals(
-            tvHomeEntryFocusKey(TvHomeEntryFocus.Settings, "books"),
-            tvHomeEntryFocusKey(TvHomeEntryFocus.Settings, "music"),
-        )
+    @Test fun everyLibraryKindHasARailIcon() {
+        val kinds = listOf("movies", "tv", "anime", "music", "audiobooks", "podcasts", "books", "manga", "comics", "calibre", "mixed", "lightnovels", "unknown")
+        kinds.forEach { assertNotNull(tvRailIcon(it)) }
+        assertNotEquals(tvRailIcon("movies"), tvRailIcon("music"))
     }
 
     @Test fun hierarchyFocusIdentityIsUnambiguousAndIgnoresNoOtherRouteState() {

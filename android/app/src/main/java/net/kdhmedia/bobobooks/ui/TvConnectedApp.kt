@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import net.kdhmedia.bobobooks.catalogue.LibraryShellProjection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
@@ -57,9 +61,9 @@ internal fun TvConnectedApp(
     themeSelection: AppThemeSelection,
     onThemeSelection: (AppThemeSelection) -> Unit,
 ) {
+    val activity = LocalContext.current as? android.app.Activity
     var route by rememberSaveable { mutableStateOf(TvRoute.Home) }
     var nowPlayingReturnRoute by rememberSaveable { mutableStateOf(TvRoute.Home) }
-    var homeEntryFocus by rememberSaveable { mutableStateOf(TvHomeEntryFocus.Library) }
     var playbackDockVisible by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         tvResumeRefreshes(route.name, libraryViewModel.state.value.selected?.kind.orEmpty()).forEach { refresh ->
@@ -71,6 +75,7 @@ internal fun TvConnectedApp(
         }
     }
     val libraryGridPositions = remember { TvGridPositionStore() }
+    val railFocus = remember { FocusRequester() }
     val selectLibrary: (LibrarySummary) -> Unit = { selected ->
         libraryViewModel.select(selected)
         when (selected.kind) {
@@ -90,8 +95,11 @@ internal fun TvConnectedApp(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     Box(Modifier.fillMaxSize()) {
     RecordTvFirstFrame(route.name.lowercase())
-    Box(Modifier.fillMaxSize().padding(bottom = if (route != TvRoute.NowPlaying && playbackDockVisible) 104.dp else 0.dp)) { when (route) {
-        TvRoute.Settings -> TvSettingsRoute(loginViewModel, libraryViewModel, appUpdateViewModel, themeSelection, onThemeSelection) { route = TvRoute.Home }
+    val showRail = route != TvRoute.NowPlaying
+    // Back from the top of any screen lands on the navigation rail; Back from the rail goes Home.
+    val leaveToRail = { railFocus.requestFocus(); Unit }
+    Box(Modifier.fillMaxSize().padding(start = if (showRail) TvNavRailWidth else 0.dp, bottom = if (showRail && playbackDockVisible) 104.dp else 0.dp)) { when (route) {
+        TvRoute.Settings -> TvSettingsRoute(loginViewModel, libraryViewModel, appUpdateViewModel, themeSelection, onThemeSelection, leaveToRail)
         TvRoute.NowPlaying -> TvNowPlayingScreen(
             playbackViewModel = playbackViewModel,
             artworkUrl = { track -> if (track.libraryKind == "podcasts") podcastViewModel.artworkUrl(track) else musicViewModel.artworkUrl(track) },
@@ -111,7 +119,7 @@ internal fun TvConnectedApp(
             gridPositions = libraryGridPositions,
             onSelectLibrary = selectLibrary,
             onPlayVideo = playVideo,
-            onHome = { route = TvRoute.Home },
+            onHome = leaveToRail,
         )
         TvRoute.Home -> TvHomeRoute(
             libraryViewModel = libraryViewModel,
@@ -120,25 +128,23 @@ internal fun TvConnectedApp(
             podcastViewModel = podcastViewModel,
             videoViewModel = videoViewModel,
             dashboardViewModel = dashboardViewModel,
-            onSelectLibrary = selectLibrary,
-            entryFocus = homeEntryFocus,
-            onEntryFocusChanged = { focused ->
-                homeEntryFocus = homeEntryFocus.after(
-                    if (focused == TvHomeEntryFocus.Settings) TvHomeFocusEvent.SettingsFocused else TvHomeFocusEvent.LibraryFocused,
-                )
-            },
-            onOpenLibrary = { selected ->
-                homeEntryFocus = homeEntryFocus.after(TvHomeFocusEvent.LibraryOpened)
-                selectLibrary(selected)
-                route = TvRoute.Library
-            },
-            onOpenSettings = {
-                homeEntryFocus = homeEntryFocus.after(TvHomeFocusEvent.SettingsOpened)
-                route = TvRoute.Settings
-            },
+            focusRail = leaveToRail,
             onPlayVideo = playVideo,
         )
     } }
+    if (showRail) TvNavRailHost(
+        libraryViewModel = libraryViewModel,
+        route = route.name,
+        onHome = { route = TvRoute.Home },
+        onLibrary = { selected ->
+            selectLibrary(selected)
+            route = TvRoute.Library
+        },
+        onSettings = { route = TvRoute.Settings },
+        onBack = { if (route == TvRoute.Home) activity?.finish() else route = TvRoute.Home },
+        entry = railFocus,
+        modifier = Modifier.align(Alignment.CenterStart),
+    )
     if (route != TvRoute.NowPlaying) TvPlaybackDock(
         playbackViewModel = playbackViewModel,
         artworkUrl = { track -> if (track.libraryKind == "podcasts") podcastViewModel.artworkUrl(track) else musicViewModel.artworkUrl(track) },

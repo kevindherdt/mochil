@@ -170,7 +170,7 @@ if [[ ! -f android/app/src/main/java/net/kdhmedia/bobobooks/catalogue/Publicatio
   echo "LibraryViewModel.kt must delegate publication and collection transport to PublicationCatalogueRepository.kt" >&2
   failed=1
 fi
-if ! grep -q 'LaunchedEffect(contentRouteKey)' android/app/src/main/java/net/kdhmedia/bobobooks/ui/TvLibraryScreen.kt || ! grep -q 'tvContentRouteKey(library.selected?.id' android/app/src/main/java/net/kdhmedia/bobobooks/ui/TvLibraryScreen.kt; then
+if ! grep -q 'LaunchedEffect(contentRouteKey' android/app/src/main/java/net/kdhmedia/bobobooks/ui/TvLibraryScreen.kt || ! grep -q 'tvContentRouteKey(library.selected?.id' android/app/src/main/java/net/kdhmedia/bobobooks/ui/TvLibraryScreen.kt; then
   echo "TV library focus recovery must include the selected shelf in its content route identity" >&2
   failed=1
 fi
