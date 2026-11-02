@@ -53,6 +53,21 @@ fun LibraryVisibilitySettings(
         val visible = library.id in visibleLibraryIds
         var focused by remember(library.id) { mutableStateOf(false) }
         val shape = RoundedCornerShape(12.dp)
+        if (onMove != null) {
+            // On TV the row itself is not a control; Up, Down and Show/Hide are three plain buttons the remote can reach one by one.
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(library.name, style = MaterialTheme.typography.titleMedium)
+                    Text("${library.kind.ifBlank { "Library" }} · ${library.count} items", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TvButton("Up", { onMove(library, -1) }, enabled = library.id != libraries.first().id)
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
+                TvButton("Down", { onMove(library, 1) }, enabled = library.id != libraries.last().id)
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
+                TvButton(if (visible) "Shown" else "Hidden", { onVisibilityChange(library, !visible) }, primary = visible)
+            }
+            return@forEach
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -65,12 +80,6 @@ fun LibraryVisibilitySettings(
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(library.name, style = if (television) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
                 Text("${library.kind.ifBlank { "Library" }} · ${library.count} items", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (onMove != null) {
-                TvButton("Up", { onMove(library, -1) }, enabled = library.id != libraries.first().id)
-                androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
-                TvButton("Down", { onMove(library, 1) }, enabled = library.id != libraries.last().id)
-                androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
             }
             Switch(checked = visible, onCheckedChange = { onVisibilityChange(library, it) })
         }
