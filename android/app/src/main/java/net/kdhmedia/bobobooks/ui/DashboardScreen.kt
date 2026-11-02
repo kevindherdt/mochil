@@ -2,6 +2,12 @@ package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -94,11 +100,14 @@ fun DashboardScreen(
         } else if (state.reading.isEmpty() && state.held.isEmpty() && state.finished.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
             item { Text("Media you start will wait for you here.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
-            if (state.reading.isNotEmpty()) {
-                item { DashboardSectionTitle("Continue reading") }
-                items(state.reading, key = { "book:${it.book.libraryId}:${it.book.id}" }) { item ->
-                    ReadingRow(item, coverUrl(item.book), authorizationHeader, { onRead(item.book) }) { onDismissReading(item.book) }
-                }
+            val jumpBackIn = dashboardJumpBackIn(
+                state.reading.map { item -> DashboardEntry("book:${item.book.libraryId}:${item.book.id}") { ReadingRow(item, coverUrl(item.book), authorizationHeader, { onRead(item.book) }) { onDismissReading(item.book) } } },
+                state.watching.map { item -> DashboardEntry("video:${item.libraryId}:${item.id}") { WatchingRow(item, videoArtworkUrl(item), authorizationHeader, { onWatch(item) }) { onDismissWatching(item) } } },
+                state.listening.map { item -> DashboardEntry("audio:${item.track.libraryId}:${item.track.id}") { ListeningRow(item, artworkUrl(item.track), authorizationHeader, { onListen(item.track) }) { onDismissListening(item) } } },
+            )
+            if (jumpBackIn.isNotEmpty()) {
+                item { DashboardSectionTitle("Jump back in") }
+                items(jumpBackIn, key = DashboardEntry::key) { entry -> entry.content() }
             }
             if (state.held.isNotEmpty()) {
                 item { DashboardSectionTitle("On hold & dropped") }
@@ -112,22 +121,27 @@ fun DashboardScreen(
                     HeldRow(item, coverUrl(item.book), authorizationHeader, "Read", "Restore") { onResumeHeld(item.book) }
                 }
             }
-            if (state.listening.isNotEmpty()) {
-                item { DashboardSectionTitle("Continue listening") }
-                items(state.listening, key = { "audio:${it.track.libraryId}:${it.track.id}" }) { item ->
-                    ListeningRow(item, artworkUrl(item.track), authorizationHeader, { onListen(item.track) }) { onDismissListening(item) }
-                }
-            }
-            if (state.watching.isNotEmpty()) {
-                item { DashboardSectionTitle("Continue watching") }
-                items(state.watching, key = { "video:${it.libraryId}:${it.id}" }) { item ->
-                    WatchingRow(item, videoArtworkUrl(item), authorizationHeader, { onWatch(item) }) { onDismissWatching(item) }
-                }
-            }
         }
       }
     }
   }
+}
+
+/** One row of Jump back in, with the key that keeps it stable in the list. */
+internal class DashboardEntry(val key: String, val content: @Composable () -> Unit)
+
+/** Reading, watching and listening mixed in turn, so one kind does not push the others off the screen. Each list keeps its own order. */
+internal fun <T> dashboardJumpBackIn(vararg lists: List<T>): List<T> {
+    val longest = lists.maxOfOrNull { it.size } ?: 0
+    return buildList { for (index in 0 until longest) lists.forEach { list -> list.getOrNull(index)?.let(::add) } }
+}
+
+/** A small round icon in the kind's own colour, so a book, a video and a recording can be told apart at a glance. */
+@Composable
+private fun MediaTypeBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: androidx.compose.ui.graphics.Color) {
+    Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tint.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = label, modifier = Modifier.size(17.dp), tint = tint)
+    }
 }
 
 @Composable
@@ -146,6 +160,7 @@ private fun WatchingRow(item: VideoItem, artworkUrl: String, authorizationHeader
             if (context.isNotBlank()) Text(context, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${(item.progressFraction * 100).toInt()}% watched", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        MediaTypeBadge(Icons.Default.PlayArrow, "Video", MaterialTheme.colorScheme.tertiary)
     }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
@@ -189,6 +204,7 @@ private fun ReadingRow(item: ContinueReading, coverUrl: String, authorizationHea
             LinearProgressIndicator(progress = { fraction.toFloat() }, Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)), drawStopIndicator = {})
             if (item.book.readAlong) ReadAlongLabel()
         }
+        MediaTypeBadge(Icons.AutoMirrored.Outlined.MenuBook, "Book", MaterialTheme.colorScheme.primary)
     }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
@@ -218,6 +234,7 @@ private fun ListeningRow(item: ContinueListening, artworkUrl: String, authorizat
             Text(item.track.artist.ifBlank { "Unknown artist" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${(fraction * 100).toInt()}% listened", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        MediaTypeBadge(Icons.Default.Headphones, "Audio", MaterialTheme.colorScheme.secondary)
     }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
