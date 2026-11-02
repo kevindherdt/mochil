@@ -33,6 +33,7 @@ fun LibraryVisibilitySettings(
     showSaved: Boolean = true,
     showSources: Boolean = true,
     onDestinationVisibility: (OptionalDestination, Boolean) -> Unit = { _, _ -> },
+    onMove: ((LibrarySummary, Int) -> Unit)? = null,
 ) {
     Text(
         when (deviceClass) {
@@ -64,6 +65,12 @@ fun LibraryVisibilitySettings(
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(library.name, style = if (television) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
                 Text("${library.kind.ifBlank { "Library" }} · ${library.count} items", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (onMove != null) {
+                TvButton("Up", { onMove(library, -1) }, enabled = library.id != libraries.first().id)
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
+                TvButton("Down", { onMove(library, 1) }, enabled = library.id != libraries.last().id)
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(8.dp))
             }
             Switch(checked = visible, onCheckedChange = { onVisibilityChange(library, it) })
         }

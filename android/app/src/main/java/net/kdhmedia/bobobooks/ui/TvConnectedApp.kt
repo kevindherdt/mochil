@@ -94,7 +94,9 @@ internal fun TvConnectedApp(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     val backdrop = remember { androidx.compose.runtime.mutableStateOf("") }
-    androidx.compose.runtime.CompositionLocalProvider(LocalTvBackdrop provides backdrop) {
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val libraryOrder = remember { TvLibraryOrder(appContext) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalTvBackdrop provides backdrop, LocalTvLibraryOrder provides libraryOrder) {
     Box(Modifier.fillMaxSize()) {
     TvBackdropLayer(backdrop, libraryViewModel.authorizationHeader())
     RecordTvFirstFrame(route.name.lowercase())

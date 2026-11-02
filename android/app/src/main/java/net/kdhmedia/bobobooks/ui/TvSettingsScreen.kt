@@ -109,7 +109,8 @@ fun TvSettingsScreen(
             SubtitleAppearanceSettings(television = true)
         }
         if (category == TvSettingsCategory.Libraries) TvSettingsGroup("Libraries") {
-            LibraryVisibilitySettings(libraries, visibleLibraryIds, deviceClass, onLibraryVisibility, television = true)
+            val order = LocalTvLibraryOrder.current
+            LibraryVisibilitySettings(libraries.inTvOrder(), visibleLibraryIds, deviceClass, onLibraryVisibility, television = true, onMove = order?.let { it::move }?.let { move -> { library, delta -> move(library.id, delta, libraries) } })
         }
         if (category == TvSettingsCategory.Playback) TvSettingsGroup("Playback") {
             PlaybackQualitySettings(television = true)

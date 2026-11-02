@@ -112,7 +112,7 @@ internal fun TvNavRailHost(
 ) {
     val flow = remember(libraryViewModel) { libraryViewModel.state.map { it.shellProjection() }.distinctUntilChanged() }
     val shell by flow.collectAsStateWithLifecycle(initialValue = LibraryShellProjection())
-    TvNavRail(shell.libraries, tvRailSelectedKey(route, shell.selected?.id), onHome, onLibrary, onSettings, onBack, entry, modifier)
+    TvNavRail(shell.libraries.inTvOrder(), tvRailSelectedKey(route, shell.selected?.id), onHome, onLibrary, onSettings, onBack, entry, modifier)
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)

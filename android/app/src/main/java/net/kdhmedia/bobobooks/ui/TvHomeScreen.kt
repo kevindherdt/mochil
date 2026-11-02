@@ -175,20 +175,22 @@ private fun <T> TvSection(
         LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(values, key = { _, value -> itemKey(value) }) { index, value ->
                 val tileTitle = name(value)
-                TvResumeFrame(
-                    tileTitle, { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } },
-                    Modifier.width(if (square) 150.dp else 236.dp).aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
-                    RoundedCornerShape(12.dp),
-                    onFocused = { onFocused(value) },
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        TvWideArtwork(art(value), authorizationHeader, tileTitle, Modifier.fillMaxSize())
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .82f)))))
-                        Column(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = 12.dp)) {
-                            Text(tileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(detail(value), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Same card as the library shelves: the art on its own, the title and detail beneath it.
+                Column(Modifier.width(132.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TvResumeFrame(
+                        tileTitle, { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } },
+                        Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 2f / 3f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                        RoundedCornerShape(12.dp),
+                        onFocused = { onFocused(value) },
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            AuthenticatedArtwork(art(value), authorizationHeader, tileTitle, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                            if (progress(value) > 0f) TvProgressBar(progress(value), Modifier.fillMaxWidth().align(Alignment.BottomCenter), 4.dp)
                         }
-                        if (progress(value) > 0f) TvProgressBar(progress(value), Modifier.fillMaxWidth().align(Alignment.BottomCenter), 4.dp)
+                    }
+                    Column(Modifier.padding(horizontal = 4.dp)) {
+                        Text(tileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(detail(value).ifBlank { " " }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

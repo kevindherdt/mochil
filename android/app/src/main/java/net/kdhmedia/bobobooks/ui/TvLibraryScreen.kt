@@ -182,14 +182,15 @@ internal fun TvLibraryScreen(
         }
     }
     // Video shelves open with their spotlight art behind the top bar, so the title is dropped and the buttons float over the art.
+    val orderedLibraries = library.libraries.inTvOrder()
     val artBehindHeader = library.selected?.kind in setOf("movies", "tv", "anime")
     Column(Modifier.fillMaxSize().padding(top = if (artBehindHeader) 0.dp else 12.dp).onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
         val direction = tvLibraryDirection(event.nativeKeyEvent.keyCode) ?: return@onPreviewKeyEvent false
-        val current = library.libraries.indexOfFirst { it.id == library.selected?.id }
-        val next = adjacentLibraryIndex(current, library.libraries.size, direction)
+        val current = orderedLibraries.indexOfFirst { it.id == library.selected?.id }
+        val next = adjacentLibraryIndex(current, orderedLibraries.size, direction)
         if (next < 0) return@onPreviewKeyEvent false
-        actions.navigation.selectLibrary(library.libraries[next])
+        actions.navigation.selectLibrary(orderedLibraries[next])
         true
     }) {
         Row(
