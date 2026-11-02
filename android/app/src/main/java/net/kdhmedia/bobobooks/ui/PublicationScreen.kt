@@ -283,7 +283,7 @@ private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (Public
                     Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                         .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                         .selectable(on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(grouping) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 9.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.titleSmall, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 )
