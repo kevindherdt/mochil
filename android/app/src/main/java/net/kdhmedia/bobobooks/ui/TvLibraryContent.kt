@@ -165,17 +165,16 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
         return
     }
     var spotlight by remember(positionKey) { mutableStateOf<TvSpotlight?>(null) }
-    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
-        TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(200.dp))
-        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { TvVideoPosters(state, auth, artwork, onShow, onVideo, onSetWatched, onMore, onFocus, positionKey, positions, { spotlight = it }) { openMovie = it } }
-    }
+    TvVideoPosters(state, auth, artwork, onShow, onVideo, onSetWatched, onMore, onFocus, positionKey, positions, spotlight, { spotlight = it }) { openMovie = it }
 }
 
 @Composable
-private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, onSpotlight: (TvSpotlight) -> Unit, onOpenMovie: (VideoItem) -> Unit) {
+private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -> String, onShow: (VideoShow) -> Unit, onVideo: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onFocus: (TvFocusDetail) -> Unit, positionKey: String, positions: TvGridPositionStore, spotlight: TvSpotlight?, onSpotlight: (TvSpotlight) -> Unit, onOpenMovie: (VideoItem) -> Unit) {
     val paging = TvPagingState(state.nextOffset != null && state.pagingError == null, state.loadingMore, onMore, state.pagingError, onMore)
     // Posters sit about six to a row; the wide episode stills about four.
     TvMediaGrid(paging, minColumnWidth = 210.dp, positionKey = positionKey, positions = positions) {
+        // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed panel.
+        item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(200.dp)) }
         if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), tvCount(value.count, "episode"), artwork(value.artworkPath), auth, TvArtworkRatio.Landscape, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }

@@ -90,6 +90,7 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 PerformanceDiagnostics.record("playback", playbackDiagnosticName(error.errorCodeName), outcome = "error")
+                playbackDetailNames(error).forEach { PerformanceDiagnostics.record("playback", it, outcome = "error") }
                 // A converted stream is a convenience for slow connections, never a requirement: if it fails, the
                 // original file takes over at the same position instead of playback simply stopping.
                 val item = player.currentMediaItem ?: return
@@ -253,6 +254,14 @@ internal fun originalStreamUrl(uri: String): String? {
     val parts = uri.substring(start + marker.length).substringBefore('?').split('/')
     if (parts.size != 4 || parts[3] != "index.m3u8") return null
     return uri.substring(0, start) + "/audio-stream/" + parts[0] + "/" + parts[1] + "/audio"
+}
+
+/** The error code, the exception type behind it and, for a refused request, the HTTP status; all bounded, none carrying addresses or titles. */
+internal fun playbackDetailNames(error: PlaybackException): List<String> = buildList {
+    add("audio_code_${error.errorCode.coerceIn(0, 99_999)}")
+    val cause = generateSequence<Throwable>(error.cause) { it.cause }.take(4).toList()
+    cause.firstNotNullOfOrNull { it as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException }?.let { add("audio_http_${it.responseCode.coerceIn(100, 599)}") }
+    cause.firstOrNull()?.javaClass?.simpleName?.lowercase()?.replace(Regex("[^a-z0-9]"), "_")?.take(40)?.takeIf { it.isNotBlank() }?.let { add("audio_cause_$it") }
 }
 
 internal fun playbackDiagnosticName(errorCodeName: String): String = when {

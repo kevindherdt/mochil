@@ -18,7 +18,7 @@ class PerformanceDiagnosticsStore(context: Context) {
     fun pendingCount(): Int = synchronized(lock) { events().length() }
 
     fun record(kind: String, name: String, durationMs: Long, outcome: String, detail: String? = null) {
-        if (!enabled() || kind !in allowedKinds || name !in allowedNames || outcome !in allowedOutcomes) return
+        if (!enabled() || kind !in allowedKinds || !(name in allowedNames || playbackDetailName.matches(name)) || outcome !in allowedOutcomes) return
         synchronized(lock) {
             val values = events()
             values.put(JSONObject().apply {
@@ -108,6 +108,8 @@ class PerformanceDiagnosticsStore(context: Context) {
             "load_wiki_cache", "save_wiki_cache",
             "home_first_frame", "library_first_frame", "nowplaying_first_frame", "settings_first_frame",
         )
+        // Playback failures name their Media3 error code, exception type and HTTP status so a stuck stream can be told apart.
+        val playbackDetailName = Regex("audio_(?:code_[0-9]{1,5}|http_[0-9]{3}|cause_[a-z0-9_]{1,40})")
         val allowedOutcomes = setOf("ok", "error", "cancelled", "offline", "timeout")
     }
 }

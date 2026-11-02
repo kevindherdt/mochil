@@ -89,7 +89,7 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120
         columns = GridCells.Adaptive(minColumnWidth),
         state = gridState,
         modifier = Modifier.fillMaxSize().then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier).focusRestorer().focusGroup(),
-        contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 80.dp),
+        contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 130.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
