@@ -143,7 +143,12 @@ internal fun MobileLibraryRoute(
         onOpenAuthor = libraryViewModel::openAuthor,
         onCloseAuthor = libraryViewModel::closeAuthor,
         onOpenCollection = libraryViewModel::openCollection,
-        onCloseCollection = libraryViewModel::closeCollection,
+        // A collection reached from the combined Collections place goes back there, not to this one library's list.
+        onCloseCollection = {
+            val fromAll = libraryState.collectionFromAll
+            libraryViewModel.closeCollection()
+            if (fromAll) onOpenCollections()
+        },
         onRetrySeries = libraryViewModel::retrySeriesBooks,
         onReadBook = libraryViewModel::readBook,
         onCloseBook = libraryViewModel::closeBook,

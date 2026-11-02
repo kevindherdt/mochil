@@ -197,7 +197,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun openCollection(collection: PublicationCollection) {
         val saved = credential ?: return
         val generation = contentRequests.advanceGroup()
-        update { copy(selectedCollection = collection, groupLoading = true, groupError = null, seriesBooks = emptyList()) }
+        update { copy(selectedCollection = collection, collectionFromAll = false, groupLoading = true, groupError = null, seriesBooks = emptyList()) }
         viewModelScope.launch {
             runCatching { catalogue.collectionBooks(saved, collection.id) }
                 .onSuccess { books -> if (contentRequests.isCurrentGroup(generation)) update { copy(seriesBooks = books, groupLoading = false) } }
@@ -229,7 +229,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun closeCollection() {
         contentRequests.advanceGroup()
-        update { copy(selectedCollection = null, seriesBooks = emptyList(), groupLoading = false, groupError = null) }
+        update { copy(selectedCollection = null, collectionFromAll = false, seriesBooks = emptyList(), groupLoading = false, groupError = null) }
     }
 
     fun closeSeries() {
@@ -401,7 +401,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     .onSuccess { items ->
                         if (!contentRequests.isCurrentShelf(generation)) return@onSuccess
                         update { copy(collections = items, nextCursor = null, initialLoading = false) }
-                        pendingCollectionOpen?.let { id -> pendingCollectionOpen = null; items.firstOrNull { it.id == id }?.let(::openCollection) }
+                        pendingCollectionOpen?.let { id -> pendingCollectionOpen = null; items.firstOrNull { it.id == id }?.let { openCollection(it); update { copy(collectionFromAll = true) } } }
                     }
                     .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }
             } else {

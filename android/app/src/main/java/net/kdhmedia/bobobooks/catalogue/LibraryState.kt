@@ -17,6 +17,8 @@ data class LibraryState(
     val collections: List<PublicationCollection> = emptyList(),
     val allCollections: List<PublicationCollection> = emptyList(),
     val allCollectionsLoading: Boolean = false,
+    /** True while the open collection was reached from the combined Collections place, so back returns there. */
+    val collectionFromAll: Boolean = false,
     val allCollectionsError: String? = null,
     val selectedCollection: PublicationCollection? = null,
     val selectedSeries: SeriesSummary? = null,
