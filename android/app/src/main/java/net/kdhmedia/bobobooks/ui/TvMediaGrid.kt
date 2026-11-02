@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -19,6 +21,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Button
@@ -47,15 +53,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-internal enum class TvArtworkRatio(val height: Dp) {
-    Portrait(164.dp), Square(140.dp), Landscape(79.dp),
+/** Width over height of the artwork a card shows; cards fill their grid cell and keep the artwork's own shape. */
+internal enum class TvArtworkRatio(val aspect: Float) {
+    Portrait(2f / 3f), Square(1f), Landscape(16f / 9f),
 }
 
 /** Lets the library screen hand focus to the first card once content has loaded. */
 internal val LocalTvContentFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
 
 @Composable
-internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 140.dp, positionKey: String = "default", positions: TvGridPositionStore? = null, content: LazyGridScope.() -> Unit) {
+internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 200.dp, positionKey: String = "default", positions: TvGridPositionStore? = null, content: LazyGridScope.() -> Unit) {
     val restored = positions?.get(positionKey)
     val gridState = remember(positionKey) { LazyGridState(restored?.index ?: 0, restored?.offset ?: 0) }
     DisposableEffect(positionKey, gridState, positions) {
@@ -74,9 +81,9 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 140
         columns = GridCells.Adaptive(minColumnWidth),
         state = gridState,
         modifier = Modifier.fillMaxSize().then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier).focusRestorer().focusGroup(),
-        contentPadding = PaddingValues(start = 32.dp, end = 32.dp, top = 4.dp, bottom = 80.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 80.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         content()
         if (paging?.error != null) item("paging-error", span = { GridItemSpan(maxLineSpan) }, contentType = "paging-error") {
@@ -213,7 +220,7 @@ internal fun TvMediaCard(
     val shape = RoundedCornerShape(14.dp)
     Card(
         onClick = onClick,
-        modifier = Modifier.width(140.dp).height(ratio.height + 54.dp)
+        modifier = Modifier.fillMaxWidth()
             .tvRemoteLongPress(onLongClick != null) { onLongClick?.invoke() }
             .then(if (focused) Modifier.scale(TV_CARD_FOCUS_SCALE).zIndex(1f) else Modifier)
             .then(if (focusIdentity != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -230,15 +237,18 @@ internal fun TvMediaCard(
     ) {
         Column {
             Box {
-                AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxWidth().height(ratio.height))
+                AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxWidth().aspectRatio(ratio.aspect))
                 if (progress > 0f || completed) LinearProgressIndicator(
                     progress = { if (completed) 1f else progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.BottomCenter),
+                    modifier = Modifier.fillMaxWidth().height(5.dp).align(Alignment.BottomCenter),
                 )
+                if (completed) Surface(Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp), shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.primary) {
+                    Icon(Icons.Default.Check, contentDescription = "Finished", tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(5.dp))
+                }
             }
-            Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

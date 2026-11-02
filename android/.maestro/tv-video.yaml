@@ -1,0 +1,20 @@
+appId: net.kdhmedia.bobobooks
+---
+# Needs ./tv-preview.sh on and a server with movies and tv-series libraries.
+- launchApp
+- waitForAnimationToEnd
+- takeScreenshot: tv-rail
+- tapOn: "Movies"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: tv-movies
+- pressKey: Back
+- tapOn: "TV Series"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: tv-series
+- pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Center
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: tv-show
