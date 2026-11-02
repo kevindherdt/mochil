@@ -35,7 +35,7 @@ import { createAlphabetPeek } from "./alphabet-peek.js?v=1";
 import { createPublicationDestinations } from "./publication-destinations.js?v=8";
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
-import { showEditorLink } from "./editor-link.js?v=1";
+import { showEditorLink } from "./editor-link.js?v=2";
 import { followKeyboard } from "./keyboard-viewport.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);

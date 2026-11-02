@@ -28,3 +28,14 @@ test("a failing request never breaks the page", async () => {
   assert.equal(await showEditorLink({ querySelector: () => link }, async () => { throw new Error("offline"); }), false);
   assert.equal(link.hidden, true);
 });
+
+test("a phone or touch tablet never shows the desktop editor link", async () => {
+  const link = { hidden: true };
+  const document = { querySelector: () => link, defaultView: { matchMedia: () => ({ matches: false }) } };
+  let asked = false;
+  assert.equal(await showEditorLink(document, async () => { asked = true; return { json: async () => [{ id: "editor", enabled: true }], status: 200 }; }), false);
+  assert.equal(link.hidden, true);
+  assert.equal(asked, false);
+  const desktop = { querySelector: () => link, defaultView: { matchMedia: () => ({ matches: true }) } };
+  assert.equal(await showEditorLink(desktop, async (url) => (url === "/api/modules" ? { json: async () => [{ id: "editor", enabled: true }] } : { status: 200 })), true);
+});
