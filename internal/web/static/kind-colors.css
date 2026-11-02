@@ -10,9 +10,8 @@
 :is(.jump-card,.library-menu-list li)[data-kind=audiobooks]{--kind:#4fd1b8;--kind-ink:#062e27}
 :is(.jump-card,.library-menu-list li)[data-kind=podcasts]{--kind:#c3e94a;--kind-ink:#222c00}
 /* The tag is an icon on a solid chip of the kind colour. */
-.jump-tag{padding:5px;border-radius:var(--r-pill);line-height:0}
+.jump-card .jump-tag{padding:5px;border-radius:var(--r-pill);line-height:0}
 .jump-tag .kind-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.reading-copy .jump-tag{padding:5px}
 .library-menu-list li[data-kind=home],.library-menu-list li[data-kind=settings],.library-menu-list li[data-kind=editor]{--kind:var(--muted)}
 .library-menu-list li{display:flex;align-items:center;gap:10px}
 .library-menu-list li .kind-icon{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:var(--kind,var(--muted));stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
