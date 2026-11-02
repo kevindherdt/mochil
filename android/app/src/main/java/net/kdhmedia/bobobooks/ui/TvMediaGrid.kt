@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -85,11 +86,12 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120
             if (shouldLoadTvPage(total, lastVisible, currentPaging.hasNextPage, currentPaging.loading)) currentPaging.onLoadNextPage()
         }
     }
-    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvGridBringIntoView) {
+    val gridFocused = remember { mutableStateOf(false) }
+    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvGridBringIntoView, LocalTvGridFocused provides gridFocused) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minColumnWidth),
         state = gridState,
-        modifier = Modifier.fillMaxSize().then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier).focusRestorer().focusGroup(),
+        modifier = Modifier.fillMaxSize().then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier).onFocusChanged { gridFocused.value = it.hasFocus }.focusRestorer().focusGroup(),
         contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 130.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -224,6 +226,9 @@ internal fun TvWideMediaCard(
     }
 }
 
+/** True while something in the grid has focus, so the other cards can step back. */
+internal val LocalTvGridFocused = androidx.compose.runtime.staticCompositionLocalOf { mutableStateOf(false) }
+
 /** Matched shows and movies carry a tall TMDB poster; everything else on a wide tile is a wide still. */
 internal fun tvIsPosterArtwork(url: String) = "metadata-artwork" in url
 
@@ -258,6 +263,7 @@ internal fun TvMediaCard(
         LaunchedEffect(identity.routeKey, identity.itemKey) { focusRequester.requestFocus() }
     }
     val shape = RoundedCornerShape(12.dp)
+    val gridFocused = LocalTvGridFocused.current
     val overlay = ratio == TvArtworkRatio.Landscape
     // Wide stills carry their title on a shade over the art; covers already hold lettering, so their caption sits under them.
     Card(
@@ -272,6 +278,7 @@ internal fun TvMediaCard(
                     onFocused()
                 }
             }
+            .graphicsLayer { alpha = if (!focused && gridFocused.value) .7f else 1f }
             .tvFocusVisual(focused, shape, focusedScale = 1.06f),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = if (overlay) MaterialTheme.colorScheme.surface else if (focused) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface),

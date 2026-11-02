@@ -104,23 +104,15 @@ internal fun TvHomeScreen(
     val shown = focus ?: initial
     val background = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxSize()) {
-        // The thing under the remote becomes the backdrop, so Home always looks like what you are about to watch.
-        shown?.let { current ->
-            Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.78f).fillMaxHeight(.82f)) {
-                androidx.compose.animation.Crossfade(current.art, animationSpec = androidx.compose.animation.core.tween(350), label = "tvHomeBackdrop") { art ->
-                    TvWideArtwork(art, authorizationHeader, current.title, Modifier.fillMaxSize(), posterEndPadding = 48.dp)
-                }
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background, .55f to background.copy(alpha = .55f), 1f to Color.Transparent)))
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.4f to Color.Transparent, 1f to background)))
-            }
-        }
+        // The thing under the remote becomes the screen backdrop, so Home always looks like what you are about to watch.
+        TvBackdropEffect(shown?.art.orEmpty())
         Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 44.dp, top = 28.dp)) {
-            Column(Modifier.fillMaxWidth(.6f).height(170.dp).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth(.5f).height(132.dp).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (shown != null) {
-                    Text(shown.title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(shown.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% watched" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
-                    if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (shown.overview.isNotBlank()) Text(shown.overview, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (shown.overview.isNotBlank()) Text(shown.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             LazyColumn(

@@ -93,7 +93,10 @@ internal fun TvConnectedApp(
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    val backdrop = remember { androidx.compose.runtime.mutableStateOf("") }
+    androidx.compose.runtime.CompositionLocalProvider(LocalTvBackdrop provides backdrop) {
     Box(Modifier.fillMaxSize()) {
+    TvBackdropLayer(backdrop, libraryViewModel.authorizationHeader())
     RecordTvFirstFrame(route.name.lowercase())
     val showRail = route != TvRoute.NowPlaying
     // Back from the top of any screen lands on the navigation rail; Back from the rail goes Home.
@@ -153,6 +156,7 @@ internal fun TvConnectedApp(
     ) {
         nowPlayingReturnRoute = route
         route = TvRoute.NowPlaying
+    }
     }
     }
     }

@@ -176,7 +176,7 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
     val ratio = if (posterShelf) TvArtworkRatio.Portrait else TvArtworkRatio.Landscape
     TvMediaGrid(paging, minColumnWidth = if (posterShelf) 118.dp else 210.dp, positionKey = positionKey, positions = positions) {
         // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed panel.
-        item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(272.dp)) }
+        item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(236.dp)) }
         if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
@@ -325,17 +325,11 @@ private fun TvSpotlightPanel(spotlight: TvSpotlight?, auth: String?, modifier: M
     val background = MaterialTheme.colorScheme.background
     Box(modifier) {
         spotlight?.let { current ->
-            Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.7f).fillMaxHeight()) {
-                androidx.compose.animation.Crossfade(current.art, animationSpec = androidx.compose.animation.core.tween(300), label = "tvSpotlightArt") { art ->
-                    TvWideArtwork(art, auth, current.title, Modifier.fillMaxSize(), posterEndPadding = 48.dp)
-                }
-                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to background, .6f to background.copy(alpha = .6f), 1f to androidx.compose.ui.graphics.Color.Transparent)))
-                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(.5f to androidx.compose.ui.graphics.Color.Transparent, 1f to background)))
-            }
-            Column(Modifier.fillMaxWidth(.55f).padding(start = 8.dp, top = 70.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(current.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (current.meta.isNotBlank()) Text(current.meta, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                if (current.overview.isNotBlank()) Text(current.overview, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            TvBackdropEffect(current.art)
+            Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp, top = 64.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(current.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (current.meta.isNotBlank()) Text(current.meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (current.overview.isNotBlank()) Text(current.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
