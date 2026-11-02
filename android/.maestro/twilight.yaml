@@ -2,6 +2,8 @@ appId: net.kdhmedia.bobobooks
 ---
 - launchApp
 - takeScreenshot: twilight-home
+- tapOn:
+    text: ".*change library"
 - tapOn: "Testbooks"
 - extendedWaitUntil:
     visible: "Series"

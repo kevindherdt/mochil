@@ -1,6 +1,8 @@
 appId: net.kdhmedia.bobobooks
 ---
 - launchApp
+- tapOn:
+    text: ".*change library"
 - tapOn: "Testbooks"
 - extendedWaitUntil:
     visible: "Series"

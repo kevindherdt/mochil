@@ -31,8 +31,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.catalogue.LibrarySummary
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 
-/** A one-row, virtualized library viewport for touch devices. */
+/** One compact switcher for touch devices: the current place as a coloured icon and a chevron; the menu lists Home, every library, then Saved, Sources and Settings. */
 @Composable
 internal fun MobileLibraryRail(
     libraries: List<LibrarySummary>,
@@ -46,47 +63,47 @@ internal fun MobileLibraryRail(
     onOpenSettings: () -> Unit,
     onSelectLibrary: (LibrarySummary) -> Unit,
 ) {
-    val state = rememberLazyListState()
-    val chipColors = FilterChipDefaults.filterChipColors(
-        labelColor = MaterialTheme.colorScheme.onSurface,
-        selectedLabelColor = MaterialTheme.colorScheme.onSurface,
-        iconColor = MaterialTheme.colorScheme.onSurface,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.onSurface,
-        containerColor = MaterialTheme.colorScheme.background,
-        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-    )
-    val still = net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion.current
-    val selectedIndex = mobileRailSelectedIndex(destination, selectedLibrary?.id, libraries, showSaved, showSources)
-    LaunchedEffect(selectedIndex, libraries.size) {
-        if (selectedIndex >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == selectedIndex })
-            state.scrollTo((selectedIndex - 1).coerceAtLeast(0), still)
-    }
-    Box(Modifier.fillMaxWidth().height(MOBILE_LIBRARY_RAIL_HEIGHT)) {
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            state = state,
-            flingBehavior = rememberSnapFlingBehavior(state),
-            contentPadding = PaddingValues(vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    var open by remember { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val current = when (destination) {
+        MobileShellDestination.Library -> selectedLibrary?.let { mediaKindStyle(it.kind) }?.let { Triple(it.icon, it.color, selectedLibrary.name) }
+        MobileShellDestination.Saved -> Triple(Icons.Default.Bookmark, muted, "Saved")
+        MobileShellDestination.Sources -> Triple(Icons.Outlined.Cloud, muted, "Sources")
+        MobileShellDestination.Settings -> Triple(Icons.Default.Settings, muted, "Settings")
+        else -> null
+    } ?: Triple(Icons.Default.Home, muted, "Home")
+    Box(Modifier.fillMaxWidth().height(MOBILE_LIBRARY_RAIL_HEIGHT), contentAlignment = Alignment.CenterStart) {
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+        Row(
+            Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
+                .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), shape)
+                .clickable(onClickLabel = "Change library", role = androidx.compose.ui.semantics.Role.Button) { open = true }
+                .semantics { contentDescription = "${current.third}, change library" }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            item("home") { FilterChip(selected = destination == MobileShellDestination.Home, onClick = onOpenHome, label = { Text("Home") }, leadingIcon = { Icon(Icons.Default.Home, null) }, colors = chipColors) }
-            items(libraries, key = LibrarySummary::id) { library ->
-                FilterChip(
-                    selected = isRailLibrarySelected(destination, selectedLibrary?.id, library.id),
-                    onClick = { onSelectLibrary(library) },
-                    label = { Text(library.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    colors = chipColors,
+            Icon(current.first, null, Modifier.size(26.dp), tint = current.second)
+            Icon(Icons.Default.KeyboardArrowDown, null, Modifier.padding(start = 8.dp).size(20.dp), tint = muted)
+        }
+        DropdownMenu(open, { open = false }) {
+            @Composable
+            fun entry(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color, name: String, count: Int?, on: Boolean, click: () -> Unit) {
+                DropdownMenuItem(
+                    text = { Text(name, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = { Icon(icon, null, tint = tint) },
+                    trailingIcon = count?.let { { Text(it.toString(), color = muted, style = MaterialTheme.typography.labelMedium) } },
+                    onClick = { open = false; click() },
                 )
             }
-            if (showSaved) item("saved") { FilterChip(selected = destination == MobileShellDestination.Saved, onClick = onOpenSaved, label = { Text("Saved") }, leadingIcon = { Icon(Icons.Default.Bookmark, null) }, colors = chipColors) }
-            if (showSources) item("sources") { FilterChip(selected = destination == MobileShellDestination.Sources, onClick = onOpenSources, label = { Text("Sources") }, leadingIcon = { Icon(Icons.Outlined.Cloud, null) }, colors = chipColors) }
-            item("settings") { FilterChip(selected = destination == MobileShellDestination.Settings, onClick = onOpenSettings, label = { Text("Settings") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, colors = chipColors) }
+            entry(Icons.Default.Home, muted, "Home", null, destination == MobileShellDestination.Home, onOpenHome)
+            libraries.forEach { library ->
+                val style = mediaKindStyle(library.kind)
+                entry(style.icon, style.color, library.name, library.count.takeIf { it > 0 }, isRailLibrarySelected(destination, selectedLibrary?.id, library.id)) { onSelectLibrary(library) }
+            }
+            if (showSaved) entry(Icons.Default.Bookmark, muted, "Saved", null, destination == MobileShellDestination.Saved, onOpenSaved)
+            if (showSources) entry(Icons.Outlined.Cloud, muted, "Sources", null, destination == MobileShellDestination.Sources, onOpenSources)
+            entry(Icons.Default.Settings, muted, "Settings", null, destination == MobileShellDestination.Settings, onOpenSettings)
         }
-        if (state.canScrollForward) Box(
-            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(28.dp).background(
-                Brush.horizontalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background)),
-            ),
-        )
     }
 }
 

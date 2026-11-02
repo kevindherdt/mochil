@@ -1,6 +1,8 @@
 appId: net.kdhmedia.bobobooks
 ---
 # the library row is scrolled to its end first: adb shell input swipe 280 52 20 52 (twice)
+- tapOn:
+    text: ".*change library"
 - tapOn: "Settings"
 - takeScreenshot: settings-top
 - scrollUntilVisible:

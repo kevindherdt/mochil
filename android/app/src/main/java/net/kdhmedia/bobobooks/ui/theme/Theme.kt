@@ -97,8 +97,8 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, c
     val colors = if (cinema) picked.asCinema(if (chosen.palette == AppPalette.Twilight) Color(0xFFF0A35A) else null) else picked
     CompositionLocalProvider(LocalReduceMotion provides chosen.reduceMotion) {
         MaterialTheme(colorScheme = colors) {
-            // Twilight wears a faint glow of its accent and amber, like the web; it sits over the screen and never takes touches.
-            if (glow && chosen.palette == AppPalette.Twilight) Box(Modifier.fillMaxSize()) { content(); TwilightGlow(isDark) } else content()
+            // Every theme but e-ink wears a faint glow of its own accent, like the web (Twilight adds amber); it sits over the screen and never takes touches.
+            if (glow && chosen.palette != AppPalette.EInk) Box(Modifier.fillMaxSize()) { content(); ThemeGlow(isDark, if (chosen.palette == AppPalette.Twilight) Color(0xFFF0A35A) else null) } else content()
         }
     }
 }
@@ -120,9 +120,9 @@ private fun ColorScheme.asCinema(accentOverride: Color? = null): ColorScheme {
 }
 
 @Composable
-private fun TwilightGlow(dark: Boolean) {
+private fun ThemeGlow(dark: Boolean, secondary: Color?) {
     val accent = MaterialTheme.colorScheme.primary
-    val amber = Color(0xFFF0A35A)
+    val amber = secondary ?: accent
     Box(Modifier.fillMaxSize().drawWithCache {
         val first = Brush.radialGradient(listOf(accent.copy(alpha = if (dark) .16f else .10f), Color.Transparent), center = Offset(size.width * .15f, size.height * .08f), radius = size.maxDimension * .7f)
         val second = Brush.radialGradient(listOf(amber.copy(alpha = if (dark) .12f else .08f), Color.Transparent), center = Offset(size.width * .88f, size.height * .92f), radius = size.maxDimension * .65f)
