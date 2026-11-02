@@ -108,7 +108,7 @@ internal fun TvHomeScreen(
         shown?.let { current ->
             Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.78f).fillMaxHeight(.82f)) {
                 androidx.compose.animation.Crossfade(current.art, animationSpec = androidx.compose.animation.core.tween(350), label = "tvHomeBackdrop") { art ->
-                    AuthenticatedArtwork(art, authorizationHeader, current.title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                    TvWideArtwork(art, authorizationHeader, current.title, Modifier.fillMaxSize(), posterEndPadding = 48.dp)
                 }
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to background, .55f to background.copy(alpha = .55f), 1f to Color.Transparent)))
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.4f to Color.Transparent, 1f to background)))
@@ -190,7 +190,7 @@ private fun <T> TvSection(
                     onFocused = { onFocused(value) },
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        AuthenticatedArtwork(art(value), authorizationHeader, tileTitle, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                        TvWideArtwork(art(value), authorizationHeader, tileTitle, Modifier.fillMaxSize())
                         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .82f)))))
                         Column(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = 12.dp)) {
                             Text(tileTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)

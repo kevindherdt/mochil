@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.focusRestorer
@@ -223,6 +224,19 @@ internal fun TvWideMediaCard(
     }
 }
 
+/** Matched shows and movies carry a tall TMDB poster; everything else on a wide tile is a wide still. */
+internal fun tvIsPosterArtwork(url: String) = "metadata-artwork" in url
+
+/** Art that fills a wide area: a wide still is cropped to fit, a tall poster sits whole on the right over a dimmed blur of itself. */
+@Composable
+internal fun TvWideArtwork(art: String, authorizationHeader: String?, title: String, modifier: Modifier = Modifier, posterEndPadding: androidx.compose.ui.unit.Dp = 10.dp) {
+    if (!tvIsPosterArtwork(art)) return AuthenticatedArtwork(art, authorizationHeader, title, modifier, cornerRadius = 0.dp)
+    Box(modifier) {
+        AuthenticatedArtwork(art, authorizationHeader, "", Modifier.fillMaxSize().blur(24.dp).background(Color.Black.copy(alpha = .35f)), cornerRadius = 0.dp)
+        AuthenticatedArtwork(art, authorizationHeader, title, Modifier.align(Alignment.CenterEnd).padding(end = posterEndPadding, top = 8.dp, bottom = 8.dp).fillMaxHeight().aspectRatio(2f / 3f), cornerRadius = 6.dp)
+    }
+}
+
 @Composable
 internal fun TvMediaCard(
     title: String,
@@ -264,7 +278,7 @@ internal fun TvMediaCard(
     ) {
         Column {
             Box(Modifier.fillMaxWidth().aspectRatio(ratio.aspect)) {
-                AuthenticatedArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                TvWideArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize())
                 if (overlay) {
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .85f)))))
                     Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = if (progress > 0f || completed) 14.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {

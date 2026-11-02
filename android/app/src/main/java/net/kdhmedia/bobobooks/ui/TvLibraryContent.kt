@@ -174,7 +174,7 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
     // Posters sit about six to a row; the wide episode stills about four.
     TvMediaGrid(paging, minColumnWidth = 210.dp, positionKey = positionKey, positions = positions) {
         // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed panel.
-        item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(200.dp)) }
+        item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(272.dp)) }
         if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), tvCount(value.count, "episode"), artwork(value.artworkPath), auth, TvArtworkRatio.Landscape, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath))); onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
@@ -325,12 +325,12 @@ private fun TvSpotlightPanel(spotlight: TvSpotlight?, auth: String?, modifier: M
         spotlight?.let { current ->
             Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.7f).fillMaxHeight()) {
                 androidx.compose.animation.Crossfade(current.art, animationSpec = androidx.compose.animation.core.tween(300), label = "tvSpotlightArt") { art ->
-                    AuthenticatedArtwork(art, auth, current.title, Modifier.fillMaxSize(), cornerRadius = 0.dp)
+                    TvWideArtwork(art, auth, current.title, Modifier.fillMaxSize(), posterEndPadding = 48.dp)
                 }
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to background, .6f to background.copy(alpha = .6f), 1f to androidx.compose.ui.graphics.Color.Transparent)))
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(.5f to androidx.compose.ui.graphics.Color.Transparent, 1f to background)))
             }
-            Column(Modifier.fillMaxWidth(.55f).padding(start = 8.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(.55f).padding(start = 8.dp, top = 70.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(current.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (current.meta.isNotBlank()) Text(current.meta, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 if (current.overview.isNotBlank()) Text(current.overview, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)

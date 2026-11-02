@@ -30,6 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -178,7 +181,9 @@ internal fun TvLibraryScreen(
             else -> runCatching { PublicationGrouping.valueOf(mode.id) }.getOrNull()?.let(actions.publications.setGrouping)
         }
     }
-    Column(Modifier.fillMaxSize().padding(top = 12.dp).onPreviewKeyEvent { event ->
+    // Video shelves open with their spotlight art behind the top bar, so the title is dropped and the buttons float over the art.
+    val artBehindHeader = library.selected?.kind in setOf("movies", "tv", "anime")
+    Column(Modifier.fillMaxSize().padding(top = if (artBehindHeader) 0.dp else 12.dp).onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
         val direction = tvLibraryDirection(event.nativeKeyEvent.keyCode) ?: return@onPreviewKeyEvent false
         val current = library.libraries.indexOfFirst { it.id == library.selected?.id }
@@ -187,8 +192,12 @@ internal fun TvLibraryScreen(
         actions.navigation.selectLibrary(library.libraries[next])
         true
     }) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-            TvLibraryHeader(
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 44.dp)
+                .then(if (artBehindHeader) Modifier.layout { measurable, constraints -> measurable.measure(constraints).let { placeable -> layout(placeable.width, 0) { placeable.place(0, 12.dp.roundToPx()) } } }.zIndex(1f) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (artBehindHeader) Spacer(Modifier.weight(1f)) else TvLibraryHeader(
                 libraryName = library.selected?.name ?: "Libraries",
                 browseContext = tvBrowseContext(library, music, video, podcasts),
                 focusedDetail = focusedDetail,
