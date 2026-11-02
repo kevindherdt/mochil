@@ -111,9 +111,11 @@ internal fun BookGrid(books: List<BookSummary>, coverUrl: (BookSummary) -> Strin
 }
 
 @Composable
-internal fun BookList(books: List<BookSummary>, coverUrl: (BookSummary) -> String?, header: String?, state: LibraryState?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit, onMore: () -> Unit, onRetry: () -> Unit) {
+internal fun BookList(books: List<BookSummary>, coverUrl: (BookSummary) -> String?, header: String?, state: LibraryState?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit, onMore: () -> Unit, onRetry: () -> Unit, table: Boolean = false, showAuthors: Boolean = true) {
     LazyColumn(Modifier.fillMaxSize()) {
-        items(books, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { book -> BookListRow(book, coverUrl(book), header, onRead, onCollect) }
+        items(books, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { book ->
+            if (table) BookTableRow(book, coverUrl(book), header, showAuthors, onRead, onCollect) else BookListRow(book, coverUrl(book), header, onRead, onCollect)
+        }
         if (state != null) publicationPaging(state, onMore, onRetry)
     }
 }

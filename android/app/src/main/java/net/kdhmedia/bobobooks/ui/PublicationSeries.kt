@@ -96,7 +96,7 @@ private fun ExpandedSeries(state: LibraryState, coverUrl: (BookSummary) -> Strin
         state.groupLoading -> AccessibleLoadingIndicator("Loading series", Modifier.fillMaxWidth().height(72.dp), size = 26.dp)
         state.groupError != null && state.seriesBooks.isEmpty() -> InlineError(state.groupError, onRetry)
         else -> Column {
-            state.seriesBooks.forEach { book -> BookRow(book, coverUrl(book), header, onReadBook, onCollect, indent = true, showAuthors = shouldShowBookAuthors(book.authors, seriesAuthors)) }
+            state.seriesBooks.forEach { book -> BookTableRow(book, coverUrl(book), header, shouldShowBookAuthors(book.authors, seriesAuthors), onReadBook, onCollect) }
             state.groupError?.let { InlineError(it, onRetry) }
             if (state.groupNextCursor != null) Button(onClick = onMore, modifier = Modifier.align(Alignment.CenterHorizontally), enabled = !state.groupLoadingMore) { Text(if (state.groupLoadingMore) "Loading…" else "Load more") }
         }

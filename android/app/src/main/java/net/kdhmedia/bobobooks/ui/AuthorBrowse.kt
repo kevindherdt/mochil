@@ -85,7 +85,7 @@ internal fun AuthorDetail(author: AuthorSummary, state: LibraryState, coverUrl: 
             state.groupLoading -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { CircularProgressIndicator() }
             state.groupError != null && state.seriesBooks.isEmpty() -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(state.groupError, color = MaterialTheme.colorScheme.error); Button(onClick = onRetry) { Text("Try again") } }
             state.currentLayout() == PublicationLayout.Covers -> BookGrid(state.seriesBooks, coverUrl, header, state.groupPagingState(), onRead, collectionActions.book, onMore, onRetry)
-            else -> BookList(state.seriesBooks, coverUrl, header, state.groupPagingState(), onRead, collectionActions.book, onMore, onRetry)
+            else -> BookList(state.seriesBooks, coverUrl, header, state.groupPagingState(), onRead, collectionActions.book, onMore, onRetry, table = true, showAuthors = false)
         }
     }
 }
