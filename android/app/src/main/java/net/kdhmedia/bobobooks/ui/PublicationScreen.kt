@@ -229,10 +229,9 @@ private fun AlphabetRail(selected: String, onSelect: (String) -> Unit) {
 
 @Composable
 private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGrouping) -> Unit, onSort: (String) -> Unit, onLayout: (PublicationLayout) -> Unit, searchExpanded: Boolean, filterActive: Boolean, onToggleSearch: () -> Unit) {
-    val covers = state.currentLayout() == PublicationLayout.Covers
-    // One row only: the library switcher, then search and the View menu. No tab row, so the covers start right below.
+    // One row only: the library switcher, then search and the View button. No tab row, so the covers start right below.
+    var sheet by remember { mutableStateOf(false) }
     HeaderActions {
-        var open by remember { mutableStateOf(false) }
         if (state.grouping != PublicationGrouping.Collections) IconButton(onClick = onToggleSearch) {
             Icon(
                 Icons.Default.Search,
@@ -240,36 +239,9 @@ private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGro
                 tint = if (searchExpanded || filterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Box {
-            IconButton(onClick = { open = true }) { Icon(Icons.Outlined.Tune, "View options", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            androidx.compose.material3.DropdownMenu(open, { open = false }) {
-                @Composable
-                fun choice(label: String, on: Boolean, click: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(label, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
-                    onClick = { open = false; click() },
-                )
-                publicationViewChoices.forEach { grouping -> choice(publicationViewLabel(grouping), state.grouping == grouping) { onGrouping(grouping) } }
-                androidx.compose.material3.HorizontalDivider()
-                Text("All books by", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                publicationSortChoices.forEach { (key, label) ->
-                    choice(label, (state.grouping == PublicationGrouping.Books && state.sort == key) || (key == "recent" && state.grouping == PublicationGrouping.Recent)) { onSort(key) }
-                }
-                androidx.compose.material3.HorizontalDivider()
-                choice(if (covers) "Show as list" else "Show covers", false) { onLayout(if (covers) PublicationLayout.List else PublicationLayout.Covers) }
-            }
-        }
+        IconButton(onClick = { sheet = true }) { Icon(Icons.Outlined.Tune, "View options", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
-}
-
-internal val publicationViewChoices = listOf(PublicationGrouping.Series, PublicationGrouping.Authors, PublicationGrouping.Continue, PublicationGrouping.Collections)
-internal val publicationSortChoices = listOf("" to "Title", "author" to "Author", "series" to "Series", "recent" to "Recently added")
-
-internal fun publicationViewLabel(grouping: PublicationGrouping) = when (grouping) {
-    PublicationGrouping.Continue -> "In progress"
-    PublicationGrouping.Series -> "Series"
-    PublicationGrouping.Authors -> "Authors"
-    PublicationGrouping.Collections -> "Collections"
-    else -> publicationGroupingLabel(grouping)
+    if (sheet) PublicationViewSheet(state, onGrouping, onSort, onLayout) { sheet = false }
 }
 
 internal fun publicationGroupingLabel(grouping: PublicationGrouping) = when (grouping) {
