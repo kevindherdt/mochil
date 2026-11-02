@@ -173,6 +173,27 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private var pendingCollectionOpen: String? = null
+
+    /** Loads the collections of every library for the combined Collections place. */
+    fun loadAllCollections() {
+        val saved = credential ?: return
+        update { copy(allCollectionsLoading = true, allCollectionsError = null) }
+        viewModelScope.launch {
+            runCatching { catalogue.allCollections(saved) }
+                .onSuccess { items -> update { copy(allCollections = items, allCollectionsLoading = false) } }
+                .onFailure { failure -> update { copy(allCollectionsLoading = false, allCollectionsError = failure.userMessage()) } }
+        }
+    }
+
+    /** Opens a collection from the combined place: goes into its library, to Collections, and opens it once the list is in. */
+    fun openCollectionAnywhere(collection: PublicationCollection) {
+        val library = mutableState.value.libraries.firstOrNull { it.id == collection.libraryId } ?: return
+        pendingCollectionOpen = collection.id
+        select(library)
+        if (mutableState.value.grouping == PublicationGrouping.Collections) loadFirstPage(library) else setGrouping(PublicationGrouping.Collections)
+    }
+
     fun openCollection(collection: PublicationCollection) {
         val saved = credential ?: return
         val generation = contentRequests.advanceGroup()
@@ -377,7 +398,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }
             } else if (grouping == PublicationGrouping.Collections) {
                 runCatching { catalogue.collections(saved, library.id) }
-                    .onSuccess { items -> if (contentRequests.isCurrentShelf(generation)) update { copy(collections = items, nextCursor = null, initialLoading = false) } }
+                    .onSuccess { items ->
+                        if (!contentRequests.isCurrentShelf(generation)) return@onSuccess
+                        update { copy(collections = items, nextCursor = null, initialLoading = false) }
+                        pendingCollectionOpen?.let { id -> pendingCollectionOpen = null; items.firstOrNull { it.id == id }?.let(::openCollection) }
+                    }
                     .onFailure { failure -> if (contentRequests.isCurrentShelf(generation)) update { copy(initialLoading = false, error = failure.userMessage()) } }
             } else {
                 runCatching { catalogue.books(saved, library.id, null, query, bucket, mutableState.value.bookSort()) }

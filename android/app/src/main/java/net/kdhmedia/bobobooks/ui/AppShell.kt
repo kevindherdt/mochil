@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import net.kdhmedia.bobobooks.playback.PlaybackViewModel
 import net.kdhmedia.bobobooks.catalogue.LibrarySummary
 
-internal enum class MobileShellDestination { Home, Library, Saved, Sources, Settings }
+internal enum class MobileShellDestination { Home, Library, Collections, Sources, Settings }
 
 internal fun handlesMobileShellBack(destination: MobileShellDestination): Boolean =
     destination != MobileShellDestination.Home
@@ -28,7 +28,7 @@ internal fun mobileShellBackTarget(destination: MobileShellDestination, returnDe
     when (destination) {
         MobileShellDestination.Home -> MobileShellDestination.Home
         MobileShellDestination.Library -> MobileShellDestination.Home
-        MobileShellDestination.Saved, MobileShellDestination.Sources, MobileShellDestination.Settings ->
+        MobileShellDestination.Collections, MobileShellDestination.Sources, MobileShellDestination.Settings ->
             returnDestination.takeIf { it == MobileShellDestination.Home || it == MobileShellDestination.Library }
                 ?: MobileShellDestination.Home
     }
@@ -43,14 +43,14 @@ fun AppShell(
     forceLibrary: Boolean,
     playbackViewModel: PlaybackViewModel,
     expandedPlayer: @Composable (expanded: Boolean, panel: String, onPanel: (String) -> Unit, onDismiss: () -> Unit) -> Unit,
-    showSaved: Boolean,
+    showCollections: Boolean,
     showSources: Boolean,
     libraries: List<LibrarySummary>,
     selectedLibrary: LibrarySummary?,
     onSelectLibrary: (LibrarySummary) -> Unit,
-    dashboard: @Composable (onOpenSettings: () -> Unit, onOpenLibrary: () -> Unit, onOpenSaved: () -> Unit, onOpenSources: () -> Unit) -> Unit,
-    library: @Composable (onOpenSettings: () -> Unit, onOpenHome: () -> Unit, onOpenSaved: () -> Unit, onOpenSources: () -> Unit) -> Unit,
-    saved: @Composable (onBack: () -> Unit) -> Unit,
+    dashboard: @Composable (onOpenSettings: () -> Unit, onOpenLibrary: () -> Unit, onOpenCollections: () -> Unit, onOpenSources: () -> Unit) -> Unit,
+    library: @Composable (onOpenSettings: () -> Unit, onOpenHome: () -> Unit, onOpenCollections: () -> Unit, onOpenSources: () -> Unit) -> Unit,
+    collections: @Composable (onBack: () -> Unit, onShowLibrary: () -> Unit) -> Unit,
     sources: @Composable (onBack: () -> Unit) -> Unit,
     settings: @Composable (onBack: () -> Unit) -> Unit,
 ) {
@@ -64,8 +64,8 @@ fun AppShell(
             returnDestination = MobileShellDestination.Library
         }
     }
-    LaunchedEffect(showSaved, showSources) {
-        if ((!showSaved && destination == MobileShellDestination.Saved) ||
+    LaunchedEffect(showCollections, showSources) {
+        if ((!showCollections && destination == MobileShellDestination.Collections) ||
             (!showSources && destination == MobileShellDestination.Sources)
         ) destination = mobileShellBackTarget(destination, returnDestination)
     }
@@ -80,7 +80,7 @@ fun AppShell(
         onSelectLibrary(library)
         destination = MobileShellDestination.Library
     }
-    val openSaved = { openAuxiliary(MobileShellDestination.Saved) }
+    val openCollections = { openAuxiliary(MobileShellDestination.Collections) }
     val openSources = { openAuxiliary(MobileShellDestination.Sources) }
     val openSettings = { openAuxiliary(MobileShellDestination.Settings) }
     val content: @Composable () -> Unit = {
@@ -88,16 +88,16 @@ fun AppShell(
                 MobileShellDestination.Home -> dashboard(
                     openSettings,
                     { destination = MobileShellDestination.Library },
-                    openSaved,
+                    openCollections,
                     openSources,
                 )
                 MobileShellDestination.Library -> library(
                     openSettings,
                     openHome,
-                    openSaved,
+                    openCollections,
                     openSources,
                 )
-                MobileShellDestination.Saved -> saved(navigateBack)
+                MobileShellDestination.Collections -> collections(navigateBack) { destination = MobileShellDestination.Library }
                 MobileShellDestination.Sources -> sources(navigateBack)
                 MobileShellDestination.Settings -> settings(navigateBack)
             }
@@ -109,7 +109,7 @@ fun AppShell(
                 CompositionLocalProvider(LocalExpandedMobileNavigation provides true) {
                     PermanentNavigationDrawer(
                         drawerContent = {
-                            ExpandedMobileNavigation(destination, libraries, selectedLibrary, showSaved, showSources, openHome, openLibrary, openSaved, openSources, openSettings)
+                            ExpandedMobileNavigation(destination, libraries, selectedLibrary, showCollections, showSources, openHome, openLibrary, openCollections, openSources, openSettings)
                         },
                     ) { content() }
                 }
@@ -117,7 +117,7 @@ fun AppShell(
                 Column(Modifier.fillMaxSize()) {
                     if (destination != MobileShellDestination.Home && destination != MobileShellDestination.Library) {
                         Box(Modifier.padding(horizontal = MOBILE_CONTENT_GUTTER)) {
-                            MobileLibraryRail(libraries, selectedLibrary, destination, openHome, showSaved, showSources, openSaved, openSources, openSettings, openLibrary)
+                            MobileLibraryRail(libraries, selectedLibrary, destination, openHome, showCollections, showSources, openCollections, openSources, openSettings, openLibrary)
                         }
                     }
                     Box(Modifier.weight(1f)) { content() }

@@ -31,11 +31,11 @@ internal fun MobileDashboardRoute(
     podcastViewModel: PodcastViewModel,
     playbackViewModel: PlaybackViewModel,
     videoViewModel: VideoViewModel,
-    showSaved: Boolean,
+    showCollections: Boolean,
     showSources: Boolean,
     onOpenSettings: () -> Unit,
     onOpenLibrary: () -> Unit,
-    onOpenSaved: () -> Unit,
+    onOpenCollections: () -> Unit,
     onOpenSources: () -> Unit,
     onWatch: (VideoItem) -> Unit,
 ) {
@@ -81,9 +81,9 @@ internal fun MobileDashboardRoute(
         onOpenSettings = onOpenSettings,
         libraries = directory.libraries,
         selectedLibrary = directory.selected,
-        showSaved = showSaved,
+        showCollections = showCollections,
         showSources = showSources,
-        onOpenSaved = onOpenSaved,
+        onOpenCollections = onOpenCollections,
         onOpenSources = onOpenSources,
         onSelectLibrary = { library ->
             libraryViewModel.select(library)

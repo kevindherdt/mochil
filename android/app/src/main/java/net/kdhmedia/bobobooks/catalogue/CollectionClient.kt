@@ -17,6 +17,12 @@ internal class CollectionClient {
         return List(values.length()) { index -> values.getJSONObject(index).collection() }
     }
 
+    /** Every collection the account has, across all libraries. */
+    fun listAll(credential: DeviceCredential): List<PublicationCollection> {
+        val values = JSONArray(request(credential, "/api/android/v1/collections", "GET")).requireAtMost(MAX_COLLECTIONS, "Collection list")
+        return List(values.length()) { index -> values.getJSONObject(index).collection() }
+    }
+
     fun books(credential: DeviceCredential, collectionId: String): List<BookSummary> {
         val values = JSONArray(request(credential, "/api/android/v1/collections/${encode(collectionId)}/books", "GET")).requireAtMost(MAX_COLLECTION_ITEMS, "Collection")
         return List(values.length()) { index -> values.getJSONObject(index).toBookSummary() }

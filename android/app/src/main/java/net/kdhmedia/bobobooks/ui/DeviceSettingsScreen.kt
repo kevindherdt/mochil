@@ -89,7 +89,7 @@ fun DeviceSettingsScreen(
     visibleLibraryIds: Set<String>,
     deviceClass: ClientDeviceClass,
     onLibraryVisibility: (LibrarySummary, Boolean) -> Unit,
-    showSaved: Boolean,
+    showCollections: Boolean,
     showSources: Boolean,
     onDestinationVisibility: (OptionalDestination, Boolean) -> Unit,
     onBack: () -> Unit,
@@ -135,7 +135,7 @@ fun DeviceSettingsScreen(
             }
             SettingsCategory.Appearance -> SettingsCard("Theme") { AppearanceSettings(themeSelection, onThemeSelection) }
             SettingsCategory.Libraries -> {
-                SettingsCard("Libraries on this device") { LibraryVisibilitySettings(libraries, visibleLibraryIds, deviceClass, onLibraryVisibility, showSaved = showSaved, showSources = showSources, onDestinationVisibility = onDestinationVisibility)
+                SettingsCard("Libraries on this device") { LibraryVisibilitySettings(libraries, visibleLibraryIds, deviceClass, onLibraryVisibility, showCollections = showCollections, showSources = showSources, onDestinationVisibility = onDestinationVisibility)
                 }
                 SettingsCard("Other sources") {
                 OutlinedButton(onClick = { showOpds = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("OPDS catalogues") }

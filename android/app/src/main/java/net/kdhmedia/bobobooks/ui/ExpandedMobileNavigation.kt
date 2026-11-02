@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Cloud
@@ -36,11 +36,11 @@ internal fun ExpandedMobileNavigation(
     destination: MobileShellDestination,
     libraries: List<LibrarySummary>,
     selectedLibrary: LibrarySummary?,
-    showSaved: Boolean,
+    showCollections: Boolean,
     showSources: Boolean,
     onHome: () -> Unit,
     onLibrary: (LibrarySummary) -> Unit,
-    onSaved: () -> Unit,
+    onCollections: () -> Unit,
     onSources: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -59,8 +59,8 @@ internal fun ExpandedMobileNavigation(
                     { Icon(Icons.AutoMirrored.Outlined.MenuBook, null) },
                 ) { onLibrary(library) }
             }
-            if (showSaved) item("saved") {
-                ExpandedDestination("Saved", destination == MobileShellDestination.Saved, { Icon(Icons.Default.Bookmark, null) }, onSaved)
+            if (showCollections) item("collections") {
+                ExpandedDestination("Collections", destination == MobileShellDestination.Collections, { Icon(Icons.Outlined.FolderOpen, null) }, onCollections)
             }
             if (showSources) item("sources") {
                 ExpandedDestination("Sources", destination == MobileShellDestination.Sources, { Icon(Icons.Outlined.Cloud, null) }, onSources)

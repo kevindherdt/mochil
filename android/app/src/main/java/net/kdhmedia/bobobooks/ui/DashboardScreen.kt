@@ -72,15 +72,15 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     libraries: List<LibrarySummary>,
     selectedLibrary: LibrarySummary?,
-    showSaved: Boolean,
+    showCollections: Boolean,
     showSources: Boolean,
-    onOpenSaved: () -> Unit,
+    onOpenCollections: () -> Unit,
     onOpenSources: () -> Unit,
     onSelectLibrary: (LibrarySummary) -> Unit,
 ) {
   Column(Modifier.fillMaxSize()) {
     if (!LocalExpandedMobileNavigation.current) Row(Modifier.fillMaxWidth().padding(horizontal = MOBILE_CONTENT_GUTTER)) {
-        MobileLibraryRail(libraries, selectedLibrary, MobileShellDestination.Home, {}, showSaved, showSources, onOpenSaved, onOpenSources, onOpenSettings, onSelectLibrary)
+        MobileLibraryRail(libraries, selectedLibrary, MobileShellDestination.Home, {}, showCollections, showSources, onOpenCollections, onOpenSources, onOpenSettings, onSelectLibrary)
     }
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
       LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

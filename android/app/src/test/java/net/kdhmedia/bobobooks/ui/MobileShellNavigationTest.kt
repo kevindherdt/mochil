@@ -13,7 +13,7 @@ class MobileShellNavigationTest {
     }
 
     @Test fun `auxiliary roots return to the primary destination that opened them`() {
-        for (auxiliary in listOf(MobileShellDestination.Saved, MobileShellDestination.Sources, MobileShellDestination.Settings)) {
+        for (auxiliary in listOf(MobileShellDestination.Collections, MobileShellDestination.Sources, MobileShellDestination.Settings)) {
             assertTrue(mobileShellBackTarget(auxiliary, MobileShellDestination.Library) == MobileShellDestination.Library)
             assertTrue(mobileShellBackTarget(auxiliary, MobileShellDestination.Home) == MobileShellDestination.Home)
         }

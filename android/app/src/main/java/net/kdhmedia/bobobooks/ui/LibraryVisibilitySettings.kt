@@ -30,7 +30,7 @@ fun LibraryVisibilitySettings(
     deviceClass: ClientDeviceClass,
     onVisibilityChange: (LibrarySummary, Boolean) -> Unit,
     television: Boolean = false,
-    showSaved: Boolean = true,
+    showCollections: Boolean = true,
     showSources: Boolean = true,
     onDestinationVisibility: (OptionalDestination, Boolean) -> Unit = { _, _ -> },
     onMove: ((LibrarySummary, Int) -> Unit)? = null,
@@ -45,7 +45,7 @@ fun LibraryVisibilitySettings(
         modifier = Modifier.padding(bottom = 8.dp),
     )
     if (!television) {
-        DestinationVisibilityRow("Saved", "Publications saved from OPDS catalogues", showSaved) { onDestinationVisibility(OptionalDestination.Saved, it) }
+        DestinationVisibilityRow("Collections", "Every collection, across all libraries", showCollections) { onDestinationVisibility(OptionalDestination.Collections, it) }
         DestinationVisibilityRow("Sources", "OPDS catalogues and WebDAV libraries", showSources) { onDestinationVisibility(OptionalDestination.Sources, it) }
         Text("Server libraries", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 14.dp, bottom = 4.dp))
     }

@@ -33,7 +33,6 @@ import net.kdhmedia.bobobooks.podcast.PodcastViewModel
 import net.kdhmedia.bobobooks.video.VideoViewModel
 import net.kdhmedia.bobobooks.wiki.WikiViewModel
 import net.kdhmedia.bobobooks.ui.theme.AppThemeSelection
-import net.kdhmedia.bobobooks.external.ExternalLibraryViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -75,12 +74,12 @@ fun BoboBooksApp(
         val musicPlaylistViewModel: MusicPlaylistViewModel = viewModel(key = "playlists:$sessionKey")
         val context = LocalContext.current
         val destinationPreferences = remember(context) { DestinationVisibilityPreferences(context) }
-        var showSaved by rememberSaveable { mutableStateOf(destinationPreferences.isVisible(OptionalDestination.Saved)) }
+        var showCollections by rememberSaveable { mutableStateOf(destinationPreferences.isVisible(OptionalDestination.Collections)) }
         var showSources by rememberSaveable { mutableStateOf(destinationPreferences.isVisible(OptionalDestination.Sources)) }
         val setDestinationVisible: (OptionalDestination, Boolean) -> Unit = { destination, visible ->
             destinationPreferences.setVisible(destination, visible)
             when (destination) {
-                OptionalDestination.Saved -> showSaved = visible
+                OptionalDestination.Collections -> showCollections = visible
                 OptionalDestination.Sources -> showSources = visible
             }
         }
@@ -128,12 +127,12 @@ fun BoboBooksApp(
                     onDismiss = onDismiss,
                 )
             },
-            showSaved = showSaved,
+            showCollections = showCollections,
             showSources = showSources,
             libraries = shellLibraries.libraries,
             selectedLibrary = shellLibraries.selected,
             onSelectLibrary = libraryViewModel::select,
-            dashboard = { onOpenSettings, onOpenLibrary, onOpenSaved, onOpenSources ->
+            dashboard = { onOpenSettings, onOpenLibrary, onOpenCollections, onOpenSources ->
                 MobileDashboardRoute(
                     dashboardViewModel = dashboardViewModel,
                     libraryViewModel = libraryViewModel,
@@ -141,16 +140,16 @@ fun BoboBooksApp(
                     podcastViewModel = podcastViewModel,
                     playbackViewModel = playbackViewModel,
                     videoViewModel = videoViewModel,
-                    showSaved = showSaved,
+                    showCollections = showCollections,
                     showSources = showSources,
                     onOpenSettings = onOpenSettings,
                     onOpenLibrary = onOpenLibrary,
-                    onOpenSaved = onOpenSaved,
+                    onOpenCollections = onOpenCollections,
                     onOpenSources = onOpenSources,
                     onWatch = playVideo,
                 )
             },
-            library = { onOpenSettings, onOpenHome, onOpenSaved, onOpenSources ->
+            library = { onOpenSettings, onOpenHome, onOpenCollections, onOpenSources ->
                 val collectionViewModel: CollectionViewModel = viewModel(key = "collections:$sessionKey")
                 val wikiViewModel: WikiViewModel = viewModel(key = "wiki:$sessionKey")
                 val playlistState by musicPlaylistViewModel.state.collectAsStateWithLifecycle()
@@ -165,19 +164,16 @@ fun BoboBooksApp(
                     queueViewModel = musicQueueViewModel,
                     playbackViewModel = playbackViewModel,
                     playlistState = playlistState,
-                    showSaved = showSaved,
+                    showCollections = showCollections,
                     showSources = showSources,
                     onOpenSettings = onOpenSettings,
                     onOpenHome = onOpenHome,
-                    onOpenSaved = onOpenSaved,
+                    onOpenCollections = onOpenCollections,
                     onOpenSources = onOpenSources,
                     onWatch = playVideo,
                 )
             },
-            saved = { onBack ->
-                val externalLibraryViewModel: ExternalLibraryViewModel = viewModel(key = "external:$sessionKey")
-                ExternalLibraryScreen(onBack = onBack, external = externalLibraryViewModel)
-            },
+            collections = { _, onShowLibrary -> MobileCollectionsRoute(libraryViewModel, onShowLibrary) },
             sources = { onBack -> SourceHubScreen(onBack) },
             settings = { onBack ->
                 val appUpdateViewModel: AppUpdateViewModel = viewModel(key = "updates:$sessionKey")
@@ -198,7 +194,7 @@ fun BoboBooksApp(
                     annotationPrivacy = annotationPrivacyViewModel,
                     themeSelection = themeSelection,
                     onThemeSelection = onThemeSelection,
-                    showSaved = showSaved,
+                    showCollections = showCollections,
                     showSources = showSources,
                     onDestinationVisibility = setDestinationVisible,
                     onBack = onBack,

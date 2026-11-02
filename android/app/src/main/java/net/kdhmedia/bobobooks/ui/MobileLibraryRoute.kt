@@ -36,11 +36,11 @@ internal fun MobileLibraryRoute(
     queueViewModel: MusicQueueViewModel,
     playbackViewModel: PlaybackViewModel,
     playlistState: MusicPlaylistState,
-    showSaved: Boolean,
+    showCollections: Boolean,
     showSources: Boolean,
     onOpenSettings: () -> Unit,
     onOpenHome: () -> Unit,
-    onOpenSaved: () -> Unit,
+    onOpenCollections: () -> Unit,
     onOpenSources: () -> Unit,
     onWatch: (VideoItem) -> Unit,
 ) {
@@ -243,9 +243,9 @@ internal fun MobileLibraryRoute(
         },
         onOpenSettings = onOpenSettings,
         onOpenHome = onOpenHome,
-        showSaved = showSaved,
+        showCollections = showCollections,
         showSources = showSources,
-        onOpenSaved = onOpenSaved,
+        onOpenCollections = onOpenCollections,
         onOpenSources = onOpenSources,
     )
 

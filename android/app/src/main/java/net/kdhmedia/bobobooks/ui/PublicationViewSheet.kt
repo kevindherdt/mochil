@@ -67,7 +67,6 @@ internal fun PublicationViewSheet(
                         label = { Text(publicationGroupLabel(choice)) },
                     )
                 }
-                if (LocalExpandedMobileNavigation.current) FilterChip(selected = state.grouping == PublicationGrouping.Collections, onClick = { onGrouping(PublicationGrouping.Collections); onClose() }, label = { Text("Collections") })
             }
             if (plain) {
                 SheetLabel("Order by")

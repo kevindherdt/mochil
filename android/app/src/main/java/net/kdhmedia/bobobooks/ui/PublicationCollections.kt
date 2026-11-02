@@ -52,51 +52,7 @@ internal fun PublicationCollections(
     val selected = state.selectedCollection
     if (selected == null) {
         if (state.collections.isEmpty()) return PublicationEmpty("No collections yet. Long-press a book or series to create one.")
-        // Covers: two tiles to a row; List: flat rows. The same switch the books use.
-        if (state.currentLayout() == PublicationLayout.Covers) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            gridItems(state.collections, key = { it.id }) { collection ->
-                val cover = collectionCoverUrl(collection)
-                Column(
-                    Modifier.gridCard().clickable(role = Role.Button, onClickLabel = "Open ${collection.name}") { onOpen(collection) }.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // The first cover in front and, for several books, a stack behind it: the same tile the series use.
-                    Box(Modifier.fillMaxWidth().aspectRatio(0.75f), contentAlignment = Alignment.Center) {
-                        Box(Modifier.fillMaxWidth(if (collection.count > 1) .88f else 1f)) {
-                            if (cover == null) Box(Modifier.fillMaxWidth().aspectRatio(0.75f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.FolderOpen, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-                            } else {
-                                if (collection.count > 1) SeriesStack(cover, header, collection.name, Modifier.fillMaxWidth().aspectRatio(0.75f))
-                                PublicationArtwork(cover, header, "Cover of ${collection.name}", Modifier.fillMaxWidth().aspectRatio(0.75f))
-                            }
-                            Surface(Modifier.align(Alignment.BottomEnd).padding(8.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
-                                Text("${collection.count}", Modifier.padding(horizontal = 7.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
-                    Text(collection.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${collection.count} ${if (collection.count == 1) "book" else "books"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        } else LazyColumn(Modifier.fillMaxSize()) {
-            items(state.collections, key = PublicationCollection::id) { collection ->
-                Column {
-                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open ${collection.name}") { onOpen(collection) }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        val cover = collectionCoverUrl(collection)
-                        if (cover == null) Icon(Icons.Outlined.FolderOpen, null, Modifier.size(width = 46.dp, height = 46.dp), tint = MaterialTheme.colorScheme.primary)
-                        else PublicationArtwork(cover, header, "Cover of ${collection.name}", Modifier.size(width = 46.dp, height = 69.dp).clip(RoundedCornerShape(6.dp)))
-                        Column(Modifier.weight(1f)) {
-                            Text(collection.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${collection.count} ${if (collection.count == 1) "item" else "items"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 76.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = .14f))
-                }
-            }
-        }
+        CollectionIndex(state.collections, state.currentLayout() == PublicationLayout.Covers, collectionCoverUrl, header, onOpen)
         return
     }
     BackHandler(onBack = onClose)

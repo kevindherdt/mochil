@@ -21,11 +21,11 @@ class MobileLibraryRailTest {
         )
         assertEquals(0, mobileRailSelectedIndex(MobileShellDestination.Home, "music", libraries, true, true))
         assertEquals(2, mobileRailSelectedIndex(MobileShellDestination.Library, "music", libraries, true, true))
-        assertEquals(3, mobileRailSelectedIndex(MobileShellDestination.Saved, "music", libraries, true, true))
+        assertEquals(3, mobileRailSelectedIndex(MobileShellDestination.Collections, "music", libraries, true, true))
         assertEquals(4, mobileRailSelectedIndex(MobileShellDestination.Sources, "music", libraries, true, true))
         assertEquals(5, mobileRailSelectedIndex(MobileShellDestination.Settings, "music", libraries, true, true))
         assertEquals(-1, mobileRailSelectedIndex(MobileShellDestination.Library, "missing", libraries, true, true))
-        assertEquals(-1, mobileRailSelectedIndex(MobileShellDestination.Saved, "music", libraries, false, true))
+        assertEquals(-1, mobileRailSelectedIndex(MobileShellDestination.Collections, "music", libraries, false, true))
         assertEquals(3, mobileRailSelectedIndex(MobileShellDestination.Sources, "music", libraries, false, true))
     }
 }

@@ -24,6 +24,7 @@ internal class PublicationCatalogueRepository(
         io { catalogue.series(credential, libraryId, cursor, query, bucket) }
     suspend fun authors(credential: DeviceCredential, libraryId: String, cursor: String?, query: String = "", bucket: String = "") =
         io { catalogue.authors(credential, libraryId, cursor, query, bucket) }
+    suspend fun allCollections(credential: DeviceCredential) = io { collections.listAll(credential) }
     suspend fun collections(credential: DeviceCredential, libraryId: String) =
         io { collections.list(credential, libraryId) }
     suspend fun collectionBooks(credential: DeviceCredential, collectionId: String) =

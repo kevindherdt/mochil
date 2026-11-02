@@ -15,7 +15,6 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.FilterChip
@@ -50,27 +49,25 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 
-/** One compact switcher for touch devices: the current place as a coloured icon and a chevron; the menu lists Home, every library, then Saved, Sources and Settings. */
+/** One compact switcher for touch devices: the current place as a coloured icon and a chevron; the menu lists Home, every library, then Collections, Sources and Settings. */
 @Composable
 internal fun MobileLibraryRail(
     libraries: List<LibrarySummary>,
     selectedLibrary: LibrarySummary?,
     destination: MobileShellDestination,
     onOpenHome: () -> Unit,
-    showSaved: Boolean,
+    showCollections: Boolean,
     showSources: Boolean,
-    onOpenSaved: () -> Unit,
+    onOpenCollections: () -> Unit,
     onOpenSources: () -> Unit,
     onOpenSettings: () -> Unit,
     onSelectLibrary: (LibrarySummary) -> Unit,
-    onOpenCollections: (() -> Unit)? = null,
-    collectionsOn: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val current = when (destination) {
         MobileShellDestination.Library -> selectedLibrary?.let { mediaKindStyle(it.kind) }?.let { Triple(it.icon, it.color, selectedLibrary.name) }
-        MobileShellDestination.Saved -> Triple(Icons.Default.Bookmark, muted, "Saved")
+        MobileShellDestination.Collections -> Triple(Icons.Outlined.FolderOpen, muted, "Collections")
         MobileShellDestination.Sources -> Triple(Icons.Outlined.Cloud, muted, "Sources")
         MobileShellDestination.Settings -> Triple(Icons.Default.Settings, muted, "Settings")
         else -> null
@@ -103,8 +100,7 @@ internal fun MobileLibraryRail(
                 val style = mediaKindStyle(library.kind)
                 entry(style.icon, style.color, library.name, library.count.takeIf { it > 0 }, isRailLibrarySelected(destination, selectedLibrary?.id, library.id)) { onSelectLibrary(library) }
             }
-            onOpenCollections?.let { entry(Icons.Outlined.FolderOpen, muted, "Collections", null, collectionsOn, it) }
-            if (showSaved) entry(Icons.Default.Bookmark, muted, "Saved", null, destination == MobileShellDestination.Saved, onOpenSaved)
+            if (showCollections) entry(Icons.Outlined.FolderOpen, muted, "Collections", null, destination == MobileShellDestination.Collections, onOpenCollections)
             if (showSources) entry(Icons.Outlined.Cloud, muted, "Sources", null, destination == MobileShellDestination.Sources, onOpenSources)
             entry(Icons.Default.Settings, muted, "Settings", null, destination == MobileShellDestination.Settings, onOpenSettings)
         }
@@ -117,10 +113,10 @@ internal val MOBILE_CONTENT_GUTTER = 16.dp
 internal fun isRailLibrarySelected(destination: MobileShellDestination, selectedLibraryId: String?, libraryId: String): Boolean =
     destination == MobileShellDestination.Library && libraryId == selectedLibraryId
 
-internal fun mobileRailSelectedIndex(destination: MobileShellDestination, selectedLibraryId: String?, libraries: List<LibrarySummary>, showSaved: Boolean, showSources: Boolean): Int = when (destination) {
+internal fun mobileRailSelectedIndex(destination: MobileShellDestination, selectedLibraryId: String?, libraries: List<LibrarySummary>, showCollections: Boolean, showSources: Boolean): Int = when (destination) {
     MobileShellDestination.Home -> 0
     MobileShellDestination.Library -> libraries.indexOfFirst { it.id == selectedLibraryId }.takeIf { it >= 0 }?.plus(1) ?: -1
-    MobileShellDestination.Saved -> if (showSaved) libraries.size + 1 else -1
-    MobileShellDestination.Sources -> if (showSources) libraries.size + 1 + (if (showSaved) 1 else 0) else -1
-    MobileShellDestination.Settings -> libraries.size + 1 + (if (showSaved) 1 else 0) + (if (showSources) 1 else 0)
+    MobileShellDestination.Collections -> if (showCollections) libraries.size + 1 else -1
+    MobileShellDestination.Sources -> if (showSources) libraries.size + 1 + (if (showCollections) 1 else 0) else -1
+    MobileShellDestination.Settings -> libraries.size + 1 + (if (showCollections) 1 else 0) + (if (showSources) 1 else 0)
 }

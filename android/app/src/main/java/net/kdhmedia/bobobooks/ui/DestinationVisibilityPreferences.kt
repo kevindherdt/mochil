@@ -3,7 +3,7 @@ package net.kdhmedia.bobobooks.ui
 import android.content.Context
 
 enum class OptionalDestination(val storageKey: String) {
-    Saved("saved"),
+    Collections("collections"),
     Sources("sources"),
 }
 

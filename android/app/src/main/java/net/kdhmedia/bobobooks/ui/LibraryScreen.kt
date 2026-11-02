@@ -122,9 +122,9 @@ fun LibraryScreen(
     onPlayAudio: (AudioTrack) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenHome: () -> Unit,
-    showSaved: Boolean,
+    showCollections: Boolean,
     showSources: Boolean,
-    onOpenSaved: () -> Unit,
+    onOpenCollections: () -> Unit,
     onOpenSources: () -> Unit,
 ) {
     var headerActions by remember { mutableStateOf<HeaderActionsContent?>(null) }
@@ -132,10 +132,7 @@ fun LibraryScreen(
     val headerSlot = remember(expandedNavigation) { if (expandedNavigation) null else { content: HeaderActionsContent? -> headerActions = content } }
     androidx.compose.runtime.CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
     Column(Modifier.fillMaxSize()) {
-            LibraryHeader(state, onSelectLibrary, onRetry, onOpenSettings, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources,
-                // Collections is a place within a book library, so it lives in the switcher menu.
-                if (state.selected?.isPublicationLibrary() == true) ({ onPublicationGrouping(PublicationGrouping.Collections) }) else null,
-                state.grouping == PublicationGrouping.Collections, headerActions)
+            LibraryHeader(state, onSelectLibrary, onRetry, onOpenSettings, onOpenHome, showCollections, showSources, onOpenCollections, onOpenSources, headerActions)
             when {
                 state.initialLoading -> AccessibleLoadingIndicator("Loading libraries", Modifier.fillMaxSize())
                 state.error != null && state.books.isEmpty() && state.series.isEmpty() && state.authors.isEmpty() -> CenteredStatus {
@@ -213,10 +210,10 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryHeader(state: LibraryState, onSelect: (LibrarySummary) -> Unit, onRetry: () -> Unit, onOpenSettings: () -> Unit, onOpenHome: () -> Unit, showSaved: Boolean, showSources: Boolean, onOpenSaved: () -> Unit, onOpenSources: () -> Unit, onOpenCollections: (() -> Unit)?, collectionsOn: Boolean, actions: HeaderActionsContent?) {
+private fun LibraryHeader(state: LibraryState, onSelect: (LibrarySummary) -> Unit, onRetry: () -> Unit, onOpenSettings: () -> Unit, onOpenHome: () -> Unit, showCollections: Boolean, showSources: Boolean, onOpenCollections: () -> Unit, onOpenSources: () -> Unit, actions: HeaderActionsContent?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = MOBILE_CONTENT_GUTTER)) {
         if (!LocalExpandedMobileNavigation.current) Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { MobileLibraryRail(state.libraries, state.selected, MobileShellDestination.Library, onOpenHome, showSaved, showSources, onOpenSaved, onOpenSources, onOpenSettings, onSelect, onOpenCollections, collectionsOn) }
+            Box(Modifier.weight(1f)) { MobileLibraryRail(state.libraries, state.selected, MobileShellDestination.Library, onOpenHome, showCollections, showSources, onOpenCollections, onOpenSources, onOpenSettings, onSelect) }
             actions?.invoke(this)
         }
         if (state.offlineOnly) Row(verticalAlignment = Alignment.CenterVertically) {
