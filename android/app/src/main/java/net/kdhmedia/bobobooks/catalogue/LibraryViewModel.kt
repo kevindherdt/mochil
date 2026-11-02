@@ -97,9 +97,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             copy(
                 selected = library, books = emptyList(), series = emptyList(), authors = emptyList(), selectedSeries = null, selectedAuthor = null, selectedBook = null,
                 expandedSeries = null, seriesBooks = emptyList(), groupNextCursor = null, query = "", bucket = "", nextCursor = null, error = null,
+                grouping = grouping.startingView(),
             )
         }
         navigation.select(library.id)
+        navigation.setGrouping(mutableState.value.grouping)
         if (mutableState.value.offlineOnly) {
             val available = downloads.list().map(DownloadedPublication::asBookSummary)
             update { copy(downloadedBooks = available, downloadedOnly = library.isPublicationLibrary() && available.any { it.libraryId == library.id }, grouping = if (library.isPublicationLibrary()) PublicationGrouping.Books else grouping) }

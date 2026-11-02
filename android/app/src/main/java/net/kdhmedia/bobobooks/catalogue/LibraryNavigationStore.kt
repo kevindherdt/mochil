@@ -9,7 +9,7 @@ import org.json.JSONObject
 internal class LibraryNavigationStore(context: Context) {
     private val preferences = context.getSharedPreferences("library_navigation", Context.MODE_PRIVATE)
 
-    fun grouping(): PublicationGrouping = preferences.enumValue("grouping", PublicationGrouping.Series)
+    fun grouping(): PublicationGrouping = preferences.enumValue("grouping", PublicationGrouping.Series).startingView()
     fun sort(): String = preferences.getString("sort", "")?.takeIf { it in setOf("", "author", "series", "recent") } ?: ""
     fun setSort(sort: String) { preferences.edit().putString("sort", sort).apply() }
     fun seriesLayout(): PublicationLayout = preferences.enumValue("series_layout", PublicationLayout.Covers)
@@ -56,3 +56,12 @@ internal object LibraryDirectoryCodec {
 
 private inline fun <reified T : Enum<T>> SharedPreferences.enumValue(key: String, fallback: T): T =
     runCatching { enumValueOf<T>(getString(key, fallback.name) ?: fallback.name) }.getOrDefault(fallback)
+
+/**
+ * The view a library opens on. "In progress" and "Collections" are short trips, not places to live: remembering them made a library
+ * open on a handful of books until another view was picked, so they fall back to the series view.
+ */
+internal fun PublicationGrouping.startingView(): PublicationGrouping = when (this) {
+    PublicationGrouping.Continue, PublicationGrouping.Collections -> PublicationGrouping.Series
+    else -> this
+}
