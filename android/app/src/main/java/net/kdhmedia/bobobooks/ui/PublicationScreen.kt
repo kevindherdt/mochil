@@ -285,7 +285,7 @@ private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (Public
             .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
             PrimaryGroupings.forEach { grouping ->
                 val on = grouping == selected
                 Row(
@@ -293,12 +293,12 @@ private fun PublicationModeTabs(selected: PublicationGrouping, onSelect: (Public
                         .bringIntoViewRequester(requesters.getValue(grouping))
                         .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                         .selectable(on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(grouping) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     Icon(publicationGroupingIcon(grouping), publicationTabLabel(grouping), Modifier.size(22.dp), tint = tint)
-                    if (on) Text(publicationTabLabel(grouping), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
+                    if (on) Text(publicationTabLabel(grouping), Modifier.padding(start = 5.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
                 }
             }
         }
