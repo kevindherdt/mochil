@@ -4,7 +4,7 @@ import { createReadingDashboard } from "./reading-dashboard.js?v=17";
 import { createJumpBackIn } from "./jump-back-in.js?v=16";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=13";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
-import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=105";
+import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=106";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=5";
 import { createBookSelection } from "./book-selection.js?v=4";
@@ -36,7 +36,7 @@ import { createPublicationDestinations } from "./publication-destinations.js?v=9
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
 import { createEditorMenu } from "./editor-link.js?v=5";
-import { createModuleMenus } from "./hermes-link.js?v=1";
+import { createModuleMenus } from "./hermes-link.js?v=2";
 import { followKeyboard } from "./keyboard-viewport.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);

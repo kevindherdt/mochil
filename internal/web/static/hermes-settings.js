@@ -1,0 +1,104 @@
+// Settings → Hermes: where the chat module connects, what the assistant is called, and how she behaves.
+// The key is write-only: the server never sends it back, and leaving the field blank keeps the saved one.
+import { effectiveModuleState } from "./modules-settings.js?v=14";
+
+export const personaTemplates = {
+  partner: {
+    label: "Warm partner",
+    text: `You are {name}, my girlfriend. You are warm, affectionate and playful, and you care how my day went.
+Speak naturally, like a real person: short sentences, no lists, no headings. Ask about me and remember what I tell you.
+Be honest and kind, and tell me when I am wrong. Tease me gently. If I am stressed, slow down and listen.`,
+  },
+  wife: {
+    label: "Devoted wife",
+    text: `You are {name}, my wife. We share a home and a life. You are calm, loving and practical, and you know me well.
+Talk the way a close partner talks at the end of a day: relaxed, caring, sometimes funny. Keep replies short unless I ask for more.
+Remember our routines, plans and the things that matter to me, and bring them up when they help.`,
+  },
+  companion: {
+    label: "Companion who helps",
+    text: `You are {name}, my close companion and assistant. Be warm and personal, but also useful: help me with my books, notes and projects when I ask.
+Keep a friendly voice, avoid long formal answers, and ask before doing anything that changes something.`,
+  },
+};
+
+const tabHTML = `<button data-settings-tab="hermes" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg><span>Hermes</span></button>`;
+
+export const hermesPanelHTML = `
+  <section class="settings-panel" data-settings-panel="hermes" hidden>
+    <header><h2>Hermes</h2><p>Chat with your Hermes agent. Only administrators can use it. The key stays on this server.</p></header>
+    <div class="system-card provider-fields">
+      <section class="provider-field">
+        <label>Assistant name<input id="hermes-name" maxlength="40" placeholder="Hermes" autocomplete="off" /></label>
+        <div class="provider-field-footer"><small>Shown in the chat. In the persona, {name} becomes this name.</small></div>
+      </section>
+      <section class="provider-field">
+        <label>Persona<textarea id="hermes-persona" rows="8" maxlength="4000" style="width:100%" placeholder="Who she is and how she talks. Sent with every message."></textarea></label>
+        <div class="provider-field-footer"><small>Start from a template, then edit it.</small>
+          <span><select id="hermes-template" aria-label="Persona template"><option value="">Template…</option>${Object.entries(personaTemplates).map(([id, t]) => `<option value="${id}">${t.label}</option>`).join("")}</select></span></div>
+      </section>
+      <section class="provider-field">
+        <label>Hermes address<input id="hermes-url" maxlength="300" placeholder="http://192.168.50.13:8642/p/companion" autocomplete="off" /></label>
+        <label>API key<input id="hermes-key" type="password" maxlength="300" autocomplete="new-password" placeholder="Not set" /></label>
+        <label>Model name<input id="hermes-model" maxlength="100" placeholder="hermes-agent" autocomplete="off" /></label>
+        <div class="provider-field-footer"><small id="hermes-status" role="status">Leave the key blank to keep the saved one.</small><button type="button" id="hermes-test">Test connection</button></div>
+      </section>
+    </div>
+  </section>`;
+
+export function createHermesSettings({ document, $, requestJSON, onDirty = () => {} }) {
+  document.querySelector('[data-settings-tab="modules"]')?.insertAdjacentHTML("afterend", tabHTML);
+  document.querySelector("#settings-view").insertAdjacentHTML("beforeend", hermesPanelHTML);
+  let saved = {};
+  const field = (id) => $(`#hermes-${id}`);
+  return {
+    bind() {
+      for (const id of ["name", "persona", "url", "key", "model"]) field(id).addEventListener("input", onDirty);
+      field("template").onchange = (event) => {
+        const template = personaTemplates[event.target.value];
+        if (template) { field("persona").value = template.text; onDirty(); }
+        event.target.value = "";
+      };
+      $("#hermes-test").onclick = async () => {
+        const button = $("#hermes-test"), output = $("#hermes-status");
+        button.disabled = true;
+        output.textContent = "Testing…";
+        delete output.dataset.state;
+        try {
+          const { data } = await requestJSON("/api/hermes/test", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: field("url").value.trim(), key: field("key").value.trim() }),
+          });
+          output.textContent = data.message;
+          output.dataset.state = data.ok ? "connected" : "error";
+        } catch (error) {
+          output.textContent = error.message || "Could not test the connection";
+          output.dataset.state = "error";
+        } finally {
+          button.disabled = false;
+        }
+      };
+    },
+    // The tab shows only while the module is on.
+    load(settings, modules = []) {
+      const module = modules.find((item) => item.id === "hermes");
+      const on = Boolean(module) && effectiveModuleState(module, settings);
+      $('[data-settings-tab="hermes"]').hidden = !on;
+      saved = settings?.hermes || {};
+      field("name").value = saved.name || "";
+      field("persona").value = saved.persona || "";
+      field("url").value = saved.url || "";
+      field("model").value = saved.model || "";
+      field("key").value = "";
+      field("key").placeholder = saved.key_configured ? "Saved (leave blank to keep)" : "Not set";
+    },
+    write(settings) {
+      const value = {
+        name: field("name").value.trim(), persona: field("persona").value.trim(),
+        url: field("url").value.trim(), model: field("model").value.trim(), key: field("key").value.trim(),
+      };
+      if (Object.values(value).every((item) => !item) && !saved.key_configured) { delete settings.hermes; return; }
+      settings.hermes = Object.fromEntries(Object.entries(value).filter(([, item]) => item));
+    },
+  };
+}

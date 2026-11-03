@@ -77,3 +77,101 @@ func TestHermesIsAdministratorOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestHermesChatsAreListedOpenedRenamedAndDeletedPerAccount(t *testing.T) {
+	var renamed, deleted, system string
+	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/sessions" && r.Method == http.MethodGet:
+			_, _ = io.WriteString(w, `{"data":[
+				{"id":"opds-kev-c1234567890abcdef","title":"Good morning","message_count":4,"last_active":10},
+				{"id":"opds-kev-c2234567890abcdef","title":"","preview":"What should I read","message_count":2,"last_active":20},
+				{"id":"opds-kev-cempty0000000000","title":"Empty","message_count":0,"last_active":30},
+				{"id":"opds-other-c1234567890abcdef","title":"Someone else","message_count":3,"last_active":40},
+				{"id":"20261103_discord","title":"Discord","message_count":3,"last_active":50}],"has_more":false}`)
+		case strings.HasSuffix(r.URL.Path, "/messages"):
+			_, _ = io.WriteString(w, `{"data":[{"role":"user","content":"hi"},{"role":"assistant","content":"","tool_calls":[{}]},{"role":"tool","content":"x"},{"role":"assistant","content":"hello"}]}`)
+		case r.Method == http.MethodPatch:
+			b, _ := io.ReadAll(r.Body)
+			renamed = r.URL.Path + " " + string(b)
+			_, _ = io.WriteString(w, `{}`)
+		case r.Method == http.MethodDelete:
+			deleted = r.URL.Path
+			_, _ = io.WriteString(w, `{}`)
+		case r.URL.Path == "/v1/chat/completions":
+			b, _ := io.ReadAll(r.Body)
+			system = string(b)
+			_, _ = io.WriteString(w, "data: [DONE]\n\n")
+		}
+	}))
+	defer hermes.Close()
+	m := &multiServer{cfg: MultiConfig{Username: "Kev", Hermes: appconfig.Hermes{URL: hermes.URL, Key: "k", Name: "Mia", Persona: "You are {name}, warm."}}}
+
+	list := httptest.NewRecorder()
+	m.apiHermes(list, httptest.NewRequest(http.MethodGet, "/api/hermes/chats", nil))
+	body := list.Body.String()
+	if !strings.Contains(body, `"c2234567890abcdef"`) || strings.Index(body, "c2234567890abcdef") > strings.Index(body, "c1234567890abcdef") {
+		t.Fatalf("not newest first: %s", body)
+	}
+	for _, bad := range []string{"Someone else", "Discord", "Empty"} {
+		if strings.Contains(body, bad) {
+			t.Fatalf("%q must not be listed: %s", bad, body)
+		}
+	}
+	if !strings.Contains(body, "What should I read") {
+		t.Fatalf("a chat without a title uses its first words: %s", body)
+	}
+
+	open := httptest.NewRecorder()
+	m.apiHermes(open, httptest.NewRequest(http.MethodGet, "/api/hermes/chats/c1234567890abcdef", nil))
+	if strings.Contains(open.Body.String(), "tool") || !strings.Contains(open.Body.String(), `"hello"`) || strings.Count(open.Body.String(), `"role"`) != 2 {
+		t.Fatalf("messages: %s", open.Body.String())
+	}
+
+	rename := httptest.NewRecorder()
+	m.apiHermes(rename, httptest.NewRequest(http.MethodPatch, "/api/hermes/chats/c1234567890abcdef", strings.NewReader(`{"title":"Plans"}`)))
+	del := httptest.NewRecorder()
+	m.apiHermes(del, httptest.NewRequest(http.MethodDelete, "/api/hermes/chats/c1234567890abcdef", nil))
+	if !strings.Contains(renamed, "opds-kev-c1234567890abcdef") || !strings.Contains(renamed, `"title":"Plans"`) || deleted != "/api/sessions/opds-kev-c1234567890abcdef" {
+		t.Fatalf("rename %q delete %q", renamed, deleted)
+	}
+	bad := httptest.NewRecorder()
+	m.apiHermes(bad, httptest.NewRequest(http.MethodDelete, "/api/hermes/chats/..%2F..%2Fetc", nil))
+	if bad.Code != http.StatusNotFound {
+		t.Fatalf("a bad chat id must be refused: %d", bad.Code)
+	}
+
+	chat := httptest.NewRecorder()
+	m.apiHermes(chat, httptest.NewRequest(http.MethodPost, "/api/hermes/chat", strings.NewReader(`{"session":"c1234567890abcdef","message":"hi"}`)))
+	if !strings.Contains(system, `"role":"system"`) || !strings.Contains(system, "You are Mia, warm.") {
+		t.Fatalf("persona with the assistant's name was not sent: %s", system)
+	}
+}
+
+func TestHermesConnectionTestUsesTheSavedKeyWhenBlank(t *testing.T) {
+	var seen string
+	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = r.Header.Get("Authorization")
+		if r.URL.Path == "/v1/models" && seen != "Bearer saved" {
+			http.Error(w, "no", http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.WriteString(w, `{}`)
+	}))
+	defer hermes.Close()
+	m := &multiServer{cfg: MultiConfig{Hermes: appconfig.Hermes{URL: "http://127.0.0.1:1", Key: "saved"}}}
+	test := func(body string) string {
+		w := httptest.NewRecorder()
+		m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/test", strings.NewReader(body)))
+		return w.Body.String()
+	}
+	if got := test(`{"url":"` + hermes.URL + `","key":""}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("saved key: %s", got)
+	}
+	if got := test(`{"url":"` + hermes.URL + `","key":"wrong"}`); !strings.Contains(got, "refused the key") {
+		t.Fatalf("wrong key: %s", got)
+	}
+	if got := test(`{"url":"http://127.0.0.1:1","key":"x"}`); !strings.Contains(got, "did not answer") {
+		t.Fatalf("unreachable: %s", got)
+	}
+}

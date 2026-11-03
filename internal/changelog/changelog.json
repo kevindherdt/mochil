@@ -7,7 +7,12 @@
    "new": [
     "Hermes chat (optional module): talk to your Hermes Agent from the website at /hermes, with streaming replies, stop, and a list of conversations. Hermes keeps the memory; BoboBooks only relays the chat and keeps the Hermes key on the server",
     "Switch it on in Settings → Modules after adding hermes.url and hermes.key to the config",
-    "Only administrators can use the Hermes chat, and it talks to a separate Hermes profile (its own memory, no terminal or file tools) so your main Hermes is unaffected"
+    "Only administrators can use the Hermes chat, and it talks to a separate Hermes profile (its own memory, no terminal or file tools) so your main Hermes is unaffected",
+    "Settings has a Hermes tab: address, key (write-only), model, the assistant's name, and a persona you can start from a template and edit, with a Test connection button",
+    "Chats are saved on the server (as Hermes sessions): start a chat on one device and open it on another; rename or delete from the list. A reply that finishes after you close the tab is still saved"
+   ],
+   "changes": [
+    "The Hermes menu entry opens in the same window, and the back arrow returns to where you were"
    ]
   },
   {

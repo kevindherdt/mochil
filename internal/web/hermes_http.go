@@ -8,47 +8,142 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
+
+	"opdshelf/internal/appconfig"
 )
 
-// The Hermes module is a thin, authenticated pass-through to a Hermes Agent API
-// server. The Hermes key lives in the server config and never reaches a browser
-// or an app. Conversations are kept by Hermes itself: the client names a
-// session and Hermes loads that session's history, so only the new message is
-// sent each turn.
+// The Hermes module is a thin, administrator-only pass-through to a Hermes Agent API server. The key lives in the
+// server config and never reaches a browser or an app. Conversations are Hermes sessions: Hermes stores them, and
+// BoboBooks lists, opens, renames and deletes the ones that belong to the signed-in account. A chat is a Hermes
+// session whose id is "opds-<account>-<chat id>", so one account cannot open another's chat.
 
 const maximumHermesRequestBytes = 256 << 10
 
-var hermesSessionPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{7,47}$`)
+var (
+	hermesChatIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{7,47}$`)
+	hermesNotAlnum      = regexp.MustCompile(`[^a-z0-9]+`)
+)
 
 type hermesChatRequest struct {
 	Session string `json:"session"`
 	Message string `json:"message"`
 }
 
-func (m *multiServer) hermesConfigured() bool {
-	return strings.TrimSpace(m.cfg.Hermes.URL) != "" && strings.TrimSpace(m.cfg.Hermes.Key) != ""
+// hermesSettings reads the Hermes block from the live config file, so changes saved in Settings apply at once without
+// a restart. The values the server started with are the fallback.
+func (m *multiServer) hermesSettings() appconfig.Hermes {
+	if m.cfg.ConfigJSON != nil {
+		if data, err := m.cfg.ConfigJSON(); err == nil {
+			var document struct {
+				Hermes *appconfig.Hermes `json:"hermes"`
+			}
+			if json.Unmarshal(data, &document) == nil && document.Hermes != nil {
+				return *document.Hermes
+			}
+		}
+	}
+	return m.cfg.Hermes
 }
 
-func (m *multiServer) hermesURL(path string) (string, bool) {
-	base, err := url.Parse(strings.TrimRight(strings.TrimSpace(m.cfg.Hermes.URL), "/"))
+func hermesConfigured(settings appconfig.Hermes) bool {
+	return strings.TrimSpace(settings.URL) != "" && strings.TrimSpace(settings.Key) != ""
+}
+
+func hermesURL(settings appconfig.Hermes, path string) (string, bool) {
+	base, err := url.Parse(strings.TrimRight(strings.TrimSpace(settings.URL), "/"))
 	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" {
 		return "", false
 	}
 	return base.String() + path, true
 }
 
+func hermesAssistantName(settings appconfig.Hermes) string {
+	if name := strings.TrimSpace(settings.Name); name != "" {
+		return name
+	}
+	return "Hermes"
+}
+
+// hermesPersona is the standing guidance sent with every message, with {name} replaced by the assistant's name.
+func hermesPersona(settings appconfig.Hermes) string {
+	persona := strings.TrimSpace(settings.Persona)
+	if persona == "" {
+		return ""
+	}
+	return strings.ReplaceAll(persona, "{name}", hermesAssistantName(settings))
+}
+
+// hermesSessionPrefix names the Hermes sessions of one account.
+func (m *multiServer) hermesSessionPrefix(r *http.Request) string {
+	account := hermesNotAlnum.ReplaceAllString(strings.ToLower(m.readingAccount(r)), "")
+	if len(account) > 16 {
+		account = account[:16]
+	}
+	return "opds-" + account + "-"
+}
+
 func (m *multiServer) apiHermes(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	switch strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/hermes"), "/") {
-	case "status":
+	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/hermes"), "/")
+	switch {
+	case rest == "status":
 		m.hermesStatus(w, r)
-	case "chat":
+	case rest == "test":
+		m.hermesTest(w, r)
+	case rest == "chat":
 		m.hermesChat(w, r)
+	case rest == "chats":
+		m.hermesChatList(w, r)
+	case strings.HasPrefix(rest, "chats/"):
+		m.hermesChatOne(w, r, strings.TrimPrefix(rest, "chats/"))
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+// hermesCall sends one authenticated request to Hermes.
+func hermesCall(ctx context.Context, settings appconfig.Hermes, method, path string, body []byte, accept string) (*http.Response, error) {
+	address, ok := hermesURL(settings, path)
+	if !ok {
+		return nil, context.Canceled
+	}
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	request, err := http.NewRequestWithContext(ctx, method, address, reader)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(settings.Key))
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if accept != "" {
+		request.Header.Set("Accept", accept)
+	}
+	return (&http.Client{}).Do(request)
+}
+
+// hermesProbe says whether a Hermes server answers, and whether it accepts the key.
+func hermesProbe(ctx context.Context, settings appconfig.Hermes) (reachable, authorized bool) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	health, err := hermesCall(ctx, settings, http.MethodGet, "/health", nil, "")
+	if err != nil {
+		return false, false
+	}
+	health.Body.Close()
+	models, err := hermesCall(ctx, settings, http.MethodGet, "/v1/models", nil, "")
+	if err != nil {
+		return true, false
+	}
+	models.Body.Close()
+	return true, models.StatusCode == http.StatusOK
 }
 
 // hermesStatus says whether Hermes is set up and answering, without exposing the address or key.
@@ -57,30 +152,226 @@ func (m *multiServer) hermesStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	status := map[string]any{"configured": m.hermesConfigured(), "reachable": false}
-	if address, ok := m.hermesURL("/health"); ok && m.hermesConfigured() {
-		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
-		defer cancel()
-		if request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil); err == nil {
-			if response, err := http.DefaultClient.Do(request); err == nil {
-				response.Body.Close()
-				status["reachable"] = response.StatusCode == http.StatusOK
-			}
-		}
+	settings := m.hermesSettings()
+	status := map[string]any{"configured": hermesConfigured(settings), "reachable": false, "name": hermesAssistantName(settings)}
+	if status["configured"] == true {
+		reachable, authorized := hermesProbe(r.Context(), settings)
+		status["reachable"] = reachable && authorized
+		status["authorized"] = authorized
 	}
 	writeJSON(w, http.StatusOK, status)
 }
 
-// hermesChat sends one message into a Hermes session and relays the streamed reply (server-sent events).
+// hermesTest checks an address and key typed in Settings (a blank key means the saved one) without saving them.
+func (m *multiServer) hermesTest(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var input struct {
+		URL string `json:"url"`
+		Key string `json:"key"`
+	}
+	if err := decodeJSONRequest(w, r, 4<<10, &input, true); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request"})
+		return
+	}
+	settings := m.hermesSettings()
+	if strings.TrimSpace(input.URL) != "" {
+		settings.URL = input.URL
+	}
+	if strings.TrimSpace(input.Key) != "" {
+		settings.Key = input.Key
+	}
+	if _, ok := hermesURL(settings, ""); !ok || strings.TrimSpace(settings.URL) == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": "Enter the Hermes address, for example http://192.168.50.13:8642"})
+		return
+	}
+	if strings.TrimSpace(settings.Key) == "" {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": "Enter the Hermes API key"})
+		return
+	}
+	reachable, authorized := hermesProbe(r.Context(), settings)
+	switch {
+	case !reachable:
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": "Hermes did not answer at that address"})
+	case !authorized:
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": "Hermes answered but refused the key"})
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Connected to Hermes"})
+	}
+}
+
+type hermesChatSummary struct {
+	ID      string  `json:"id"`
+	Title   string  `json:"title"`
+	Updated float64 `json:"updated"`
+	Count   int     `json:"count"`
+}
+
+// hermesChatList returns this account's Hermes sessions, newest first.
+func (m *multiServer) hermesChatList(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	settings := m.hermesSettings()
+	if !hermesConfigured(settings) {
+		writeJSON(w, http.StatusOK, map[string]any{"chats": []hermesChatSummary{}})
+		return
+	}
+	prefix := m.hermesSessionPrefix(r)
+	chats := []hermesChatSummary{}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	for offset := 0; offset < 1000; offset += 100 {
+		response, err := hermesCall(ctx, settings, http.MethodGet, "/api/sessions?limit=100&offset="+strconv.Itoa(offset), nil, "")
+		if err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Hermes is not reachable"})
+			return
+		}
+		var page struct {
+			Data []struct {
+				ID           string  `json:"id"`
+				Title        string  `json:"title"`
+				Preview      string  `json:"preview"`
+				MessageCount int     `json:"message_count"`
+				LastActive   float64 `json:"last_active"`
+				StartedAt    float64 `json:"started_at"`
+			} `json:"data"`
+			HasMore bool `json:"has_more"`
+		}
+		decodeErr := json.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(&page)
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK || decodeErr != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Hermes refused the request"})
+			return
+		}
+		for _, session := range page.Data {
+			id, ok := strings.CutPrefix(session.ID, prefix)
+			if !ok || !hermesChatIDPattern.MatchString(id) || session.MessageCount == 0 {
+				continue
+			}
+			title := strings.TrimSpace(session.Title)
+			if title == "" {
+				title = strings.TrimSpace(session.Preview)
+			}
+			if title == "" {
+				title = "New chat"
+			}
+			if len([]rune(title)) > 60 {
+				title = string([]rune(title)[:59]) + "…"
+			}
+			updated := session.LastActive
+			if updated == 0 {
+				updated = session.StartedAt
+			}
+			chats = append(chats, hermesChatSummary{ID: id, Title: title, Updated: updated, Count: session.MessageCount})
+		}
+		if !page.HasMore {
+			break
+		}
+	}
+	sort.Slice(chats, func(i, j int) bool { return chats[i].Updated > chats[j].Updated })
+	writeJSON(w, http.StatusOK, map[string]any{"chats": chats})
+}
+
+type hermesMessage struct {
+	Role string `json:"role"`
+	Text string `json:"text"`
+}
+
+// hermesChatOne opens, renames or deletes one chat.
+func (m *multiServer) hermesChatOne(w http.ResponseWriter, r *http.Request, id string) {
+	settings := m.hermesSettings()
+	if !hermesConfigured(settings) || !hermesChatIDPattern.MatchString(id) {
+		http.NotFound(w, r)
+		return
+	}
+	path := "/api/sessions/" + url.PathEscape(m.hermesSessionPrefix(r)+id)
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	switch r.Method {
+	case http.MethodGet:
+		response, err := hermesCall(ctx, settings, http.MethodGet, path+"/messages", nil, "")
+		if err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Hermes is not reachable"})
+			return
+		}
+		defer response.Body.Close()
+		if response.StatusCode == http.StatusNotFound {
+			writeJSON(w, http.StatusOK, map[string]any{"messages": []hermesMessage{}})
+			return
+		}
+		var body struct {
+			Data []struct {
+				Role    string `json:"role"`
+				Content any    `json:"content"`
+			} `json:"data"`
+		}
+		if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 16<<20)).Decode(&body) != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Hermes refused the request"})
+			return
+		}
+		messages := []hermesMessage{}
+		for _, item := range body.Data {
+			text, _ := item.Content.(string)
+			if (item.Role != "user" && item.Role != "assistant") || strings.TrimSpace(text) == "" {
+				continue
+			}
+			messages = append(messages, hermesMessage{Role: item.Role, Text: text})
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"messages": messages})
+	case http.MethodPatch:
+		var input struct {
+			Title string `json:"title"`
+		}
+		title := ""
+		if err := decodeJSONRequest(w, r, 4<<10, &input, true); err == nil {
+			title = strings.TrimSpace(input.Title)
+		}
+		if title == "" || len(title) > 200 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "A title is required"})
+			return
+		}
+		body, _ := json.Marshal(map[string]string{"title": title})
+		hermesRelay(w, ctx, settings, http.MethodPatch, path, body)
+	case http.MethodDelete:
+		hermesRelay(w, ctx, settings, http.MethodDelete, path, nil)
+	default:
+		w.Header().Set("Allow", "GET, PATCH, DELETE")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+// hermesRelay performs a Hermes call and answers with a small JSON result.
+func hermesRelay(w http.ResponseWriter, ctx context.Context, settings appconfig.Hermes, method, path string, body []byte) {
+	response, err := hermesCall(ctx, settings, method, path, body, "")
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Hermes is not reachable"})
+		return
+	}
+	defer response.Body.Close()
+	if response.StatusCode >= 300 && response.StatusCode != http.StatusNotFound {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Hermes refused the request"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// hermesChat sends one message into a Hermes session and relays the streamed reply (server-sent events). The request
+// to Hermes runs to the end even if the browser goes away, so the reply is saved in the session and any device can
+// open it afterwards.
 func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	address, ok := m.hermesURL("/v1/chat/completions")
-	if !m.hermesConfigured() || !ok {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Hermes is not set up. Add hermes.url and hermes.key to the config."})
+	settings := m.hermesSettings()
+	if !hermesConfigured(settings) {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Hermes is not set up. Open Settings, Hermes, and enter the address and key."})
 		return
 	}
 	var input hermesChatRequest
@@ -89,33 +380,37 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input.Message = strings.TrimSpace(input.Message)
-	if input.Message == "" || !hermesSessionPattern.MatchString(input.Session) {
+	if input.Message == "" || !hermesChatIDPattern.MatchString(input.Session) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "A message and a session id are required"})
 		return
 	}
-	model := strings.TrimSpace(m.cfg.Hermes.Model)
+	model := strings.TrimSpace(settings.Model)
 	if model == "" {
 		model = "hermes-agent"
 	}
-	body, _ := json.Marshal(map[string]any{
-		"model":    model,
-		"stream":   true,
-		"messages": []map[string]string{{"role": "user", "content": input.Message}},
-	})
-	request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, address, bytes.NewReader(body))
+	messages := []map[string]string{}
+	if persona := hermesPersona(settings); persona != "" {
+		messages = append(messages, map[string]string{"role": "system", "content": persona})
+	}
+	messages = append(messages, map[string]string{"role": "user", "content": input.Message})
+	body, _ := json.Marshal(map[string]any{"model": model, "stream": true, "messages": messages})
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Minute)
+	defer cancel()
+	address, ok := hermesURL(settings, "/v1/chat/completions")
+	if !ok {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "The Hermes address is not valid"})
+		return
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
 	if err != nil {
 		http.Error(w, "Hermes request failed", http.StatusInternalServerError)
 		return
 	}
-	// Sessions are namespaced by account so one person's id cannot continue another's conversation.
-	account := regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(strings.ToLower(m.readingAccount(r)), "")
-	if len(account) > 16 {
-		account = account[:16]
-	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "text/event-stream")
-	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(m.cfg.Hermes.Key))
-	request.Header.Set("X-Hermes-Session-Id", "opds-"+account+"-"+input.Session)
+	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(settings.Key))
+	request.Header.Set("X-Hermes-Session-Id", m.hermesSessionPrefix(r)+input.Session)
 	response, err := (&http.Client{}).Do(request)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Hermes is not reachable"})
@@ -132,13 +427,13 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	flusher, _ := w.(http.Flusher)
 	buffer := make([]byte, 4<<10)
+	clientGone := false
 	for {
 		n, readErr := response.Body.Read(buffer)
-		if n > 0 {
+		if n > 0 && !clientGone {
 			if _, err := w.Write(buffer[:n]); err != nil {
-				return
-			}
-			if flusher != nil {
+				clientGone = true // keep reading so Hermes finishes and saves the whole reply
+			} else if flusher != nil {
 				flusher.Flush()
 			}
 		}

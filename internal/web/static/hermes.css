@@ -41,3 +41,5 @@ body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 syst
   .hm-side.open { transform: none; box-shadow: 0 0 40px #000a; }
   .hm-menu { display: inline-block; }
 }
+.hm-rename { flex: 1; min-width: 0; margin: .25rem; background: var(--bg); color: inherit; border: 1px solid var(--accent); border-radius: 6px; padding: .35rem .5rem; font: inherit; }
+.hm-list button.hm-del { font-size: .8rem; }

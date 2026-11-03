@@ -12,7 +12,7 @@ export async function hermesAvailable(fetchImpl) {
   }
 }
 
-export function createHermesMenu({ onChange = () => {}, fetchImpl = null, open = () => globalThis.open?.("/hermes", "_blank", "noopener") } = {}) {
+export function createHermesMenu({ onChange = () => {}, fetchImpl = null, open = () => globalThis.location?.assign("/hermes") } = {}) {
   let available = false;
   const menu = {
     available: () => available,
