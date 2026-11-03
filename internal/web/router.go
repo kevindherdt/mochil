@@ -40,6 +40,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		m.serveStatic(w, r, "static/import.html")
+	case r.URL.Path == "/api/avatar" || strings.HasPrefix(r.URL.Path, "/api/avatar/"):
+		m.apiAvatar(w, r)
 	case r.URL.Path == "/api/hermes" || strings.HasPrefix(r.URL.Path, "/api/hermes/"):
 		m.apiHermes(w, r)
 	case r.URL.Path == "/hermes":

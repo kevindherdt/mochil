@@ -95,6 +95,11 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 		policy = strings.Replace(policy, "script-src 'self'", "script-src 'self' blob:", 1)
 		policy = strings.Replace(policy, "base-uri 'none'", "base-uri 'self'", 1)
 	}
+	if name == "static/hermes.html" {
+		// The optional avatar draws a Live2D model whose Cubism core is WebAssembly. This allows compiling
+		// WebAssembly on this page only; it does not allow eval.
+		policy = strings.Replace(policy, "script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", 1)
+	}
 	w.Header().Set("Content-Security-Policy", policy)
 	if r.Header.Get("If-None-Match") == asset.etag {
 		w.WriteHeader(http.StatusNotModified)

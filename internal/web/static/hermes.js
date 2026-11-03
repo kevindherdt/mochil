@@ -3,6 +3,7 @@
 import { createSpeaker } from "./hermes-voice.js?v=1";
 import { createListener } from "./hermes-listen.js?v=1";
 import { createTalk } from "./hermes-talk.js?v=1";
+import { createAvatar } from "./hermes-avatar.js?v=3";
 
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
@@ -55,14 +56,20 @@ const state = { name: "Hermes", chats: [], current: read("bobobooks-hermes-curre
   voice: { on: read("bobobooks-hermes-speak") === "1", id: undefined, name: "", available: false } };
 // Which "Read aloud" button is playing, so it can say Stop and go back when the speech ends.
 let reading = null;
+const voiceAudio = new Audio();
+let avatar = null; // the Live2D avatar, while it is switched on
 const speaker = createSpeaker({
+  audio: voiceAudio,
   voice: () => state.voice.id,
   onChange: (speaking) => {
     $("#hm-voice-btn").classList.toggle("speaking", speaking);
     talk?.refresh();
+    if (!speaking) avatar?.calm();
     if (!speaking && reading) { reading.lastChild.textContent = "Read aloud"; reading = null; }
   },
 });
+// A tap or key press lets the browser play sound; the avatar connects its mouth to the voice at the same moment.
+const unlock = () => { speaker.unlock(); avatar?.voiceStarting(); };
 let talk = null; // the voice conversation, once the server says it can recognise speech
 const initial = () => (state.name.trim()[0] || "H").toUpperCase();
 
@@ -207,7 +214,7 @@ function finishTools(row, text) {
     speak.type = "button"; speak.className = "hm-tool"; speak.innerHTML = `${ICON.speak}Read aloud`;
     speak.onclick = () => {
       if (reading === speak) { speaker.stop(); return; }
-      speaker.unlock();
+      unlock();
       speaker.speakText(text);
       if (reading) reading.lastChild.textContent = "Read aloud";
       reading = speak; speak.lastChild.textContent = "Stop";
@@ -258,7 +265,7 @@ function setBusy(busy) {
 async function send(text, extra = {}) {
   const spoken = (state.voice.on || state.talking) && state.voice.available;
   speaker.stop();
-  if (spoken) speaker.unlock();
+  if (spoken) unlock();
   const speech = spoken ? speaker.begin() : null;
   state.messages.push({ role: "user", text });
   addMessage("user", text);
@@ -289,7 +296,7 @@ async function send(text, extra = {}) {
         if (!data || data === "[DONE]") continue;
         try {
           const delta = JSON.parse(data).choices?.[0]?.delta?.content;
-          if (delta) { reply += delta; speech?.push(delta); fill(row, reply, true); toBottom(false); }
+          if (delta) { reply += delta; speech?.push(delta); avatar?.react(reply); fill(row, reply, true); toBottom(false); }
         } catch (_) { /* a keep-alive or tool-progress line */ }
       }
     }
@@ -357,13 +364,38 @@ function setupTalk() {
     },
     onError: (error) => setState("bad", error.name === "NotAllowedError" ? "Microphone blocked: allow it for this site" : error.message || "Microphone problem"),
   });
-  mic.onclick = () => { speaker.unlock(); speaker.warm(); void talk.toggle(); };
+  mic.onclick = () => { unlock(); speaker.warm(); void talk.toggle(); };
 }
 $("#hm-speak").onchange = (event) => {
   state.voice.on = event.target.checked;
   write("bobobooks-hermes-speak", state.voice.on ? "1" : "0");
-  if (state.voice.on) { speaker.unlock(); speaker.warm(); } else speaker.stop();
+  if (state.voice.on) { unlock(); speaker.warm(); } else speaker.stop();
 };
+
+// The avatar: needs the module, at least one model and the Live2D core on the server.
+const avatarInfo = { models: [], selected: "" };
+async function avatarStatus() {
+  const option = $("#hm-avatar-opt"), box = $("#hm-avatar-on");
+  let available = false;
+  try {
+    const data = await api("/api/avatar/models");
+    avatarInfo.models = data.models || []; avatarInfo.selected = data.selected;
+    available = Boolean(data.core) && avatarInfo.models.length > 0;
+  } catch (_) { available = false; }
+  option.hidden = !available;
+  box.checked = available && read("bobobooks-hermes-avatar") === "1";
+  box.onchange = () => { write("bobobooks-hermes-avatar", box.checked ? "1" : "0"); showAvatar(box.checked); unlock(); };
+  showAvatar(box.checked);
+}
+function showAvatar(on) {
+  $("#hm-stage").hidden = !on;
+  $(".hm-main").classList.toggle("with-avatar", on);
+  if (!on) { avatar?.hide(); avatar = null; return; }
+  const info = avatarInfo.models.find((model) => model.id === avatarInfo.selected) || avatarInfo.models[0];
+  if (!info) return;
+  avatar ??= createAvatar({ host: $("#hm-stage-host"), audio: voiceAudio, onError: (error) => setState("bad", `Avatar: ${error.message}`) });
+  void avatar.show(info);
+}
 
 async function status() {
   try {
@@ -373,6 +405,7 @@ async function status() {
     else if (!s.reachable) setState("bad", s.authorized === false ? "Hermes refused the key" : `${state.name} is not reachable`);
     else setState("ok", "Online");
     await voiceStatus();
+    await avatarStatus();
   } catch (error) { setState("bad", error.message === "Request failed (403)" ? "Administrators only" : `Cannot reach BoboBooks (${error.message})`); }
 }
 

@@ -31,6 +31,7 @@ type runtimeConfig struct {
 	modules                map[string]bool
 	narration              appconfig.Narration
 	hermes                 appconfig.Hermes
+	avatar                 appconfig.Avatar
 	listen                 string
 	publicURL              string
 	username               string
@@ -325,6 +326,7 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 		modules:                modules,
 		narration:              cfg.Narration,
 		hermes:                 cfg.Hermes,
+		avatar:                 cfg.Avatar,
 		listen:                 env("OPDSHELF_LISTEN", cfg.Listen),
 		publicURL:              env("OPDSHELF_PUBLIC_URL", cfg.PublicURL),
 		username:               username,

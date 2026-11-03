@@ -46,6 +46,8 @@ func moduleForPath(path string) string {
 		strings.HasPrefix(path, "/podcast-media/"), strings.HasPrefix(path, "/api/podcast"),
 		path == "/api/metadata/music-quality":
 		return "audio"
+	case strings.HasPrefix(path, "/api/avatar"):
+		return "avatar"
 	case strings.HasPrefix(path, "/api/hermes"):
 		return "hermes"
 	case strings.HasPrefix(path, "/api/narration"):

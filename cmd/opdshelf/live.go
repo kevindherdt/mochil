@@ -118,6 +118,8 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		NarrationVoices:              runtime.narration.VoiceDirectory,
 		NarrationDefaultVoiceState:   filepath.Join(runtime.cacheDirectory, "narration-default-voice.json"),
 		Hermes:                       runtime.hermes,
+		Avatar:                       runtime.avatar,
+		AvatarState:                  filepath.Join(runtime.cacheDirectory, "avatar-model.json"),
 		Username:                     runtime.username,
 		Password:                     runtime.password,
 		Sessions:                     a.sessions,

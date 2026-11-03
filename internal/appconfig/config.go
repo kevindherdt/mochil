@@ -41,6 +41,13 @@ type Config struct {
 	Narration Narration `json:"narration,omitempty"`
 	// Hermes points the optional Hermes module at a Hermes Agent API server.
 	Hermes Hermes `json:"hermes,omitempty"`
+	// Avatar says where the optional avatar module finds Live2D model folders.
+	Avatar Avatar `json:"avatar,omitempty"`
+}
+
+// Avatar is the folder that holds one sub-folder per Live2D model (default /avatars).
+type Avatar struct {
+	Directory string `json:"directory,omitempty"`
 }
 
 // Hermes is the address and key of a Hermes Agent API server (API_SERVER_KEY).

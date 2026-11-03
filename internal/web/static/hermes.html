@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
   <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=7">
-  <link rel="stylesheet" href="/assets/hermes.css?v=7">
+  <link rel="stylesheet" href="/assets/hermes.css?v=8">
 </head>
 <body>
   <div class="hm-shell">
@@ -37,7 +37,9 @@
         <label class="hm-opt on"><span><strong>Read replies aloud</strong><small id="hm-voice-name">Speaks each sentence as it arrives.</small></span><input type="checkbox" id="hm-speak" role="switch"></label>
         <label class="hm-opt"><span><strong>Hands-free conversation</strong><small id="hm-hands-note">Keeps listening after each answer. Say "stop" to end it.</small></span><input type="checkbox" id="hm-hands" role="switch"></label>
         <label class="hm-opt"><span><strong>Interrupt when I speak</strong><small>She stops talking the moment you start. Use headphones so she does not hear herself.</small></span><input type="checkbox" id="hm-barge" role="switch"></label>
+        <label class="hm-opt" id="hm-avatar-opt" hidden><span><strong>Show avatar</strong><small id="hm-avatar-note">Her face moves with her voice. Change the model in Settings, Avatar.</small></span><input type="checkbox" id="hm-avatar-on" role="switch"></label>
       </section>
+      <section class="hm-stage" id="hm-stage" hidden aria-label="Avatar"><div id="hm-stage-host" class="hm-stage-host"></div></section>
       <div id="hm-log" class="hm-log" aria-live="polite"></div>
       <form id="hm-form" class="hm-form" autocomplete="off">
         <div class="hm-composer">
@@ -50,6 +52,6 @@
       </form>
     </main>
   </div>
-  <script type="module" src="/assets/hermes.js?v=7"></script>
+  <script type="module" src="/assets/hermes.js?v=10"></script>
 </body>
 </html>

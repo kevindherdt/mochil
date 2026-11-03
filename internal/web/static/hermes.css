@@ -122,3 +122,12 @@ button { cursor: pointer; }
 .hm-icon.listening { color: var(--accent); background: var(--raised); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
 .hm-icon.busy { color: var(--accent); opacity: .7; }
 @media (prefers-reduced-motion: no-preference) { .hm-icon.listening svg { animation: hm-pulse 1.4s infinite ease-in-out; } }
+
+/* Avatar: a banner above the conversation on a phone, a card beside it on a wide screen. */
+.hm-stage { height: min(34dvh, 280px); border-bottom: 1px solid var(--line); background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface)); overflow: hidden; }
+.hm-stage-host { width: 100%; height: 100%; }
+.hm-stage-host canvas { display: block; width: 100%; height: 100%; }
+@media (min-width: 900px) {
+  .hm-stage { position: absolute; right: 1.25rem; top: 5rem; width: 300px; height: 380px; border: 1px solid var(--line); border-radius: 20px; z-index: 2; box-shadow: 0 10px 30px color-mix(in srgb, #000 28%, transparent); }
+  .hm-main.with-avatar .hm-log { padding-right: 340px; }
+}

@@ -1,6 +1,7 @@
 import { createAccountsSettings } from "./accounts-settings.js?v=13";
 import { createModulesSettings } from "./modules-settings.js?v=14";
 import { createHermesSettings } from "./hermes-settings.js?v=2";
+import { createAvatarSettings } from "./avatar-settings.js?v=1";
 import { offerRestart } from "./restart-prompt.js?v=1";
 import { createNarrationVoices } from "./narration-voices-settings.js?v=20";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=4";
@@ -62,6 +63,7 @@ export function createSettings({
   const hardcoverShelf = createHardcoverShelf({ document, $, requestJSON });
   const modulesSettings = createModulesSettings({ document, $, onDirty: markSettingsDirty });
   const hermesSettings = createHermesSettings({ document, $, requestJSON, onDirty: markSettingsDirty });
+  const avatarSettings = createAvatarSettings({ document, $ });
   const narrationVoices = createNarrationVoices({ document, $ });
   mountDiagnostics(document);
   let moduleList = [];
@@ -107,6 +109,7 @@ export function createSettings({
     storageSettings.load(settings);
     modulesSettings.load(moduleList, settings);
     hermesSettings.load(settings, moduleList);
+    avatarSettings.load(settings, moduleList);
     narrationVoices.load(moduleList).catch(() => {});
     playbackSettings.load(settings.playback);
     loginLook.load(settings.appearance);
@@ -152,6 +155,7 @@ export function createSettings({
     storageSettings.bind();
     modulesSettings.bind();
     hermesSettings.bind();
+    avatarSettings.bind();
     for (const id of ["#managed-ingest-incoming", "#managed-ingest-target"])
       attachFolderBrowse($(id), folderPicker);
     librarySettings.bind();
