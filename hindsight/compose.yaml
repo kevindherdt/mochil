@@ -1,0 +1,24 @@
+# Hindsight: the long-term memory server Hermes uses for Lyana.
+#   docker compose -f hindsight/compose.yaml up -d        (or: podman compose -f hindsight/compose.yaml up -d)
+# Memories live in ./data next to this file, so they survive restarts, updates and recreating the container.
+# Back that folder up with the rest of the app. Hermes talks to it at http://localhost:8888 (mode local_external).
+services:
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight:latest
+    container_name: hindsight
+    restart: unless-stopped
+    shm_size: 1g
+    stop_grace_period: 75s        # lets the database close cleanly
+    ports:
+      # Only this machine can reach it; it holds private memories.
+      - "127.0.0.1:8888:8888"     # API (Hermes)
+      - "127.0.0.1:9999:9999"     # Control Plane (web UI, optional)
+    environment:
+      # The LLM that extracts memories: your LM Studio. Change the address or model here.
+      HINDSIGHT_API_LLM_PROVIDER: openai
+      HINDSIGHT_API_LLM_BASE_URL: ${HINDSIGHT_LLM_URL:-http://192.168.50.20:1234/v1}
+      HINDSIGHT_API_LLM_MODEL: ${HINDSIGHT_LLM_MODEL:-gemma-4-mochi}
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_LLM_KEY:-lm-studio}
+      HINDSIGHT_API_WORKER_ID: hindsight-home
+    volumes:
+      - ./data:/home/hindsight/.pg0
