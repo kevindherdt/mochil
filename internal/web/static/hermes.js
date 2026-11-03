@@ -3,7 +3,7 @@
 import { createSpeaker } from "./hermes-voice.js?v=1";
 import { createListener } from "./hermes-listen.js?v=1";
 import { createTalk } from "./hermes-talk.js?v=1";
-import { createStage } from "./hermes-stage.js?v=1";
+import { createStage } from "./hermes-stage.js?v=2";
 import { createStreamReader, toolWords } from "./hermes-activity.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
@@ -61,7 +61,7 @@ const voiceAudio = new Audio();
 // The avatar beside the chat, its switcher, its own voice and the full-screen voice mode.
 const stage = createStage({
   $, api, read, write, audio: voiceAudio, setState: (kind, text) => setState(kind, text),
-  onVoiceMode: (on) => voiceMode(on),
+  onVoiceMode: (on) => voiceMode(on), onChange: () => fillVoicePick(),
 });
 const speaker = createSpeaker({
   audio: voiceAudio,
@@ -338,14 +338,37 @@ async function voiceStatus() {
     state.voice.available = Boolean(s.available);
     state.voice.id = s.voice;
     state.voice.listen = Boolean(s.listen);
+    state.voice.list = s.voices || [];
     state.voice.name = (s.voices || []).find((voice) => voice.id === s.voice)?.name || s.voice || "";
   } catch (_) { state.voice.available = false; }
   toggle.disabled = !state.voice.available;
   toggle.checked = state.voice.on && state.voice.available;
   note.textContent = state.voice.available ? `Speaks each sentence as it arrives. Voice: ${state.voice.name}. Change it in Settings, Narration.` : "Narration is not set up on this server.";
   if (state.voice.on && state.voice.available) speaker.warm();
+  fillVoicePick();
   setupTalk();
 }
+
+// "Voice" in the settings: the voice of the avatar on screen, or the default narration voice when there is none.
+function fillVoicePick() {
+  const pick = $("#hm-voice-pick");
+  if (!pick) return;
+  const viaAvatar = stage.avatarActive(), list = state.voice.list || [];
+  $("#hm-voice-pick-opt").hidden = !state.voice.available || !list.length;
+  const options = [...(viaAvatar ? [["", `Default (${state.voice.name || "narration voice"})`]] : []), ...list.map((voice) => [voice.id, voice.name || voice.id])];
+  pick.replaceChildren(...options.map(([value, text]) => Object.assign(document.createElement("option"), { value, textContent: text })));
+  pick.value = viaAvatar ? stage.voiceOf() : state.voice.id;
+  $("#hm-voice-pick-note").textContent = viaAvatar ? "Her voice, kept for this avatar." : "The default narration voice.";
+}
+$("#hm-voice-pick").onchange = async (event) => {
+  const value = event.target.value;
+  try {
+    if (stage.avatarActive()) await stage.setVoice(value);
+    else { await api("/api/narration/default-voice", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice: value }) }); state.voice.id = value; state.voice.name = (state.voice.list || []).find((v) => v.id === value)?.name || value; }
+    speaker.stop(); speaker.warm();
+    $("#hm-voice-pick-note").textContent = "Saved. She uses it from her next sentence.";
+  } catch (error) { $("#hm-voice-pick-note").textContent = error.message || "Could not save the voice."; }
+};
 
 // Talking to her: the microphone button, plus the hands-free and interrupt switches in the voice options.
 function setupTalk() {
@@ -420,11 +443,13 @@ async function status() {
 function closeSide() { $("#hm-side").classList.remove("open"); $("#hm-scrim").hidden = true; }
 $("#hm-menu").onclick = () => { $("#hm-side").classList.add("open"); $("#hm-scrim").hidden = false; };
 $("#hm-scrim").onclick = closeSide;
-$("#hm-voice-btn").onclick = (event) => {
+const toggleSettings = () => {
   const panel = $("#hm-voice");
   panel.hidden = !panel.hidden;
-  event.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
+  $("#hm-voice-btn").setAttribute("aria-expanded", String(!panel.hidden));
 };
+$("#hm-voice-btn").onclick = toggleSettings;
+$("#hm-vm-cog").onclick = toggleSettings;
 // Back goes to wherever you came from inside the app (the same window, so an installed app stays one window).
 $(".hm-back").addEventListener("click", (event) => {
   if (history.length > 1 && document.referrer.startsWith(location.origin)) { event.preventDefault(); history.back(); }

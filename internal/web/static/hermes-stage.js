@@ -10,7 +10,7 @@ export function captionText(text, limit = 180) {
   return "…" + cut.slice(cut.indexOf(" ") + 1);
 }
 
-export function createStage({ $, api, read, write, audio, setState, onVoiceMode = () => {} }) {
+export function createStage({ $, api, read, write, audio, setState, onVoiceMode = () => {}, onChange = () => {} }) {
   const info = { models: [], selected: "", voices: {} };
   let avatar = null, available = false, voiceMode = false;
   const KEY = "bobobooks-hermes-avatar";
@@ -19,11 +19,12 @@ export function createStage({ $, api, read, write, audio, setState, onVoiceMode 
   function show(on) {
     $("#hm-stage").hidden = !on;
     $(".hm-main").classList.toggle("with-avatar", on);
-    if (!on) { avatar?.hide(); avatar = null; return; }
+    if (!on) { avatar?.hide(); avatar = null; onChange(); return; }
     const model = current();
     if (!model) return;
     avatar ??= createAvatar({ host: $("#hm-stage-host"), audio, onError: (error) => setState("bad", `Avatar: ${error.message}`) });
     void avatar.show(model);
+    onChange();
   }
 
   function setVoiceMode(on) {
@@ -39,6 +40,15 @@ export function createStage({ $, api, read, write, audio, setState, onVoiceMode 
   const stage = {
     available: () => available,
     voiceMode: () => voiceMode,
+    /** True while an avatar is on screen, so "her voice" means the voice of that avatar. */
+    avatarActive: () => available && $("#hm-stage").hidden === false,
+    voiceOf: () => info.voices[info.selected] || "",
+    async setVoice(voice) {
+      const model = info.selected;
+      await api("/api/avatar/select", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, voice }) });
+      if (voice) info.voices[model] = voice; else delete info.voices[model];
+      stage.voiceChanged();
+    },
     /** The narration voice for what she says now: the avatar's own, or the default. */
     voiceFor: (fallback) => (available && $("#hm-stage").hidden === false && info.voices[info.selected]) || fallback,
     react: (text) => avatar?.react(text),

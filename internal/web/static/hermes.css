@@ -53,8 +53,7 @@ button { cursor: pointer; }
 .hm-voice { position: absolute; z-index: 5; top: calc(4rem + env(safe-area-inset-top)); right: 1rem; width: min(24rem, calc(100% - 2rem)); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem; box-shadow: 0 14px 40px #0007; }
 .hm-voice h2 { margin: 0 0 .4rem; font-size: .95rem; display: flex; align-items: baseline; gap: .6rem; }
 .hm-voice h2 small { font-weight: 500; color: var(--accent); font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; }
-.hm-opt { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-top: 1px solid var(--line); opacity: .6; }
-.hm-opt.on { opacity: 1; }
+.hm-opt { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-top: 1px solid var(--line); }
 .hm-soon { font-style: normal; font-weight: 500; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-left: .4rem; }
 .hm-opt:first-of-type { border-top: 0; }
 .hm-opt small { display: block; color: var(--muted); font-size: .8rem; }
@@ -157,3 +156,6 @@ button { cursor: pointer; }
 .hm-vm-mic.on { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 22px color-mix(in srgb, #000 35%, transparent); }
 @media (prefers-reduced-motion: no-preference) { .hm-vm-mic.on { animation: hm-pulse 1.4s infinite ease-in-out; } }
 .hm-opt select { max-width: 11rem; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .3rem .4rem; }
+.hm-vm-cog { position: absolute; top: max(.8rem, env(safe-area-inset-top)); left: max(1rem, env(safe-area-inset-left)); background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(6px); }
+.hm-main.voicemode .hm-voice { position: fixed; z-index: 40; top: calc(4rem + env(safe-area-inset-top)); left: 1rem; right: auto; }
+.hm-opt:has(:disabled) { opacity: .55; }
