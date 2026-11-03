@@ -1,7 +1,8 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +39,7 @@ import net.kdhmedia.bobobooks.catalogue.PublicationCollection
  * The collections of one library, or of all of them: two stacked-cover tiles to a row, or flat rows. When [libraryOf] is given
  * each collection also says which library it lives in, with that library's icon and colour.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CollectionIndex(
     collections: List<PublicationCollection>,
@@ -44,7 +48,12 @@ internal fun CollectionIndex(
     header: String?,
     onOpen: (PublicationCollection) -> Unit,
     libraryOf: ((PublicationCollection) -> LibrarySummary?)? = null,
+    onRename: ((PublicationCollection, String) -> Unit)? = null,
+    onDelete: ((PublicationCollection) -> Unit)? = null,
 ) {
+    var managing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<PublicationCollection?>(null) }
+    val manage = onRename != null && onDelete != null
+    if (manage) managing?.let { CollectionManageDialogs(it, { managing = null }, onRename!!, onDelete!!) }
 if (covers) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -52,7 +61,7 @@ if (covers) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         gridItems(collections, key = { it.id }) { collection ->
             val cover = collectionCoverUrl(collection)
             Column(
-                Modifier.gridCard().clickable(role = Role.Button, onClickLabel = "Open ${collection.name}") { onOpen(collection) }.padding(12.dp),
+                Modifier.gridCard().combinedClickable(role = Role.Button, onClickLabel = "Open ${collection.name}", onLongClickLabel = "Manage ${collection.name}", onLongClick = if (manage) ({ managing = collection }) else null, onClick = { onOpen(collection) }).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // The first cover in front and, for several books, a stack behind it: the same tile the series use.
@@ -82,7 +91,7 @@ if (covers) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
     } else LazyColumn(Modifier.fillMaxSize()) {
         items(collections, key = PublicationCollection::id) { collection ->
             Column {
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open ${collection.name}") { onOpen(collection) }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onClickLabel = "Open ${collection.name}", onLongClickLabel = "Manage ${collection.name}", onLongClick = if (manage) ({ managing = collection }) else null, onClick = { onOpen(collection) }).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     val cover = collectionCoverUrl(collection)
                     if (cover == null) Icon(Icons.Outlined.FolderOpen, null, Modifier.size(width = 46.dp, height = 46.dp), tint = MaterialTheme.colorScheme.primary)
                     else PublicationArtwork(cover, header, "Cover of ${collection.name}", Modifier.size(width = 46.dp, height = 69.dp).clip(RoundedCornerShape(6.dp)))

@@ -41,6 +41,7 @@ import net.kdhmedia.bobobooks.catalogue.PublicationCollection
 import net.kdhmedia.bobobooks.catalogue.ReadingStatus
 import net.kdhmedia.bobobooks.catalogue.readingStatus
 import net.kdhmedia.bobobooks.catalogue.contains
+import net.kdhmedia.bobobooks.catalogue.holdsThroughSeries
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -86,10 +87,14 @@ internal fun CollectionPickerSheet(
                 else -> LazyColumn {
                     items(state.collections, key = PublicationCollection::id) { collection ->
                         val selected = collection.contains(target.member)
+                        // Smart collections fill themselves from a search, and a series added whole holds its books: neither can be toggled per book.
+                        val automatic = collection.smart && !selected
+                        val viaSeries = !selected && !automatic && collection.holdsThroughSeries(state.book)
+                        val locked = automatic || viaSeries
                         Row(
                             Modifier.fillMaxWidth()
-                                .semantics { stateDescription = if (selected) "In collection" else "Not in collection" }
-                                .clickable(enabled = state.busyId == null, role = Role.Checkbox) { onToggle(collection) }
+                                .semantics { stateDescription = when { selected || viaSeries -> "In collection"; automatic -> "Automatic collection"; else -> "Not in collection" } }
+                                .clickable(enabled = state.busyId == null && !locked, role = Role.Checkbox) { onToggle(collection) }
                                 .padding(horizontal = 20.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -98,7 +103,9 @@ internal fun CollectionPickerSheet(
                                 Text("${collection.count} ${if (collection.count == 1) "item" else "items"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (state.busyId == collection.id) CircularProgressIndicator(Modifier.size(22.dp))
-                            else if (selected) Icon(Icons.Default.Check, contentDescription = "Added")
+                            else if (selected) Text("Remove", color = MaterialTheme.colorScheme.primary)
+                            else if (viaSeries) Text("Via series", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            else if (automatic) Text("Automatic", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             else Text("Add", color = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -117,4 +124,6 @@ internal fun CollectionPickerSheet(
 data class PublicationCollectionActions(
     val book: (net.kdhmedia.bobobooks.catalogue.BookSummary) -> Unit,
     val series: (net.kdhmedia.bobobooks.catalogue.SeriesSummary) -> Unit,
+    val rename: (PublicationCollection, String) -> Unit = { _, _ -> },
+    val delete: (PublicationCollection) -> Unit = {},
 )

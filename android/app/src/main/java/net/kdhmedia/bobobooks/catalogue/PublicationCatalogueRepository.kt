@@ -27,6 +27,8 @@ internal class PublicationCatalogueRepository(
     suspend fun allCollections(credential: DeviceCredential) = io { collections.listAll(credential) }
     suspend fun collections(credential: DeviceCredential, libraryId: String) =
         io { collections.list(credential, libraryId) }
+    suspend fun deleteCollection(credential: DeviceCredential, id: String) = io { collections.delete(credential, id) }
+    suspend fun renameCollection(credential: DeviceCredential, id: String, name: String) = io { collections.rename(credential, id, name) }
     suspend fun collectionBooks(credential: DeviceCredential, collectionId: String) =
         io { collections.books(credential, collectionId) }
     suspend fun collectionSnapshot(credential: DeviceCredential, libraryId: String, selectedId: String?) = io {

@@ -176,7 +176,7 @@ private fun PublicationBrowse(
             state.grouping == PublicationGrouping.Series && state.currentLayout() == PublicationLayout.Covers -> SeriesGrid(state, seriesCoverUrl, authorizationHeader, onOpenSeries, collectionActions.series, onLoadMore, onRetry)
             state.grouping == PublicationGrouping.Series -> SeriesList(state, coverUrl, authorizationHeader, onOpenSeries, onReadBook, collectionActions, onLoadMore, onRetry, onRetrySeries)
             state.grouping == PublicationGrouping.Authors -> AuthorBrowse(state, authorCoverUrl, authorizationHeader, onOpenAuthor, onLoadMore, onRetry)
-            state.grouping == PublicationGrouping.Collections -> PublicationCollections(state, coverUrl, collectionCoverUrl, authorizationHeader, onOpenCollection, onCloseCollection, onReadBook, collectionActions.book)
+            state.grouping == PublicationGrouping.Collections -> PublicationCollections(state, coverUrl, collectionCoverUrl, authorizationHeader, onOpenCollection, onCloseCollection, onReadBook, collectionActions.book, collectionActions.rename, collectionActions.delete)
             state.currentLayout() == PublicationLayout.Covers -> BookGrid(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
             else -> BookList(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
         } }

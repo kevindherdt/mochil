@@ -14,6 +14,9 @@ internal fun MobileCollectionsRoute(libraryViewModel: LibraryViewModel, onShowLi
         collectionCoverUrl = libraryViewModel::collectionCoverUrl,
         header = libraryViewModel.authorizationHeader(),
         onLoad = libraryViewModel::loadAllCollections,
+        onLayout = libraryViewModel::setCollectionsLayout,
+        onRename = libraryViewModel::renameCollection,
+        onDelete = libraryViewModel::deleteCollection,
         onOpen = { collection -> libraryViewModel.openCollectionAnywhere(collection); onShowLibrary() },
     )
 }

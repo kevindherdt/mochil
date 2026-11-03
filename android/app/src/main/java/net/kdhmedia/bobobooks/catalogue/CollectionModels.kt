@@ -14,6 +14,8 @@ data class PublicationCollection(
     val count: Int,
     val members: List<CollectionMember>,
     val covers: List<String> = emptyList(),
+    /** A smart collection holds a search, not picked books; its contents cannot be edited by hand. */
+    val smart: Boolean = false,
 )
 
 data class CollectionTarget(val label: String, val member: CollectionMember)
@@ -31,6 +33,10 @@ data class CollectionPickerState(
 )
 
 internal fun PublicationCollection.contains(member: CollectionMember): Boolean = members.any { it == member }
+
+/** True when the book is in this collection only because its whole series was added. */
+internal fun PublicationCollection.holdsThroughSeries(book: BookSummary?): Boolean =
+    book != null && book.series.isNotBlank() && members.any { it.type == "series" && it.libraryId == book.libraryId && it.series == book.series }
 
 internal fun LibraryState.acceptsCollectionRefresh(libraryId: String): Boolean =
     !offlineOnly && grouping == PublicationGrouping.Collections && selected?.id == libraryId

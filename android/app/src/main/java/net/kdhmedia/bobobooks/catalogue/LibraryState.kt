@@ -75,7 +75,10 @@ internal fun LibraryState.withRefreshedLibraries(
 }
 
 fun LibraryState.currentLayout(): PublicationLayout =
-    if (grouping.isGrouped()) seriesLayout else booksLayout
+    if (grouping.usesGroupLayout()) seriesLayout else booksLayout
+
+/** Series, Authors and Collections are all indexes of things, so they share one covers/list choice. */
+fun PublicationGrouping.usesGroupLayout(): Boolean = isGrouped() || this == PublicationGrouping.Collections
 
 fun PublicationGrouping.isGrouped(): Boolean =
     this == PublicationGrouping.Series || this == PublicationGrouping.Authors

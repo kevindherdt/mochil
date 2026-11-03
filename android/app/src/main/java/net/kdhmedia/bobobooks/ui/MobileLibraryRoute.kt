@@ -155,7 +155,7 @@ internal fun MobileLibraryRoute(
         onSearchPublications = libraryViewModel::search,
         onPublicationBucket = libraryViewModel::selectBucket,
         onDownloadedOnly = libraryViewModel::setDownloadedOnly,
-        publicationCollections = PublicationCollectionActions(collectionViewModel::open, collectionViewModel::open),
+        publicationCollections = PublicationCollectionActions(collectionViewModel::open, collectionViewModel::open, libraryViewModel::renameCollection, libraryViewModel::deleteCollection),
         onLoadMore = libraryViewModel::loadMoreVisible,
         onRetry = libraryViewModel::refresh,
         onOpenMusic = musicViewModel::open,

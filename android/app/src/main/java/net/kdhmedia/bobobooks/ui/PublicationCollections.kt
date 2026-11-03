@@ -48,11 +48,13 @@ internal fun PublicationCollections(
     onClose: () -> Unit,
     onRead: (BookSummary) -> Unit,
     onCollect: (BookSummary) -> Unit,
+    onRename: (PublicationCollection, String) -> Unit = { _, _ -> },
+    onDelete: (PublicationCollection) -> Unit = {},
 ) {
     val selected = state.selectedCollection
     if (selected == null) {
         if (state.collections.isEmpty()) return PublicationEmpty("No collections yet. Long-press a book or series to create one.")
-        CollectionIndex(state.collections, state.currentLayout() == PublicationLayout.Covers, collectionCoverUrl, header, onOpen)
+        CollectionIndex(state.collections, state.currentLayout() == PublicationLayout.Covers, collectionCoverUrl, header, onOpen, onRename = onRename, onDelete = onDelete)
         return
     }
     BackHandler(onBack = onClose)

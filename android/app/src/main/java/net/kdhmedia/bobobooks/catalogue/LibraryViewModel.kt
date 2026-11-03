@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.auth.DeviceSessionEvents
 
@@ -152,10 +153,45 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun setLayout(layout: PublicationLayout) {
         val grouping = mutableState.value.grouping
         update {
-            if (grouping.isGrouped()) copy(seriesLayout = layout, selectedSeries = null, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupError = null)
+            // Collections keep the collection that is open: changing the layout must not empty what is on screen.
+            if (grouping == PublicationGrouping.Collections) copy(seriesLayout = layout)
+            else if (grouping.isGrouped()) copy(seriesLayout = layout, selectedSeries = null, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupError = null)
             else copy(booksLayout = layout, selectedSeries = null, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupError = null)
         }
         navigation.setLayout(grouping, layout)
+    }
+
+    /** The covers/list choice of the combined Collections place; the same one every Collections view uses. */
+    fun setCollectionsLayout(layout: PublicationLayout) {
+        update { copy(seriesLayout = layout) }
+        navigation.setLayout(PublicationGrouping.Collections, layout)
+    }
+
+    fun deleteCollection(collection: PublicationCollection) = changeCollection(collection) { saved -> catalogue.deleteCollection(saved, collection.id) }
+
+    fun renameCollection(collection: PublicationCollection, name: String) {
+        val clean = name.trim().take(80)
+        if (clean.isBlank() || clean == collection.name) return
+        changeCollection(collection) { saved -> catalogue.renameCollection(saved, collection.id, clean) }
+    }
+
+    private fun changeCollection(collection: PublicationCollection, change: suspend (DeviceCredential) -> Unit) {
+        val saved = credential ?: return
+        viewModelScope.launch {
+            runCatching { change(saved); catalogue.allCollections(saved) to catalogue.collections(saved, collection.libraryId) }
+                .onSuccess { (everything, inLibrary) ->
+                    update {
+                        val sameLibrary = selected?.id == collection.libraryId
+                        copy(
+                            allCollections = everything,
+                            collections = if (sameLibrary) inLibrary else collections,
+                            selectedCollection = selectedCollection?.let { open -> inLibrary.firstOrNull { it.id == open.id } },
+                            groupError = null,
+                        )
+                    }
+                }
+                .onFailure { failure -> update { copy(allCollectionsError = failure.userMessage(), groupError = failure.userMessage()) } }
+        }
     }
 
     fun openSeries(series: SeriesSummary) {

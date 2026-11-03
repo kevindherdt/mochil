@@ -32,6 +32,14 @@ internal class CollectionClient {
         request(credential, "/api/android/v1/collections/${encode(collectionId)}/members", if (add) "POST" else "DELETE", member.json())
     }
 
+    fun delete(credential: DeviceCredential, collectionId: String) {
+        request(credential, "/api/android/v1/collections/${encode(collectionId)}", "DELETE")
+    }
+
+    fun rename(credential: DeviceCredential, collectionId: String, name: String) {
+        request(credential, "/api/android/v1/collections/${encode(collectionId)}", "PATCH", JSONObject().put("name", name))
+    }
+
     fun create(credential: DeviceCredential, name: String, target: CollectionTarget): PublicationCollection {
         val created = JSONObject(request(credential, "/api/android/v1/collections", "POST", JSONObject()
             .put("name", name).put("library_id", target.member.libraryId)))
@@ -65,6 +73,7 @@ internal class CollectionClient {
     private fun JSONObject.collection() = PublicationCollection(
         id = getString("id"), name = optString("name", "Collection"), libraryId = getString("library_id"), count = optInt("count"),
         members = optJSONArray("members")?.requireAtMost(MAX_COLLECTION_ITEMS, "Collection members")?.let { values -> List(values.length()) { values.getJSONObject(it).member() } }.orEmpty(),
+        smart = has("rule") && !isNull("rule"),
         covers = optJSONArray("covers")?.let { values -> List(minOf(values.length(), 3)) { values.optString(it) }.filter(String::isNotBlank) }.orEmpty(),
     )
 

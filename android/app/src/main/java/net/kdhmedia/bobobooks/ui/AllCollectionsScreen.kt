@@ -2,6 +2,12 @@ package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -20,7 +26,16 @@ internal fun AllCollectionsScreen(
     header: String?,
     onLoad: () -> Unit,
     onOpen: (PublicationCollection) -> Unit,
+    onLayout: (PublicationLayout) -> Unit,
+    onRename: (PublicationCollection, String) -> Unit,
+    onDelete: (PublicationCollection) -> Unit,
 ) {
+    val covers = state.seriesLayout == PublicationLayout.Covers
+    HeaderActions {
+        IconButton(onClick = { onLayout(if (covers) PublicationLayout.List else PublicationLayout.Covers) }) {
+            Icon(if (covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (covers) "Show as list" else "Show as covers", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
     LaunchedEffect(Unit) { onLoad() }
     val libraries = state.libraries.associateBy { it.id }
     when {
@@ -30,9 +45,10 @@ internal fun AllCollectionsScreen(
         else -> Box(Modifier.fillMaxSize()) {
             CollectionIndex(
                 state.allCollections,
-                state.seriesLayout == PublicationLayout.Covers,
+                covers,
                 collectionCoverUrl, header, onOpen,
                 libraryOf = { libraries[it.libraryId] },
+                onRename = onRename, onDelete = onDelete,
             )
         }
     }

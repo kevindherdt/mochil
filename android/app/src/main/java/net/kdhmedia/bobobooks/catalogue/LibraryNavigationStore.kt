@@ -29,7 +29,7 @@ internal class LibraryNavigationStore(context: Context) {
     }
 
     fun setLayout(grouping: PublicationGrouping, layout: PublicationLayout) {
-        preferences.edit().putString(if (grouping.isGrouped()) "series_layout" else "books_layout", layout.name).apply()
+        preferences.edit().putString(if (grouping.usesGroupLayout()) "series_layout" else "books_layout", layout.name).apply()
     }
 
     fun saveLibraries(libraries: List<LibrarySummary>) {
