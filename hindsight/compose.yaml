@@ -1,7 +1,7 @@
 # Hindsight: the long-term memory server Hermes uses for Lyana.
 #   docker compose -f hindsight/compose.yaml up -d        (or: podman compose -f hindsight/compose.yaml up -d)
 # Memories live in ./data next to this file, so they survive restarts, updates and recreating the container.
-# Back that folder up with the rest of the app. Hermes talks to it at http://localhost:8888 (mode local_external).
+# Back that folder up with the rest of the app. Hermes talks to it at http://localhost:8888 (mode local_external); the app, on its private network, at http://hindsight:8888.
 services:
   hindsight:
     image: ghcr.io/vectorize-io/hindsight:latest
@@ -22,3 +22,12 @@ services:
       HINDSIGHT_API_WORKER_ID: hindsight-home
     volumes:
       - ./data:/home/hindsight/.pg0
+    networks:
+      - default
+      - opds        # the app reaches it as http://hindsight:8888 on its own private network
+
+networks:
+  # The app's network (created when the app starts). Start the app first, then this.
+  opds:
+    name: opds_default
+    external: true

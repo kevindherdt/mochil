@@ -178,3 +178,17 @@ button { cursor: pointer; }
 .hm-ctx { margin-top: .5rem; font-size: .8rem; color: var(--muted); }
 .hm-ctx summary { cursor: pointer; }
 .hm-ctx pre { white-space: pre-wrap; margin: .4rem 0 0; font: inherit; max-height: 14rem; overflow: auto; }
+
+/* What she remembers */
+.hm-memlink { display: flex; align-items: center; gap: .55rem; margin: .4rem .9rem calc(.9rem + env(safe-area-inset-bottom)); padding: .55rem .8rem; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-weight: 600; }
+.hm-memlink svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hm-memlink:hover, .hm-memlink[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+.hm-memory { position: absolute; z-index: 5; top: calc(4rem + env(safe-area-inset-top)); right: 1rem; width: min(26rem, calc(100% - 2rem)); max-height: calc(100% - 6rem); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem 1rem; box-shadow: 0 14px 40px #0007; }
+.hm-memory h2 { margin: 0 0 .3rem; font-size: .95rem; display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
+.hm-memory h2 span { display: flex; gap: .8rem; }
+.hm-linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font-size: .8rem; font-weight: 600; }
+.hm-mem-note { margin: 0 0 .6rem; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.hm-mem-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+.hm-mem-list li { display: grid; gap: .1rem; padding: .5rem 0; border-top: 1px solid var(--line); font-size: .92rem; line-height: 1.4; }
+.hm-mem-list small { color: var(--muted); font-size: .75rem; }
+.hm-row.me .hm-tools { order: -1; align-self: center; margin: 0 .35rem 0 0; }

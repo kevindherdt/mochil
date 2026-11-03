@@ -19,7 +19,8 @@
     "Hermes chat has a settings cogwheel: change her voice, switch avatars and turn on reading aloud, hands-free and interrupt on the fly (also inside the full-screen voice mode)",
     "Faster speech in the Hermes chat: her voice now streams, so you hear the first sound about half a second after a sentence is ready instead of waiting for the whole sentence",
     "Hermes quick actions: the + button next to the message box sends a question together with library context (what's new, what to read next, details of a book you pick), and a Polish my text starter. The context is shown folded under your message so you can see what she was given",
-    "Hermes chat: a slow answer no longer breaks the connection. While she is still working, the page shows a Waiting step with the seconds, and a failure after that point is shown in the chat instead of as a broken stream"
+    "Hermes chat: a slow answer no longer breaks the connection. While she is still working, the page shows a Waiting step with the seconds, and a failure after that point is shown in the chat instead of as a broken stream",
+    "Hermes chat: \"What she remembers\" in the sidebar lists what she has picked up about you, and a Remember button on any message saves it to her memory (needs hermes.memory_bank in the config; memories stay on your server)"
    ],
    "changes": [
     "The Hermes menu entry opens in the same window, and the back arrow returns to where you were",

@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
   <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=7">
-  <link rel="stylesheet" href="/assets/hermes.css?v=13">
+  <link rel="stylesheet" href="/assets/hermes.css?v=14">
 </head>
 <body>
   <div class="hm-shell">
@@ -20,6 +20,7 @@
       </div>
       <button type="button" id="hm-new" class="hm-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
       <nav id="hm-list" class="hm-groups" aria-label="Conversations"></nav>
+      <button type="button" id="hm-mem-open" class="hm-memlink" hidden aria-expanded="false" aria-controls="hm-memory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg>What she remembers</button>
     </aside>
     <div class="hm-scrim" id="hm-scrim" hidden></div>
     <main class="hm-main">
@@ -49,6 +50,11 @@
           <p class="hm-caption" id="hm-caption" aria-live="polite"></p>
           <div class="hm-vm-bar"><span id="hm-vm-state" role="status">Tap to talk</span><button type="button" id="hm-vm-mic" class="hm-vm-mic" aria-label="Talk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
         </div></section>
+      <section class="hm-memory" id="hm-memory" hidden aria-label="What she remembers">
+        <h2>What she remembers <span><button type="button" id="hm-mem-refresh" class="hm-linkbtn">Refresh</button><button type="button" id="hm-mem-close" class="hm-linkbtn">Close</button></span></h2>
+        <p id="hm-mem-note" class="hm-mem-note"></p>
+        <ul id="hm-mem-list" class="hm-mem-list"></ul>
+      </section>
       <div id="hm-log" class="hm-log" aria-live="polite"></div>
       <form id="hm-form" class="hm-form" autocomplete="off">
         <div class="hm-composer">
@@ -63,6 +69,6 @@
       </form>
     </main>
   </div>
-  <script type="module" src="/assets/hermes.js?v=17"></script>
+  <script type="module" src="/assets/hermes.js?v=20"></script>
 </body>
 </html>

@@ -59,6 +59,10 @@ type Hermes struct {
 	// Name is what the assistant is called in BoboBooks; Persona is standing guidance sent with every message.
 	Name    string `json:"name,omitempty"`
 	Persona string `json:"persona,omitempty"`
+	// MemoryURL and MemoryBank point at the Hindsight server and the memory bank Hermes keeps for this assistant, so
+	// the chat can show what she remembers and save a message on request. Both are optional; see docs/HERMES_PLAN.md.
+	MemoryURL  string `json:"memory_url,omitempty"`
+	MemoryBank string `json:"memory_bank,omitempty"`
 }
 
 // Narration points at an installed runtime; see docs/NARRATION.md.

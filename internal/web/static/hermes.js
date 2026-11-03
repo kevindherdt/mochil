@@ -6,6 +6,7 @@ import { createTalk } from "./hermes-talk.js?v=1";
 import { createStage } from "./hermes-stage.js?v=3";
 import { createActions, splitContext } from "./hermes-actions.js?v=2";
 import { createStreamReader, toolWords } from "./hermes-activity.js?v=2";
+import { createMemory } from "./hermes-memory.js?v=3";
 
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
@@ -58,6 +59,7 @@ const state = { name: "Hermes", chats: [], current: read("bobobooks-hermes-curre
   voice: { on: read("bobobooks-hermes-speak") === "1", id: undefined, name: "", available: false } };
 // Which "Read aloud" button is playing, so it can say Stop and go back when the speech ends.
 let reading = null;
+const memory = createMemory({ document, $, api, name: () => state.name, onOpen: () => closeSide() });
 // The avatar beside the chat, its switcher, its own voice and the full-screen voice mode.
 const stage = createStage({
   $, api, read, write, analyser: () => speaker.analyser(), setState: (kind, text) => setState(kind, text),
@@ -190,6 +192,7 @@ function addMessage(role, text, { working = false, error = false } = {}) {
     const { prompt, context } = splitContext(text);
     row.innerHTML = '<div class="hm-bubble"></div>';
     row.firstChild.textContent = prompt;
+    if (memory.enabled) { const tools = document.createElement("div"); tools.className = "hm-tools"; tools.append(memory.button(() => prompt)); row.append(tools); }
     if (context) {
       const note = document.createElement("details");
       note.className = "hm-ctx";
@@ -235,6 +238,7 @@ function finishTools(row, text) {
     setTimeout(() => { copy.lastChild.textContent = "Copy"; }, 1500);
   };
   tools.append(copy);
+  if (memory.enabled) tools.append(memory.button(() => text));
   if (state.voice.available) {
     const speak = document.createElement("button");
     speak.type = "button"; speak.className = "hm-tool"; speak.innerHTML = `${ICON.speak}Read aloud`;
@@ -448,6 +452,7 @@ async function status() {
   try {
     const s = await api("/api/hermes/status");
     setName(s.name);
+    memory.setEnabled(s.memory);
     if (!s.configured) setState("bad", "Not set up: open Settings, Hermes");
     else if (!s.reachable) setState("bad", s.authorized === false ? "Hermes refused the key" : `${state.name} is not reachable`);
     else setState("ok", "Online");

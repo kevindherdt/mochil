@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -280,5 +281,86 @@ func TestHermesChatReportsAFailureAfterTheStreamHasOpened(t *testing.T) {
 	m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/chat", strings.NewReader(`{"session":"c1234567890abcdef","message":"ping"}`)))
 	if !strings.Contains(w.Body.String(), "event: hermes.error") || !strings.Contains(w.Body.String(), "refused the request (500)") || strings.Contains(w.Body.String(), "boom") {
 		t.Fatalf("late failure: %d %q", w.Code, w.Body.String())
+	}
+}
+
+func memoryTestServer(t *testing.T, gotBody *string) (*multiServer, *httptest.Server) {
+	t.Helper()
+	hindsight := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/default/banks/lyana/memories/list":
+			_, _ = io.WriteString(w, `{"total":3,"items":[`+
+				`{"id":"a","text":"Kevin lives in Belgium | Where: Belgium | Involving: Kevin","fact_type":"world","mentioned_at":"2026-11-03T21:33:59+00:00"},`+
+				`{"id":"b","text":"Kevin lives in Belgium.","fact_type":"world","date":"2026-11-03T21:30:00+00:00"},`+
+				`{"id":"c","text":"Kevin is building BoboBooks.","fact_type":"experience"}]}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/default/banks/lyana/memories":
+			b, _ := io.ReadAll(r.Body)
+			*gotBody = string(b)
+			_, _ = io.WriteString(w, `{"success":true}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(hindsight.Close)
+	return &multiServer{cfg: MultiConfig{Username: "Kev", Hermes: appconfig.Hermes{URL: "http://hermes.invalid/", Key: "k", MemoryURL: hindsight.URL, MemoryBank: "lyana"}}}, hindsight
+}
+
+func TestHermesMemoriesListIsCleanedAndDeduplicated(t *testing.T) {
+	var sent string
+	m, _ := memoryTestServer(t, &sent)
+	w := httptest.NewRecorder()
+	m.apiHermes(w, httptest.NewRequest(http.MethodGet, "/api/hermes/memories", nil))
+	var got struct {
+		Enabled bool           `json:"enabled"`
+		Total   int            `json:"total"`
+		Items   []hermesMemory `json:"items"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("memories: %d %q %v", w.Code, w.Body.String(), err)
+	}
+	if !got.Enabled || got.Total != 3 || len(got.Items) != 2 {
+		t.Fatalf("expected 2 distinct memories, got %+v", got)
+	}
+	if got.Items[0].Text != "Kevin lives in Belgium" || got.Items[0].Date == "" || strings.Contains(w.Body.String(), "Involving") {
+		t.Fatalf("detail should be dropped: %+v", got.Items)
+	}
+}
+
+func TestHermesRememberSavesTheTextAsAMemoryAndRejectsBadInput(t *testing.T) {
+	var sent string
+	m, _ := memoryTestServer(t, &sent)
+	w := httptest.NewRecorder()
+	m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/remember", strings.NewReader(`{"text":"  My sister is called Anna  "}`)))
+	if w.Code != http.StatusOK || !strings.Contains(sent, `"content":"My sister is called Anna"`) || !strings.Contains(sent, `"async":true`) {
+		t.Fatalf("remember: %d %q sent=%s", w.Code, w.Body.String(), sent)
+	}
+	for _, body := range []string{`{"text":"   "}`, `{"text":"` + strings.Repeat("x", 4001) + `"}`, `{"text":"a","extra":1}`} {
+		bad := httptest.NewRecorder()
+		m.apiHermes(bad, httptest.NewRequest(http.MethodPost, "/api/hermes/remember", strings.NewReader(body)))
+		if bad.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for %.30q, got %d", body, bad.Code)
+		}
+	}
+}
+
+func TestHermesMemoryIsOffUntilABankIsSetAndNeverLeaksTheAddress(t *testing.T) {
+	m := &multiServer{cfg: MultiConfig{Username: "Kev", Hermes: appconfig.Hermes{URL: "http://hermes.invalid/", Key: "k"}}}
+	w := httptest.NewRecorder()
+	m.apiHermes(w, httptest.NewRequest(http.MethodGet, "/api/hermes/memories", nil))
+	if !strings.Contains(w.Body.String(), `"enabled":false`) {
+		t.Fatalf("memory should be off: %s", w.Body.String())
+	}
+	off := httptest.NewRecorder()
+	m.apiHermes(off, httptest.NewRequest(http.MethodPost, "/api/hermes/remember", strings.NewReader(`{"text":"x"}`)))
+	if off.Code != http.StatusServiceUnavailable {
+		t.Fatalf("remember without memory: %d", off.Code)
+	}
+	var sent string
+	m2, hindsight := memoryTestServer(t, &sent)
+	hindsight.Close()
+	down := httptest.NewRecorder()
+	m2.apiHermes(down, httptest.NewRequest(http.MethodGet, "/api/hermes/memories", nil))
+	if down.Code != http.StatusBadGateway || strings.Contains(down.Body.String(), "127.0.0.1") {
+		t.Fatalf("unreachable: %d %s", down.Code, down.Body.String())
 	}
 }

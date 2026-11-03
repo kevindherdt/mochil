@@ -104,6 +104,10 @@ func (m *multiServer) apiHermes(w http.ResponseWriter, r *http.Request) {
 		m.hermesTest(w, r)
 	case rest == "chat":
 		m.hermesChat(w, r)
+	case rest == "memories":
+		m.hermesMemories(w, r)
+	case rest == "remember":
+		m.hermesRemember(w, r)
 	case rest == "chats":
 		m.hermesChatList(w, r)
 	case strings.HasPrefix(rest, "chats/"):
@@ -162,6 +166,7 @@ func (m *multiServer) hermesStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	settings := m.hermesSettings()
 	status := map[string]any{"configured": hermesConfigured(settings), "reachable": false, "name": hermesAssistantName(settings)}
+	_, _, status["memory"] = hermesMemoryBase(settings)
 	if status["configured"] == true {
 		reachable, authorized := hermesProbe(r.Context(), settings)
 		status["reachable"] = reachable && authorized
