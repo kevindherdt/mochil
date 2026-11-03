@@ -62,12 +62,28 @@ class PerformanceDiagnosticsViewModel(application: Application) : AndroidViewMod
         if (mutableState.value.sending) return
         mutableState.value = snapshot(sending = true)
         viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { upload(saved.serverUrl, saved.token, batch.body) } }
-                .onSuccess {
-                    store.acknowledge(batch.eventCount)
-                    mutableState.value = snapshot(message = if (automatic) null else "Diagnostics sent.")
+            // A big backlog goes up in small requests. A request the server refuses can never succeed, so it is dropped
+            // rather than left to block every later send.
+            var next: DiagnosticBatch? = batch
+            var skipped = 0
+            var failure: Throwable? = null
+            while (next != null && failure == null) {
+                val current = next
+                val result = runCatching { withContext(Dispatchers.IO) { upload(saved.serverUrl, saved.token, current.body) } }
+                val error = result.exceptionOrNull()
+                when {
+                    error == null -> store.acknowledge(current.eventCount)
+                    (error as? DiagnosticUploadException)?.status == 400 -> { store.acknowledge(current.eventCount); skipped += current.eventCount }
+                    else -> failure = error
                 }
-                .onFailure { error -> mutableState.value = snapshot(message = if (automatic) null else diagnosticUploadMessage(error)) }
+                if (failure == null) next = store.batch()
+            }
+            mutableState.value = snapshot(message = when {
+                automatic -> null
+                failure != null -> diagnosticUploadMessage(failure)
+                skipped > 0 -> "Diagnostics sent. $skipped events were not accepted by the server and were dropped."
+                else -> "Diagnostics sent."
+            })
         }
     }
 

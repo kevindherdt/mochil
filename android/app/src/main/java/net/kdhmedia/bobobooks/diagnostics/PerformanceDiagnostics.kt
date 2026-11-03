@@ -34,18 +34,19 @@ class PerformanceDiagnosticsStore(context: Context) {
         }
     }
 
-    fun batch(): DiagnosticBatch? = synchronized(lock) {
+    /** The oldest [maxEvents] saved events as one upload, so a large backlog goes up in several small requests. */
+    fun batch(maxEvents: Int = MAX_BATCH_EVENTS): DiagnosticBatch? = synchronized(lock) {
         val values = events()
         if (values.length() == 0) return null
         val ordered = JSONArray().apply {
-            (0 until values.length()).mapNotNull(values::optJSONObject).sortedBy { it.optLong("at") }.forEach(::put)
+            (0 until values.length()).mapNotNull(values::optJSONObject).sortedBy { it.optLong("at") }.take(maxEvents).forEach(::put)
         }
         DiagnosticBatch(JSONObject().apply {
             put("app_version", BuildConfig.VERSION_NAME)
             put("android", Build.VERSION.RELEASE.orEmpty().take(32))
             put("device", "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(120))
             put("events", ordered)
-        }.toString(), values.length())
+        }.toString(), ordered.length())
     }
 
     fun acknowledge(count: Int) = synchronized(lock) {
@@ -84,6 +85,7 @@ class PerformanceDiagnosticsStore(context: Context) {
         const val ENABLED = "enabled"
         const val EVENTS = "events"
         const val MAX_EVENTS = 200
+        const val MAX_BATCH_EVENTS = 50
         const val MAX_EVENT_BYTES = 56 * 1024
         const val MAX_DURATION_MS = 3_600_000L
         val lock = Any()
