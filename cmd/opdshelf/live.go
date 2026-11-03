@@ -116,6 +116,7 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		Modules:                      runtime.modules,
 		Narration:                    narration.Config{Python: runtime.narration.Python, Cache: runtime.narration.Cache, Threads: runtime.narration.Threads, Offline: runtime.narration.Offline, IdleSecs: runtime.narration.IdleSeconds, Token: runtime.narration.Token},
 		NarrationVoices:              runtime.narration.VoiceDirectory,
+		NarrationDefaultVoiceState:   filepath.Join(runtime.cacheDirectory, "narration-default-voice.json"),
 		Hermes:                       runtime.hermes,
 		Username:                     runtime.username,
 		Password:                     runtime.password,

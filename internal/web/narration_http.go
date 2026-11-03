@@ -61,8 +61,10 @@ func (m *multiServer) narrationAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, narrationStatus{
 			Available: m.narration != nil && m.narration.Available(),
 			Loaded:    m.narration != nil && m.narration.Loaded(),
-			Voice:     defaultNarrationVoice, Voices: m.narrationVoiceList(),
+			Voice:     m.narrationDefaultVoice(), Voices: m.narrationVoiceList(),
 		})
+	case rest == "default-voice" && r.Method == http.MethodPut:
+		m.narrationSetDefault(w, r)
 	case rest == "speak" && r.Method == http.MethodPost:
 		m.narrationSpeak(w, r)
 	case strings.HasPrefix(rest, "book/"):

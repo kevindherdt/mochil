@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
   <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=7">
-  <link rel="stylesheet" href="/assets/hermes.css?v=5">
+  <link rel="stylesheet" href="/assets/hermes.css?v=6">
 </head>
 <body>
   <div class="hm-shell">
@@ -33,10 +33,10 @@
         <button type="button" id="hm-voice-btn" class="hm-icon" aria-expanded="false" aria-controls="hm-voice" aria-label="Voice options" title="Voice options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></button>
       </header>
       <section class="hm-voice" id="hm-voice" hidden aria-label="Voice options">
-        <h2>Voice <small>coming next</small></h2>
-        <label class="hm-opt" aria-disabled="true"><span><strong>Read replies aloud</strong><small>Speaks each sentence as it arrives, in the voice chosen in Settings, Narration.</small></span><input type="checkbox" role="switch" disabled></label>
-        <label class="hm-opt" aria-disabled="true"><span><strong>Hands-free conversation</strong><small>Talk without touching the keyboard; she answers out loud.</small></span><input type="checkbox" role="switch" disabled></label>
-        <label class="hm-opt" aria-disabled="true"><span><strong>Interrupt when I speak</strong><small>She stops talking the moment you start.</small></span><input type="checkbox" role="switch" disabled></label>
+        <h2>Voice</h2>
+        <label class="hm-opt on"><span><strong>Read replies aloud</strong><small id="hm-voice-name">Speaks each sentence as it arrives.</small></span><input type="checkbox" id="hm-speak" role="switch"></label>
+        <label class="hm-opt" aria-disabled="true"><span><strong>Hands-free conversation <em class="hm-soon">coming next</em></strong><small>Talk without touching the keyboard; she answers out loud.</small></span><input type="checkbox" role="switch" disabled></label>
+        <label class="hm-opt" aria-disabled="true"><span><strong>Interrupt when I speak <em class="hm-soon">coming next</em></strong><small>She stops talking the moment you start.</small></span><input type="checkbox" role="switch" disabled></label>
       </section>
       <div id="hm-log" class="hm-log" aria-live="polite"></div>
       <form id="hm-form" class="hm-form" autocomplete="off">
@@ -50,6 +50,6 @@
       </form>
     </main>
   </div>
-  <script type="module" src="/assets/hermes.js?v=5"></script>
+  <script type="module" src="/assets/hermes.js?v=6"></script>
 </body>
 </html>

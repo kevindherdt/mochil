@@ -14,6 +14,9 @@ func administratorOnly(path, method string) bool {
 	if path == "/api/diagnostics" {
 		return true
 	}
+	if path == "/api/narration/default-voice" {
+		return true
+	}
 	if strings.HasPrefix(path, "/api/narration/voices/") {
 		return method == http.MethodPatch || method == http.MethodDelete
 	}

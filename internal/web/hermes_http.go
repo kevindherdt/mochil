@@ -31,7 +31,12 @@ var (
 type hermesChatRequest struct {
 	Session string `json:"session"`
 	Message string `json:"message"`
+	// Spoken is true while replies are being read aloud; the answer is then written to be heard, not read.
+	Spoken bool `json:"spoken"`
 }
+
+const hermesSpokenStyle = "Your reply will be read aloud. Answer the way you would speak: short, natural sentences, usually two to four of them unless asked for more. " +
+	"No markdown, lists, headings, emoji, links or stage directions in asterisks."
 
 // hermesSettings reads the Hermes block from the live config file, so changes saved in Settings apply at once without
 // a restart. The values the server started with are the fallback.
@@ -389,8 +394,12 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 		model = "hermes-agent"
 	}
 	messages := []map[string]string{}
-	if persona := hermesPersona(settings); persona != "" {
-		messages = append(messages, map[string]string{"role": "system", "content": persona})
+	guidance := hermesPersona(settings)
+	if input.Spoken {
+		guidance = strings.TrimSpace(guidance + "\n\n" + hermesSpokenStyle)
+	}
+	if guidance != "" {
+		messages = append(messages, map[string]string{"role": "system", "content": guidance})
 	}
 	messages = append(messages, map[string]string{"role": "user", "content": input.Message})
 	body, _ := json.Marshal(map[string]any{"model": model, "stream": true, "messages": messages})

@@ -18,6 +18,12 @@ export function chipsHTML(choices, selected) {
   return choices.map(choice => `<button type="button" class="nv-chip" data-language="${escapeHTML(choice.id)}" aria-pressed="${choice.id === selected}">${escapeHTML(choice.label)} <span>${choice.count}</span></button>`).join('')
 }
 
+export function defaultVoiceOptionsHTML(voices, selected) {
+  const mine = voices.filter(voice => voice.custom)
+  const group = (label, list) => list.length ? `<optgroup label="${label}">${list.map(voice => `<option value="${escapeHTML(voice.id)}"${voice.id === selected ? ' selected' : ''}>${escapeHTML(voice.name)}</option>`).join('')}</optgroup>` : ''
+  return group('My voices', mine) + group('Built-in voices', voices.filter(voice => !voice.custom))
+}
+
 const formHTML = `<details class="nv-new"><summary>Make a new voice</summary>
   <form id="nv-form" class="nv-form">
     <label>Name<input id="nv-name" maxlength="80" autocomplete="off" required></label>
@@ -51,6 +57,11 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     list.after(root)
     root.addEventListener('click', onClick)
     root.addEventListener('submit', onSubmit)
+    root.addEventListener('change', async event => {
+      if (event.target.id !== 'nv-default') return
+      const response = await fetchImpl('/api/narration/default-voice', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice: event.target.value }) }).catch(() => null)
+      say(response?.ok ? 'Default voice saved.' : 'Could not save the default voice.')
+    })
     root.addEventListener('input', event => { if (event.target.id === 'nv-filter') { view.query = event.target.value; paint() } })
     return root
   }
@@ -89,6 +100,7 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     const languages = languageChoices(voices).filter(choice => choice.id !== 'all' && choice.id !== 'mine')
     const summary = `${voices.length} ${voices.length === 1 ? 'voice' : 'voices'}${languages.length > 1 ? ' · ' + languages.map(choice => `${choice.label} ${choice.count}`).join(', ') : ''}`
     root.innerHTML = `<summary><span><strong>Narration voices</strong><small>${escapeHTML(summary)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body">
+      <label class="nv-default" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 0;font-weight:600">Default voice<select id="nv-default" aria-label="Default voice">${defaultVoiceOptionsHTML(voices, status.voice)}</select></label><p class="nv-note">Used by the Hermes chat and as the starting voice in the reader.</p>
       <div class="nv-toolbar"><div class="nv-chips" role="group" aria-label="Filter by language"></div><input id="nv-filter" type="search" placeholder="Find a voice" aria-label="Find a voice" autocomplete="off" value="${escapeHTML(view.query)}"></div>
       <div class="nv-grid"></div><p class="nv-none nv-empty" hidden>No voice matches. Clear the search or pick another language.</p>
       <p class="nv-note">These also appear in the reader's Read aloud menu. Voices you make from a recording can be renamed or deleted.</p>

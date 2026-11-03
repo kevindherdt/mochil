@@ -118,6 +118,7 @@ type MultiConfig struct {
 	AndroidAPK                   string
 	Narration                    narration.Config
 	NarrationVoices              string
+	NarrationDefaultVoiceState   string
 	Hermes                       appconfig.Hermes
 	AndroidDiagnosticsState      string
 	ManagedIngest                *ingest.Executor

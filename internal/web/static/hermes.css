@@ -54,6 +54,8 @@ button { cursor: pointer; }
 .hm-voice h2 { margin: 0 0 .4rem; font-size: .95rem; display: flex; align-items: baseline; gap: .6rem; }
 .hm-voice h2 small { font-weight: 500; color: var(--accent); font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; }
 .hm-opt { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-top: 1px solid var(--line); opacity: .6; }
+.hm-opt.on { opacity: 1; }
+.hm-soon { font-style: normal; font-weight: 500; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-left: .4rem; }
 .hm-opt:first-of-type { border-top: 0; }
 .hm-opt small { display: block; color: var(--muted); font-size: .8rem; }
 .hm-opt input { width: 2.4rem; height: 1.4rem; accent-color: var(--accent); }
@@ -113,3 +115,7 @@ button { cursor: pointer; }
   .hm-menu { display: grid; }
   .hm-hint { display: none; }
 }
+.hm-icon.speaking { color: var(--accent); background: var(--raised); }
+.hm-icon.speaking svg { animation: hm-pulse 1s infinite ease-in-out; }
+@keyframes hm-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .hm-icon.speaking svg { animation: none; } }

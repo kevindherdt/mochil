@@ -175,3 +175,47 @@ func TestHermesConnectionTestUsesTheSavedKeyWhenBlank(t *testing.T) {
 		t.Fatalf("unreachable: %s", got)
 	}
 }
+
+func TestHermesSpokenRepliesAskForSpokenStyle(t *testing.T) {
+	var body string
+	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		_, _ = io.WriteString(w, "data: [DONE]\n\n")
+	}))
+	defer hermes.Close()
+	m := &multiServer{cfg: MultiConfig{Hermes: appconfig.Hermes{URL: hermes.URL, Key: "k", Persona: "You are warm."}}}
+	send := func(payload string) {
+		m.apiHermes(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/hermes/chat", strings.NewReader(payload)))
+	}
+	send(`{"session":"c1234567890abcdef","message":"hi","spoken":true}`)
+	if !strings.Contains(body, "read aloud") || !strings.Contains(body, "You are warm.") {
+		t.Fatalf("spoken style missing: %s", body)
+	}
+	send(`{"session":"c1234567890abcdef","message":"hi"}`)
+	if strings.Contains(body, "read aloud") {
+		t.Fatalf("typed chats must not get the spoken style: %s", body)
+	}
+}
+
+func TestNarrationDefaultVoiceIsSavedAndOnlyKnownVoicesAreAccepted(t *testing.T) {
+	path := t.TempDir() + "/default-voice.json"
+	m := &multiServer{cfg: MultiConfig{NarrationDefaultVoiceState: path}, narrationVoices: nil}
+	if got := m.narrationDefaultVoice(); got != defaultNarrationVoice {
+		t.Fatalf("default before saving: %q", got)
+	}
+	put := func(body string) int {
+		w := httptest.NewRecorder()
+		m.narrationSetDefault(w, httptest.NewRequest(http.MethodPut, "/api/narration/default-voice", strings.NewReader(body)))
+		return w.Code
+	}
+	if put(`{"voice":"nobody-here"}`) != http.StatusBadRequest || put(`{"voice":""}`) != http.StatusBadRequest {
+		t.Fatal("an unknown or empty voice must be refused")
+	}
+	if put(`{"voice":"marius"}`) != http.StatusOK || m.narrationDefaultVoice() != "marius" {
+		t.Fatalf("a built-in voice should be saved, got %q", m.narrationDefaultVoice())
+	}
+	if !administratorOnly("/api/narration/default-voice", http.MethodPut) {
+		t.Fatal("choosing the default voice is for administrators")
+	}
+}

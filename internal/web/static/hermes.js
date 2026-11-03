@@ -1,5 +1,7 @@
 // Hermes chat page. Conversations are Hermes sessions saved on the server, so any device shows the same list and
 // threads. Replies stream in as server-sent events from /api/hermes/chat. The assistant's name comes from Settings.
+import { createSpeaker } from "./hermes-voice.js?v=1";
+
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
 const read = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
@@ -47,7 +49,17 @@ const api = async (path, options) => {
 };
 const newId = () => "c" + crypto.randomUUID().replace(/-/g, "").slice(0, 24);
 
-const state = { name: "Hermes", chats: [], current: read("bobobooks-hermes-current") || newId(), messages: [], abort: null };
+const state = { name: "Hermes", chats: [], current: read("bobobooks-hermes-current") || newId(), messages: [], abort: null,
+  voice: { on: read("bobobooks-hermes-speak") === "1", id: undefined, name: "", available: false } };
+// Which "Read aloud" button is playing, so it can say Stop and go back when the speech ends.
+let reading = null;
+const speaker = createSpeaker({
+  voice: () => state.voice.id,
+  onChange: (speaking) => {
+    $("#hm-voice-btn").classList.toggle("speaking", speaking);
+    if (!speaking && reading) { reading.lastChild.textContent = "Read aloud"; reading = null; }
+  },
+});
 const initial = () => (state.name.trim()[0] || "H").toUpperCase();
 
 function setName(name) {
@@ -185,9 +197,19 @@ function finishTools(row, text) {
     try { await navigator.clipboard.writeText(text); copy.lastChild.textContent = "Copied"; } catch (_) { copy.lastChild.textContent = "Press Ctrl+C"; }
     setTimeout(() => { copy.lastChild.textContent = "Copy"; }, 1500);
   };
-  const speak = document.createElement("button");
-  speak.type = "button"; speak.className = "hm-tool"; speak.disabled = true; speak.title = "Read aloud: coming next"; speak.innerHTML = `${ICON.speak}Read aloud`;
-  tools.append(copy, speak);
+  tools.append(copy);
+  if (state.voice.available) {
+    const speak = document.createElement("button");
+    speak.type = "button"; speak.className = "hm-tool"; speak.innerHTML = `${ICON.speak}Read aloud`;
+    speak.onclick = () => {
+      if (reading === speak) { speaker.stop(); return; }
+      speaker.unlock();
+      speaker.speakText(text);
+      if (reading) reading.lastChild.textContent = "Read aloud";
+      reading = speak; speak.lastChild.textContent = "Stop";
+    };
+    tools.append(speak);
+  }
 }
 
 function drawLog() {
@@ -207,6 +229,7 @@ function drawLog() {
 
 async function open(id) {
   if (state.abort) return;
+  speaker.stop();
   state.current = id;
   write("bobobooks-hermes-current", id);
   closeSide();
@@ -217,6 +240,7 @@ async function open(id) {
 
 function startChat() {
   if (state.abort) return;
+  speaker.stop();
   state.current = newId(); state.messages = [];
   write("bobobooks-hermes-current", state.current);
   closeSide(); drawList(); drawLog(); $("#hm-input").focus();
@@ -228,6 +252,10 @@ function setBusy(busy) {
 }
 
 async function send(text) {
+  const spoken = state.voice.on && state.voice.available;
+  speaker.stop();
+  if (spoken) speaker.unlock();
+  const speech = spoken ? speaker.begin() : null;
   state.messages.push({ role: "user", text });
   addMessage("user", text);
   const row = addMessage("assistant", "", { working: true });
@@ -238,7 +266,7 @@ async function send(text) {
     const response = await fetch("/api/hermes/chat", {
       method: "POST", credentials: "same-origin", signal: state.abort.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session: state.current, message: text }),
+      body: JSON.stringify({ session: state.current, message: text, spoken }),
     });
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `Request failed (${response.status})`);
     const reader = response.body.getReader();
@@ -257,13 +285,15 @@ async function send(text) {
         if (!data || data === "[DONE]") continue;
         try {
           const delta = JSON.parse(data).choices?.[0]?.delta?.content;
-          if (delta) { reply += delta; fill(row, reply, true); toBottom(false); }
+          if (delta) { reply += delta; speech?.push(delta); fill(row, reply, true); toBottom(false); }
         } catch (_) { /* a keep-alive or tool-progress line */ }
       }
     }
   } catch (error) {
     if (error.name !== "AbortError") failure = error.message || `${state.name} did not answer`;
+    else speaker.stop();
   }
+  if (failure) speaker.stop(); else speech?.end();
   if (failure) { row.classList.add("err"); fill(row, reply ? `${reply}\n\n${failure}` : failure, false); }
   if (reply) { state.messages.push({ role: "assistant", text: reply }); finishTools(row, reply); fill(row, reply, false); }
   else if (!failure) row.remove();
@@ -273,6 +303,26 @@ async function send(text) {
   setTimeout(async () => { await refreshList(); setTitle(); }, 1500);
 }
 
+// The voice comes from Settings, Narration; the switch only works where narration is set up on the server.
+async function voiceStatus() {
+  const note = $("#hm-voice-name"), toggle = $("#hm-speak");
+  try {
+    const s = await api("/api/narration/status");
+    state.voice.available = Boolean(s.available);
+    state.voice.id = s.voice;
+    state.voice.name = (s.voices || []).find((voice) => voice.id === s.voice)?.name || s.voice || "";
+  } catch (_) { state.voice.available = false; }
+  toggle.disabled = !state.voice.available;
+  toggle.checked = state.voice.on && state.voice.available;
+  note.textContent = state.voice.available ? `Speaks each sentence as it arrives. Voice: ${state.voice.name}. Change it in Settings, Narration.` : "Narration is not set up on this server.";
+  if (state.voice.on && state.voice.available) speaker.warm();
+}
+$("#hm-speak").onchange = (event) => {
+  state.voice.on = event.target.checked;
+  write("bobobooks-hermes-speak", state.voice.on ? "1" : "0");
+  if (state.voice.on) { speaker.unlock(); speaker.warm(); } else speaker.stop();
+};
+
 async function status() {
   try {
     const s = await api("/api/hermes/status");
@@ -280,6 +330,7 @@ async function status() {
     if (!s.configured) setState("bad", "Not set up: open Settings, Hermes");
     else if (!s.reachable) setState("bad", s.authorized === false ? "Hermes refused the key" : `${state.name} is not reachable`);
     else setState("ok", "Online");
+    await voiceStatus();
   } catch (error) { setState("bad", error.message === "Request failed (403)" ? "Administrators only" : `Cannot reach BoboBooks (${error.message})`); }
 }
 
@@ -311,7 +362,7 @@ $("#hm-form").addEventListener("submit", (event) => {
   input.value = ""; grow();
   void send(text);
 });
-$("#hm-stop").onclick = () => state.abort?.abort();
+$("#hm-stop").onclick = () => { state.abort?.abort(); speaker.stop(); };
 $("#hm-new").onclick = startChat;
 // Another device may have added or changed chats; look again when this tab comes back into view.
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !state.abort) void refreshList(); });
