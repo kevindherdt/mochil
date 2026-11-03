@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"opdshelf/internal/changelog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -49,10 +50,13 @@ func TestAndroidAppInfo(t *testing.T) {
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"version_code":`+strconv.Itoa(androidAppVersionCode)) || !strings.Contains(response.Body.String(), `"download_url":"/api/android/v1/app.apk"`) || !strings.Contains(response.Body.String(), `"release_notes"`) {
 		t.Fatalf("response=%d body=%s", response.Code, response.Body.String())
 	}
-	if strings.Contains(response.Body.String(), "intentional seeks") || strings.Contains(response.Body.String(), "redundant encrypted writes") || strings.Contains(response.Body.String(), "progress outboxes") {
-		t.Fatalf("release notes contain changes from an older release: %s", response.Body.String())
+	entry, ok := changelog.For("android", androidAppVersion)
+	if !ok {
+		t.Fatalf("the changelog has no entry for %s", androidAppVersion)
 	}
-	if !strings.Contains(response.Body.String(), "marked On server") || strings.Contains(response.Body.String(), "new video player layout") || strings.Contains(response.Body.String(), "feed could not be refreshed") || strings.Contains(response.Body.String(), "no longer closes the player") || strings.Contains(response.Body.String(), "icons in the options menu") || strings.Contains(response.Body.String(), "switches to the original file") || strings.Contains(response.Body.String(), "always starts from the beginning") || strings.Contains(response.Body.String(), "Settings tidied") || strings.Contains(response.Body.String(), "no longer drops back to the chapter") || strings.Contains(response.Body.String(), "download as text only") || strings.Contains(response.Body.String(), "only when you press play") || strings.Contains(response.Body.String(), "reach the server when you close a book") || strings.Contains(response.Body.String(), "video player takes remote focus") || strings.Contains(response.Body.String(), "reuse unchanged cached images") || strings.Contains(response.Body.String(), "Sleep timers pause pending playback") {
-		t.Fatalf("release notes do not describe only the current release: %s", response.Body.String())
+	for _, note := range append(append(append([]string{}, entry.New...), entry.Fixed...), entry.Changes...) {
+		if !strings.Contains(response.Body.String(), strings.ReplaceAll(strings.ReplaceAll(note, `"`, `\"`), "<", `\u003c`)) {
+			t.Fatalf("release notes are missing %q: %s", note, response.Body.String())
+		}
 	}
 }
