@@ -57,10 +57,10 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     list.after(root)
     root.addEventListener('click', onClick)
     root.addEventListener('submit', onSubmit)
-    root.addEventListener('change', async event => {
+    root.addEventListener('change', event => {
       if (event.target.id !== 'nv-default') return
-      const response = await fetchImpl('/api/narration/default-voice', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice: event.target.value }) }).catch(() => null)
-      say(response?.ok ? 'Default voice saved.' : 'Could not save the default voice.')
+      root.querySelector('#nv-default-save').disabled = false
+      root.querySelector('#nv-default-status').textContent = 'Not saved yet.'
     })
     root.addEventListener('input', event => { if (event.target.id === 'nv-filter') { view.query = event.target.value; paint() } })
     return root
@@ -100,7 +100,7 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     const languages = languageChoices(voices).filter(choice => choice.id !== 'all' && choice.id !== 'mine')
     const summary = `${voices.length} ${voices.length === 1 ? 'voice' : 'voices'}${languages.length > 1 ? ' · ' + languages.map(choice => `${choice.label} ${choice.count}`).join(', ') : ''}`
     root.innerHTML = `<summary><span><strong>Narration voices</strong><small>${escapeHTML(summary)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body">
-      <label class="nv-default" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 0;font-weight:600">Default voice<select id="nv-default" aria-label="Default voice">${defaultVoiceOptionsHTML(voices, status.voice)}</select></label><p class="nv-note">Used by the Hermes chat and as the starting voice in the reader.</p>
+      <div class="nv-default" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 0"><label style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600">Default voice<select id="nv-default" aria-label="Default voice">${defaultVoiceOptionsHTML(voices, status.voice)}</select></label><button type="button" id="nv-default-save" class="primary" disabled>Save</button><span id="nv-default-status" role="status" style="color:var(--muted);font-size:var(--fs-13)"></span></div><p class="nv-note">Used by the Hermes chat and as the starting voice in the reader.</p>
       <div class="nv-toolbar"><div class="nv-chips" role="group" aria-label="Filter by language"></div><input id="nv-filter" type="search" placeholder="Find a voice" aria-label="Find a voice" autocomplete="off" value="${escapeHTML(view.query)}"></div>
       <div class="nv-grid"></div><p class="nv-none nv-empty" hidden>No voice matches. Clear the search or pick another language.</p>
       <p class="nv-note">These also appear in the reader's Read aloud menu. Voices you make from a recording can be renamed or deleted.</p>
@@ -126,9 +126,19 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     } catch (error) { say(error.message) }
   }
 
+  async function saveDefaultVoice(button) {
+    const select = root.querySelector('#nv-default'), line = root.querySelector('#nv-default-status')
+    button.disabled = true
+    line.textContent = 'Saving…'
+    const response = await fetchImpl('/api/narration/default-voice', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ voice: select.value }) }).catch(() => null)
+    line.textContent = response?.ok ? 'Saved.' : 'Could not save the default voice.'
+    button.disabled = Boolean(response?.ok)
+  }
+
   async function onClick(event) {
     const button = event.target.closest('button')
     if (!button) return
+    if (button.id === 'nv-default-save') return saveDefaultVoice(button)
     if (button.id === 'nv-record') return toggleRecording(button)
     if (button.classList.contains('nv-chip')) { view.language = button.dataset.language; return paint() }
     const row = button.closest('.nv-card')
