@@ -75,6 +75,7 @@ type reply struct {
 	Ready      bool   `json:"ready"`
 	OK         bool   `json:"ok"`
 	Code       string `json:"code"`
+	More       bool   `json:"more"` // a piece of a streamed answer; the final reply has ok set
 	SampleRate int    `json:"sample_rate"`
 	PCM        string `json:"pcm"`
 }
@@ -145,6 +146,22 @@ func (e *Engine) Speak(ctx context.Context, text, voice, language string) (Audio
 	return Audio{SampleRate: r.SampleRate, PCM: pcm}, nil
 }
 
+// SpeakStream is Speak, but each piece of audio is handed to emit as soon as the model has made it, so the caller can
+// start playing before the sentence is finished. It holds the worker for the whole sentence, like Speak.
+func (e *Engine) SpeakStream(ctx context.Context, text, voice, language string, emit func(Audio) error) error {
+	if len(text) > MaxTextBytes {
+		return ErrTooLong
+	}
+	_, err := e.callStream(ctx, map[string]any{"text": text, "voice": voice, "language": language, "stream": true}, func(r reply) error {
+		pcm, err := base64.StdEncoding.DecodeString(r.PCM)
+		if err != nil || len(pcm)%2 != 0 {
+			return fmt.Errorf("%w: unreadable audio", ErrFailed)
+		}
+		return emit(Audio{SampleRate: r.SampleRate, PCM: pcm})
+	})
+	return err
+}
+
 // Warm starts the worker and loads the model and voice, so the first sentence
 // is not spoken from a cold start. It says nothing.
 func (e *Engine) Warm(ctx context.Context, voice, language string) error {
@@ -160,6 +177,12 @@ func (e *Engine) Encode(ctx context.Context, reference, state, language string) 
 
 // call sends one request to the worker and waits for its answer.
 func (e *Engine) call(ctx context.Context, request map[string]any) (reply, error) {
+	return e.callStream(ctx, request, nil)
+}
+
+// callStream is call for a worker that may answer in pieces: each piece (more set) goes to piece, and the final reply is
+// returned.
+func (e *Engine) callStream(ctx context.Context, request map[string]any, piece func(reply) error) (reply, error) {
 	if !e.Available() {
 		return reply{}, ErrUnavailable
 	}
@@ -200,6 +223,15 @@ func (e *Engine) call(ctx context.Context, request map[string]any) (reply, error
 			}
 			if r.ID != id {
 				continue // a late answer to a request that gave up
+			}
+			if r.More {
+				if piece != nil {
+					if err := piece(r); err != nil {
+						e.stopLocked() // the caller left, or the audio was unreadable: drop the sentence
+						return reply{}, err
+					}
+				}
+				continue
 			}
 			if !r.OK {
 				if r.Code == "cloning_unavailable" {

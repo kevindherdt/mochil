@@ -1,9 +1,9 @@
 // Hermes chat page. Conversations are Hermes sessions saved on the server, so any device shows the same list and
 // threads. Replies stream in as server-sent events from /api/hermes/chat. The assistant's name comes from Settings.
-import { createSpeaker } from "./hermes-voice.js?v=1";
+import { createSpeaker } from "./hermes-voice.js?v=2";
 import { createListener } from "./hermes-listen.js?v=1";
 import { createTalk } from "./hermes-talk.js?v=1";
-import { createStage } from "./hermes-stage.js?v=2";
+import { createStage } from "./hermes-stage.js?v=3";
 import { createStreamReader, toolWords } from "./hermes-activity.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
@@ -57,14 +57,12 @@ const state = { name: "Hermes", chats: [], current: read("bobobooks-hermes-curre
   voice: { on: read("bobobooks-hermes-speak") === "1", id: undefined, name: "", available: false } };
 // Which "Read aloud" button is playing, so it can say Stop and go back when the speech ends.
 let reading = null;
-const voiceAudio = new Audio();
 // The avatar beside the chat, its switcher, its own voice and the full-screen voice mode.
 const stage = createStage({
-  $, api, read, write, audio: voiceAudio, setState: (kind, text) => setState(kind, text),
+  $, api, read, write, analyser: () => speaker.analyser(), setState: (kind, text) => setState(kind, text),
   onVoiceMode: (on) => voiceMode(on), onChange: () => fillVoicePick(),
 });
 const speaker = createSpeaker({
-  audio: voiceAudio,
   voice: () => stage.voiceFor(state.voice.id),
   onChange: (speaking) => {
     $("#hm-voice-btn").classList.toggle("speaking", speaking);

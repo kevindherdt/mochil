@@ -71,35 +71,20 @@ async function loadRuntime() {
   try { return await runtime; } catch (error) { runtime = null; throw error; }
 }
 
-const taps = new WeakMap(); // audio element -> { ctx, node }
 const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 
-/** Draws one model into `host`. `audio` is the element her voice plays through. */
-export function createAvatar({ host, audio, onError = () => {} }) {
-  let app = null, model = null, mouth = 0, context = null, analyser = null, samples = null;
+/** Draws one model into `host`. `analyser()` returns the Web Audio analyser her voice plays through, once there is one. */
+export function createAvatar({ host, analyser, onError = () => {} }) {
+  let app = null, model = null, mouth = 0, samples = null;
   let blinkIn = nextBlink(), blinkAt = -1, clock = 0, loadToken = 0, reset = 0, names = [];
   const params = { sway: 0 };
 
-  // An audio element can be connected to the audio graph only once, so the connection outlives the avatar.
-  function listen() {
-    if (analyser || !audio) return;
-    try {
-      let tap = taps.get(audio);
-      if (!tap) {
-        const ctx = new AudioContext(), node = ctx.createAnalyser();
-        node.fftSize = 512;
-        ctx.createMediaElementSource(audio).connect(node);
-        node.connect(ctx.destination);
-        tap = { ctx, node };
-        taps.set(audio, tap);
-      }
-      context = tap.ctx; analyser = tap.node; samples = new Float32Array(analyser.fftSize);
-    } catch (_) { analyser = null; }
-  }
-
+  // Her voice is played through Web Audio; its analyser gives the loudness that drives the mouth.
   function level() {
-    if (!analyser || audio.paused || audio.ended) return 0;
-    analyser.getFloatTimeDomainData(samples);
+    const node = analyser?.();
+    if (!node) return 0;
+    if (!samples || samples.length !== node.fftSize) samples = new Float32Array(node.fftSize);
+    node.getFloatTimeDomainData(samples);
     let sum = 0;
     for (const value of samples) sum += value * value;
     return Math.sqrt(sum / samples.length);
@@ -167,7 +152,7 @@ export function createAvatar({ host, audio, onError = () => {} }) {
       } catch (error) { onError(error); }
     },
     /** Her voice is about to play: connect the mouth to it (needs a tap or key press first). */
-    voiceStarting() { listen(); context?.resume?.(); },
+    voiceStarting() {},
     /** Show the mood of what she is saying; it fades after a few seconds. */
     react(text) {
       const mood = moodFor(text), file = mood && expressionFor(mood, names);

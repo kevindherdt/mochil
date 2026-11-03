@@ -16,7 +16,8 @@
     "Avatar module (Settings, Modules): a Live2D character beside the Hermes chat that blinks, sways, shows blush or love from her words and moves her mouth with her voice. Add model folders to the avatar folder and choose one in Settings, Avatar",
     "Hermes chat shows what she is doing before she answers (searching the web, reading a page, remembering) as small live steps above her reply",
     "Avatar: switch avatars from the chat's voice options, give each avatar its own voice (Settings, Avatar), and a full-screen voice mode with a big avatar, small captions and one microphone button",
-    "Hermes chat has a settings cogwheel: change her voice, switch avatars and turn on reading aloud, hands-free and interrupt on the fly (also inside the full-screen voice mode)"
+    "Hermes chat has a settings cogwheel: change her voice, switch avatars and turn on reading aloud, hands-free and interrupt on the fly (also inside the full-screen voice mode)",
+    "Faster speech in the Hermes chat: her voice now streams, so you hear the first sound about half a second after a sentence is ready instead of waiting for the whole sentence"
    ],
    "changes": [
     "The Hermes menu entry opens in the same window, and the back arrow returns to where you were",

@@ -1,6 +1,6 @@
 // The stage: the avatar beside the chat, the switcher between avatars, the voice each avatar speaks with, and the
 // full-screen voice mode (a big avatar, small captions, one big microphone button).
-import { createAvatar } from "./hermes-avatar.js?v=3";
+import { createAvatar } from "./hermes-avatar.js?v=4";
 
 /** The last words worth showing as a caption: the end of the text, cut at a word. */
 export function captionText(text, limit = 180) {
@@ -10,7 +10,7 @@ export function captionText(text, limit = 180) {
   return "…" + cut.slice(cut.indexOf(" ") + 1);
 }
 
-export function createStage({ $, api, read, write, audio, setState, onVoiceMode = () => {}, onChange = () => {} }) {
+export function createStage({ $, api, read, write, analyser, setState, onVoiceMode = () => {}, onChange = () => {} }) {
   const info = { models: [], selected: "", voices: {} };
   let avatar = null, available = false, voiceMode = false;
   const KEY = "bobobooks-hermes-avatar";
@@ -22,7 +22,7 @@ export function createStage({ $, api, read, write, audio, setState, onVoiceMode 
     if (!on) { avatar?.hide(); avatar = null; onChange(); return; }
     const model = current();
     if (!model) return;
-    avatar ??= createAvatar({ host: $("#hm-stage-host"), audio, onError: (error) => setState("bad", `Avatar: ${error.message}`) });
+    avatar ??= createAvatar({ host: $("#hm-stage-host"), analyser, onError: (error) => setState("bad", `Avatar: ${error.message}`) });
     void avatar.show(model);
     onChange();
   }

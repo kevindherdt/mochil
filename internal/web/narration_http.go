@@ -65,6 +65,8 @@ func (m *multiServer) narrationAPI(w http.ResponseWriter, r *http.Request) {
 			Loaded:    m.narration != nil && m.narration.Loaded(),
 			Voice:     m.narrationDefaultVoice(), Voices: m.narrationVoiceList(), Listen: m.narration != nil && m.narration.CanTranscribe(),
 		})
+	case rest == "stream" && r.Method == http.MethodPost:
+		m.narrationStream(w, r)
 	case rest == "transcribe" && r.Method == http.MethodPost:
 		m.narrationTranscribe(w, r)
 	case rest == "default-voice" && r.Method == http.MethodPut:
@@ -135,6 +137,55 @@ func (m *multiServer) narrationSpeak(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Audio-Seconds", strconv.FormatFloat(audio.Seconds(), 'f', 2, 64))
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(wav)
+}
+
+// narrationStream speaks one sentence as a stream of raw 16-bit little-endian mono audio, written as the model makes it
+// (the sample rate is in X-Sample-Rate). It is the same speech as narrationSpeak, but the first sound arrives long
+// before the sentence is finished.
+func (m *multiServer) narrationStream(w http.ResponseWriter, r *http.Request) {
+	if m.narration == nil || !m.narration.Available() {
+		http.Error(w, "Narration is not set up on this server.", http.StatusServiceUnavailable)
+		return
+	}
+	var request struct {
+		Text  string `json:"text"`
+		Voice string `json:"voice"`
+	}
+	limitRequestBody(w, r, 16<<10, smallBodyBudget)
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Text == "" {
+		http.Error(w, "Send the text to speak.", http.StatusBadRequest)
+		return
+	}
+	key, language, ok := m.narrationVoiceRef(request.Voice)
+	if !ok {
+		http.Error(w, "Unknown voice.", http.StatusBadRequest)
+		return
+	}
+	if !m.narrationAcquire(w) {
+		return
+	}
+	defer m.narrationRelease()
+	flusher, _ := w.(http.Flusher)
+	started := false
+	err := m.narration.SpeakStream(r.Context(), request.Text, key, language, func(piece narration.Audio) error {
+		if !started {
+			started = true
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("X-Sample-Rate", strconv.Itoa(piece.SampleRate))
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("X-Accel-Buffering", "no")
+		}
+		if _, err := w.Write(piece.PCM); err != nil {
+			return err
+		}
+		if flusher != nil {
+			flusher.Flush()
+		}
+		return nil
+	})
+	if err != nil && !started {
+		m.narrationFailed(w, r, err)
+	}
 }
 
 // narrationWarm loads the model and voice ahead of the first sentence. It answers

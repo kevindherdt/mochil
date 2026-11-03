@@ -42,70 +42,144 @@ export function takeSentences(buffer, { final = false, minimum = 24 } = {}) {
   return { sentences: sentences.map(speechText).filter(Boolean), rest };
 }
 
-// A tiny silent clip. Playing it from a tap unlocks sound on phones, which refuse sound that starts without one.
-const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
+/** Plays streamed speech through Web Audio: each piece is scheduled right after the one before, so sound starts with
+ *  the first piece and the avatar can listen to the same output (analyser()). */
+export function createPlayer({ AudioContextClass = globalThis.AudioContext } = {}) {
+  let context = null, analyser = null, sources = [], next = 0;
+  const ensure = () => {
+    if (!context) {
+      context = new AudioContextClass();
+      analyser = context.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.connect(context.destination);
+    }
+    return context;
+  };
+  return {
+    /** Call from a tap or key press so the browser allows sound. */
+    unlock() { try { void ensure().resume(); } catch (_) { /* no audio on this device */ } },
+    analyser: () => analyser,
+    /** Schedules one piece of 16-bit little-endian mono audio; resolves when it has finished playing. */
+    play(bytes, sampleRate) {
+      const ctx = ensure();
+      const count = Math.floor(bytes.length / 2);
+      if (!count) return Promise.resolve();
+      const view = new DataView(bytes.buffer, bytes.byteOffset, count * 2);
+      const buffer = ctx.createBuffer(1, count, sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < count; i += 1) samples[i] = view.getInt16(i * 2, true) / 32768;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(analyser);
+      const start = Math.max(ctx.currentTime + 0.03, next);
+      source.start(start);
+      next = start + buffer.duration;
+      sources.push(source);
+      return new Promise((resolve) => { source.onended = () => { sources = sources.filter((item) => item !== source); resolve(); }; });
+    },
+    /** Silences everything that was scheduled. */
+    stop() { for (const source of sources) { try { source.onended = null; source.stop(); } catch (_) { /* already over */ } } sources = []; next = 0; },
+    /** Seconds of sound still scheduled ahead. */
+    queued: () => (context ? Math.max(0, next - context.currentTime) : 0),
+  };
+}
 
-export function createSpeaker({ fetchImpl = (...args) => fetch(...args), audio = new Audio(), voice = () => undefined, onChange = () => {} } = {}) {
+/** Joins whole 16-bit samples from a stream of byte pieces that may split a sample in two. */
+export function sampleSplitter() {
+  let carry = null;
+  return (bytes) => {
+    let data = bytes;
+    if (carry) { data = new Uint8Array(carry.length + bytes.length); data.set(carry); data.set(bytes, carry.length); carry = null; }
+    if (data.length % 2) { carry = data.slice(data.length - 1); data = data.slice(0, data.length - 1); }
+    return data;
+  };
+}
+
+export function createSpeaker({ fetchImpl = (...args) => fetch(...args), player = createPlayer(), voice = () => undefined, onChange = () => {}, prebuffer = 0.25 } = {}) {
   let generation = 0;
   let controller = null;
-  let queue = [];        // { promise } in speaking order
-  let playing = false;
+  let queue = [];        // sentences in speaking order: { pieces, done, error, wake }
+  let pumping = false;   // scheduling sentences
+  let pending = 0;       // pieces scheduled that have not finished playing
   let finished = true;   // the reply has ended, so an empty queue means silence
-  const speaker = { speaking: () => playing || queue.length > 0 || !finished };
+  const speaker = { speaking: () => pumping || pending > 0 || queue.length > 0 || !finished };
 
   const emit = () => onChange(speaker.speaking());
 
-  async function synthesize(text, mine, signal) {
-    const response = await fetchImpl("/api/narration/speak", {
-      method: "POST", credentials: "same-origin", signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, voice: voice() }),
-    });
-    if (!response.ok) throw new Error((await response.text().catch(() => "")).trim() || `Speech failed (${response.status})`);
-    const url = URL.createObjectURL(await response.blob());
-    if (mine !== generation) { URL.revokeObjectURL(url); throw new DOMException("stopped", "AbortError"); }
-    return url;
+  // Starts fetching a sentence at once and collects its audio as it arrives.
+  function fetchSentence(text, mine) {
+    const item = { pieces: [], rate: 24000, done: false, error: null, wake: null };
+    const notify = () => { const wake = item.wake; item.wake = null; wake?.(); };
+    (async () => {
+      try {
+        const response = await fetchImpl("/api/narration/stream", {
+          method: "POST", credentials: "same-origin", signal: controller.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, voice: voice() }),
+        });
+        if (!response.ok) throw new Error((await response.text().catch(() => "")).trim() || `Speech failed (${response.status})`);
+        item.rate = Number(response.headers.get("X-Sample-Rate")) || 24000;
+        const reader = response.body.getReader(), whole = sampleSplitter();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done || mine !== generation) break;
+          const bytes = whole(value);
+          if (bytes.length) { item.pieces.push(bytes); notify(); }
+        }
+      } catch (error) { item.error = error; }
+      item.done = true;
+      notify();
+    })();
+    return item;
   }
 
+  // Schedules sentences in order as their audio arrives, without waiting for earlier audio to finish playing.
   async function pump(mine) {
-    if (playing) return;
-    playing = true;
+    if (pumping) return;
+    pumping = true;
     emit();
     while (queue.length && mine === generation) {
-      const item = queue.shift();
-      let url;
-      try { url = await item.promise; } catch (_) { continue; }
-      if (mine !== generation) { URL.revokeObjectURL(url); break; }
-      await new Promise((resolve) => {
-        audio.onended = audio.onerror = () => resolve();
-        audio.src = url;
-        audio.play().catch(resolve);
-      });
-      URL.revokeObjectURL(url);
+      const item = queue[0];
+      let first = true;
+      for (;;) {
+        if (mine !== generation) break;
+        if (item.pieces.length) {
+          // The first piece waits until a little is buffered, so the start does not stutter.
+          if (first && !item.done && item.pieces.reduce((n, p) => n + p.length, 0) / 2 / item.rate < prebuffer) { await new Promise((resolve) => { item.wake = resolve; }); continue; }
+          first = false;
+          pending += 1;
+          player.play(item.pieces.shift(), item.rate).then(() => {
+            if (mine !== generation) return;
+            pending -= 1;
+            if (!pending && !pumping) emit();
+          });
+        } else if (item.done) break;
+        else await new Promise((resolve) => { item.wake = resolve; });
+      }
+      queue.shift();
     }
-    if (mine === generation) playing = false;
-    emit();
+    if (mine === generation) { pumping = false; emit(); }
   }
 
   function enqueue(text, mine) {
-    const promise = synthesize(text, mine, controller.signal);
-    promise.catch(() => {});
-    queue.push({ promise });
+    queue.push(fetchSentence(text, mine));
     pump(mine);
   }
 
   Object.assign(speaker, {
     /** Call from a tap or key press, before the first sound, so the browser allows playback. */
-    unlock() { audio.src = SILENCE; audio.play().catch(() => {}); },
+    unlock() { player.unlock(); },
+    analyser: () => player.analyser(),
     warm() { fetchImpl("/api/narration/warm", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice: voice() }) }).catch(() => {}); },
     stop() {
       generation += 1;
       controller?.abort();
       controller = null;
       queue = [];
-      playing = false;
+      pumping = false;
+      pending = 0;
       finished = true;
-      audio.pause();
+      player.stop();
       emit();
     },
     /** Starts speaking a reply that is still arriving: push() text as it streams, then end(). */
@@ -117,7 +191,7 @@ export function createSpeaker({ fetchImpl = (...args) => fetch(...args), audio =
       let buffer = "";
       return {
         push(text) { if (mine !== generation) return; buffer += text; const { sentences, rest } = takeSentences(buffer); buffer = rest; for (const s of sentences) enqueue(s, mine); },
-        end() { if (mine !== generation) return; const { sentences } = takeSentences(buffer, { final: true }); buffer = ""; for (const s of sentences) enqueue(s, mine); finished = true; if (!queue.length && !playing) emit(); },
+        end() { if (mine !== generation) return; const { sentences } = takeSentences(buffer, { final: true }); buffer = ""; for (const s of sentences) enqueue(s, mine); finished = true; if (!queue.length && !pumping && !pending) emit(); },
       };
     },
     /** Reads a finished message from the start. */

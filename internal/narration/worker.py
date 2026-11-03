@@ -121,6 +121,20 @@ def main():
             if not text:
                 send({'id': identifier, 'ok': True, 'sample_rate': model.sample_rate, 'pcm': '', 'seconds': 0, 'took': 0})
                 continue
+            if request.get('stream'):
+                # Send each piece as it is made, so playback can start after the first one.
+                total = 0
+                for chunk in model.generate_audio_stream(voices[(language, key)], text, copy_state=True):
+                    part = (chunk.detach().cpu().numpy() if hasattr(chunk, 'detach') else np.asarray(chunk)).reshape(-1)
+                    if not len(part) or not np.isfinite(part).all():
+                        raise ValueError('invalid_audio')
+                    total += len(part)
+                    pcm = (np.clip(part, -1, 1) * 32767).astype('<i2').tobytes()
+                    send({'id': identifier, 'more': True, 'sample_rate': model.sample_rate, 'pcm': base64.b64encode(pcm).decode('ascii')})
+                if not total:
+                    raise ValueError('invalid_audio')
+                send({'id': identifier, 'ok': True, 'sample_rate': model.sample_rate, 'seconds': total / model.sample_rate, 'took': time.perf_counter() - began})
+                continue
             parts = []
             for chunk in model.generate_audio_stream(voices[(language, key)], text, copy_state=True):
                 part = chunk.detach().cpu().numpy() if hasattr(chunk, 'detach') else np.asarray(chunk)

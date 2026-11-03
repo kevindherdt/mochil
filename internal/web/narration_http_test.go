@@ -34,6 +34,11 @@ for line in sys.stdin:
         print(json.dumps({"id": r["id"], "ok": True}), flush=True)
         continue
     pcm = bytes(1600)
+    if r.get("stream"):
+        for _ in range(2):
+            print(json.dumps({"id": r["id"], "more": True, "sample_rate": 8000, "pcm": base64.b64encode(pcm).decode()}), flush=True)
+        print(json.dumps({"id": r["id"], "ok": True, "sample_rate": 8000}), flush=True)
+        continue
     print(json.dumps({"id": r["id"], "ok": True, "sample_rate": 8000, "pcm": base64.b64encode(pcm).decode()}), flush=True)
 `
 	if err := os.WriteFile(worker, []byte(script), 0o600); err != nil {
@@ -252,5 +257,22 @@ func TestWarmAnswersAtOnceAndLoadsTheVoiceInTheBackground(t *testing.T) {
 	}
 	if code := warm(`{"voice":"../../etc/passwd"}`); code != http.StatusAccepted {
 		t.Fatalf("an unknown voice is ignored, not an error: %d", code)
+	}
+}
+
+func TestNarrationStreamsRawAudioAsItIsMade(t *testing.T) {
+	m := narrationServer(t, map[string]bool{"narration": true}, narration.Config{Python: fakeNarrationRuntime(t)})
+	t.Cleanup(m.narration.Close)
+	post := func(body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		m.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/narration/stream", strings.NewReader(body)))
+		return w
+	}
+	ok := post(`{"text":"The lantern swung.","voice":"cosette"}`)
+	if ok.Code != http.StatusOK || ok.Header().Get("X-Sample-Rate") != "8000" || ok.Header().Get("Content-Type") != "application/octet-stream" || ok.Body.Len() != 3200 {
+		t.Fatalf("stream: %d %q rate=%q bytes=%d", ok.Code, ok.Header().Get("Content-Type"), ok.Header().Get("X-Sample-Rate"), ok.Body.Len())
+	}
+	if post(`{"text":"Hi.","voice":"../../etc/passwd"}`).Code != http.StatusBadRequest || post(`{"text":""}`).Code != http.StatusBadRequest {
+		t.Fatal("bad requests are refused before any audio")
 	}
 }

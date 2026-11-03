@@ -35,6 +35,12 @@ for line in sys.stdin:
         print(json.dumps({"id": r["id"], "ok": False, "code": "generation_failed"}), flush=True)
         continue
     pcm = struct.pack("<h", 100) * (len(r["text"]) * 2)
+    if r.get("stream"):
+        # three pieces, then the final reply without audio
+        for _ in range(3):
+            print(json.dumps({"id": r["id"], "more": True, "sample_rate": 8000, "pcm": base64.b64encode(pcm).decode()}), flush=True)
+        print(json.dumps({"id": r["id"], "ok": True, "sample_rate": 8000}), flush=True)
+        continue
     print(json.dumps({"id": r["id"], "ok": True, "sample_rate": 8000, "pcm": base64.b64encode(pcm).decode()}), flush=True)
 `
 
@@ -158,5 +164,29 @@ func TestWarmLoadsTheModelWithoutSpeaking(t *testing.T) {
 	}
 	if !e.Loaded() {
 		t.Fatal("warming should leave the worker loaded")
+	}
+}
+
+func TestSpeakStreamHandsOverEachPieceAndStopsWhenTheCallerLeaves(t *testing.T) {
+	e := newFake(t, 600)
+	var pieces, bytes int
+	err := e.SpeakStream(context.Background(), "hello", "alba", "english", func(a Audio) error {
+		pieces++
+		bytes += len(a.PCM)
+		if a.SampleRate != 8000 {
+			t.Fatalf("sample rate %d", a.SampleRate)
+		}
+		return nil
+	})
+	if err != nil || pieces != 3 || bytes != 3*len("hello")*2*2 {
+		t.Fatalf("pieces=%d bytes=%d err=%v", pieces, bytes, err)
+	}
+	// A caller that leaves part-way (its emit fails) ends the sentence; the next one still works.
+	stop := errors.New("client left")
+	if err := e.SpeakStream(context.Background(), "hello", "alba", "english", func(Audio) error { return stop }); !errors.Is(err, stop) {
+		t.Fatalf("emit error should end the sentence: %v", err)
+	}
+	if _, err := e.Speak(context.Background(), "again", "alba", "english"); err != nil {
+		t.Fatalf("the engine recovers after an abandoned sentence: %v", err)
 	}
 }
