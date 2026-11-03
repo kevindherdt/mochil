@@ -119,3 +119,6 @@ button { cursor: pointer; }
 .hm-icon.speaking svg { animation: hm-pulse 1s infinite ease-in-out; }
 @keyframes hm-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .hm-icon.speaking svg { animation: none; } }
+.hm-icon.listening { color: var(--accent); background: var(--raised); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.hm-icon.busy { color: var(--accent); opacity: .7; }
+@media (prefers-reduced-motion: no-preference) { .hm-icon.listening svg { animation: hm-pulse 1.4s infinite ease-in-out; } }

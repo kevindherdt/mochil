@@ -52,6 +52,8 @@ type Config struct {
 	// command replaces the Python launch, and ffmpeg the decoder, in tests.
 	command []string
 	ffmpeg  string
+	// transcribeCommand replaces the speech recognition worker in tests.
+	transcribeCommand []string
 }
 
 // Audio is one spoken piece as 16-bit little-endian mono PCM.

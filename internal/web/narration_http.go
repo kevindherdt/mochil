@@ -34,6 +34,8 @@ type narrationStatus struct {
 	Loaded    bool             `json:"loaded"`
 	Voice     string           `json:"voice"`
 	Voices    []narrationVoice `json:"voices"`
+	// Listen is true when the server can also recognise speech (the Hermes chat's voice input).
+	Listen bool `json:"listen"`
 }
 
 type narrationVoice struct {
@@ -61,8 +63,10 @@ func (m *multiServer) narrationAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, narrationStatus{
 			Available: m.narration != nil && m.narration.Available(),
 			Loaded:    m.narration != nil && m.narration.Loaded(),
-			Voice:     m.narrationDefaultVoice(), Voices: m.narrationVoiceList(),
+			Voice:     m.narrationDefaultVoice(), Voices: m.narrationVoiceList(), Listen: m.narration != nil && m.narration.CanTranscribe(),
 		})
+	case rest == "transcribe" && r.Method == http.MethodPost:
+		m.narrationTranscribe(w, r)
 	case rest == "default-voice" && r.Method == http.MethodPut:
 		m.narrationSetDefault(w, r)
 	case rest == "speak" && r.Method == http.MethodPost:

@@ -219,3 +219,26 @@ func TestNarrationDefaultVoiceIsSavedAndOnlyKnownVoicesAreAccepted(t *testing.T)
 		t.Fatal("choosing the default voice is for administrators")
 	}
 }
+
+func TestHermesInterruptedReplyIsToldToTheModelAndTranscribeNeedsSetup(t *testing.T) {
+	var body string
+	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		_, _ = io.WriteString(w, "data: [DONE]\n\n")
+	}))
+	defer hermes.Close()
+	m := &multiServer{cfg: MultiConfig{Hermes: appconfig.Hermes{URL: hermes.URL, Key: "k"}}}
+	m.apiHermes(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/hermes/chat", strings.NewReader(`{"session":"c1234567890abcdef","message":"hi","interrupted":true}`)))
+	if !strings.Contains(body, "spoke over your previous reply") {
+		t.Fatalf("the interruption was not passed on: %s", body)
+	}
+	w := httptest.NewRecorder()
+	m.narrationTranscribe(w, httptest.NewRequest(http.MethodPost, "/api/narration/transcribe", strings.NewReader("audio")))
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("without narration set up: %d", w.Code)
+	}
+	if !administratorOnly("/api/narration/transcribe", http.MethodPost) {
+		t.Fatal("voice input is for administrators")
+	}
+}

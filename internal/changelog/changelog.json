@@ -11,7 +11,8 @@
     "Settings has a Hermes tab: address, key (write-only), model, the assistant's name, and a persona you can start from a template and edit, with a Test connection button",
     "Chats are saved on the server (as Hermes sessions): start a chat on one device and open it on another; rename or delete from the list. A reply that finishes after you close the tab is still saved",
     "Hermes can read replies aloud with Pocket TTS: switch on 'Read replies aloud' in the voice options, or press Read aloud under any message. Speech starts after the first sentence and keeps going while the rest is written, and she answers in short spoken sentences while it is on",
-    "Settings, Narration has a Default voice with its own Save button: used by the Hermes chat and as the starting voice in the reader"
+    "Settings, Narration has a Default voice with its own Save button: used by the Hermes chat and as the starting voice in the reader",
+    "Talk to Hermes: the microphone button records you, the server turns your speech into text with a local Whisper model (nothing leaves your server), and she answers out loud. Optional hands-free conversation that listens again after each answer (say 'stop' to end it), and an option to interrupt her by speaking"
    ],
    "changes": [
     "The Hermes menu entry opens in the same window, and the back arrow returns to where you were",

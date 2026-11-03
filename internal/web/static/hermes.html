@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
   <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=7">
-  <link rel="stylesheet" href="/assets/hermes.css?v=6">
+  <link rel="stylesheet" href="/assets/hermes.css?v=7">
 </head>
 <body>
   <div class="hm-shell">
@@ -35,14 +35,14 @@
       <section class="hm-voice" id="hm-voice" hidden aria-label="Voice options">
         <h2>Voice</h2>
         <label class="hm-opt on"><span><strong>Read replies aloud</strong><small id="hm-voice-name">Speaks each sentence as it arrives.</small></span><input type="checkbox" id="hm-speak" role="switch"></label>
-        <label class="hm-opt" aria-disabled="true"><span><strong>Hands-free conversation <em class="hm-soon">coming next</em></strong><small>Talk without touching the keyboard; she answers out loud.</small></span><input type="checkbox" role="switch" disabled></label>
-        <label class="hm-opt" aria-disabled="true"><span><strong>Interrupt when I speak <em class="hm-soon">coming next</em></strong><small>She stops talking the moment you start.</small></span><input type="checkbox" role="switch" disabled></label>
+        <label class="hm-opt"><span><strong>Hands-free conversation</strong><small id="hm-hands-note">Keeps listening after each answer. Say "stop" to end it.</small></span><input type="checkbox" id="hm-hands" role="switch"></label>
+        <label class="hm-opt"><span><strong>Interrupt when I speak</strong><small>She stops talking the moment you start. Use headphones so she does not hear herself.</small></span><input type="checkbox" id="hm-barge" role="switch"></label>
       </section>
       <div id="hm-log" class="hm-log" aria-live="polite"></div>
       <form id="hm-form" class="hm-form" autocomplete="off">
         <div class="hm-composer">
           <textarea id="hm-input" rows="1" placeholder="Message" aria-label="Message"></textarea>
-          <button type="button" id="hm-mic" class="hm-icon" disabled aria-label="Talk (coming next)" title="Talk: coming next"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <button type="button" id="hm-mic" class="hm-icon" hidden aria-label="Talk" title="Talk"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <button type="submit" id="hm-send" class="hm-sendbtn" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
           <button type="button" id="hm-stop" class="hm-sendbtn hm-stopbtn" aria-label="Stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
         </div>
@@ -50,6 +50,6 @@
       </form>
     </main>
   </div>
-  <script type="module" src="/assets/hermes.js?v=6"></script>
+  <script type="module" src="/assets/hermes.js?v=7"></script>
 </body>
 </html>

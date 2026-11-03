@@ -33,6 +33,8 @@ type hermesChatRequest struct {
 	Message string `json:"message"`
 	// Spoken is true while replies are being read aloud; the answer is then written to be heard, not read.
 	Spoken bool `json:"spoken"`
+	// Interrupted is true when the person talked over her previous spoken reply, which was cut off.
+	Interrupted bool `json:"interrupted"`
 }
 
 const hermesSpokenStyle = "Your reply will be read aloud. Answer the way you would speak: short, natural sentences, usually two to four of them unless asked for more. " +
@@ -397,6 +399,9 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 	guidance := hermesPersona(settings)
 	if input.Spoken {
 		guidance = strings.TrimSpace(guidance + "\n\n" + hermesSpokenStyle)
+	}
+	if input.Interrupted {
+		guidance = strings.TrimSpace(guidance + "\n\nThe person spoke over your previous reply, so it was cut off before they heard all of it. Do not repeat it; react naturally to what they say now.")
 	}
 	if guidance != "" {
 		messages = append(messages, map[string]string{"role": "system", "content": guidance})

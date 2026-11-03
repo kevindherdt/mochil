@@ -1,6 +1,8 @@
 // Hermes chat page. Conversations are Hermes sessions saved on the server, so any device shows the same list and
 // threads. Replies stream in as server-sent events from /api/hermes/chat. The assistant's name comes from Settings.
 import { createSpeaker } from "./hermes-voice.js?v=1";
+import { createListener } from "./hermes-listen.js?v=1";
+import { createTalk } from "./hermes-talk.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
@@ -57,9 +59,11 @@ const speaker = createSpeaker({
   voice: () => state.voice.id,
   onChange: (speaking) => {
     $("#hm-voice-btn").classList.toggle("speaking", speaking);
+    talk?.refresh();
     if (!speaking && reading) { reading.lastChild.textContent = "Read aloud"; reading = null; }
   },
 });
+let talk = null; // the voice conversation, once the server says it can recognise speech
 const initial = () => (state.name.trim()[0] || "H").toUpperCase();
 
 function setName(name) {
@@ -251,8 +255,8 @@ function setBusy(busy) {
   if (!busy) $("#hm-input").focus();
 }
 
-async function send(text) {
-  const spoken = state.voice.on && state.voice.available;
+async function send(text, extra = {}) {
+  const spoken = (state.voice.on || state.talking) && state.voice.available;
   speaker.stop();
   if (spoken) speaker.unlock();
   const speech = spoken ? speaker.begin() : null;
@@ -266,7 +270,7 @@ async function send(text) {
     const response = await fetch("/api/hermes/chat", {
       method: "POST", credentials: "same-origin", signal: state.abort.signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session: state.current, message: text, spoken }),
+      body: JSON.stringify({ session: state.current, message: text, spoken, interrupted: Boolean(extra.interrupted) }),
     });
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `Request failed (${response.status})`);
     const reader = response.body.getReader();
@@ -299,6 +303,7 @@ async function send(text) {
   else if (!failure) row.remove();
   state.abort = null;
   setBusy(false);
+  talk?.replyDone();
   // Hermes names the chat after the first exchange; look again to pick that up.
   setTimeout(async () => { await refreshList(); setTitle(); }, 1500);
 }
@@ -310,12 +315,49 @@ async function voiceStatus() {
     const s = await api("/api/narration/status");
     state.voice.available = Boolean(s.available);
     state.voice.id = s.voice;
+    state.voice.listen = Boolean(s.listen);
     state.voice.name = (s.voices || []).find((voice) => voice.id === s.voice)?.name || s.voice || "";
   } catch (_) { state.voice.available = false; }
   toggle.disabled = !state.voice.available;
   toggle.checked = state.voice.on && state.voice.available;
   note.textContent = state.voice.available ? `Speaks each sentence as it arrives. Voice: ${state.voice.name}. Change it in Settings, Narration.` : "Narration is not set up on this server.";
   if (state.voice.on && state.voice.available) speaker.warm();
+  setupTalk();
+}
+
+// Talking to her: the microphone button, plus the hands-free and interrupt switches in the voice options.
+function setupTalk() {
+  const mic = $("#hm-mic");
+  mic.hidden = !(state.voice.available && state.voice.listen);
+  for (const [id, key] of [["#hm-hands", "bobobooks-hermes-hands"], ["#hm-barge", "bobobooks-hermes-barge"]]) {
+    const box = $(id);
+    box.disabled = mic.hidden;
+    box.checked = read(key) === "1";
+    box.onchange = () => { write(key, box.checked ? "1" : "0"); talk?.refresh(); };
+  }
+  if (mic.hidden || talk) return;
+  const label = { off: "Talk", listening: "Listening… tap to stop", hearing: "Hearing you…", transcribing: "Understanding…", waiting: "Waiting for her…" };
+  talk = createTalk({
+    makeListener: (handlers) => createListener(handlers),
+    speaker,
+    transcribe: async (blob) => {
+      const response = await fetch("/api/narration/transcribe", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "audio/wav" }, body: blob });
+      if (!response.ok) throw new Error(response.status === 503 ? "Speech recognition is not set up" : "Could not understand the recording");
+      return (await response.json()).text || "";
+    },
+    send: (text, extra) => (state.abort ? Promise.resolve() : send(text, extra)),
+    interrupt: () => { speaker.stop(); if (state.abort) state.abort.abort(); },
+    options: () => ({ handsFree: $("#hm-hands").checked, bargeIn: $("#hm-barge").checked }),
+    onMode: (mode) => {
+      state.talking = mode !== "off";
+      mic.classList.toggle("listening", mode === "listening" || mode === "hearing");
+      mic.classList.toggle("busy", mode === "transcribing" || mode === "waiting");
+      mic.setAttribute("aria-label", label[mode]); mic.title = label[mode];
+      if (mode !== "off") setState("ok", label[mode]); else setState("ok", "Online");
+    },
+    onError: (error) => setState("bad", error.name === "NotAllowedError" ? "Microphone blocked: allow it for this site" : error.message || "Microphone problem"),
+  });
+  mic.onclick = () => { speaker.unlock(); speaker.warm(); void talk.toggle(); };
 }
 $("#hm-speak").onchange = (event) => {
   state.voice.on = event.target.checked;
