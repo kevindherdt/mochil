@@ -1,0 +1,42 @@
+// What she is doing while she answers. The chat stream carries "event: hermes.tool.progress" lines between the text
+// chunks; this reads the stream line by line and keeps a short list of steps (searching, reading, remembering).
+
+const WORDS = {
+  web_search: "Searching the web", web_extract: "Reading a page", memory: "Remembering", session_search: "Looking back through our chats",
+  skill_view: "Checking a skill", skills_list: "Checking her skills", todo: "Making a list", vision_analyze: "Looking at an image",
+};
+
+/** A readable name for a tool: known ones in plain words, others from their own name. */
+export function toolWords(tool) {
+  return WORDS[tool] || (String(tool || "working").replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase()));
+}
+
+/** Reads the chat stream one line at a time. feed() returns {text} for a piece of the answer, {steps} when the steps
+ *  changed, or null for anything else (keep-alives, blank lines). */
+export function createStreamReader() {
+  let event = "";
+  const steps = [];
+  return {
+    steps: () => steps.map((step) => ({ ...step })),
+    feed(raw) {
+      const line = raw.trim();
+      if (!line) { event = ""; return null; }
+      if (line.startsWith("event:")) { event = line.slice(6).trim(); return null; }
+      if (!line.startsWith("data:")) return null;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") return null;
+      let body;
+      try { body = JSON.parse(data); } catch (_) { return null; }
+      if (event === "hermes.tool.progress") {
+        const id = body.toolCallId || `${body.tool}-${steps.length}`;
+        let step = steps.find((item) => item.id === id);
+        if (!step) { step = { id, tool: body.tool, detail: "", status: "running" }; steps.push(step); }
+        if (body.label) step.detail = String(body.label);
+        step.status = body.status === "completed" ? "done" : body.status === "failed" || body.status === "error" ? "failed" : "running";
+        return { steps: steps.map((item) => ({ ...item })) };
+      }
+      const delta = body.choices?.[0]?.delta?.content;
+      return delta ? { text: delta } : null;
+    },
+  };
+}

@@ -131,3 +131,12 @@ button { cursor: pointer; }
   .hm-stage { position: absolute; right: 1.25rem; top: 5rem; width: 300px; height: 380px; border: 1px solid var(--line); border-radius: 20px; z-index: 2; box-shadow: 0 10px 30px color-mix(in srgb, #000 28%, transparent); }
   .hm-main.with-avatar .hm-log { padding-right: 340px; }
 }
+
+/* What she is doing before she answers */
+.hm-activity { display: flex; flex-direction: column; gap: .25rem; margin: .1rem 0 .45rem; }
+.hm-step { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: .82rem; line-height: 1.3; }
+.hm-step span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-step-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.hm-step.done .hm-step-dot { background: #4cc38a; }
+.hm-step.failed .hm-step-dot { background: var(--error, #ff9a94); }
+@media (prefers-reduced-motion: no-preference) { .hm-step.running .hm-step-dot { animation: hm-pulse 1s infinite ease-in-out; } }

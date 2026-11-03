@@ -4,6 +4,7 @@ import { createSpeaker } from "./hermes-voice.js?v=1";
 import { createListener } from "./hermes-listen.js?v=1";
 import { createTalk } from "./hermes-talk.js?v=1";
 import { createAvatar } from "./hermes-avatar.js?v=3";
+import { createStreamReader, toolWords } from "./hermes-activity.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
@@ -199,6 +200,19 @@ function fill(row, text, working) {
   if (row.classList.contains("err")) body.textContent = text; else body.innerHTML = renderMarkdown(text);
 }
 
+// The steps she takes before answering (searching, reading, remembering), shown above her words.
+function showSteps(row, steps) {
+  let box = row.querySelector(".hm-activity");
+  if (!box) { box = document.createElement("div"); box.className = "hm-activity"; row.querySelector(".hm-name").after(box); }
+  box.replaceChildren(...steps.map((step) => {
+    const line = document.createElement("div");
+    line.className = `hm-step ${step.status}`;
+    const label = step.detail ? `${toolWords(step.tool)}: ${step.detail}` : toolWords(step.tool);
+    line.innerHTML = '<i class="hm-step-dot"></i><span></span>';
+    line.lastChild.textContent = step.status === "done" ? label : step.status === "failed" ? `${label} (did not work)` : `${label}…`;
+    return line;
+  }));
+}
 function finishTools(row, text) {
   const tools = row.querySelector(".hm-tools");
   tools.replaceChildren();
@@ -283,21 +297,17 @@ async function send(text, extra = {}) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let pending = "";
+    const stream = createStreamReader();
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
       pending += decoder.decode(value, { stream: true });
       let cut;
       while ((cut = pending.indexOf("\n")) >= 0) {
-        const line = pending.slice(0, cut).trim();
+        const piece = stream.feed(pending.slice(0, cut));
         pending = pending.slice(cut + 1);
-        if (!line.startsWith("data:")) continue;
-        const data = line.slice(5).trim();
-        if (!data || data === "[DONE]") continue;
-        try {
-          const delta = JSON.parse(data).choices?.[0]?.delta?.content;
-          if (delta) { reply += delta; speech?.push(delta); avatar?.react(reply); fill(row, reply, true); toBottom(false); }
-        } catch (_) { /* a keep-alive or tool-progress line */ }
+        if (piece?.steps) showSteps(row, piece.steps);
+        if (piece?.text) { reply += piece.text; speech?.push(piece.text); avatar?.react(reply); fill(row, reply, true); toBottom(false); }
       }
     }
   } catch (error) {
