@@ -5,7 +5,7 @@ import { createListener } from "./hermes-listen.js?v=1";
 import { createTalk } from "./hermes-talk.js?v=1";
 import { createStage } from "./hermes-stage.js?v=3";
 import { createActions, splitContext } from "./hermes-actions.js?v=2";
-import { createStreamReader, toolWords } from "./hermes-activity.js?v=1";
+import { createStreamReader, toolWords } from "./hermes-activity.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
@@ -328,6 +328,7 @@ async function send(text, extra = {}) {
         const piece = stream.feed(pending.slice(0, cut));
         pending = pending.slice(cut + 1);
         if (piece?.steps) showSteps(row, piece.steps);
+        if (piece?.error) failure = piece.error;
         if (piece?.text) { reply += piece.text; speech?.push(piece.text); stage.react(reply); stage.caption(reply, "her"); fill(row, reply, true); toBottom(false); }
       }
     }

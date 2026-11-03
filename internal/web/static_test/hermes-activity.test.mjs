@@ -41,3 +41,25 @@ test("failed steps are marked and tools get readable names", () => {
   assert.equal(toolWords("web_search"), "Searching the web");
   assert.equal(toolWords("terminal_run"), "Terminal run");
 });
+
+test("a waiting signal shows as a step with the seconds, and goes away when the first words arrive", () => {
+  const reader = createStreamReader();
+  const wait = ["event: hermes.waiting", 'data: {"seconds":10}', ""].map((l) => reader.feed(l)).filter(Boolean);
+  assert.equal(wait.length, 1);
+  assert.deepEqual(wait[0].steps.map((s) => [s.tool, s.detail, s.status]), [["waiting", "10 s", "running"]]);
+  const later = ["event: hermes.waiting", 'data: {"seconds":20}', ""].map((l) => reader.feed(l)).filter(Boolean);
+  assert.equal(later[0].steps.length, 1);
+  assert.equal(later[0].steps[0].detail, "20 s");
+  const first = reader.feed('data: {"choices":[{"delta":{"content":"Hi"}}]}');
+  assert.equal(first.text, "Hi");
+  assert.deepEqual(first.steps, []);
+  assert.deepEqual(reader.steps(), []);
+  assert.equal(toolWords("waiting"), "Waiting");
+});
+
+test("a failure reported by the relay is handed to the page, and SSE comments are ignored", () => {
+  const reader = createStreamReader();
+  assert.equal(reader.feed(": ping"), null);
+  const error = ["event: hermes.error", 'data: {"error":"Hermes is not reachable"}', ""].map((l) => reader.feed(l)).filter(Boolean);
+  assert.deepEqual(error, [{ error: "Hermes is not reachable" }]);
+});

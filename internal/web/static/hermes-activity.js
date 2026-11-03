@@ -12,7 +12,8 @@ export function toolWords(tool) {
 }
 
 /** Reads the chat stream one line at a time. feed() returns {text} for a piece of the answer, {steps} when the steps
- *  changed, or null for anything else (keep-alives, blank lines). */
+ *  changed, {error} when the relay reports a failure, or null for anything else (comments, blank lines). A "waiting" step shows
+ *  while the first words are slow and goes away when they arrive. */
 export function createStreamReader() {
   let event = "";
   const steps = [];
@@ -27,6 +28,13 @@ export function createStreamReader() {
       if (!data || data === "[DONE]") return null;
       let body;
       try { body = JSON.parse(data); } catch (_) { return null; }
+      if (event === "hermes.waiting") {
+        let wait = steps.find((item) => item.id === "wait");
+        if (!wait) { wait = { id: "wait", tool: "waiting", detail: "", status: "running" }; steps.push(wait); }
+        wait.detail = `${Number(body.seconds) || 0} s`;
+        return { steps: steps.map((item) => ({ ...item })) };
+      }
+      if (event === "hermes.error") return { error: String(body.error || "The answer was interrupted") };
       if (event === "hermes.tool.progress") {
         const id = body.toolCallId || `${body.tool}-${steps.length}`;
         let step = steps.find((item) => item.id === id);
@@ -36,7 +44,11 @@ export function createStreamReader() {
         return { steps: steps.map((item) => ({ ...item })) };
       }
       const delta = body.choices?.[0]?.delta?.content;
-      return delta ? { text: delta } : null;
+      if (!delta) return null;
+      const at = steps.findIndex((item) => item.id === "wait");
+      if (at < 0) return { text: delta };
+      steps.splice(at, 1); // the answer has started, so "waiting" is over
+      return { text: delta, steps: steps.map((item) => ({ ...item })) };
     },
   };
 }

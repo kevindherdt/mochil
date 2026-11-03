@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -425,34 +426,32 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(settings.Key))
 	request.Header.Set("X-Hermes-Session-Id", m.hermesSessionPrefix(r)+input.Session)
-	response, err := (&http.Client{}).Do(request)
-	if err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Hermes is not reachable"})
+	stream := newHermesStreamWriter(w)
+	done := make(chan hermesUpstream, 1)
+	go func() {
+		response, err := (&http.Client{}).Do(request)
+		done <- hermesUpstream{response: response, err: err}
+	}()
+	upstream := waitForHermes(stream, done)
+	if upstream.err != nil {
+		if stream.open {
+			stream.fail("Hermes is not reachable")
+		} else {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Hermes is not reachable"})
+		}
 		return
 	}
+	response := upstream.response
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		message, _ := io.ReadAll(io.LimitReader(response.Body, 2<<10))
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "Hermes refused the request", "status": response.StatusCode, "detail": strings.TrimSpace(string(message))})
+		if stream.open {
+			stream.fail(fmt.Sprintf("Hermes refused the request (%d)", response.StatusCode))
+		} else {
+			writeJSON(w, http.StatusBadGateway, map[string]any{"error": "Hermes refused the request", "status": response.StatusCode, "detail": strings.TrimSpace(string(message))})
+		}
 		return
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("X-Accel-Buffering", "no")
-	w.WriteHeader(http.StatusOK)
-	flusher, _ := w.(http.Flusher)
-	buffer := make([]byte, 4<<10)
-	clientGone := false
-	for {
-		n, readErr := response.Body.Read(buffer)
-		if n > 0 && !clientGone {
-			if _, err := w.Write(buffer[:n]); err != nil {
-				clientGone = true // keep reading so Hermes finishes and saves the whole reply
-			} else if flusher != nil {
-				flusher.Flush()
-			}
-		}
-		if readErr != nil {
-			return
-		}
-	}
+	stream.begin()
+	pumpHermes(stream, response.Body)
 }

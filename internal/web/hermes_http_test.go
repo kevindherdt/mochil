@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"opdshelf/internal/appconfig"
 )
@@ -240,5 +241,44 @@ func TestHermesInterruptedReplyIsToldToTheModelAndTranscribeNeedsSetup(t *testin
 	}
 	if !administratorOnly("/api/narration/transcribe", http.MethodPost) {
 		t.Fatal("voice input is for administrators")
+	}
+}
+
+func TestHermesChatSaysItIsStillWaitingWhileHermesIsSlow(t *testing.T) {
+	quick, every := hermesQuickAnswer, hermesKeepAliveEvery
+	hermesQuickAnswer, hermesKeepAliveEvery = 30*time.Millisecond, 40*time.Millisecond
+	defer func() { hermesQuickAnswer, hermesKeepAliveEvery = quick, every }()
+	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond) // a slow first word
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer hermes.Close()
+	m := &multiServer{cfg: MultiConfig{Username: "Kev", Hermes: appconfig.Hermes{URL: hermes.URL + "/", Key: "secret"}}}
+	w := httptest.NewRecorder()
+	m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/chat", strings.NewReader(`{"session":"c1234567890abcdef","message":"ping"}`)))
+	body := w.Body.String()
+	if w.Code != http.StatusOK || !strings.Contains(body, "event: hermes.waiting") || !strings.Contains(body, `"hi"`) || !strings.Contains(body, "[DONE]") {
+		t.Fatalf("slow relay: %d %q", w.Code, body)
+	}
+	if strings.Index(body, "hermes.waiting") > strings.Index(body, `"hi"`) {
+		t.Fatalf("the waiting signal must come before the answer: %q", body)
+	}
+}
+
+func TestHermesChatReportsAFailureAfterTheStreamHasOpened(t *testing.T) {
+	quick := hermesQuickAnswer
+	hermesQuickAnswer = 20 * time.Millisecond
+	defer func() { hermesQuickAnswer = quick }()
+	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(120 * time.Millisecond)
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	defer hermes.Close()
+	m := &multiServer{cfg: MultiConfig{Username: "Kev", Hermes: appconfig.Hermes{URL: hermes.URL + "/", Key: "secret"}}}
+	w := httptest.NewRecorder()
+	m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/chat", strings.NewReader(`{"session":"c1234567890abcdef","message":"ping"}`)))
+	if !strings.Contains(w.Body.String(), "event: hermes.error") || !strings.Contains(w.Body.String(), "refused the request (500)") || strings.Contains(w.Body.String(), "boom") {
+		t.Fatalf("late failure: %d %q", w.Code, w.Body.String())
 	}
 }
