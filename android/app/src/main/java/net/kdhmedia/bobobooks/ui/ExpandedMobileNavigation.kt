@@ -1,5 +1,6 @@
 package net.kdhmedia.bobobooks.ui
 
+import net.kdhmedia.bobobooks.hermes.LocalHermesChatEntry
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -9,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material3.Icon
@@ -44,6 +46,7 @@ internal fun ExpandedMobileNavigation(
     onSources: () -> Unit,
     onSettings: () -> Unit,
 ) {
+    val chatEntry = LocalHermesChatEntry.current
     PermanentDrawerSheet(
         modifier = Modifier.width(220.dp).fillMaxHeight(),
         drawerContainerColor = MaterialTheme.colorScheme.surface,
@@ -64,6 +67,9 @@ internal fun ExpandedMobileNavigation(
             }
             if (showSources) item("sources") {
                 ExpandedDestination("Sources", destination == MobileShellDestination.Sources, { Icon(Icons.Outlined.Cloud, null) }, onSources)
+            }
+            chatEntry?.let { chat ->
+                item("chat") { ExpandedDestination(chat.name, false, { Icon(Icons.Outlined.ChatBubbleOutline, null) }, chat.open) }
             }
             item("settings") {
                 ExpandedDestination("Settings", destination == MobileShellDestination.Settings, { Icon(Icons.Default.Settings, null) }, onSettings)

@@ -1,0 +1,278 @@
+package net.kdhmedia.bobobooks.hermes
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val snackbars = remember { SnackbarHostState() }
+    var showMemories by rememberSaveable { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<HermesChat?>(null) }
+    var deleting by remember { mutableStateOf<HermesChat?>(null) }
+    LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(state.notice) { state.notice?.let { snackbars.showSnackbar(it); viewModel.clearNotice() } }
+
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        drawerContent = {
+            ModalDrawerSheet {
+                Text(state.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp))
+                NavigationDrawerItem(
+                    label = { Text("New chat") }, selected = false, icon = { Icon(Icons.Default.Add, null) },
+                    onClick = { viewModel.newChat(); scope.launch { drawer.close() } },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                LazyColumn(Modifier.weight(1f)) {
+                    items(state.chats, key = HermesChat::id) { chat ->
+                        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            NavigationDrawerItem(
+                                label = { Text(chat.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                selected = chat.id == state.currentId,
+                                onClick = { viewModel.openChat(chat.id); scope.launch { drawer.close() } },
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton({ renaming = chat }) { Icon(Icons.Default.Edit, "Rename ${chat.title}", Modifier.size(20.dp)) }
+                            IconButton({ deleting = chat }) { Icon(Icons.Default.Delete, "Delete ${chat.title}", Modifier.size(20.dp)) }
+                        }
+                    }
+                }
+                if (state.memoryOn) {
+                    HorizontalDivider()
+                    NavigationDrawerItem(
+                        label = { Text("What she remembers") }, selected = false, icon = { Icon(Icons.Default.FavoriteBorder, null) },
+                        onClick = { showMemories = true; viewModel.loadMemories(); scope.launch { drawer.close() } },
+                        modifier = Modifier.padding(12.dp).navigationBarsPadding(),
+                    )
+                }
+            }
+        },
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(state.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = { IconButton({ scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Conversations") } },
+                    actions = {
+                        if (state.memoryOn) IconButton({ showMemories = true; viewModel.loadMemories() }) { Icon(Icons.Default.FavoriteBorder, "What she remembers") }
+                        IconButton(onClose) { Icon(Icons.Default.Close, "Close chat") }
+                    },
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbars) },
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+                when {
+                    state.loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    !state.available -> Box(Modifier.weight(1f).fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text("The chat is only for administrators, and has to be switched on in the server's modules.", style = MaterialTheme.typography.bodyLarge)
+                    }
+                    else -> {
+                        Messages(state, viewModel::remember, Modifier.weight(1f))
+                        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+                        Composer(state.name, state.busy, viewModel::send, viewModel::stop)
+                    }
+                }
+            }
+        }
+    }
+
+    renaming?.let { chat ->
+        var title by remember(chat.id) { mutableStateOf(chat.title) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename chat") },
+            text = { OutlinedTextField(title, { title = it }, singleLine = true) },
+            confirmButton = { TextButton({ viewModel.rename(chat.id, title); renaming = null }, enabled = title.isNotBlank()) { Text("Save") } },
+            dismissButton = { TextButton({ renaming = null }) { Text("Cancel") } },
+        )
+    }
+    deleting?.let { chat ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this chat?") },
+            text = { Text("“${chat.title}” will be removed from ${state.name}'s chats. What she remembers stays.") },
+            confirmButton = { TextButton({ viewModel.delete(chat.id); deleting = null }) { Text("Delete") } },
+            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
+        )
+    }
+    if (showMemories) MemorySheet(state, viewModel::loadMemories) { showMemories = false }
+}
+
+@Composable
+private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, modifier: Modifier) {
+    val listState = rememberLazyListState()
+    val last = state.messages.lastOrNull()
+    LaunchedEffect(state.messages.size, last?.text?.length, state.steps.size) {
+        if (state.messages.isNotEmpty()) listState.scrollToItem(state.messages.lastIndex)
+    }
+    if (state.messages.isEmpty()) {
+        Column(modifier.fillMaxWidth().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                Text(state.name.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineMedium)
+            }
+            Text(state.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
+            Text("Say something to start the conversation.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        }
+        return
+    }
+    LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(state.messages.size) { index ->
+            val message = state.messages[index]
+            val streaming = state.busy && index == state.messages.lastIndex && !message.fromUser
+            Bubble(message, streaming, if (streaming) state.steps else emptyList(), onRemember)
+        }
+    }
+}
+
+@Composable
+private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, onRemember: (String) -> Unit) {
+    val context = LocalContext.current
+    val mine = message.fromUser
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+        Surface(
+            shape = RoundedCornerShape(18.dp, 18.dp, if (mine) 4.dp else 18.dp, if (mine) 18.dp else 4.dp),
+            color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.widthIn(max = 520.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                steps.forEach { step ->
+                    Text(
+                        "${hermesToolWords(step.tool)}${if (step.detail.isNotBlank()) ": ${step.detail}" else ""}${if (step.status == HermesStepStatus.Running) "…" else ""}",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (message.text.isEmpty()) {
+                    if (streaming && steps.isEmpty()) Text("…", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { contentDescription = "Typing" })
+                } else SelectionContainer { Text(message.text, style = MaterialTheme.typography.bodyLarge) }
+            }
+        }
+        if (!streaming && message.text.isNotEmpty()) Row {
+            IconButton({
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("message", message.text))
+            }, Modifier.size(36.dp)) { Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton({ onRemember(message.text) }, Modifier.size(36.dp)) { Icon(Icons.Default.FavoriteBorder, "Remember this", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun Composer(name: String, busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), maxLines = 5,
+            placeholder = { Text("Message $name") }, shape = RoundedCornerShape(24.dp),
+        )
+        if (busy) IconButton(onStop, Modifier.size(52.dp).background(MaterialTheme.colorScheme.errorContainer, CircleShape)) { Icon(Icons.Default.Stop, "Stop", tint = MaterialTheme.colorScheme.onErrorContainer) }
+        else IconButton({ onSend(text); text = "" }, Modifier.size(52.dp).background(MaterialTheme.colorScheme.primary, CircleShape), enabled = text.isNotBlank()) {
+            Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = MaterialTheme.colorScheme.onPrimary)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MemorySheet(state: HermesChatState, onRefresh: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("What ${state.name} remembers", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                TextButton(onRefresh) { Text("Refresh") }
+            }
+            when {
+                state.memoriesError != null -> Text(state.memoriesError, color = MaterialTheme.colorScheme.error)
+                state.memories == null -> CircularProgressIndicator(Modifier.padding(16.dp))
+                state.memories.isEmpty() -> Text("${state.name} has not remembered anything yet. Talk for a while, or use the heart on a message.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> {
+                    Text("${state.memories.size} thing${if (state.memories.size == 1) "" else "s"} picked up from your chats. She keeps them herself; this list is only for looking.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        items(state.memories.size) { index ->
+                            val memory = state.memories[index]
+                            Column(Modifier.padding(vertical = 8.dp)) {
+                                Text(memory.text, style = MaterialTheme.typography.bodyLarge)
+                                if (memory.date.isNotBlank()) Text(memory.date.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

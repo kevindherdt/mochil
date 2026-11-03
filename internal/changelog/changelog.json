@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.18.97",
+   "date": "2026-11-03",
+   "new": [
+    "Chat with your assistant in the app: open it from the library menu (named after her, for example Lyana). Replies stream in, with a Waiting note while she is slow, a list of your chats to reopen, rename or delete, and a Remember button on any message",
+    "What she remembers: the heart in the chat shows what she has picked up about you",
+    "Only an administrator's device is offered the chat, and it needs the Hermes module switched on in the server"
+   ]
+  },
+  {
    "component": "web",
    "version": "2026.11.03",
    "date": "2026-11-03",

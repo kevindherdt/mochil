@@ -1,0 +1,26 @@
+appId: net.kdhmedia.bobobooks
+# Run after connect.yaml, against a throwaway server whose config has a hermes block (see README).
+# Opens the assistant from the library menu, sends one message and waits for the answer.
+---
+- launchApp
+- tapOn:
+    text: ".*change library"
+- takeScreenshot: hermes-menu
+- tapOn: "Lyana"
+- extendedWaitUntil:
+    visible: "Message Lyana"
+    timeout: 20000
+- takeScreenshot: hermes-empty
+- tapOn: "Message Lyana"
+- inputText: "Say hello in one short sentence."
+- tapOn: "Send"
+- takeScreenshot: hermes-sending
+# While the answer is slow the chat shows a Waiting step; it ends when the Stop button goes back to Send.
+- extendedWaitUntil:
+    visible: "Waiting.*"
+    timeout: 60000
+- takeScreenshot: hermes-waiting
+- extendedWaitUntil:
+    notVisible: "Stop"
+    timeout: 300000
+- takeScreenshot: hermes-answer

@@ -1,5 +1,6 @@
 package net.kdhmedia.bobobooks.ui
 
+import net.kdhmedia.bobobooks.hermes.ProvideHermesChatEntry
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -116,32 +117,34 @@ fun AppShell(
                 MobileShellDestination.Settings -> settings(navigateBack)
             }
     }
-    Scaffold(bottomBar = { MobileMiniPlayerHost(playbackViewModel) { playerExpanded = true } }) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            val expanded = usesExpandedMobileNavigation(maxWidth.value.toInt())
-            if (expanded) {
-                CompositionLocalProvider(LocalExpandedMobileNavigation provides true) {
-                    PermanentNavigationDrawer(
-                        drawerContent = {
-                            ExpandedMobileNavigation(destination, libraries, selectedLibrary, showCollections, showSources, openHome, openLibrary, openCollections, openSources, openSettings)
-                        },
-                    ) { content() }
-                }
-            } else {
-                // Screens such as Collections hand their icons up to this row, so they sit beside the switcher like in a library.
-                var headerActions by remember { mutableStateOf<List<HeaderAction>?>(null) }
-                val headerSlot = remember { { content: List<HeaderAction>? -> headerActions = content } }
-                CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
-                    Column(Modifier.fillMaxSize()) {
-                        if (destination != MobileShellDestination.Home && destination != MobileShellDestination.Library) {
-                            Row(Modifier.padding(horizontal = MOBILE_CONTENT_GUTTER), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) {
-                                    MobileLibraryRail(libraries, selectedLibrary, destination, openHome, showCollections, showSources, openCollections, openSources, openSettings, openLibrary)
+    ProvideHermesChatEntry {
+        Scaffold(bottomBar = { MobileMiniPlayerHost(playbackViewModel) { playerExpanded = true } }) { padding ->
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                val expanded = usesExpandedMobileNavigation(maxWidth.value.toInt())
+                if (expanded) {
+                    CompositionLocalProvider(LocalExpandedMobileNavigation provides true) {
+                        PermanentNavigationDrawer(
+                            drawerContent = {
+                                ExpandedMobileNavigation(destination, libraries, selectedLibrary, showCollections, showSources, openHome, openLibrary, openCollections, openSources, openSettings)
+                            },
+                        ) { content() }
+                    }
+                } else {
+                    // Screens such as Collections hand their icons up to this row, so they sit beside the switcher like in a library.
+                    var headerActions by remember { mutableStateOf<List<HeaderAction>?>(null) }
+                    val headerSlot = remember { { content: List<HeaderAction>? -> headerActions = content } }
+                    CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
+                        Column(Modifier.fillMaxSize()) {
+                            if (destination != MobileShellDestination.Home && destination != MobileShellDestination.Library) {
+                                Row(Modifier.padding(horizontal = MOBILE_CONTENT_GUTTER), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.weight(1f)) {
+                                        MobileLibraryRail(libraries, selectedLibrary, destination, openHome, showCollections, showSources, openCollections, openSources, openSettings, openLibrary)
+                                    }
+                                    headerActions?.let { HeaderActionButtons(it) }
                                 }
-                                headerActions?.let { HeaderActionButtons(it) }
                             }
+                            Box(Modifier.weight(1f)) { content() }
                         }
-                        Box(Modifier.weight(1f)) { content() }
                     }
                 }
             }
