@@ -18,9 +18,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -78,7 +76,7 @@ fun OpdsScreen(onBack: () -> Unit, model: OpdsViewModel = viewModel()) {
             trailingIcon = { TextButton(onClick = { model.search(query) }, enabled = query.isNotBlank()) { Text("Search") } },
         )
         state.message?.let { Text(it, Modifier.padding(horizontal = 8.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        OpdsContents(state, model::openFolder, model::open, model::toggleLibrary, model::libraryTitleId, model::requestArtwork, model::loadMore, Modifier.weight(1f))
+        OpdsContents(state, model::openFolder, model::open, model::requestArtwork, model::loadMore, Modifier.weight(1f))
     }
     if (adding) AddOpdsDialog(onDismiss = { adding = false }) { name, url, username, password ->
         model.add(name, url, username, password); adding = false
@@ -115,7 +113,7 @@ private fun ConnectionSelector(state: OpdsState, onSelect: (String) -> Unit, onE
 }
 
 @Composable
-private fun OpdsContents(state: OpdsState, onFolder: (SourceItem) -> Unit, onOpen: (SourceItem) -> Unit, onToggleLibrary: (SourceItem) -> Unit, titleId: (SourceItem) -> String?, onArtwork: (SourceItem) -> Unit, onMore: () -> Unit, modifier: Modifier) {
+private fun OpdsContents(state: OpdsState, onFolder: (SourceItem) -> Unit, onOpen: (SourceItem) -> Unit, onArtwork: (SourceItem) -> Unit, onMore: () -> Unit, modifier: Modifier) {
     LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (state.connections.isEmpty()) item {
             Column(Modifier.fillParentMaxHeight().fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -139,15 +137,6 @@ private fun OpdsContents(state: OpdsState, onFolder: (SourceItem) -> Unit, onOpe
                     Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val detail = if (folder) "Catalogue" else item.authors.joinToString().ifBlank { item.mediaType.substringAfter('/').uppercase() }
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (!folder) {
-                    val savedID = titleId(item)
-                    IconButton(onClick = { onToggleLibrary(item) }, enabled = savedID !in state.savingTitleIds) {
-                        Icon(
-                            if (savedID in state.savedTitleIds) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
-                            contentDescription = if (savedID in state.savedTitleIds) "Remove ${item.title} from library" else "Add ${item.title} to library",
-                        )
-                    }
                 }
                 if (item.id in state.openingIds) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             }

@@ -21,11 +21,6 @@ import net.kdhmedia.bobobooks.catalogue.DownloadLocationStore
 import net.kdhmedia.bobobooks.catalogue.BookSummary
 import net.kdhmedia.bobobooks.offline.DownloadSpacePolicy
 import net.kdhmedia.bobobooks.source.SourceItem
-import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
-import net.kdhmedia.bobobooks.external.ExternalExecutionLocation
-import net.kdhmedia.bobobooks.external.ExternalLibraryRepository
-import net.kdhmedia.bobobooks.external.ExternalLibraryTitle
-import net.kdhmedia.bobobooks.external.externalTitleId
 
 data class OpdsState(
     val connections: List<OpdsConnection> = emptyList(),
@@ -38,8 +33,6 @@ data class OpdsState(
     val searchAvailable: Boolean = false,
     val loading: Boolean = false,
     val openingIds: Set<String> = emptySet(),
-    val savedTitleIds: Set<String> = emptySet(),
-    val savingTitleIds: Set<String> = emptySet(),
     val artwork: Map<String, String> = emptyMap(),
     val message: String? = null,
 )
@@ -47,8 +40,6 @@ data class OpdsState(
 class OpdsViewModel(application: Application) : AndroidViewModel(application) {
     private val store = OpdsConnectionStore(application)
     private val opener = PublicationOpener(application)
-    private val credential = DeviceCredentialStore(application).load()
-    private val externalLibrary = ExternalLibraryRepository(application)
     private val artworkRepository = OpdsArtworkRepository(application)
     private val loadingArtwork = mutableSetOf<String>()
     private val mutableState = MutableStateFlow(OpdsState(connections = store.list()))
@@ -56,10 +47,6 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         mutableState.value.connections.firstOrNull()?.let { select(it.id) }
-        viewModelScope.launch {
-            val saved = externalLibrary.list(credential).mapTo(mutableSetOf(), ExternalLibraryTitle::id)
-            mutableState.value = mutableState.value.copy(savedTitleIds = saved)
-        }
     }
 
     fun add(name: String, url: String, username: String, password: String) {
@@ -118,19 +105,6 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
         open(connection, item)
     }
 
-    fun openSaved(title: ExternalLibraryTitle) {
-        if (title.providerId != "opds" || title.localAcquisitionUrl.isNullOrBlank()) {
-            mutableState.value = mutableState.value.copy(message = "This title must be opened from its source on this device.")
-            return
-        }
-        val connection = store.list().firstOrNull { it.id == title.sourceId }
-        if (connection == null) {
-            mutableState.value = mutableState.value.copy(message = "Reconnect the OPDS catalogue that provides this title.")
-            return
-        }
-        open(connection, SourceItem(title.remoteTitleId, "opds:${connection.id}", title.name, title.artworkUrl, title.authors, title.localMediaType, title.localAcquisitionUrl))
-    }
-
     private fun open(connection: OpdsConnection, item: SourceItem) {
         val url = item.acquisitionUrl ?: return
         if (item.id in mutableState.value.openingIds) return
@@ -140,8 +114,7 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
                 .onSuccess { file ->
                     val format = formatFor(item.mediaType, url)
                     val remoteID = item.id.ifBlank { item.acquisitionUrl.orEmpty() }
-                    val externalID = externalTitleId("opds", connection.id, remoteID)
-                    val intent = opener.prepareFile(file, item.mediaType, item.title, "opds:${connection.id}:$remoteID", format, externalID).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val intent = opener.prepareFile(file, item.mediaType, item.title, "opds:${connection.id}:$remoteID", format).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     getApplication<Application>().startActivity(intent)
                     mutableState.value = mutableState.value.copy(openingIds = mutableState.value.openingIds - item.id)
                 }
@@ -149,31 +122,6 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleLibrary(item: SourceItem) {
-        val connection = selected() ?: return
-        val remoteID = item.id.ifBlank { item.acquisitionUrl.orEmpty() }
-        val titleID = externalTitleId("opds", connection.id, remoteID)
-        if (titleID in mutableState.value.savingTitleIds) return
-        mutableState.value = mutableState.value.copy(savingTitleIds = mutableState.value.savingTitleIds + titleID, message = null)
-        viewModelScope.launch {
-            val saved = titleID in mutableState.value.savedTitleIds
-            runCatching {
-                if (saved) externalLibrary.remove(credential, titleID)
-                else externalLibrary.put(credential, ExternalLibraryTitle(
-                    titleID, "opds", connection.id, remoteID, item.title, item.authors, item.artworkUrl,
-                    ExternalExecutionLocation.Device, localAcquisitionUrl = item.acquisitionUrl, localMediaType = item.mediaType,
-                ))
-            }.onSuccess {
-                mutableState.value = mutableState.value.copy(
-                    savedTitleIds = if (saved) mutableState.value.savedTitleIds - titleID else mutableState.value.savedTitleIds + titleID,
-                    savingTitleIds = mutableState.value.savingTitleIds - titleID,
-                    message = if (saved) "Removed ${item.title} from your library." else "Added ${item.title} to your library${if (credential == null) " on this device" else " and synchronized it"}.",
-                )
-            }.onFailure { failure -> mutableState.value = mutableState.value.copy(savingTitleIds = mutableState.value.savingTitleIds - titleID, message = failure.message ?: "Could not update your library.") }
-        }
-    }
-
-    fun libraryTitleId(item: SourceItem): String? = selected()?.let { connection -> externalTitleId("opds", connection.id, item.id.ifBlank { item.acquisitionUrl.orEmpty() }) }
 
     fun requestArtwork(item: SourceItem) {
         val url = item.artworkUrl?.takeIf(String::isNotBlank) ?: return

@@ -55,7 +55,6 @@ fun LocalFirstApp(
     var connectingServer by rememberSaveable { mutableStateOf(false) }
     var opdsCatalogues by rememberSaveable { mutableStateOf(false) }
     var webDavLibraries by rememberSaveable { mutableStateOf(false) }
-    var savedLibrary by rememberSaveable { mutableStateOf(false) }
     var selectedKindName by rememberSaveable { mutableStateOf(LocalMediaKind.Publications.name) }
     val selectedKind = runCatching { LocalMediaKind.valueOf(selectedKindName) }.getOrDefault(LocalMediaKind.Publications)
     val sourceState by localSources.state.collectAsStateWithLifecycle()
@@ -70,10 +69,6 @@ fun LocalFirstApp(
     }
     if (webDavLibraries) {
         WebDavScreen(onBack = { webDavLibraries = false })
-        return
-    }
-    if (savedLibrary) {
-        ExternalLibraryScreen(onBack = { savedLibrary = false })
         return
     }
     Scaffold(bottomBar = { MobileMiniPlayerHost(playbackViewModel) {} }) { scaffoldPadding ->
@@ -102,7 +97,6 @@ fun LocalFirstApp(
                 OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Add local media folder") }
                 OutlinedButton(onClick = { opdsCatalogues = true }, modifier = Modifier.fillMaxWidth()) { Text("OPDS catalogues") }
                 OutlinedButton(onClick = { webDavLibraries = true }, modifier = Modifier.fillMaxWidth()) { Text("WebDAV libraries") }
-                OutlinedButton(onClick = { savedLibrary = true }, modifier = Modifier.fillMaxWidth()) { Text("Saved library") }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         }
