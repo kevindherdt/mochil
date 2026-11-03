@@ -95,11 +95,11 @@ button { cursor: pointer; }
 
 /* Composer */
 .hm-form { padding: .5rem max(1rem, calc((100% - 46rem) / 2)) max(.7rem, env(safe-area-inset-bottom)); }
-.hm-composer { display: flex; align-items: flex-end; gap: .3rem; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: .35rem .4rem .35rem 1rem; }
+.hm-composer { display: flex; align-items: flex-end; gap: .35rem; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: .5rem .55rem .5rem 1.15rem; transition: border-color .12s; }
 .hm-composer:focus-within { border-color: var(--accent); }
-.hm-composer textarea { flex: 1; resize: none; max-height: 10rem; background: none; border: 0; outline: 0; padding: .55rem 0; line-height: 1.45; }
+.hm-composer textarea { flex: 1; resize: none; min-height: 3.1rem; max-height: min(40dvh, 20rem); background: none; border: 0; outline: 0; padding: .75rem 0; font-size: 1.05rem; line-height: 1.5; }
 .hm-composer textarea::placeholder { color: var(--muted); }
-.hm-sendbtn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); flex: none; }
+.hm-sendbtn { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: .1rem; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); flex: none; }
 .hm-sendbtn:disabled { opacity: .5; }
 .hm-stopbtn svg { fill: currentColor; }
 .hm-hint { margin: .35rem 0 0; text-align: center; color: var(--muted); font-size: .72rem; }

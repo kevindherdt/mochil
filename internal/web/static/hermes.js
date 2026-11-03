@@ -298,7 +298,8 @@ $(".hm-back").addEventListener("click", (event) => {
 });
 
 const input = $("#hm-input");
-const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; };
+// The box grows with what is typed, up to 40% of the window, then scrolls inside.
+const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, innerHeight * 0.4, 320) + "px"; };
 input.addEventListener("input", grow);
 input.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); $("#hm-form").requestSubmit(); }
