@@ -8,6 +8,7 @@ import java.net.URI
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import net.kdhmedia.bobobooks.auth.DeviceCredential
@@ -90,6 +91,70 @@ class HermesClient {
         } finally { connection.disconnect() }
     }
 
+    /** The voices on offer and whether the server can also hear you; null when speech is not set up there. */
+    suspend fun voiceStatus(credential: DeviceCredential): HermesVoiceStatus? = withContext(Dispatchers.IO) {
+        val connection = openRaw(credential, "GET", "narration/status")
+        try {
+            when (connection.responseCode) {
+                403, 404, 503 -> null
+                in 200..299 -> parseHermesVoiceStatus(JSONObject(connection.inputStream.use { it.readBoundedResponseText() }))
+                else -> throw failure(connection)
+            }
+        } finally { connection.disconnect() }
+    }
+
+    /** Loads the speech model ahead of the first sentence. Never fails the caller. */
+    suspend fun warm(credential: DeviceCredential, voice: String?) = withContext(Dispatchers.IO) {
+        runCatching {
+            val connection = openRaw(credential, "POST", "narration/warm")
+            try {
+                connection.doOutput = true
+                connection.outputStream.use { it.write(JSONObject().put("voice", voice ?: "").toString().encodeToByteArray()) }
+                connection.responseCode
+            } finally { connection.disconnect() }
+        }
+        Unit
+    }
+
+    /** Turns one recording (a 16 kHz mono WAV) into text. Empty when nothing was said. */
+    suspend fun transcribe(credential: DeviceCredential, wav: ByteArray): String = withContext(Dispatchers.IO) {
+        val connection = openRaw(credential, "POST", "narration/transcribe", readTimeoutMillis = 90_000, contentType = "audio/wav")
+        try {
+            connection.doOutput = true
+            connection.setFixedLengthStreamingMode(wav.size)
+            connection.outputStream.use { it.write(wav) }
+            if (connection.responseCode !in 200..299) throw failure(connection)
+            JSONObject(connection.inputStream.use { it.readBoundedResponseText() }).optString("text").trim()
+        } finally { connection.disconnect() }
+    }
+
+    /**
+     * Speaks one sentence: calls [onRate] once with the sample rate, then [onChunk] with whole 16-bit mono samples as the
+     * server makes them. Cancelling the coroutine closes the connection.
+     */
+    suspend fun speak(credential: DeviceCredential, text: String, voice: String?, onRate: (Int) -> Unit, onChunk: (ByteArray) -> Unit) = withContext(Dispatchers.IO) {
+        val connection = openRaw(credential, "POST", "narration/stream", readTimeoutMillis = 60_000)
+        val closer = currentCoroutineContext()[Job]?.invokeOnCompletion { connection.disconnect() }
+        try {
+            connection.doOutput = true
+            val body = JSONObject().put("text", text).apply { if (!voice.isNullOrBlank()) put("voice", voice) }
+            connection.outputStream.use { it.write(body.toString().encodeToByteArray()) }
+            if (connection.responseCode !in 200..299) throw failure(connection)
+            onRate(connection.getHeaderField("X-Sample-Rate")?.toIntOrNull() ?: 24000)
+            val whole = SampleSplitter()
+            val buffer = ByteArray(4096)
+            connection.inputStream.use { input ->
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    val bytes = whole.feed(buffer, count)
+                    if (bytes.isNotEmpty()) onChunk(bytes)
+                }
+            }
+        } finally { closer?.dispose(); connection.disconnect() }
+    }
+
     private fun getJson(credential: DeviceCredential, path: String): JSONObject {
         val connection = open(credential, "GET", path)
         return try {
@@ -123,6 +188,23 @@ class HermesClient {
         setRequestProperty("Authorization", "Bearer ${credential.token}")
         setRequestProperty("Accept", accept)
         if (method != "GET" && method != "DELETE") setRequestProperty("Content-Type", "application/json")
+    }
+
+    /** Like [open] but for the narration endpoints, which live beside the chat under /api/android/v1/. */
+    private fun openRaw(
+        credential: DeviceCredential,
+        method: String,
+        path: String,
+        readTimeoutMillis: Int = 20_000,
+        contentType: String = "application/json",
+    ): HttpURLConnection = (URI(credential.serverUrl.trimEnd('/') + "/api/android/v1/" + path).toURL().openConnection() as HttpURLConnection).apply {
+        requestMethod = method
+        connectTimeout = 10_000
+        readTimeout = readTimeoutMillis
+        instanceFollowRedirects = false
+        setRequestProperty("Authorization", "Bearer ${credential.token}")
+        setRequestProperty("Accept", "*/*")
+        if (method != "GET") setRequestProperty("Content-Type", contentType)
     }
 
     private fun failure(connection: HttpURLConnection): HermesException {

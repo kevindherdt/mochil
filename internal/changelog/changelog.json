@@ -2,6 +2,16 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.98",
+   "date": "2026-11-03",
+   "new": [
+    "Talk with your assistant in the app: the microphone button listens, your speech is turned into text on your own server, and she answers out loud, sentence by sentence as the reply is written. The app asks for the microphone only when you tap it",
+    "Hands-free conversation listens again after each answer (say 'stop' to end it), with an option to interrupt her by speaking. Listening and speech stop when you leave the screen",
+    "Voice settings in the chat: read replies aloud, choose her voice, hands-free and interrupt. A Read aloud button sits under each of her messages"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.97",
    "date": "2026-11-03",
    "new": [

@@ -3,7 +3,12 @@ package net.kdhmedia.bobobooks.hermes
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,11 +36,17 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,11 +60,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +83,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
@@ -81,6 +98,22 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbars = remember { SnackbarHostState() }
     var showMemories by rememberSaveable { mutableStateOf(false) }
+    var showVoice by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.toggleTalk() else viewModel.say("Allow the microphone to talk with her")
+    }
+    val toggleTalk = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) viewModel.toggleTalk()
+        else microphone.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    // Nothing may keep listening or talking once the screen is out of sight.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) viewModel.leave() }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var renaming by remember { mutableStateOf<HermesChat?>(null) }
     var deleting by remember { mutableStateOf<HermesChat?>(null) }
     LaunchedEffect(Unit) { viewModel.load() }
@@ -128,6 +161,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
                     title = { Text(state.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = { IconButton({ scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Conversations") } },
                     actions = {
+                        if (state.voice.canSpeak) IconButton({ showVoice = true }) { Icon(Icons.Default.Settings, "Voice settings") }
                         if (state.memoryOn) IconButton({ showMemories = true; viewModel.loadMemories() }) { Icon(Icons.Default.FavoriteBorder, "What she remembers") }
                         IconButton(onClose) { Icon(Icons.Default.Close, "Close chat") }
                     },
@@ -142,9 +176,9 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
                         Text("The chat is only for administrators, and has to be switched on in the server's modules.", style = MaterialTheme.typography.bodyLarge)
                     }
                     else -> {
-                        Messages(state, viewModel::remember, Modifier.weight(1f))
+                        Messages(state, viewModel::remember, viewModel::readAloud, Modifier.weight(1f))
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-                        Composer(state.name, state.busy, viewModel::send, viewModel::stop)
+                        Composer(state, { viewModel.send(it) }, viewModel::stop, toggleTalk, viewModel::stopSpeaking)
                     }
                 }
             }
@@ -171,10 +205,11 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
         )
     }
     if (showMemories) MemorySheet(state, viewModel::loadMemories) { showMemories = false }
+    if (showVoice) VoiceSheet(state.voice, viewModel) { showVoice = false }
 }
 
 @Composable
-private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, modifier: Modifier) {
+private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRead: (String) -> Unit, modifier: Modifier) {
     val listState = rememberLazyListState()
     val last = state.messages.lastOrNull()
     LaunchedEffect(state.messages.size, last?.text?.length, state.steps.size) {
@@ -194,13 +229,13 @@ private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, modif
         items(state.messages.size) { index ->
             val message = state.messages[index]
             val streaming = state.busy && index == state.messages.lastIndex && !message.fromUser
-            Bubble(message, streaming, if (streaming) state.steps else emptyList(), onRemember)
+            Bubble(message, streaming, if (streaming) state.steps else emptyList(), state.voice.canSpeak, onRemember, onRead)
         }
     }
 }
 
 @Composable
-private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, onRemember: (String) -> Unit) {
+private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, canRead: Boolean, onRemember: (String) -> Unit, onRead: (String) -> Unit) {
     val context = LocalContext.current
     val mine = message.fromUser
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
@@ -227,22 +262,78 @@ private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<Herme
                 clipboard.setPrimaryClip(ClipData.newPlainText("message", message.text))
             }, Modifier.size(36.dp)) { Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             IconButton({ onRemember(message.text) }, Modifier.size(36.dp)) { Icon(Icons.Default.FavoriteBorder, "Remember this", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (canRead && !mine) IconButton({ onRead(message.text) }, Modifier.size(36.dp)) { Icon(Icons.Default.VolumeUp, "Read aloud", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
 
 @Composable
-private fun Composer(name: String, busy: Boolean, onSend: (String) -> Unit, onStop: () -> Unit) {
+private fun Composer(state: HermesChatState, onSend: (String) -> Unit, onStop: () -> Unit, onTalk: () -> Unit, onStopSpeaking: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), maxLines = 5,
-            placeholder = { Text("Message $name") }, shape = RoundedCornerShape(24.dp),
-        )
-        if (busy) IconButton(onStop, Modifier.size(52.dp).background(MaterialTheme.colorScheme.errorContainer, CircleShape)) { Icon(Icons.Default.Stop, "Stop", tint = MaterialTheme.colorScheme.onErrorContainer) }
-        else IconButton({ onSend(text); text = "" }, Modifier.size(52.dp).background(MaterialTheme.colorScheme.primary, CircleShape), enabled = text.isNotBlank()) {
-            Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = MaterialTheme.colorScheme.onPrimary)
+    val talking = state.talk != TalkMode.Off
+    Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+        if (talking || state.speaking) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                when {
+                    state.talk == TalkMode.Hearing -> "Hearing you…"
+                    state.talk == TalkMode.Transcribing -> "Understanding…"
+                    state.speaking -> "${state.name} is speaking"
+                    state.talk == TalkMode.Waiting -> "Waiting for ${state.name}…"
+                    else -> "Listening… say “stop” to end"
+                },
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+            )
+            if (state.speaking) TextButton(onStopSpeaking) { Text("Stop talking") }
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), maxLines = 5,
+                placeholder = { Text("Message ${state.name}") }, shape = RoundedCornerShape(24.dp),
+            )
+            if (state.voice.canListen) IconButton(
+                onTalk,
+                Modifier.size(52.dp).background(if (talking) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+            ) { Icon(if (talking) Icons.Default.MicOff else Icons.Default.Mic, if (talking) "Stop listening" else "Talk to ${state.name}", tint = MaterialTheme.colorScheme.onSurface) }
+            if (state.busy) IconButton(onStop, Modifier.size(52.dp).background(MaterialTheme.colorScheme.errorContainer, CircleShape)) { Icon(Icons.Default.Stop, "Stop", tint = MaterialTheme.colorScheme.onErrorContainer) }
+            else IconButton({ onSend(text); text = "" }, Modifier.size(52.dp).background(MaterialTheme.colorScheme.primary, CircleShape), enabled = text.isNotBlank()) {
+                Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VoiceSheet(voice: HermesVoiceState, viewModel: HermesChatViewModel, onDismiss: () -> Unit) {
+    var pick by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Voice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            VoiceRow("Read replies aloud", "Speaks each sentence as it arrives.", voice.speakReplies, viewModel::setSpeakReplies)
+            Box {
+                val current = voice.voices.firstOrNull { it.id == voice.voiceId }?.name ?: "Default voice"
+                Row(Modifier.fillMaxWidth().clickable { pick = true }.padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Voice"); Text("Applies right away.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text(current, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
+                }
+                DropdownMenu(pick, { pick = false }) {
+                    DropdownMenuItem(text = { Text("Default voice") }, onClick = { viewModel.setVoiceId(""); pick = false })
+                    voice.voices.forEach { item -> DropdownMenuItem(text = { Text(item.name) }, onClick = { viewModel.setVoiceId(item.id); pick = false }) }
+                }
+            }
+            if (voice.canListen) {
+                VoiceRow("Hands-free conversation", "Keeps listening after each answer. Say “stop” to end it.", voice.handsFree, viewModel::setHandsFree)
+                VoiceRow("Interrupt when I speak", "She stops the moment you start. Use headphones so she does not hear herself.", voice.bargeIn, viewModel::setBargeIn)
+            }
+        }
+    }
+}
+
+@Composable
+private fun VoiceRow(title: String, note: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title); Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Switch(checked, onChange)
     }
 }
 

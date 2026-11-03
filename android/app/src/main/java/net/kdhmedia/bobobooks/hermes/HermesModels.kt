@@ -11,6 +11,11 @@ data class HermesMessage(val role: String, val text: String) {
     val fromUser: Boolean get() = role == "user"
 }
 
+/** What speech the server offers: whether it can speak, whether it can hear you, the default voice and the voices. */
+data class HermesVoiceStatus(val speak: Boolean, val listen: Boolean, val defaultVoice: String, val voices: List<HermesVoice>)
+
+data class HermesVoice(val id: String, val name: String)
+
 data class HermesMemory(val text: String, val date: String)
 
 enum class HermesStepStatus { Running, Done, Failed }
@@ -68,4 +73,12 @@ fun hermesToolWords(tool: String): String = when (tool) {
     "vision_analyze" -> "Looking at an image"
     "waiting" -> "Waiting"
     else -> tool.ifBlank { "working" }.replace(Regex("[_-]+"), " ").replaceFirstChar { it.uppercase() }
+}
+
+internal fun parseHermesVoiceStatus(root: JSONObject): HermesVoiceStatus {
+    val items = root.optJSONArray("voices")
+    val voices = if (items == null) emptyList() else (0 until items.length()).mapNotNull { i ->
+        items.optJSONObject(i)?.let { item -> item.optString("id").takeIf { it.isNotEmpty() }?.let { HermesVoice(it, item.optString("name", it)) } }
+    }
+    return HermesVoiceStatus(root.optBoolean("available"), root.optBoolean("listen"), root.optString("voice"), voices)
 }

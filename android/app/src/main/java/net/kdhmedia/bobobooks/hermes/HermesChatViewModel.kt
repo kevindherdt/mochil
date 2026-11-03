@@ -1,6 +1,7 @@
 package net.kdhmedia.bobobooks.hermes
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.util.UUID
@@ -28,6 +29,21 @@ data class HermesChatState(
     val notice: String? = null,
     val memories: List<HermesMemory>? = null,
     val memoriesError: String? = null,
+    val voice: HermesVoiceState = HermesVoiceState(),
+    val speaking: Boolean = false,
+    val talk: TalkMode = TalkMode.Off,
+)
+
+/** What the voice side offers and what is chosen. Stored on the device, not on the server. */
+data class HermesVoiceState(
+    val canSpeak: Boolean = false,
+    val canListen: Boolean = false,
+    val voices: List<HermesVoice> = emptyList(),
+    val defaultVoice: String = "",
+    val speakReplies: Boolean = false,
+    val voiceId: String = "",
+    val handsFree: Boolean = true,
+    val bargeIn: Boolean = false,
 )
 
 internal fun newHermesChatId(): String = "c" + UUID.randomUUID().toString().replace("-", "").take(24)
@@ -38,6 +54,32 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
     private val mutable = MutableStateFlow(HermesChatState())
     val state: StateFlow<HermesChatState> = mutable.asStateFlow()
     private var sending: Job? = null
+    private val preferences = application.getSharedPreferences("hermes_voice", Context.MODE_PRIVATE)
+    private val speaker = HermesSpeaker(
+        client, ::credential, { mutable.value.voice.voiceId.ifBlank { null } },
+        onChange = { speaking -> mutable.update { it.copy(speaking = speaking) }; talk.refresh() },
+        onError = { error -> mutable.update { it.copy(notice = error.message ?: "Speech failed") } },
+    )
+    private val talk: HermesTalk = HermesTalk(
+        scope = viewModelScope,
+        makeMicrophone = { HermesMicrophone(it) },
+        isSpeaking = { speaker.speaking },
+        transcribe = { wav -> client.transcribe(credential() ?: throw HermesException("This device is not signed in"), wav) },
+        send = { text, interrupted -> send(text, interrupted = interrupted) },
+        interrupt = { speaker.stop(); stop() },
+        options = { TalkOptions(mutable.value.voice.handsFree, mutable.value.voice.bargeIn) },
+        onMode = { mode -> mutable.update { it.copy(talk = mode) } },
+        onError = { error -> mutable.update { it.copy(notice = error.message ?: "The microphone failed") } },
+    )
+
+    init {
+        mutable.update { it.copy(voice = it.voice.copy(
+            speakReplies = preferences.getBoolean("speak", false),
+            voiceId = preferences.getString("voice", "").orEmpty(),
+            handsFree = preferences.getBoolean("hands_free", true),
+            bargeIn = preferences.getBoolean("barge_in", false),
+        )) }
+    }
 
     private fun credential(): DeviceCredential? = credentials.load()
 
@@ -51,9 +93,21 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
                         mutable.update { it.copy(loading = false, name = status.name, memoryOn = status.memory,
                             error = if (!status.configured) "Not set up on the server yet" else if (!status.reachable) "${status.name} is not reachable right now" else null) }
                         refreshChats()
+                        loadVoice(credential)
                     }
                 }
                 .onFailure { error -> mutable.update { it.copy(loading = false, error = error.message ?: "Could not reach the server") } }
+        }
+    }
+
+    private fun loadVoice(credential: DeviceCredential) {
+        viewModelScope.launch {
+            val status = runCatching { client.voiceStatus(credential) }.getOrNull()
+            mutable.update { it.copy(voice = it.voice.copy(
+                canSpeak = status?.speak == true, canListen = status?.speak == true && status.listen,
+                voices = status?.voices.orEmpty(), defaultVoice = status?.defaultVoice.orEmpty(),
+            )) }
+            if (status?.speak == true && mutable.value.voice.speakReplies) client.warm(credential, mutable.value.voice.voiceId.ifBlank { null })
         }
     }
 
@@ -80,17 +134,24 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun send(text: String, spoken: Boolean = false, interrupted: Boolean = false) {
+    fun send(text: String, interrupted: Boolean = false) {
         val message = text.trim()
         if (message.isEmpty() || mutable.value.busy) return
+        val voice = mutable.value.voice
+        val spoken = voice.canSpeak && (voice.speakReplies || talk.mode != TalkMode.Off)
+        if (spoken) speaker.begin() else speaker.stop()
         val id = mutable.value.currentId
         mutable.update { it.copy(messages = it.messages + HermesMessage("user", message) + HermesMessage("assistant", ""), steps = emptyList(), busy = true, error = null) }
         sending = viewModelScope.launch {
             val credential = credential()
             var failure: String? = null
+            var cancelled = false
             try {
                 if (credential == null) throw HermesException("This device is not signed in")
                 client.chat(credential, id, message, spoken, interrupted) { update ->
+                    // Side effects stay out of the state update below, which may run more than once.
+                    if (spoken) update.text?.let(speaker::push)
+                    update.error?.let { failure = it }
                     mutable.update { current ->
                         if (current.currentId != id) return@update current
                         var next = current
@@ -99,15 +160,17 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
                             next = next.copy(messages = next.messages.dropLast(1) + last.copy(text = last.text + piece))
                         }
                         update.steps?.let { next = next.copy(steps = it) }
-                        update.error?.let { failure = it }
                         next
                     }
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
+            } catch (stopped: CancellationException) {
+                cancelled = true
+                throw stopped
             } catch (error: Exception) {
                 failure = error.message ?: "${mutable.value.name} did not answer"
             } finally {
+                if (spoken) { if (failure != null || cancelled) speaker.stop() else speaker.end() }
+                talk.replyDone()
                 mutable.update { current ->
                     if (current.currentId != id) return@update current.copy(busy = false)
                     val empty = current.messages.lastOrNull()?.let { it.role == "assistant" && it.text.isEmpty() } == true
@@ -120,6 +183,42 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun stop() { sending?.cancel() }
+
+    // --- Voice ---
+
+    private fun savePreferences(voice: HermesVoiceState) {
+        preferences.edit().putBoolean("speak", voice.speakReplies).putString("voice", voice.voiceId)
+            .putBoolean("hands_free", voice.handsFree).putBoolean("barge_in", voice.bargeIn).apply()
+    }
+
+    private fun setVoice(change: (HermesVoiceState) -> HermesVoiceState) {
+        mutable.update { it.copy(voice = change(it.voice).also(::savePreferences)) }
+        talk.refresh()
+    }
+
+    fun setSpeakReplies(on: Boolean) {
+        setVoice { it.copy(speakReplies = on) }
+        if (!on) speaker.stop() else credential()?.let { credential -> viewModelScope.launch { client.warm(credential, mutable.value.voice.voiceId.ifBlank { null }) } }
+    }
+    fun setVoiceId(id: String) = setVoice { it.copy(voiceId = id) }
+    fun setHandsFree(on: Boolean) = setVoice { it.copy(handsFree = on) }
+    fun setBargeIn(on: Boolean) = setVoice { it.copy(bargeIn = on) }
+
+    /** Starts or ends a spoken conversation. The screen has already made sure the microphone permission is granted. */
+    fun toggleTalk() {
+        if (talk.mode == TalkMode.Off && !mutable.value.voice.speakReplies) setSpeakReplies(true)
+        talk.toggle()
+    }
+
+    /** Reads one finished message aloud. */
+    fun readAloud(text: String) { if (mutable.value.voice.canSpeak) speaker.speakText(text) }
+
+    fun stopSpeaking() { speaker.stop() }
+
+    /** The screen left the foreground: nothing may keep listening or talking. */
+    fun leave() { talk.stop(); speaker.stop() }
+
+    override fun onCleared() { talk.stop(); speaker.stop(); super.onCleared() }
 
     fun rename(id: String, title: String) {
         viewModelScope.launch {
@@ -156,6 +255,8 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
                 .onFailure { error -> mutable.update { it.copy(memoriesError = error.message ?: "Could not load her memories") } }
         }
     }
+
+    fun say(text: String) { mutable.update { it.copy(notice = text) } }
 
     fun clearNotice() { mutable.update { it.copy(notice = null) } }
 }
