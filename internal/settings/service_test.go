@@ -71,3 +71,22 @@ func TestRetiredExternalSourcesAreNeitherExposedNorSaved(t *testing.T) {
 		t.Fatalf("stored=%s", stored)
 	}
 }
+
+func TestHermesKeyIsRedactedAndKeptWhenLeftBlank(t *testing.T) {
+	source := `{"hermes":{"url":"http://h:8642","key":"secret","name":"Mochi"}}`
+	var saved []byte
+	svc := Service{ReadSource: func() ([]byte, error) { return []byte(source), nil }, SaveSource: func(b []byte) error { saved = b; return nil }}
+	out, err := svc.Read()
+	if err != nil || strings.Contains(string(out), "secret") || !strings.Contains(string(out), `"key_configured":true`) {
+		t.Fatalf("read: %v %s", err, out)
+	}
+	if _, err := svc.Update([]byte(`{"hermes":{"url":"http://h:9","key":"","key_configured":true,"name":"Pip"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(saved), `"key": "secret"`) || !strings.Contains(string(saved), "Pip") || strings.Contains(string(saved), "key_configured") {
+		t.Fatalf("kept: %s", saved)
+	}
+	if _, err := svc.Update([]byte(`{"hermes":{"key":"new"}}`)); err != nil || !strings.Contains(string(saved), `"key": "new"`) {
+		t.Fatalf("replace: %v %s", err, saved)
+	}
+}

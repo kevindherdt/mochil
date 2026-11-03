@@ -4,7 +4,9 @@ export async function hermesAvailable(fetchImpl) {
   try {
     const modules = await (await fetchImpl("/api/modules")).json();
     const list = Array.isArray(modules) ? modules : modules.data || [];
-    return list.some((module) => module.id === "hermes" && module.enabled);
+    if (!list.some((module) => module.id === "hermes" && module.enabled)) return false;
+    // Only administrators may chat with Hermes; anyone else is told no and never sees the entry.
+    return (await fetchImpl("/api/hermes/status")).ok;
   } catch (_) {
     return false;
   }

@@ -69,3 +69,11 @@ func TestHermesChatRejectsBadInputAndMissingSetup(t *testing.T) {
 		t.Error("hermes routes must belong to the hermes module")
 	}
 }
+
+func TestHermesIsAdministratorOnly(t *testing.T) {
+	for _, path := range []string{"/hermes", "/api/hermes/chat", "/api/hermes/status", "/api/hermes/chats/x"} {
+		if !administratorOnly(path, http.MethodGet) {
+			t.Errorf("%s must be administrator only", path)
+		}
+	}
+}

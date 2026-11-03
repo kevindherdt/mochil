@@ -54,6 +54,7 @@ func (s Service) Read() ([]byte, error) {
 		delete(sync, "password")
 	}
 	redactProviderSecrets(document)
+	redactHermesKey(document)
 	// Executable manga sources were retired. Do not expose legacy connection
 	// details through the browser; a later settings save removes the stale block.
 	delete(document, "external_sources")
@@ -87,6 +88,7 @@ func (s Service) Update(data []byte) (ApplyResult, error) {
 		}
 	}
 	preserveProviderSecrets(incoming, s.ReadSource)
+	preserveHermesKey(incoming, s.ReadSource)
 	delete(incoming, "external_sources")
 	normalized, err := json.MarshalIndent(incoming, "", "  ")
 	if err != nil {

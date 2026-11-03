@@ -49,6 +49,9 @@ type Hermes struct {
 	URL   string `json:"url,omitempty"`
 	Key   string `json:"key,omitempty"`
 	Model string `json:"model,omitempty"`
+	// Name is what the assistant is called in BoboBooks; Persona is standing guidance sent with every message.
+	Name    string `json:"name,omitempty"`
+	Persona string `json:"persona,omitempty"`
 }
 
 // Narration points at an installed runtime; see docs/NARRATION.md.

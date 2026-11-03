@@ -17,6 +17,10 @@ func administratorOnly(path, method string) bool {
 	if strings.HasPrefix(path, "/api/narration/voices/") {
 		return method == http.MethodPatch || method == http.MethodDelete
 	}
+	// Hermes can act on this server, so only administrators may chat with it.
+	if path == "/hermes" || path == "/api/hermes" || strings.HasPrefix(path, "/api/hermes/") {
+		return true
+	}
 	if path == "/api/accounts" || strings.HasPrefix(path, "/api/accounts/") {
 		return true
 	}
