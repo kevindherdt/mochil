@@ -234,16 +234,14 @@ private fun AlphabetRail(selected: String, onSelect: (String) -> Unit) {
 private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGrouping) -> Unit, onSort: (String) -> Unit, onLayout: (PublicationLayout) -> Unit, searchExpanded: Boolean, filterActive: Boolean, onToggleSearch: () -> Unit) {
     // One row only: the library switcher, then search and the View button. No tab row, so the covers start right below.
     var sheet by remember { mutableStateOf(false) }
-    HeaderActions {
-        if (state.grouping != PublicationGrouping.Collections) IconButton(onClick = onToggleSearch) {
-            Icon(
-                Icons.Default.Search,
-                contentDescription = if (searchExpanded) "Close search and filters" else "Search and filter",
-                tint = if (searchExpanded || filterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = { sheet = true }) { Icon(Icons.Outlined.Tune, "View options", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    HeaderActions(listOfNotNull(
+        if (state.grouping != PublicationGrouping.Collections) HeaderAction(
+            Icons.Default.Search, if (searchExpanded) "Close search and filters" else "Search and filter", onToggleSearch,
+            if (searchExpanded || filterActive) MaterialTheme.colorScheme.primary else quiet,
+        ) else null,
+        HeaderAction(Icons.Outlined.Tune, "View options", { sheet = true }, quiet),
+    ))
     if (sheet) PublicationViewSheet(state, onGrouping, onSort, onLayout) { sheet = false }
 }
 

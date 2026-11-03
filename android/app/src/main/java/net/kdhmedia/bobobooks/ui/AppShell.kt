@@ -129,8 +129,8 @@ fun AppShell(
                 }
             } else {
                 // Screens such as Collections hand their icons up to this row, so they sit beside the switcher like in a library.
-                var headerActions by remember { mutableStateOf<HeaderActionsContent?>(null) }
-                val headerSlot = remember { { content: HeaderActionsContent? -> headerActions = content } }
+                var headerActions by remember { mutableStateOf<List<HeaderAction>?>(null) }
+                val headerSlot = remember { { content: List<HeaderAction>? -> headerActions = content } }
                 CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
                     Column(Modifier.fillMaxSize()) {
                         if (destination != MobileShellDestination.Home && destination != MobileShellDestination.Library) {
@@ -138,7 +138,7 @@ fun AppShell(
                                 Box(Modifier.weight(1f)) {
                                     MobileLibraryRail(libraries, selectedLibrary, destination, openHome, showCollections, showSources, openCollections, openSources, openSettings, openLibrary)
                                 }
-                                headerActions?.invoke(this)
+                                headerActions?.let { HeaderActionButtons(it) }
                             }
                         }
                         Box(Modifier.weight(1f)) { content() }

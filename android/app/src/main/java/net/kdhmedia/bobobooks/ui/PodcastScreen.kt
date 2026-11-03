@@ -134,15 +134,12 @@ private fun PodcastBrowse(
     onToggleSearch: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        HeaderActions {
-            IconButton(onClick = onSubscribe, enabled = !state.subscriptionBusy) { Icon(Icons.Default.Add, contentDescription = "Subscribe to a podcast") }
-            IconButton(onClick = onToggleSearch) {
-                Icon(Icons.Default.Search, contentDescription = "Search podcast shows", tint = if (searchExpanded || state.query.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            IconButton(onClick = { onLayout(if (state.layout == PodcastLayout.Covers) PodcastLayout.List else PodcastLayout.Covers) }) {
-                Icon(if (state.layout == PodcastLayout.Covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = if (state.layout == PodcastLayout.Covers) "Use list view" else "Use cover view")
-            }
-        }
+        val covers = state.layout == PodcastLayout.Covers
+        HeaderActions(listOf(
+            HeaderAction(Icons.Default.Add, "Subscribe to a podcast", onSubscribe, enabled = !state.subscriptionBusy),
+            HeaderAction(Icons.Default.Search, "Search podcast shows", onToggleSearch, if (searchExpanded || state.query.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant),
+            HeaderAction(if (covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (covers) "Use list view" else "Use cover view", { onLayout(if (covers) PodcastLayout.List else PodcastLayout.Covers) }),
+        ))
         MotionVisibility(searchExpanded) { PodcastSearch(state.query, onSearch) { if (searchExpanded) onToggleSearch() } }
         state.message?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = if (state.messageIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
         if (state.offlineOnly) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {

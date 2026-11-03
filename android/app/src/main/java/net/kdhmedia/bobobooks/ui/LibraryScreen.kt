@@ -127,9 +127,9 @@ fun LibraryScreen(
     onOpenCollections: () -> Unit,
     onOpenSources: () -> Unit,
 ) {
-    var headerActions by remember { mutableStateOf<HeaderActionsContent?>(null) }
+    var headerActions by remember { mutableStateOf<List<HeaderAction>?>(null) }
     val expandedNavigation = LocalExpandedMobileNavigation.current
-    val headerSlot = remember(expandedNavigation) { if (expandedNavigation) null else { content: HeaderActionsContent? -> headerActions = content } }
+    val headerSlot = remember(expandedNavigation) { if (expandedNavigation) null else { content: List<HeaderAction>? -> headerActions = content } }
     androidx.compose.runtime.CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
     Column(Modifier.fillMaxSize()) {
             LibraryHeader(state, onSelectLibrary, onRetry, onOpenSettings, onOpenHome, showCollections, showSources, onOpenCollections, onOpenSources, headerActions)
@@ -210,11 +210,11 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryHeader(state: LibraryState, onSelect: (LibrarySummary) -> Unit, onRetry: () -> Unit, onOpenSettings: () -> Unit, onOpenHome: () -> Unit, showCollections: Boolean, showSources: Boolean, onOpenCollections: () -> Unit, onOpenSources: () -> Unit, actions: HeaderActionsContent?) {
+private fun LibraryHeader(state: LibraryState, onSelect: (LibrarySummary) -> Unit, onRetry: () -> Unit, onOpenSettings: () -> Unit, onOpenHome: () -> Unit, showCollections: Boolean, showSources: Boolean, onOpenCollections: () -> Unit, onOpenSources: () -> Unit, actions: List<HeaderAction>?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = MOBILE_CONTENT_GUTTER)) {
         if (!LocalExpandedMobileNavigation.current) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { MobileLibraryRail(state.libraries, state.selected, MobileShellDestination.Library, onOpenHome, showCollections, showSources, onOpenCollections, onOpenSources, onOpenSettings, onSelect) }
-            actions?.invoke(this)
+            actions?.let { HeaderActionButtons(it) }
         }
         if (state.offlineOnly) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Offline · local downloads only", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)

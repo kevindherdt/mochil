@@ -145,12 +145,11 @@ private fun VideoSinglePane(
 
 @Composable
 private fun VideoToolbar(state: VideoState, onLayout: (VideoLayout) -> Unit, onSearchOpen: (Boolean) -> Unit, onSearch: (String) -> Unit) {
-    HeaderActions {
-        if (!state.searchOpen) IconButton(onClick = { onSearchOpen(true) }) { Icon(Icons.Default.Search, "Search videos") }
-        IconButton(onClick = { onLayout(if (state.layout == VideoLayout.Covers) VideoLayout.List else VideoLayout.Covers) }) {
-            Icon(if (state.layout == VideoLayout.Covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (state.layout == VideoLayout.Covers) "Use list view" else "Use cover view")
-        }
-    }
+    val covers = state.layout == VideoLayout.Covers
+    HeaderActions(listOfNotNull(
+        if (!state.searchOpen) HeaderAction(Icons.Default.Search, "Search videos", { onSearchOpen(true) }) else null,
+        HeaderAction(if (covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (covers) "Use list view" else "Use cover view", { onLayout(if (covers) VideoLayout.List else VideoLayout.Covers) }),
+    ))
     if (state.searchOpen) OutlinedTextField(
         value = state.query,
         onValueChange = onSearch,

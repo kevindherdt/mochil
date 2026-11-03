@@ -31,11 +31,9 @@ internal fun AllCollectionsScreen(
     onDelete: (PublicationCollection) -> Unit,
 ) {
     val covers = state.seriesLayout == PublicationLayout.Covers
-    HeaderActions {
-        IconButton(onClick = onToggleLayout) {
-            Icon(if (covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (covers) "Show as list" else "Show as covers", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+    HeaderActions(listOf(
+        HeaderAction(if (covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (covers) "Show as list" else "Show as covers", onToggleLayout, MaterialTheme.colorScheme.onSurfaceVariant),
+    ))
     LaunchedEffect(Unit) { onLoad() }
     val libraries = state.libraries.associateBy { it.id }
     when {

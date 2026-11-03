@@ -1,0 +1,18 @@
+appId: net.kdhmedia.bobobooks
+---
+- tapOn:
+    point: "17%,7%"
+- tapOn: "Collections"
+- extendedWaitUntil:
+    visible: "Show as .*"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Show as covers"
+    commands:
+      - tapOn: "Show as covers"
+- assertVisible: "Show as list"
+- tapOn: "Show as list"
+- assertVisible: "Show as covers"
+- tapOn: "Show as covers"
+- assertVisible: "Show as list"

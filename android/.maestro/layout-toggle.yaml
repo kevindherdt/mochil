@@ -1,0 +1,21 @@
+# The header cover/list button must alternate its label on every tap (it once kept a stale copy). Run against the e2e server after connect.yaml.
+appId: net.kdhmedia.bobobooks
+---
+- tapOn:
+    point: "17%,7%"
+- tapOn: "TV Series"
+- extendedWaitUntil:
+    visible: "Use .* view"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Use list view"
+    commands:
+      - tapOn: "Use list view"
+- assertVisible: "Use cover view"
+- tapOn: "Use cover view"
+- assertVisible: "Use list view"
+- tapOn: "Use list view"
+- assertVisible: "Use cover view"
+- tapOn: "Use cover view"
+- assertVisible: "Use list view"
