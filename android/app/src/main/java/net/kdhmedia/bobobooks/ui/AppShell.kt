@@ -41,6 +41,13 @@ internal fun mobileShellAuxiliaryReturn(current: MobileShellDestination, previou
         ?: previous.takeIf { it == MobileShellDestination.Home || it == MobileShellDestination.Library }
         ?: MobileShellDestination.Home
 
+/** Back from Settings returns to Collections or Sources when that is where Settings was opened from, otherwise as usual. */
+internal fun mobileShellSettingsBack(openedFrom: MobileShellDestination, returnDestination: MobileShellDestination): MobileShellDestination =
+    when (openedFrom) {
+        MobileShellDestination.Collections, MobileShellDestination.Sources -> openedFrom
+        else -> mobileShellBackTarget(MobileShellDestination.Settings, returnDestination)
+    }
+
 @Composable
 fun AppShell(
     forceLibrary: Boolean,
@@ -59,6 +66,7 @@ fun AppShell(
 ) {
     var destination by rememberSaveable { mutableStateOf(MobileShellDestination.Home) }
     var returnDestination by rememberSaveable { mutableStateOf(MobileShellDestination.Home) }
+    var settingsOpenedFrom by rememberSaveable { mutableStateOf(MobileShellDestination.Home) }
     var playerExpanded by rememberSaveable { mutableStateOf(false) }
     var playerPanel by rememberSaveable { mutableStateOf("player") }
     LaunchedEffect(forceLibrary) {
@@ -76,7 +84,10 @@ fun AppShell(
         returnDestination = mobileShellAuxiliaryReturn(destination, returnDestination)
         destination = target
     }
-    val navigateBack: () -> Unit = { destination = mobileShellBackTarget(destination, returnDestination) }
+    val navigateBack: () -> Unit = {
+        destination = if (destination == MobileShellDestination.Settings) mobileShellSettingsBack(settingsOpenedFrom, returnDestination)
+        else mobileShellBackTarget(destination, returnDestination)
+    }
     BackHandler(enabled = handlesMobileShellBack(destination), onBack = navigateBack)
     val openHome = { destination = MobileShellDestination.Home }
     val openLibrary: (LibrarySummary) -> Unit = { library ->
@@ -85,7 +96,7 @@ fun AppShell(
     }
     val openCollections = { openAuxiliary(MobileShellDestination.Collections) }
     val openSources = { openAuxiliary(MobileShellDestination.Sources) }
-    val openSettings = { openAuxiliary(MobileShellDestination.Settings) }
+    val openSettings = { settingsOpenedFrom = destination; openAuxiliary(MobileShellDestination.Settings) }
     val content: @Composable () -> Unit = {
             when (destination) {
                 MobileShellDestination.Home -> dashboard(

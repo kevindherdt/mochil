@@ -21,6 +21,9 @@ class MobileShellNavigationTest {
     }
 
     @Test fun `only Home and Library can become an auxiliary return destination`() {
+        assertTrue(mobileShellSettingsBack(MobileShellDestination.Collections, MobileShellDestination.Library) == MobileShellDestination.Collections)
+        assertTrue(mobileShellSettingsBack(MobileShellDestination.Library, MobileShellDestination.Library) == MobileShellDestination.Library)
+        assertTrue(mobileShellSettingsBack(MobileShellDestination.Home, MobileShellDestination.Home) == MobileShellDestination.Home)
         assertTrue(mobileShellAuxiliaryReturn(MobileShellDestination.Library, MobileShellDestination.Home) == MobileShellDestination.Library)
         assertTrue(mobileShellAuxiliaryReturn(MobileShellDestination.Home, MobileShellDestination.Library) == MobileShellDestination.Home)
         assertTrue(mobileShellAuxiliaryReturn(MobileShellDestination.Settings, MobileShellDestination.Library) == MobileShellDestination.Library)
