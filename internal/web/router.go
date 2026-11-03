@@ -176,6 +176,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.apiMetadataJobs(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/metadata/jobs/"):
 		m.apiMetadataJob(w, r)
+	case r.URL.Path == "/api/changelog":
+		m.apiChangelog(w, r)
 	case r.URL.Path == "/api/collections" || strings.HasPrefix(r.URL.Path, "/api/collections/"):
 		m.apiCollections(w, r)
 	case r.URL.Path == "/api/external-library" || strings.HasPrefix(r.URL.Path, "/api/external-library/"):

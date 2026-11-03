@@ -2,14 +2,17 @@ package web
 
 import (
 	"fmt"
+	"strconv"
+
 	"net/http"
+	"opdshelf/internal/changelog"
 	"os"
 	"path/filepath"
 )
 
 const (
-	androidAppVersion     = "0.18.95"
-	androidAppVersionCode = 346
+	androidAppVersion     = "0.18.96"
+	androidAppVersionCode = 347
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -22,15 +25,33 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"version_name": androidAppVersion,
-		"version_code": androidAppVersionCode,
-		"download_url": "/api/android/v1/app.apk",
-		"release_notes": map[string][]string{
-			"improvements": {
-				"Podcast episodes the server has already saved are marked On server.",
-			},
-		},
+		"version_name":  androidAppVersion,
+		"version_code":  androidAppVersionCode,
+		"download_url":  "/api/android/v1/app.apk",
+		"release_notes": androidReleaseNotes(),
 	})
+}
+
+// androidReleaseNotes is what this release changed, read from the changelog so the update screen and the changelog agree.
+func androidReleaseNotes() map[string][]string {
+	entry, ok := changelog.For("android", androidAppVersion)
+	if !ok {
+		return map[string][]string{}
+	}
+	return map[string][]string{"new": entry.New, "fixes": entry.Fixed, "performance": entry.Performance, "changes": entry.Changes}
+}
+
+// apiChangelog lists releases newest first: ?component=android|server|web and ?limit=N narrow it.
+func (m *multiServer) apiChangelog(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit < 1 || limit > 200 {
+		limit = 200
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"entries": changelog.List(r.URL.Query().Get("component"), limit)})
 }
 
 func (m *multiServer) androidAppDownload(w http.ResponseWriter, r *http.Request) {

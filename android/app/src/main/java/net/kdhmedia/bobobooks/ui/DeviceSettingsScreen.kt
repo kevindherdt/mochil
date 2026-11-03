@@ -228,7 +228,7 @@ private fun UpdateSettings(state: AppUpdateState, onCheck: () -> Unit, onInstall
     if (state.checking || state.downloading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp))
     state.message?.let { Text(it, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     state.releaseNotes?.let { notes -> Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-        ReleaseNoteSection("New", notes.newFeatures); ReleaseNoteSection("Fixed", notes.fixes); ReleaseNoteSection("Performance", notes.performance)
+        ReleaseNoteSection("New", notes.newFeatures); ReleaseNoteSection("Fixed", notes.fixes); ReleaseNoteSection("Performance", notes.performance); ReleaseNoteSection("Changes", notes.changes)
     } }
     Button(onClick = if (state.downloadPath != null) onInstall else onCheck, enabled = !state.checking && !state.downloading, modifier = Modifier.padding(start = 8.dp, top = 8.dp)) {
         Text(if (state.downloadPath != null) "Download update" else "Check for updates")

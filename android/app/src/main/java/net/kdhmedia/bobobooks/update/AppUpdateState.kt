@@ -15,6 +15,7 @@ data class ReleaseNotes(
     val newFeatures: List<String> = emptyList(),
     val fixes: List<String> = emptyList(),
     val performance: List<String> = emptyList(),
+    val changes: List<String> = emptyList(),
 )
 
 private fun org.json.JSONArray?.strings(): List<String> =
@@ -27,4 +28,5 @@ internal fun JSONObject?.releaseNotes(): ReleaseNotes = ReleaseNotes(
     newFeatures = this?.optJSONArray("new").strings(),
     fixes = releaseFixes(),
     performance = this?.optJSONArray("performance").strings(),
+    changes = this?.optJSONArray("changes").strings(),
 )

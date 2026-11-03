@@ -1,0 +1,785 @@
+{
+ "entries": [
+  {
+   "component": "android",
+   "version": "0.18.96",
+   "date": "2026-11-03",
+   "new": [
+    "A changelog: the update card in Settings lists what each release changed, and the server keeps the full history at /api/changelog"
+   ],
+   "fixed": [
+    "The update card now shows release notes (they were not being read)"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.95",
+   "date": "2026-11-03",
+   "changes": [
+    "Diagnostics upload in small batches",
+    "A batch the server refuses is dropped instead of blocking every later send"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.94",
+   "date": "2026-11-03",
+   "changes": [
+    "Header icons (layout, search, view) are passed as data, so the cover/list button always shows and applies the current choice",
+    "Reproduced and verified on the emulator"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.93",
+   "date": "2026-11-03",
+   "changes": [
+    "Back from Settings returns to Collections or Sources when Settings was opened from there"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.92",
+   "date": "2026-11-03",
+   "changes": [
+    "The Collections cover/list button flips whatever is current at the moment of the tap"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.91",
+   "date": "2026-11-03",
+   "changes": [
+    "The combined Collections place puts its cover/list button beside the switcher, like the libraries"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.90",
+   "date": "2026-11-03",
+   "changes": [
+    "Long-press a collection to rename or delete it",
+    "Smart and series-held collections are labelled instead of offering Add",
+    "One covers/list choice for every Collections view, and changing it no longer empties an open collection"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.89",
+   "date": "2026-11-03",
+   "changes": [
+    "TV nav panel opens as a rounded Plex-style panel with a Libraries heading and a light pill on the focused entry",
+    "Round Mark watched button on movies"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.88",
+   "date": "2026-11-03",
+   "changes": [
+    "Saved is removed everywhere (screen, view model, repository, start-screen button, OPDS bookmark icon)"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.87",
+   "date": "2026-11-02",
+   "changes": [
+    "Movies, shows and anime share one card and one flat list row",
+    "Progress lines end without the stray dot",
+    "The header layout button always reads the current state"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.86",
+   "date": "2026-11-02",
+   "changes": [
+    "Back from a collection opened in the combined Collections place returns to all collections"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.85",
+   "date": "2026-11-02",
+   "changes": [
+    "Saved is gone from the menu",
+    "Collections is one place listing every collection from every library, each marked with its library's icon"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.84",
+   "date": "2026-11-02",
+   "changes": [
+    "A library always opens on a full view",
+    "In progress and Collections are no longer remembered as the place to start"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.83",
+   "date": "2026-11-02",
+   "changes": [
+    "The plain book list is dense (small cover, title, author, percent)",
+    "Books inside a series or under an author are a table led by the series number"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.82",
+   "date": "2026-11-02",
+   "changes": [
+    "Collections show stacked covers like the web",
+    "The View sheet groups by series, authors or none, with an in-progress filter",
+    "Collections moves to the switcher menu"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.81",
+   "date": "2026-11-02",
+   "changes": [
+    "The View menu is a small sheet of chips",
+    "The list layout is flat rows with hairlines",
+    "Collections follow the covers/list switch"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.80",
+   "date": "2026-11-02",
+   "changes": [
+    "Book libraries lose the tab row",
+    "One View menu picks series, authors, in progress, collections or all books by title, author, series or recently added"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.79",
+   "date": "2026-11-02",
+   "changes": [
+    "Swipe left and right between the book tabs"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.78",
+   "date": "2026-11-02",
+   "changes": [
+    "Book screens put search and options beside the library switcher, the tabs get the whole row below, and the switcher row is shorter"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.77",
+   "date": "2026-11-02",
+   "changes": [
+    "TV show and movie art sits upper right with the facts (year, runtime, genres, age rating, TMDB score) on the left",
+    "Media screens put search and layout in the switcher row"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.76",
+   "date": "2026-11-02",
+   "changes": [
+    "The theme family chips wrap instead of squeezing the last one into a thin column"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.75",
+   "date": "2026-11-02",
+   "changes": [
+    "Holding Select on a TV card opens the menu without the release starting playback"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.74",
+   "date": "2026-11-02",
+   "changes": [
+    "Library counts in the switcher menu use thousands separators"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.73",
+   "date": "2026-11-02",
+   "changes": [
+    "The library pill row is one compact icon switcher with a menu of Home, libraries, Saved, Sources and Settings",
+    "Every theme but e-ink gets the soft accent glow"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.68",
+   "date": "2026-11-02",
+   "changes": [
+    "Cover cards in a row are the same height (title two lines, one detail line)"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.67",
+   "date": "2026-11-02",
+   "changes": [
+    "Home mixes reading, watching and listening in one Jump back in list with a coloured type icon",
+    "Finished stays last"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.66",
+   "date": "2026-11-02",
+   "changes": [
+    "Back to the bordered show cards on the phone, matching the rest of the app"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.65",
+   "date": "2026-11-02",
+   "changes": [
+    "Phone show grid is borderless posters with an unwatched count badge and year and season count beneath"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.64",
+   "date": "2026-11-02",
+   "changes": [
+    "Browse views (Continue, Series, Authors…) are tabs in the header instead of a hidden menu"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.63",
+   "date": "2026-11-02",
+   "changes": [
+    "Now Playing sits on the cover's backdrop with rounded artwork and a quieter header"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.62",
+   "date": "2026-11-02",
+   "changes": [
+    "Book screens get the focused-cover backdrop and tighter cover tiles"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.61",
+   "date": "2026-11-02",
+   "changes": [
+    "Podcast screens get the focused-art backdrop and smaller show tiles"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.60",
+   "date": "2026-11-02",
+   "changes": [
+    "Podcasts play through the device stream route instead of the web route that rejects the device token"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.59",
+   "date": "2026-11-02",
+   "changes": [
+    "Video player seek bar in the TV accent, thicker with a larger handle"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.58",
+   "date": "2026-11-02",
+   "changes": [
+    "A TMDB backdrop fills the screen instead of being drawn as a poster card"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.57",
+   "date": "2026-11-02",
+   "changes": [
+    "Show and movie pages open on the title's backdrop with a compact title, story, Play and season buttons, and a rail of episode cards"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.56",
+   "date": "2026-11-02",
+   "changes": [
+    "Library order rows in Settings are plain rows with Up, Down and Shown/Hidden buttons the remote can reach"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.54",
+   "date": "2026-11-02",
+   "changes": [
+    "No Rotate or Picture in picture in the TV video menu",
+    "Music borrows the focused cover's colours as a glow, and screens without art get a soft ambient glow"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.53",
+   "date": "2026-11-02",
+   "changes": [
+    "Reorder the rail's libraries in Settings",
+    "Home cards use the same poster-and-caption card as the shelves"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.52",
+   "date": "2026-11-02",
+   "changes": [
+    "Full-screen blurred backdrop of the focused title behind Home and the video shelves, compact title and synopsis, unfocused cards step back"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.51",
+   "date": "2026-11-02",
+   "changes": [
+    "Poster walls use smaller cards, about seven to a row like Plex"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.50",
+   "date": "2026-11-02",
+   "changes": [
+    "Movies, TV and Anime are always a poster wall, matched or not",
+    "Episodes inside a show stay wide"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.49",
+   "date": "2026-11-02",
+   "changes": [
+    "A shelf of matched TMDB posters becomes a poster wall (tall cards, title and year beneath) like Plex and Emby"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.48",
+   "date": "2026-11-02",
+   "changes": [
+    "Tall TMDB posters sit whole on wide tiles instead of being cropped",
+    "Video shelves drop the library title and let the spotlight art run behind the top bar"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.47",
+   "date": "2026-11-02",
+   "changes": [
+    "Spotlight scrolls with the shelf instead of clipping cards, more room above the now-playing bar",
+    "Playback failures report their error code, exception type and HTTP status"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.46",
+   "date": "2026-11-02",
+   "changes": [
+    "Warm amber accent on the near-black TV theme",
+    "Home tiles back to their size"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.45",
+   "date": "2026-11-02",
+   "changes": [
+    "Home drops the repeated Continue watching label and gives the room to larger tiles",
+    "Audio playback diagnostics name parsing, track and unspecified errors"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.44",
+   "date": "2026-11-02",
+   "changes": [
+    "Wide cards for video, captions under audio/book covers, frosted rail and dock, slim progress bars, TV action buttons, grid no longer wobbles when moving focus"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.42",
+   "date": "2026-11-02",
+   "changes": [
+    "Near-black cinema colours on TV (artwork carries the colour, theme accent kept)"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.41",
+   "date": "2026-11-02",
+   "changes": [
+    "Movie and show shelves open with a spotlight over the focused poster (art, title, year, length, synopsis)"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.40",
+   "date": "2026-11-02",
+   "changes": [
+    "No repeated or 0% watched lines on Home",
+    "Synopsis shows under the focused tile when known"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.39",
+   "date": "2026-11-02",
+   "changes": [
+    "Home backdrop follows the focused tile with title and progress over it",
+    "Continue rows as wide art tiles",
+    "Release leftovers (Bluray-1080p, tags) and '1 episodes' cleaned from TV titles",
+    "Settings update buttons keep focus while checking and the install button takes focus"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.38",
+   "date": "2026-11-02",
+   "changes": [
+    "Poster-first cards with the title on a shade over the art and animated focus",
+    "The focused item's length no longer sits in the header",
+    "Rail and content clear of TV overscan"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.37",
+   "date": "2026-11-02",
+   "changes": [
+    "Show screen (poster, story, Play/Resume, season pills, episode rows with progress) and movie detail page",
+    "No stray focus rectangles on pills and rail"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.36",
+   "date": "2026-11-02",
+   "changes": [
+    "Focus grows and settles with a short animation, rail opens smoothly, full-screen glow off on TV for smoother navigation, Settings fits the screen and follows focus, slimmer playback dock"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.35",
+   "date": "2026-11-02",
+   "changes": [
+    "Persistent left navigation rail (Home, every library, Settings) replaces the top pills and the per-screen back rail",
+    "Left reaches it from anywhere and lands on the current screen",
+    "Back from the rail goes Home",
+    "Focus lands on the first card when a library loads"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.31",
+   "date": "2026-11-02",
+   "changes": [
+    "Media tiles fill their cell with true poster/square/16:9 art, larger type, finished badge, wider spacing",
+    "Singular book counts",
+    "Episode tiles drop the repeated show name"
+   ],
+   "tv": true
+  },
+  {
+   "component": "android",
+   "version": "0.18.30",
+   "date": "2026-11-02",
+   "changes": [
+    "Sign-in screen scrolls on small screens",
+    "Selected browse pill scrolls into view",
+    "Maestro emulator flows and debug-only test certificate"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.28",
+   "date": "2026-11-02",
+   "changes": [
+    "Tighter browse pills so Collections is not clipped"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.27",
+   "date": "2026-11-01",
+   "changes": [
+    "Stacked series covers sit centred in their card"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.26",
+   "date": "2026-11-01",
+   "changes": [
+    "Series stack shows the cover itself, tilted and darkened, behind the front one"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.25",
+   "date": "2026-11-01",
+   "changes": [
+    "All four browse pills fit",
+    "Layout switch moves into the menu",
+    "Stacked series covers show more of the pile"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.24",
+   "date": "2026-11-01",
+   "changes": [
+    "Settings grouped into titled cards",
+    "Series covers stacked and tilted"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.23",
+   "date": "2026-11-01",
+   "changes": [
+    "Settings tabs as pills, server row with Connected label, theme swatches"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.22",
+   "date": "2026-10-31",
+   "changes": [
+    "Authors, Collections, Music, Podcast and Video grids as bordered cards"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.21",
+   "date": "2026-10-31",
+   "changes": [
+    "Books browse as Series/Authors/All/Collections pills",
+    "Bordered cover cards with a collect button"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.20",
+   "date": "2026-10-31",
+   "changes": [
+    "Book and video lists as cards, shimmer on covers, on hold/dropped label"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.19",
+   "date": "2026-10-31",
+   "changes": [
+    "Wiki recent list is computed once per tree, not on every redraw"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.18",
+   "date": "2026-10-31",
+   "changes": [
+    "Home cards, loading shimmer and a rounded settings surface"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.17",
+   "date": "2026-10-31",
+   "changes": [
+    "Wiki lists the pages edited last above the tree"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.16",
+   "date": "2026-10-31",
+   "changes": [
+    "Finished list on Home with Restore"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.15",
+   "date": "2026-10-31",
+   "changes": [
+    "Reading status in the book options (reading, read, on hold, dropped, unread) and an On hold & dropped list on Home with Resume"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.13",
+   "date": "2026-10-29",
+   "changes": [
+    "Podcast shows say when their feed could not be refreshed"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.12",
+   "date": "2026-10-29",
+   "changes": [
+    "Audio and subtitle pickers in the video player no longer crash (AppCompat dialog theme)"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.11",
+   "date": "2026-10-29",
+   "changes": [
+    "Fix the new video player layout failing to load (play/pause must be an ImageButton)"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.10",
+   "date": "2026-10-29",
+   "changes": [
+    "Video player reports why the new layout could not load"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.9",
+   "date": "2026-10-29",
+   "changes": [
+    "New phone video player layout"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.8",
+   "date": "2026-10-29",
+   "changes": [
+    "Video player title follows the episode",
+    "Release notes and version"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.7",
+   "date": "2026-10-28",
+   "changes": [
+    "Failed converted stream falls back to the original",
+    "Small songs are not re-encoded"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.6",
+   "date": "2026-10-28",
+   "changes": [
+    "Music always starts from the beginning"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.5",
+   "date": "2026-10-28",
+   "changes": [
+    "Tidy Settings categories, read-aloud speed defaults"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.4",
+   "date": "2026-10-27",
+   "changes": [
+    "One-hand tap zones keep a menu strip",
+    "Tap zones and sharper text in Settings"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.3",
+   "date": "2026-10-27",
+   "changes": [
+    "Instant swipes, tap zones, read from here"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.2",
+   "date": "2026-10-27",
+   "changes": [
+    "Home badges, reduce animations, sharper text"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.1",
+   "date": "2026-10-27",
+   "changes": [
+    "Mark read-along books, start reading from the page"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.18.0",
+   "date": "2026-10-27",
+   "changes": [
+    "Play a read-along book's own recording"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.17.1",
+   "date": "2026-10-27",
+   "changes": [
+    "Fix the reader crashing when narration starts"
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.17.0",
+   "date": "2026-10-27",
+   "changes": [
+    "Read aloud in the book reader"
+   ]
+  }
+ ]
+}

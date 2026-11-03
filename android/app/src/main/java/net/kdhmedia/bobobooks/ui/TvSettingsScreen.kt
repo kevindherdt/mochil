@@ -119,7 +119,7 @@ fun TvSettingsScreen(
             Text("Installed version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
             update.message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             update.releaseNotes?.let { notes ->
-                (notes.newFeatures + notes.fixes + notes.performance).forEach { Text("• $it", style = MaterialTheme.typography.bodyLarge) }
+                (notes.newFeatures + notes.fixes + notes.performance + notes.changes).forEach { Text("• $it", style = MaterialTheme.typography.bodyLarge) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 // A disabled button cannot hold focus, which threw the remote back to the menu mid-check; stay focusable and ignore presses instead.
