@@ -9,16 +9,31 @@ root.dataset.palette = read("bobobooks-palette") || "twilight";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
 const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ICON = {
+  edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
+  speak: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a4 4 0 0 1 0 6"/></svg>',
+};
 
-/** A small, safe Markdown subset: fenced code, inline code, bold, italic, paragraphs. Everything is escaped first. */
+/** A small, safe Markdown subset: fenced code, inline code, bold, italic, links, lists, headings. Escaped first. */
+function inline(text) {
+  return text
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
 function renderMarkdown(text) {
   return String(text).split(/```/).map((part, index) => {
     if (index % 2 === 1) return `<pre><code>${escapeHTML(part.replace(/^[^\n]*\n/, ""))}</code></pre>`;
-    return escapeHTML(part).split(/\n{2,}/).filter((p) => p.trim()).map((p) => `<p>${p
-      .replace(/`([^`\n]+)`/g, "<code>$1</code>")
-      .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>")
-      .replace(/\n/g, "<br>")}</p>`).join("");
+    return escapeHTML(part).split(/\n{2,}/).filter((block) => block.trim()).map((block) => {
+      const lines = block.split("\n");
+      if (lines.every((line) => /^\s*[-*•] /.test(line))) return `<ul>${lines.map((line) => `<li>${inline(line.replace(/^\s*[-*•] /, ""))}</li>`).join("")}</ul>`;
+      if (lines.every((line) => /^\s*\d+[.)] /.test(line))) return `<ol>${lines.map((line) => `<li>${inline(line.replace(/^\s*\d+[.)] /, ""))}</li>`).join("")}</ol>`;
+      if (/^#{1,3} /.test(block)) return `<h3>${inline(block.replace(/^#{1,3} /, ""))}</h3>`;
+      return `<p>${inline(block).replace(/\n/g, "<br>")}</p>`;
+    }).join("");
   }).join("");
 }
 
@@ -33,37 +48,69 @@ const api = async (path, options) => {
 const newId = () => "c" + crypto.randomUUID().replace(/-/g, "").slice(0, 24);
 
 const state = { name: "Hermes", chats: [], current: read("bobobooks-hermes-current") || newId(), messages: [], abort: null };
+const initial = () => (state.name.trim()[0] || "H").toUpperCase();
 
 function setName(name) {
   state.name = name || "Hermes";
   document.title = `${state.name} · BoboBooks`;
   $("#hm-brand").textContent = state.name;
+  $("#hm-avatar").textContent = $("#hm-avatar-side").textContent = initial();
   $("#hm-input").placeholder = `Message ${state.name}`;
+}
+
+function setState(kind, text) {
+  const el = $("#hm-state");
+  el.className = `hm-state ${kind}`;
+  $("#hm-state-text").textContent = text;
+}
+
+// Conversations, grouped by when they were last used.
+function groupOf(seconds) {
+  const days = Math.floor((Date.now() / 1000 - seconds) / 86400);
+  const startOfToday = new Date().setHours(0, 0, 0, 0) / 1000;
+  if (seconds >= startOfToday) return "Today";
+  if (seconds >= startOfToday - 86400) return "Yesterday";
+  return days < 7 ? "Previous 7 days" : "Earlier";
 }
 
 function drawList() {
   const list = $("#hm-list");
-  list.replaceChildren(...state.chats.map((chat) => {
-    const li = document.createElement("li");
-    if (chat.id === state.current) li.setAttribute("aria-current", "true");
+  if (!state.chats.length) { list.innerHTML = '<p class="hm-nochats">Your conversations will appear here.</p>'; return; }
+  const nodes = [];
+  let label = "";
+  for (const chat of state.chats) {
+    const group = groupOf(chat.updated);
+    if (group !== label) {
+      label = group;
+      const heading = document.createElement("div");
+      heading.className = "hm-group-label"; heading.textContent = group;
+      nodes.push(heading);
+    }
+    const item = document.createElement("div");
+    item.className = "hm-item";
+    if (chat.id === state.current) item.setAttribute("aria-current", "true");
     const pick = document.createElement("button");
-    pick.type = "button"; pick.className = "hm-pick"; pick.textContent = chat.title;
+    pick.type = "button"; pick.className = "hm-pick"; pick.textContent = chat.title; pick.title = chat.title;
     pick.onclick = () => open(chat.id);
+    const acts = document.createElement("span");
+    acts.className = "hm-acts";
     const edit = document.createElement("button");
-    edit.type = "button"; edit.className = "hm-del"; edit.textContent = "✎"; edit.setAttribute("aria-label", `Rename ${chat.title}`);
-    edit.onclick = () => rename(chat, li, pick);
+    edit.type = "button"; edit.className = "hm-act"; edit.innerHTML = ICON.edit; edit.setAttribute("aria-label", `Rename ${chat.title}`);
+    edit.onclick = () => rename(chat, item, pick);
     const del = document.createElement("button");
-    del.type = "button"; del.className = "hm-del"; del.textContent = "✕"; del.setAttribute("aria-label", `Delete ${chat.title}`);
+    del.type = "button"; del.className = "hm-act"; del.innerHTML = ICON.trash; del.setAttribute("aria-label", `Delete ${chat.title}`);
     del.onclick = () => remove(chat, del);
-    li.append(pick, edit, del);
-    return li;
-  }));
+    acts.append(edit, del);
+    item.append(pick, acts);
+    nodes.push(item);
+  }
+  list.replaceChildren(...nodes);
 }
 
-function rename(chat, li, pick) {
+function rename(chat, item, pick) {
   const input = document.createElement("input");
   input.className = "hm-rename"; input.value = chat.title; input.maxLength = 120; input.setAttribute("aria-label", "Chat name");
-  li.replaceChild(input, pick);
+  item.replaceChild(input, pick);
   input.focus(); input.select();
   let done = false;
   const finish = async (save) => {
@@ -74,6 +121,7 @@ function rename(chat, li, pick) {
       try { await api(`/api/hermes/chats/${chat.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) }); } catch (_) { /* the old name stays */ }
     }
     await refreshList();
+    if (chat.id === state.current) setTitle();
   };
   input.onkeydown = (event) => { if (event.key === "Enter") finish(true); else if (event.key === "Escape") finish(false); };
   input.onblur = () => finish(true);
@@ -83,13 +131,13 @@ function rename(chat, li, pick) {
 function remove(chat, button) {
   if (button.dataset.sure !== "1") {
     button.dataset.sure = "1"; button.textContent = "Delete?";
-    setTimeout(() => { button.dataset.sure = ""; button.textContent = "✕"; }, 3000);
+    setTimeout(() => { if (button.isConnected) { button.dataset.sure = ""; button.innerHTML = ICON.trash; } }, 3000);
     return;
   }
   api(`/api/hermes/chats/${chat.id}`, { method: "DELETE" }).then(async () => {
     if (chat.id === state.current) { state.current = newId(); state.messages = []; write("bobobooks-hermes-current", state.current); drawLog(); }
     await refreshList();
-  }).catch(() => { button.textContent = "✕"; });
+  }).catch(() => { button.dataset.sure = ""; button.innerHTML = ICON.trash; });
 }
 
 async function refreshList() {
@@ -97,39 +145,73 @@ async function refreshList() {
   drawList();
 }
 
-function addMessage(role, text, extra = "") {
+function setTitle() {
+  $("#hm-title").textContent = state.chats.find((chat) => chat.id === state.current)?.title || "New chat";
+}
+
+// Messages
+const nearBottom = (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+function toBottom(force) { const log = $("#hm-log"); if (force || nearBottom(log)) log.scrollTop = log.scrollHeight; }
+
+function addMessage(role, text, { working = false, error = false } = {}) {
   const log = $("#hm-log");
   log.querySelector(".hm-empty")?.remove();
-  const el = document.createElement("div");
-  el.className = `hm-msg ${role === "user" ? "me" : "bot"} ${extra}`.trim();
-  if (role === "user") el.textContent = text; else el.innerHTML = renderMarkdown(text);
-  log.append(el);
-  log.scrollTop = log.scrollHeight;
-  return el;
+  const row = document.createElement("div");
+  row.className = `hm-row ${role === "user" ? "me" : "bot"}${error ? " err" : ""}`;
+  if (role === "user") {
+    row.innerHTML = '<div class="hm-bubble"></div>';
+    row.firstChild.textContent = text;
+  } else {
+    row.innerHTML = `<span class="hm-avatar" aria-hidden="true">${escapeHTML(initial())}</span><div class="hm-bubble"><div class="hm-name">${escapeHTML(state.name)}</div><div class="hm-text"></div><div class="hm-tools"></div></div>`;
+    fill(row, text, working);
+  }
+  log.append(row);
+  toBottom(true);
+  return row;
+}
+
+function fill(row, text, working) {
+  const body = row.querySelector(".hm-text");
+  if (working && !text) { body.innerHTML = '<span class="hm-dots" aria-label="Typing"><i></i><i></i><i></i></span>'; return; }
+  if (row.classList.contains("err")) body.textContent = text; else body.innerHTML = renderMarkdown(text);
+}
+
+function finishTools(row, text) {
+  const tools = row.querySelector(".hm-tools");
+  tools.replaceChildren();
+  const copy = document.createElement("button");
+  copy.type = "button"; copy.className = "hm-tool"; copy.innerHTML = `${ICON.copy}Copy`;
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); copy.lastChild.textContent = "Copied"; } catch (_) { copy.lastChild.textContent = "Press Ctrl+C"; }
+    setTimeout(() => { copy.lastChild.textContent = "Copy"; }, 1500);
+  };
+  const speak = document.createElement("button");
+  speak.type = "button"; speak.className = "hm-tool"; speak.disabled = true; speak.title = "Read aloud: coming next"; speak.innerHTML = `${ICON.speak}Read aloud`;
+  tools.append(copy, speak);
 }
 
 function drawLog() {
   const log = $("#hm-log");
   log.replaceChildren();
-  const current = state.chats.find((chat) => chat.id === state.current);
-  $("#hm-title").textContent = current?.title || "New chat";
+  setTitle();
   if (!state.messages.length) {
-    const empty = document.createElement("p");
-    empty.className = "hm-empty";
-    empty.textContent = `Say something to ${state.name}.`;
-    log.append(empty);
+    log.innerHTML = `<div class="hm-empty"><span class="hm-avatar" aria-hidden="true">${escapeHTML(initial())}</span><strong>${escapeHTML(state.name)}</strong><span>Say something to start the conversation.</span></div>`;
     return;
   }
-  for (const message of state.messages) addMessage(message.role, message.text);
+  for (const message of state.messages) {
+    const row = addMessage(message.role, message.text);
+    if (message.role !== "user") finishTools(row, message.text);
+  }
+  toBottom(true);
 }
 
 async function open(id) {
   if (state.abort) return;
   state.current = id;
   write("bobobooks-hermes-current", id);
-  $("#hm-side").classList.remove("open");
+  closeSide();
   drawList();
-  try { state.messages = (await api(`/api/hermes/chats/${id}`)).messages; } catch (error) { state.messages = []; $("#hm-state").textContent = error.message; }
+  try { state.messages = (await api(`/api/hermes/chats/${id}`)).messages; } catch (error) { state.messages = []; setState("bad", error.message); }
   drawLog();
 }
 
@@ -137,8 +219,7 @@ function startChat() {
   if (state.abort) return;
   state.current = newId(); state.messages = [];
   write("bobobooks-hermes-current", state.current);
-  $("#hm-side").classList.remove("open");
-  drawList(); drawLog(); $("#hm-input").focus();
+  closeSide(); drawList(); drawLog(); $("#hm-input").focus();
 }
 
 function setBusy(busy) {
@@ -149,7 +230,7 @@ function setBusy(busy) {
 async function send(text) {
   state.messages.push({ role: "user", text });
   addMessage("user", text);
-  const bubble = addMessage("assistant", "", "working");
+  const row = addMessage("assistant", "", { working: true });
   let reply = "", failure = "";
   state.abort = new AbortController();
   setBusy(true);
@@ -176,34 +257,41 @@ async function send(text) {
         if (!data || data === "[DONE]") continue;
         try {
           const delta = JSON.parse(data).choices?.[0]?.delta?.content;
-          if (delta) { reply += delta; bubble.innerHTML = renderMarkdown(reply); $("#hm-log").scrollTop = $("#hm-log").scrollHeight; }
+          if (delta) { reply += delta; fill(row, reply, true); toBottom(false); }
         } catch (_) { /* a keep-alive or tool-progress line */ }
       }
     }
   } catch (error) {
     if (error.name !== "AbortError") failure = error.message || `${state.name} did not answer`;
   }
-  bubble.classList.remove("working");
-  if (failure) { bubble.classList.add("err"); bubble.textContent = reply ? `${reply}\n\n${failure}` : failure; }
-  if (reply) state.messages.push({ role: "assistant", text: reply });
-  else if (!failure) bubble.remove();
+  if (failure) { row.classList.add("err"); fill(row, reply ? `${reply}\n\n${failure}` : failure, false); }
+  if (reply) { state.messages.push({ role: "assistant", text: reply }); finishTools(row, reply); fill(row, reply, false); }
+  else if (!failure) row.remove();
   state.abort = null;
   setBusy(false);
-  // Hermes names the chat after the first exchange; fetch the list again to pick that up.
-  setTimeout(async () => { await refreshList(); const c = state.chats.find((x) => x.id === state.current); if (c) $("#hm-title").textContent = c.title; }, 1500);
+  // Hermes names the chat after the first exchange; look again to pick that up.
+  setTimeout(async () => { await refreshList(); setTitle(); }, 1500);
 }
 
 async function status() {
-  const el = $("#hm-state");
   try {
     const s = await api("/api/hermes/status");
     setName(s.name);
-    if (!s.configured) { el.textContent = "Not set up: open Settings, Hermes"; el.classList.add("bad"); }
-    else if (!s.reachable) { el.textContent = `${state.name} is not reachable`; el.classList.add("bad"); }
-    else { el.textContent = "Connected"; el.classList.remove("bad"); }
-  } catch (_) { el.textContent = "Offline"; el.classList.add("bad"); }
+    if (!s.configured) setState("bad", "Not set up: open Settings, Hermes");
+    else if (!s.reachable) setState("bad", s.authorized === false ? "Hermes refused the key" : `${state.name} is not reachable`);
+    else setState("ok", "Online");
+  } catch (error) { setState("bad", error.message === "Request failed (403)" ? "Administrators only" : `Cannot reach BoboBooks (${error.message})`); }
 }
 
+// Layout: the conversation list slides over the page on a phone.
+function closeSide() { $("#hm-side").classList.remove("open"); $("#hm-scrim").hidden = true; }
+$("#hm-menu").onclick = () => { $("#hm-side").classList.add("open"); $("#hm-scrim").hidden = false; };
+$("#hm-scrim").onclick = closeSide;
+$("#hm-voice-btn").onclick = (event) => {
+  const panel = $("#hm-voice");
+  panel.hidden = !panel.hidden;
+  event.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
+};
 // Back goes to wherever you came from inside the app (the same window, so an installed app stays one window).
 $(".hm-back").addEventListener("click", (event) => {
   if (history.length > 1 && document.referrer.startsWith(location.origin)) { event.preventDefault(); history.back(); }
@@ -224,7 +312,6 @@ $("#hm-form").addEventListener("submit", (event) => {
 });
 $("#hm-stop").onclick = () => state.abort?.abort();
 $("#hm-new").onclick = startChat;
-$("#hm-menu").onclick = () => $("#hm-side").classList.toggle("open");
 // Another device may have added or changed chats; look again when this tab comes back into view.
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !state.abort) void refreshList(); });
 

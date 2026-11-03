@@ -12,7 +12,11 @@
     "Chats are saved on the server (as Hermes sessions): start a chat on one device and open it on another; rename or delete from the list. A reply that finishes after you close the tab is still saved"
    ],
    "changes": [
-    "The Hermes menu entry opens in the same window, and the back arrow returns to where you were"
+    "The Hermes menu entry opens in the same window, and the back arrow returns to where you were",
+    "Hermes chat redesigned: avatar and name, grouped conversation list (Today, Yesterday, Earlier), typing indicator, copy button, lists and links in replies, a growing message box, and voice options shown as 'coming next'"
+   ],
+   "fixed": [
+    "The Hermes page is no longer cached for a day, so updates show up straight away; the status line now says what is wrong when it cannot connect"
    ]
   },
   {

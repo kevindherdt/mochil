@@ -2,38 +2,54 @@
 <html lang="en" data-theme="dark" data-palette="twilight">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <title>Hermes · BoboBooks</title>
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
   <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=7">
-  <link rel="stylesheet" href="/assets/hermes.css?v=2">
+  <link rel="stylesheet" href="/assets/hermes.css?v=3">
 </head>
 <body>
   <div class="hm-shell">
     <aside class="hm-side" id="hm-side" aria-label="Conversations">
-      <div class="hm-side-top">
-        <a class="hm-back" href="/" aria-label="Back to BoboBooks">←</a>
-        <h1 id="hm-brand">Hermes</h1>
-        <button type="button" id="hm-new" class="hm-btn">New chat</button>
+      <div class="hm-side-head">
+        <a class="hm-back" href="/" aria-label="Back to BoboBooks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
+        <span class="hm-avatar" id="hm-avatar-side" aria-hidden="true">H</span>
+        <strong id="hm-brand">Hermes</strong>
       </div>
-      <ul id="hm-list" class="hm-list"></ul>
+      <button type="button" id="hm-new" class="hm-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
+      <nav id="hm-list" class="hm-groups" aria-label="Conversations"></nav>
     </aside>
+    <div class="hm-scrim" id="hm-scrim" hidden></div>
     <main class="hm-main">
       <header class="hm-bar">
-        <button type="button" id="hm-menu" class="hm-btn hm-menu" aria-label="Conversations">☰</button>
-        <span id="hm-title" class="hm-title">New chat</span>
-        <span id="hm-state" class="hm-state" role="status"></span>
+        <button type="button" id="hm-menu" class="hm-icon hm-menu" aria-label="Conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <span class="hm-avatar" id="hm-avatar" aria-hidden="true">H</span>
+        <div class="hm-head">
+          <strong id="hm-title">New chat</strong>
+          <span class="hm-state" id="hm-state" role="status"><i class="hm-dot"></i><span id="hm-state-text">Connecting…</span></span>
+        </div>
+        <button type="button" id="hm-voice-btn" class="hm-icon" aria-expanded="false" aria-controls="hm-voice" aria-label="Voice options" title="Voice options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></button>
       </header>
+      <section class="hm-voice" id="hm-voice" hidden aria-label="Voice options">
+        <h2>Voice <small>coming next</small></h2>
+        <label class="hm-opt" aria-disabled="true"><span><strong>Read replies aloud</strong><small>Speaks each sentence as it arrives, in the voice chosen in Settings, Narration.</small></span><input type="checkbox" role="switch" disabled></label>
+        <label class="hm-opt" aria-disabled="true"><span><strong>Hands-free conversation</strong><small>Talk without touching the keyboard; she answers out loud.</small></span><input type="checkbox" role="switch" disabled></label>
+        <label class="hm-opt" aria-disabled="true"><span><strong>Interrupt when I speak</strong><small>She stops talking the moment you start.</small></span><input type="checkbox" role="switch" disabled></label>
+      </section>
       <div id="hm-log" class="hm-log" aria-live="polite"></div>
       <form id="hm-form" class="hm-form" autocomplete="off">
-        <textarea id="hm-input" rows="1" placeholder="Message Hermes" aria-label="Message"></textarea>
-        <button type="submit" id="hm-send" class="hm-btn hm-primary">Send</button>
-        <button type="button" id="hm-stop" class="hm-btn" hidden>Stop</button>
+        <div class="hm-composer">
+          <textarea id="hm-input" rows="1" placeholder="Message" aria-label="Message"></textarea>
+          <button type="button" id="hm-mic" class="hm-icon" disabled aria-label="Talk (coming next)" title="Talk: coming next"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <button type="submit" id="hm-send" class="hm-sendbtn" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button>
+          <button type="button" id="hm-stop" class="hm-sendbtn hm-stopbtn" aria-label="Stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+        </div>
+        <p class="hm-hint">Enter to send · Shift+Enter for a new line</p>
       </form>
     </main>
   </div>
-  <script type="module" src="/assets/hermes.js?v=3"></script>
+  <script type="module" src="/assets/hermes.js?v=4"></script>
 </body>
 </html>
