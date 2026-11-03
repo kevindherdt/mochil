@@ -22,6 +22,7 @@ export function createCatalogueToolbar({
   openLibrary = () => {},
   openSettings = () => {},
   openEditor = () => {},
+  openHermes = () => {},
   extraDestinations = () => [],
   onRendered = () => {},
 }) {
@@ -68,7 +69,7 @@ export function createCatalogueToolbar({
     selector.innerHTML = options
       .map(
         (item) =>
-          `<option value="${escapeHTML(item.id)}" data-kind="${escapeHTML(item.kind || ({ __home__: "home", __settings__: "settings", __editor__: "editor" })[item.id] || "")}"${Number.isFinite(item.count) ? ` data-count="${item.count}"` : ""}>${escapeHTML(item.name)}</option>`,
+          `<option value="${escapeHTML(item.id)}" data-kind="${escapeHTML(item.kind || ({ __home__: "home", __settings__: "settings", __editor__: "editor", __hermes__: "hermes" })[item.id] || "")}"${Number.isFinite(item.count) ? ` data-count="${item.count}"` : ""}>${escapeHTML(item.name)}</option>`,
       )
       .join("");
     selector.value = getActiveView() === 'dashboard' ? '__home__' : getActiveView() === 'settings' ? '__settings__' : libraryState.selected();
@@ -98,6 +99,7 @@ export function createCatalogueToolbar({
     $("#filters").onchange = (event) => {
       if(event.target.value==='__home__'){openHome();event.target.focus();return}
       if (event.target.value === "__settings__") { openSettings(); event.target.focus(); return; }
+      if (event.target.value === "__hermes__") { openHermes(); render(); event.target.focus(); return; }
       if (event.target.value === "__editor__") { openEditor(); render(); event.target.focus(); return; }
       // Re-picking the library already on screen is a no-op; from Settings or
       // Home it still has to take you there.

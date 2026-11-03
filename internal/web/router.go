@@ -40,6 +40,14 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		m.serveStatic(w, r, "static/import.html")
+	case r.URL.Path == "/api/hermes" || strings.HasPrefix(r.URL.Path, "/api/hermes/"):
+		m.apiHermes(w, r)
+	case r.URL.Path == "/hermes":
+		if !m.moduleOn("hermes") {
+			http.NotFound(w, r)
+			return
+		}
+		m.serveStatic(w, r, "static/hermes.html")
 	case r.URL.Path == "/editor":
 		if !m.moduleOn("editor") {
 			http.NotFound(w, r)

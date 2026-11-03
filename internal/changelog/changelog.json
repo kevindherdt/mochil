@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "2026.11.03",
+   "date": "2026-11-03",
+   "new": [
+    "Hermes chat (optional module): talk to your Hermes Agent from the website at /hermes, with streaming replies, stop, and a list of conversations. Hermes keeps the memory; BoboBooks only relays the chat and keeps the Hermes key on the server",
+    "Switch it on in Settings → Modules after adding hermes.url and hermes.key to the config"
+   ]
+  },
+  {
    "component": "android",
    "version": "0.18.96",
    "date": "2026-11-03",

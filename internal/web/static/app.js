@@ -36,6 +36,7 @@ import { createPublicationDestinations } from "./publication-destinations.js?v=9
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
 import { createEditorMenu } from "./editor-link.js?v=5";
+import { createModuleMenus } from "./hermes-link.js?v=1";
 import { followKeyboard } from "./keyboard-viewport.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
@@ -271,9 +272,8 @@ viewRoute = createViewRoute({
   },
 });
 
-const editorMenu = createEditorMenu({ document, fetchImpl: fetch, onChange: () => catalogueToolbar?.render() });
 catalogueToolbar = createCatalogueToolbar({
-  ...editorMenu.toolbar, openSettings: () => viewController.show("settings"),
+  ...createModuleMenus({ createEditorMenu, document, fetchImpl: fetch, onChange: () => catalogueToolbar?.render() }), openSettings: () => viewController.show("settings"),
   reflowCollection: () => collectionsController.reflow(),
   $,
   $$,

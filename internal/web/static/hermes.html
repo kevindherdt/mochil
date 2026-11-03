@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-palette="twilight">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Hermes · BoboBooks</title>
+  <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
+  <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
+  <link rel="stylesheet" href="/assets/theme-tokens.css?v=7">
+  <link rel="stylesheet" href="/assets/hermes.css?v=1">
+</head>
+<body>
+  <div class="hm-shell">
+    <aside class="hm-side" id="hm-side" aria-label="Conversations">
+      <div class="hm-side-top">
+        <a class="hm-back" href="/" aria-label="Back to BoboBooks">←</a>
+        <h1>Hermes</h1>
+        <button type="button" id="hm-new" class="hm-btn">New chat</button>
+      </div>
+      <ul id="hm-list" class="hm-list"></ul>
+    </aside>
+    <main class="hm-main">
+      <header class="hm-bar">
+        <button type="button" id="hm-menu" class="hm-btn hm-menu" aria-label="Conversations">☰</button>
+        <span id="hm-title" class="hm-title">New chat</span>
+        <span id="hm-state" class="hm-state" role="status"></span>
+      </header>
+      <div id="hm-log" class="hm-log" aria-live="polite"></div>
+      <form id="hm-form" class="hm-form" autocomplete="off">
+        <textarea id="hm-input" rows="1" placeholder="Message Hermes" aria-label="Message"></textarea>
+        <button type="submit" id="hm-send" class="hm-btn hm-primary">Send</button>
+        <button type="button" id="hm-stop" class="hm-btn" hidden>Stop</button>
+      </form>
+    </main>
+  </div>
+  <script type="module" src="/assets/hermes.js?v=1"></script>
+</body>
+</html>

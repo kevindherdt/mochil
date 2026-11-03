@@ -39,6 +39,16 @@ type Config struct {
 	// Narration configures the optional Narration module: a local Pocket TTS
 	// runtime that reads books aloud. Nothing starts until a book is narrated.
 	Narration Narration `json:"narration,omitempty"`
+	// Hermes points the optional Hermes module at a Hermes Agent API server.
+	Hermes Hermes `json:"hermes,omitempty"`
+}
+
+// Hermes is the address and key of a Hermes Agent API server (API_SERVER_KEY).
+// The key stays on the server; browsers and apps only ever talk to BoboBooks.
+type Hermes struct {
+	URL   string `json:"url,omitempty"`
+	Key   string `json:"key,omitempty"`
+	Model string `json:"model,omitempty"`
 }
 
 // Narration points at an installed runtime; see docs/NARRATION.md.

@@ -20,6 +20,7 @@ import (
 	"opdshelf/internal/accounts"
 	"opdshelf/internal/acquisition"
 	"opdshelf/internal/annotations"
+	"opdshelf/internal/appconfig"
 	"opdshelf/internal/audio"
 	"opdshelf/internal/catalog"
 	"opdshelf/internal/document"
@@ -117,6 +118,7 @@ type MultiConfig struct {
 	AndroidAPK                   string
 	Narration                    narration.Config
 	NarrationVoices              string
+	Hermes                       appconfig.Hermes
 	AndroidDiagnosticsState      string
 	ManagedIngest                *ingest.Executor
 	AccountsState                string
