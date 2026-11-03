@@ -167,6 +167,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         navigation.setLayout(PublicationGrouping.Collections, layout)
     }
 
+    /** Flips covers/list from whatever is current at the moment of the tap, so a stale button can never re-apply the old choice. */
+    fun toggleCollectionsLayout() = setCollectionsLayout(
+        if (mutableState.value.seriesLayout == PublicationLayout.Covers) PublicationLayout.List else PublicationLayout.Covers,
+    )
+
     fun deleteCollection(collection: PublicationCollection) = changeCollection(collection) { saved -> catalogue.deleteCollection(saved, collection.id) }
 
     fun renameCollection(collection: PublicationCollection, name: String) {

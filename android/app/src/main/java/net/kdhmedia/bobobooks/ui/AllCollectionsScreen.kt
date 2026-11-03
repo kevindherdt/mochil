@@ -26,13 +26,13 @@ internal fun AllCollectionsScreen(
     header: String?,
     onLoad: () -> Unit,
     onOpen: (PublicationCollection) -> Unit,
-    onLayout: (PublicationLayout) -> Unit,
+    onToggleLayout: () -> Unit,
     onRename: (PublicationCollection, String) -> Unit,
     onDelete: (PublicationCollection) -> Unit,
 ) {
     val covers = state.seriesLayout == PublicationLayout.Covers
     HeaderActions {
-        IconButton(onClick = { onLayout(if (covers) PublicationLayout.List else PublicationLayout.Covers) }) {
+        IconButton(onClick = onToggleLayout) {
             Icon(if (covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (covers) "Show as list" else "Show as covers", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
