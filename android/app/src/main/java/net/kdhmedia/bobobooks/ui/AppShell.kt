@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,13 +117,21 @@ fun AppShell(
                     ) { content() }
                 }
             } else {
-                Column(Modifier.fillMaxSize()) {
-                    if (destination != MobileShellDestination.Home && destination != MobileShellDestination.Library) {
-                        Box(Modifier.padding(horizontal = MOBILE_CONTENT_GUTTER)) {
-                            MobileLibraryRail(libraries, selectedLibrary, destination, openHome, showCollections, showSources, openCollections, openSources, openSettings, openLibrary)
+                // Screens such as Collections hand their icons up to this row, so they sit beside the switcher like in a library.
+                var headerActions by remember { mutableStateOf<HeaderActionsContent?>(null) }
+                val headerSlot = remember { { content: HeaderActionsContent? -> headerActions = content } }
+                CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
+                    Column(Modifier.fillMaxSize()) {
+                        if (destination != MobileShellDestination.Home && destination != MobileShellDestination.Library) {
+                            Row(Modifier.padding(horizontal = MOBILE_CONTENT_GUTTER), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) {
+                                    MobileLibraryRail(libraries, selectedLibrary, destination, openHome, showCollections, showSources, openCollections, openSources, openSettings, openLibrary)
+                                }
+                                headerActions?.invoke(this)
+                            }
                         }
+                        Box(Modifier.weight(1f)) { content() }
                     }
-                    Box(Modifier.weight(1f)) { content() }
                 }
             }
         }
