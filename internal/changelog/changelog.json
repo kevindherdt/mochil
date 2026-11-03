@@ -17,7 +17,8 @@
     "Hermes chat shows what she is doing before she answers (searching the web, reading a page, remembering) as small live steps above her reply",
     "Avatar: switch avatars from the chat's voice options, give each avatar its own voice (Settings, Avatar), and a full-screen voice mode with a big avatar, small captions and one microphone button",
     "Hermes chat has a settings cogwheel: change her voice, switch avatars and turn on reading aloud, hands-free and interrupt on the fly (also inside the full-screen voice mode)",
-    "Faster speech in the Hermes chat: her voice now streams, so you hear the first sound about half a second after a sentence is ready instead of waiting for the whole sentence"
+    "Faster speech in the Hermes chat: her voice now streams, so you hear the first sound about half a second after a sentence is ready instead of waiting for the whole sentence",
+    "Hermes quick actions: the + button next to the message box sends a question together with library context (what's new, what to read next, details of a book you pick), and a Polish my text starter. The context is shown folded under your message so you can see what she was given"
    ],
    "changes": [
     "The Hermes menu entry opens in the same window, and the back arrow returns to where you were",

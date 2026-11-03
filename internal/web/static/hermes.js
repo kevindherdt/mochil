@@ -4,6 +4,7 @@ import { createSpeaker } from "./hermes-voice.js?v=2";
 import { createListener } from "./hermes-listen.js?v=1";
 import { createTalk } from "./hermes-talk.js?v=1";
 import { createStage } from "./hermes-stage.js?v=3";
+import { createActions, splitContext } from "./hermes-actions.js?v=2";
 import { createStreamReader, toolWords } from "./hermes-activity.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
@@ -185,8 +186,17 @@ function addMessage(role, text, { working = false, error = false } = {}) {
   const row = document.createElement("div");
   row.className = `hm-row ${role === "user" ? "me" : "bot"}${error ? " err" : ""}`;
   if (role === "user") {
+    // A message sent by a quick action carries library context; show what was asked, with the context folded away.
+    const { prompt, context } = splitContext(text);
     row.innerHTML = '<div class="hm-bubble"></div>';
-    row.firstChild.textContent = text;
+    row.firstChild.textContent = prompt;
+    if (context) {
+      const note = document.createElement("details");
+      note.className = "hm-ctx";
+      note.innerHTML = "<summary>Library context sent with this</summary><pre></pre>";
+      note.lastChild.textContent = context;
+      row.firstChild.append(note);
+    }
   } else {
     row.innerHTML = `<span class="hm-avatar" aria-hidden="true">${escapeHTML(initial())}</span><div class="hm-bubble"><div class="hm-name">${escapeHTML(state.name)}</div><div class="hm-text"></div><div class="hm-tools"></div></div>`;
     fill(row, text, working);
@@ -244,7 +254,15 @@ function drawLog() {
   log.replaceChildren();
   setTitle();
   if (!state.messages.length) {
-    log.innerHTML = `<div class="hm-empty"><span class="hm-avatar" aria-hidden="true">${escapeHTML(initial())}</span><strong>${escapeHTML(state.name)}</strong><span>Say something to start the conversation.</span></div>`;
+    log.innerHTML = `<div class="hm-empty"><span class="hm-avatar" aria-hidden="true">${escapeHTML(initial())}</span><strong>${escapeHTML(state.name)}</strong><span>Say something to start the conversation.</span><div class="hm-chips"></div></div>`;
+    for (const id of ["recent", "next"]) {
+      const action = actions?.actions.find((item) => item.id === id);
+      if (!action) continue;
+      const chip = document.createElement("button");
+      chip.type = "button"; chip.className = "hm-chip"; chip.textContent = action.label;
+      chip.onclick = () => actions.run(action);
+      log.querySelector(".hm-chips").append(chip);
+    }
     return;
   }
   for (const message of state.messages) {
@@ -285,7 +303,7 @@ async function send(text, extra = {}) {
   const speech = spoken ? speaker.begin() : null;
   state.messages.push({ role: "user", text });
   addMessage("user", text);
-  stage.caption(text, "you");
+  stage.caption(splitContext(text).prompt, "you");
   const row = addMessage("assistant", "", { working: true });
   let reply = "", failure = "";
   state.abort = new AbortController();
@@ -467,6 +485,7 @@ $("#hm-form").addEventListener("submit", (event) => {
   input.value = ""; grow();
   void send(text);
 });
+const actions = createActions({ $, api, input, send: (text) => send(text), busy: () => Boolean(state.abort) });
 $("#hm-stop").onclick = () => { state.abort?.abort(); speaker.stop(); };
 $("#hm-new").onclick = startChat;
 // Another device may have added or changed chats; look again when this tab comes back into view.
