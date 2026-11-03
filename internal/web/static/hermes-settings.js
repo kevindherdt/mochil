@@ -33,7 +33,7 @@ export const hermesPanelHTML = `
         <div class="provider-field-footer"><small>Shown in the chat. In the persona, {name} becomes this name.</small></div>
       </section>
       <section class="provider-field">
-        <label>Persona<textarea id="hermes-persona" rows="8" maxlength="4000" style="width:100%" placeholder="Who she is and how she talks. Sent with every message."></textarea></label>
+        <label>Persona<textarea id="hermes-persona" rows="8" maxlength="4000" style="width:100%;box-sizing:border-box;background:transparent;color:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;line-height:1.5;resize:vertical" placeholder="Who she is and how she talks. Sent with every message."></textarea></label>
         <div class="provider-field-footer"><small>Start from a template, then edit it.</small>
           <span><select id="hermes-template" aria-label="Persona template"><option value="">Template…</option>${Object.entries(personaTemplates).map(([id, t]) => `<option value="${id}">${t.label}</option>`).join("")}</select></span></div>
       </section>
