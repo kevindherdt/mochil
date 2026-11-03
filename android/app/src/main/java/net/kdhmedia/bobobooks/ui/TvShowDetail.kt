@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -218,7 +219,33 @@ internal fun TvMovieDetail(
                 onClick = onPlay,
                 modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
             )
-            TvPill(if (item.finished) "Mark unwatched" else "Mark watched", selected = false, onClick = { onSetWatched(!item.finished) })
+            TvRoundButton(
+                icon = if (item.finished) Icons.Default.CheckCircle else Icons.Outlined.CheckCircle,
+                label = if (item.finished) "Mark unwatched" else "Mark watched",
+                active = item.finished,
+                onClick = { onSetWatched(!item.finished) },
+            )
         }
+    }
+}
+
+/** A round icon button with its action written underneath; the ring and lift show where the remote is. */
+@Composable
+internal fun TvRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        modifier.onFocusChanged { focused = it.isFocused }
+            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            Modifier.size(48.dp).tvFocusVisual(focused, CircleShape, focusedScale = 1.08f)
+                .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, Modifier.size(26.dp), tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
