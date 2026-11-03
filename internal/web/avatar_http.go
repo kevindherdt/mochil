@@ -92,22 +92,29 @@ func avatarModels(root string) []avatarModel {
 	return models
 }
 
+// avatarChoice is what is kept: the chosen model, and the narration voice each model speaks with (a model without
+// one uses the default narration voice).
 type avatarChoice struct {
-	Model string `json:"model"`
+	Model  string            `json:"model"`
+	Voices map[string]string `json:"voices,omitempty"`
+}
+
+func (m *multiServer) avatarSaved() avatarChoice {
+	var saved avatarChoice
+	if file := m.cfg.AvatarState; file != "" {
+		if data, err := os.ReadFile(file); err == nil {
+			_ = json.Unmarshal(data, &saved)
+		}
+	}
+	return saved
 }
 
 // avatarSelected is the model chosen in Settings; with no valid choice it is the first model found.
 func (m *multiServer) avatarSelected(models []avatarModel) string {
-	if file := m.cfg.AvatarState; file != "" {
-		if data, err := os.ReadFile(file); err == nil {
-			var saved avatarChoice
-			if json.Unmarshal(data, &saved) == nil {
-				for _, model := range models {
-					if model.ID == saved.Model {
-						return saved.Model
-					}
-				}
-			}
+	saved := m.avatarSaved()
+	for _, model := range models {
+		if model.ID == saved.Model {
+			return saved.Model
 		}
 	}
 	if len(models) > 0 {
@@ -124,7 +131,13 @@ func (m *multiServer) apiAvatar(w http.ResponseWriter, r *http.Request) {
 		models := avatarModels(root)
 		_, coreErr := os.Stat(filepath.Join(root, filepath.FromSlash(avatarRuntimeCore)))
 		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, map[string]any{"models": models, "selected": m.avatarSelected(models), "core": coreErr == nil})
+		voices := map[string]string{}
+		for id, voice := range m.avatarSaved().Voices {
+			if _, _, ok := m.narrationVoiceRef(voice); ok {
+				voices[id] = voice
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"models": models, "selected": m.avatarSelected(models), "core": coreErr == nil, "voices": voices})
 	case rest == "select" && r.Method == http.MethodPut:
 		m.avatarSelect(w, r, root)
 	case rest == "core" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
@@ -141,7 +154,10 @@ func (m *multiServer) avatarSelect(w http.ResponseWriter, r *http.Request, root 
 		http.Error(w, "The avatar cannot be saved on this server.", http.StatusNotImplemented)
 		return
 	}
-	var request avatarChoice
+	var request struct {
+		Model string  `json:"model"`
+		Voice *string `json:"voice"` // set the voice of this model; an empty text clears it
+	}
 	if err := decodeJSONRequest(w, r, 1<<10, &request, true); err != nil {
 		http.Error(w, "Choose an avatar.", http.StatusBadRequest)
 		return
@@ -154,7 +170,22 @@ func (m *multiServer) avatarSelect(w http.ResponseWriter, r *http.Request, root 
 		http.Error(w, "Unknown avatar.", http.StatusBadRequest)
 		return
 	}
-	data, _ := json.Marshal(request)
+	choice := m.avatarSaved()
+	choice.Model = request.Model
+	if request.Voice != nil {
+		if choice.Voices == nil {
+			choice.Voices = map[string]string{}
+		}
+		if *request.Voice == "" {
+			delete(choice.Voices, request.Model)
+		} else if _, _, ok := m.narrationVoiceRef(*request.Voice); ok {
+			choice.Voices[request.Model] = *request.Voice
+		} else {
+			http.Error(w, "Unknown voice.", http.StatusBadRequest)
+			return
+		}
+	}
+	data, _ := json.Marshal(choice)
 	if err := os.MkdirAll(filepath.Dir(m.cfg.AvatarState), 0o755); err != nil {
 		http.Error(w, "Could not save the avatar.", http.StatusInternalServerError)
 		return
@@ -164,7 +195,7 @@ func (m *multiServer) avatarSelect(w http.ResponseWriter, r *http.Request, root 
 		http.Error(w, "Could not save the avatar.", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, request)
+	writeJSON(w, http.StatusOK, choice)
 }
 
 var avatarTypes = map[string]string{

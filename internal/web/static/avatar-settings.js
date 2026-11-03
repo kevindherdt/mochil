@@ -10,6 +10,7 @@ const panelHTML = `
     <div class="system-card provider-fields">
       <section class="provider-field">
         <label>Model<select id="avatar-model" aria-label="Avatar model"></select></label>
+        <label>Voice for this avatar<select id="avatar-voice" aria-label="Voice for this avatar"></select></label>
         <div class="provider-field-footer"><small id="avatar-note" role="status"></small><button type="button" id="avatar-save" class="primary" disabled>Save</button></div>
       </section>
     </div>
@@ -18,12 +19,19 @@ const panelHTML = `
 export function createAvatarSettings({ document, $, fetchImpl = (...args) => fetch(...args) }) {
   document.querySelector('[data-settings-tab="hermes"]')?.insertAdjacentHTML("afterend", tabHTML);
   document.querySelector("#settings-view").insertAdjacentHTML("beforeend", panelHTML);
+  let saved = {}; // the voice each model speaks with
+  const voice = () => $("#avatar-voice");
   const select = () => $("#avatar-model"), note = () => $("#avatar-note"), save = () => $("#avatar-save");
   async function refresh() {
     note().textContent = "Looking for models…";
     const response = await fetchImpl("/api/avatar/models", { credentials: "same-origin" }).catch(() => null);
     if (!response?.ok) { note().textContent = "Could not read the avatar folder."; select().replaceChildren(); return; }
-    const { models, selected, core } = await response.json();
+    const { models, selected, core, voices = {} } = await response.json();
+    saved = voices;
+    const narration = await fetchImpl("/api/narration/status", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const choices = [["", "Default voice"], ...((narration?.voices || []).map((voice) => [voice.id, voice.name || voice.id]))];
+    voice().replaceChildren(...choices.map(([value, text]) => Object.assign(document.createElement("option"), { value, textContent: text })));
+    voice().value = saved[selected] || "";
     select().replaceChildren(...models.map((model) => Object.assign(document.createElement("option"), { value: model.id, textContent: model.id === "." ? model.name : model.id, selected: model.id === selected })));
     save().disabled = true;
     note().textContent = !models.length
@@ -32,11 +40,13 @@ export function createAvatarSettings({ document, $, fetchImpl = (...args) => fet
   }
   return {
     bind() {
-      select().onchange = () => { save().disabled = false; note().textContent = "Not saved yet."; };
+      select().onchange = () => { voice().value = saved[select().value] || ""; save().disabled = false; note().textContent = "Not saved yet."; };
+      voice().onchange = () => { save().disabled = false; note().textContent = "Not saved yet."; };
       save().onclick = async () => {
         save().disabled = true;
         note().textContent = "Saving…";
-        const response = await fetchImpl("/api/avatar/select", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: select().value }) }).catch(() => null);
+        const response = await fetchImpl("/api/avatar/select", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: select().value, voice: voice().value }) }).catch(() => null);
+        if (response?.ok) saved = (await response.json()).voices || {};
         note().textContent = response?.ok ? "Saved. The chat uses it next time it opens." : "Could not save the avatar.";
         save().disabled = Boolean(response?.ok);
       };

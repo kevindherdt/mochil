@@ -1,7 +1,7 @@
 import { createAccountsSettings } from "./accounts-settings.js?v=13";
 import { createModulesSettings } from "./modules-settings.js?v=14";
 import { createHermesSettings } from "./hermes-settings.js?v=2";
-import { createAvatarSettings } from "./avatar-settings.js?v=1";
+import { createAvatarSettings } from "./avatar-settings.js?v=2";
 import { offerRestart } from "./restart-prompt.js?v=1";
 import { createNarrationVoices } from "./narration-voices-settings.js?v=20";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=4";

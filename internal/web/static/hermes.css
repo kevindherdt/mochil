@@ -140,3 +140,20 @@ button { cursor: pointer; }
 .hm-step.done .hm-step-dot { background: #4cc38a; }
 .hm-step.failed .hm-step-dot { background: var(--error, #ff9a94); }
 @media (prefers-reduced-motion: no-preference) { .hm-step.running .hm-step-dot { animation: hm-pulse 1s infinite ease-in-out; } }
+
+/* Voice mode: the avatar fills the screen, her words are a small caption, one big microphone. */
+.hm-vm { display: none; }
+.hm-main.voicemode .hm-stage { position: fixed; inset: 0; width: auto; height: auto; max-height: none; border: 0; border-radius: 0; z-index: 30; box-shadow: none; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.hm-main.voicemode .hm-vm { display: flex; flex-direction: column; justify-content: space-between; position: absolute; inset: 0; pointer-events: none; padding: max(.8rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1.2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+.hm-vm > * { pointer-events: auto; }
+.hm-vm-exit { align-self: flex-end; background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(6px); }
+.hm-caption { margin: auto auto .8rem; max-width: 34rem; text-align: center; font-size: .95rem; line-height: 1.45; padding: .5rem .9rem; border-radius: 14px; background: color-mix(in srgb, var(--bg) 62%, transparent); backdrop-filter: blur(6px); }
+.hm-caption:empty { display: none; }
+.hm-caption[data-who="you"] { color: var(--muted); font-style: italic; }
+.hm-vm-bar { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.hm-vm-bar span { font-size: .85rem; color: var(--muted); background: color-mix(in srgb, var(--bg) 55%, transparent); padding: .2rem .7rem; border-radius: 999px; }
+.hm-vm-mic { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 22px color-mix(in srgb, #000 35%, transparent); }
+.hm-vm-mic svg { width: 28px; height: 28px; }
+.hm-vm-mic.on { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 22px color-mix(in srgb, #000 35%, transparent); }
+@media (prefers-reduced-motion: no-preference) { .hm-vm-mic.on { animation: hm-pulse 1.4s infinite ease-in-out; } }
+.hm-opt select { max-width: 11rem; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .3rem .4rem; }

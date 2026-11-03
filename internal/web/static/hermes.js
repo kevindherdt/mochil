@@ -3,7 +3,7 @@
 import { createSpeaker } from "./hermes-voice.js?v=1";
 import { createListener } from "./hermes-listen.js?v=1";
 import { createTalk } from "./hermes-talk.js?v=1";
-import { createAvatar } from "./hermes-avatar.js?v=3";
+import { createStage } from "./hermes-stage.js?v=1";
 import { createStreamReader, toolWords } from "./hermes-activity.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
@@ -58,19 +58,23 @@ const state = { name: "Hermes", chats: [], current: read("bobobooks-hermes-curre
 // Which "Read aloud" button is playing, so it can say Stop and go back when the speech ends.
 let reading = null;
 const voiceAudio = new Audio();
-let avatar = null; // the Live2D avatar, while it is switched on
+// The avatar beside the chat, its switcher, its own voice and the full-screen voice mode.
+const stage = createStage({
+  $, api, read, write, audio: voiceAudio, setState: (kind, text) => setState(kind, text),
+  onVoiceMode: (on) => voiceMode(on),
+});
 const speaker = createSpeaker({
   audio: voiceAudio,
-  voice: () => state.voice.id,
+  voice: () => stage.voiceFor(state.voice.id),
   onChange: (speaking) => {
     $("#hm-voice-btn").classList.toggle("speaking", speaking);
     talk?.refresh();
-    if (!speaking) avatar?.calm();
+    if (!speaking) stage.calm();
     if (!speaking && reading) { reading.lastChild.textContent = "Read aloud"; reading = null; }
   },
 });
 // A tap or key press lets the browser play sound; the avatar connects its mouth to the voice at the same moment.
-const unlock = () => { speaker.unlock(); avatar?.voiceStarting(); };
+const unlock = () => { speaker.unlock(); stage.starting(); };
 let talk = null; // the voice conversation, once the server says it can recognise speech
 const initial = () => (state.name.trim()[0] || "H").toUpperCase();
 
@@ -283,6 +287,7 @@ async function send(text, extra = {}) {
   const speech = spoken ? speaker.begin() : null;
   state.messages.push({ role: "user", text });
   addMessage("user", text);
+  stage.caption(text, "you");
   const row = addMessage("assistant", "", { working: true });
   let reply = "", failure = "";
   state.abort = new AbortController();
@@ -307,7 +312,7 @@ async function send(text, extra = {}) {
         const piece = stream.feed(pending.slice(0, cut));
         pending = pending.slice(cut + 1);
         if (piece?.steps) showSteps(row, piece.steps);
-        if (piece?.text) { reply += piece.text; speech?.push(piece.text); avatar?.react(reply); fill(row, reply, true); toBottom(false); }
+        if (piece?.text) { reply += piece.text; speech?.push(piece.text); stage.react(reply); stage.caption(reply, "her"); fill(row, reply, true); toBottom(false); }
       }
     }
   } catch (error) {
@@ -370,42 +375,34 @@ function setupTalk() {
       mic.classList.toggle("listening", mode === "listening" || mode === "hearing");
       mic.classList.toggle("busy", mode === "transcribing" || mode === "waiting");
       mic.setAttribute("aria-label", label[mode]); mic.title = label[mode];
+      stage.setStatus(mode === "off" ? "Tap to talk" : label[mode]); stage.mic(mode === "listening" || mode === "hearing");
       if (mode !== "off") setState("ok", label[mode]); else setState("ok", "Online");
     },
     onError: (error) => setState("bad", error.name === "NotAllowedError" ? "Microphone blocked: allow it for this site" : error.message || "Microphone problem"),
   });
-  mic.onclick = () => { unlock(); speaker.warm(); void talk.toggle(); };
+  const tap = () => { unlock(); speaker.warm(); void talk.toggle(); };
+  mic.onclick = tap;
+  $("#hm-vm-mic").onclick = tap;
+}
+// Voice mode (full screen): she reads aloud, and when the server can listen the conversation is hands-free.
+function voiceMode(on) {
+  if (on) {
+    state.voice.on = state.voice.available; $("#hm-speak").checked = state.voice.on;
+    write("bobobooks-hermes-speak", state.voice.on ? "1" : "0");
+    if (!$("#hm-hands").disabled) { $("#hm-hands").checked = true; write("bobobooks-hermes-hands", "1"); }
+    unlock(); speaker.warm();
+    stage.setStatus(talk ? "Tap to talk" : "Reading her answers aloud");
+    stage.caption("");
+    if (talk && talk.mode() === "off") void talk.toggle();
+  } else {
+    talk?.stop(); speaker.stop(); stage.caption("");
+  }
 }
 $("#hm-speak").onchange = (event) => {
   state.voice.on = event.target.checked;
   write("bobobooks-hermes-speak", state.voice.on ? "1" : "0");
   if (state.voice.on) { unlock(); speaker.warm(); } else speaker.stop();
 };
-
-// The avatar: needs the module, at least one model and the Live2D core on the server.
-const avatarInfo = { models: [], selected: "" };
-async function avatarStatus() {
-  const option = $("#hm-avatar-opt"), box = $("#hm-avatar-on");
-  let available = false;
-  try {
-    const data = await api("/api/avatar/models");
-    avatarInfo.models = data.models || []; avatarInfo.selected = data.selected;
-    available = Boolean(data.core) && avatarInfo.models.length > 0;
-  } catch (_) { available = false; }
-  option.hidden = !available;
-  box.checked = available && read("bobobooks-hermes-avatar") === "1";
-  box.onchange = () => { write("bobobooks-hermes-avatar", box.checked ? "1" : "0"); showAvatar(box.checked); unlock(); };
-  showAvatar(box.checked);
-}
-function showAvatar(on) {
-  $("#hm-stage").hidden = !on;
-  $(".hm-main").classList.toggle("with-avatar", on);
-  if (!on) { avatar?.hide(); avatar = null; return; }
-  const info = avatarInfo.models.find((model) => model.id === avatarInfo.selected) || avatarInfo.models[0];
-  if (!info) return;
-  avatar ??= createAvatar({ host: $("#hm-stage-host"), audio: voiceAudio, onError: (error) => setState("bad", `Avatar: ${error.message}`) });
-  void avatar.show(info);
-}
 
 async function status() {
   try {
@@ -415,7 +412,7 @@ async function status() {
     else if (!s.reachable) setState("bad", s.authorized === false ? "Hermes refused the key" : `${state.name} is not reachable`);
     else setState("ok", "Online");
     await voiceStatus();
-    await avatarStatus();
+    await stage.load();
   } catch (error) { setState("bad", error.message === "Request failed (403)" ? "Administrators only" : `Cannot reach BoboBooks (${error.message})`); }
 }
 

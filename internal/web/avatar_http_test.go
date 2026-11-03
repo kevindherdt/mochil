@@ -113,3 +113,32 @@ func TestAvatarIsAdministratorOnlyAndAModule(t *testing.T) {
 		t.Fatal("avatar routes belong to the avatar module")
 	}
 }
+
+func TestAvatarKeepsAVoicePerModel(t *testing.T) {
+	m, _ := avatarFixture(t)
+	put := func(body string) int {
+		w := httptest.NewRecorder()
+		m.apiAvatar(w, httptest.NewRequest(http.MethodPut, "/api/avatar/select", strings.NewReader(body)))
+		return w.Code
+	}
+	if put(`{"model":"Other","voice":"alba"}`) != http.StatusOK || put(`{"model":"Other","voice":"no-such-voice"}`) != http.StatusBadRequest {
+		t.Fatal("a model's voice must be a known voice")
+	}
+	// Choosing another model keeps the voices already set.
+	if put(`{"model":"Ice Girl/Pack"}`) != http.StatusOK {
+		t.Fatal("select")
+	}
+	w := httptest.NewRecorder()
+	m.apiAvatar(w, httptest.NewRequest(http.MethodGet, "/api/avatar/models", nil))
+	if !strings.Contains(w.Body.String(), `"voices":{"Other":"alba"}`) || !strings.Contains(w.Body.String(), `"selected":"Ice Girl/Pack"`) {
+		t.Fatalf("%s", w.Body.String())
+	}
+	if put(`{"model":"Other","voice":""}`) != http.StatusOK {
+		t.Fatal("clear")
+	}
+	w = httptest.NewRecorder()
+	m.apiAvatar(w, httptest.NewRequest(http.MethodGet, "/api/avatar/models", nil))
+	if strings.Contains(w.Body.String(), `"Other":"alba"`) {
+		t.Fatalf("the voice was not cleared: %s", w.Body.String())
+	}
+}
