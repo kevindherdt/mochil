@@ -3,7 +3,7 @@ package net.kdhmedia.bobobooks.hermes
 import org.json.JSONObject
 
 /** What one line of the chat stream changed: a piece of the answer, the list of steps, or a failure. */
-data class HermesStreamUpdate(val text: String? = null, val steps: List<HermesStep>? = null, val error: String? = null)
+data class HermesStreamUpdate(val text: String? = null, val steps: List<HermesStep>? = null, val error: String? = null, val cards: List<HermesCard>? = null)
 
 private const val WAIT_ID = "wait"
 
@@ -30,6 +30,14 @@ class HermesStreamReader {
             "hermes.waiting" -> {
                 setStep(HermesStep(WAIT_ID, "waiting", "${body.optInt("seconds")} s", HermesStepStatus.Running))
                 HermesStreamUpdate(steps = steps())
+            }
+            "hermes.cards" -> {
+                val items = body.optJSONArray("cards")
+                HermesStreamUpdate(cards = (0 until (items?.length() ?: 0)).mapNotNull { i ->
+                    items?.optJSONObject(i)?.takeIf { it.optString("id").isNotEmpty() && it.optString("library").isNotEmpty() }?.let {
+                        HermesCard(it.optString("id"), it.optString("library"), it.optString("kind"), it.optString("title").ifBlank { "Untitled" }, it.optString("subtitle"))
+                    }
+                })
             }
             "hermes.error" -> HermesStreamUpdate(error = body.optString("error").ifBlank { "The answer was interrupted" })
             "hermes.tool.progress" -> {

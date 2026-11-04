@@ -43,6 +43,10 @@ func TestMatchAudioItemsNeedsEveryWordAndPutsTitleMatchesFirst(t *testing.T) {
 	if len(got) != 2 || got[0].ID != "2" || got[1].ID != "1" {
 		t.Fatalf("matches: %#v", got)
 	}
+	long := []audio.Item{{ID: "a", Title: "IU - IU 5th Album 'LILAC' - 01-06 Troll"}, {ID: "b", Title: "LILAC", Artist: "IU"}}
+	if got := matchAudioItems(long, []string{"lilac", "iu"}, 5); got[0].ID != "b" {
+		t.Fatalf("the closer title must come first: %#v", got)
+	}
 	if len(matchAudioItems(items, []string{"lilac", "nothing"}, 5)) != 0 || len(matchAudioItems(items, nil, 5)) != 0 {
 		t.Fatal("a missing word or no words must match nothing")
 	}

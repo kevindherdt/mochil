@@ -60,6 +60,13 @@ class HermesStreamTest {
         assertNull(reader.feed(""))
     }
 
+    @Test fun cardsTheAssistantOffersToPlayComeThroughAndBadOnesAreDropped() {
+        val reader = HermesStreamReader()
+        assertNull(reader.feed("event: hermes.cards"))
+        val update = reader.feed("""data: {"cards":[{"id":"7","library":"music","kind":"music","title":"Lilac","subtitle":"IU"},{"id":"","library":"music","title":"No id"}]}""")
+        assertEquals(listOf(HermesCard("7", "music", "music", "Lilac", "IU")), update?.cards)
+    }
+
     @Test fun unknownToolsGetAReadableName() {
         assertEquals("Searching the web", hermesToolWords("web_search"))
         assertEquals("Controlling the home", hermesToolWords("ha_call_service"))

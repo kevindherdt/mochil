@@ -96,7 +96,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
+fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlayCard: (HermesCard) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -193,7 +193,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
                                 onCrash = { viewModel.avatarCrashed() },
                             )
                         }
-                        Messages(state, viewModel::remember, viewModel::readAloud, { action -> if (action.pick) picking = true else viewModel.runAction(action) }, Modifier.weight(1f))
+                        Messages(state, viewModel::remember, viewModel::readAloud, onPlayCard, { action -> if (action.pick) picking = true else viewModel.runAction(action) }, Modifier.weight(1f))
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                         Composer(state, { viewModel.send(it) }, viewModel::stop, toggleTalk, viewModel::stopSpeaking) { action -> if (action.pick) picking = true else viewModel.runAction(action) }
                     }
@@ -227,7 +227,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRead: (String) -> Unit, onAction: (HermesAction) -> Unit, modifier: Modifier) {
+private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard) -> Unit, onAction: (HermesAction) -> Unit, modifier: Modifier) {
     val listState = rememberLazyListState()
     val last = state.messages.lastOrNull()
     LaunchedEffect(state.messages.size, last?.text?.length, state.steps.size) {
@@ -252,13 +252,13 @@ private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRea
         items(state.messages.size) { index ->
             val message = state.messages[index]
             val streaming = state.busy && index == state.messages.lastIndex && !message.fromUser
-            Bubble(message, streaming, if (streaming) state.steps else emptyList(), state.voice.canSpeak, onRemember, onRead)
+            Bubble(message, streaming, if (streaming) state.steps else emptyList(), state.voice.canSpeak, onRemember, onRead, onPlayCard)
         }
     }
 }
 
 @Composable
-private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, canRead: Boolean, onRemember: (String) -> Unit, onRead: (String) -> Unit) {
+private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, canRead: Boolean, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard) -> Unit) {
     val context = LocalContext.current
     val mine = message.fromUser
     // A message sent by a quick action carries library context; show what was asked, with the context folded away.
@@ -287,6 +287,18 @@ private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<Herme
                         modifier = Modifier.clickable { showContext = !showContext }.padding(vertical = 4.dp),
                     )
                     if (showContext) Text(parts.context, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        message.cards.forEach { card ->
+            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, modifier = Modifier.padding(top = 6.dp).widthIn(max = 520.dp).fillMaxWidth()) {
+                Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(card.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        val line = listOf(card.subtitle, card.kind.takeIf { it != "music" }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+                        if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    androidx.compose.material3.FilledTonalButton({ onPlayCard(card) }) { Text("Play") }
                 }
             }
         }

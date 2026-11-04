@@ -173,6 +173,10 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
                                 val last = next.messages.last()
                                 next = next.copy(messages = next.messages.dropLast(1) + last.copy(text = last.text + piece))
                             }
+                            update.cards?.let { cards ->
+                                val last = next.messages.last()
+                                next = next.copy(messages = next.messages.dropLast(1) + last.copy(cards = cards))
+                            }
                             update.steps?.let { next = next.copy(steps = it) }
                             next
                         }

@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.18.107",
+   "date": "2026-11-04",
+   "new": [
+    "Ask the assistant to play a song, audiobook or podcast and a Play card appears under her answer; tap it to play in the app's own player"
+   ]
+  },
+  {
    "component": "web",
    "version": "2026.11.05",
    "date": "2026-11-04",

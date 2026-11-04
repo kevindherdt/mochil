@@ -72,12 +72,13 @@ func matchAudioItems(items []audio.Item, words []string, limit int) []audio.Item
 	type scored struct {
 		item   audio.Item
 		inName int
+		exact  bool // the title is exactly one of the words: asking for "lilac" means the song Lilac
 	}
 	var found []scored
 	for _, item := range items {
 		title := strings.ToLower(item.Title)
 		all := title + " " + strings.ToLower(item.Artist+" "+item.AlbumArtist+" "+item.Album+" "+item.Series)
-		inName, ok := 0, true
+		inName, ok, exact := 0, true, false
 		for _, word := range words {
 			if !strings.Contains(all, word) {
 				ok = false
@@ -86,12 +87,24 @@ func matchAudioItems(items []audio.Item, words []string, limit int) []audio.Item
 			if strings.Contains(title, word) {
 				inName++
 			}
+			if strings.TrimSpace(title) == word {
+				exact = true
+			}
 		}
 		if ok {
-			found = append(found, scored{item, inName})
+			found = append(found, scored{item, inName, exact})
 		}
 	}
-	sort.SliceStable(found, func(i, j int) bool { return found[i].inName > found[j].inName })
+	// Among equal matches the shorter title is the closer one ("LILAC" before a long file name that merely contains it).
+	sort.SliceStable(found, func(i, j int) bool {
+		if found[i].exact != found[j].exact {
+			return found[i].exact
+		}
+		if found[i].inName != found[j].inName {
+			return found[i].inName > found[j].inName
+		}
+		return len(found[i].item.Title) < len(found[j].item.Title)
+	})
 	if len(found) > limit {
 		found = found[:limit]
 	}
