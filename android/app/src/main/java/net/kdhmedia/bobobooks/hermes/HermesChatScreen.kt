@@ -261,6 +261,7 @@ private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRea
 private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, canRead: Boolean, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard) -> Unit) {
     val context = LocalContext.current
     val mine = message.fromUser
+    val credential = remember(message.cards.isNotEmpty()) { if (message.cards.isEmpty()) null else net.kdhmedia.bobobooks.auth.DeviceCredentialStore(context).load() }
     // A message sent by a quick action carries library context; show what was asked, with the context folded away.
     val parts = remember(message.text) { if (mine) splitContext(message.text) else SplitContext(message.text, "") }
     var showContext by rememberSaveable(message.text) { mutableStateOf(false) }
@@ -292,7 +293,11 @@ private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<Herme
         }
         message.cards.forEach { card ->
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, modifier = Modifier.padding(top = 6.dp).widthIn(max = 520.dp).fillMaxWidth()) {
-                Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (credential != null) net.kdhmedia.bobobooks.ui.PublicationArtwork(
+                        net.kdhmedia.bobobooks.audio.AudioClient().artworkUrl(credential, net.kdhmedia.bobobooks.audio.AudioTrack(id = card.id, libraryId = card.library, title = card.title, artist = "", album = "", durationSeconds = 0.0)),
+                        "Bearer ${credential.token}", card.title, Modifier.size(48.dp),
+                    )
                     Column(Modifier.weight(1f)) {
                         Text(card.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         val line = listOf(card.subtitle, card.kind.takeIf { it != "music" }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")

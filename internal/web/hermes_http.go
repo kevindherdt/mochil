@@ -291,8 +291,9 @@ func (m *multiServer) hermesChatList(w http.ResponseWriter, r *http.Request) {
 }
 
 type hermesMessage struct {
-	Role string `json:"role"`
-	Text string `json:"text"`
+	Role  string       `json:"role"`
+	Text  string       `json:"text"`
+	Cards []hermesCard `json:"cards,omitempty"`
 }
 
 // hermesChatOne opens, renames or deletes one chat.
@@ -314,7 +315,7 @@ func (m *multiServer) hermesChatOne(w http.ResponseWriter, r *http.Request, id s
 		}
 		defer response.Body.Close()
 		if response.StatusCode == http.StatusNotFound {
-			writeJSON(w, http.StatusOK, map[string]any{"messages": []hermesMessage{}})
+			writeJSON(w, http.StatusOK, map[string]any{"messages": m.hermesPlayStore().merge(m.hermesSessionPrefix(r)+id, []hermesMessage{})})
 			return
 		}
 		var body struct {
@@ -335,7 +336,7 @@ func (m *multiServer) hermesChatOne(w http.ResponseWriter, r *http.Request, id s
 			}
 			messages = append(messages, hermesMessage{Role: item.Role, Text: text})
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"messages": messages})
+		writeJSON(w, http.StatusOK, map[string]any{"messages": m.hermesPlayStore().merge(m.hermesSessionPrefix(r)+id, messages)})
 	case http.MethodPatch:
 		var input struct {
 			Title string `json:"title"`
@@ -351,6 +352,7 @@ func (m *multiServer) hermesChatOne(w http.ResponseWriter, r *http.Request, id s
 		body, _ := json.Marshal(map[string]string{"title": title})
 		hermesRelay(w, ctx, settings, http.MethodPatch, path, body)
 	case http.MethodDelete:
+		m.hermesPlayStore().forget(m.hermesSessionPrefix(r) + id)
 		hermesRelay(w, ctx, settings, http.MethodDelete, path, nil)
 	default:
 		w.Header().Set("Allow", "GET, PATCH, DELETE")
@@ -410,6 +412,9 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 		guidance = strings.TrimSpace(guidance + "\n\nThe person spoke over your previous reply, so it was cut off before they heard all of it. Do not repeat it; react naturally to what they say now.")
 	}
 	if cards, reply := m.hermesPlayLookup(m.readingAccount(r), input.Message, settings.Name); len(cards) > 0 {
+		sessionKey := m.hermesSessionPrefix(r) + input.Session
+		before := m.hermesMessageCount(r.Context(), "/api/sessions/"+url.PathEscape(sessionKey))
+		m.hermesPlayStore().add(sessionKey, hermesPlay{At: time.Now().UnixNano(), Before: before, User: input.Message, Reply: reply, Cards: cards})
 		stream := newHermesStreamWriter(w)
 		stream.begin()
 		stream.write(hermesCardsEvent(cards))

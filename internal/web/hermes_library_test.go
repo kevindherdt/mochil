@@ -101,3 +101,35 @@ func TestHermesChatShowsPlayCardsAndTellsTheAssistant(t *testing.T) {
 		t.Fatalf("a speaker request must not search the library: %q", w.Body.String())
 	}
 }
+
+func TestMatchAudioItemsForgivesATypoOnlyWhenNothingMatchesExactly(t *testing.T) {
+	items := []audio.Item{{ID: "1", Title: "LILAC", Artist: "IU"}, {ID: "2", Title: "Flu", Artist: "IU"}}
+	if got := matchAudioItems(items, []string{"lilak", "iu"}, 5); len(got) != 1 || got[0].ID != "1" {
+		t.Fatalf("typo: %#v", got)
+	}
+	if got := matchAudioItems(items, []string{"iu"}, 5); len(got) != 2 {
+		t.Fatalf("exact matches must not be widened: %#v", got)
+	}
+	if got := matchAudioItems(items, []string{"xyz"}, 5); len(got) != 0 {
+		t.Fatalf("short unrelated words must not match: %#v", got)
+	}
+}
+
+func TestPlayExchangesComeBackInTheirPlaceWithTheirCards(t *testing.T) {
+	store := newHermesPlayStore(filepath.Join(t.TempDir(), "plays.json"))
+	card := hermesCard{ID: "7", Library: "music", Title: "Lilac"}
+	store.add("c1", hermesPlay{At: 2, Before: 2, User: "play lilac", Reply: "Found it", Cards: []hermesCard{card}})
+	own := []hermesMessage{{Role: "user", Text: "hi"}, {Role: "assistant", Text: "hello"}, {Role: "user", Text: "thanks"}}
+	got := store.merge("c1", own)
+	if len(got) != 5 || got[2].Text != "play lilac" || got[3].Cards[0].Title != "Lilac" || got[4].Text != "thanks" {
+		t.Fatalf("merged: %#v", got)
+	}
+	again := newHermesPlayStore(store.path)
+	if len(again.merge("c1", own)) != 5 {
+		t.Fatal("not saved to disk")
+	}
+	store.forget("c1")
+	if len(store.merge("c1", own)) != 3 {
+		t.Fatal("not forgotten")
+	}
+}

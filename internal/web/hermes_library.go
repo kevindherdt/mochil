@@ -64,28 +64,86 @@ func hermesPlayWords(message, assistantName string) []string {
 	return words
 }
 
-// matchAudioItems keeps the items that contain every word somewhere (title, artist, album, series), best first: the
-// more of the words are in the title itself, the better.
+// searchTokens lowercases text and splits it into words, dropping punctuation.
+func searchTokens(text string) []string {
+	return hermesWordPattern.FindAllString(strings.ToLower(text), -1)
+}
+
+func editDistance(a, b string) int {
+	x, y := []rune(a), []rune(b)
+	previous := make([]int, len(y)+1)
+	for j := range previous {
+		previous[j] = j
+	}
+	for i := 1; i <= len(x); i++ {
+		current := make([]int, len(y)+1)
+		current[0] = i
+		for j := 1; j <= len(y); j++ {
+			cost := 1
+			if x[i-1] == y[j-1] {
+				cost = 0
+			}
+			current[j] = min(previous[j]+1, current[j-1]+1, previous[j-1]+cost)
+		}
+		previous = current
+	}
+	return previous[len(y)]
+}
+
+// wordFits says whether a word is in the text, allowing a typo in longer words when fuzzy is set.
+func wordFits(word, text string, tokens []string, fuzzy bool) bool {
+	if strings.Contains(text, word) {
+		return true
+	}
+	if !fuzzy || len(word) < 4 {
+		return false
+	}
+	allowed := 1
+	if len(word) >= 7 {
+		allowed = 2
+	}
+	for _, token := range tokens {
+		if len(token) >= 3 && editDistance(word, token) <= allowed {
+			return true
+		}
+	}
+	return false
+}
+
+// matchAudioItems keeps the items that contain every word somewhere (title, artist, album, series), best first: a title
+// that is exactly a word first, then the more of the words in the title, then the shorter title. When nothing matches
+// exactly it tries again forgiving a typo ("lilak" finds "Lilac").
 func matchAudioItems(items []audio.Item, words []string, limit int) []audio.Item {
 	if len(words) == 0 || limit <= 0 {
 		return nil
 	}
+	if found := matchAudioPass(items, words, limit, false); len(found) > 0 {
+		return found
+	}
+	return matchAudioPass(items, words, limit, true)
+}
+
+func matchAudioPass(items []audio.Item, words []string, limit int, fuzzy bool) []audio.Item {
 	type scored struct {
 		item   audio.Item
 		inName int
-		exact  bool // the title is exactly one of the words: asking for "lilac" means the song Lilac
+		exact  bool
 	}
 	var found []scored
 	for _, item := range items {
 		title := strings.ToLower(item.Title)
 		all := title + " " + strings.ToLower(item.Artist+" "+item.AlbumArtist+" "+item.Album+" "+item.Series)
+		var tokens, titleTokens []string
+		if fuzzy {
+			tokens, titleTokens = searchTokens(all), searchTokens(title)
+		}
 		inName, ok, exact := 0, true, false
 		for _, word := range words {
-			if !strings.Contains(all, word) {
+			if !wordFits(word, all, tokens, fuzzy) {
 				ok = false
 				break
 			}
-			if strings.Contains(title, word) {
+			if wordFits(word, title, titleTokens, fuzzy) {
 				inName++
 			}
 			if strings.TrimSpace(title) == word {
@@ -96,7 +154,6 @@ func matchAudioItems(items []audio.Item, words []string, limit int) []audio.Item
 			found = append(found, scored{item, inName, exact})
 		}
 	}
-	// Among equal matches the shorter title is the closer one ("LILAC" before a long file name that merely contains it).
 	sort.SliceStable(found, func(i, j int) bool {
 		if found[i].exact != found[j].exact {
 			return found[i].exact

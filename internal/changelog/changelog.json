@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.109",
+   "date": "2026-11-05",
+   "new": [
+    "Play cards stay in the chat, so a song can be played again later, and they show the cover",
+    "Finding a song forgives a typo and ignores words like 'library'"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.108",
    "date": "2026-11-05",
    "new": [

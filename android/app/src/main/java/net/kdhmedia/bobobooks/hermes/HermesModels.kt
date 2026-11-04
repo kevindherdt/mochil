@@ -48,13 +48,19 @@ internal fun parseHermesChats(root: JSONObject): List<HermesChat> {
     }
 }
 
+internal fun parseHermesCards(items: org.json.JSONArray?): List<HermesCard> = (0 until (items?.length() ?: 0)).mapNotNull { i ->
+    items?.optJSONObject(i)?.takeIf { it.optString("id").isNotEmpty() && it.optString("library").isNotEmpty() }?.let {
+        HermesCard(it.optString("id"), it.optString("library"), it.optString("kind"), it.optString("title").ifBlank { "Untitled" }, it.optString("subtitle"))
+    }
+}
+
 internal fun parseHermesMessages(root: JSONObject): List<HermesMessage> {
     val items = root.optJSONArray("messages") ?: return emptyList()
     return (0 until items.length()).mapNotNull { i ->
         items.optJSONObject(i)?.let { item ->
             val role = item.optString("role")
             val text = item.optString("text")
-            if ((role == "user" || role == "assistant") && text.isNotBlank()) HermesMessage(role, text) else null
+            if ((role == "user" || role == "assistant") && text.isNotBlank()) HermesMessage(role, text, parseHermesCards(item.optJSONArray("cards"))) else null
         }
     }
 }

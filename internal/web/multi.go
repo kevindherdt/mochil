@@ -144,6 +144,8 @@ type multiServer struct {
 	annotations            *annotations.Store
 	videoProgress          *video.ProgressStore
 	audioProgress          *audio.ProgressStore
+	hermesPlays            *hermesPlayStore
+	hermesPlaysOnce        sync.Once
 	audioQueue             *audio.QueueStore
 	audioFavorites         *audio.QueueStore
 	audioPlaylists         *audio.PlaylistStore

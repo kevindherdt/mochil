@@ -32,12 +32,7 @@ class HermesStreamReader {
                 HermesStreamUpdate(steps = steps())
             }
             "hermes.cards" -> {
-                val items = body.optJSONArray("cards")
-                HermesStreamUpdate(cards = (0 until (items?.length() ?: 0)).mapNotNull { i ->
-                    items?.optJSONObject(i)?.takeIf { it.optString("id").isNotEmpty() && it.optString("library").isNotEmpty() }?.let {
-                        HermesCard(it.optString("id"), it.optString("library"), it.optString("kind"), it.optString("title").ifBlank { "Untitled" }, it.optString("subtitle"))
-                    }
-                })
+                HermesStreamUpdate(cards = parseHermesCards(body.optJSONArray("cards")))
             }
             "hermes.error" -> HermesStreamUpdate(error = body.optString("error").ifBlank { "The answer was interrupted" })
             "hermes.tool.progress" -> {

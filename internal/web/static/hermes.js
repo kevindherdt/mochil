@@ -7,7 +7,7 @@ import { createStage } from "./hermes-stage.js?v=3";
 import { createActions, splitContext } from "./hermes-actions.js?v=2";
 import { createStreamReader, toolWords } from "./hermes-activity.js?v=4";
 import { createMemory } from "./hermes-memory.js?v=3";
-import { showCards, stopCards } from "./hermes-cards.js?v=3";
+import { showCards, stopCards } from "./hermes-cards.js?v=4";
 
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
@@ -273,6 +273,7 @@ function drawLog() {
   for (const message of state.messages) {
     const row = addMessage(message.role, message.text);
     if (message.role !== "user") finishTools(row, message.text);
+    if (message.cards?.length) showCards(row, message.cards, () => speaker.stop());
   }
   toBottom(true);
 }
