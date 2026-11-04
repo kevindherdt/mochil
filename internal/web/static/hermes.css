@@ -194,7 +194,7 @@ button { cursor: pointer; }
 .hm-row.me .hm-tools { order: -1; align-self: center; margin: 0 .35rem 0 0; }
 
 /* Play cards: library items she found when asked to play something */
-.hm-cards { display: flex; flex-direction: column; gap: .4rem; margin: .5rem 0 .2rem; }
+.hm-cards { display: flex; flex-direction: column; gap: .4rem; margin: .5rem 0 .2rem; width: min(78vw, 24rem); max-width: 100%; }
 .hm-card { display: flex; align-items: center; gap: .65rem; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
 .hm-card.on { border-color: var(--accent); }
 .hm-card img, .hm-card-art { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; background: var(--surface); }

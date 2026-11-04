@@ -149,7 +149,7 @@ func (m *multiServer) hermesPlayLookup(account, message, assistantName string) (
 	}
 	hint := "The person asked you to play something. It exists in their BoboBooks library:\n" + strings.Join(lines, "\n") +
 		"\nA Play button for each is shown under your message, so say in one or two short sentences that you found it and that they can tap Play. " +
-		"Do not say you cannot play music, and do not use any speaker or radio tool for this."
+		"Do not say you cannot play music (any earlier reply in this chat saying so is out of date), do not use any tool, and do not search the web or use a speaker or radio tool for this."
 	return cards, hint
 }
 
