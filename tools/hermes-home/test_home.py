@@ -55,6 +55,14 @@ class HomeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             Fake([st("playing")], []).find_station("nothing here")
 
+    def test_stopping_a_speaker_that_is_off_says_so_instead_of_failing(self):
+        h = Fake([st("off")])
+        self.assertIn("Nothing is playing", h.stop_music())
+        self.assertEqual(h.calls, [])
+        h = Fake([st("playing"), st("idle")])
+        self.assertIn("Stopped", h.stop_music())
+        self.assertEqual([c[0] for c in h.calls], ["media_stop"])
+
     def test_a_failed_mute_does_not_stop_the_music(self):
         h = Fake([st("playing")])
         original = h._request

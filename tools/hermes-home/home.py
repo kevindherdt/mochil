@@ -128,6 +128,9 @@ class Home:
 
     def stop_music(self, room="living room"):
         room_name, entity = self.entity_for(room)
+        before = self._state(entity)["state"]
+        if before in ("off", "idle", "standby", "unavailable", "unknown"):
+            return "Nothing is playing in the %s (it is %s)." % (room_name, before)
         self._service("media_stop", entity)
         self.sleep(1)
         return "Stopped the music in the %s (state: %s)." % (room_name, self._state(entity)["state"])
