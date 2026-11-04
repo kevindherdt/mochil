@@ -43,6 +43,10 @@ export const hermesPanelHTML = `
         <label>Model name<input id="hermes-model" maxlength="100" placeholder="hermes-agent" autocomplete="off" /></label>
         <div class="provider-field-footer"><small id="hermes-status" role="status">Leave the key blank to keep the saved one.</small><button type="button" id="hermes-test">Test connection</button></div>
       </section>
+      <section class="provider-field">
+        <label><input id="hermes-library-play" type="checkbox" role="switch" /> Play from my library</label>
+        <div class="provider-field-footer"><small>When you ask her to play a song, audiobook or podcast, she finds it in your libraries and shows a Play button, answered by the server without waiting for the model. Radio and speakers are separate: they live in Hermes itself.</small></div>
+      </section>
     </div>
   </section>`;
 
@@ -54,6 +58,7 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
   return {
     bind() {
       for (const id of ["name", "persona", "url", "key", "model"]) field(id).addEventListener("input", onDirty);
+      field("library-play").addEventListener("change", onDirty);
       field("template").onchange = (event) => {
         const template = personaTemplates[event.target.value];
         if (template) { field("persona").value = template.text; onDirty(); }
@@ -90,6 +95,7 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
       field("url").value = saved.url || "";
       field("model").value = saved.model || "";
       field("key").value = "";
+      field("library-play").checked = !saved.no_library_play;
       field("key").placeholder = saved.key_configured ? "Saved (leave blank to keep)" : "Not set";
     },
     write(settings) {
@@ -98,7 +104,8 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
         url: field("url").value.trim(), model: field("model").value.trim(), key: field("key").value.trim(),
       };
       if (Object.values(value).every((item) => !item) && !saved.key_configured) { delete settings.hermes; return; }
-      settings.hermes = Object.fromEntries(Object.entries(value).filter(([, item]) => item));
+      const memory = Object.fromEntries(["memory_url", "memory_bank"].filter((name) => saved[name]).map((name) => [name, saved[name]]));
+      settings.hermes = { ...Object.fromEntries(Object.entries(value).filter(([, item]) => item)), ...memory, ...(field("library-play").checked ? {} : { no_library_play: true }) };
     },
   };
 }

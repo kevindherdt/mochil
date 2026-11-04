@@ -63,6 +63,9 @@ type Hermes struct {
 	// the chat can show what she remembers and save a message on request. Both are optional; see docs/HERMES_PLAN.md.
 	MemoryURL  string `json:"memory_url,omitempty"`
 	MemoryBank string `json:"memory_bank,omitempty"`
+	// NoLibraryPlay turns off the "play a song from my library" ability. It is on unless this is set, so a saved
+	// configuration without the field keeps working.
+	NoLibraryPlay bool `json:"no_library_play,omitempty"`
 }
 
 // Narration points at an installed runtime; see docs/NARRATION.md.

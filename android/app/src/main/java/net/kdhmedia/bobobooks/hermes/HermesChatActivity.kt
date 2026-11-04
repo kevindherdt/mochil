@@ -24,13 +24,20 @@ class HermesChatActivity : ComponentActivity() {
         setContent { BoboBooksTheme { HermesChatScreen(viewModel, onClose = ::finish, onPlayCard = ::playCard) } }
     }
 
-    /** A Play card starts the item in the app's own player, so it keeps going with the screen off. */
-    private fun playCard(card: HermesCard) {
+    /**
+     * A Play card starts the item in the app's own player, so it keeps going with the screen off, with the other cards of
+     * the same answer queued after it. Tapping the song that is already loaded pauses or resumes it instead of restarting.
+     */
+    private fun playCard(card: HermesCard, siblings: List<HermesCard>) {
         viewModel.stopSpeaking() // a "tap Play" sentence read out after the song started is only noise
+        val current = playback.state.value.current
+        if (current != null && current.id == card.id && current.libraryId == card.library) { playback.toggle(); return }
         val credential = DeviceCredentialStore(this).load() ?: return
-        val track = AudioTrack(id = card.id, libraryId = card.library, title = card.title, artist = card.subtitle, album = "", durationSeconds = 0.0, libraryKind = card.kind)
+        fun track(item: HermesCard) = AudioTrack(id = item.id, libraryId = item.library, title = item.title, artist = item.subtitle, album = "", durationSeconds = 0.0, libraryKind = item.kind)
+        val queue = siblings.ifEmpty { listOf(card) }.map(::track)
+        val selected = queue.first { it.id == card.id && it.libraryId == card.library }
         val client = AudioClient()
-        playback.play(listOf(track), track, streamUrl = { client.streamUrl(credential, it) })
+        playback.play(queue, selected, streamUrl = { client.streamUrl(credential, it) })
     }
 
     companion object {

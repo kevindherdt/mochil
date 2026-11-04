@@ -96,7 +96,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlayCard: (HermesCard) -> Unit = {}) {
+fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlayCard: (HermesCard, List<HermesCard>) -> Unit = { _, _ -> }) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -227,7 +227,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlay
 }
 
 @Composable
-private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard) -> Unit, onAction: (HermesAction) -> Unit, modifier: Modifier) {
+private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard, List<HermesCard>) -> Unit, onAction: (HermesAction) -> Unit, modifier: Modifier) {
     val listState = rememberLazyListState()
     val last = state.messages.lastOrNull()
     LaunchedEffect(state.messages.size, last?.text?.length, state.steps.size) {
@@ -258,7 +258,7 @@ private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRea
 }
 
 @Composable
-private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, canRead: Boolean, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard) -> Unit) {
+private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, canRead: Boolean, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard, List<HermesCard>) -> Unit) {
     val context = LocalContext.current
     val mine = message.fromUser
     val credential = remember(message.cards.isNotEmpty()) { if (message.cards.isEmpty()) null else net.kdhmedia.bobobooks.auth.DeviceCredentialStore(context).load() }
@@ -303,7 +303,7 @@ private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<Herme
                         val line = listOf(card.subtitle, card.kind.takeIf { it != "music" }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
                         if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
-                    androidx.compose.material3.FilledTonalButton({ onPlayCard(card) }) { Text("Play") }
+                    androidx.compose.material3.FilledTonalButton({ onPlayCard(card, message.cards) }) { Text("Play") }
                 }
             }
         }

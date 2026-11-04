@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.110",
+   "date": "2026-11-05",
+   "new": [
+    "Tapping Play on a song that is already loaded pauses or resumes it, and all the songs of an answer are queued so you can skip between them"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.109",
    "date": "2026-11-05",
    "new": [

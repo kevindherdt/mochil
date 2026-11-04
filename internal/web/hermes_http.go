@@ -411,7 +411,7 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 	if input.Interrupted {
 		guidance = strings.TrimSpace(guidance + "\n\nThe person spoke over your previous reply, so it was cut off before they heard all of it. Do not repeat it; react naturally to what they say now.")
 	}
-	if cards, reply := m.hermesPlayLookup(m.readingAccount(r), input.Message, settings.Name); len(cards) > 0 {
+	if cards, reply := m.hermesPlayLookup(m.readingAccount(r), input.Message, settings); len(cards) > 0 {
 		sessionKey := m.hermesSessionPrefix(r) + input.Session
 		before := m.hermesMessageCount(r.Context(), "/api/sessions/"+url.PathEscape(sessionKey))
 		m.hermesPlayStore().add(sessionKey, hermesPlay{At: time.Now().UnixNano(), Before: before, User: input.Message, Reply: reply, Cards: cards})
