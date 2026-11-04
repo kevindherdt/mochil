@@ -3,7 +3,8 @@
 
 const WORDS = {
   web_search: "Searching the web", web_extract: "Reading a page", memory: "Remembering", session_search: "Looking back through our chats",
-  skill_view: "Checking a skill", skills_list: "Checking her skills", todo: "Making a list", vision_analyze: "Looking at an image",
+  ha_list_entities: "Looking at the home's devices", ha_get_state: "Checking a device", ha_list_services: "Checking what a device can do", ha_call_service: "Controlling the home",
+  tool_search: "Finding a tool", tool_describe: "Reading about a tool", skill_view: "Checking a skill", skills_list: "Checking her skills", todo: "Making a list", vision_analyze: "Looking at an image",
 };
 
 /** A readable name for a tool: known ones in plain words, others from their own name. */

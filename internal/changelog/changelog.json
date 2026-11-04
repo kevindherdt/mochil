@@ -2,6 +2,22 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.106",
+   "date": "2026-11-04",
+   "new": [
+    "The assistant chat now says what she is doing at home in plain words: 'Controlling the home', 'Checking a device', 'Looking at the home's devices'"
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.04",
+   "date": "2026-11-04",
+   "new": [
+    "The Hermes chat shows what she is doing at home in plain words (Controlling the home, Checking a device) while she works"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.105",
    "date": "2026-11-04",
    "fixed": [

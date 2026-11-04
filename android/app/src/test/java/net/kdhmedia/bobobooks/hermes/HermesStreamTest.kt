@@ -62,6 +62,7 @@ class HermesStreamTest {
 
     @Test fun unknownToolsGetAReadableName() {
         assertEquals("Searching the web", hermesToolWords("web_search"))
+        assertEquals("Controlling the home", hermesToolWords("ha_call_service"))
         assertEquals("Fetch weather", hermesToolWords("fetch_weather"))
         assertEquals("Working", hermesToolWords(""))
     }

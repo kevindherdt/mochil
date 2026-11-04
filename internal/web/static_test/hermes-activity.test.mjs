@@ -40,6 +40,8 @@ test("failed steps are marked and tools get readable names", () => {
   assert.equal(steps[0].status, "failed");
   assert.equal(toolWords("web_search"), "Searching the web");
   assert.equal(toolWords("terminal_run"), "Terminal run");
+  assert.equal(toolWords("ha_call_service"), "Controlling the home");
+  assert.equal(toolWords("ha_get_state"), "Checking a device");
 });
 
 test("a waiting signal shows as a step with the seconds, and goes away when the first words arrive", () => {
