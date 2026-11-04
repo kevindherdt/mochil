@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.108",
+   "date": "2026-11-05",
+   "new": [
+    "Asking the assistant to play something from your library is answered at once, even on the slow night model, and tapping Play stops her voice"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.107",
    "date": "2026-11-04",
    "new": [

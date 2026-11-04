@@ -409,9 +409,13 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 	if input.Interrupted {
 		guidance = strings.TrimSpace(guidance + "\n\nThe person spoke over your previous reply, so it was cut off before they heard all of it. Do not repeat it; react naturally to what they say now.")
 	}
-	cards, libraryHint := m.hermesPlayLookup(m.readingAccount(r), input.Message, settings.Name)
-	if libraryHint != "" {
-		guidance = strings.TrimSpace(guidance + "\n\n" + libraryHint)
+	if cards, reply := m.hermesPlayLookup(m.readingAccount(r), input.Message, settings.Name); len(cards) > 0 {
+		stream := newHermesStreamWriter(w)
+		stream.begin()
+		stream.write(hermesCardsEvent(cards))
+		chunk, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]string{"content": reply}}}})
+		stream.write([]byte("data: " + string(chunk) + "\n\ndata: [DONE]\n\n"))
+		return
 	}
 	if guidance != "" {
 		messages = append(messages, map[string]string{"role": "system", "content": guidance})
@@ -462,8 +466,5 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	stream.begin()
-	if len(cards) > 0 {
-		stream.write(hermesCardsEvent(cards))
-	}
 	pumpHermes(stream, response.Body)
 }

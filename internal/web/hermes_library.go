@@ -11,8 +11,8 @@ import (
 )
 
 // When you ask the assistant to play something ("play Lilac by IU"), the server looks in your own audio libraries,
-// puts a Play card under her answer for what it finds, and tells her what it found so her answer matches. A small
-// chat model cannot be trusted to call a search tool and format a card, so this does not depend on the model.
+// answers straight away with a Play card for what it finds. A small chat model cannot be trusted to call a search tool
+// and format a card, and the slow fallback model would keep you waiting for a sentence the server already knows.
 
 // hermesCard is one thing from the library that the chat offers to play.
 type hermesCard struct {
@@ -115,7 +115,7 @@ func matchAudioItems(items []audio.Item, words []string, limit int) []audio.Item
 	return out
 }
 
-// hermesPlayLookup returns the cards for a play request and the note to give the assistant, or nothing.
+// hermesPlayLookup returns the cards for a play request and the line to answer it with, or nothing.
 func (m *multiServer) hermesPlayLookup(account, message, assistantName string) ([]hermesCard, string) {
 	words := hermesPlayWords(message, assistantName)
 	if len(words) == 0 {
@@ -139,18 +139,21 @@ func (m *multiServer) hermesPlayLookup(account, message, assistantName string) (
 	if len(cards) == 0 {
 		return nil, ""
 	}
-	lines := make([]string, 0, len(cards))
-	for i, card := range cards {
-		line := fmt.Sprintf("%d. %s", i+1, card.Title)
-		if card.Subtitle != "" {
-			line += " by " + card.Subtitle
-		}
-		lines = append(lines, line+" ("+card.Kind+")")
+	return cards, hermesQuickReply(cards)
+}
+
+// hermesQuickReply is what is said for a play request. The server already knows what it found, so the model is not
+// asked: the answer is instant even when only the slow fallback model is up.
+func hermesQuickReply(cards []hermesCard) string {
+	first := cards[0]
+	name := fmt.Sprintf("\u201c%s\u201d", first.Title)
+	if first.Subtitle != "" {
+		name += " by " + first.Subtitle
 	}
-	hint := "The person asked you to play something. It exists in their BoboBooks library:\n" + strings.Join(lines, "\n") +
-		"\nA Play button for each is shown under your message, so say in one or two short sentences that you found it and that they can tap Play. " +
-		"Do not say you cannot play music (any earlier reply in this chat saying so is out of date), do not use any tool, and do not search the web or use a speaker or radio tool for this."
-	return cards, hint
+	if len(cards) == 1 {
+		return "Found it: " + name + ". Tap Play."
+	}
+	return "Found " + name + ", and a few more that match. Tap Play on the one you want."
 }
 
 func hermesCardsEvent(cards []hermesCard) []byte {

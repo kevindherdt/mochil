@@ -7,7 +7,7 @@ import { createStage } from "./hermes-stage.js?v=3";
 import { createActions, splitContext } from "./hermes-actions.js?v=2";
 import { createStreamReader, toolWords } from "./hermes-activity.js?v=4";
 import { createMemory } from "./hermes-memory.js?v=3";
-import { showCards, stopCards } from "./hermes-cards.js?v=2";
+import { showCards, stopCards } from "./hermes-cards.js?v=3";
 
 const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
@@ -334,7 +334,7 @@ async function send(text, extra = {}) {
         const piece = stream.feed(pending.slice(0, cut));
         pending = pending.slice(cut + 1);
         if (piece?.steps) showSteps(row, piece.steps);
-        if (piece?.cards) showCards(row, piece.cards);
+        if (piece?.cards) showCards(row, piece.cards, () => speaker.stop());
         if (piece?.error) failure = piece.error;
         if (piece?.text) { reply += piece.text; speech?.push(piece.text); stage.react(reply); stage.caption(reply, "her"); fill(row, reply, true); toBottom(false); }
       }

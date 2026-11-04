@@ -20,7 +20,7 @@ function reset() {
 }
 
 /** Draws the cards under the words of one reply. Calling it again for the same reply replaces them. */
-export function showCards(row, cards) {
+export function showCards(row, cards, onPlay) {
   let box = row.querySelector(".hm-cards");
   if (!box) { box = document.createElement("div"); box.className = "hm-cards"; row.querySelector(".hm-text").after(box); }
   box.replaceChildren(...(cards || []).map((item) => {
@@ -38,6 +38,7 @@ export function showCards(row, cards) {
       const element = audio();
       if (same) { element.pause(); return; }
       reset();
+      onPlay?.();
       element.src = item.stream_url;
       playing = { card, button };
       button.textContent = "Pause";

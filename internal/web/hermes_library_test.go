@@ -89,13 +89,13 @@ func TestHermesChatShowsPlayCardsAndTellsTheAssistant(t *testing.T) {
 	if strings.Contains(body, `"title":"Palette"`) {
 		t.Fatalf("an unrelated track was offered: %q", body)
 	}
-	if !strings.Contains(upstream, "Play button") || !strings.Contains(upstream, "Lilac") {
-		t.Fatalf("the assistant was not told: %s", upstream)
+	if upstream != "" || !strings.Contains(body, "Tap Play") || !strings.Contains(body, "[DONE]") {
+		t.Fatalf("a play request must be answered by the server without asking the model: upstream=%q body=%q", upstream, body)
 	}
 
 	w = httptest.NewRecorder()
 	m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/chat", strings.NewReader(`{"session":"c1234567890abcdef","message":"play lilac on the living room speaker"}`)))
-	if strings.Contains(w.Body.String(), "hermes.cards") || strings.Contains(upstream, "Play button") {
+	if strings.Contains(w.Body.String(), "hermes.cards") || strings.Contains(w.Body.String(), "Tap Play") || upstream == "" {
 		t.Fatalf("a speaker request must not search the library: %q", w.Body.String())
 	}
 }

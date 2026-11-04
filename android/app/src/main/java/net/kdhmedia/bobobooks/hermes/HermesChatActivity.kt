@@ -26,6 +26,7 @@ class HermesChatActivity : ComponentActivity() {
 
     /** A Play card starts the item in the app's own player, so it keeps going with the screen off. */
     private fun playCard(card: HermesCard) {
+        viewModel.stopSpeaking() // a "tap Play" sentence read out after the song started is only noise
         val credential = DeviceCredentialStore(this).load() ?: return
         val track = AudioTrack(id = card.id, libraryId = card.library, title = card.title, artist = card.subtitle, album = "", durationSeconds = 0.0, libraryKind = card.kind)
         val client = AudioClient()
