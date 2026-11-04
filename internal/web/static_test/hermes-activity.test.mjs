@@ -65,3 +65,12 @@ test("a failure reported by the relay is handed to the page, and SSE comments ar
   const error = ["event: hermes.error", 'data: {"error":"Hermes is not reachable"}', ""].map((l) => reader.feed(l)).filter(Boolean);
   assert.deepEqual(error, [{ error: "Hermes is not reachable" }]);
 });
+
+test("the cards she offers to play come through as their own piece, and a bad one is ignored", () => {
+  const reader = createStreamReader();
+  const piece = ["event: hermes.cards", 'data: {"cards":[{"id":"1","title":"Lilac","stream_url":"/audio/music/1/a.mp3"}]}', ""].map((l) => reader.feed(l)).filter(Boolean);
+  assert.equal(piece.length, 1);
+  assert.equal(piece[0].cards[0].title, "Lilac");
+  const odd = ["event: hermes.cards", 'data: {"cards":"nope"}', ""].map((l) => reader.feed(l)).filter(Boolean);
+  assert.deepEqual(odd[0].cards, []);
+});

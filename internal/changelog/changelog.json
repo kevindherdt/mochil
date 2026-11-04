@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "2026.11.05",
+   "date": "2026-11-04",
+   "new": [
+    "Ask the assistant to play a song, audiobook or podcast and she finds it in your library: a Play card appears under her answer"
+   ]
+  },
+  {
    "component": "android",
    "version": "0.18.106",
    "date": "2026-11-04",

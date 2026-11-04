@@ -13,7 +13,7 @@ export function toolWords(tool) {
 }
 
 /** Reads the chat stream one line at a time. feed() returns {text} for a piece of the answer, {steps} when the steps
- *  changed, {error} when the relay reports a failure, or null for anything else (comments, blank lines). A "waiting" step shows
+ *  changed, {error} when the relay reports a failure, {cards} for the library items she offers to play, or null for anything else (comments, blank lines). A "waiting" step shows
  *  while the first words are slow and goes away when they arrive. */
 export function createStreamReader() {
   let event = "";
@@ -35,6 +35,7 @@ export function createStreamReader() {
         wait.detail = `${Number(body.seconds) || 0} s`;
         return { steps: steps.map((item) => ({ ...item })) };
       }
+      if (event === "hermes.cards") return { cards: Array.isArray(body.cards) ? body.cards : [] };
       if (event === "hermes.error") return { error: String(body.error || "The answer was interrupted") };
       if (event === "hermes.tool.progress") {
         const id = body.toolCallId || `${body.tool}-${steps.length}`;

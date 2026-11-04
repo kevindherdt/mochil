@@ -192,3 +192,13 @@ button { cursor: pointer; }
 .hm-mem-list li { display: grid; gap: .1rem; padding: .5rem 0; border-top: 1px solid var(--line); font-size: .92rem; line-height: 1.4; }
 .hm-mem-list small { color: var(--muted); font-size: .75rem; }
 .hm-row.me .hm-tools { order: -1; align-self: center; margin: 0 .35rem 0 0; }
+
+/* Play cards: library items she found when asked to play something */
+.hm-cards { display: flex; flex-direction: column; gap: .4rem; margin: .5rem 0 .2rem; }
+.hm-card { display: flex; align-items: center; gap: .65rem; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+.hm-card.on { border-color: var(--accent); }
+.hm-card img, .hm-card-art { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; background: var(--surface); }
+.hm-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hm-card-text b, .hm-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-card-text small { color: var(--muted); font-size: .8rem; }
+.hm-card-play { flex: none; padding: .4rem .9rem; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
