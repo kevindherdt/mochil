@@ -27,6 +27,8 @@ export const hermesFeatures = [
   { id: "library_play", label: "Play from my library", note: "Ask for a song, audiobook or podcast and a Play button appears, answered at once by the server." },
   { id: "home", label: "Home control", note: "Read sensors and control TVs through Home Assistant." },
   { id: "radio", label: "Radio and speakers", note: "Play radio stations on your speakers, volume, pause and stop." },
+  { id: "voice", label: "Voice", note: "Talk to her and hear her read replies aloud." },
+  { id: "quick", label: "Quick actions", note: "The + button with ready-made questions about your books." },
   { id: "memory", label: "Memory", note: "Show what she remembers and save a message with Remember." },
 ];
 

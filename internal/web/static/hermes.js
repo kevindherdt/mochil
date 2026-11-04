@@ -56,7 +56,7 @@ const api = async (path, options) => {
 };
 const newId = () => "c" + crypto.randomUUID().replace(/-/g, "").slice(0, 24);
 
-const state = { name: "Hermes", chats: [], current: read("bobobooks-hermes-current") || newId(), messages: [], abort: null,
+const state = { features: {}, name: "Hermes", chats: [], current: read("bobobooks-hermes-current") || newId(), messages: [], abort: null,
   voice: { on: read("bobobooks-hermes-speak") === "1", id: undefined, name: "", available: false } };
 // Which "Read aloud" button is playing, so it can say Stop and go back when the speech ends.
 let reading = null;
@@ -360,7 +360,7 @@ async function voiceStatus() {
   const note = $("#hm-voice-name"), toggle = $("#hm-speak");
   try {
     const s = await api("/api/narration/status");
-    state.voice.available = Boolean(s.available);
+    state.voice.available = Boolean(s.available) && state.features.voice !== false;
     state.voice.id = s.voice;
     state.voice.listen = Boolean(s.listen);
     state.voice.list = s.voices || [];
@@ -457,6 +457,9 @@ async function status() {
     const s = await api("/api/hermes/status");
     setName(s.name);
     memory.setEnabled(s.memory);
+    state.features = s.features || {};
+    $("#hm-quick").hidden = state.features.quick === false;
+    if (state.features.quick === false) $("#hm-quickmenu").hidden = true;
     if (!s.configured) setState("bad", "Not set up: open Settings, Hermes");
     else if (!s.reachable) setState("bad", s.authorized === false ? "Hermes refused the key" : `${state.name} is not reachable`);
     else setState("ok", "Online");

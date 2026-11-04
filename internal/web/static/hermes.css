@@ -65,7 +65,7 @@ button { cursor: pointer; }
 .hm-empty strong { color: var(--text); font-size: 1.15rem; }
 
 .hm-row { display: flex; gap: .7rem; max-width: 100%; }
-.hm-row.me { justify-content: flex-end; }
+.hm-row.me { flex-direction: column; align-items: flex-end; gap: 0; }
 .hm-row .hm-avatar { width: 30px; height: 30px; font-size: .8rem; margin-top: .15rem; }
 .hm-bubble { min-width: 0; overflow-wrap: anywhere; }
 .hm-row.me .hm-bubble { background: var(--raised); padding: .6rem .95rem; border-radius: 18px 18px 5px 18px; max-width: min(85%, 34rem); white-space: pre-wrap; }
@@ -192,7 +192,7 @@ button { cursor: pointer; }
 .hm-mem-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
 .hm-mem-list li { display: grid; gap: .1rem; padding: .5rem 0; border-top: 1px solid var(--line); font-size: .92rem; line-height: 1.4; }
 .hm-mem-list small { color: var(--muted); font-size: .75rem; }
-.hm-row.me .hm-tools { order: -1; align-self: center; margin: 0 .35rem 0 0; }
+.hm-row.me .hm-tools { margin: .15rem .3rem 0 0; }
 
 /* Play cards: library items she found when asked to play something */
 .hm-cards { display: flex; flex-direction: column; gap: .4rem; margin: .5rem 0 .2rem; width: min(78vw, 24rem); max-width: 100%; }
