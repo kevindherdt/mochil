@@ -1,0 +1,13 @@
+# Install:  cp hermes-inventory.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now hermes-inventory
+# Change INVENTORY_BIND to this machine's address on your home network (the one BoboBooks uses to reach Hermes).
+[Unit]
+Description=Read-only list of what a Hermes profile has installed, for BoboBooks
+
+[Service]
+Environment=INVENTORY_BIND=192.168.50.13
+Environment=INVENTORY_PORT=8643
+ExecStart=/usr/bin/python3 /mnt/data/DEV/opds/tools/hermes-inventory/inventory.py --profile companion
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

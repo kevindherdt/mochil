@@ -50,13 +50,47 @@ export const hermesPanelHTML = `
         <label>Model name<input id="hermes-model" maxlength="100" placeholder="hermes-agent" autocomplete="off" /></label>
         <div class="provider-field-footer"><small id="hermes-status" role="status">Leave the key blank to keep the saved one.</small><button type="button" id="hermes-test">Test connection</button></div>
       </section>
-      <section class="provider-field" id="hermes-features">
+      <section class="provider-field">
         <strong>What she can do</strong>
-        ${hermesFeatures.map((f) => `<label class="hermes-feature"><input type="checkbox" role="switch" data-feature="${f.id}" /> <span><b>${f.label}</b><small>${f.note}</small></span></label>`).join("")}
+        <div class="module-list" id="hermes-features">
+          ${hermesFeatures.map((f) => `<div class="module-row"><div><strong>${f.label}</strong><span>${f.note}</span></div><button type="button" class="module-switch" role="switch" aria-checked="true" aria-label="${f.label}" data-feature="${f.id}"></button></div>`).join("")}
+        </div>
         <div class="provider-field-footer"><small>Switching one off hides it from the chat and tells her not to use it. Home control and radio are tools inside Hermes itself, so these two switches ask her not to use them; to remove them completely, take them out of her Hermes setup.</small></div>
+      </section>
+      <section class="provider-field">
+        <strong>What she has installed</strong>
+        <div class="provider-field-footer"><small id="hermes-inventory-note">Plugins, skills and tool servers in her Hermes profile. Read only.</small><button type="button" id="hermes-inventory-load">Show</button></div>
+        <div id="hermes-inventory" class="hermes-inventory" hidden></div>
       </section>
     </div>
   </section>`;
+
+// Draws the lists with text only, so nothing a plugin calls itself can become markup.
+export function renderInventory(box, inventory) {
+  const groups = [
+    ["Plugins", (inventory.plugins || []).filter((p) => p.status === "enabled").map((p) => ({ name: p.name, detail: [p.source, p.version].filter(Boolean).join(" · "), note: p.description }))],
+    ["Skills", (inventory.skills || []).filter((k) => k.status === "enabled").map((k) => ({ name: k.name, detail: [k.category, k.source].filter(Boolean).join(" · "), note: "" }))],
+    ["Tool servers", (inventory.mcp || []).map((m) => ({ name: m.name, detail: m.status, note: "" }))],
+  ];
+  box.replaceChildren(...groups.map(([title, items]) => {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = `${title} (${items.length})`;
+    details.append(summary);
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "hermes-inventory-row";
+      const name = document.createElement("b");
+      name.textContent = item.name;
+      const meta = document.createElement("small");
+      meta.textContent = item.detail;
+      if (item.note) meta.title = item.note;
+      row.append(name, meta);
+      details.append(row);
+    }
+    return details;
+  }));
+}
 
 export function createHermesSettings({ document, $, requestJSON, onDirty = () => {} }) {
   document.querySelector('[data-settings-tab="modules"]')?.insertAdjacentHTML("afterend", tabHTML);
@@ -66,7 +100,29 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
   return {
     bind() {
       for (const id of ["name", "persona", "url", "key", "model"]) field(id).addEventListener("input", onDirty);
-      $("#hermes-features").addEventListener("change", onDirty);
+      $("#hermes-inventory-load").onclick = async () => {
+        const button = $("#hermes-inventory-load"), note = $("#hermes-inventory-note"), box = $("#hermes-inventory");
+        button.disabled = true;
+        note.textContent = "Asking Hermes…";
+        try {
+          const { data } = await requestJSON("/api/hermes/inventory");
+          if (!data.available) { note.textContent = data.reason || "Not available"; box.hidden = true; return; }
+          renderInventory(box, data.inventory);
+          note.textContent = "Read only. Changing these is done in Hermes.";
+          box.hidden = false;
+        } catch (error) {
+          note.textContent = error.message || "Could not load the list";
+        } finally {
+          button.disabled = false;
+          button.textContent = "Refresh";
+        }
+      };
+      $("#hermes-features").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-feature]");
+        if (!button) return;
+        button.setAttribute("aria-checked", String(button.getAttribute("aria-checked") !== "true"));
+        onDirty();
+      });
       field("template").onchange = (event) => {
         const template = personaTemplates[event.target.value];
         if (template) { field("persona").value = template.text; onDirty(); }
@@ -104,7 +160,7 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
       field("model").value = saved.model || "";
       field("key").value = "";
       const features = saved.features || {};
-      for (const box of document.querySelectorAll("#hermes-features [data-feature]")) box.checked = features[box.dataset.feature] !== false && !(box.dataset.feature === "library_play" && saved.no_library_play);
+      for (const box of document.querySelectorAll("#hermes-features [data-feature]")) box.setAttribute("aria-checked", String(features[box.dataset.feature] !== false && !(box.dataset.feature === "library_play" && saved.no_library_play)));
       field("key").placeholder = saved.key_configured ? "Saved (leave blank to keep)" : "Not set";
     },
     write(settings) {
@@ -113,7 +169,7 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
         url: field("url").value.trim(), model: field("model").value.trim(), key: field("key").value.trim(),
       };
       if (Object.values(value).every((item) => !item) && !saved.key_configured) { delete settings.hermes; return; }
-      const off = Object.fromEntries([...document.querySelectorAll("#hermes-features [data-feature]")].filter((box) => !box.checked).map((box) => [box.dataset.feature, false]));
+      const off = Object.fromEntries([...document.querySelectorAll("#hermes-features [data-feature]")].filter((box) => box.getAttribute("aria-checked") !== "true").map((box) => [box.dataset.feature, false]));
       const memory = Object.fromEntries(["memory_url", "memory_bank"].filter((name) => saved[name]).map((name) => [name, saved[name]]));
       settings.hermes = { ...Object.fromEntries(Object.entries(value).filter(([, item]) => item)), ...memory, ...(Object.keys(off).length ? { features: off } : {}) };
     },

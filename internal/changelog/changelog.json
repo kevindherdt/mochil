@@ -6,7 +6,8 @@
    "date": "2026-11-05",
    "new": [
     "Settings, Hermes: switch single abilities on or off (play from library, home control, radio and speakers, memory)",
-    "The Hermes and Avatar tabs now appear and disappear as soon as you flip their module switch"
+    "The Hermes and Avatar tabs now appear and disappear as soon as you flip their module switch",
+    "Settings, Hermes: a read-only list of the plugins, skills and tool servers she has installed (needs the small helper in tools/hermes-inventory)"
    ]
   },
   {

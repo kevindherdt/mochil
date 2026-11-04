@@ -104,6 +104,8 @@ func (m *multiServer) apiHermes(w http.ResponseWriter, r *http.Request) {
 		m.hermesTest(w, r)
 	case rest == "chat":
 		m.hermesChat(w, r)
+	case rest == "inventory":
+		m.hermesInventory(w, r)
 	case rest == "memories":
 		m.hermesMemories(w, r)
 	case rest == "remember":

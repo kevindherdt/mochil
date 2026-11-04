@@ -68,6 +68,8 @@ type Hermes struct {
 	NoLibraryPlay bool `json:"no_library_play,omitempty"`
 	// Features switches single abilities of the chat on or off (see HermesFeatures). A feature that is not listed is on.
 	Features map[string]bool `json:"features,omitempty"`
+	// InventoryURL is the read-only list helper (tools/hermes-inventory). Blank means the Hermes host on port 8643.
+	InventoryURL string `json:"inventory_url,omitempty"`
 }
 
 // HermesFeatures are the abilities inside the Hermes module that can be switched off one by one.

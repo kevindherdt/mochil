@@ -147,3 +147,8 @@
 #settings-view :is(#narration-voices,#diagnostics)>:is(.settings-accordion-body,div){padding:0}
 #settings-view .panel-empty{margin:16px 0 0;color:var(--muted)}
 #settings-view [data-settings-panel=narration]:has(#narration-voices:not([hidden])) .panel-empty{display:none}
+
+#settings-view .hermes-inventory{display:grid;gap:6px;margin-top:8px}
+#settings-view .hermes-inventory summary{cursor:pointer;font-weight:650;padding:6px 0}
+#settings-view .hermes-inventory-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:var(--fs-14)}
+#settings-view .hermes-inventory-row small{color:var(--muted);text-align:right}
