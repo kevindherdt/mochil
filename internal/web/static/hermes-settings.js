@@ -1,6 +1,7 @@
 // Settings → Hermes: where the chat module connects, what the assistant is called, and how she behaves.
 // The key is write-only: the server never sends it back, and leaving the field blank keeps the saved one.
 import { effectiveModuleState } from "./modules-settings.js?v=15";
+import { catalogHTML, createCatalog } from "./hermes-catalog.js?v=1";
 
 export const personaTemplates = {
   partner: {
@@ -62,6 +63,7 @@ export const hermesPanelHTML = `
         <div class="provider-field-footer"><small id="hermes-inventory-note">Plugins, skills and tool servers in her Hermes profile. Read only.</small><button type="button" id="hermes-inventory-load">Show</button></div>
         <div id="hermes-inventory" class="hermes-inventory" hidden></div>
       </section>
+      ${catalogHTML}
     </div>
   </section>`;
 
@@ -96,9 +98,11 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
   document.querySelector('[data-settings-tab="modules"]')?.insertAdjacentHTML("afterend", tabHTML);
   document.querySelector("#settings-view").insertAdjacentHTML("beforeend", hermesPanelHTML);
   let saved = {};
+  const catalog = createCatalog({ $, requestJSON });
   const field = (id) => $(`#hermes-${id}`);
   return {
     bind() {
+      catalog.bind();
       for (const id of ["name", "persona", "url", "key", "model"]) field(id).addEventListener("input", onDirty);
       $("#hermes-inventory-load").onclick = async () => {
         const button = $("#hermes-inventory-load"), note = $("#hermes-inventory-note"), box = $("#hermes-inventory");

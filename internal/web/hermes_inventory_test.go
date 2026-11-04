@@ -38,3 +38,32 @@ func TestHermesInventoryRelaysTheHelperAndSurvivesItBeingDown(t *testing.T) {
 		t.Fatalf("down: %d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestHermesInstallSendsTheKeyAndNeverFromABadRequest(t *testing.T) {
+	var gotAuth, gotBody string
+	helper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b := make([]byte, 512)
+		n, _ := r.Body.Read(b)
+		gotAuth, gotBody = r.Header.Get("Authorization"), string(b[:n])
+		_, _ = w.Write([]byte(`{"ok":true,"message":"Installed"}`))
+	}))
+	defer helper.Close()
+	m := &multiServer{cfg: MultiConfig{Hermes: appconfig.Hermes{URL: "http://127.0.0.1:1/", Key: "secret", InventoryURL: helper.URL + "/inventory"}}}
+	w := httptest.NewRecorder()
+	m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/install", strings.NewReader(`{"kind":"plugin","name":"langfuse"}`)))
+	if !strings.Contains(w.Body.String(), `"ok":true`) || gotAuth != "Bearer secret" || !strings.Contains(gotBody, "langfuse") {
+		t.Fatalf("install: %s auth=%q body=%q", w.Body.String(), gotAuth, gotBody)
+	}
+	for _, bad := range []string{`{"kind":"plugin"}`, `{"kind":"git","name":"x"}`, `{}`} {
+		w = httptest.NewRecorder()
+		m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/install", strings.NewReader(bad)))
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("%s: %d", bad, w.Code)
+		}
+	}
+	w = httptest.NewRecorder()
+	m.apiHermes(w, httptest.NewRequest(http.MethodGet, "/api/hermes/catalog?kind=other", nil))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("catalog kind: %d", w.Code)
+	}
+}
