@@ -68,3 +68,43 @@ func TestAndroidHermesIsForAdministratorDevicesOnly(t *testing.T) {
 		t.Fatalf("administrator status: %d %s", status.Code, status.Body.String())
 	}
 }
+
+func TestAndroidAvatarIsForAdministratorDevicesOnly(t *testing.T) {
+	avatars, root := avatarFixture(t)
+	directory := t.TempDir()
+	store, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := store.Create("reader", "reader password", accounts.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := store.Authenticate("owner", "owner password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	devices, err := newAndroidDeviceStore(filepath.Join(directory, "devices.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{accounts: store, androidDevices: devices, cfg: MultiConfig{Username: "owner", Avatar: appconfig.Avatar{Directory: root}, AvatarState: avatars.cfg.AvatarState}}
+	readerToken, _, _ := devices.issue(reader.ID, "Reader phone")
+	ownerToken, _, _ := devices.issue(owner.ID, "Owner phone")
+	get := func(token, path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		m.androidAPI(w, r)
+		return w
+	}
+	if got := get(readerToken, "/api/android/v1/avatar/models"); got.Code != http.StatusForbidden {
+		t.Fatalf("ordinary account device: %d", got.Code)
+	}
+	if got := get(readerToken, "/api/android/v1/avatar/core"); got.Code != http.StatusForbidden {
+		t.Fatalf("ordinary account device, core: %d", got.Code)
+	}
+	if got := get(ownerToken, "/api/android/v1/avatar/models"); got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"models"`) {
+		t.Fatalf("administrator device: %d %s", got.Code, got.Body.String())
+	}
+}

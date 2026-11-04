@@ -103,6 +103,18 @@ class HermesClient {
         } finally { connection.disconnect() }
     }
 
+    /** The avatar the server has chosen; null when the avatar module is off, or there is no model or no Live2D core. */
+    suspend fun avatar(credential: DeviceCredential): HermesAvatarInfo? = withContext(Dispatchers.IO) {
+        val connection = openRaw(credential, "GET", "avatar/models")
+        try {
+            when (connection.responseCode) {
+                403, 404, 503 -> null
+                in 200..299 -> parseHermesAvatarInfo(JSONObject(connection.inputStream.use { it.readBoundedResponseText() }))
+                else -> throw failure(connection)
+            }
+        } finally { connection.disconnect() }
+    }
+
     /** Loads the speech model ahead of the first sentence. Never fails the caller. */
     suspend fun warm(credential: DeviceCredential, voice: String?) = withContext(Dispatchers.IO) {
         runCatching {

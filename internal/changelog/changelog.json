@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.100",
+   "date": "2026-11-04",
+   "new": [
+    "Her avatar in the chat: the same Live2D character as on the website, above the conversation. She blinks, sways, shows a mood from what she says, and her mouth moves with her voice as it plays. It steps aside while you type, and 'Show her avatar' in the voice settings switches it off",
+    "The avatar and its files come from your own server and are only for administrator devices; the app never loads anything from other sites. Very large models (8192-pixel textures) can fail on weaker phones"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.99",
    "date": "2026-11-04",
    "fixed": [

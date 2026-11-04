@@ -152,3 +152,33 @@ class HermesSpeechTest {
         assertEquals(listOf("Wait a moment" to true), sent)
     }
 }
+
+class HermesAvatarTest {
+    private val origin = "https://books.example"
+
+    @Test fun theAvatarPageCanOnlyReachAvatarFilesAndAssetsOnTheServer() {
+        assertEquals("$origin/api/android/v1/avatar/core", avatarTarget(origin, origin, "/api/avatar/core"))
+        assertEquals("$origin/api/android/v1/avatar/files/Ice/Ice.model3.json", avatarTarget(origin, origin, "/api/avatar/files/Ice/Ice.model3.json"))
+        assertEquals("$origin/assets/hermes-avatar.js", avatarTarget(origin, origin, "/assets/hermes-avatar.js"))
+        assertNull(avatarTarget(origin, "https://evil.example", "/api/avatar/core"))
+        assertNull(avatarTarget(origin, origin, "/api/hermes/chats"))
+        assertNull(avatarTarget(origin, origin, "/api/avatar/../hermes/chats"))
+        assertNull(avatarTarget(origin, origin, "/assets/../config/config.json"))
+        assertNull(avatarTarget(origin, origin, "/"))
+    }
+
+    @Test fun theOriginIsTheServersSchemeAndHost() {
+        assertEquals("https://books.example", avatarOrigin("https://books.example/"))
+        assertEquals("https://10.0.2.2:18443", avatarOrigin("https://10.0.2.2:18443"))
+    }
+
+    @Test fun theChosenAvatarIsReadFromTheModelList() {
+        val list = org.json.JSONObject("""{"core":true,"selected":"b","models":[{"id":"a","model":"a.model3.json","expressions":[]},{"id":"b","model":"b.model3.json","expressions":[{"name":"blush","file":"b.exp3.json"}]}],"voices":{"b":"calm"}}""")
+        val info = parseHermesAvatarInfo(list)!!
+        assertEquals("calm", info.voice)
+        assertEquals("b", org.json.JSONObject(info.model).getString("id"))
+        assertNull(parseHermesAvatarInfo(org.json.JSONObject("""{"core":false,"models":[{"id":"a"}]}""")))
+        assertNull(parseHermesAvatarInfo(org.json.JSONObject("""{"core":true,"models":[]}""")))
+        assertEquals("a", org.json.JSONObject(parseHermesAvatarInfo(org.json.JSONObject("""{"core":true,"selected":"gone","models":[{"id":"a"}]}"""))!!.model).getString("id"))
+    }
+}

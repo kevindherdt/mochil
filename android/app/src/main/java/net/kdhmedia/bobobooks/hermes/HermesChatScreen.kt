@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -78,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -161,7 +165,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
                     title = { Text(state.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = { IconButton({ scope.launch { drawer.open() } }) { Icon(Icons.Default.Menu, "Conversations") } },
                     actions = {
-                        if (state.voice.canSpeak) IconButton({ showVoice = true }) { Icon(Icons.Default.Settings, "Voice settings") }
+                        if (state.voice.canSpeak || state.avatar != null) IconButton({ showVoice = true }) { Icon(Icons.Default.Settings, "Voice settings") }
                         if (state.memoryOn) IconButton({ showMemories = true; viewModel.loadMemories() }) { Icon(Icons.Default.FavoriteBorder, "What she remembers") }
                         IconButton(onClose) { Icon(Icons.Default.Close, "Close chat") }
                     },
@@ -176,6 +180,17 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
                         Text("The chat is only for administrators, and has to be switched on in the server's modules.", style = MaterialTheme.typography.bodyLarge)
                     }
                     else -> {
+                        // The avatar steps aside while the keyboard is up, so the messages keep their room.
+                        val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                        val deviceCredential = remember(state.avatar) { viewModel.deviceCredential() }
+                        if (state.avatar != null && state.showAvatar && !keyboardUp && deviceCredential != null) {
+                            HermesAvatarView(
+                                credential = deviceCredential, info = state.avatar!!.model, level = viewModel::voiceLevel,
+                                reply = if (state.busy) state.messages.lastOrNull()?.takeIf { it.role == "assistant" }?.text.orEmpty() else "",
+                                speaking = state.speaking, modifier = Modifier.fillMaxWidth().height(220.dp),
+                                onError = { viewModel.say("Avatar: $it") },
+                            )
+                        }
                         Messages(state, viewModel::remember, viewModel::readAloud, Modifier.weight(1f))
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                         Composer(state, { viewModel.send(it) }, viewModel::stop, toggleTalk, viewModel::stopSpeaking)
@@ -205,7 +220,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
         )
     }
     if (showMemories) MemorySheet(state, viewModel::loadMemories) { showMemories = false }
-    if (showVoice) VoiceSheet(state.voice, viewModel) { showVoice = false }
+    if (showVoice) VoiceSheet(state.voice, state.avatar != null, state.showAvatar, viewModel) { showVoice = false }
 }
 
 @Composable
@@ -304,13 +319,14 @@ private fun Composer(state: HermesChatState, onSend: (String) -> Unit, onStop: (
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VoiceSheet(voice: HermesVoiceState, viewModel: HermesChatViewModel, onDismiss: () -> Unit) {
+private fun VoiceSheet(voice: HermesVoiceState, hasAvatar: Boolean, showAvatar: Boolean, viewModel: HermesChatViewModel, onDismiss: () -> Unit) {
     var pick by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Voice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            VoiceRow("Read replies aloud", "Speaks each sentence as it arrives.", voice.speakReplies, viewModel::setSpeakReplies)
-            Box {
+            if (hasAvatar) VoiceRow("Show her avatar", "The character above the chat. Her mouth moves with her voice.", showAvatar, viewModel::setShowAvatar)
+            if (voice.canSpeak) VoiceRow("Read replies aloud", "Speaks each sentence as it arrives.", voice.speakReplies, viewModel::setSpeakReplies)
+            if (voice.canSpeak) Box {
                 val current = voice.voices.firstOrNull { it.id == voice.voiceId }?.name ?: "Default voice"
                 Row(Modifier.fillMaxWidth().clickable { pick = true }.padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Voice"); Text("Applies right away.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

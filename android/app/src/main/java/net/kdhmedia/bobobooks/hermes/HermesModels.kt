@@ -16,6 +16,9 @@ data class HermesVoiceStatus(val speak: Boolean, val listen: Boolean, val defaul
 
 data class HermesVoice(val id: String, val name: String)
 
+/** The avatar the server shows: the chosen model as the page needs it (JSON text), and the voice kept for it, if any. */
+data class HermesAvatarInfo(val model: String, val voice: String)
+
 data class HermesMemory(val text: String, val date: String)
 
 enum class HermesStepStatus { Running, Done, Failed }
@@ -81,4 +84,13 @@ internal fun parseHermesVoiceStatus(root: JSONObject): HermesVoiceStatus {
         items.optJSONObject(i)?.let { item -> item.optString("id").takeIf { it.isNotEmpty() }?.let { HermesVoice(it, item.optString("name", it)) } }
     }
     return HermesVoiceStatus(root.optBoolean("available"), root.optBoolean("listen"), root.optString("voice"), voices)
+}
+
+/** The chosen avatar from the server's model list, or null when it has none, or the Live2D core is missing. */
+internal fun parseHermesAvatarInfo(root: JSONObject): HermesAvatarInfo? {
+    if (!root.optBoolean("core")) return null
+    val models = root.optJSONArray("models") ?: return null
+    val selected = root.optString("selected")
+    val chosen = (0 until models.length()).mapNotNull { models.optJSONObject(it) }.let { list -> list.firstOrNull { it.optString("id") == selected } ?: list.firstOrNull() } ?: return null
+    return HermesAvatarInfo(chosen.toString(), root.optJSONObject("voices")?.optString(chosen.optString("id")).orEmpty())
 }

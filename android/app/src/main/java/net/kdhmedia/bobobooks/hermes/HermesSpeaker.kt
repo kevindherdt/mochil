@@ -41,6 +41,32 @@ class HermesSpeaker(
 
     val speaking: Boolean get() = active
 
+    // Loudness of the audio written to the track, one value per 20 ms, so the avatar's mouth can follow what is
+    // playing right now (the track's play position) rather than what has merely arrived.
+    private val loudness = ArrayList<Float>()
+    private var blockFrames = 480
+    private var blockSum = 0.0
+    private var blockCount = 0
+
+    @Synchronized private fun measure(bytes: ByteArray) {
+        var i = 0
+        while (i + 1 < bytes.size) {
+            val sample = ((bytes[i + 1].toInt() shl 8) or (bytes[i].toInt() and 0xff)).toShort() / 32768.0
+            blockSum += sample * sample
+            blockCount += 1
+            if (blockCount >= blockFrames) { loudness += Math.sqrt(blockSum / blockCount).toFloat(); blockSum = 0.0; blockCount = 0 }
+            i += 2
+        }
+    }
+
+    @Synchronized private fun resetLoudness(rate: Int) { loudness.clear(); blockSum = 0.0; blockCount = 0; blockFrames = maxOf(1, rate / 50) }
+
+    /** How loud the sound playing right now is, 0 to 1; 0 when nothing plays. */
+    @Synchronized fun level(): Float {
+        val head = runCatching { track?.playbackHeadPosition }.getOrNull() ?: return 0f
+        return loudness.getOrNull(head / blockFrames) ?: 0f
+    }
+
     private fun setActive(value: Boolean) { if (active != value) { active = value; onChange(value) } }
 
     /** Starts a new reply, silencing any earlier one. Feed it with [push] and finish with [end]. */
@@ -77,6 +103,7 @@ class HermesSpeaker(
         old.scope.cancel()
         old.sentences.close()
         release()
+        resetLoudness(24000)
         setActive(false)
     }
 
@@ -104,7 +131,7 @@ class HermesSpeaker(
         try {
             for (sentence in current.sentences) {
                 val rate = sentence.rate.await()
-                val audio = track?.takeIf { it.sampleRate == rate } ?: newTrack(rate).also { release(); track = it; it.play() }
+                val audio = track?.takeIf { it.sampleRate == rate } ?: newTrack(rate).also { release(); track = it; framesWritten = 0; resetLoudness(rate); it.play() }
                 var first = true
                 var waiting = ByteArray(0)
                 for (piece in sentence.pieces) {
@@ -129,6 +156,7 @@ class HermesSpeaker(
     }
 
     private fun write(audio: AudioTrack, bytes: ByteArray): Long {
+        measure(bytes)
         var offset = 0
         while (offset < bytes.size) {
             val count = audio.write(bytes, offset, bytes.size - offset)

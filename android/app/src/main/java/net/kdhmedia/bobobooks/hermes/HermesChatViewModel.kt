@@ -33,6 +33,8 @@ data class HermesChatState(
     val voice: HermesVoiceState = HermesVoiceState(),
     val speaking: Boolean = false,
     val talk: TalkMode = TalkMode.Off,
+    val avatar: HermesAvatarInfo? = null,
+    val showAvatar: Boolean = true,
 )
 
 /** What the voice side offers and what is chosen. Stored on the device, not on the server. */
@@ -57,7 +59,7 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
     private var sending: Job? = null
     private val preferences = application.getSharedPreferences("hermes_voice", Context.MODE_PRIVATE)
     private val speaker = HermesSpeaker(
-        client, ::credential, { mutable.value.voice.voiceId.ifBlank { null } },
+        client, ::credential, { mutable.value.voice.voiceId.ifBlank { mutable.value.avatar?.voice?.ifBlank { null } } },
         onChange = { speaking -> mutable.update { it.copy(speaking = speaking) }; talk.refresh() },
         onError = { error -> mutable.update { it.copy(notice = error.message ?: "Speech failed") } },
     )
@@ -74,7 +76,7 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
     )
 
     init {
-        mutable.update { it.copy(voice = it.voice.copy(
+        mutable.update { it.copy(showAvatar = preferences.getBoolean("avatar", true), voice = it.voice.copy(
             speakReplies = preferences.getBoolean("speak", false),
             voiceId = preferences.getString("voice", "").orEmpty(),
             handsFree = preferences.getBoolean("hands_free", true),
@@ -83,6 +85,9 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private fun credential(): DeviceCredential? = credentials.load()
+
+    /** For the avatar page, which signs its own requests. */
+    fun deviceCredential(): DeviceCredential? = credential()
 
     fun load() {
         viewModelScope.launch {
@@ -103,6 +108,8 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun loadVoice(credential: DeviceCredential) {
         viewModelScope.launch {
+            val avatar = runCatching { client.avatar(credential) }.getOrNull()
+            mutable.update { it.copy(avatar = avatar) }
             val status = runCatching { client.voiceStatus(credential) }.getOrNull()
             mutable.update { it.copy(voice = it.voice.copy(
                 canSpeak = status?.speak == true, canListen = status?.speak == true && status.listen,
@@ -234,6 +241,10 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
         if (!on) speaker.stop() else credential()?.let { credential -> viewModelScope.launch { client.warm(credential, mutable.value.voice.voiceId.ifBlank { null }) } }
     }
     fun setVoiceId(id: String) = setVoice { it.copy(voiceId = id) }
+    fun setShowAvatar(on: Boolean) { preferences.edit().putBoolean("avatar", on).apply(); mutable.update { it.copy(showAvatar = on) } }
+
+    /** How loud her voice is right now (0 to 1), for the avatar's mouth. */
+    fun voiceLevel(): Float = speaker.level()
     fun setHandsFree(on: Boolean) = setVoice { it.copy(handsFree = on) }
     fun setBargeIn(on: Boolean) = setVoice { it.copy(bargeIn = on) }
 
