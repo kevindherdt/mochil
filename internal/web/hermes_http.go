@@ -167,6 +167,11 @@ func (m *multiServer) hermesStatus(w http.ResponseWriter, r *http.Request) {
 	settings := m.hermesSettings()
 	status := map[string]any{"configured": hermesConfigured(settings), "reachable": false, "name": hermesAssistantName(settings)}
 	_, _, status["memory"] = hermesMemoryBase(settings)
+	features := map[string]bool{}
+	for _, name := range appconfig.HermesFeatures {
+		features[name] = settings.Feature(name)
+	}
+	status["features"] = features
 	if status["configured"] == true {
 		reachable, authorized := hermesProbe(r.Context(), settings)
 		status["reachable"] = reachable && authorized
@@ -407,6 +412,12 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 	guidance := hermesPersona(settings)
 	if input.Spoken {
 		guidance = strings.TrimSpace(guidance + "\n\n" + hermesSpokenStyle)
+	}
+	if !settings.Feature("home") {
+		guidance = strings.TrimSpace(guidance + "\n\nHome control is switched off in BoboBooks: do not use any Home Assistant, TV or device tool, and if asked, say it is switched off in Settings.")
+	}
+	if !settings.Feature("radio") {
+		guidance = strings.TrimSpace(guidance + "\n\nRadio and speakers are switched off in BoboBooks: do not use play_radio or any speaker, volume or music tool, and if asked, say it is switched off in Settings.")
 	}
 	if input.Interrupted {
 		guidance = strings.TrimSpace(guidance + "\n\nThe person spoke over your previous reply, so it was cut off before they heard all of it. Do not repeat it; react naturally to what they say now.")

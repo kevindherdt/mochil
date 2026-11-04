@@ -26,7 +26,7 @@ var hindsightBankPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$
 
 func hermesMemoryBase(settings appconfig.Hermes) (base, bank string, ok bool) {
 	bank = strings.TrimSpace(settings.MemoryBank)
-	if bank == "" || !hindsightBankPattern.MatchString(bank) {
+	if !settings.Feature("memory") || bank == "" || !hindsightBankPattern.MatchString(bank) {
 		return "", "", false
 	}
 	raw := strings.TrimRight(strings.TrimSpace(settings.MemoryURL), "/")

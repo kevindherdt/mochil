@@ -176,7 +176,7 @@ func matchAudioPass(items []audio.Item, words []string, limit int, fuzzy bool) [
 
 // hermesPlayLookup returns the cards for a play request and the line to answer it with, or nothing.
 func (m *multiServer) hermesPlayLookup(account, message string, settings appconfig.Hermes) ([]hermesCard, string) {
-	if settings.NoLibraryPlay {
+	if !settings.Feature("library_play") {
 		return nil, ""
 	}
 	words := hermesPlayWords(message, settings.Name)

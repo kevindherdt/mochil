@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "2026.11.06",
+   "date": "2026-11-05",
+   "new": [
+    "Settings, Hermes: switch single abilities on or off (play from library, home control, radio and speakers, memory)",
+    "The Hermes and Avatar tabs now appear and disappear as soon as you flip their module switch"
+   ]
+  },
+  {
    "component": "android",
    "version": "0.18.110",
    "date": "2026-11-05",

@@ -1,6 +1,6 @@
 // Settings → Hermes: where the chat module connects, what the assistant is called, and how she behaves.
 // The key is write-only: the server never sends it back, and leaving the field blank keeps the saved one.
-import { effectiveModuleState } from "./modules-settings.js?v=14";
+import { effectiveModuleState } from "./modules-settings.js?v=15";
 
 export const personaTemplates = {
   partner: {
@@ -21,6 +21,13 @@ Remember our routines, plans and the things that matter to me, and bring them up
 Keep a friendly voice, avoid long formal answers, and ask before doing anything that changes something.`,
   },
 };
+
+export const hermesFeatures = [
+  { id: "library_play", label: "Play from my library", note: "Ask for a song, audiobook or podcast and a Play button appears, answered at once by the server." },
+  { id: "home", label: "Home control", note: "Read sensors and control TVs through Home Assistant." },
+  { id: "radio", label: "Radio and speakers", note: "Play radio stations on your speakers, volume, pause and stop." },
+  { id: "memory", label: "Memory", note: "Show what she remembers and save a message with Remember." },
+];
 
 const tabHTML = `<button data-settings-tab="hermes" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg><span>Hermes</span></button>`;
 
@@ -43,9 +50,10 @@ export const hermesPanelHTML = `
         <label>Model name<input id="hermes-model" maxlength="100" placeholder="hermes-agent" autocomplete="off" /></label>
         <div class="provider-field-footer"><small id="hermes-status" role="status">Leave the key blank to keep the saved one.</small><button type="button" id="hermes-test">Test connection</button></div>
       </section>
-      <section class="provider-field">
-        <label><input id="hermes-library-play" type="checkbox" role="switch" /> Play from my library</label>
-        <div class="provider-field-footer"><small>When you ask her to play a song, audiobook or podcast, she finds it in your libraries and shows a Play button, answered by the server without waiting for the model. Radio and speakers are separate: they live in Hermes itself.</small></div>
+      <section class="provider-field" id="hermes-features">
+        <strong>What she can do</strong>
+        ${hermesFeatures.map((f) => `<label class="hermes-feature"><input type="checkbox" role="switch" data-feature="${f.id}" /> <span><b>${f.label}</b><small>${f.note}</small></span></label>`).join("")}
+        <div class="provider-field-footer"><small>Switching one off hides it from the chat and tells her not to use it. Home control and radio are tools inside Hermes itself, so these two switches ask her not to use them; to remove them completely, take them out of her Hermes setup.</small></div>
       </section>
     </div>
   </section>`;
@@ -58,7 +66,7 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
   return {
     bind() {
       for (const id of ["name", "persona", "url", "key", "model"]) field(id).addEventListener("input", onDirty);
-      field("library-play").addEventListener("change", onDirty);
+      $("#hermes-features").addEventListener("change", onDirty);
       field("template").onchange = (event) => {
         const template = personaTemplates[event.target.value];
         if (template) { field("persona").value = template.text; onDirty(); }
@@ -95,7 +103,8 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
       field("url").value = saved.url || "";
       field("model").value = saved.model || "";
       field("key").value = "";
-      field("library-play").checked = !saved.no_library_play;
+      const features = saved.features || {};
+      for (const box of document.querySelectorAll("#hermes-features [data-feature]")) box.checked = features[box.dataset.feature] !== false && !(box.dataset.feature === "library_play" && saved.no_library_play);
       field("key").placeholder = saved.key_configured ? "Saved (leave blank to keep)" : "Not set";
     },
     write(settings) {
@@ -104,8 +113,9 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
         url: field("url").value.trim(), model: field("model").value.trim(), key: field("key").value.trim(),
       };
       if (Object.values(value).every((item) => !item) && !saved.key_configured) { delete settings.hermes; return; }
+      const off = Object.fromEntries([...document.querySelectorAll("#hermes-features [data-feature]")].filter((box) => !box.checked).map((box) => [box.dataset.feature, false]));
       const memory = Object.fromEntries(["memory_url", "memory_bank"].filter((name) => saved[name]).map((name) => [name, saved[name]]));
-      settings.hermes = { ...Object.fromEntries(Object.entries(value).filter(([, item]) => item)), ...memory, ...(field("library-play").checked ? {} : { no_library_play: true }) };
+      settings.hermes = { ...Object.fromEntries(Object.entries(value).filter(([, item]) => item)), ...memory, ...(Object.keys(off).length ? { features: off } : {}) };
     },
   };
 }

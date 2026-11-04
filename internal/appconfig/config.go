@@ -66,6 +66,19 @@ type Hermes struct {
 	// NoLibraryPlay turns off the "play a song from my library" ability. It is on unless this is set, so a saved
 	// configuration without the field keeps working.
 	NoLibraryPlay bool `json:"no_library_play,omitempty"`
+	// Features switches single abilities of the chat on or off (see HermesFeatures). A feature that is not listed is on.
+	Features map[string]bool `json:"features,omitempty"`
+}
+
+// HermesFeatures are the abilities inside the Hermes module that can be switched off one by one.
+var HermesFeatures = []string{"library_play", "home", "radio", "memory"}
+
+// Feature reports whether one ability of the chat is on.
+func (h Hermes) Feature(name string) bool {
+	if on, listed := h.Features[name]; listed {
+		return on
+	}
+	return !(name == "library_play" && h.NoLibraryPlay)
 }
 
 // Narration points at an installed runtime; see docs/NARRATION.md.
