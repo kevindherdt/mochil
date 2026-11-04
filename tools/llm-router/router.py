@@ -200,6 +200,9 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+    def handle_error(self, request, client_address):
+        pass  # a client that hangs up mid-request is normal, and its traceback only fills the log
+
 
 def main():
     global last_prefix
