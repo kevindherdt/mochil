@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -267,17 +268,26 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
     fun rename(id: String, title: String) {
         viewModelScope.launch {
             val credential = credential() ?: return@launch
-            runCatching { client.rename(credential, id, title.trim()) }.onSuccess { refreshChats() }
+            runCatching { client.rename(credential, id, title.trim()) }
+                .onSuccess { refreshChats() }
+                .onFailure { error -> mutable.update { it.copy(notice = "Could not rename the chat: ${error.message ?: "no answer"}") } }
         }
     }
 
     fun delete(id: String) {
         viewModelScope.launch {
             val credential = credential() ?: return@launch
-            runCatching { client.delete(credential, id) }.onSuccess {
-                if (mutable.value.currentId == id) newChat()
-                refreshChats()
-            }
+            // Stop listening to a reply that is still being written, so the screen can move on to a new chat.
+            val running = mutable.value.currentId == id && mutable.value.busy
+            if (running) { sending?.cancelAndJoin() }
+            runCatching { client.delete(credential, id) }
+                .onSuccess {
+                    if (mutable.value.currentId == id) newChat()
+                    refreshChats()
+                }
+                .onFailure { error -> mutable.update { it.copy(notice = "Could not delete the chat: ${error.message ?: "no answer"}") } }
+            // Hermes carries on with a reply it has started and saves the chat when it ends, so look again later.
+            if (running) { delay(60_000); runCatching { client.delete(credential, id) }.onSuccess { refreshChats() } }
         }
     }
 

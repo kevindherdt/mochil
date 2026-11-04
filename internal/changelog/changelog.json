@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.101",
+   "date": "2026-11-04",
+   "fixed": [
+    "Assistant chat: deleting or renaming a chat that fails now says so instead of doing nothing",
+    "Deleting the chat she is still answering now ends the reply first and checks again a minute later, because Hermes saves a chat when its reply finishes and could bring it back"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.100",
    "date": "2026-11-04",
    "new": [
