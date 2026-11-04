@@ -20,6 +20,8 @@ func TestHermesPlayWordsOnlyForLibraryPlayRequests(t *testing.T) {
 	}{
 		{"hey lyana can u play Lilac by IU", "lilac iu"},
 		{"Please put on some Daft Punk", "daft punk"},
+		{"Play IU LILAC from my music library.", "iu lilac"},
+		{"play lilac by iu locally from the downloaded files", "lilac iu"},
 		{"just local playback here in the app", ""},
 		{"play radio maria on the living room speaker", ""},
 		{"play studio brussel in the bedroom", ""},

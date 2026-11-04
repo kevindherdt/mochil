@@ -39,6 +39,7 @@ func init() {
 	for _, word := range strings.Fields(`the a an some any my me i we you u your please can could would will hey hi hello ok okay
 		song songs track tracks music audiobook audiobooks book podcast podcasts episode episodes album by from of on in at to for with
 		app here phone now just local playback play put start playing listen something anything something want like it that this one
+		library libraries collection collections local locally file files offline downloaded saved own mine
 		again then and or is are be do ik wil graag een de het van door ze op in naar speel luister maar eens`) {
 		hermesStopWords[word] = true
 	}
