@@ -37,6 +37,7 @@ fun HermesAvatarView(
     speaking: Boolean,
     modifier: Modifier = Modifier,
     onError: (String) -> Unit = {},
+    onCrash: () -> Unit = {},
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
@@ -52,7 +53,7 @@ fun HermesAvatarView(
                 settings.setSupportMultipleWindows(false)
                 val origin = avatarOrigin(credential.serverUrl)
                 val page = context.assets.open("hermes_avatar.html").bufferedReader().use { it.readText() }
-                webViewClient = AvatarWebClient(origin, credential.token, page.toByteArray())
+                webViewClient = AvatarWebClient(origin, credential.token, page.toByteArray()) { post { ready = false; webView = null; onCrash() } }
                 addJavascriptInterface(object {
                     @JavascriptInterface fun ready() { post { ready = true } }
                     @JavascriptInterface fun error(message: String) { post { onError(message) } }
@@ -97,7 +98,10 @@ internal fun avatarTarget(origin: String, requestOrigin: String, path: String): 
 /** The page is part of the app; it is served under the server's own address so its scripts and files are same-origin. */
 internal const val AVATAR_PAGE_PATH = "/hermes-avatar-app"
 
-private class AvatarWebClient(private val origin: String, private val token: String, private val page: ByteArray) : WebViewClient() {
+private class AvatarWebClient(private val origin: String, private val token: String, private val page: ByteArray, private val onGone: () -> Unit) : WebViewClient() {
+    // When the phone kills the page's renderer (usually for memory), Android closes the whole app unless this says it was handled.
+    override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean { onGone(); return true }
+
     private fun refused() = WebResourceResponse("text/plain", "utf-8", 403, "Refused", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {

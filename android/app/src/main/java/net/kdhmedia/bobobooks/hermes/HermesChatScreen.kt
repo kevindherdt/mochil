@@ -190,6 +190,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
                                 reply = if (state.busy) state.messages.lastOrNull()?.takeIf { it.role == "assistant" }?.text.orEmpty() else "",
                                 speaking = state.speaking, modifier = Modifier.fillMaxWidth().height(220.dp),
                                 onError = { viewModel.say("Avatar: $it") },
+                                onCrash = { viewModel.avatarCrashed() },
                             )
                         }
                         Messages(state, viewModel::remember, viewModel::readAloud, { action -> if (action.pick) picking = true else viewModel.runAction(action) }, Modifier.weight(1f))

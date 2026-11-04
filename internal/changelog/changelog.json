@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.104",
+   "date": "2026-11-04",
+   "fixed": [
+    "The assistant chat could close and throw you back to the home screen while she was speaking. The avatar's page could be stopped by the phone for memory, and that closed the whole app. Now the app stays open, the avatar switches itself off and a note says how to turn it back on"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.103",
    "date": "2026-11-04",
    "new": [

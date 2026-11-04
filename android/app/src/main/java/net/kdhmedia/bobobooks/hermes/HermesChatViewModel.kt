@@ -269,6 +269,11 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
                 .onFailure { error -> mutable.update { it.copy(notice = error.message ?: "Could not change the avatar") } }
         }
     }
+    /** The avatar page was killed by the phone (memory). Hide it so the chat keeps working, and say how to bring it back. */
+    fun avatarCrashed() {
+        preferences.edit().putBoolean("avatar", false).apply()
+        mutable.update { it.copy(showAvatar = false, notice = "The avatar stopped because the phone ran low on memory. Turn it back on in the settings.") }
+    }
     fun setShowAvatar(on: Boolean) { preferences.edit().putBoolean("avatar", on).apply(); mutable.update { it.copy(showAvatar = on) } }
 
     /** How loud her voice is right now (0 to 1), for the avatar's mouth. */
