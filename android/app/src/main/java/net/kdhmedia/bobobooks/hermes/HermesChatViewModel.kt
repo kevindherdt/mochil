@@ -259,6 +259,16 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
         if (!on) speaker.stop() else credential()?.let { credential -> viewModelScope.launch { client.warm(credential, mutable.value.voice.voiceId.ifBlank { null }) } }
     }
     fun setVoiceId(id: String) = setVoice { it.copy(voiceId = id) }
+    /** Switches the character on the server (as the website's settings do) and reloads it here. */
+    fun chooseAvatar(id: String) {
+        val credential = credential() ?: return
+        val voice = mutable.value.avatar?.voices?.get(id).orEmpty()
+        viewModelScope.launch {
+            runCatching { client.selectAvatar(credential, id, voice) }
+                .onSuccess { client.avatar(credential)?.let { fresh -> mutable.update { it.copy(avatar = fresh) } } }
+                .onFailure { error -> mutable.update { it.copy(notice = error.message ?: "Could not change the avatar") } }
+        }
+    }
     fun setShowAvatar(on: Boolean) { preferences.edit().putBoolean("avatar", on).apply(); mutable.update { it.copy(showAvatar = on) } }
 
     /** How loud her voice is right now (0 to 1), for the avatar's mouth. */

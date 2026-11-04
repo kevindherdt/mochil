@@ -17,7 +17,9 @@ data class HermesVoiceStatus(val speak: Boolean, val listen: Boolean, val defaul
 data class HermesVoice(val id: String, val name: String)
 
 /** The avatar the server shows: the chosen model as the page needs it (JSON text), and the voice kept for it, if any. */
-data class HermesAvatarInfo(val model: String, val voice: String)
+data class HermesAvatarChoice(val id: String, val label: String)
+
+data class HermesAvatarInfo(val model: String, val voice: String, val id: String = "", val choices: List<HermesAvatarChoice> = emptyList(), val voices: Map<String, String> = emptyMap())
 
 data class HermesMemory(val text: String, val date: String)
 
@@ -92,5 +94,9 @@ internal fun parseHermesAvatarInfo(root: JSONObject): HermesAvatarInfo? {
     val models = root.optJSONArray("models") ?: return null
     val selected = root.optString("selected")
     val chosen = (0 until models.length()).mapNotNull { models.optJSONObject(it) }.let { list -> list.firstOrNull { it.optString("id") == selected } ?: list.firstOrNull() } ?: return null
-    return HermesAvatarInfo(chosen.toString(), root.optJSONObject("voices")?.optString(chosen.optString("id")).orEmpty())
+    val all = (0 until models.length()).mapNotNull { models.optJSONObject(it) }
+    val saved = root.optJSONObject("voices")
+    val voices = saved?.keys()?.asSequence()?.associateWith { saved.optString(it) }.orEmpty()
+    val choices = all.map { HermesAvatarChoice(it.optString("id"), if (it.optString("id") == ".") it.optString("name") else it.optString("id")) }
+    return HermesAvatarInfo(chosen.toString(), voices[chosen.optString("id")].orEmpty(), chosen.optString("id"), choices, voices)
 }

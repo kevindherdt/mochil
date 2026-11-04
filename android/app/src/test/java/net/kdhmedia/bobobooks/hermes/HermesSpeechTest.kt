@@ -167,6 +167,14 @@ class HermesAvatarTest {
         assertNull(avatarTarget(origin, origin, "/"))
     }
 
+    @Test fun theAvatarListGivesChoicesAndEachModelsVoice() {
+        val info = parseHermesAvatarInfo(org.json.JSONObject("""{"core":true,"selected":"Ice","models":[{"id":"Hiyori","name":"Hiyori"},{"id":"Ice","name":"Ice"},{"id":".","name":"Root"}],"voices":{"Ice":"alba"}}"""))!!
+        assertEquals("Ice", info.id)
+        assertEquals("alba", info.voice)
+        assertEquals(listOf("Hiyori", "Ice", "Root"), info.choices.map { it.label })
+        assertEquals(mapOf("Ice" to "alba"), info.voices)
+    }
+
     @Test fun theOriginIsTheServersSchemeAndHost() {
         assertEquals("https://books.example", avatarOrigin("https://books.example/"))
         assertEquals("https://10.0.2.2:18443", avatarOrigin("https://10.0.2.2:18443"))

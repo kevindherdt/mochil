@@ -125,6 +125,16 @@ class HermesClient {
         } finally { connection.disconnect() }
     }
 
+    /** Makes this model the one the chat shows, with the voice it speaks with. */
+    suspend fun selectAvatar(credential: DeviceCredential, model: String, voice: String) = withContext(Dispatchers.IO) {
+        val connection = openRaw(credential, "PUT", "avatar/select")
+        try {
+            connection.doOutput = true
+            connection.outputStream.use { it.write(JSONObject().put("model", model).put("voice", voice).toString().encodeToByteArray()) }
+            if (connection.responseCode !in 200..299) throw failure(connection)
+        } finally { connection.disconnect() }
+    }
+
     /** Loads the speech model ahead of the first sentence. Never fails the caller. */
     suspend fun warm(credential: DeviceCredential, voice: String?) = withContext(Dispatchers.IO) {
         runCatching {
