@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.99",
+   "date": "2026-11-04",
+   "fixed": [
+    "Chat with your assistant: when the connection drops while she is answering (for example 'Software caused connection abort'), the app now waits for the reply the server saved and shows it, instead of ending with an error"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.98",
    "date": "2026-11-03",
    "new": [

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
@@ -141,33 +142,47 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
         val spoken = voice.canSpeak && (voice.speakReplies || talk.mode != TalkMode.Off)
         if (spoken) speaker.begin() else speaker.stop()
         val id = mutable.value.currentId
+        val before = mutable.value.messages.size
         mutable.update { it.copy(messages = it.messages + HermesMessage("user", message) + HermesMessage("assistant", ""), steps = emptyList(), busy = true, error = null) }
         sending = viewModelScope.launch {
             val credential = credential()
             var failure: String? = null
             var cancelled = false
+            var received = false
             try {
                 if (credential == null) throw HermesException("This device is not signed in")
-                client.chat(credential, id, message, spoken, interrupted) { update ->
-                    // Side effects stay out of the state update below, which may run more than once.
-                    if (spoken) update.text?.let(speaker::push)
-                    update.error?.let { failure = it }
-                    mutable.update { current ->
-                        if (current.currentId != id) return@update current
-                        var next = current
-                        update.text?.let { piece ->
-                            val last = next.messages.last()
-                            next = next.copy(messages = next.messages.dropLast(1) + last.copy(text = last.text + piece))
+                val stream: suspend () -> Unit = {
+                    client.chat(credential, id, message, spoken, interrupted) { update ->
+                        // Side effects stay out of the state update below, which may run more than once.
+                        if (update.text != null) received = true
+                        if (spoken) update.text?.let(speaker::push)
+                        update.error?.let { failure = it }
+                        mutable.update { current ->
+                            if (current.currentId != id) return@update current
+                            var next = current
+                            update.text?.let { piece ->
+                                val last = next.messages.last()
+                                next = next.copy(messages = next.messages.dropLast(1) + last.copy(text = last.text + piece))
+                            }
+                            update.steps?.let { next = next.copy(steps = it) }
+                            next
                         }
-                        update.steps?.let { next = next.copy(steps = it) }
-                        next
                     }
+                }
+                try { stream() } catch (error: java.io.IOException) {
+                    // The request may never have arrived. If the saved thread lacks the message, send it once more.
+                    if (error is HermesException || received || !recoverNeedsResend(credential, id, before)) throw error
+                    stream()
                 }
             } catch (stopped: CancellationException) {
                 cancelled = true
                 throw stopped
             } catch (error: Exception) {
-                failure = error.message ?: "${mutable.value.name} did not answer"
+                // The connection broke (a network change, the phone sleeping its Wi-Fi). The server keeps going and saves the
+                // whole reply, so look for it there before reporting a failure.
+                val saved = if (error is java.io.IOException && error !is HermesException && credential != null) recoverReply(credential, id, before) else null
+                if (saved != null) mutable.update { if (it.currentId == id) it.copy(messages = saved) else it }
+                else failure = error.message ?: "${mutable.value.name} did not answer"
             } finally {
                 if (spoken) { if (failure != null || cancelled) speaker.stop() else speaker.end() }
                 talk.replyDone()
@@ -180,6 +195,24 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
                 refreshChats()
             }
         }
+    }
+
+    /** True when, a moment after a dropped connection, the server's thread does not contain the message just sent. */
+    private suspend fun recoverNeedsResend(credential: DeviceCredential, id: String, before: Int): Boolean {
+        delay(2500)
+        val stored = runCatching { client.messages(credential, id) }.getOrNull() ?: return before == 0 // a chat that does not exist yet
+        return stored.size < before + 1
+    }
+
+    /** After a dropped connection: waits for the saved thread to hold her answer. Null if it never shows up. */
+    private suspend fun recoverReply(credential: DeviceCredential, id: String, before: Int): List<HermesMessage>? {
+        mutable.update { it.copy(notice = "Connection dropped, waiting for the saved reply…") }
+        repeat(30) {
+            delay(3000)
+            val stored = runCatching { client.messages(credential, id) }.getOrNull()
+            if (stored != null && stored.size >= before + 2 && stored.last().role == "assistant" && stored.last().text.isNotBlank()) return stored
+        }
+        return null
     }
 
     fun stop() { sending?.cancel() }
