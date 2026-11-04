@@ -3,7 +3,7 @@ package net.kdhmedia.bobobooks.hermes
 import org.json.JSONObject
 
 /** Whether the chat is set up on the server and answering. Only an administrator's device gets this far. */
-data class HermesStatus(val configured: Boolean, val reachable: Boolean, val name: String, val memory: Boolean)
+data class HermesStatus(val configured: Boolean, val reachable: Boolean, val name: String, val memory: Boolean, val voice: Boolean = true, val quick: Boolean = true)
 
 data class HermesChat(val id: String, val title: String, val updated: Double, val count: Int)
 
@@ -36,6 +36,8 @@ internal fun parseHermesStatus(root: JSONObject) = HermesStatus(
     reachable = root.optBoolean("reachable"),
     name = root.optString("name").ifBlank { "Hermes" },
     memory = root.optBoolean("memory"),
+    voice = root.optJSONObject("features")?.optBoolean("voice", true) ?: true,
+    quick = root.optJSONObject("features")?.optBoolean("quick", true) ?: true,
 )
 
 internal fun parseHermesChats(root: JSONObject): List<HermesChat> {

@@ -339,7 +339,7 @@ private fun Composer(state: HermesChatState, onSend: (String) -> Unit, onStop: (
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
-                IconButton({ menu = true }, Modifier.size(52.dp), enabled = !state.busy) { Icon(Icons.Default.Add, "Quick actions") }
+                if (state.quickOn) IconButton({ menu = true }, Modifier.size(52.dp), enabled = !state.busy) { Icon(Icons.Default.Add, "Quick actions") }
                 DropdownMenu(menu, { menu = false }) {
                     HERMES_ACTIONS.forEach { action ->
                         DropdownMenuItem(

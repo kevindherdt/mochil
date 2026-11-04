@@ -1,6 +1,24 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.18.111",
+   "date": "2026-11-05",
+   "new": [
+    "Hermes chat follows the new Voice and Quick actions switches from Settings, Hermes"
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.07",
+   "date": "2026-11-05",
+   "new": [
+    "Hermes chat: Remember now sits under your own message, like hers",
+    "Settings, Hermes: Voice and Quick actions switches",
+    "Wiki: on wide screens the page text no longer drops into the outline column"
+   ]
+  },
+  {
    "component": "web",
    "version": "2026.11.06",
    "date": "2026-11-05",

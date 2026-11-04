@@ -23,6 +23,8 @@ data class HermesChatState(
     val available: Boolean = true,
     val name: String = "Hermes",
     val memoryOn: Boolean = false,
+    val voiceAllowed: Boolean = true,
+    val quickOn: Boolean = true,
     val chats: List<HermesChat> = emptyList(),
     val currentId: String = newHermesChatId(),
     val messages: List<HermesMessage> = emptyList(),
@@ -98,7 +100,7 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
                 .onSuccess { status ->
                     if (status == null) mutable.update { it.copy(loading = false, available = false) }
                     else {
-                        mutable.update { it.copy(loading = false, name = status.name, memoryOn = status.memory,
+                        mutable.update { it.copy(loading = false, name = status.name, memoryOn = status.memory, voiceAllowed = status.voice, quickOn = status.quick,
                             error = if (!status.configured) "Not set up on the server yet" else if (!status.reachable) "${status.name} is not reachable right now" else null) }
                         refreshChats()
                         loadVoice(credential)
@@ -112,7 +114,7 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val avatar = runCatching { client.avatar(credential) }.getOrNull()
             mutable.update { it.copy(avatar = avatar) }
-            val status = runCatching { client.voiceStatus(credential) }.getOrNull()
+            val status = if (mutable.value.voiceAllowed) runCatching { client.voiceStatus(credential) }.getOrNull() else null
             mutable.update { it.copy(voice = it.voice.copy(
                 canSpeak = status?.speak == true, canListen = status?.speak == true && status.listen,
                 voices = status?.voices.orEmpty(), defaultVoice = status?.defaultVoice.orEmpty(),

@@ -84,4 +84,10 @@ class HermesStreamTest {
         val status = parseHermesStatus(JSONObject("""{"configured":true,"reachable":true,"name":"","memory":true}"""))
         assertEquals(HermesStatus(true, true, "Hermes", true), status)
     }
+
+    @Test
+    fun statusReadsTheVoiceAndQuickSwitches() {
+        val status = parseHermesStatus(JSONObject("""{"configured":true,"reachable":true,"name":"L","memory":true,"features":{"voice":false,"quick":false}}"""))
+        assertEquals(HermesStatus(true, true, "L", true, voice = false, quick = false), status)
+    }
 }
