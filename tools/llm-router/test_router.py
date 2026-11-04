@@ -44,7 +44,7 @@ class RouterTest(unittest.TestCase):
 
     def ask(self, model="gemma-4-mochi"):
         c = http.client.HTTPConnection("127.0.0.1", self.front.server_address[1], timeout=10)
-        c.request("POST", "/v1/chat/completions", json.dumps({"model": model, "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "hi"}]}), {"Content-Type": "application/json"})
+        c.request("POST", "/v1/chat/completions", json.dumps({"model": model, "tools": [{"t": 1}], "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "hi"}]}), {"Content-Type": "application/json"})
         r = c.getresponse()
         return r.status, r.read()
 
@@ -77,6 +77,7 @@ class RouterTest(unittest.TestCase):
         self.assertEqual(request["max_tokens"], 1)
         self.assertEqual(request["messages"][0], {"role": "system", "content": "s"})
         self.assertIsNone(router.capture_prefix(json.dumps({"messages": [{"role": "user", "content": "x"}]}).encode()))
+        self.assertIsNone(router.capture_prefix(json.dumps({"messages": [{"role": "system", "content": "tiny"}]}).encode()))
 
 
 if __name__ == "__main__":

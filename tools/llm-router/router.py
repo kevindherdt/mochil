@@ -56,8 +56,8 @@ def capture_prefix(body):
     except ValueError:
         return None
     messages = data.get("messages") if isinstance(data, dict) else None
-    if not messages or messages[0].get("role") != "system":
-        return None
+    if not messages or messages[0].get("role") != "system" or not data.get("tools"):
+        return None  # side requests (titles, summaries) have no tools and a tiny prompt: not worth preparing
     return {"system": messages[0], "tools": data.get("tools")}
 
 
