@@ -40,7 +40,11 @@ class HermesMicrophone(private val handlers: TalkHandlers) : TalkMicrophone {
         vad.reset()
         running = true
         audio.startRecording()
-        worker = thread(name = "hermes-microphone", isDaemon = true) { loop(audio) }
+        worker = thread(name = "hermes-microphone", isDaemon = true) {
+            // An error on this thread would close the whole app, so every failure is reported instead (the microphone
+            // can be taken away by a call, a Bluetooth change or another app).
+            try { loop(audio) } catch (error: Throwable) { if (running) { running = false; main.post { handlers.onError(error) } } }
+        }
     }
 
     private fun loop(audio: AudioRecord) {
@@ -51,6 +55,7 @@ class HermesMicrophone(private val handlers: TalkHandlers) : TalkMicrophone {
             var read = 0
             while (read < BLOCK && running) {
                 val count = audio.read(block, read, BLOCK - read)
+                if (count == AudioRecord.ERROR_DEAD_OBJECT) throw IllegalStateException("The microphone was taken by another app")
                 if (count <= 0) { if (!running) return; Thread.sleep(5); continue }
                 read += count
             }

@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.105",
+   "date": "2026-11-04",
+   "fixed": [
+    "Talking with the assistant: if the microphone is taken away while you talk (a call, a Bluetooth change, another app), the app now stops listening and says so, instead of possibly closing and sending you to the home screen"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.104",
    "date": "2026-11-04",
    "fixed": [

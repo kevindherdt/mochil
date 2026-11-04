@@ -79,7 +79,7 @@ class HermesTalk(
             set(TalkMode.Hearing)
         }
         override fun onUtterance(wav: ByteArray, ms: Int) = heard(wav, ms)
-        override fun onError(error: Throwable) = this@HermesTalk.onError(error)
+        override fun onError(error: Throwable) { this@HermesTalk.onError(error); stop() } // the microphone itself failed
     }
 
     fun toggle() {
