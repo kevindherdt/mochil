@@ -48,5 +48,41 @@ def set_speaker_volume(volume: float, room: str = "living room") -> str:
     return safely(lambda: actions().set_volume(volume, room))
 
 
+@server.tool()
+def pause_music(room: str = "living room") -> str:
+    """Pause the music on a speaker (it can be resumed)."""
+    return safely(lambda: actions().pause_music(room))
+
+
+@server.tool()
+def resume_music(room: str = "living room") -> str:
+    """Continue paused music on a speaker."""
+    return safely(lambda: actions().resume_music(room))
+
+
+@server.tool()
+def volume_up(room: str = "living room") -> str:
+    """A little louder (5 points), never above 30 percent."""
+    return safely(lambda: actions().change_volume("up", room))
+
+
+@server.tool()
+def volume_down(room: str = "living room") -> str:
+    """A little quieter (5 points)."""
+    return safely(lambda: actions().change_volume("down", room))
+
+
+@server.tool()
+def mute_speaker(muted: bool = True, room: str = "living room") -> str:
+    """Mute (muted true) or unmute (muted false) a speaker without stopping the music."""
+    return safely(lambda: actions().set_muted(muted, room))
+
+
+@server.tool()
+def whats_playing(room: str = "") -> str:
+    """What the speakers are playing right now, with volume. Leave `room` empty to check all of them."""
+    return safely(lambda: actions().whats_playing(room))
+
+
 if __name__ == "__main__":
     server.run()

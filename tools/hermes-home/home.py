@@ -175,6 +175,61 @@ class Home:
         return "Volume in the %s is now %d%% (never louder than %d%%)." % (room_name, round(level * 100), round(MAX_VOLUME * 100))
 
 
+    def pause_music(self, room="living room"):
+        room_name, entity = self.entity_for(room)
+        state = self._state(entity)["state"]
+        if state != "playing":
+            return "Nothing is playing in the %s (it is %s)." % (room_name, state)
+        self._service("media_pause", entity)
+        self.sleep(1)
+        return "Paused the music in the %s (state: %s)." % (room_name, self._state(entity)["state"])
+
+    def resume_music(self, room="living room"):
+        room_name, entity = self.entity_for(room)
+        state = self._state(entity)["state"]
+        if state == "playing":
+            return "The %s is already playing." % room_name
+        if state != "paused":
+            return "There is nothing paused in the %s (it is %s). Ask me to play a station instead." % (room_name, state)
+        self._service("media_play", entity)
+        self.sleep(1)
+        return "Resumed the music in the %s (state: %s)." % (room_name, self._state(entity)["state"])
+
+    def change_volume(self, direction, room="living room", step=0.05):
+        """A little louder or quieter, from where it is now; never above MAX_VOLUME."""
+        room_name, entity = self.entity_for(room)
+        current = self._state(entity)["attributes"].get("volume_level")
+        if current is None:
+            return "The %s does not report a volume right now (it may be off). Start something first, or give me a level." % room_name
+        change = abs(float(step)) if direction == "up" else -abs(float(step))
+        level = clamp_volume(float(current) + change)
+        self._service("volume_set", entity, volume_level=level)
+        return "Volume in the %s is now %d%% (never louder than %d%%)." % (room_name, round(level * 100), round(MAX_VOLUME * 100))
+
+    def set_muted(self, muted, room="living room"):
+        room_name, entity = self.entity_for(room)
+        self._service("volume_mute", entity, is_volume_muted=bool(muted))
+        return "The %s is now %s." % (room_name, "muted" if muted else "unmuted")
+
+    def whats_playing(self, room=""):
+        """What each speaker (or one speaker) is doing right now."""
+        names = [self.entity_for(room)[0]] if room else sorted(self.speakers)
+        lines = []
+        for name in names:
+            try:
+                state = self._state(self.speakers[name])
+            except urllib.error.URLError:
+                lines.append("%s: not reachable" % name)
+                continue
+            a = state["attributes"]
+            what = a.get("media_title") or a.get("media_content_id") or ""
+            volume = a.get("volume_level")
+            detail = "%s%s%s" % (state["state"], ", " + str(what)[:60] if what and state["state"] in ("playing", "paused") else "",
+                                 ", volume %d%%" % round(volume * 100) if volume is not None else "")
+            lines.append("%s: %s%s" % (name, detail, " (muted)" if a.get("is_volume_muted") else ""))
+        return "\n".join(lines)
+
+
 def from_env():
     return Home(os.environ.get("HASS_URL", "http://127.0.0.1:8123"), os.environ["HASS_TOKEN"],
                 speakers_from_env(os.environ.get("HOME_SPEAKERS") or "living room=media_player.living_room_speaker"))

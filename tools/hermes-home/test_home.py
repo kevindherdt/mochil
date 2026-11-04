@@ -76,6 +76,28 @@ class HomeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             Fake([st("playing")], results).find_station("radio maria", "NL")
 
+    def test_pause_resume_and_relative_volume(self):
+        h = Fake([st("playing"), st("paused")])
+        self.assertIn("Paused", h.pause_music())
+        self.assertEqual(h.calls[0][0], "media_pause")
+        h = Fake([st("idle")])
+        self.assertIn("Nothing is playing", h.pause_music())
+        h = Fake([st("paused"), st("playing")])
+        self.assertIn("Resumed", h.resume_music())
+        h = Fake([{"state": "playing", "attributes": {"volume_level": 0.28}}])
+        self.assertIn("30%", h.change_volume("up"))
+        self.assertEqual(h.calls[0][1]["volume_level"], 0.3)
+        h = Fake([{"state": "playing", "attributes": {"volume_level": 0.15}}])
+        h.change_volume("down")
+        self.assertAlmostEqual(h.calls[0][1]["volume_level"], 0.10)
+        h = Fake([{"state": "off", "attributes": {}}])
+        self.assertIn("does not report a volume", h.change_volume("up"))
+
+    def test_whats_playing_lists_every_speaker_with_its_state(self):
+        h = Fake([{"state": "playing", "attributes": {"media_title": "Song", "volume_level": 0.15, "is_volume_muted": False}}])
+        text = h.whats_playing()
+        self.assertIn("living room: playing, Song, volume 15%", text)
+
     def test_a_failed_mute_does_not_stop_the_music(self):
         h = Fake([st("playing")])
         original = h._request
