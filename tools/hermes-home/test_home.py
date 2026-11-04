@@ -63,6 +63,19 @@ class HomeTest(unittest.TestCase):
         self.assertIn("Stopped", h.stop_music())
         self.assertEqual([c[0] for c in h.calls], ["media_stop"])
 
+    def test_home_countries_beat_listener_counts_and_a_named_country_beats_both(self):
+        results = [{"name": "Radio Maria", "countrycode": "UG", "url_resolved": "http://ug", "clickcount": 900, "bitrate": 64},
+                   {"name": "Radio Maria Vlaanderen", "countrycode": "BE", "url_resolved": "http://be", "clickcount": 30, "bitrate": 128},
+                   {"name": "Radio Maria", "countrycode": "NL", "url_resolved": "http://nl", "clickcount": 60, "bitrate": 128}]
+        self.assertEqual(home.pick_station(results, "radio maria", "", ["BE", "NL"])["url_resolved"], "http://be")
+        self.assertEqual(home.pick_station(results, "radio maria", "NL", ["BE", "NL"])["url_resolved"], "http://nl")
+        self.assertEqual(home.pick_station(results, "radio maria", "", [])["url_resolved"], "http://ug")
+
+    def test_a_named_country_without_that_station_is_reported_not_swapped(self):
+        results = [{"name": "Radio Maria", "countrycode": "IT", "url_resolved": "http://it", "clickcount": 5, "bitrate": 64}]
+        with self.assertRaises(ValueError):
+            Fake([st("playing")], results).find_station("radio maria", "NL")
+
     def test_a_failed_mute_does_not_stop_the_music(self):
         h = Fake([st("playing")])
         original = h._request

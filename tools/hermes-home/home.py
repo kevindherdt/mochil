@@ -5,8 +5,10 @@ reliably follow a four-step routine. So the routine lives here, in code: mute, p
 volume, unmute, and check the result. It can only touch the speakers listed in HOME_SPEAKERS, and never goes louder
 than MAX_VOLUME. Reads HASS_URL and HASS_TOKEN from the environment; the token is never printed or returned.
 """
+import contextlib
 import json
 import os
+import socket
 import time
 import urllib.error
 import urllib.parse
@@ -22,7 +24,20 @@ KNOWN_STATIONS = {
     "klara": "http://icecast.vrtcdn.be/klara-high.mp3",
     "mnm": "http://icecast.vrtcdn.be/mnm-high.mp3",
 }
-DIRECTORY = "https://de1.api.radio-browser.info/json/stations/byname/"
+DIRECTORIES = ["de1", "de2", "nl1", "at1", "fi1"]  # mirrors of the public Radio Browser directory
+DIRECTORY = "https://{mirror}.api.radio-browser.info/json/stations/byname/"
+HOME_COUNTRIES = ["BE", "NL"]  # preferred when the request does not say where a station is from
+
+
+@contextlib.contextmanager
+def ipv4_only():
+    """This machine has no working IPv6 route, and some mirrors answer on it first, so only use IPv4 here."""
+    real = socket.getaddrinfo
+    socket.getaddrinfo = lambda host, port, family=0, *a, **k: real(host, port, socket.AF_INET, *a, **k)
+    try:
+        yield
+    finally:
+        socket.getaddrinfo = real
 
 
 def speakers_from_env(text):
@@ -43,13 +58,23 @@ def clamp_volume(value):
     return max(0.0, min(MAX_VOLUME, number))
 
 
-def pick_station(results):
-    """The best directory match: working, highest bitrate among the most listened to."""
+def pick_station(results, query="", country="", preferred=None):
+    """The best directory match. A named country wins, then the home countries, then a name that matches exactly,
+    then the most listened to, then the best bitrate."""
     usable = [s for s in results if s.get("url_resolved") and s.get("lastcheckok", 1)]
     if not usable:
         return None
-    usable.sort(key=lambda s: (-int(s.get("clickcount") or 0), -int(s.get("bitrate") or 0)))
-    return usable[0]
+    order = [country.upper()] if country else list(preferred or [])
+    wanted = query.strip().lower()
+
+    def score(s):
+        code = (s.get("countrycode") or "").upper()
+        place = order.index(code) if code in order else len(order)
+        name = (s.get("name") or "").strip().lower()
+        match = 0 if name == wanted else 1 if name.startswith(wanted) else 2
+        return (place, match, -int(s.get("clickcount") or 0), -int(s.get("bitrate") or 0))
+
+    return sorted(usable, key=score)[0]
 
 
 class Home:
@@ -69,8 +94,15 @@ class Home:
             return json.loads(response.read() or b"null")
 
     def _fetch_json(self, url):
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "bobobooks-home/1"}), timeout=10) as response:
-            return json.loads(response.read())
+        """`url` has {mirror} where the mirror goes; the next mirror is tried when one does not answer."""
+        last = None
+        for mirror in DIRECTORIES:
+            try:
+                with ipv4_only(), urllib.request.urlopen(urllib.request.Request(url.replace("{mirror}", mirror), headers={"User-Agent": "bobobooks-home/1"}), timeout=8) as response:
+                    return json.loads(response.read())
+            except (urllib.error.URLError, OSError, ValueError) as error:
+                last = error
+        raise ValueError("The station directory did not answer (%s)" % (str(last)[:80],))
 
     def _service(self, service, entity, **data):
         return self._request("POST", "/api/services/media_player/" + service, {"entity_id": entity, **data})
@@ -92,13 +124,14 @@ class Home:
         known = KNOWN_STATIONS.get(text.lower())
         if known:
             return text, known
-        query = DIRECTORY + urllib.parse.quote(text) + "?limit=15&hidebroken=true&order=clickcount&reverse=true"
-        if country:
-            query += "&countrycode=" + urllib.parse.quote(country.upper()[:2])
-        found = pick_station(self.fetch_json(query))
+        query = DIRECTORY + urllib.parse.quote(text) + "?limit=60&hidebroken=true&order=clickcount&reverse=true"
+        found = pick_station(self.fetch_json(query), text, country, HOME_COUNTRIES)
         if not found:
             raise ValueError("I could not find a station called " + text)
-        return found.get("name", text).strip(), found["url_resolved"]
+        place = (found.get("countrycode") or "").upper()
+        if country and place != country.upper():
+            raise ValueError("I could not find a station called %s in %s" % (text, country.upper()))
+        return "%s%s" % (found.get("name", text).strip(), " (%s)" % place if place else ""), found["url_resolved"]
 
     # -- the actions ----------------------------------------------------------------------------------------------
     def play_radio(self, station, room="living room", volume=DEFAULT_VOLUME, country=""):
