@@ -182,3 +182,42 @@ class HermesAvatarTest {
         assertEquals("a", org.json.JSONObject(parseHermesAvatarInfo(org.json.JSONObject("""{"core":true,"selected":"gone","models":[{"id":"a"}]}"""))!!.model).getString("id"))
     }
 }
+
+class HermesActionsTest {
+    private fun book(json: String) = org.json.JSONObject(json)
+
+    @Test fun aBookIsOneLineWithAuthorSeriesAndProgress() {
+        assertEquals("- Dune by Frank Herbert (Dune #1), 40% read", bookLine(book("""{"title":"Dune","authors":["Frank Herbert"],"series":"Dune","series_index":1,"reading_progress":{"fraction":0.4}}""")))
+        assertEquals("- Emma by Jane Austen, finished", bookLine(book("""{"title":"Emma","authors":["Jane Austen"],"reading_progress":{"finished":true,"fraction":1}}""")))
+        assertEquals("- Untitled", bookLine(book("{}")))
+        assertEquals("- Odd (Set #1.5)", bookLine(book("""{"title":"Odd","series":"Set","series_index":1.5}""")))
+    }
+
+    @Test fun descriptionsLoseMarkupAndAreCut() {
+        assertEquals("Fish & chips", plainText("<p>Fish &amp; <b>chips</b></p>"))
+        val cut = plainText("word ".repeat(400), 50)
+        assertTrue(cut.endsWith("…") && cut.length <= 51)
+    }
+
+    @Test fun contextIsWrappedAndSplitBackApart() {
+        val wrapped = wrapContext("What is new?", "Recently added books:\n- A")
+        assertEquals(SplitContext("What is new?", "Recently added books:\n- A"), splitContext(wrapped))
+        assertEquals("Plain", wrapContext("Plain", ""))
+        assertEquals(SplitContext("Plain", ""), splitContext("Plain"))
+    }
+
+    @Test fun eachActionGathersItsOwnContext() = kotlinx.coroutines.runBlocking {
+        val asked = mutableListOf<String>()
+        val api: suspend (String) -> List<org.json.JSONObject> = { path ->
+            asked += path
+            if (path.startsWith("reading?finished")) throw java.io.IOException("down") else listOf(book("""{"title":"B","authors":["A"]}"""))
+        }
+        val recent = gatherContext(HERMES_ACTIONS.first { it.id == "recent" }, api)
+        assertEquals("Recently added books:\n- B by A", recent)
+        val next = gatherContext(HERMES_ACTIONS.first { it.id == "next" }, api)
+        assertTrue("one failing list does not stop the others", next.contains("Reading now:") && next.contains("Recently added:") && !next.contains("Recently finished"))
+        val chosen = gatherContext(HERMES_ACTIONS.first { it.id == "book" }, api, book("""{"title":"X","description":"<i>Nice</i>","library_name":"Books","language":"en"}"""))
+        assertEquals("- X\nLibrary: Books, language: en\nDescription: Nice", chosen)
+        assertEquals("", gatherContext(HERMES_ACTIONS.first { it.id == "polish" }, api))
+    }
+}

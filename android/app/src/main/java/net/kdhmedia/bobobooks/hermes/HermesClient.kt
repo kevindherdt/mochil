@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.network.MAX_ERROR_RESPONSE_BYTES
 import net.kdhmedia.bobobooks.network.readBoundedResponseText
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** The server refused or failed a chat request; the message is safe to show. */
@@ -100,6 +101,15 @@ class HermesClient {
                 in 200..299 -> parseHermesVoiceStatus(JSONObject(connection.inputStream.use { it.readBoundedResponseText() }))
                 else -> throw failure(connection)
             }
+        } finally { connection.disconnect() }
+    }
+
+    /** A list from the library, for quick-action context and the book picker. `path` is relative to /api/android/v1/. */
+    suspend fun library(credential: DeviceCredential, path: String): List<JSONObject> = withContext(Dispatchers.IO) {
+        val connection = openRaw(credential, "GET", path)
+        try {
+            if (connection.responseCode !in 200..299) throw failure(connection)
+            jsonObjects(JSONArray(connection.inputStream.use { it.readBoundedResponseText() }))
         } finally { connection.disconnect() }
     }
 

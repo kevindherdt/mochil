@@ -103,6 +103,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
     val snackbars = remember { SnackbarHostState() }
     var showMemories by rememberSaveable { mutableStateOf(false) }
     var showVoice by rememberSaveable { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) viewModel.toggleTalk() else viewModel.say("Allow the microphone to talk with her")
@@ -191,9 +192,9 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
                                 onError = { viewModel.say("Avatar: $it") },
                             )
                         }
-                        Messages(state, viewModel::remember, viewModel::readAloud, Modifier.weight(1f))
+                        Messages(state, viewModel::remember, viewModel::readAloud, { action -> if (action.pick) picking = true else viewModel.runAction(action) }, Modifier.weight(1f))
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-                        Composer(state, { viewModel.send(it) }, viewModel::stop, toggleTalk, viewModel::stopSpeaking)
+                        Composer(state, { viewModel.send(it) }, viewModel::stop, toggleTalk, viewModel::stopSpeaking) { action -> if (action.pick) picking = true else viewModel.runAction(action) }
                     }
                 }
             }
@@ -220,11 +221,12 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit) {
         )
     }
     if (showMemories) MemorySheet(state, viewModel::loadMemories) { showMemories = false }
+    if (picking) BookPicker(viewModel, onPick = { book -> picking = false; viewModel.runAction(HERMES_ACTIONS.first { it.id == "book" }, book) }) { picking = false }
     if (showVoice) VoiceSheet(state.voice, state.avatar != null, state.showAvatar, viewModel) { showVoice = false }
 }
 
 @Composable
-private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRead: (String) -> Unit, modifier: Modifier) {
+private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRead: (String) -> Unit, onAction: (HermesAction) -> Unit, modifier: Modifier) {
     val listState = rememberLazyListState()
     val last = state.messages.lastOrNull()
     LaunchedEffect(state.messages.size, last?.text?.length, state.steps.size) {
@@ -237,6 +239,11 @@ private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRea
             }
             Text(state.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 12.dp))
             Text("Say something to start the conversation.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            Column(Modifier.padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HERMES_ACTIONS.filter { it.id == "recent" || it.id == "next" }.forEach { action ->
+                    androidx.compose.material3.OutlinedButton({ onAction(action) }, enabled = !state.busy) { Text(action.label) }
+                }
+            }
         }
         return
     }
@@ -253,6 +260,9 @@ private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRea
 private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, canRead: Boolean, onRemember: (String) -> Unit, onRead: (String) -> Unit) {
     val context = LocalContext.current
     val mine = message.fromUser
+    // A message sent by a quick action carries library context; show what was asked, with the context folded away.
+    val parts = remember(message.text) { if (mine) splitContext(message.text) else SplitContext(message.text, "") }
+    var showContext by rememberSaveable(message.text) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         Surface(
             shape = RoundedCornerShape(18.dp, 18.dp, if (mine) 4.dp else 18.dp, if (mine) 18.dp else 4.dp),
@@ -268,23 +278,32 @@ private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<Herme
                 }
                 if (message.text.isEmpty()) {
                     if (streaming && steps.isEmpty()) Text("…", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { contentDescription = "Typing" })
-                } else SelectionContainer { Text(message.text, style = MaterialTheme.typography.bodyLarge) }
+                } else SelectionContainer { Text(parts.prompt, style = MaterialTheme.typography.bodyLarge) }
+                if (parts.context.isNotEmpty()) {
+                    Text(
+                        if (showContext) "Hide library context" else "Library context sent with this",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { showContext = !showContext }.padding(vertical = 4.dp),
+                    )
+                    if (showContext) Text(parts.context, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         if (!streaming && message.text.isNotEmpty()) Row {
             IconButton({
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("message", message.text))
+                clipboard.setPrimaryClip(ClipData.newPlainText("message", parts.prompt))
             }, Modifier.size(36.dp)) { Icon(Icons.Default.ContentCopy, "Copy", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            IconButton({ onRemember(message.text) }, Modifier.size(36.dp)) { Icon(Icons.Default.FavoriteBorder, "Remember this", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton({ onRemember(parts.prompt) }, Modifier.size(36.dp)) { Icon(Icons.Default.FavoriteBorder, "Remember this", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (canRead && !mine) IconButton({ onRead(message.text) }, Modifier.size(36.dp)) { Icon(Icons.Default.VolumeUp, "Read aloud", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
 
 @Composable
-private fun Composer(state: HermesChatState, onSend: (String) -> Unit, onStop: () -> Unit, onTalk: () -> Unit, onStopSpeaking: () -> Unit) {
+private fun Composer(state: HermesChatState, onSend: (String) -> Unit, onStop: () -> Unit, onTalk: () -> Unit, onStopSpeaking: () -> Unit, onAction: (HermesAction) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
+    var menu by remember { mutableStateOf(false) }
     val talking = state.talk != TalkMode.Off
     Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
         if (talking || state.speaking) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -301,6 +320,17 @@ private fun Composer(state: HermesChatState, onSend: (String) -> Unit, onStop: (
             if (state.speaking) TextButton(onStopSpeaking) { Text("Stop talking") }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box {
+                IconButton({ menu = true }, Modifier.size(52.dp), enabled = !state.busy) { Icon(Icons.Default.Add, "Quick actions") }
+                DropdownMenu(menu, { menu = false }) {
+                    HERMES_ACTIONS.forEach { action ->
+                        DropdownMenuItem(
+                            text = { Column { Text(action.label); Text(action.hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                            onClick = { menu = false; if (action.draft.isNotEmpty()) text = action.draft else onAction(action) },
+                        )
+                    }
+                }
+            }
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), maxLines = 5,
                 placeholder = { Text("Message ${state.name}") }, shape = RoundedCornerShape(24.dp),
@@ -378,6 +408,32 @@ private fun MemorySheet(state: HermesChatState, onRefresh: () -> Unit, onDismiss
                             HorizontalDivider()
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BookPicker(viewModel: HermesChatViewModel, onPick: (org.json.JSONObject) -> Unit, onDismiss: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<org.json.JSONObject>?>(null) }
+    LaunchedEffect(query) {
+        if (query.trim().length < 2) { results = null; return@LaunchedEffect }
+        kotlinx.coroutines.delay(220)
+        results = viewModel.searchBooks(query)
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().imePadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Which book?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search your books") })
+            val found = results
+            when {
+                found == null -> Unit
+                found.isEmpty() -> Text("No books found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> found.forEach { book ->
+                    Text(bookLine(book).removePrefix("- "), Modifier.fillMaxWidth().clickable { onPick(book) }.padding(vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

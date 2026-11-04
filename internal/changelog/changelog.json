@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.102",
+   "date": "2026-11-04",
+   "new": [
+    "Quick actions in the assistant chat: the + button next to the message box offers What's new in my library, What should I read next, Tell me about a book (pick one from a search), and Polish my text. A new chat also shows the first two as buttons",
+    "Each one sends your question together with what your library knows (recent books, what you are reading or finished, one book's description). The context is folded under the message as 'Library context sent with this', so you can always see exactly what she was given"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.101",
    "date": "2026-11-04",
    "fixed": [

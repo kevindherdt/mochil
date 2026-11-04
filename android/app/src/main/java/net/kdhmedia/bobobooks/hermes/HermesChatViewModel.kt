@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import org.json.JSONObject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -221,6 +222,22 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
             if (stored != null && stored.size >= before + 2 && stored.last().role == "assistant" && stored.last().text.isNotBlank()) return stored
         }
         return null
+    }
+
+    /** Sends a quick action's question with the library context it needs; a failure to gather it still sends the question. */
+    fun runAction(action: HermesAction, book: JSONObject? = null) {
+        if (mutable.value.busy) return
+        viewModelScope.launch {
+            val credential = credential() ?: return@launch
+            val context = runCatching { gatherContext(action, { path -> client.library(credential, path) }, book) }.getOrDefault("")
+            send(wrapContext(action.prompt, context))
+        }
+    }
+
+    /** Books matching a search, for the "Tell me about a book" picker. */
+    suspend fun searchBooks(query: String): List<JSONObject> {
+        val credential = credential() ?: return emptyList()
+        return runCatching { client.library(credential, "books?q=${java.net.URLEncoder.encode(query.trim(), "UTF-8")}&limit=8") }.getOrDefault(emptyList())
     }
 
     fun stop() { sending?.cancel() }
