@@ -1,0 +1,70 @@
+import unittest
+import urllib.error
+
+import home
+
+
+class Fake(home.Home):
+    def __init__(self, states, results=None):
+        super().__init__("http://ha", "x", {"living room": "media_player.living_room_speaker"}, fetch_json=lambda url: results or [], sleep=lambda s: None)
+        self.calls, self.states = [], list(states)
+
+    def _request(self, method, path, body=None):
+        if method == "POST":
+            self.calls.append((path.rsplit("/", 1)[1], body))
+            return []
+        state = self.states.pop(0) if len(self.states) > 1 else self.states[0]
+        return state
+
+
+def st(state, muted=False):
+    return {"state": state, "attributes": {"is_volume_muted": muted}}
+
+
+class HomeTest(unittest.TestCase):
+    def test_volume_is_capped_and_defaults_when_unreadable(self):
+        self.assertEqual(home.clamp_volume(0.9), 0.3)
+        self.assertEqual(home.clamp_volume("loud"), 0.15)
+        self.assertEqual(home.clamp_volume(-1), 0.0)
+
+    def test_speakers_come_from_the_setting_and_other_entities_are_refused(self):
+        self.assertEqual(home.speakers_from_env("living room=media_player.a, bed=switch.danger"), {"living room": "media_player.a"})
+        h = Fake([st("playing")])
+        with self.assertRaises(ValueError):
+            h.play_radio("klara", room="kitchen")
+
+    def test_play_mutes_first_then_plays_sets_volume_and_unmutes(self):
+        h = Fake([st("idle"), st("playing"), st("playing")])
+        text = h.play_radio("Klara", volume=0.9)
+        self.assertEqual([c[0] for c in h.calls], ["volume_mute", "play_media", "volume_set", "volume_mute"])
+        self.assertTrue(h.calls[0][1]["is_volume_muted"])
+        self.assertFalse(h.calls[3][1]["is_volume_muted"])
+        self.assertEqual(h.calls[2][1]["volume_level"], 0.3)
+        self.assertIn("Playing Klara", text)
+
+    def test_it_does_not_claim_success_when_the_speaker_never_plays(self):
+        h = Fake([st("idle")])
+        self.assertIn("not playing properly", h.play_radio("klara"))
+
+    def test_unknown_stations_are_looked_up_and_the_most_listened_working_one_wins(self):
+        results = [{"name": "A", "url_resolved": "http://a", "clickcount": 5, "bitrate": 128},
+                   {"name": "B", "url_resolved": "http://b", "clickcount": 50, "bitrate": 64},
+                   {"name": "C", "url_resolved": "", "clickcount": 99}]
+        h = Fake([st("playing")], results)
+        self.assertEqual(h.find_station("radio paradise"), ("B", "http://b"))
+        with self.assertRaises(ValueError):
+            Fake([st("playing")], []).find_station("nothing here")
+
+    def test_a_failed_mute_does_not_stop_the_music(self):
+        h = Fake([st("playing")])
+        original = h._request
+        def flaky(method, path, body=None):
+            if path.endswith("volume_mute") and body.get("is_volume_muted"):
+                raise urllib.error.URLError("busy")
+            return original(method, path, body)
+        h._request = flaky
+        self.assertIn("Playing", h.play_radio("mnm"))
+
+
+if __name__ == "__main__":
+    unittest.main()
