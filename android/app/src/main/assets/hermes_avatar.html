@@ -15,6 +15,7 @@
 // The same avatar code as the website (/assets/hermes-avatar.js). Here her voice is played by the phone, not by the
 // browser, so the app sends the loudness of what is playing and this page presents it as the analyser the avatar reads.
 import { createAvatar } from "/assets/hermes-avatar.js";
+import { sceneCss } from "/assets/hermes-scenes.js";
 
 let level = 0;
 const analyser = () => ({ fftSize: 256, getFloatTimeDomainData(samples) { samples.fill(level); } });
@@ -29,6 +30,11 @@ window.hermesAvatar = {
   level: (value) => { level = value; },
   react: (text) => avatar.react(text),
   calm: () => avatar.calm(),
+  // The saved background (a scene, or the picture uploaded on the website) and where she sits in the frame.
+  look: (look) => {
+    document.body.style.background = sceneCss(look.scene, look.image ? `/api/avatar/background?v=${look.image}` : "");
+    avatar.setFrame(look.frame);
+  },
   hide: () => avatar.hide(),
 };
 Android.ready();

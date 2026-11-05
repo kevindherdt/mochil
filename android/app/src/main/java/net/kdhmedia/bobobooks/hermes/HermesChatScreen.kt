@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,6 +61,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -186,7 +188,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlay
                         val deviceCredential = remember(state.avatar) { viewModel.deviceCredential() }
                         if (state.avatar != null && state.showAvatar && !keyboardUp && deviceCredential != null) {
                             HermesAvatarView(
-                                credential = deviceCredential, info = state.avatar!!.model, level = viewModel::voiceLevel,
+                                credential = deviceCredential, info = state.avatar!!.model, look = state.avatar!!.lookJson(), level = viewModel::voiceLevel,
                                 reply = if (state.busy) state.messages.lastOrNull()?.takeIf { it.role == "assistant" }?.text.orEmpty() else "",
                                 speaking = state.speaking, modifier = Modifier.fillMaxWidth().height(220.dp),
                                 onError = { viewModel.say("Avatar: $it") },
@@ -384,6 +386,7 @@ private fun VoiceSheet(voice: HermesVoiceState, avatar: HermesAvatarInfo?, showA
                     avatar.choices.forEach { item -> DropdownMenuItem(text = { Text(item.label) }, onClick = { viewModel.chooseAvatar(item.id); pickAvatar = false }) }
                 }
             }
+            if (avatar != null && showAvatar) AvatarLook(avatar, viewModel)
             if (hasAvatar) VoiceRow("Show her avatar", "The character above the chat. Her mouth moves with her voice.", showAvatar, viewModel::setShowAvatar)
             if (voice.canSpeak) VoiceRow("Read replies aloud", "Speaks each sentence as it arrives.", voice.speakReplies, viewModel::setSpeakReplies)
             if (voice.canSpeak) Box {
@@ -467,5 +470,35 @@ private fun BookPicker(viewModel: HermesChatViewModel, onPick: (org.json.JSONObj
                 }
             }
         }
+    }
+}
+
+/** Background and position of the avatar. The avatar is above the sheet, so every change can be watched as it is made. */
+@Composable
+private fun AvatarLook(avatar: HermesAvatarInfo, viewModel: HermesChatViewModel) {
+    var open by remember { mutableStateOf(false) }
+    val scenes = HermesAvatarScenes + if (avatar.image > 0) listOf("image" to "My picture") else emptyList()
+    Box {
+        Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text("Background"); Text("What is behind her. Shared with the website.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(scenes.firstOrNull { it.first == avatar.scene }?.second ?: "Soft (default)", color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
+        }
+        DropdownMenu(open, { open = false }) {
+            scenes.forEach { (id, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { viewModel.setScene(id); open = false }) }
+        }
+    }
+    Text("Position", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+    val frame = avatar.frame
+    FrameSlider("Size", frame.zoom, 0.6f..2.2f, { viewModel.previewFrame(frame.copy(zoom = it)) }, viewModel::saveFrame)
+    FrameSlider("Left / right", frame.x, -1f..1f, { viewModel.previewFrame(frame.copy(x = it)) }, viewModel::saveFrame)
+    FrameSlider("Up / down", frame.y, -1f..1f, { viewModel.previewFrame(frame.copy(y = it)) }, viewModel::saveFrame)
+    TextButton({ viewModel.previewFrame(HermesAvatarFrame()); viewModel.saveFrame() }, enabled = frame != HermesAvatarFrame()) { Text("Reset position") }
+}
+
+@Composable
+private fun FrameSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, onDone: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp))
+        Slider(value.coerceIn(range), onChange, Modifier.weight(1f), valueRange = range, onValueChangeFinished = onDone)
     }
 }

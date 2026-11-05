@@ -175,6 +175,19 @@ class HermesAvatarTest {
         assertEquals(mapOf("Ice" to "alba"), info.voices)
     }
 
+    @Test fun theSavedBackgroundAndPositionComeWithTheAvatar() {
+        val info = parseHermesAvatarInfo(org.json.JSONObject("""{"core":true,"selected":"Ice","models":[{"id":"Ice"}],"scene":"night","image":42,"frames":{"Ice":{"zoom":1.4,"x":0.1,"y":-0.2},"Other":{"zoom":2,"x":0,"y":0}}}"""))!!
+        assertEquals("night", info.scene)
+        assertEquals(HermesAvatarFrame(1.4f, 0.1f, -0.2f), info.frame)
+        val look = org.json.JSONObject(info.lookJson())
+        assertEquals("night", look.getString("scene"))
+        assertEquals(42L, look.getLong("image"))
+        assertEquals(1.4, look.getJSONObject("frame").getDouble("zoom"), 0.001)
+        val plain = parseHermesAvatarInfo(org.json.JSONObject("""{"core":true,"selected":"Ice","models":[{"id":"Ice"}]}"""))!!
+        assertEquals("", plain.scene)
+        assertEquals(HermesAvatarFrame(), plain.frame)
+    }
+
     @Test fun theOriginIsTheServersSchemeAndHost() {
         assertEquals("https://books.example", avatarOrigin("https://books.example/"))
         assertEquals("https://10.0.2.2:18443", avatarOrigin("https://10.0.2.2:18443"))

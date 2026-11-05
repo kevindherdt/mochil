@@ -22,7 +22,20 @@ data class HermesVoice(val id: String, val name: String)
 /** The avatar the server shows: the chosen model as the page needs it (JSON text), and the voice kept for it, if any. */
 data class HermesAvatarChoice(val id: String, val label: String)
 
-data class HermesAvatarInfo(val model: String, val voice: String, val id: String = "", val choices: List<HermesAvatarChoice> = emptyList(), val voices: Map<String, String> = emptyMap())
+/** How the avatar sits and what is behind her: zoom 1 is the default, x and y move her by up to half the frame. */
+data class HermesAvatarFrame(val zoom: Float = 1f, val x: Float = 0f, val y: Float = 0f)
+
+data class HermesAvatarInfo(
+    val model: String, val voice: String, val id: String = "", val choices: List<HermesAvatarChoice> = emptyList(), val voices: Map<String, String> = emptyMap(),
+    val scene: String = "", val frame: HermesAvatarFrame = HermesAvatarFrame(), val image: Long = 0,
+) {
+    /** What the avatar page needs to draw the background and place her. */
+    fun lookJson(): String = JSONObject().put("scene", scene).put("image", image)
+        .put("frame", JSONObject().put("zoom", frame.zoom.toDouble()).put("x", frame.x.toDouble()).put("y", frame.y.toDouble())).toString()
+}
+
+/** The backgrounds the website offers, in the same order. "image" is only offered when a picture has been uploaded there. */
+val HermesAvatarScenes = listOf("" to "Soft (default)", "room" to "Cosy room", "night" to "Night window", "sunset" to "Sunset", "studio" to "Studio", "mint" to "Mint")
 
 data class HermesMemory(val text: String, val date: String)
 
@@ -115,5 +128,7 @@ internal fun parseHermesAvatarInfo(root: JSONObject): HermesAvatarInfo? {
     val saved = root.optJSONObject("voices")
     val voices = saved?.keys()?.asSequence()?.associateWith { saved.optString(it) }.orEmpty()
     val choices = all.map { HermesAvatarChoice(it.optString("id"), if (it.optString("id") == ".") it.optString("name") else it.optString("id")) }
-    return HermesAvatarInfo(chosen.toString(), voices[chosen.optString("id")].orEmpty(), chosen.optString("id"), choices, voices)
+    val frameJson = root.optJSONObject("frames")?.optJSONObject(chosen.optString("id"))
+    val frame = frameJson?.let { HermesAvatarFrame(it.optDouble("zoom", 1.0).toFloat(), it.optDouble("x", 0.0).toFloat(), it.optDouble("y", 0.0).toFloat()) } ?: HermesAvatarFrame()
+    return HermesAvatarInfo(chosen.toString(), voices[chosen.optString("id")].orEmpty(), chosen.optString("id"), choices, voices, root.optString("scene"), frame, root.optLong("image"))
 }

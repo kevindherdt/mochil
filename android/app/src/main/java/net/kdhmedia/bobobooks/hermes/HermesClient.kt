@@ -135,6 +135,16 @@ class HermesClient {
         } finally { connection.disconnect() }
     }
 
+    /** Saves the background and/or where one model sits; the website shows the same choice. */
+    suspend fun saveAvatarLook(credential: DeviceCredential, body: JSONObject) = withContext(Dispatchers.IO) {
+        val connection = openRaw(credential, "PUT", "avatar/look")
+        try {
+            connection.doOutput = true
+            connection.outputStream.use { it.write(body.toString().encodeToByteArray()) }
+            if (connection.responseCode !in 200..299) throw failure(connection)
+        } finally { connection.disconnect() }
+    }
+
     /** Loads the speech model ahead of the first sentence. Never fails the caller. */
     suspend fun warm(credential: DeviceCredential, voice: String?) = withContext(Dispatchers.IO) {
         runCatching {

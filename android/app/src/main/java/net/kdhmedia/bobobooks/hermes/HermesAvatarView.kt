@@ -32,6 +32,7 @@ import org.json.JSONObject
 fun HermesAvatarView(
     credential: DeviceCredential,
     info: String,
+    look: String,
     level: () -> Float,
     reply: String,
     speaking: Boolean,
@@ -66,6 +67,8 @@ fun HermesAvatarView(
     )
 
     LaunchedEffect(ready, info) { if (ready) webView?.evaluateJavascript("hermesAvatar.show($info)", null) }
+    // The background and where she sits: set when the page is ready, and again whenever either changes.
+    LaunchedEffect(ready, look) { if (ready) webView?.evaluateJavascript("hermesAvatar.look($look)", null) }
     LaunchedEffect(ready, reply) { if (ready && reply.isNotEmpty()) webView?.evaluateJavascript("hermesAvatar.react(${JSONObject.quote(reply)})", null) }
     LaunchedEffect(ready, speaking) { if (ready && !speaking) webView?.evaluateJavascript("hermesAvatar.calm()", null) }
     // The mouth follows what is playing right now, about thirty times a second, and rests when nothing plays.
@@ -134,6 +137,7 @@ private class AvatarWebClient(private val origin: String, private val token: Str
         path.endsWith(".js") -> "text/javascript"
         path.endsWith(".json") -> "application/json"
         path.endsWith(".png") -> "image/png"
+        path.endsWith(".jpg") || path.endsWith(".jpeg") -> "image/jpeg"
         else -> "application/octet-stream"
     }
 }

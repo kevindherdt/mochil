@@ -275,6 +275,26 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
                 .onFailure { error -> mutable.update { it.copy(notice = error.message ?: "Could not change the avatar") } }
         }
     }
+    /** Changes what is behind her; the page redraws at once and the choice is saved on the server. */
+    fun setScene(scene: String) {
+        val credential = credential() ?: return
+        mutable.update { state -> state.copy(avatar = state.avatar?.copy(scene = scene)) }
+        viewModelScope.launch {
+            runCatching { client.saveAvatarLook(credential, JSONObject().put("scene", scene)) }
+                .onFailure { error -> mutable.update { it.copy(notice = error.message ?: "Could not save the background") } }
+        }
+    }
+    /** Moves the picture while a slider is dragged (nothing is sent until [saveFrame]). */
+    fun previewFrame(frame: HermesAvatarFrame) = mutable.update { state -> state.copy(avatar = state.avatar?.copy(frame = frame)) }
+    fun saveFrame() {
+        val credential = credential() ?: return
+        val avatar = mutable.value.avatar ?: return
+        viewModelScope.launch {
+            val frame = JSONObject().put("model", avatar.id).put("zoom", avatar.frame.zoom.toDouble()).put("x", avatar.frame.x.toDouble()).put("y", avatar.frame.y.toDouble())
+            runCatching { client.saveAvatarLook(credential, JSONObject().put("frame", frame)) }
+                .onFailure { error -> mutable.update { it.copy(notice = error.message ?: "Could not save the position") } }
+        }
+    }
     /** The avatar page was killed by the phone (memory). Hide it so the chat keeps working, and say how to bring it back. */
     fun avatarCrashed() {
         preferences.edit().putBoolean("avatar", false).apply()

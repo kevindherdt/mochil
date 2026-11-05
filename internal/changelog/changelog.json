@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.112",
+   "date": "2026-11-05",
+   "new": [
+    "Hermes avatar: shows the background and position saved on the website, and Chat settings can change both"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.111",
    "date": "2026-11-05",
    "new": [
