@@ -87,35 +87,35 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 	}
 	if cfg.VideoState != "" {
 		var err error
-		m.videoProgress, err = video.OpenProgressStore(cfg.VideoState)
+		m.videoProgress, err = openRecovering("video progress", cfg.VideoState, func() (*video.ProgressStore, error) { return video.OpenProgressStore(cfg.VideoState) })
 		if err != nil {
 			return fmt.Errorf("open video progress store: %w", err)
 		}
 	}
 	if cfg.AudioState != "" {
 		var err error
-		m.audioProgress, err = audio.OpenProgressStore(cfg.AudioState)
+		m.audioProgress, err = openRecovering("audio progress", cfg.AudioState, func() (*audio.ProgressStore, error) { return audio.OpenProgressStore(cfg.AudioState) })
 		if err != nil {
 			return fmt.Errorf("open audio progress store: %w", err)
 		}
 	}
 	if cfg.AudioQueueState != "" {
 		var err error
-		m.audioQueue, err = audio.OpenQueueStore(cfg.AudioQueueState)
+		m.audioQueue, err = openRecovering("audio queue", cfg.AudioQueueState, func() (*audio.QueueStore, error) { return audio.OpenQueueStore(cfg.AudioQueueState) })
 		if err != nil {
 			return fmt.Errorf("open audio queue store: %w", err)
 		}
 	}
 	if cfg.AudioFavoritesState != "" {
 		var err error
-		m.audioFavorites, err = audio.OpenQueueStore(cfg.AudioFavoritesState)
+		m.audioFavorites, err = openRecovering("audio favorites", cfg.AudioFavoritesState, func() (*audio.QueueStore, error) { return audio.OpenQueueStore(cfg.AudioFavoritesState) })
 		if err != nil {
 			return fmt.Errorf("open audio favorites store: %w", err)
 		}
 	}
 	if cfg.AudioPlaylistsState != "" {
 		var err error
-		m.audioPlaylists, err = audio.OpenPlaylistStore(cfg.AudioPlaylistsState)
+		m.audioPlaylists, err = openRecovering("audio playlists", cfg.AudioPlaylistsState, func() (*audio.PlaylistStore, error) { return audio.OpenPlaylistStore(cfg.AudioPlaylistsState) })
 		if err != nil {
 			return fmt.Errorf("open audio playlist store: %w", err)
 		}
@@ -194,7 +194,7 @@ func (m *multiServer) configureKoSync(cfg MultiConfig) error {
 		m.kosyncRemote = newKoSyncRemote(cfg.KoSyncServerURL, cfg.KoSyncUsername, cfg.KoSyncPassword)
 	} else if cfg.KoSyncEnabled {
 		var err error
-		m.kosync, err = newKoSyncStore(cfg.KoSyncDatabase, cfg.KoSyncRegistration)
+		m.kosync, err = openRecovering("KoSync", cfg.KoSyncDatabase, func() (*koSyncStore, error) { return newKoSyncStore(cfg.KoSyncDatabase, cfg.KoSyncRegistration) })
 		if err != nil {
 			return fmt.Errorf("open KoSync store: %w", err)
 		}
