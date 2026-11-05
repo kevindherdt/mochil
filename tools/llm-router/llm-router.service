@@ -1,11 +1,14 @@
 [Unit]
-Description=Router in front of Lyana's language model (desktop, else the Mac)
+Description=Router in front of Lyana's language model (desktop, else this server's own model if set up, else the Mac)
 After=network-online.target
 
 [Service]
 Environment=PRIMARY=http://192.168.50.20:1234
 Environment=FALLBACK=http://192.168.50.249:11434
 Environment=MODEL_MAP=gemma-4-mochi=maternion/ling-3.0-tiny:8b
+# Optional: a model on this server (see ../local-llm). Uncomment after it passes the benchmark.
+#Environment=LOCAL=http://127.0.0.1:11435
+#Environment=LOCAL_MODEL_MAP=gemma-4-mochi=maternion/ling-3.0-tiny:8b
 Environment=PORT=1235
 ExecStart=/usr/bin/python3 /mnt/data/DEV/opds/tools/llm-router/router.py
 Restart=always

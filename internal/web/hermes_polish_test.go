@@ -50,33 +50,52 @@ func polishServer(t *testing.T, note string, reply string, features map[string]b
 	return m, store.Items()[0].ID, &sent, path
 }
 
-func polishRequest(m *multiServer, page string) *httptest.ResponseRecorder {
+func polishCall(m *multiServer, method, page string) (int, map[string]any) {
 	w := httptest.NewRecorder()
-	m.apiHermes(w, httptest.NewRequest(http.MethodPost, "/api/hermes/polish", strings.NewReader(`{"library":"vault","page":"`+page+`"}`)))
-	return w
+	target := "/api/hermes/polish"
+	var body io.Reader
+	if method == http.MethodGet {
+		target += "?library=vault&page=" + page
+	} else {
+		body = strings.NewReader(`{"library":"vault","page":"` + page + `"}`)
+	}
+	m.apiHermes(w, httptest.NewRequest(method, target, body))
+	var state map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &state)
+	return w.Code, state
+}
+
+// polishAndWait starts the job and waits for it to leave "running", the way the page does.
+func polishAndWait(t *testing.T, m *multiServer, page string) (int, map[string]any) {
+	t.Helper()
+	code, state := polishCall(m, http.MethodPost, page)
+	if code != http.StatusAccepted {
+		return code, state
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if code, state = polishCall(m, http.MethodGet, page); state["status"] != "running" {
+			return code, state
+		}
+	}
+	t.Fatal("polish did not finish")
+	return 0, nil
 }
 
 func TestHermesPolishProposesWithoutSavingAndKeepsFrontMatter(t *testing.T) {
 	note := "---\ntags: [linux]\n---\nkeys\nsee [[Server]]\nrestart: sudo systemctl restart x\n"
 	reply := "# Keys\n\n- See [[Server]]\n- Restart: `sudo systemctl restart x`"
 	m, page, sent, path := polishServer(t, note, reply, nil)
-	w := polishRequest(m, page)
-	if w.Code != http.StatusOK {
-		t.Fatalf("polish = %d %s", w.Code, w.Body.String())
+	code, state := polishAndWait(t, m, page)
+	if code != http.StatusOK || state["status"] != "ready" {
+		t.Fatalf("polish = %d %v", code, state)
 	}
-	var got struct {
-		Original, Proposal, Revision string
-		Lost                         []string
-		Same, Writable               bool
+	got, _ := state["result"].(map[string]any)
+	proposal, _ := got["proposal"].(string)
+	if got["original"] != note || !strings.HasPrefix(proposal, "---\ntags: [linux]\n---\n# Keys") || !strings.HasSuffix(proposal, "`\n") {
+		t.Fatalf("proposal = %q", proposal)
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
-		t.Fatal(err)
-	}
-	if got.Original != note || !strings.HasPrefix(got.Proposal, "---\ntags: [linux]\n---\n# Keys") || !strings.HasSuffix(got.Proposal, "`\n") {
-		t.Fatalf("proposal = %q", got.Proposal)
-	}
-	if len(got.Lost) != 0 || got.Same || !got.Writable || got.Revision != vaultwriter.Revision([]byte(note)) {
-		t.Fatalf("response = %+v", got)
+	if lost, _ := got["lost"].([]any); len(lost) != 0 || got["same"] != false || got["writable"] != true || got["revision"] != vaultwriter.Revision([]byte(note)) {
+		t.Fatalf("result = %+v", got)
 	}
 	if strings.Contains(*sent, "tags: [linux]") || !strings.Contains(*sent, "see [[Server]]") {
 		t.Fatalf("front matter must stay out of the request: %s", *sent)
@@ -90,56 +109,67 @@ func TestHermesPolishReportsWhatTheProposalLost(t *testing.T) {
 	note := "keys\nsee [[Server]]\ntoken eyJhbGciOiJIUzI1NiJ9.abcdefghijklmnopqrstuvwxyz0123\n"
 	reply := "# Keys\n\nSee the server page.\nToken: eyJhbGciOiJ..."
 	m, page, _, _ := polishServer(t, note, reply, nil)
-	w := polishRequest(m, page)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "link: [[Serv") || !strings.Contains(w.Body.String(), "key or token:") {
-		t.Fatalf("lost items expected: %d %s", w.Code, w.Body.String())
+	_, state := polishAndWait(t, m, page)
+	raw, _ := json.Marshal(state)
+	if !strings.Contains(string(raw), "link: [[Serv") || !strings.Contains(string(raw), "key or token:") {
+		t.Fatalf("lost items expected: %s", raw)
 	}
-	if strings.Contains(w.Body.String(), "abcdefghijklmnopqrstuvwxyz0123\"") && strings.Contains(w.Body.String(), `"lost":["`+"key or token: eyJhbGciOiJIUzI1NiJ9.abcdefghijklmnopqrstuvwxyz0123") {
-		t.Fatalf("a secret was echoed in the lost list: %s", w.Body.String())
+	if strings.Contains(string(raw), `"lost":["key or token: eyJhbGciOiJIUzI1NiJ9.abcdefghijklmnopqrstuvwxyz0123`) {
+		t.Fatalf("a secret was echoed in the lost list: %s", raw)
 	}
 }
 
 func TestHermesPolishRefusesAnAnswerThatIsNotTheNoteAndHonoursTheSwitch(t *testing.T) {
 	note := strings.Repeat("a line of the note\n", 20)
 	m, page, _, _ := polishServer(t, note, "Sorry, I can't help with that.", nil)
-	// The reply starts before Hermes answers, so the refusal is an error in a 200 reply and nothing is proposed.
-	if w := polishRequest(m, page); !strings.Contains(w.Body.String(), `"error"`) || strings.Contains(w.Body.String(), `"proposal"`) {
-		t.Fatalf("a refusal must not be proposed: %d %s", w.Code, w.Body.String())
+	if _, state := polishAndWait(t, m, page); state["status"] != "failed" || state["result"] != nil {
+		t.Fatalf("a refusal must not be proposed: %v", state)
 	}
 	off, page, _, _ := polishServer(t, note, note, map[string]bool{"polish": false})
-	if w := polishRequest(off, page); w.Code != http.StatusForbidden {
-		t.Fatalf("switched off = %d", w.Code)
+	if code, _ := polishCall(off, http.MethodPost, page); code != http.StatusForbidden {
+		t.Fatalf("switched off = %d", code)
 	}
 }
 
-func TestHermesPolishKeepsTheConnectionAliveAndTakesTurns(t *testing.T) {
-	old := hermesKeepAlive
-	hermesKeepAlive = 15 * time.Millisecond
-	defer func() { hermesKeepAlive = old }()
+func TestPolishRunsOnAfterTheRequestAndCanBePickedUpOrStopped(t *testing.T) {
 	note := strings.Repeat("a line of the note\n", 20)
 	m, page, _, _ := polishServer(t, note, note, nil)
-	// A slow Hermes: the answer takes longer than several keep-alive intervals.
+	release := make(chan struct{})
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		time.Sleep(120 * time.Millisecond)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
 		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":`+strconv.Quote(note)+`}}]}`)
 	}))
 	defer slow.Close()
 	m.cfg.Hermes.URL = slow.URL
-	w := polishRequest(m, page)
-	body := w.Body.String()
-	if !strings.HasPrefix(body, "  ") || strings.TrimSpace(body) == "" {
-		t.Fatalf("expected blanks before the JSON, got %q", body[:min(len(body), 20)])
+
+	code, state := polishCall(m, http.MethodPost, page)
+	if code != http.StatusAccepted || state["status"] != "running" {
+		t.Fatalf("start must answer at once: %d %v", code, state)
 	}
-	var got map[string]any
-	if err := json.Unmarshal([]byte(body), &got); err != nil || got["same"] != true {
-		t.Fatalf("the JSON must still parse: %v %q", err, body)
+	if code, state = polishCall(m, http.MethodPost, page); code != http.StatusOK || state["status"] != "running" {
+		t.Fatalf("starting the same note again picks the work back up: %d %v", code, state)
 	}
-	// While one request holds the turn, another is told to wait.
-	if !m.tryHermesTurn() {
-		t.Fatal("the turn must be free after a request ends")
+	if _, state = polishCall(m, http.MethodGet, page); state["status"] != "running" {
+		t.Fatalf("status = %v", state)
 	}
-	if w := polishRequest(m, page); w.Code != http.StatusTooManyRequests {
-		t.Fatalf("busy = %d", w.Code)
+	// Stop really stops it, and frees Hermes for the next request.
+	polishCall(m, http.MethodDelete, page)
+	if _, state = polishCall(m, http.MethodGet, page); state["status"] != "idle" {
+		t.Fatalf("after Stop = %v", state)
+	}
+	for deadline := time.Now().Add(2 * time.Second); !m.tryHermesTurn(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("Hermes was not freed after Stop")
+		}
+	}
+	// While Hermes is busy with something else, a new request is told so.
+	if code, _ = polishCall(m, http.MethodPost, page); code != http.StatusTooManyRequests {
+		t.Fatalf("busy = %d", code)
 	}
 	m.endHermesTurn()
+	close(release)
 }

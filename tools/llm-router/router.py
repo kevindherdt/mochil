@@ -5,7 +5,11 @@ time out (30 s, three tries) before Hermes moves to the backup model on the Mac.
 few seconds and sends each request to whichever machine is up. When the desktop is down it also asks the Mac to read
 the long shared prompt ahead of time, so the first message of the night is not the slow one.
 
-Environment: PRIMARY (http://host:port), FALLBACK (http://host:port), MODEL_MAP (primary=fallback, ...), PORT.
+Optionally a model that runs on this server sits between them (LOCAL, LOCAL_MODEL_MAP): when the desktop is down and
+that model answers, it is used before the Mac, so the night does not depend on another machine at all.
+
+Environment: PRIMARY (http://host:port), FALLBACK (http://host:port), MODEL_MAP (primary=fallback, ...), PORT,
+and optionally LOCAL (http://host:port) with LOCAL_MODEL_MAP (primary=local, ...).
 Only the standard library is used.
 """
 import http.client
@@ -20,6 +24,8 @@ import urllib.parse
 PRIMARY = os.environ.get("PRIMARY", "http://192.168.50.20:1234")
 FALLBACK = os.environ.get("FALLBACK", "http://192.168.50.249:11434")
 MODEL_MAP = dict(p.split("=", 1) for p in os.environ.get("MODEL_MAP", "gemma-4-mochi=qwen3.5:4b").split(",") if "=" in p)
+LOCAL = os.environ.get("LOCAL", "")  # empty: no model on this server, desktop then Mac as before
+LOCAL_MODEL_MAP = dict(p.split("=", 1) for p in os.environ.get("LOCAL_MODEL_MAP", "gemma-4-mochi=maternion/ling-3.0-tiny:8b").split(",") if "=" in p)
 PORT = int(os.environ.get("PORT", "1235"))
 STATE_FILE = os.environ.get("STATE_FILE", os.path.expanduser("~/.hermes/llm-router-prefix.json"))
 CHECK_EVERY = 5.0
@@ -64,6 +70,7 @@ def capture_prefix(body):
 class State:
     def __init__(self):
         self.up = True
+        self.local_up = False
         self.changed = time.time()
         self.lock = threading.Lock()
 
@@ -84,8 +91,19 @@ def log(message):
     print(time.strftime("%H:%M:%S"), message, flush=True)
 
 
-def primary_answers(timeout=1.5):
-    host, port = split_url(PRIMARY)
+def backup():
+    """Where requests go while the desktop is down, and the model names to use there."""
+    if LOCAL and state.local_up:
+        return LOCAL, LOCAL_MODEL_MAP
+    return FALLBACK, MODEL_MAP
+
+
+def local_answers(timeout=1.5):
+    return bool(LOCAL) and primary_answers(timeout, LOCAL)
+
+
+def primary_answers(timeout=1.5, url=None):
+    host, port = split_url(url or PRIMARY)
     try:
         connection = http.client.HTTPConnection(host, port, timeout=timeout)
         connection.request("GET", "/v1/models")
@@ -100,17 +118,18 @@ def prime_the_mac():
     prefix = last_prefix
     if not prefix:
         return
-    host, port = split_url(FALLBACK)
-    model = next(iter(MODEL_MAP.values()), "")
+    target, names = backup()
+    host, port = split_url(target)
+    model = next(iter(names.values()), "")
     try:
         started = time.time()
         connection = http.client.HTTPConnection(host, port, timeout=300)
         connection.request("POST", "/v1/chat/completions", json.dumps(priming_request(prefix, model)), {"Content-Type": "application/json"})
         connection.getresponse().read()
         connection.close()
-        log("the Mac has read the shared prompt ahead of time (%.0f s)" % (time.time() - started))
+        log("%s has read the shared prompt ahead of time (%.0f s)" % ("this server" if target == LOCAL else "the Mac", time.time() - started))
     except (OSError, http.client.HTTPException) as error:
-        log("could not prepare the Mac: %s" % error)
+        log("could not prepare %s: %s" % ("this server" if target == LOCAL else "the Mac", error))
 
 
 def watcher():
@@ -118,6 +137,11 @@ def watcher():
     while True:
         up = primary_answers()
         state.set(up)
+        if LOCAL:
+            was = state.local_up
+            state.local_up = local_answers()
+            if state.local_up != was:
+                log("the model on this server is now %s" % ("UP" if state.local_up else "DOWN"))
         if not up and time.time() - primed > PRIME_EVERY:
             primed = time.time()
             prime_the_mac()
@@ -141,7 +165,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/router/status":
-            return self._send(200, json.dumps({"desktop_up": state.up, "since": int(state.changed), "primed": bool(last_prefix)}).encode())
+            return self._send(200, json.dumps({"desktop_up": state.up, "local_up": state.local_up, "since": int(state.changed), "primed": bool(last_prefix)}).encode())
         self._forward(b"")
 
     def do_POST(self):
@@ -160,9 +184,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         json.dump(prefix, handle)
                 except OSError:
                     pass
-        for attempt in (0, 1):
-            target = PRIMARY if use_primary else FALLBACK
-            payload = body if use_primary else rewrite_body(body, MODEL_MAP)
+        for attempt in (0, 1, 2):
+            target, names = (PRIMARY, {}) if use_primary else backup()
+            payload = body if use_primary else rewrite_body(body, names)
             host, port = split_url(target)
             try:
                 connection = http.client.HTTPConnection(host, port, timeout=600)
@@ -170,9 +194,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 connection.request(self.command, self.path, payload or None, headers)
                 response = connection.getresponse()
             except (OSError, http.client.HTTPException):
-                if use_primary and attempt == 0:  # the desktop went away mid-way: use the Mac for this request
+                if use_primary and attempt == 0:  # the desktop went away mid-way: use the backup for this request
                     state.set(False)
                     use_primary = False
+                    continue
+                if target == LOCAL and LOCAL:  # the model on this server went away: the Mac takes this request
+                    state.local_up = False
+                    log("the model on this server stopped answering, using the Mac")
                     continue
                 return self._send(502, b'{"error":"The language model is not reachable"}')
             self.send_response(response.status)

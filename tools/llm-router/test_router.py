@@ -67,6 +67,41 @@ class RouterTest(unittest.TestCase):
         self.assertEqual(self.seen, [("mac", "qwen3.5:4b")])
         self.assertFalse(router.state.up)
 
+    def with_local(self):
+        ports = []
+        self.local = fake("local", ports, self.seen)
+        router.LOCAL = "http://127.0.0.1:%d" % ports[0]
+        router.LOCAL_MODEL_MAP = {"gemma-4-mochi": "ling-local"}
+        self.addCleanup(lambda: (setattr(router, "LOCAL", ""), setattr(router.state, "local_up", False)))
+        return self.local
+
+    def test_the_model_on_this_server_comes_before_the_mac_when_the_desktop_is_down(self):
+        local = self.with_local()
+        self.addCleanup(lambda: (local.shutdown(), local.server_close()))
+        router.state.up, router.state.local_up = False, True
+        self.assertEqual(self.ask()[0], 200)
+        self.assertEqual(self.seen, [("local", "ling-local")])
+
+    def test_the_desktop_still_wins_when_it_is_up(self):
+        local = self.with_local()
+        self.addCleanup(lambda: (local.shutdown(), local.server_close()))
+        router.state.local_up = True
+        self.ask()
+        self.assertEqual(self.seen, [("pc", "gemma-4-mochi")])
+
+    def test_a_local_model_that_dies_mid_way_falls_back_to_the_mac(self):
+        local = self.with_local()
+        local.shutdown(); local.server_close()
+        router.state.up, router.state.local_up = False, True
+        self.assertEqual(self.ask()[0], 200)
+        self.assertEqual(self.seen, [("mac", "qwen3.5:4b")])
+        self.assertFalse(router.state.local_up)
+
+    def test_without_a_local_model_nothing_changes(self):
+        router.state.up, router.state.local_up = False, True  # a stale flag is ignored while LOCAL is empty
+        self.ask()
+        self.assertEqual(self.seen, [("mac", "qwen3.5:4b")])
+
     def test_the_pieces(self):
         body = json.dumps({"model": "gemma-4-mochi", "messages": [{"role": "system", "content": "s"}], "tools": [{"a": 1}]}).encode()
         self.assertEqual(json.loads(router.rewrite_body(body, {"gemma-4-mochi": "q"}))["model"], "q")

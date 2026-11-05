@@ -25,3 +25,4 @@
 /artifacts/**/*.png
 /avatar/
 /hindsight/data/
+tools/local-llm/models/

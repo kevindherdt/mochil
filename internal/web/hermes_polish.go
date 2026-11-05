@@ -2,35 +2,58 @@ package web
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
 	"time"
 
+	"opdshelf/internal/appconfig"
 	"opdshelf/internal/document"
 	"opdshelf/internal/notepolish"
 	"opdshelf/internal/vaultwriter"
 )
 
-// POST /api/hermes/polish asks Hermes to format and polish one Wiki note and returns the proposal. It changes nothing:
-// the browser shows before and after, and only "Apply" saves, through the normal page save with its revision check.
+// Polishing a note is a job on the server, not one long request: a small local model can take minutes, and a phone
+// connection or proxy in between drops a request that stays open that long. POST starts the job and answers at once,
+// GET reports how it is going (and carries the proposal when it is ready), DELETE stops it. Closing the panel does not
+// stop it; the proposal waits for 30 minutes. Nothing is ever written to the note here: Apply is a normal page save.
+//
 // Administrator-only like the rest of /api/hermes, and switched off by the Hermes "polish" ability.
 
-// hermesKeepAlive is how often a blank is sent while Hermes is still thinking (a variable so a test can make it short).
-var hermesKeepAlive = 10 * time.Second
+const (
+	polishTimeout   = 15 * time.Minute
+	polishKeepReady = 30 * time.Minute
+)
 
 type hermesPolishRequest struct {
 	Library string `json:"library"`
 	Page    string `json:"page"`
 }
 
-func (m *multiServer) hermesPolish(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", "POST")
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
+type polishJob struct {
+	status   string // running, ready, failed
+	started  time.Time
+	finished time.Time
+	result   map[string]any
+	err      string
+	cancel   context.CancelFunc
+}
+
+func polishKey(library, page string) string { return library + "\x00" + page }
+
+// polishState is what GET and POST send back.
+func polishState(job *polishJob) map[string]any {
+	state := map[string]any{"status": job.status, "elapsed": int(time.Since(job.started).Seconds())}
+	if job.status == "ready" {
+		state["result"] = job.result
 	}
+	if job.status == "failed" {
+		state["error"] = job.err
+	}
+	return state
+}
+
+func (m *multiServer) hermesPolish(w http.ResponseWriter, r *http.Request) {
 	settings := m.hermesSettings()
 	if !hermesConfigured(settings) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Hermes is not set up. Open Settings, Hermes, and enter the address and key."})
@@ -41,18 +64,71 @@ func (m *multiServer) hermesPolish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input hermesPolishRequest
-	if err := decodeJSONRequest(w, r, 4096, &input, true); err != nil {
+	if r.Method == http.MethodGet {
+		input = hermesPolishRequest{Library: r.URL.Query().Get("library"), Page: r.URL.Query().Get("page")}
+	} else if err := decodeJSONRequest(w, r, 4096, &input, true); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request"})
+		return
+	}
+	key := polishKey(input.Library, input.Page)
+	m.polishMu.Lock()
+	m.dropOldPolishJobs()
+	job := m.polishJobs[key]
+	m.polishMu.Unlock()
+
+	switch r.Method {
+	case http.MethodGet:
+		if job == nil {
+			writeJSON(w, http.StatusOK, map[string]any{"status": "idle"})
+			return
+		}
+		m.polishMu.Lock()
+		state := polishState(job)
+		m.polishMu.Unlock()
+		writeJSON(w, http.StatusOK, state)
+	case http.MethodDelete:
+		m.polishMu.Lock()
+		if job != nil {
+			if job.status == "running" {
+				job.cancel()
+			}
+			delete(m.polishJobs, key)
+		}
+		m.polishMu.Unlock()
+		writeJSON(w, http.StatusOK, map[string]any{"status": "idle"})
+	case http.MethodPost:
+		m.startPolish(w, settings, input, key, job)
+	default:
+		w.Header().Set("Allow", "GET, POST, DELETE")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+// dropOldPolishJobs forgets proposals nobody collected. The caller holds polishMu.
+func (m *multiServer) dropOldPolishJobs() {
+	for key, job := range m.polishJobs {
+		if job.status != "running" && time.Since(job.finished) > polishKeepReady {
+			delete(m.polishJobs, key)
+		}
+	}
+}
+
+func (m *multiServer) startPolish(w http.ResponseWriter, settings appconfig.Hermes, input hermesPolishRequest, key string, existing *polishJob) {
+	if existing != nil && existing.status == "running" {
+		m.polishMu.Lock()
+		state := polishState(existing)
+		m.polishMu.Unlock()
+		writeJSON(w, http.StatusOK, state) // the same note: pick the work back up
 		return
 	}
 	library, ok := m.library(input.Library)
 	if !ok || library.Kind != "vault" || library.Documents == nil {
-		http.NotFound(w, r)
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "That wiki was not found."})
 		return
 	}
 	content, item, err := library.Documents.ReadText(input.Page, document.DefaultTextLimit)
 	if err != nil || item.Format != "md" {
-		http.NotFound(w, r)
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "That note was not found."})
 		return
 	}
 	original := string(content)
@@ -69,67 +145,48 @@ func (m *multiServer) hermesPolish(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Hermes is busy with another request. Wait for it to finish, then try again."})
 		return
 	}
-	// From here the answer can take minutes on a small model, and a phone connection (or a proxy) drops a request that is
-	// silent for about 100 seconds. So the reply starts at once and sends a blank every few seconds; JSON ignores leading
-	// whitespace. Because the status is already sent, a failure after this point is {"error": …} in a 200 reply.
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	flush := func() {
-		if f, ok := w.(http.Flusher); ok {
-			f.Flush()
-		}
+	// The job outlives this request on purpose.
+	ctx, cancel := context.WithTimeout(context.Background(), polishTimeout)
+	job := &polishJob{status: "running", started: time.Now(), cancel: cancel}
+	m.polishMu.Lock()
+	if m.polishJobs == nil {
+		m.polishJobs = map[string]*polishJob{}
 	}
-	flush()
-	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Minute)
-	defer cancel()
-	type answer struct {
-		reply string
-		err   error
-	}
-	done := make(chan answer, 1)
+	m.polishJobs[key] = job
+	m.polishMu.Unlock()
 	go func() {
 		defer m.endHermesTurn()
+		defer cancel()
 		reply, err := hermesAsk(ctx, settings, notepolish.Instructions, notepolish.Message(item.Title, body))
-		done <- answer{reply, err}
-	}()
-	tick := time.NewTicker(hermesKeepAlive)
-	defer tick.Stop()
-	var got answer
-wait:
-	for {
-		select {
-		case got = <-done:
-			break wait
-		case <-tick.C:
-			_, _ = w.Write([]byte(" "))
-			flush()
-		}
-	}
-	fail := func(message string) { _ = json.NewEncoder(w).Encode(map[string]string{"error": message}) }
-	switch {
-	case errors.Is(got.err, errHermesUnreachable):
-		if errors.Is(ctx.Err(), context.Canceled) {
+		m.polishMu.Lock()
+		defer m.polishMu.Unlock()
+		if m.polishJobs[key] != job { // stopped, and maybe started again, meanwhile
 			return
 		}
-		fail("Hermes did not answer in time. If the gaming PC is off, the small model on the Mac can take several minutes for a long note; try a shorter note, or try again.")
-		return
-	case got.err != nil:
-		fail("Hermes could not polish this note right now.")
-		return
-	}
-	polished := notepolish.CleanReply(got.reply)
-	if !notepolish.Plausible(body, polished) {
-		fail("Hermes did not return the note, so nothing is proposed. Try again, or use a stronger model.")
-		return
-	}
-	proposal := notepolish.Assemble(front, body, polished)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"title":    item.Title,
-		"original": original,
-		"proposal": proposal,
-		"revision": vaultwriter.Revision(content),
-		"lost":     notepolish.Lost(body, polished),
-		"same":     proposal == original,
-		"writable": library.VaultWriter != nil,
-	})
+		job.finished = time.Now()
+		fail := func(message string) { job.status, job.err = "failed", message }
+		switch {
+		case errors.Is(err, errHermesUnreachable):
+			fail("Hermes did not answer in time. If the gaming PC is off, the small model on the Mac can take several minutes for a long note; try a shorter note, or try again.")
+		case err != nil:
+			fail("Hermes could not polish this note right now.")
+		default:
+			polished := notepolish.CleanReply(reply)
+			if !notepolish.Plausible(body, polished) {
+				fail("Hermes did not return the note, so nothing is proposed. Try again, or use a stronger model.")
+				return
+			}
+			proposal := notepolish.Assemble(front, body, polished)
+			job.status = "ready"
+			job.result = map[string]any{
+				"title": item.Title, "original": original, "proposal": proposal,
+				"revision": vaultwriter.Revision(content), "lost": notepolish.Lost(body, polished),
+				"same": proposal == original, "writable": library.VaultWriter != nil,
+			}
+		}
+	}()
+	m.polishMu.Lock()
+	state := polishState(job)
+	m.polishMu.Unlock()
+	writeJSON(w, http.StatusAccepted, state)
 }

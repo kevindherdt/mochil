@@ -15,3 +15,12 @@
 .polish-add{background:color-mix(in srgb,#3a9d5d 24%,transparent)}
 .polish-del{background:color-mix(in srgb,#d6584b 24%,transparent)}
 .polish-fold{color:var(--muted);text-align:center}
+.polish-tabs{display:flex;gap:var(--sp-4);flex-wrap:wrap}
+.polish-card .polish-tabs button{min-height:36px;padding:0 var(--sp-12);font-size:var(--fs-13)}
+.polish-card .polish-tabs button[aria-selected=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.polish-stage{min-height:0;overflow:auto}
+.polish-text h4{margin:0 0 var(--sp-4);font-size:var(--fs-12);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.polish-text pre{margin:0;overflow:auto;max-height:50vh;padding:var(--sp-8);border:1px solid var(--line);border-radius:var(--r-10);white-space:pre-wrap;overflow-wrap:anywhere;font:var(--fs-12)/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.polish-side{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-12)}
+.polish-wide-only{display:none}
+@media (min-width:900px){.polish-wide-only{display:inline-flex;align-items:center}.polish-card{width:min(1100px,100%)}}
