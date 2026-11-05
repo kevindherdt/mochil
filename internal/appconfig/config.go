@@ -70,6 +70,9 @@ type Hermes struct {
 	Features map[string]bool `json:"features,omitempty"`
 	// InventoryURL is the read-only list helper (tools/hermes-inventory). Blank means the Hermes host on port 8643.
 	InventoryURL string `json:"inventory_url,omitempty"`
+	// SpeechKey lets Hermes use this server's voice (narration) and speech recognition through OpenAI-style
+	// /v1/audio endpoints. Blank means those endpoints do not exist. It never leaves the server.
+	SpeechKey string `json:"speech_key,omitempty"`
 }
 
 // HermesFeatures are the abilities inside the Hermes module that can be switched off one by one.

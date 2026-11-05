@@ -13,6 +13,10 @@ func redactHermesKey(document map[string]any) {
 		hermes["key_configured"] = true
 	}
 	delete(hermes, "key")
+	if key, _ := hermes["speech_key"].(string); key != "" {
+		hermes["speech_key_configured"] = true
+	}
+	delete(hermes, "speech_key")
 }
 
 func preserveHermesKey(incoming map[string]any, readSource func() ([]byte, error)) {
@@ -21,11 +25,16 @@ func preserveHermesKey(incoming map[string]any, readSource func() ([]byte, error
 		return
 	}
 	delete(hermes, "key_configured")
-	if key, _ := hermes["key"].(string); strings.TrimSpace(key) != "" {
-		return
+	delete(hermes, "speech_key_configured")
+	keepKey := strings.TrimSpace(stringField(hermes, "key")) != ""
+	keepSpeech := strings.TrimSpace(stringField(hermes, "speech_key")) != ""
+	if !keepKey {
+		delete(hermes, "key")
 	}
-	delete(hermes, "key")
-	if readSource == nil {
+	if !keepSpeech {
+		delete(hermes, "speech_key")
+	}
+	if keepKey && keepSpeech || readSource == nil {
 		return
 	}
 	data, err := readSource()
@@ -37,7 +46,15 @@ func preserveHermesKey(incoming map[string]any, readSource func() ([]byte, error
 		return
 	}
 	saved, _ := current["hermes"].(map[string]any)
-	if key, _ := saved["key"].(string); key != "" {
+	if key, _ := saved["key"].(string); key != "" && !keepKey {
 		hermes["key"] = key
 	}
+	if key, _ := saved["speech_key"].(string); key != "" && !keepSpeech {
+		hermes["speech_key"] = key
+	}
+}
+
+func stringField(document map[string]any, name string) string {
+	value, _ := document[name].(string)
+	return value
 }

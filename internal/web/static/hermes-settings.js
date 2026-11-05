@@ -61,6 +61,11 @@ export const hermesPanelHTML = `
         <div class="provider-field-footer"><small>Switching one off hides it from the chat and tells her not to use it. Home control and radio are tools inside Hermes itself, so these two switches ask her not to use them; to remove them completely, take them out of her Hermes setup.</small></div>
       </section>
       <section class="provider-field">
+        <strong>Voice for Hermes itself</strong>
+        <label>Speech key<input id="hermes-speech-key" type="password" maxlength="100" autocomplete="new-password" placeholder="Not set (off)" /></label>
+        <div class="provider-field-footer"><small id="hermes-speech-note">Lets Hermes (Discord, terminal) use this server's voice and speech recognition. Leave blank to keep the saved key.</small><button type="button" id="hermes-speech-make">Make a key</button></div>
+      </section>
+      <section class="provider-field">
         <strong>What she has installed</strong>
         <div class="provider-field-footer"><small id="hermes-inventory-note">Plugins, skills and tool servers in her Hermes profile. Read only.</small><button type="button" id="hermes-inventory-load">Show</button></div>
         <div id="hermes-inventory" class="hermes-inventory" hidden></div>
@@ -105,7 +110,15 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
   return {
     bind() {
       catalog.bind();
-      for (const id of ["name", "persona", "url", "key", "model"]) field(id).addEventListener("input", onDirty);
+      for (const id of ["name", "persona", "url", "key", "model", "speech-key"]) field(id).addEventListener("input", onDirty);
+      $("#hermes-speech-make").onclick = () => {
+        const bytes = crypto.getRandomValues(new Uint8Array(24));
+        const key = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        field("speech-key").type = "text";
+        field("speech-key").value = key;
+        $("#hermes-speech-note").textContent = `Copy it now and save. Then in Hermes use ${location.origin}/v1 as the address and this key. It is hidden after saving.`;
+        onDirty();
+      };
       $("#hermes-inventory-load").onclick = async () => {
         const button = $("#hermes-inventory-load"), note = $("#hermes-inventory-note"), box = $("#hermes-inventory");
         button.disabled = true;
@@ -165,6 +178,9 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
       field("url").value = saved.url || "";
       field("model").value = saved.model || "";
       field("key").value = "";
+      field("speech-key").value = "";
+      field("speech-key").type = "password";
+      field("speech-key").placeholder = saved.speech_key_configured ? "Saved (leave blank to keep)" : "Not set (off)";
       const features = saved.features || {};
       for (const box of document.querySelectorAll("#hermes-features [data-feature]")) box.setAttribute("aria-checked", String(features[box.dataset.feature] !== false && !(box.dataset.feature === "library_play" && saved.no_library_play)));
       field("key").placeholder = saved.key_configured ? "Saved (leave blank to keep)" : "Not set";
@@ -172,9 +188,9 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
     write(settings) {
       const value = {
         name: field("name").value.trim(), persona: field("persona").value.trim(),
-        url: field("url").value.trim(), model: field("model").value.trim(), key: field("key").value.trim(),
+        url: field("url").value.trim(), model: field("model").value.trim(), key: field("key").value.trim(), speech_key: field("speech-key").value.trim(),
       };
-      if (Object.values(value).every((item) => !item) && !saved.key_configured) { delete settings.hermes; return; }
+      if (Object.values(value).every((item) => !item) && !saved.key_configured && !saved.speech_key_configured) { delete settings.hermes; return; }
       const off = Object.fromEntries([...document.querySelectorAll("#hermes-features [data-feature]")].filter((box) => box.getAttribute("aria-checked") !== "true").map((box) => [box.dataset.feature, false]));
       const memory = Object.fromEntries(["memory_url", "memory_bank"].filter((name) => saved[name]).map((name) => [name, saved[name]]));
       settings.hermes = { ...Object.fromEntries(Object.entries(value).filter(([, item]) => item)), ...memory, ...(Object.keys(off).length ? { features: off } : {}) };

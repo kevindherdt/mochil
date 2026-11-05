@@ -318,7 +318,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 			return source.Appearance.LoginBackground
 		})
 		handler = sessions.wrap(cfg.Username, cfg.Password, m.authenticateAccount, m.resolveAccountIdentity, handler, func(r *http.Request) bool {
-			return r.URL.Path == "/healthz" || r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest" || strings.HasPrefix(r.URL.Path, "/assets/") || (m.kosync != nil && isKoSyncPath(r.URL.Path)) || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/") || (strings.HasPrefix(r.URL.Path, "/api/android/v1/") && r.URL.Path != "/api/android/v1/login") || isJellyfinPath(r.URL.Path)
+			return r.URL.Path == "/healthz" || r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest" || strings.HasPrefix(r.URL.Path, "/assets/") || (m.kosync != nil && isKoSyncPath(r.URL.Path)) || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/") || (strings.HasPrefix(r.URL.Path, "/api/android/v1/") && r.URL.Path != "/api/android/v1/login") || isJellyfinPath(r.URL.Path) || isHermesSpeechPath(r.URL.Path)
 		})
 	}
 	built = true

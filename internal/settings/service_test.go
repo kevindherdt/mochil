@@ -90,3 +90,22 @@ func TestHermesKeyIsRedactedAndKeptWhenLeftBlank(t *testing.T) {
 		t.Fatalf("replace: %v %s", err, saved)
 	}
 }
+
+func TestHermesSpeechKeyIsRedactedAndKeptLikeTheKey(t *testing.T) {
+	source := `{"hermes":{"url":"http://h:8642","key":"k1","speech_key":"voicekey"}}`
+	var saved []byte
+	svc := Service{ReadSource: func() ([]byte, error) { return []byte(source), nil }, SaveSource: func(b []byte) error { saved = b; return nil }}
+	out, err := svc.Read()
+	if err != nil || strings.Contains(string(out), "voicekey") || !strings.Contains(string(out), `"speech_key_configured":true`) {
+		t.Fatalf("read: %v %s", err, out)
+	}
+	if _, err := svc.Update([]byte(`{"hermes":{"url":"http://h:9","speech_key_configured":true}}`)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(saved), `"speech_key": "voicekey"`) || !strings.Contains(string(saved), `"key": "k1"`) || strings.Contains(string(saved), "configured") {
+		t.Fatalf("both keys are kept when left blank: %s", saved)
+	}
+	if _, err := svc.Update([]byte(`{"hermes":{"speech_key":"fresh"}}`)); err != nil || !strings.Contains(string(saved), `"speech_key": "fresh"`) || !strings.Contains(string(saved), `"key": "k1"`) {
+		t.Fatalf("replace one, keep the other: %v %s", err, saved)
+	}
+}

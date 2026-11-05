@@ -15,6 +15,7 @@
    "new": [
     "Hermes chat: Remember now sits under your own message, like hers",
     "Settings, Hermes: Voice and Quick actions switches",
+    "Settings, Hermes: a speech key lets Hermes itself (Discord, terminal) use this server's voice and speech recognition",
     "Wiki: on wide screens the page text no longer drops into the outline column"
    ]
   },
