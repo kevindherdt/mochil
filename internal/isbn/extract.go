@@ -83,10 +83,22 @@ type finder struct {
 	hints  Hints
 	found  map[string]*sightings
 	titles []string
+	// snippets keeps the text around each number's best sighting, and front the text of the copyright pages; they are
+	// what a person (or a helper) reads to judge a close call. Only Evidence uses them.
+	snippets     map[string]snippet
+	front        strings.Builder
+	frontRunes   int
+	leadingText  strings.Builder // the first pages, a fallback when no page says it is the copyright page
+	leadingRunes int
+}
+
+type snippet struct {
+	text  string
+	score int
 }
 
 func newFinder(hints Hints) *finder {
-	f := &finder{hints: hints, found: map[string]*sightings{}}
+	f := &finder{hints: hints, found: map[string]*sightings{}, snippets: map[string]snippet{}}
 	for _, word := range wordPattern.FindAllString(strings.ToLower(hints.Title), -1) {
 		if len(word) >= 4 {
 			f.titles = append(f.titles, word)
@@ -187,6 +199,32 @@ func (f *finder) scan(text string, copyrightDoc bool) {
 			note(matched*titleWord, "near words from the title")
 		}
 		f.add(h.isbn, score, reasons...)
+		if current, have := f.snippets[h.isbn]; !have || score > current.score {
+			f.snippets[h.isbn] = snippet{text: strings.Join(strings.Fields(window), " "), score: score}
+		}
+	}
+}
+
+// keepFront remembers the text of copyright pages (and, as a fallback, of the first pages) up to a limit.
+func (f *finder) keepFront(text string, copyrightDoc bool, firstPages bool) {
+	take := func(into *strings.Builder, runes *int) {
+		room := FrontMatterRunes - *runes
+		if room <= 0 {
+			return
+		}
+		cleaned := []rune(strings.Join(strings.Fields(text), " "))
+		if len(cleaned) > room {
+			cleaned = cleaned[:room]
+		}
+		into.WriteString(string(cleaned))
+		into.WriteString("\n")
+		*runes += len(cleaned) + 1
+	}
+	if copyrightDoc {
+		take(&f.front, &f.frontRunes)
+	}
+	if firstPages {
+		take(&f.leadingText, &f.leadingRunes)
 	}
 }
 
@@ -255,9 +293,17 @@ func Extract(file epubread.ReadSeeker, format string, hints Hints) (Result, erro
 }
 
 func extractEPUB(file epubread.ReadSeeker, hints Hints) (Result, error) {
-	book, err := epubread.Open(file)
+	f, err := searchEPUB(file, hints)
 	if err != nil {
 		return Result{}, err
+	}
+	return f.result(), nil
+}
+
+func searchEPUB(file epubread.ReadSeeker, hints Hints) (*finder, error) {
+	book, err := epubread.Open(file)
+	if err != nil {
+		return nil, err
 	}
 	f := newFinder(hints)
 	for _, id := range book.Identifiers {
@@ -266,14 +312,16 @@ func extractEPUB(file epubread.ReadSeeker, hints Hints) (Result, error) {
 			f.found[isbn].inMetadata = true
 		}
 	}
-	for _, document := range book.Spine {
+	for index, document := range book.Spine {
 		text, err := book.Text(document, maxDocumentBytes)
 		if err != nil {
 			continue // one broken chapter should not hide the rest of the book
 		}
-		f.scan(text.Body, isCopyrightDocument(document, text))
+		copyright := isCopyrightDocument(document, text)
+		f.scan(text.Body, copyright)
+		f.keepFront(text.Body, copyright, index < 3)
 	}
-	return f.result(), nil
+	return f, nil
 }
 
 func isCopyrightDocument(document epubread.Document, text epubread.Text) bool {

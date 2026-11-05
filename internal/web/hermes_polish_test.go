@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"opdshelf/internal/appconfig"
 	"opdshelf/internal/document"
@@ -100,11 +102,44 @@ func TestHermesPolishReportsWhatTheProposalLost(t *testing.T) {
 func TestHermesPolishRefusesAnAnswerThatIsNotTheNoteAndHonoursTheSwitch(t *testing.T) {
 	note := strings.Repeat("a line of the note\n", 20)
 	m, page, _, _ := polishServer(t, note, "Sorry, I can't help with that.", nil)
-	if w := polishRequest(m, page); w.Code != http.StatusUnprocessableEntity {
+	// The reply starts before Hermes answers, so the refusal is an error in a 200 reply and nothing is proposed.
+	if w := polishRequest(m, page); !strings.Contains(w.Body.String(), `"error"`) || strings.Contains(w.Body.String(), `"proposal"`) {
 		t.Fatalf("a refusal must not be proposed: %d %s", w.Code, w.Body.String())
 	}
 	off, page, _, _ := polishServer(t, note, note, map[string]bool{"polish": false})
 	if w := polishRequest(off, page); w.Code != http.StatusForbidden {
 		t.Fatalf("switched off = %d", w.Code)
 	}
+}
+
+func TestHermesPolishKeepsTheConnectionAliveAndTakesTurns(t *testing.T) {
+	old := hermesKeepAlive
+	hermesKeepAlive = 15 * time.Millisecond
+	defer func() { hermesKeepAlive = old }()
+	note := strings.Repeat("a line of the note\n", 20)
+	m, page, _, _ := polishServer(t, note, note, nil)
+	// A slow Hermes: the answer takes longer than several keep-alive intervals.
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(120 * time.Millisecond)
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":`+strconv.Quote(note)+`}}]}`)
+	}))
+	defer slow.Close()
+	m.cfg.Hermes.URL = slow.URL
+	w := polishRequest(m, page)
+	body := w.Body.String()
+	if !strings.HasPrefix(body, "  ") || strings.TrimSpace(body) == "" {
+		t.Fatalf("expected blanks before the JSON, got %q", body[:min(len(body), 20)])
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(body), &got); err != nil || got["same"] != true {
+		t.Fatalf("the JSON must still parse: %v %q", err, body)
+	}
+	// While one request holds the turn, another is told to wait.
+	if !m.tryHermesTurn() {
+		t.Fatal("the turn must be free after a request ends")
+	}
+	if w := polishRequest(m, page); w.Code != http.StatusTooManyRequests {
+		t.Fatalf("busy = %d", w.Code)
+	}
+	m.endHermesTurn()
 }

@@ -255,7 +255,7 @@ export function createDocumentLibrary({
         });
         if (heading) jumpToVaultHeading(pane, heading);
         // Hermes "Polish": offered only to administrators with Hermes set up; it loads when a note opens.
-        if (canEdit) import("./vault-polish.js?v=1").then(({ mountVaultPolish }) => mountVaultPolish({ pane, item: { ...item, library_id: library }, requestJSON, onDone: () => openText(item) })).catch(() => {});
+        if (canEdit) import("./vault-polish.js?v=2").then(({ mountVaultPolish }) => mountVaultPolish({ pane, item: { ...item, library_id: library }, requestJSON, onDone: () => openText(item) })).catch(() => {});
         pane.querySelector("[data-vault-edit]")?.addEventListener("click", () =>
           launchVaultEditor({
             pane,

@@ -64,7 +64,7 @@ function openPanel({ doc, item, requestJSON, onDone }) {
   doc.body.append(overlay)
 
   const controller = new AbortController()
-  const shut = () => { controller.abort(); doc.removeEventListener('keydown', onKey); overlay.remove() }
+  const shut = () => { clearInterval(clock); controller.abort(); doc.removeEventListener('keydown', onKey); overlay.remove() }
   const onKey = event => { if (event.key === 'Escape') shut() }
   doc.addEventListener('keydown', onKey)
   close.onclick = shut
@@ -82,17 +82,24 @@ function openPanel({ doc, item, requestJSON, onDone }) {
   }
   const say = (text, kind = '') => { const p = doc.createElement('p'); p.textContent = text; if (kind) p.className = kind; body.replaceChildren(p) }
 
+  let clock = null
   async function run() {
-    say('Hermes is tidying the note. This can take a minute on a small model.')
+    say('Hermes is tidying the note. On a small model this can take several minutes; you can keep this open.')
+    const started = Date.now()
+    clock = setInterval(() => { if (overlay.isConnected) say(`Hermes is tidying the note… ${Math.round((Date.now() - started) / 1000)} s. On a small model this can take several minutes.`) }, 1000)
     buttons(['Cancel', shut])
     try {
       const { data } = await requestJSON('/api/hermes/polish', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ library: item.library_id, page: item.id }), signal: controller.signal,
       })
+      clearInterval(clock)
       if (!overlay.isConnected) return
+      // The reply starts before Hermes has answered (to keep the connection alive), so a late failure arrives in the body.
+      if (data?.error) throw new Error(data.error)
       show(data)
     } catch (error) {
+      clearInterval(clock)
       if (error.name === 'AbortError' || !overlay.isConnected) return
       say(error.message || 'Could not polish this note.', 'polish-error')
       buttons(['Close', shut], ['Try again', run, true])

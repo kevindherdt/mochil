@@ -31,6 +31,7 @@ export const hermesFeatures = [
   { id: "quick", label: "Quick actions", note: "The + button with ready-made questions about your books." },
   { id: "memory", label: "Memory", note: "Show what she remembers and save a message with Remember." },
   { id: "polish", label: "Polish notes", note: "A Polish button on Wiki notes: she tidies the formatting and you review the changes before anything is saved." },
+  { id: "isbn", label: "Ask about ISBNs", note: "In the library editor, Tools: she settles books where the ISBN search was unsure. She can only pick a number that is really in the book." },
 ];
 
 const tabHTML = `<button data-settings-tab="hermes" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg><span>Hermes</span></button>`;
