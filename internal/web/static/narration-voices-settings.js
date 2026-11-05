@@ -39,7 +39,6 @@ const formHTML = `<details class="nv-new"><summary>Make a new voice</summary>
 
 export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDevices = globalThis.navigator?.mediaDevices }) {
   let root
-  let hermesOn = false
   let recorded = null
   let recorder = null
   let timer = null
@@ -101,7 +100,7 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     const languages = languageChoices(voices).filter(choice => choice.id !== 'all' && choice.id !== 'mine')
     const summary = `${voices.length} ${voices.length === 1 ? 'voice' : 'voices'}${languages.length > 1 ? ' · ' + languages.map(choice => `${choice.label} ${choice.count}`).join(', ') : ''}`
     root.innerHTML = `<summary><span><strong>Narration voices</strong><small>${escapeHTML(summary)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body">
-      <div class="nv-default" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 0"><label style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600">Default voice<select id="nv-default" aria-label="Default voice">${defaultVoiceOptionsHTML(voices, status.voice)}</select></label><button type="button" id="nv-default-save" class="primary" disabled>Save</button><span id="nv-default-status" role="status" style="color:var(--muted);font-size:var(--fs-13)"></span></div><p class="nv-note">${hermesOn ? 'Used by the Hermes chat and as the starting voice in the reader.' : 'Used as the starting voice in the reader.'}</p>
+      <div class="nv-default" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 0"><label style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600">Default voice<select id="nv-default" aria-label="Default voice">${defaultVoiceOptionsHTML(voices, status.voice)}</select></label><button type="button" id="nv-default-save" class="primary" disabled>Save</button><span id="nv-default-status" role="status" style="color:var(--muted);font-size:var(--fs-13)"></span></div><p class="nv-note">Used as the starting voice in the reader.</p>
       <div class="nv-toolbar"><div class="nv-chips" role="group" aria-label="Filter by language"></div><input id="nv-filter" type="search" placeholder="Find a voice" aria-label="Find a voice" autocomplete="off" value="${escapeHTML(view.query)}"></div>
       <div class="nv-grid"></div><p class="nv-none nv-empty" hidden>No voice matches. Clear the search or pick another language.</p>
       <p class="nv-note">These also appear in the reader's Read aloud menu. Voices you make from a recording can be renamed or deleted.</p>
@@ -222,7 +221,6 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     /** Shows the panel when the Narration module is running on the server. */
     async load(modules) {
       const narration = (modules || []).find(module => module.id === 'narration')
-      hermesOn = Boolean((modules || []).find(module => module.id === 'hermes')?.enabled)
       if (!mount()) return
       if (!narration?.enabled) { root.hidden = true; return }
       await refresh()
