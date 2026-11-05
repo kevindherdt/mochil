@@ -65,10 +65,33 @@ test('a tile whose artwork fails is marked so it shows a placeholder, unless it 
       ownerDocument: { createElement: () => image },
       querySelector: () => child, append: value => { child = value },
     }
-    createAudioArtworkLoader({ IntersectionObserverClass: null }).load(element, '/missing.jpg')
+    createAudioArtworkLoader({ IntersectionObserverClass: null }).load(element, `/missing-${text || 'blank'}.jpg`)
     listeners.error()
     return element
   }
   assert.equal('artFailed' in build('').dataset, true)
   assert.equal('artFailed' in build('AF').dataset, false)
+})
+
+test('a cover the server said does not exist is not asked for again after a redraw', () => {
+  const listeners = {}
+  const makeElement = () => {
+    const children = []
+    const image = { dataset: {}, classList: { add() {} }, addEventListener: (name, fn) => { listeners[name] = fn }, remove() { children.length = 0 } }
+    return {
+      dataset: {}, children, textContent: '',
+      ownerDocument: { createElement: () => image },
+      querySelector: () => children[0] || null,
+      append: value => { children.push(value) },
+    }
+  }
+  const loader = createAudioArtworkLoader({ IntersectionObserverClass: null })
+  const first = makeElement()
+  loader.load(first, '/api/audio-artwork/music/x?size=card&v=1')
+  listeners.error()
+  assert.equal('artFailed' in first.dataset, true)
+  const again = makeElement()
+  loader.load(again, '/api/audio-artwork/music/x?size=card&v=1')
+  assert.equal(again.children.length, 0, 'no second image request')
+  assert.equal('artFailed' in again.dataset, true, 'shows the placeholder straight away')
 })

@@ -1,6 +1,6 @@
 import { createAudioContinueRail } from "./audio-continue-rail.js?v=1";
 import { createAudioItemView } from "./audio-item-view.js?v=13";
-import { createAudioArtworkLoader } from "./audio-artwork-loader.js?v=7";
+import { createAudioArtworkLoader } from "./audio-artwork-loader.js?v=8";
 import { relativePublishedDate } from "./date-format.js?v=1";
 import { mountAudioPlayer } from "./audio-player-template.js?v=8";
 import { mountAudioLibrary } from "./audio-library-template.js?v=12";

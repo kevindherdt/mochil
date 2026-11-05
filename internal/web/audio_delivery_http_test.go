@@ -72,3 +72,36 @@ func TestAudioArtworkRejectsUnsupportedMethodsBeforeWork(t *testing.T) {
 		t.Fatalf("POST = %d, want %d", response.Code, http.StatusMethodNotAllowed)
 	}
 }
+
+func TestMissingArtworkAnswerIsRememberedByTheBrowser(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "track.mp3"), []byte("0123456789"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	store := audio.NewStore("music", root, filepath.Join(t.TempDir(), "audio.json"))
+	store.SetProber(deliveryTestAudioProber{})
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	artwork, err := audio.NewArtworkStore(t.TempDir(), "false", 1<<20, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := NewMulti(MultiConfig{AudioArtwork: artwork}, []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handler.(interface{ Close() }).Close()
+	id := store.Items()[0].ID
+
+	withRevision := httptest.NewRecorder()
+	handler.ServeHTTP(withRevision, httptest.NewRequest(http.MethodGet, "/api/audio-artwork/music/"+id+"?size=card&v=abc", nil))
+	if withRevision.Code != http.StatusNotFound || !strings.Contains(withRevision.Header().Get("Cache-Control"), "max-age=3600") {
+		t.Fatalf("with revision: %d cache=%q", withRevision.Code, withRevision.Header().Get("Cache-Control"))
+	}
+	without := httptest.NewRecorder()
+	handler.ServeHTTP(without, httptest.NewRequest(http.MethodGet, "/api/audio-artwork/music/"+id, nil))
+	if without.Code != http.StatusNotFound || strings.Contains(without.Header().Get("Cache-Control"), "max-age") {
+		t.Fatalf("without revision: %d cache=%q", without.Code, without.Header().Get("Cache-Control"))
+	}
+}

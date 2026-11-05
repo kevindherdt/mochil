@@ -9,6 +9,14 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 
 async function phone(layout) {
   const context = await browser.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true, httpCredentials: credentials })
+  if (credentials) { // the app signs in with a form; the cookie then belongs to this whole context
+    const signIn = await context.newPage()
+    await signIn.goto(`${base}/login`)
+    await signIn.fill('input[name=username]', credentials.username)
+    await signIn.fill('input[name=password]', credentials.password)
+    await Promise.all([signIn.waitForNavigation(), signIn.click('button[type=submit]')])
+    await signIn.close()
+  }
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))

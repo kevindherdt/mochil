@@ -166,6 +166,7 @@ type multiServer struct {
 	metadataJobs           *metadata.JobStore
 	metadataOverrides      *catalog.OverrideStore
 	customColumns          *customcolumns.Store
+	bookCounts             sync.Map                      // see health_http.go
 	bookStats              *bookstats.Store              // words and pages counted for the editor
 	bookQuality            *bookcheck.Store              // what the editor's quality check found in each file
 	isbnFound              *filefacts.Store[isbn.Result] // the ISBNs the editor found by reading books

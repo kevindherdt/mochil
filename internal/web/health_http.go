@@ -3,9 +3,31 @@ package web
 import (
 	"net/http"
 
+	"opdshelf/internal/catalog"
 	"opdshelf/internal/health"
 	"opdshelf/internal/jobs"
 )
+
+// multiServer.bookCounts (library id -> bookCountAt) remembers how many books each library had at a catalogue version. Counting by asking for the books
+// copies the whole list (5,000+ records), so the health report only recounts after the catalogue changed.
+type bookCountAt struct {
+	version uint64
+	count   int
+}
+
+func (m *multiServer) bookCount(id string, store catalog.Backend) int {
+	versioned, ok := store.(catalog.VersionedBackend)
+	if !ok {
+		return len(store.Books())
+	}
+	version := versioned.CatalogVersion()
+	if value, found := m.bookCounts.Load(id); found && value.(bookCountAt).version == version {
+		return value.(bookCountAt).count
+	}
+	count := len(store.Books())
+	m.bookCounts.Store(id, bookCountAt{version: version, count: count})
+	return count
+}
 
 func (m *multiServer) healthSnapshot() health.Snapshot {
 	shelves := make([]health.Shelf, 0, len(m.libraries))
@@ -13,13 +35,13 @@ func (m *multiServer) healthSnapshot() health.Snapshot {
 		count, ready := 0, false
 		switch {
 		case library.Store != nil:
-			count, ready = len(library.Store.Books()), true
+			count, ready = m.bookCount(library.ID, library.Store), true
 		case library.Video != nil:
-			count, ready = len(library.Video.Items()), true
+			count, ready = library.Video.Count(), true
 		case library.Audio != nil:
-			count, ready = len(library.Audio.Items()), true
+			count, ready = library.Audio.Count(), true
 		case library.Documents != nil:
-			count, ready = len(library.Documents.Items()), true
+			count, ready = library.Documents.Count(), true
 		}
 		shelves = append(shelves, health.Shelf{ID: library.ID, Kind: library.Kind, Items: count, Ready: ready})
 	}

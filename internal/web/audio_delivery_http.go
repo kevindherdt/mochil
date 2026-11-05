@@ -138,8 +138,8 @@ func (m *multiServer) audioArtworkHTTP(w http.ResponseWriter, r *http.Request) {
 		sourceRevision := strconv.FormatInt(info.Size(), 10) + ":" + strconv.FormatInt(info.ModTime().UnixNano(), 10)
 		generated, err = m.audioArtwork.CoverVariant(sidecar, item, variant, sourceRevision)
 	} else {
-		source, _, err := library.Audio.Open(itemID)
-		if err != nil {
+		source, _, openErr := library.Audio.Open(itemID)
+		if openErr != nil {
 			http.NotFound(w, r)
 			return
 		}
@@ -160,6 +160,11 @@ func (m *multiServer) audioArtworkHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
+		// A track without art stays without art until the file changes, and the address carries its revision (v=),
+		// so the browser may remember the answer instead of asking again on every redraw.
+		if r.URL.Query().Get("v") != "" {
+			w.Header().Set("Cache-Control", "private, max-age=3600")
+		}
 		http.NotFound(w, r)
 		return
 	}
