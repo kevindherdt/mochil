@@ -26,7 +26,7 @@ export function createDeferredRouteControllers({
     if (!documentLoading) {
       documentLoading = Promise.all([
         loadFeatureStyles(document, ["/assets/document-library.css?v=2", "/assets/vault.css?v=12", "/assets/vault-nav.css?v=17", "/assets/vault-live.css?v=11", "/assets/vault-editor.css?v=17", "/assets/vault-home.css?v=2"]),
-        import("./document-library.js?v=78"),
+        import("./document-library.js?v=79"),
       ]).then(([, { createDocumentLibrary }]) => {
         documentController = createDocumentLibrary({ document, $, escapeHTML, requestJSON, setNavigation: setDocumentNavigation });
         return documentController;
@@ -50,7 +50,7 @@ export function createDeferredRouteControllers({
     if (!settingsLoading) {
       settingsLoading = Promise.all([
         loadFeatureStyles(document, ["/assets/metadata-review.css?v=7", "/assets/settings-controls.css?v=3", "/assets/settings-navigation.css?v=1", "/assets/settings-unified.css?v=27", "/assets/settings-modern.css?v=3", "/assets/settings-shell.css?v=2", "/assets/settings-cards.css?v=10"]),
-        import("./settings.js?v=81"),
+        import("./settings.js?v=82"),
         import("./metadata-review.js?v=18"),
       ]).then(([, { createSettings }, { createMetadataReview }]) => {
         const metadataReview = createMetadataReview({ document, $, $$, escapeHTML, requestJSON });

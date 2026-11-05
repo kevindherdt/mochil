@@ -73,7 +73,7 @@ type Hermes struct {
 }
 
 // HermesFeatures are the abilities inside the Hermes module that can be switched off one by one.
-var HermesFeatures = []string{"library_play", "home", "radio", "voice", "quick", "memory"}
+var HermesFeatures = []string{"library_play", "home", "radio", "voice", "quick", "memory", "polish"}
 
 // Feature reports whether one ability of the chat is on.
 func (h Hermes) Feature(name string) bool {

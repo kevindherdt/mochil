@@ -37,7 +37,7 @@ test("vault collapse always leaves an external reopen control", () => {
 
 test("leaving a vault for video or audio restores normal page scrolling", () => {
   assert.doesNotMatch(app, /^import .*document-library\.js/m);
-  assert.match(deferredRoutes, /import\("\.\/document-library\.js\?v=78"\)/);
+  assert.match(deferredRoutes, /import\("\.\/document-library\.js\?v=79"\)/);
   assert.match(deferredRoutes, /mountDocumentLibrary\(document\)/);
   const videoBranch = router.slice(
     router.indexOf("if (isVideoLibrary())"),
@@ -54,7 +54,7 @@ test("leaving a vault for video or audio restores normal page scrolling", () => 
 test("settings and metadata remain outside the Home dependency graph", () => {
   assert.doesNotMatch(app, /^import .*settings\.js/m);
   assert.doesNotMatch(app, /^import .*metadata-review\.js/m);
-  assert.match(deferredRoutes, /import\("\.\/settings\.js\?v=81"\)/);
+  assert.match(deferredRoutes, /import\("\.\/settings\.js\?v=82"\)/);
   assert.match(deferredRoutes, /import\("\.\/metadata-review\.js\?v=18"\)/);
   assert.match(deferredRoutes, /view\.inert = true/);
   assert.match(deferredRoutes, /view\.removeAttribute\("aria-busy"\)/);
