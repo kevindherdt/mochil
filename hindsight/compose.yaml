@@ -21,9 +21,9 @@ services:
       HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_LLM_KEY:-lm-studio}
       HINDSIGHT_API_WORKER_ID: hindsight-home
       # Keep a long chat from keeping the model busy for minutes: one call at a time, and a ceiling on how much it may write.
-      # Normal runs write 400-1200 tokens (extraction) and up to about 3000 (consolidation).
+      # Normal runs write 400-1200 tokens (extraction; the cap must stay above Hindsight's 3000-token chunk size) and up to about 3000 (consolidation).
       HINDSIGHT_API_LLM_MAX_CONCURRENT: "1"
-      HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS: "2000"
+      HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS: "3500"
       HINDSIGHT_API_CONSOLIDATION_MAX_COMPLETION_TOKENS: "3500"
     volumes:
       - ./data:/home/hindsight/.pg0
