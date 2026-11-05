@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="/assets/icons/favicon-32.png">
   <link rel="stylesheet" href="/assets/design-tokens.css?v=1">
   <link rel="stylesheet" href="/assets/theme-tokens.css?v=7">
-  <link rel="stylesheet" href="/assets/hermes.css?v=18">
+  <link rel="stylesheet" href="/assets/hermes.css?v=19">
 </head>
 <body>
   <div class="hm-shell">
@@ -41,6 +41,17 @@
         <label class="hm-opt"><span><strong>Hands-free conversation</strong><small id="hm-hands-note">Keeps listening after each answer. Say "stop" to end it.</small></span><input type="checkbox" id="hm-hands" role="switch"></label>
         <label class="hm-opt"><span><strong>Interrupt when I speak</strong><small>She stops talking the moment you start. Use headphones so she does not hear herself.</small></span><input type="checkbox" id="hm-barge" role="switch"></label>
         <label class="hm-opt" id="hm-avatar-opt" hidden><span><strong>Show avatar</strong><small id="hm-avatar-note">Her face moves with her voice. Change the model in Settings, Avatar.</small></span><input type="checkbox" id="hm-avatar-on" role="switch"></label>
+        <label class="hm-opt" id="hm-scene-opt" hidden><span><strong>Background</strong><small id="hm-scene-note">What is behind her.</small></span><select id="hm-scene-pick" aria-label="Background"></select></label>
+        <div class="hm-opt hm-look" id="hm-look-opt" hidden>
+          <span><strong>Position</strong><small>Size and place of her in the frame, kept for this avatar.</small></span>
+          <div class="hm-look-rows">
+            <label>Size<input type="range" id="hm-look-zoom" min="0.6" max="2.2" step="0.05" aria-label="Size"></label>
+            <label>Left / right<input type="range" id="hm-look-x" min="-1" max="1" step="0.02" aria-label="Left or right"></label>
+            <label>Up / down<input type="range" id="hm-look-y" min="-1" max="1" step="0.02" aria-label="Up or down"></label>
+          </div>
+          <div class="hm-look-buttons"><button type="button" id="hm-look-reset">Reset position</button><button type="button" id="hm-bg-upload">My picture…</button><button type="button" id="hm-bg-remove" hidden>Remove picture</button><input type="file" id="hm-bg-file" accept="image/jpeg,image/png,image/webp" hidden></div>
+          <small id="hm-look-status" role="status"></small>
+        </div>
         <label class="hm-opt" id="hm-avatar-pick-opt" hidden><span><strong>Avatar</strong><small id="hm-avatar-voice-note"></small></span><select id="hm-avatar-pick" aria-label="Avatar"></select></label>
       </section>
       <section class="hm-stage" id="hm-stage" hidden aria-label="Avatar"><div id="hm-stage-host" class="hm-stage-host"></div>
@@ -69,6 +80,6 @@
       </form>
     </main>
   </div>
-  <script type="module" src="/assets/hermes.js?v=26"></script>
+  <script type="module" src="/assets/hermes.js?v=27"></script>
 </body>
 </html>

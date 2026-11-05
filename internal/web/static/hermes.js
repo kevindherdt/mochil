@@ -3,7 +3,7 @@
 import { createSpeaker } from "./hermes-voice.js?v=2";
 import { createListener } from "./hermes-listen.js?v=1";
 import { createTalk } from "./hermes-talk.js?v=1";
-import { createStage } from "./hermes-stage.js?v=3";
+import { createStage } from "./hermes-stage.js?v=4";
 import { createActions, splitContext } from "./hermes-actions.js?v=2";
 import { createStreamReader, toolWords } from "./hermes-activity.js?v=4";
 import { createMemory } from "./hermes-memory.js?v=3";

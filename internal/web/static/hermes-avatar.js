@@ -1,3 +1,5 @@
+import { DEFAULT_FRAME, clampFrame, placeModel } from "./hermes-scenes.js?v=1";
+
 // The avatar: a Live2D character that blinks, sways, shows a mood and moves her mouth with her voice.
 // The decisions (which mood, which expression, how open the mouth is) are plain functions so they can be tested;
 // the runtime part needs a browser with WebGL and the Cubism core, and is loaded only when the avatar is switched on.
@@ -75,7 +77,7 @@ const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 
 /** Draws one model into `host`. `analyser()` returns the Web Audio analyser her voice plays through, once there is one. */
 export function createAvatar({ host, analyser, onError = () => {} }) {
-  let app = null, model = null, mouth = 0, samples = null;
+  let app = null, model = null, mouth = 0, samples = null, frame = DEFAULT_FRAME;
   let blinkIn = nextBlink(), blinkAt = -1, clock = 0, loadToken = 0, reset = 0, names = [];
   const params = { sway: 0 };
 
@@ -116,11 +118,11 @@ export function createAvatar({ host, analyser, onError = () => {} }) {
     if (!width || !height) return;
     app.renderer.resize(width, height);
     const original = model.internalModel;
-    // Show roughly the top 60% of the model (head and shoulders); the rest of the body is cropped by the frame.
-    const scale = Math.max((width / original.originalWidth) * 1.45, height / (original.originalHeight * 0.55));
-    model.scale.set(scale);
-    model.x = (width - original.originalWidth * scale) / 2;
-    model.y = -original.originalHeight * scale * 0.02;
+    // By default roughly the top 60% of the model (head and shoulders) shows; the frame zooms and moves it.
+    const place = placeModel({ width, height, modelWidth: original.originalWidth, modelHeight: original.originalHeight, frame });
+    model.scale.set(place.scale);
+    model.x = place.x;
+    model.y = place.y;
   }
 
   const api = {
@@ -151,6 +153,8 @@ export function createAvatar({ host, analyser, onError = () => {} }) {
         fit();
       } catch (error) { onError(error); }
     },
+    /** Zoom and move the model in its frame ({zoom, x, y}). */
+    setFrame(next) { frame = clampFrame(next); fit(); },
     /** Her voice is about to play: connect the mouth to it (needs a tap or key press first). */
     voiceStarting() {},
     /** Show the mood of what she is saying; it fades after a few seconds. */

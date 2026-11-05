@@ -203,3 +203,13 @@ button { cursor: pointer; }
 .hm-card-text b, .hm-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-card-text small { color: var(--muted); font-size: .8rem; }
 .hm-card-play { flex: none; padding: .4rem .9rem; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* Background and position of the avatar */
+.hm-stage { background-size: cover; }
+.hm-look { display: grid; gap: .55rem; }
+.hm-look-rows { display: grid; gap: .35rem; }
+.hm-look-rows label { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: center; gap: .6rem; font-size: .85rem; color: var(--muted); }
+.hm-look-rows input[type=range] { width: 100%; min-width: 0; accent-color: var(--accent); }
+.hm-look-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+.hm-look-buttons button { padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--text); font-size: .82rem; }
+.hm-look-buttons button:disabled { opacity: .5; }

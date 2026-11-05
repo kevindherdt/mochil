@@ -97,6 +97,9 @@ func avatarModels(root string) []avatarModel {
 type avatarChoice struct {
 	Model  string            `json:"model"`
 	Voices map[string]string `json:"voices,omitempty"`
+	// Scene is what is behind her and Frames is where each model sits (see avatar_look.go).
+	Scene  string                 `json:"scene,omitempty"`
+	Frames map[string]avatarFrame `json:"frames,omitempty"`
 }
 
 func (m *multiServer) avatarSaved() avatarChoice {
@@ -137,9 +140,14 @@ func (m *multiServer) apiAvatar(w http.ResponseWriter, r *http.Request) {
 				voices[id] = voice
 			}
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"models": models, "selected": m.avatarSelected(models), "core": coreErr == nil, "voices": voices})
+		writeJSON(w, http.StatusOK, map[string]any{"models": models, "selected": m.avatarSelected(models), "core": coreErr == nil, "voices": voices,
+			"scene": m.avatarSaved().Scene, "frames": m.avatarSaved().Frames, "image": m.avatarBackgroundVersion()})
 	case rest == "select" && r.Method == http.MethodPut:
 		m.avatarSelect(w, r, root)
+	case rest == "look" && r.Method == http.MethodPut:
+		m.avatarLook(w, r, root)
+	case rest == "background":
+		m.avatarBackground(w, r)
 	case rest == "core" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 		m.serveAvatarFile(w, r, root, avatarRuntimeCore)
 	case strings.HasPrefix(rest, "files/") && (r.Method == http.MethodGet || r.Method == http.MethodHead):
