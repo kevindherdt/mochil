@@ -82,6 +82,87 @@ const mint = drawn(`
 <g fill="#4f9a82"><path d="M40 190c-4-16 0-28 8-34 4 12 2 24-8 34zM356 192c4-18 0-30-8-36-4 12-2 26 8 36z"/></g>
 `);
 
+const rain = drawn(`
+<defs>
+ <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3550"/><stop offset="1" stop-color="#55688a"/></linearGradient>
+ <radialGradient id="g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd9a0" stop-opacity=".8"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="400" height="220" fill="#241f2e"/>
+<rect x="60" y="14" width="280" height="160" rx="6" fill="#171421"/>
+<rect x="68" y="22" width="264" height="144" fill="url(#a)"/>
+<g opacity=".8"><circle cx="110" cy="120" r="16" fill="url(#g)"/><circle cx="170" cy="132" r="22" fill="url(#g)"/><circle cx="250" cy="112" r="14" fill="#9ed0ff" opacity=".4"/><circle cx="296" cy="128" r="20" fill="url(#g)"/><circle cx="214" cy="100" r="10" fill="#ff9fb5" opacity=".4"/></g>
+<path d="M68 150h264v16H68z" fill="#1b1a2c" opacity=".8"/>
+<g stroke="#cfe3ff" stroke-width="1" opacity=".55" stroke-linecap="round"><path d="M88 30l-4 14M120 52l-4 14M154 28l-4 14M188 70l-4 14M226 36l-4 14M262 60l-4 14M300 30l-4 14M316 86l-4 14M100 96l-4 14M240 108l-4 14M140 120l-4 14"/></g>
+<g fill="#dff0ff" opacity=".6"><path d="M96 70c3 8 3 16 0 22-3-6-3-14 0-22zM204 40c3 8 3 16 0 22-3-6-3-14 0-22zM282 96c3 8 3 16 0 22-3-6-3-14 0-22z"/></g>
+<path d="M200 14v152M68 90h264" stroke="#171421" stroke-width="5"/>
+<rect x="48" y="170" width="304" height="10" rx="3" fill="#3a2b2f"/>
+<rect y="180" width="400" height="40" fill="#2d2330"/>
+<g><rect x="70" y="150" width="30" height="20" rx="3" fill="#e8d6b5"/><path d="M100 155h6a5 5 0 010 10h-6" fill="none" stroke="#e8d6b5" stroke-width="2.5"/><path d="M80 146c-3-5 3-7 0-12M90 146c-3-5 3-7 0-12" stroke="#fff" stroke-width="1.5" fill="none" opacity=".5"/></g>
+<g><path d="M300 170c-6-14-4-24 0-30 4 6 6 16 0 30zM300 170c-14-4-20-12-19-20 9 2 16 10 19 20zM300 170c14-4 20-12 19-20-9 2-16 10-19 20z" fill="#4f9a6a"/><rect x="292" y="164" width="16" height="8" rx="2" fill="#a8603f"/></g>
+`);
+
+const desk = drawn(`
+<defs>
+ <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1a2e"/><stop offset="1" stop-color="#2c2842"/></linearGradient>
+ <radialGradient id="l" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffcf85" stop-opacity=".7"/><stop offset="1" stop-color="#ffcf85" stop-opacity="0"/></radialGradient>
+ <linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f9bd8"/><stop offset="1" stop-color="#b58bd6"/></linearGradient>
+</defs>
+<rect width="400" height="220" fill="url(#w)"/>
+<g fill="#fff" opacity=".7"><circle cx="30" cy="30" r="1"/><circle cx="64" cy="58" r="1.2"/><circle cx="360" cy="40" r="1"/></g>
+<rect x="24" y="22" width="70" height="52" fill="#e9d9bd" opacity=".9"/><path d="M30 68l16-20 12 12 10-8 18 16z" fill="#7b6fa8"/><circle cx="76" cy="38" r="6" fill="#ffd9a0"/>
+<rect x="110" y="30" width="50" height="38" fill="#c9708a" opacity=".85"/><rect x="116" y="36" width="38" height="26" fill="#f3e3cf"/>
+<rect x="150" y="150" width="130" height="8" rx="2" fill="#4a3a52"/>
+<rect x="170" y="62" width="150" height="88" rx="6" fill="#0f0e18"/><rect x="176" y="68" width="138" height="76" rx="3" fill="url(#m)"/>
+<g stroke="#fff" stroke-width="2" opacity=".6" stroke-linecap="round"><path d="M186 82h50M186 94h80M186 106h36M186 118h64"/></g>
+<rect x="238" y="150" width="10" height="10" fill="#0f0e18"/>
+<ellipse cx="344" cy="84" rx="64" ry="62" fill="url(#l)"/>
+<g><rect x="332" y="148" width="26" height="6" rx="2" fill="#2a2433"/><path d="M345 148l-14-48" stroke="#2a2433" stroke-width="4" stroke-linecap="round"/><path d="M331 100l22-8 10 18z" fill="#ffcf85"/></g>
+<rect y="158" width="400" height="62" fill="#3b2c3e"/><rect y="158" width="400" height="5" fill="#53405a"/>
+<g><rect x="40" y="130" width="34" height="28" rx="3" fill="#6fae8a"/><path d="M74 138h6a6 6 0 010 12h-6" fill="none" stroke="#6fae8a" stroke-width="3"/></g>
+<g fill="#c25b5b"><rect x="92" y="140" width="46" height="8"/></g><rect x="96" y="148" width="42" height="8" fill="#5b8cc2"/>
+`);
+
+const loft = drawn(`
+<defs>
+ <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2f27"/><stop offset="1" stop-color="#2f1d1c"/></linearGradient>
+ <radialGradient id="l" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd48a" stop-opacity=".6"/><stop offset="1" stop-color="#ffd48a" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="400" height="220" fill="url(#w)"/>
+<g fill="#2a1815"><rect x="0" y="0" width="400" height="6"/><rect x="0" y="62" width="400" height="5"/><rect x="0" y="126" width="400" height="5"/></g>
+<g>
+ <rect x="10" y="22" width="9" height="40" fill="#b5524a"/><rect x="20" y="28" width="8" height="34" fill="#d9a85b"/><rect x="29" y="18" width="10" height="44" fill="#4f7d6a"/><rect x="40" y="30" width="7" height="32" fill="#7a6aa8"/><rect x="48" y="24" width="9" height="38" fill="#c98a5b"/>
+ <rect x="70" y="26" width="8" height="36" fill="#d9a85b"/><rect x="79" y="20" width="10" height="42" fill="#b5524a"/><rect x="90" y="30" width="9" height="32" fill="#5b8cc2"/>
+ <rect x="300" y="24" width="10" height="38" fill="#4f7d6a"/><rect x="311" y="18" width="8" height="44" fill="#c98a5b"/><rect x="320" y="28" width="9" height="34" fill="#b5524a"/><rect x="330" y="22" width="10" height="40" fill="#d9a85b"/><rect x="342" y="30" width="8" height="32" fill="#7a6aa8"/><rect x="352" y="20" width="10" height="42" fill="#5b8cc2"/><rect x="364" y="26" width="9" height="36" fill="#b5524a"/>
+ <rect x="14" y="88" width="9" height="38" fill="#7a6aa8"/><rect x="24" y="80" width="10" height="46" fill="#d9a85b"/><rect x="35" y="90" width="8" height="36" fill="#b5524a"/><rect x="44" y="84" width="10" height="42" fill="#4f7d6a"/>
+ <rect x="330" y="86" width="9" height="40" fill="#c98a5b"/><rect x="340" y="80" width="10" height="46" fill="#5b8cc2"/><rect x="351" y="90" width="8" height="36" fill="#d9a85b"/><rect x="360" y="84" width="10" height="42" fill="#b5524a"/>
+</g>
+<g stroke="#e8b866" stroke-width="1" fill="none" opacity=".8"><path d="M110 0v36M170 0v44M230 0v30M290 0v40"/></g>
+<g fill="#ffd48a"><circle cx="110" cy="38" r="4"/><circle cx="170" cy="46" r="4"/><circle cx="230" cy="32" r="4"/><circle cx="290" cy="42" r="4"/></g>
+<g fill="url(#l)"><circle cx="110" cy="38" r="26"/><circle cx="170" cy="46" r="26"/><circle cx="230" cy="32" r="26"/><circle cx="290" cy="42" r="26"/></g>
+<rect y="168" width="400" height="52" fill="#3a2520"/><path d="M0 168h400" stroke="#5a3a2f" stroke-width="3"/>
+<ellipse cx="200" cy="198" rx="130" ry="12" fill="#8a3f4a" opacity=".8"/>
+<g><rect x="30" y="148" width="36" height="20" rx="2" fill="#d9a85b"/><rect x="34" y="140" width="28" height="8" rx="2" fill="#b5524a"/></g>
+`);
+
+const balcony = drawn(`
+<defs>
+ <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a63"/><stop offset=".5" stop-color="#c0517a"/><stop offset="1" stop-color="#f6a46a"/></linearGradient>
+</defs>
+<rect width="400" height="220" fill="url(#a)"/>
+<circle cx="120" cy="120" r="24" fill="#ffe0ae" opacity=".9"/>
+<g fill="#fff" opacity=".3"><ellipse cx="260" cy="44" rx="50" ry="6"/><ellipse cx="300" cy="58" rx="32" ry="5"/></g>
+<path d="M0 150h20v-26h22v-20h26v30h20v-16h28v22h24v-34h24v40h30v-20h24v28h26v-24h22v30h30v-18h24V220H0z" fill="#5c2a55"/>
+<path d="M0 176h30v-18h26v14h30v-26h24v30h34v-16h28v22h30v-20h28v16h30v-24h24v28h26V220H0z" fill="#3d1d44"/>
+<g fill="#ffd27a" opacity=".85"><rect x="46" y="128" width="3" height="4"/><rect x="150" y="116" width="3" height="4"/><rect x="236" y="130" width="3" height="4"/><rect x="316" y="136" width="3" height="4"/></g>
+<rect y="170" width="400" height="8" fill="#2a1830"/>
+<g stroke="#2a1830" stroke-width="3"><path d="M0 120v50M40 120v50M80 120v50M120 120v50M160 120v50M200 120v50M240 120v50M280 120v50M320 120v50M360 120v50M400 120v50"/></g>
+<rect y="118" width="400" height="5" fill="#2a1830"/>
+<rect y="178" width="400" height="42" fill="#33222f"/>
+<g><path d="M330 178c-4-16-2-28 2-34 4 8 4 20-2 34zM330 178c-12-4-18-12-17-20 8 2 14 10 17 20zM330 178c12-4 18-12 17-20-8 2-14 10-17 20z" fill="#4f9a6a"/><rect x="322" y="172" width="16" height="8" rx="2" fill="#a8603f"/></g>
+<g fill="#ffd27a" opacity=".9"><circle cx="30" cy="112" r="2"/><circle cx="64" cy="106" r="2"/><circle cx="98" cy="112" r="2"/><circle cx="132" cy="106" r="2"/></g>
+<path d="M20 112Q40 124 64 106T132 106" stroke="#2a1830" stroke-width="1" fill="none"/>
+`);
+
 export const scenes = [
   { id: "", label: "Soft (default)" },
   { id: "clear", label: "Transparent (she lives in the chat)", css: "linear-gradient(transparent, transparent)" },
@@ -90,6 +171,10 @@ export const scenes = [
   { id: "sunset", label: "Sunset", css: sunset },
   { id: "studio", label: "Studio", css: studio },
   { id: "mint", label: "Mint", css: mint },
+  { id: "rain", label: "Rainy window", css: rain },
+  { id: "desk", label: "Desk at night", css: desk },
+  { id: "loft", label: "Bookshop loft", css: loft },
+  { id: "balcony", label: "Balcony dusk", css: balcony },
 ];
 
 export const imageScene = { id: "image", label: "My picture" };

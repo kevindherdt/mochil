@@ -15,7 +15,7 @@ import (
 
 const maxAvatarBackgroundBytes = 6 << 20
 
-var avatarScenes = map[string]bool{"": true, "clear": true, "room": true, "night": true, "sunset": true, "studio": true, "mint": true, "image": true}
+var avatarScenes = map[string]bool{"": true, "clear": true, "room": true, "night": true, "sunset": true, "studio": true, "mint": true, "rain": true, "desk": true, "loft": true, "balcony": true, "image": true}
 
 // avatarFrame is the size and place of a model in its frame: zoom 1 is the default, x and y move it by up to half the frame.
 type avatarFrame struct {

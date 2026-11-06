@@ -35,7 +35,7 @@ data class HermesAvatarInfo(
 }
 
 /** The backgrounds the website offers, in the same order. "image" is only offered when a picture has been uploaded there. */
-val HermesAvatarScenes = listOf("" to "Soft (default)", "clear" to "Transparent (she lives in the chat)", "room" to "Cosy room", "night" to "Night window", "sunset" to "Sunset", "studio" to "Studio", "mint" to "Mint")
+val HermesAvatarScenes = listOf("" to "Soft (default)", "clear" to "Transparent (she lives in the chat)", "room" to "Cosy room", "night" to "Night window", "sunset" to "Sunset", "studio" to "Studio", "mint" to "Mint", "rain" to "Rainy window", "desk" to "Desk at night", "loft" to "Bookshop loft", "balcony" to "Balcony dusk")
 
 data class HermesMemory(val text: String, val date: String)
 

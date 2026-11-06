@@ -2,6 +2,22 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.116",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes avatar: four new cosy scenes, Rainy window, Desk at night, Bookshop loft and Balcony dusk"
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.11",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes avatar: four new cosy scenes, Rainy window, Desk at night, Bookshop loft and Balcony dusk"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.115",
    "date": "2026-11-06",
    "new": [
