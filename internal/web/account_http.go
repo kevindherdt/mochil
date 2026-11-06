@@ -176,7 +176,7 @@ func writeAccountError(w http.ResponseWriter, err error) {
 	case errors.Is(err, accounts.ErrAccountMustBeDisabled):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "Disable this account before deleting it"})
 	case errors.Is(err, accounts.ErrInvalid):
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Use a unique username, a password of at least 10 characters, and a valid role"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Use a unique username, a password of 10 to 72 characters, and a valid role"})
 	case errors.Is(err, accounts.ErrInvalidCredentials):
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Enter the current account password before disabling environment recovery"})
 	default:

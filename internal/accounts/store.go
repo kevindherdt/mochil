@@ -21,10 +21,11 @@ import (
 )
 
 const (
-	maximumStateBytes int64 = 4 << 20
-	maximumAccounts         = 256
-	RoleAdministrator       = "administrator"
-	RoleUser                = "user"
+	maximumStateBytes    int64 = 4 << 20
+	maximumAccounts            = 256
+	maximumPasswordBytes       = 72 // bcrypt reads no more than this; a longer one is refused up front, not with a server error
+	RoleAdministrator          = "administrator"
+	RoleUser                   = "user"
 )
 
 var (
@@ -407,7 +408,7 @@ func validID(value string) bool {
 	return len(value) >= 1 && len(value) <= 128 && utf8.ValidString(value) && !strings.ContainsAny(value, "\x00\r\n")
 }
 func validNewPassword(value string) bool {
-	return len(value) >= 10 && len(value) <= 1024 && utf8.ValidString(value)
+	return len(value) >= 10 && len(value) <= maximumPasswordBytes && utf8.ValidString(value)
 }
 
 func randomID() (string, error) {
