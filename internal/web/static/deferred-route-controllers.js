@@ -26,7 +26,7 @@ export function createDeferredRouteControllers({
     if (!documentLoading) {
       documentLoading = Promise.all([
         loadFeatureStyles(document, ["/assets/document-library.css?v=2", "/assets/vault.css?v=12", "/assets/vault-nav.css?v=17", "/assets/vault-live.css?v=11", "/assets/vault-editor.css?v=17", "/assets/vault-home.css?v=2"]),
-        import("./document-library.js?v=81"),
+        import("./document-library.js?v=82"),
       ]).then(([, { createDocumentLibrary }]) => {
         documentController = createDocumentLibrary({ document, $, escapeHTML, requestJSON, setNavigation: setDocumentNavigation });
         return documentController;

@@ -1,4 +1,6 @@
 import { musicDiscoveryHTML } from './music-discovery.js?v=10'
+import { installMusicNames } from './music-names.js?v=2'
+installMusicNames()
 import { musicGroupArtworkURL, musicGroupGridHTML, musicTrackGroupHeadingHTML } from './music-group-view.js?v=7'
 import { browseHeadingHTML, musicPlaylistDetailHTML, musicPlaylistOverviewHTML } from './music-playlist-view.js?v=8'
 import { musicTrackCollectionHTML } from './music-track-collection.js?v=1'

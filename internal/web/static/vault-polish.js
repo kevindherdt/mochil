@@ -12,7 +12,7 @@ function ensureStyles(doc) {
   styled = true
   const link = doc.createElement('link')
   link.rel = 'stylesheet'
-  link.href = '/assets/vault-polish.css?v=2'
+  link.href = '/assets/vault-polish.css?v=3'
   doc.head.append(link)
 }
 

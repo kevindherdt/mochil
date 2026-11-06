@@ -24,3 +24,9 @@
 .polish-side{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-12)}
 .polish-wide-only{display:none}
 @media (min-width:900px){.polish-wide-only{display:inline-flex;align-items:center}.polish-card{width:min(1100px,100%)}}
+.names-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--sp-8);overflow:auto;max-height:55vh}
+.names-list li{padding:var(--sp-8);border:1px solid var(--line);border-radius:var(--r-10);font:var(--fs-12)/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.names-list .names-from{color:var(--muted)}
+.names-list .names-to{color:var(--text)}
+.names-list .names-problem{border-color:#d6584b}
+.names-list .names-same{opacity:.6}

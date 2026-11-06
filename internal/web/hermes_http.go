@@ -106,6 +106,8 @@ func (m *multiServer) apiHermes(w http.ResponseWriter, r *http.Request) {
 		m.hermesChat(w, r)
 	case rest == "polish":
 		m.hermesPolish(w, r)
+	case rest == "music-names":
+		m.hermesMusicNames(w, r)
 	case rest == "catalog":
 		m.hermesCatalog(w, r)
 	case rest == "install":
