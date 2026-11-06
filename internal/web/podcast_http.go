@@ -63,7 +63,8 @@ func (m *multiServer) podcastArtwork(w http.ResponseWriter, r *http.Request) {
 	if mediaType == "" {
 		mediaType = mime.TypeByExtension(filepath.Ext(parsed.Path))
 	}
-	if !strings.HasPrefix(mediaType, "image/") {
+	mediaType, imageOK := rasterImageType(mediaType)
+	if !imageOK {
 		http.Error(w, "Artwork is not an image", http.StatusUnsupportedMediaType)
 		return
 	}
@@ -72,7 +73,7 @@ func (m *multiServer) podcastArtwork(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Artwork unavailable", http.StatusBadGateway)
 		return
 	}
-	w.Header().Set("Content-Type", mediaType)
+	setRemoteImageHeaders(w, mediaType)
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	_, _ = w.Write(data)
 }
@@ -165,13 +166,17 @@ func (m *multiServer) podcastSearchArtwork(w http.ResponseWriter, r *http.Reques
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	client := &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
-	if err != nil || res.StatusCode < 200 || res.StatusCode >= 300 {
+	if err != nil {
 		http.Error(w, "Artwork unavailable", http.StatusBadGateway)
 		return
 	}
 	defer res.Body.Close()
-	mediaType := res.Header.Get("Content-Type")
-	if !strings.HasPrefix(mediaType, "image/") {
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		http.Error(w, "Artwork unavailable", http.StatusBadGateway)
+		return
+	}
+	mediaType, imageOK := rasterImageType(res.Header.Get("Content-Type"))
+	if !imageOK {
 		http.Error(w, "Artwork unavailable", http.StatusUnsupportedMediaType)
 		return
 	}
@@ -180,7 +185,7 @@ func (m *multiServer) podcastSearchArtwork(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Artwork unavailable", http.StatusBadGateway)
 		return
 	}
-	w.Header().Set("Content-Type", mediaType)
+	setRemoteImageHeaders(w, mediaType)
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	_, _ = w.Write(data)
 }
@@ -264,9 +269,11 @@ func (m *multiServer) podcastMedia(w http.ResponseWriter, r *http.Request) {
 		}
 		defer file.Close()
 		info, _ := file.Stat()
-		if episode.MediaType != "" {
-			w.Header().Set("Content-Type", episode.MediaType)
+		mediaType := episode.MediaType
+		if mediaType == "" {
+			mediaType = mime.TypeByExtension(filepath.Ext(downloaded))
 		}
+		setRemoteMediaHeaders(w, mediaType)
 		w.Header().Set("Accept-Ranges", "bytes")
 		if r.URL.Query().Get("download") == "1" {
 			w.Header().Set("Content-Disposition", `attachment; filename*=UTF-8''`+url.PathEscape(episode.Title+filepath.Ext(episode.MediaURL)))
@@ -312,11 +319,12 @@ func (m *multiServer) podcastMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer response.Body.Close()
-	for _, header := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"} {
+	for _, header := range []string{"Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified"} {
 		if value := response.Header.Get(header); value != "" {
 			w.Header().Set(header, value)
 		}
 	}
+	setRemoteMediaHeaders(w, response.Header.Get("Content-Type"))
 	w.Header().Set("Cache-Control", "private, max-age=300")
 	w.WriteHeader(response.StatusCode)
 	if flusher, ok := w.(http.Flusher); ok {

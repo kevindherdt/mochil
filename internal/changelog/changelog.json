@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.16",
+   "date": "2026-11-06",
+   "new": [
+    "Security: podcast artwork and episodes from a feed are only served as pictures or audio/video, so a hostile feed cannot make the server hand out a script or page"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.15",
    "date": "2026-11-06",
    "new": [
