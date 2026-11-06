@@ -77,7 +77,7 @@ const encodePath = (path) => path.split("/").map(encodeURIComponent).join("/");
 
 /** Draws one model into `host`. `analyser()` returns the Web Audio analyser her voice plays through, once there is one. */
 export function createAvatar({ host, analyser, onError = () => {} }) {
-  let app = null, model = null, mouth = 0, samples = null, frame = DEFAULT_FRAME;
+  let app = null, model = null, watcher = null, mouth = 0, samples = null, frame = DEFAULT_FRAME;
   let blinkIn = nextBlink(), blinkAt = -1, clock = 0, loadToken = 0, reset = 0, names = [];
   const params = { sway: 0 };
 
@@ -136,7 +136,8 @@ export function createAvatar({ host, analyser, onError = () => {} }) {
           const canvas = document.createElement("canvas");
           host.append(canvas);
           app = new PIXI.Application({ view: canvas, backgroundAlpha: 0, antialias: true, autoDensity: true, resolution: window.devicePixelRatio || 1, width: host.clientWidth || 300, height: host.clientHeight || 300 });
-          new ResizeObserver(fit).observe(host);
+          watcher = new ResizeObserver(fit);
+          watcher.observe(host);
         }
         const base = `/api/avatar/files/${encodePath(info.id === "." ? "" : info.id + "/")}`.replace(/\/$/, "/");
         const settings = await (await fetch(base + encodeURIComponent(info.model), { credentials: "same-origin" })).json();
@@ -165,7 +166,7 @@ export function createAvatar({ host, analyser, onError = () => {} }) {
       reset = clock + 7;
     },
     calm() { reset = clock + 0.01; },
-    hide() { loadToken += 1; if (app) { app.destroy(true, { children: true }); app = null; model = null; host.replaceChildren(); } },
+    hide() { loadToken += 1; watcher?.disconnect(); watcher = null; if (app) { app.destroy(true, { children: true }); app = null; model = null; host.replaceChildren(); } },
   };
   return api;
 }

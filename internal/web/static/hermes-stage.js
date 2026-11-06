@@ -1,6 +1,6 @@
 // The stage: the avatar beside the chat, the switcher between avatars, the voice each avatar speaks with, and the
 // full-screen voice mode (a big avatar, small captions, one big microphone button).
-import { createAvatar } from "./hermes-avatar.js?v=10";
+import { createAvatar } from "./hermes-avatar.js?v=11";
 import { DEFAULT_FRAME, clampFrame, imageScene, sceneCss, scenes, shrinkPicture } from "./hermes-scenes.js?v=6";
 
 /** The last words worth showing as a caption: the end of the text, cut at a word. */
@@ -128,10 +128,11 @@ export function createStage({ $, api, read, write, analyser, setState, onVoiceMo
       let timer = 0;
       const moved = () => {
         const frame = clampFrame({ zoom: $("#hm-look-zoom").value, x: $("#hm-look-x").value, y: $("#hm-look-y").value });
-        info.frames[info.selected] = frame;
+        const model = info.selected; // the model this move belongs to, even if she is switched before the save fires
+        info.frames[model] = frame;
         avatar?.setFrame(frame);
         clearTimeout(timer);
-        timer = setTimeout(() => saveLook({ frame: { model: info.selected, ...frame } }).then(() => status(""), (error) => status(error.message)), 400);
+        timer = setTimeout(() => saveLook({ frame: { model, ...frame } }).then(() => status(""), (error) => status(error.message)), 400);
       };
       for (const id of ["zoom", "x", "y"]) $(`#hm-look-${id}`).oninput = moved;
       $("#hm-look-reset").onclick = () => { for (const [id, value] of [["zoom", 1], ["x", 0], ["y", 0]]) $(`#hm-look-${id}`).value = value; moved(); };

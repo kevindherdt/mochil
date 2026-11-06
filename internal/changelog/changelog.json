@@ -2,6 +2,26 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.117",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes chat: leaving to a library that no longer exists no longer jumps the app around later",
+    "Cleanup: unused code removed"
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.12",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes avatar: changing the background or size on two devices at once can no longer lose a change",
+    "Hermes avatar: a size change made just before switching avatars is saved to the right one",
+    "Music: if a file-name change fails part-way and some files cannot be put back, Undo can still retry",
+    "Cleanup: unused code removed"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.116",
    "date": "2026-11-06",
    "new": [
