@@ -107,16 +107,10 @@ func ApplyEPUB(path, backupPath string, changes map[string]string) error {
 	if err := validateEPUB(temporaryPath); err != nil {
 		return fmt.Errorf("validate rewritten EPUB: %w", err)
 	}
-	rollback := temporaryPath + ".original"
-	if err := os.Rename(path, rollback); err != nil {
-		return fmt.Errorf("stage original for replacement: %w", err)
-	}
+	// The original is already backed up outside the library, so one rename replaces it atomically: the book is never
+	// missing, even for a moment.
 	if err := os.Rename(temporaryPath, path); err != nil {
-		_ = os.Rename(rollback, path)
 		return fmt.Errorf("replace publication: %w", err)
-	}
-	if err := os.Remove(rollback); err != nil {
-		return fmt.Errorf("publication updated but rollback cleanup failed: %w", err)
 	}
 	return nil
 }
@@ -203,6 +197,11 @@ func rewriteEPUB(source, target string, changes map[string]string, mode os.FileM
 	}
 	output, err := os.OpenFile(target, os.O_WRONLY|os.O_TRUNC, mode.Perm())
 	if err != nil {
+		return err
+	}
+	// The temporary file was made owner-only; the book keeps the permissions it had.
+	if err := output.Chmod(mode.Perm()); err != nil {
+		output.Close()
 		return err
 	}
 	writer := zip.NewWriter(output)

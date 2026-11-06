@@ -116,3 +116,25 @@ func createTestEPUB(t *testing.T, path, opf string) {
 		t.Fatal(err)
 	}
 }
+
+func TestApplyEPUBKeepsTheBooksFilePermissions(t *testing.T) {
+	dir := t.TempDir()
+	book := filepath.Join(dir, "book.epub")
+	createTestEPUB(t, book, `<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>Old</dc:title></metadata><manifest/><spine/></package>`)
+	if err := os.Chmod(book, 0o664); err != nil {
+		t.Fatal(err)
+	}
+	if err := ApplyEPUB(book, filepath.Join(dir, "backups", "book.epub"), map[string]string{"title": "New"}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(book)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o664 {
+		t.Fatalf("the repaired book is %v, it was 0664: other programs that read the library would lose access", info.Mode().Perm())
+	}
+	if entries, _ := filepath.Glob(filepath.Join(dir, ".bobobooks-*")); len(entries) != 0 {
+		t.Fatalf("temporary files left behind: %v", entries)
+	}
+}

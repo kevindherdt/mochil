@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.18",
+   "date": "2026-11-06",
+   "new": [
+    "Metadata repair: a repaired EPUB keeps its file permissions (it became owner-only before, which could lock other programs out of the library) and is swapped in with a single atomic step"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.17",
    "date": "2026-11-06",
    "new": [
