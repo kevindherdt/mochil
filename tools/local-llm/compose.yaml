@@ -17,5 +17,8 @@ services:
       OLLAMA_FLASH_ATTENTION: "1"
     volumes:
       - ./models:/root/.ollama
+    dns:                               # the container's own resolver could not look up registry.ollama.ai through Docker's built-in one
+      - 1.1.1.1
+      - 8.8.8.8
     cpus: 8                            # the server has 12 threads; leave some for BoboBooks and the rest
     mem_limit: 14g

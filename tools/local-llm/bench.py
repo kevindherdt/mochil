@@ -8,21 +8,25 @@ and writing speed (tokens/s). The second run reuses the first's prompt cache, as
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 
 model = sys.argv[1] if len(sys.argv) > 1 else "maternion/ling-3.0-tiny:8b"
 base = (sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:11435").rstrip("/")
 filler = ("You are a warm, helpful companion. Keep answers short and natural. " * 1)
-system = (filler + "Rules: be kind, remember what matters, never invent facts. ") * 330  # roughly 6000 tokens
+system = (filler + "Rules: be kind, remember what matters, never invent facts. ") * 220  # roughly 6000 tokens
 
 
 def ask(user, num_predict=120):
-    body = json.dumps({"model": model, "stream": False, "keep_alive": -1, "options": {"num_predict": num_predict},
+    body = json.dumps({"model": model, "stream": False, "keep_alive": -1, "options": {"num_predict": num_predict, "num_ctx": 8192},
                        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}).encode()
     request = urllib.request.Request(base + "/api/chat", body, {"Content-Type": "application/json"})
     started = time.time()
-    with urllib.request.urlopen(request, timeout=1800) as response:
-        data = json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=1800) as response:
+            data = json.load(response)
+    except urllib.error.HTTPError as error:
+        sys.exit("The server refused the request (%d): %s" % (error.code, error.read()[:300].decode("utf-8", "replace")))
     return data, time.time() - started
 
 
