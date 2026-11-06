@@ -19,16 +19,16 @@ const (
 )
 
 type Suggestion struct {
-	Title      string   `json:"title"`
-	Authors    []string `json:"authors,omitempty"`
-	Year       int      `json:"year,omitempty"`
-	Overview   string   `json:"overview,omitempty"`
-	MediaType  string   `json:"media_type,omitempty"`
-	CoverURL   string   `json:"cover_url,omitempty"`
-	BackdropURL string  `json:"backdrop_url,omitempty"`
-	SourceURL  string   `json:"source_url"`
-	Provider   string   `json:"provider"`
-	ProviderID string   `json:"provider_id"`
+	Title       string   `json:"title"`
+	Authors     []string `json:"authors,omitempty"`
+	Year        int      `json:"year,omitempty"`
+	Overview    string   `json:"overview,omitempty"`
+	MediaType   string   `json:"media_type,omitempty"`
+	CoverURL    string   `json:"cover_url,omitempty"`
+	BackdropURL string   `json:"backdrop_url,omitempty"`
+	SourceURL   string   `json:"source_url"`
+	Provider    string   `json:"provider"`
+	ProviderID  string   `json:"provider_id"`
 }
 
 type Query struct {

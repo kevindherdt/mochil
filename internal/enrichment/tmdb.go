@@ -19,13 +19,13 @@ type TMDBQuery struct {
 }
 
 type TMDB struct {
-	token  string
-	client *http.Client
-	now    func() time.Time
-	gate   chan struct{}
-	mu     sync.Mutex
-	cache  map[string]cacheEntry
-	episodes map[string]episodeCacheEntry
+	token       string
+	client      *http.Client
+	now         func() time.Time
+	gate        chan struct{}
+	mu          sync.Mutex
+	cache       map[string]cacheEntry
+	episodes    map[string]episodeCacheEntry
 	episodePath string
 	details     map[string]storedDetails
 	detailsPath string
@@ -116,13 +116,13 @@ func (t *TMDB) Search(ctx context.Context, query TMDBQuery) ([]Suggestion, error
 	}
 	var payload struct {
 		Results []struct {
-			ID          int64  `json:"id"`
-			Title       string `json:"title"`
-			Name        string `json:"name"`
-			ReleaseDate string `json:"release_date"`
-			FirstAir    string `json:"first_air_date"`
-			Overview    string `json:"overview"`
-			PosterPath  string `json:"poster_path"`
+			ID           int64  `json:"id"`
+			Title        string `json:"title"`
+			Name         string `json:"name"`
+			ReleaseDate  string `json:"release_date"`
+			FirstAir     string `json:"first_air_date"`
+			Overview     string `json:"overview"`
+			PosterPath   string `json:"poster_path"`
 			BackdropPath string `json:"backdrop_path"`
 		} `json:"results"`
 	}

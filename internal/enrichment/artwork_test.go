@@ -72,7 +72,10 @@ func TestSlowArtworkDownloadDoesNotBlockCachedOrDuplicateRequests(t *testing.T) 
 	started.Wait()
 	// A cache hit and a different image are served while the slow one is still in flight.
 	done := make(chan error, 1)
-	go func() { _, _, err := cache.Fetch(context.Background(), "https://image.tmdb.org/t/p/w342/fast.jpg"); done <- err }()
+	go func() {
+		_, _, err := cache.Fetch(context.Background(), "https://image.tmdb.org/t/p/w342/fast.jpg")
+		done <- err
+	}()
 	select {
 	case err := <-done:
 		if err != nil {

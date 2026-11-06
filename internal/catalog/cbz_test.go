@@ -63,4 +63,3 @@ func TestCBZComicInfoAndNaturalPageOrder(t *testing.T) {
 		t.Fatalf("natural page order returned %q", data)
 	}
 }
-

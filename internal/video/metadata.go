@@ -16,13 +16,13 @@ import (
 const maximumMetadataStateBytes int64 = 16 << 20
 
 type MetadataOverride struct {
-	Title      string `json:"title,omitempty"`
-	Year       int    `json:"year,omitempty"`
-	Overview   string `json:"overview,omitempty"`
-	ArtworkURL string `json:"artwork_url,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Year        int    `json:"year,omitempty"`
+	Overview    string `json:"overview,omitempty"`
+	ArtworkURL  string `json:"artwork_url,omitempty"`
 	BackdropURL string `json:"backdrop_url,omitempty"`
-	ProviderID string `json:"provider_id,omitempty"`
-	Provider   string `json:"provider,omitempty"`
+	ProviderID  string `json:"provider_id,omitempty"`
+	Provider    string `json:"provider,omitempty"`
 }
 
 type MetadataStore struct {

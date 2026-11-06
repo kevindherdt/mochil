@@ -222,7 +222,7 @@ func TestScanMarksEPUBsThatCarryTheirOwnRecording(t *testing.T) {
 	})
 	writeTestEPUBFiles(t, filepath.Join(library, "Timed.epub"), map[string]string{
 		"META-INF/container.xml": container,
-		"OPS/package.opf": `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Timed</dc:title><meta property="media:duration">1:02:03</meta></metadata></package>`,
+		"OPS/package.opf":        `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Timed</dc:title><meta property="media:duration">1:02:03</meta></metadata></package>`,
 	})
 	writeTestEPUBFiles(t, filepath.Join(library, "Plain.epub"), map[string]string{
 		"META-INF/container.xml": container,

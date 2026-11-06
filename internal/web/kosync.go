@@ -59,6 +59,62 @@ type koSyncStore struct {
 	// newerProgress may substitute a newer position recorded elsewhere, such
 	// as the web reader, for what the client asked about.
 	newerProgress func(username, document string, stored koSyncProgress, hasStored bool) (koSyncProgress, bool)
+
+	// Wrong keys are counted per network address and user name, apart from the web login's count: a KOReader that
+	// keeps retrying an old password then only blocks itself, and guessing at one user cannot lock out the others.
+	failuresMu sync.Mutex
+	failures   map[string]loginAttempts
+	now        func() time.Time
+}
+
+const (
+	koSyncFailureLimit  = 20
+	koSyncFailureWindow = 15 * time.Minute
+	koSyncFailureTable  = 4096
+)
+
+func (s *koSyncStore) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+// koSyncAttempt keeps the wrong-key count of one address and user. With check it only reports whether the limit is
+// used up; otherwise it records the attempt (a correct key clears the count).
+func (s *koSyncStore) koSyncAttempt(address, username string, failed, check bool) (blocked bool) {
+	key := address + "\x00" + username
+	now := s.clock()
+	s.failuresMu.Lock()
+	defer s.failuresMu.Unlock()
+	if s.failures == nil {
+		s.failures = map[string]loginAttempts{}
+	}
+	attempt := s.failures[key]
+	expired := attempt.started.IsZero() || now.Sub(attempt.started) >= koSyncFailureWindow
+	if check {
+		return !expired && attempt.count >= koSyncFailureLimit
+	}
+	if !failed {
+		delete(s.failures, key)
+		return false
+	}
+	if expired {
+		if len(s.failures) >= koSyncFailureTable {
+			for old, value := range s.failures {
+				if now.Sub(value.started) >= koSyncFailureWindow {
+					delete(s.failures, old)
+				}
+			}
+			if len(s.failures) >= koSyncFailureTable {
+				return false
+			}
+		}
+		attempt = loginAttempts{started: now}
+	}
+	attempt.count++
+	s.failures[key] = attempt
+	return false
 }
 
 func (s *koSyncStore) setProgress(username string, progress koSyncProgress) error {
@@ -172,10 +228,15 @@ func (s *koSyncStore) authenticate(r *http.Request) (string, bool) {
 	if username == "" || key == "" {
 		return "", false
 	}
+	address := requestAddress(r)
+	if s.koSyncAttempt(address, username, false, true) {
+		return username, false
+	}
 	s.mu.RLock()
 	user := s.data.Users[username]
-	ok := user != nil && authenticateKoSyncUser(user, key)
 	s.mu.RUnlock()
+	ok := user != nil && authenticateKoSyncUser(user, key)
+	s.koSyncAttempt(address, username, !ok, false)
 	return username, ok
 }
 
