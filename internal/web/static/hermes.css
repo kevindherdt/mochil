@@ -215,3 +215,10 @@ button { cursor: pointer; }
 .hm-look-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
 .hm-look-buttons button { padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--text); font-size: .82rem; }
 .hm-look-buttons button:disabled { opacity: .5; }
+
+/* The Home / library menu at the top left of the chat bar: the shared component, icon and chevron only. */
+.hm-nav { position: relative; display: block; flex: none; width: 76px; height: 44px; border: 0; border-radius: var(--r-10); background: var(--raised); }
+.hm-nav .library-menu-button span { display: none; }
+.hm-nav .library-menu-mark { display: inline-flex; }
+.hm-nav .library-menu-list { min-width: 220px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

@@ -39,6 +39,8 @@ data class HermesChatState(
     val talk: TalkMode = TalkMode.Off,
     val avatar: HermesAvatarInfo? = null,
     val showAvatar: Boolean = true,
+    /** The libraries, for the switcher in the top bar that leads back into the app. */
+    val libraries: List<net.kdhmedia.bobobooks.catalogue.LibrarySummary> = emptyList(),
 )
 
 /** What the voice side offers and what is chosen. Stored on the device, not on the server. */
@@ -104,9 +106,17 @@ class HermesChatViewModel(application: Application) : AndroidViewModel(applicati
                             error = if (!status.configured) "Not set up on the server yet" else if (!status.reachable) "${status.name} is not reachable right now" else null) }
                         refreshChats()
                         loadVoice(credential)
+                        loadLibraries(credential)
                     }
                 }
                 .onFailure { error -> mutable.update { it.copy(loading = false, error = error.message ?: "Could not reach the server") } }
+        }
+    }
+
+    private fun loadLibraries(credential: DeviceCredential) {
+        viewModelScope.launch {
+            val libraries = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { net.kdhmedia.bobobooks.catalogue.CatalogueClient().libraries(credential) } }.getOrNull().orEmpty()
+            mutable.update { it.copy(libraries = libraries) }
         }
     }
 

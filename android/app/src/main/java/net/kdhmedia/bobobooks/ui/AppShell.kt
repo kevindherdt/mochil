@@ -98,6 +98,21 @@ fun AppShell(
     val openCollections = { openAuxiliary(MobileShellDestination.Collections) }
     val openSources = { openAuxiliary(MobileShellDestination.Sources) }
     val openSettings = { settingsOpenedFrom = destination; openAuxiliary(MobileShellDestination.Settings) }
+    // The chat is its own screen: when it asks to go somewhere (its library switcher), go there once the shell is back.
+    val pending = PendingShellOpen.target
+    LaunchedEffect(pending, libraries) {
+        val target = pending ?: return@LaunchedEffect
+        when {
+            target == PendingShellOpen.HOME -> openHome()
+            target == PendingShellOpen.SETTINGS -> openSettings()
+            else -> {
+                val wanted = PendingShellOpen.libraryId(target)
+                val library = libraries.firstOrNull { it.id == wanted } ?: return@LaunchedEffect // not loaded yet: try again when it is
+                openLibrary(library)
+            }
+        }
+        PendingShellOpen.target = null
+    }
     val content: @Composable () -> Unit = {
             when (destination) {
                 MobileShellDestination.Home -> dashboard(

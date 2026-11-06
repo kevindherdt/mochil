@@ -1,5 +1,5 @@
-import { jumpCardHTML } from './jump-back-in.js?v=16'
-import { createHeldRail } from './held-rail.js?v=4'
+import { jumpCardHTML } from './jump-back-in.js?v=17'
+import { createHeldRail } from './held-rail.js?v=5'
 
 /** Books you have finished, on Home under "Jump back in": a folded list that opens on demand, so Home stays about what is next. */
 export function finishedBooks(books, isLibraryVisible = () => true, limit = 24) {

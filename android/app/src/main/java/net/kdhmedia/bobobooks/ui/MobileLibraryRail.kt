@@ -64,10 +64,12 @@ internal fun MobileLibraryRail(
     onOpenSources: () -> Unit,
     onOpenSettings: () -> Unit,
     onSelectLibrary: (LibrarySummary) -> Unit,
+    chatName: String? = null,
 ) {
+    // chatName is set when the switcher sits inside the chat itself: the chat is then the current place.
     var open by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val current = when (destination) {
+    val current = if (chatName != null) Triple(Icons.Outlined.ChatBubbleOutline, muted, chatName) else when (destination) {
         MobileShellDestination.Library -> selectedLibrary?.let { mediaKindStyle(it.kind) }?.let { Triple(it.icon, it.color, selectedLibrary.name) }
         MobileShellDestination.Collections -> Triple(Icons.Outlined.FolderOpen, muted, "Collections")
         MobileShellDestination.Sources -> Triple(Icons.Outlined.Cloud, muted, "Sources")
@@ -97,7 +99,7 @@ internal fun MobileLibraryRail(
                     onClick = { open = false; click() },
                 )
             }
-            entry(Icons.Default.Home, muted, "Home", null, destination == MobileShellDestination.Home, onOpenHome)
+            entry(Icons.Default.Home, muted, "Home", null, chatName == null && destination == MobileShellDestination.Home, onOpenHome)
             libraries.forEach { library ->
                 val style = mediaKindStyle(library.kind)
                 entry(style.icon, style.color, library.name, library.count.takeIf { it > 0 }, isRailLibrarySelected(destination, selectedLibrary?.id, library.id)) { onSelectLibrary(library) }
@@ -105,6 +107,7 @@ internal fun MobileLibraryRail(
             if (showCollections) entry(Icons.Outlined.FolderOpen, muted, "Collections", null, destination == MobileShellDestination.Collections, onOpenCollections)
             if (showSources) entry(Icons.Outlined.Cloud, muted, "Sources", null, destination == MobileShellDestination.Sources, onOpenSources)
             LocalHermesChatEntry.current?.let { chat -> entry(Icons.Outlined.ChatBubbleOutline, muted, chat.name, null, false, chat.open) }
+            if (chatName != null) entry(Icons.Outlined.ChatBubbleOutline, muted, chatName, null, true) {}
             entry(Icons.Default.Settings, muted, "Settings", null, destination == MobileShellDestination.Settings, onOpenSettings)
         }
     }

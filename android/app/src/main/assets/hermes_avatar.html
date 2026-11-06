@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  html, body { margin: 0; background: transparent; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; } /* full height, or a scene (painted relative to this box) has no area to show in */
   #host { position: fixed; inset: 0; }
   canvas { display: block; width: 100%; height: 100%; }
 </style>
@@ -32,7 +32,7 @@ window.hermesAvatar = {
   calm: () => avatar.calm(),
   // The saved background (a scene, or the picture uploaded on the website) and where she sits in the frame.
   look: (look) => {
-    document.body.style.background = sceneCss(look.scene, look.image ? `/api/avatar/background?v=${look.image}` : "");
+    host.style.background = sceneCss(look.scene, look.image ? `/api/avatar/background?v=${look.image}` : "");
     avatar.setFrame(look.frame);
   },
   hide: () => avatar.hide(),

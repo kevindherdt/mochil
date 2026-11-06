@@ -2,7 +2,7 @@ import { headphones } from './read-along-badge.js?v=2'
 
 const LABELS = { books: 'Book', lightnovels: 'Light novel', 'light-novels': 'Light novel', novels: 'Light novel', manga: 'Manga', comics: 'Comic', movies: 'Movie', tv: 'TV show', video: 'Video', anime: 'Anime', music: 'Music', audiobooks: 'Audiobook', podcasts: 'Podcast' }
 
-import { kindIconSVG } from './kind-icons.js?v=1'
+import { kindIconSVG } from './kind-icons.js?v=2'
 
 export const kindIcon = item => kindIconSVG(item.library_kind)
 

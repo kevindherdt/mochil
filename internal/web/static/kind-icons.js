@@ -12,6 +12,7 @@ const ICONS = {
   audiobooks: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h4v6H4zM16 14h4v6h-4z"/>',
   home: '<path d="M4 11 12 4l8 7M6 10v10h12V10"/>',
   settings: '<path d="M4 7h7m4 0h5M4 17h5m4 0h7"/><circle cx="13" cy="7" r="2"/><circle cx="11" cy="17" r="2"/>',
+  hermes: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>',
   editor: '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
   podcasts: '<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM6 11a6 6 0 0 0 12 0M12 17v4"/>',
 }
