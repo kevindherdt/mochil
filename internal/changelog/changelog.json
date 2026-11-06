@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.20",
+   "date": "2026-11-06",
+   "new": [
+    "Narration voices: ordinary accounts no longer see the buttons to make, rename or delete a voice or to set the default voice; administrators keep them"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.19",
    "date": "2026-11-06",
    "new": [

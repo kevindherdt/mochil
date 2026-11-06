@@ -36,6 +36,8 @@ type narrationStatus struct {
 	Voices    []narrationVoice `json:"voices"`
 	// Listen is true when the server can also recognise speech (the Hermes chat's voice input).
 	Listen bool `json:"listen"`
+	// Manage is true when this person may make, rename or delete voices and set the default (administrators).
+	Manage bool `json:"manage"`
 }
 
 type narrationVoice struct {
@@ -64,6 +66,7 @@ func (m *multiServer) narrationAPI(w http.ResponseWriter, r *http.Request) {
 			Available: m.narration != nil && m.narration.Available(),
 			Loaded:    m.narration != nil && m.narration.Loaded(),
 			Voice:     m.narrationDefaultVoice(), Voices: m.narrationVoiceList(), Listen: m.narration != nil && m.narration.CanTranscribe(),
+			Manage: m.isAdministrator(r),
 		})
 	case rest == "stream" && r.Method == http.MethodPost:
 		m.narrationStream(w, r)

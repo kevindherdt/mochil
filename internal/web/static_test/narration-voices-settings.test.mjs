@@ -55,3 +55,12 @@ test('the selected language button is marked for assistive technology', () => {
   assert.match(html, /data-language="dutch"[^>]*aria-pressed="true"/)
   assert.match(html, /data-language="all"[^>]*aria-pressed="false"/)
 })
+
+test('an ordinary account sees no rename or delete for a voice', () => {
+  const voice = { id: 'a'.repeat(32), name: 'Mine', language: 'english', seconds: 5, custom: true }
+  const admin = voiceCardsHTML([voice], true), reader = voiceCardsHTML([voice], false)
+  assert.match(admin, /data-action="rename"/)
+  assert.match(admin, /data-action="delete"/)
+  assert.doesNotMatch(reader, /data-action="rename"|data-action="delete"/)
+  assert.match(reader, /data-action="listen"/)
+})

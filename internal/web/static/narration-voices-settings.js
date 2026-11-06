@@ -10,8 +10,8 @@ const MAX_RECORDING_SECONDS = 30
 export const describeVoice = voice =>
   [languageName(voice.language || 'english'), voice.seconds ? `${Math.round(voice.seconds)} s` : ''].filter(Boolean).join(' · ')
 
-export function voiceCardsHTML(voices) {
-  return voices.map(voice => `<div class="nv-card" data-voice="${escapeHTML(voice.id)}" data-language="${escapeHTML(voice.language || 'english')}" title="${escapeHTML(voice.name)}"><div><strong>${escapeHTML(voice.name)}</strong><small>${escapeHTML(describeVoice(voice))}</small></div><button type="button" data-action="try" aria-label="Hear ${escapeHTML(voice.name)}">Hear</button>${voice.custom ? `<details class="nv-more"><summary aria-label="More for ${escapeHTML(voice.name)}">⋯</summary><div class="nv-actions"><button type="button" data-action="listen">Original recording</button><button type="button" data-action="rename">Rename</button><button type="button" data-action="delete">Delete</button></div></details>` : ''}</div>`).join('')
+export function voiceCardsHTML(voices, manage = true) {
+  return voices.map(voice => `<div class="nv-card" data-voice="${escapeHTML(voice.id)}" data-language="${escapeHTML(voice.language || 'english')}" title="${escapeHTML(voice.name)}"><div><strong>${escapeHTML(voice.name)}</strong><small>${escapeHTML(describeVoice(voice))}</small></div><button type="button" data-action="try" aria-label="Hear ${escapeHTML(voice.name)}">Hear</button>${voice.custom ? `<details class="nv-more"><summary aria-label="More for ${escapeHTML(voice.name)}">⋯</summary><div class="nv-actions"><button type="button" data-action="listen">Original recording</button>${manage ? '<button type="button" data-action="rename">Rename</button><button type="button" data-action="delete">Delete</button>' : ''}</div></details>` : ''}</div>`).join('')
 }
 
 export function chipsHTML(choices, selected) {
@@ -68,6 +68,7 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
   }
 
   let voices = []
+  let manage = true // only administrators change the shared voices; the server says so in the status
   const view = { language: 'all', query: '' }
 
   /** Redraws only the buttons and the list, so typing in the search box or the new-voice form is never interrupted. */
@@ -77,7 +78,7 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     if (!choices.some(choice => choice.id === view.language)) view.language = 'all'
     root.querySelector('.nv-chips').innerHTML = chipsHTML(choices, view.language)
     const shown = filterVoices(voices, view)
-    root.querySelector('.nv-grid').innerHTML = voiceCardsHTML(shown)
+    root.querySelector('.nv-grid').innerHTML = voiceCardsHTML(shown, manage)
     root.querySelector('.nv-none').hidden = shown.length > 0
   }
 
@@ -98,16 +99,17 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
       return
     }
     voices = status.voices || []
+    manage = status.manage !== false
     const languages = languageChoices(voices).filter(choice => choice.id !== 'all' && choice.id !== 'mine')
     const summary = `${voices.length} ${voices.length === 1 ? 'voice' : 'voices'}${languages.length > 1 ? ' · ' + languages.map(choice => `${choice.label} ${choice.count}`).join(', ') : ''}`
     root.innerHTML = `<summary><span><strong>Narration voices</strong><small>${escapeHTML(summary)}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body">
-      <div class="nv-default" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 0"><label style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600">Default voice<select id="nv-default" aria-label="Default voice">${defaultVoiceOptionsHTML(voices, status.voice)}</select></label><button type="button" id="nv-default-save" class="primary" disabled>Save</button><span id="nv-default-status" role="status" style="color:var(--muted);font-size:var(--fs-13)"></span></div><p class="nv-note">${hermesOn ? 'Used by the Hermes chat and as the starting voice in the reader.' : 'Used as the starting voice in the reader.'}</p>
+      ${manage ? `<div class="nv-default" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 0"><label style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600">Default voice<select id="nv-default" aria-label="Default voice">${defaultVoiceOptionsHTML(voices, status.voice)}</select></label><button type="button" id="nv-default-save" class="primary" disabled>Save</button><span id="nv-default-status" role="status" style="color:var(--muted);font-size:var(--fs-13)"></span></div><p class="nv-note">${hermesOn ? 'Used by the Hermes chat and as the starting voice in the reader.' : 'Used as the starting voice in the reader.'}</p>` : ''}
       <div class="nv-toolbar"><div class="nv-chips" role="group" aria-label="Filter by language"></div><input id="nv-filter" type="search" placeholder="Find a voice" aria-label="Find a voice" autocomplete="off" value="${escapeHTML(view.query)}"></div>
       <div class="nv-grid"></div><p class="nv-none nv-empty" hidden>No voice matches. Clear the search or pick another language.</p>
-      <p class="nv-note">These also appear in the reader's Read aloud menu. Voices you make from a recording can be renamed or deleted.</p>
-      ${formHTML}<p id="nv-status" role="status"></p></div>`
+      <p class="nv-note">These also appear in the reader's Read aloud menu. ${manage ? 'Voices you make from a recording can be renamed or deleted.' : 'Voices are managed by an administrator.'}</p>
+      ${manage ? formHTML : ''}<p id="nv-status" role="status"></p></div>`
     paint()
-    root.querySelector('#nv-file').addEventListener('change', event => {
+    root.querySelector('#nv-file')?.addEventListener('change', event => {
       recorded = null
       const file = event.target.files[0]
       const preview = root.querySelector('#nv-preview')

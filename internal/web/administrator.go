@@ -74,7 +74,10 @@ func (m *multiServer) authorizeAdministratorFor(w http.ResponseWriter, r *http.R
 }
 
 // mayEditVaults reports whether this request may change the shared vault folders; it follows the administrator policy.
-func (m *multiServer) mayEditVaults(r *http.Request) bool {
+func (m *multiServer) mayEditVaults(r *http.Request) bool { return m.isAdministrator(r) }
+
+// isAdministrator is true for an administrator, and always when the server has no accounts (a single owner).
+func (m *multiServer) isAdministrator(r *http.Request) bool {
 	if m.accounts == nil {
 		return true
 	}

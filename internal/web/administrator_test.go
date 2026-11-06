@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -140,6 +141,31 @@ func TestOnlyAdministratorsSeeTheVaultAsEditable(t *testing.T) {
 		t.Fatal("an ordinary or unknown account must not see edit controls")
 	}
 	if !server.mayEditVaults(owner) {
+		t.Fatal("an administrator must")
+	}
+}
+
+func TestNarrationStatusTellsWhoMayManageVoices(t *testing.T) {
+	status := func(server *multiServer, identity *accounts.Identity) bool {
+		r := httptest.NewRequest(http.MethodGet, "/api/narration/status", nil)
+		if identity != nil {
+			r = r.WithContext(contextWithIdentity(r.Context(), *identity))
+		}
+		w := httptest.NewRecorder()
+		server.narrationAPI(w, r)
+		var body struct {
+			Manage bool `json:"manage"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body.Manage
+	}
+	server := &multiServer{accounts: &accounts.Store{}}
+	if status(server, &accounts.Identity{ID: "r", Role: accounts.RoleUser}) {
+		t.Fatal("an ordinary account must not be offered voice management")
+	}
+	if !status(server, &accounts.Identity{ID: "o", Role: accounts.RoleAdministrator}) {
 		t.Fatal("an administrator must")
 	}
 }
