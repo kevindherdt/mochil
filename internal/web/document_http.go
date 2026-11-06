@@ -50,7 +50,7 @@ func (m *multiServer) apiDocuments(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("X-Total-Count", strconv.Itoa(len(items)))
-		if library.VaultWriter != nil {
+		if library.VaultWriter != nil && m.mayEditVaults(r) {
 			w.Header().Set("X-Vault-Writable", "1")
 		}
 		views := make([]any, 0, len(items)+len(library.Documents.Directories()))
@@ -239,7 +239,7 @@ func (m *multiServer) apiDocumentText(w http.ResponseWriter, r *http.Request) {
 	response := map[string]any{"id": item.ID, "title": item.Title, "format": item.Format, "revision": item.Revision, "content": string(content)}
 	if library.Kind == "vault" && item.Format == "md" {
 		response["edit_revision"] = vaultwriter.Revision(content)
-		response["writable"] = library.VaultWriter != nil
+		response["writable"] = library.VaultWriter != nil && m.mayEditVaults(r)
 	}
 	writeJSON(w, http.StatusOK, response)
 }

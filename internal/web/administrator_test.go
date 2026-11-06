@@ -36,7 +36,7 @@ func TestAdministratorOnlyPolicySeparatesGlobalAndPersonalMutations(t *testing.T
 		{"/api/reading/books/one", http.MethodPut},
 		{"/api/audio-progress", http.MethodPut},
 		{"/api/video-progress", http.MethodPut},
-		{"/api/wiki", http.MethodGet},
+		{"/api/wiki", http.MethodPost},
 		{"/api/collections", http.MethodPost},
 		{"/api/annotations/books/one", http.MethodPost},
 		{"/api/external-library", http.MethodPost},
@@ -105,12 +105,9 @@ func TestAdministratorOnlyCoversDiagnosticsAndSharedVoiceChanges(t *testing.T) {
 	}
 }
 
-func TestSharedNotesAndVoiceCloningAreAdministratorWrites(t *testing.T) {
+func TestSharedVaultAndVoiceCloningAreAdministratorWrites(t *testing.T) {
 	for _, request := range [][2]string{
 		{"/api/narration/voices", http.MethodPost},
-		{"/api/wiki", http.MethodPost},
-		{"/api/wiki/pages/x", http.MethodPut},
-		{"/api/wiki/pages/x", http.MethodDelete},
 		{"/api/vaults/notes/pages", http.MethodPost},
 		{"/api/vaults/notes/pages/a.md", http.MethodPut},
 	} {
@@ -119,8 +116,8 @@ func TestSharedNotesAndVoiceCloningAreAdministratorWrites(t *testing.T) {
 		}
 	}
 	for _, request := range [][2]string{
-		{"/api/wiki", http.MethodGet},
-		{"/api/wiki/pages/x", http.MethodGet},
+		{"/api/wiki", http.MethodPost}, // the wiki is each person's own notes
+		{"/api/wiki/pages/x", http.MethodPut},
 		{"/api/vaults/notes/pages/a.md", http.MethodGet},
 		{"/api/narration/voices", http.MethodGet},
 		{"/api/narration/voices/someone/sample", http.MethodGet},
@@ -128,5 +125,21 @@ func TestSharedNotesAndVoiceCloningAreAdministratorWrites(t *testing.T) {
 		if administratorOnly(request[0], request[1]) {
 			t.Errorf("%s %s is reading and must stay open", request[1], request[0])
 		}
+	}
+}
+
+func TestOnlyAdministratorsSeeTheVaultAsEditable(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/api/documents", nil)
+	if !(&multiServer{}).mayEditVaults(r) {
+		t.Fatal("without accounts the single owner may edit")
+	}
+	server := &multiServer{accounts: &accounts.Store{}}
+	reader := r.WithContext(contextWithIdentity(r.Context(), accounts.Identity{ID: "r", Username: "r", Role: accounts.RoleUser}))
+	owner := r.WithContext(contextWithIdentity(r.Context(), accounts.Identity{ID: "o", Username: "o", Role: accounts.RoleAdministrator}))
+	if server.mayEditVaults(reader) || server.mayEditVaults(r) {
+		t.Fatal("an ordinary or unknown account must not see edit controls")
+	}
+	if !server.mayEditVaults(owner) {
+		t.Fatal("an administrator must")
 	}
 }

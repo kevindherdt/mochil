@@ -51,8 +51,6 @@ func TestAndroidDevicesOfOrdinaryAccountsCannotChangeServerWideSettings(t *testi
 		{http.MethodPatch, "/api/android/v1/narration/voices/someone"},
 		{http.MethodPost, "/api/android/v1/narration/transcribe"},
 		{http.MethodPost, "/api/android/v1/narration/voices"},
-		{http.MethodPost, "/api/android/v1/wiki"},
-		{http.MethodPut, "/api/android/v1/wiki/page"},
 		{http.MethodPut, "/api/android/v1/vaults/notes/pages/a.md"},
 	} {
 		if got := call(readerToken, change[0], change[1]); got != http.StatusForbidden {

@@ -20,8 +20,8 @@ func administratorOnly(path, method string) bool {
 	if path == "/api/narration/voices" {
 		return method == http.MethodPost // making a voice from a recording adds to the shared voice list
 	}
-	if path == "/api/wiki" || strings.HasPrefix(path, "/api/wiki/") || strings.HasPrefix(path, "/api/vaults/") {
-		return method != http.MethodGet && method != http.MethodHead // the notes are shared: everyone reads, administrators write
+	if strings.HasPrefix(path, "/api/vaults/") {
+		return method != http.MethodGet && method != http.MethodHead // the vault folder is shared: everyone reads, administrators write
 	}
 	if strings.HasPrefix(path, "/api/narration/voices/") {
 		return method == http.MethodPatch || method == http.MethodDelete
@@ -71,4 +71,13 @@ func (m *multiServer) authorizeAdministratorFor(w http.ResponseWriter, r *http.R
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusForbidden, map[string]string{"error": "Administrator access is required"})
 	return false
+}
+
+// mayEditVaults reports whether this request may change the shared vault folders; it follows the administrator policy.
+func (m *multiServer) mayEditVaults(r *http.Request) bool {
+	if m.accounts == nil {
+		return true
+	}
+	identity, ok := identityFromRequest(r)
+	return ok && identity.Administrator()
 }
