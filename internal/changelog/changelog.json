@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "2026.11.13",
+   "date": "2026-11-06",
+   "new": [
+    "Security: phones signed in to ordinary accounts can no longer change server-wide settings (podcast feeds, narration voices); only administrators can, as on the website",
+    "Sign-in: a client that has not sent a password yet no longer counts as a failed attempt, so it cannot lock everyone out",
+    "Accounts: passwords are limited to 72 characters, with a clear message"
+   ]
+  },
+  {
    "component": "android",
    "version": "0.18.117",
    "date": "2026-11-06",

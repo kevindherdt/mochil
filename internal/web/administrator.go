@@ -49,7 +49,13 @@ func administratorOnly(path, method string) bool {
 }
 
 func (m *multiServer) authorizeAdministrator(w http.ResponseWriter, r *http.Request) bool {
-	if !administratorOnly(r.URL.Path, r.Method) || m.accounts == nil {
+	return m.authorizeAdministratorFor(w, r, r.URL.Path)
+}
+
+// authorizeAdministratorFor applies the policy to the website path a request stands for. The Android routes reach the same
+// handlers under another prefix, so they ask with the shared path.
+func (m *multiServer) authorizeAdministratorFor(w http.ResponseWriter, r *http.Request, path string) bool {
+	if !administratorOnly(path, r.Method) || m.accounts == nil {
 		return true
 	}
 	identity, ok := identityFromRequest(r)

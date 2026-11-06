@@ -376,8 +376,15 @@ func (a *sessionAuth) requireBasic(w http.ResponseWriter, r *http.Request, next 
 		return
 	}
 	u, p, ok := r.BasicAuth()
+	if !ok {
+		// A client's first request carries no credentials: it is the challenge, not a wrong guess, so it must not count
+		// towards the lock-out (everyone behind the same proxy shares it) or cost a password check.
+		w.Header().Set("WWW-Authenticate", `Basic realm="BoboBooks OPDS", charset="UTF-8"`)
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 	identity, valid := a.authenticateCredentials(u, p)
-	if !ok || !valid {
+	if !valid {
 		a.recordFailure(remote)
 		w.Header().Set("WWW-Authenticate", `Basic realm="BoboBooks OPDS", charset="UTF-8"`)
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)

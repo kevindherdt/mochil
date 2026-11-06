@@ -207,6 +207,9 @@ func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {
 	if !m.authorizeAndroid(w, r) {
 		return
 	}
+	if !m.authorizeAdministratorFor(w, r, sharedPath(r.URL.Path)) {
+		return
+	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	switch {
 	case r.URL.Path == "/api/android/v1/device":
