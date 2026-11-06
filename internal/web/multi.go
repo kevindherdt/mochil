@@ -168,6 +168,7 @@ type multiServer struct {
 	customColumns          *customcolumns.Store
 	bookCounts             sync.Map   // see health_http.go
 	hermesTurn             sync.Mutex // one helper request to Hermes at a time, see hermes_ask.go
+	musicEngines           sync.Map   // library id -> *musicrename.Engine
 	polishMu               sync.Mutex // guards polishJobs, see hermes_polish.go
 	polishJobs             map[string]*polishJob
 	bookStats              *bookstats.Store              // words and pages counted for the editor

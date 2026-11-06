@@ -97,3 +97,88 @@ func TestVeryLongNamesAreCutOrRefused(t *testing.T) {
 		t.Fatal("one component is bounded")
 	}
 }
+
+func TestFileNamesStayInsideTheTrackFolder(t *testing.T) {
+	got := ProposeFileNames(album(), nil)
+	if got[0].To != "dl/01 - Airbag.mp3" || got[1].To != "dl/02 - Paranoid Android.mp3" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestValidateRenameRefusesAnythingButASafeNameInTheSameFolder(t *testing.T) {
+	good := [][2]string{{"dl/a.mp3", "dl/01 - A.mp3"}, {"dl/a.MP3", "dl/a.mp3"}, {"a.flac", "01 - Song.flac"}}
+	for _, c := range good {
+		if err := ValidateRename(c[0], c[1]); err != nil {
+			t.Fatalf("%v: %v", c, err)
+		}
+	}
+	bad := [][2]string{
+		{"dl/a.mp3", "dl/a.mp3"}, {"dl/a.mp3", "other/a.mp3"}, {"dl/a.mp3", "dl/sub/a.mp3"}, {"dl/a.mp3", "../a.mp3"},
+		{"dl/a.mp3", "dl/a.flac"}, {"dl/a.mp3", "dl/a"}, {"dl/a.mp3", "dl/ .mp3"}, {"dl/a.mp3", "dl/a:b.mp3"},
+		{"dl/a.mp3", "dl/" + strings.Repeat("x", 300) + ".mp3"}, {"", "dl/a.mp3"},
+	}
+	for _, c := range bad {
+		if ValidateRename(c[0], c[1]) == nil {
+			t.Fatalf("%v must be refused", c)
+		}
+	}
+}
+
+func TestTidyMayOnlyRemoveWordsNeverAddOrChangeThem(t *testing.T) {
+	cases := []struct{ original, cleaned, want string }{
+		{"01 - RADIOHEAD - Airbag (Official Video) [HD]", "Airbag", "Airbag"},
+		{"AIRBAG", "Airbag", "Airbag"},
+		{"Airbag", "Airbag (Remastered)", "Airbag"},                // added a word: refused
+		{"Parnoid Android", "Paranoid Android", "Parnoid Android"}, // "fixed" a word: refused
+		{"Airbag", "", "Airbag"},
+		{"Airbag", "!!!", "Airbag"},
+		{"Song Song", "Song Song Song", "Song Song"},
+	}
+	for _, c := range cases {
+		if got := Reconcile(c.original, c.cleaned); got != c.want {
+			t.Fatalf("Reconcile(%q, %q) = %q, want %q", c.original, c.cleaned, got, c.want)
+		}
+	}
+}
+
+func TestTidyReplyIsParsedAndAppliedWithNotes(t *testing.T) {
+	tidy, ok := ParseTidy("```json\n{\"tracks\":[{\"n\":1,\"title\":\"Airbag\",\"artist\":\"Radiohead\",\"album\":\"OK Computer\"},{\"n\":2,\"title\":\"Invented Words\",\"artist\":\"\",\"album\":\"\"}]}\n```")
+	if !ok {
+		t.Fatal("not parsed")
+	}
+	tracks := []Track{
+		{Title: "01 - Radiohead - Airbag (Official Video)", Artist: "RADIOHEAD", Album: "OK COMPUTER", Track: 1},
+		{Title: "Lucky", Artist: "Radiohead", Album: "OK Computer", Track: 2},
+	}
+	got, notes := ApplyTidy(tracks, tidy)
+	if got[0].Title != "Airbag" || got[0].Artist != "Radiohead" || got[0].Album != "OK Computer" || len(notes[0]) != 3 {
+		t.Fatalf("%+v %v", got[0], notes[0])
+	}
+	if got[1].Title != "Lucky" || len(notes[1]) != 0 {
+		t.Fatalf("%+v %v", got[1], notes[1])
+	}
+	if tracks[0].Title == "Airbag" {
+		t.Fatal("the original tracks must not be changed")
+	}
+	if _, ok := ParseTidy("I cleaned them all!"); ok {
+		t.Fatal("prose is not an answer")
+	}
+}
+
+func TestPreCleanRemovesJunkAndOnlyJunk(t *testing.T) {
+	cases := []struct{ title, artist, album, wantTitle, wantArtist, wantAlbum string }{
+		{"01 - RADIOHEAD - Airbag (Official Video) [HD]", "RADIOHEAD", "OK COMPUTER", "Airbag", "Radiohead", "OK Computer"},
+		{"www.mp3site.com_paranoid_android", "Radiohead", "OK Computer (320kbps)", "paranoid android", "Radiohead", "OK Computer"},
+		{"Exit Music (For A Film)", "Radiohead", "OK Computer", "Exit Music (For A Film)", "Radiohead", "OK Computer"},
+		{"Highway to Hell", "AC/DC", "Highway to Hell (Remastered 2009)", "Highway to Hell", "AC/DC", "Highway to Hell (Remastered 2009)"},
+		{"07. Lucky", "Radiohead", "", "Lucky", "Radiohead", ""},
+		{"1999", "Prince", "1999", "1999", "Prince", "1999"},
+		{"(Official Video)", "X", "Y", "(Official Video)", "X", "Y"}, // nothing real would be left: untouched
+	}
+	for _, c := range cases {
+		got, _ := PreClean([]Track{{Title: c.title, Artist: c.artist, Album: c.album}})
+		if got[0].Title != c.wantTitle || got[0].Artist != c.wantArtist || got[0].Album != c.wantAlbum {
+			t.Fatalf("%q/%q/%q -> %q/%q/%q, want %q/%q/%q", c.title, c.artist, c.album, got[0].Title, got[0].Artist, got[0].Album, c.wantTitle, c.wantArtist, c.wantAlbum)
+		}
+	}
+}

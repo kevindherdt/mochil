@@ -4,6 +4,7 @@
 package musicnames
 
 import (
+	"errors"
 	"path"
 	"strconv"
 	"strings"
@@ -63,6 +64,16 @@ func albumArtist(t Track) string {
 // Propose names every track of one album. exists reports whether a relative path is already taken by a file that is
 // not part of this album; it may be nil, which means nothing outside the album exists.
 func Propose(tracks []Track, exists func(relative string) bool) []Proposal {
+	return propose(tracks, exists, false)
+}
+
+// ProposeFileNames is Propose for renaming files where they are: every track keeps its own folder, so cover art,
+// lyrics and anything else next to it stay with it, and only the file name changes.
+func ProposeFileNames(tracks []Track, exists func(relative string) bool) []Proposal {
+	return propose(tracks, exists, true)
+}
+
+func propose(tracks []Track, exists func(relative string) bool, keepFolder bool) []Proposal {
 	multiDisc := false
 	for _, t := range tracks {
 		if t.Disc > 1 {
@@ -98,6 +109,9 @@ func Propose(tracks []Track, exists func(relative string) bool) []Proposal {
 				number = strconv.Itoa(max(t.Disc, 1)) + "-" + number
 			}
 			p.To = artist + "/" + album + "/" + number + " - " + title + extension
+			if keepFolder {
+				p.To = path.Join(path.Dir(t.Path), number+" - "+title+extension)
+			}
 			if len([]rune(p.To)) > maximumPath {
 				p.To, p.Problem = "", "the new path would be too long"
 			}
@@ -133,6 +147,25 @@ func Propose(tracks []Track, exists func(relative string) bool) []Proposal {
 		}
 	}
 	return proposals
+}
+
+// ValidateRename says whether renaming one file to a new name is safe to do: same folder, a single clean name, the same
+// file type, a bounded length. It does not look at the disk; the caller still checks that the target is free.
+func ValidateRename(from, to string) error {
+	switch {
+	case from == "" || to == "" || from == to:
+		return errors.New("nothing to rename")
+	case path.Dir(from) != path.Dir(to):
+		return errors.New("a file may only be renamed inside its own folder")
+	case !strings.EqualFold(path.Ext(from), path.Ext(to)) || path.Ext(to) == "":
+		return errors.New("the file type must stay the same")
+	}
+	base := path.Base(to)
+	stem := strings.TrimSuffix(base, path.Ext(base))
+	if stem == "" || Clean(stem) != stem || len([]rune(to)) > maximumPath {
+		return errors.New("that is not a safe file name")
+	}
+	return nil
 }
 
 func leftPad(n, width int) string {

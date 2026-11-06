@@ -28,7 +28,7 @@ func TestParseAnswerAcceptsFencesNumbersAndStrings(t *testing.T) {
 	for reply, pick := range map[string]int{
 		"```json\n{\"pick\":2,\"confidence\":\"High\",\"reason\":\"same\"}\n```": 2,
 		`Sure: {"pick":"3","confidence":"medium","reason":"x"}`:                  3,
-		`{"pick":null,"confidence":"low","reason":"unsure"}`:                    0,
+		`{"pick":null,"confidence":"low","reason":"unsure"}`:                     0,
 	} {
 		answer, ok := ParseAnswer(reply)
 		if !ok || answer.Pick != pick {
