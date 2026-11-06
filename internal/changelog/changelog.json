@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.15",
+   "date": "2026-11-06",
+   "new": [
+    "KOReader plugin: reading progress now saves for every account, not only the first one",
+    "Collections: a failed save or a book from another library now shows the right message instead of \"not found\""
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.14",
    "date": "2026-11-06",
    "new": [

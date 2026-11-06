@@ -380,13 +380,13 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if m.kosync != nil {
-		syncAccount := m.cfg.KoSyncUsername
-		if syncAccount == "" {
-			syncAccount = account
-		}
-		if err := m.kosync.setProgress(syncAccount, koSyncProgress{Document: document, Progress: request.Progress, Percentage: request.Percentage, Device: request.Device, DeviceID: request.DeviceID, Timestamp: request.Timestamp}); err != nil {
-			http.Error(w, "KoSync account is unavailable", http.StatusConflict)
-			return
+		// The sync store is keyed by user name; an account's id is a random string. Without a sync user the mirror
+		// for stock KOReader clients is skipped, the position itself is recorded below either way.
+		if syncAccount := m.koSyncUserFor(account); syncAccount != "" {
+			if err := m.kosync.setProgress(syncAccount, koSyncProgress{Document: document, Progress: request.Progress, Percentage: request.Percentage, Device: request.Device, DeviceID: request.DeviceID, Timestamp: request.Timestamp}); err != nil {
+				http.Error(w, "KoSync account is unavailable", http.StatusConflict)
+				return
+			}
 		}
 	}
 	if exists && request.TextAnchor == nil {
@@ -404,4 +404,25 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		_, _ = m.reading.SetFinished(account, position.LibraryID, position.BookID, true)
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"saved": true, "linked": exists})
+}
+
+// koSyncUserFor names the sync-store user that mirrors an account's KOReader progress, or "" when it has none.
+func (m *multiServer) koSyncUserFor(account string) string {
+	if m.cfg.KoSyncUsername != "" {
+		return m.cfg.KoSyncUsername
+	}
+	name := account
+	if m.accounts != nil {
+		identity, ok := m.accounts.IdentityByID(account)
+		if !ok {
+			return ""
+		}
+		name = identity.Username
+	}
+	m.kosync.mu.RLock()
+	defer m.kosync.mu.RUnlock()
+	if m.kosync.data.Users[name] == nil {
+		return ""
+	}
+	return name
 }

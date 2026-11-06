@@ -13,6 +13,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"opdshelf/internal/accounts"
 	"strings"
 	"testing"
 	"time"
@@ -410,5 +412,35 @@ func TestABookMarkedFinishedOnTheDeviceIsReadWithoutMovingThePosition(t *testing
 	putPluginProgress(t, server, token, document, 0.62, false)
 	if position, _ := server.reading.Get("reader", "books", "a1"); position.Finished {
 		t.Fatal("without the flag, 62% is not finished")
+	}
+}
+
+func TestKoSyncMirrorUserFollowsTheAccountName(t *testing.T) {
+	store, err := accounts.Open(filepath.Join(t.TempDir(), "accounts.json"), "owner", "a long enough password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := store.Create("dimadh", "another long password", accounts.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sync, err := newKoSyncStore("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sync.ensureUser("dimadh", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	server := &multiServer{accounts: store, kosync: sync}
+	if got := server.koSyncUserFor(second.ID); got != "dimadh" {
+		t.Fatalf("an account's mirror user is its user name, got %q", got)
+	}
+	owner, _ := store.IdentityByUsername("owner")
+	if got := server.koSyncUserFor(owner.ID); got != "" {
+		t.Fatalf("an account without a sync user must be skipped, got %q", got)
+	}
+	server.cfg.KoSyncUsername = "shared"
+	if got := server.koSyncUserFor(second.ID); got != "shared" {
+		t.Fatalf("a configured sync user wins, got %q", got)
 	}
 }
