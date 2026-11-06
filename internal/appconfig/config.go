@@ -83,7 +83,7 @@ func (h Hermes) HelperConfigured() bool {
 }
 
 // HermesFeatures are the abilities inside the Hermes module that can be switched off one by one.
-var HermesFeatures = []string{"library_play", "home", "radio", "voice", "quick", "memory", "polish", "isbn"}
+var HermesFeatures = []string{"library_play", "home", "radio", "voice", "quick", "memory", "polish", "isbn", "match"}
 
 // Feature reports whether one ability of the chat is on.
 func (h Hermes) Feature(name string) bool {

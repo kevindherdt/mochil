@@ -31,6 +31,7 @@ export const hermesFeatures = [
   { id: "quick", label: "Quick actions", note: "The + button with ready-made questions about your books." },
   { id: "memory", label: "Memory", note: "Show what she remembers and save a message with Remember." },
   { id: "polish", label: "Polish notes", note: "A Polish button on Wiki notes: she tidies the formatting and you review the changes before anything is saved." },
+  { id: "match", label: "Ask about Hardcover matches", note: "In the library editor, Tools: she settles books where the Hardcover title search was unsure. She can only pick one of Hardcover's own candidates." },
   { id: "isbn", label: "Ask about ISBNs", note: "In the library editor, Tools: she settles books where the ISBN search was unsure. She can only pick a number that is really in the book." },
 ];
 

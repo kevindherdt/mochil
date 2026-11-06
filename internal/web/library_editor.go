@@ -193,6 +193,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorISBN(w, r)
 	case "isbn-ask":
 		m.editorISBNAsk(w, r)
+	case "match-ask":
+		m.editorMatchAsk(w, r)
 	case "matches":
 		m.editorMatches(w, r)
 	case "collections":

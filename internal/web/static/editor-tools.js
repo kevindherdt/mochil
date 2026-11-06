@@ -9,6 +9,7 @@ const JOBS = {
   check: { path: "/api/metadata/editor/check", doing: "Checking", done: "Checked." },
   isbn: { path: "/api/metadata/editor/isbn", doing: "Looking for ISBNs in", done: "Searched." },
   isbnAsk: { path: "/api/metadata/editor/isbn-ask", doing: "Asking Hermes about ISBNs in", done: "Asked." },
+  matchAsk: { path: "/api/metadata/editor/match-ask", doing: "Asking Hermes about Hardcover matches in", done: "Asked." },
   matches: { path: "/api/metadata/editor/matches", doing: "Finding Hardcover matches for", done: "Looked up." },
 };
 const wait = () => new Promise((resolve) => setTimeout(resolve, 1000));
@@ -69,9 +70,11 @@ const checkQuality = (context) => watchJob(context, JOBS.check);
 const findISBNs = (context) => watchJob(context, JOBS.isbn);
 const askHermesISBN = (context) => watchJob(context, JOBS.isbnAsk);
 const findMatches = (context) => watchJob(context, JOBS.matches);
+const askHermesMatches = (context) => watchJob(context, JOBS.matchAsk);
 
 export const TOOLS = [
   { id: "matches", label: "Find Hardcover matches", hint: "Looks books up by ISBN, else by title; slow (about a minute per sixty books) and safe to stop. Nothing changes until you choose Use clear matches", run: findMatches },
+  { id: "match-ask", label: "Ask Hermes about Hardcover matches", hint: "For books where Find Hardcover matches was unsure: Hermes may only pick one of Hardcover's candidates, and only when confident. Up to 40 books a run; nothing changes until you choose Use clear matches", run: askHermesMatches },
   { id: "isbn", label: "Find ISBNs", hint: "Reads each book without an ISBN for the one printed in it; nothing changes until you choose Use found ISBN", run: findISBNs },
   { id: "isbn-ask", label: "Ask Hermes about ISBNs", hint: "For books where Find ISBNs was unsure or found none: Hermes reads the words around each number and may only pick one that is really in the book (checked again here). Up to 40 books a run; nothing changes until you choose Use found ISBN", run: askHermesISBN },
   { id: "check", label: "Check quality", hint: "Finds missing covers and files that will not open; shown under the filters", run: checkQuality },

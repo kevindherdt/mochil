@@ -24,6 +24,10 @@ type bulkMatch struct {
 	ISBN       string           `json:"isbn,omitempty"`
 	Clear      bool             `json:"clear"`
 	Candidates []matchCandidate `json:"candidates,omitempty"`
+	// Asked is set once the helper model has judged this close call, so a later run does not ask again; Picked is its
+	// reason when it chose one of the candidates (which is then first in the list and Clear).
+	Asked  bool   `json:"asked,omitempty"`
+	Picked string `json:"picked,omitempty"`
 }
 
 const maximumStoredCandidates = 5
@@ -221,6 +225,9 @@ func matchNote(match bulkMatch) string {
 		how = "Found by its ISBN " + match.ISBN + ", so this is exact"
 	}
 	note := how + ": " + best.Title + " by " + strings.Join(best.Authors, ", ") + "."
+	if match.Picked != "" {
+		return "Picked by Hermes (" + match.Picked + "): " + best.Title + " by " + strings.Join(best.Authors, ", ") + "."
+	}
 	if !match.Clear {
 		note = "Not certain. Closest by title and author: " + best.Title + " by " + strings.Join(best.Authors, ", ") + " (" + strconv.Itoa(int(best.Score*100)) + "%)."
 		for _, other := range match.Candidates[1:] {
