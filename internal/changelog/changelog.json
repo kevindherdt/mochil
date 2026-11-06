@@ -2,6 +2,22 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.115",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes avatar: the Size slider goes much smaller"
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.10",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes avatar: the Size slider goes much smaller"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.114",
    "date": "2026-11-06",
    "new": [

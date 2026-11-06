@@ -1,4 +1,4 @@
-import { DEFAULT_FRAME, clampFrame, placeModel } from "./hermes-scenes.js?v=4";
+import { DEFAULT_FRAME, clampFrame, placeModel } from "./hermes-scenes.js?v=5";
 
 // The avatar: a Live2D character that blinks, sways, shows a mood and moves her mouth with her voice.
 // The decisions (which mood, which expression, how open the mouth is) are plain functions so they can be tested;

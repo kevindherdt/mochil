@@ -510,7 +510,7 @@ private fun AvatarLook(avatar: HermesAvatarInfo, viewModel: HermesChatViewModel)
     }
     Text("Position", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
     val frame = avatar.frame
-    FrameSlider("Size", frame.zoom, 0.6f..2.2f, { viewModel.previewFrame(frame.copy(zoom = it)) }, viewModel::saveFrame)
+    FrameSlider("Size", frame.zoom, 0.3f..2.2f, { viewModel.previewFrame(frame.copy(zoom = it)) }, viewModel::saveFrame)
     FrameSlider("Left / right", frame.x, -1f..1f, { viewModel.previewFrame(frame.copy(x = it)) }, viewModel::saveFrame)
     FrameSlider("Up / down", frame.y, -1f..1f, { viewModel.previewFrame(frame.copy(y = it)) }, viewModel::saveFrame)
     TextButton({ viewModel.previewFrame(HermesAvatarFrame()); viewModel.saveFrame() }, enabled = frame != HermesAvatarFrame()) { Text("Reset position") }

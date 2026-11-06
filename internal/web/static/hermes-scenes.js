@@ -105,7 +105,7 @@ export const DEFAULT_FRAME = Object.freeze({ zoom: 1, x: 0, y: 0 });
 /** A frame kept inside what the server accepts; anything else becomes the default. */
 export function clampFrame(frame) {
   const number = (value, low, high, fallback) => (Number.isFinite(Number(value)) ? Math.min(high, Math.max(low, Number(value))) : fallback);
-  return { zoom: number(frame?.zoom, 0.6, 2.2, 1), x: number(frame?.x, -1, 1, 0), y: number(frame?.y, -1, 1, 0) };
+  return { zoom: number(frame?.zoom, 0.3, 2.2, 1), x: number(frame?.x, -1, 1, 0), y: number(frame?.y, -1, 1, 0) };
 }
 
 /** Scale and place the model: `base` is the default fit, the frame zooms about the middle and nudges by up to half the frame. */

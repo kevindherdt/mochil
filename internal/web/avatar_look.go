@@ -25,7 +25,7 @@ type avatarFrame struct {
 }
 
 func (f avatarFrame) valid() bool {
-	return f.Zoom >= 0.6 && f.Zoom <= 2.2 && f.X >= -1 && f.X <= 1 && f.Y >= -1 && f.Y <= 1
+	return f.Zoom >= 0.3 && f.Zoom <= 2.2 && f.X >= -1 && f.X <= 1 && f.Y >= -1 && f.Y <= 1
 }
 
 func (m *multiServer) avatarBackgroundFile() string {
