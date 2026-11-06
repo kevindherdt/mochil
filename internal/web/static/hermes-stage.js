@@ -1,7 +1,7 @@
 // The stage: the avatar beside the chat, the switcher between avatars, the voice each avatar speaks with, and the
 // full-screen voice mode (a big avatar, small captions, one big microphone button).
-import { createAvatar } from "./hermes-avatar.js?v=5";
-import { DEFAULT_FRAME, clampFrame, imageScene, sceneCss, scenes, shrinkPicture } from "./hermes-scenes.js?v=1";
+import { createAvatar } from "./hermes-avatar.js?v=7";
+import { DEFAULT_FRAME, clampFrame, imageScene, sceneCss, scenes, shrinkPicture } from "./hermes-scenes.js?v=3";
 
 /** The last words worth showing as a caption: the end of the text, cut at a word. */
 export function captionText(text, limit = 180) {

@@ -2,6 +2,27 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.113",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes chat: the Home / library switcher is in the top bar",
+    "Hermes avatar: the saved background now shows (it was invisible)",
+    "Hermes avatar: the backgrounds are drawn scenes, the Cosy room is a room",
+    "Hermes avatar: a Transparent background, so she lives inside the chat"
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.08",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes chat: a Home / library switcher in the top bar, so there is a way out",
+    "Hermes avatar: the backgrounds are drawn scenes, the Cosy room is a room",
+    "Hermes avatar: a Transparent background, so she lives inside the chat"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.112",
    "date": "2026-11-05",
    "new": [

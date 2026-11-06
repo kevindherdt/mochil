@@ -1,0 +1,1 @@
+function r(t){let e=[],s=String(t.container||t.codec||"").trim().toUpperCase();s&&e.push(s);let c=Number(t.bit_depth);c>0&&e.push(`${c}-bit`);let o=Number(t.sample_rate);return o>=1e3&&e.push(`${o%1e3?(o/1e3).toFixed(1):o/1e3} kHz`),e.join(" \xB7 ")}export{r as a};
