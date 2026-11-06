@@ -1,7 +1,7 @@
 // The stage: the avatar beside the chat, the switcher between avatars, the voice each avatar speaks with, and the
 // full-screen voice mode (a big avatar, small captions, one big microphone button).
-import { createAvatar } from "./hermes-avatar.js?v=7";
-import { DEFAULT_FRAME, clampFrame, imageScene, sceneCss, scenes, shrinkPicture } from "./hermes-scenes.js?v=3";
+import { createAvatar } from "./hermes-avatar.js?v=8";
+import { DEFAULT_FRAME, clampFrame, imageScene, sceneCss, scenes, shrinkPicture } from "./hermes-scenes.js?v=4";
 
 /** The last words worth showing as a caption: the end of the text, cut at a word. */
 export function captionText(text, limit = 180) {
@@ -24,6 +24,8 @@ export function createStage({ $, api, read, write, analyser, setState, onVoiceMo
   /** What is behind her, and the controls that match the saved look. */
   function paintLook() {
     $("#hm-stage").style.background = sceneCss(info.scene, imageUrl());
+    $(".hm-main").classList.toggle("clear-stage", info.scene === "clear"); // transparent: she stands in the chat itself
+    $("#hm-stage-host").dataset.corner = info.scene === "clear" ? "1" : "";
     const frame = frameOf();
     $("#hm-look-zoom").value = frame.zoom; $("#hm-look-x").value = frame.x; $("#hm-look-y").value = frame.y;
     $("#hm-scene-pick").value = info.scene;

@@ -222,3 +222,9 @@ button { cursor: pointer; }
 .hm-nav .library-menu-mark { display: inline-flex; }
 .hm-nav .library-menu-list { min-width: 220px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Transparent background: no box. She stands in the chat itself, in front of the text, which runs on behind her. */
+.hm-main.clear-stage:not(.voicemode) .hm-stage { position: absolute; inset: 0; width: auto; height: auto; max-height: none; border: 0; border-radius: 0; box-shadow: none; background: none !important; z-index: 2; pointer-events: none; }
+.hm-main.clear-stage:not(.voicemode) .hm-bar, .hm-main.clear-stage:not(.voicemode) .hm-form { position: relative; z-index: 3; }
+.hm-main.clear-stage:not(.voicemode) .hm-bar { background: transparent; border-bottom-color: transparent; }
+.hm-main.clear-stage.with-avatar:not(.voicemode) .hm-log { padding-right: max(1rem, calc((100% - 46rem) / 2)); }

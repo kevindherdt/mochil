@@ -2,6 +2,24 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.18.114",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes chat: with the Transparent background she stands in the chat itself, in front of the messages, with no box around her",
+    "Hermes avatar: big models like Alexia and Sparkle now show up on the phone"
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.09",
+   "date": "2026-11-06",
+   "new": [
+    "Hermes chat: with the Transparent background she stands in the chat itself, in front of the text, with no box or border",
+    "Hermes avatar: models with huge pictures (Alexia, Sparkle, Ice girl) are served smaller, so they show on phones; the originals are untouched"
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.18.113",
    "date": "2026-11-06",
    "new": [

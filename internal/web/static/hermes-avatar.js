@@ -1,4 +1,4 @@
-import { DEFAULT_FRAME, clampFrame, placeModel } from "./hermes-scenes.js?v=3";
+import { DEFAULT_FRAME, clampFrame, placeModel } from "./hermes-scenes.js?v=4";
 
 // The avatar: a Live2D character that blinks, sways, shows a mood and moves her mouth with her voice.
 // The decisions (which mood, which expression, how open the mouth is) are plain functions so they can be tested;
@@ -119,7 +119,7 @@ export function createAvatar({ host, analyser, onError = () => {} }) {
     app.renderer.resize(width, height);
     const original = model.internalModel;
     // By default roughly the top 60% of the model (head and shoulders) shows; the frame zooms and moves it.
-    const place = placeModel({ width, height, modelWidth: original.originalWidth, modelHeight: original.originalHeight, frame });
+    const place = placeModel({ width, height, modelWidth: original.originalWidth, modelHeight: original.originalHeight, frame, corner: host.dataset.corner === "1" });
     model.scale.set(place.scale);
     model.x = place.x;
     model.y = place.y;

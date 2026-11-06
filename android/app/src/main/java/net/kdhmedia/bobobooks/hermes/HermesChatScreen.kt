@@ -201,16 +201,22 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlay
                         // The avatar steps aside while the keyboard is up, so the messages keep their room.
                         val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                         val deviceCredential = remember(state.avatar) { viewModel.deviceCredential() }
-                        if (state.avatar != null && state.showAvatar && !keyboardUp && deviceCredential != null) {
-                            HermesAvatarView(
-                                credential = deviceCredential, info = state.avatar!!.model, look = state.avatar!!.lookJson(), level = viewModel::voiceLevel,
-                                reply = if (state.busy) state.messages.lastOrNull()?.takeIf { it.role == "assistant" }?.text.orEmpty() else "",
-                                speaking = state.speaking, modifier = Modifier.fillMaxWidth().height(220.dp),
-                                onError = { viewModel.say("Avatar: $it") },
-                                onCrash = { viewModel.avatarCrashed() },
-                            )
+                        // "Transparent" scene: she stands in the chat itself, in front of the messages, which keep scrolling behind her.
+                        val standing = state.avatar?.scene == "clear"
+                        val avatarOn = state.avatar != null && state.showAvatar && deviceCredential != null
+                        @Composable
+                        fun avatar(modifier: Modifier) = HermesAvatarView(
+                            credential = deviceCredential!!, info = state.avatar!!.model, look = state.avatar!!.lookJson(), level = viewModel::voiceLevel,
+                            reply = if (state.busy) state.messages.lastOrNull()?.takeIf { it.role == "assistant" }?.text.orEmpty() else "",
+                            speaking = state.speaking, modifier = modifier, passTouches = standing,
+                            onError = { viewModel.say("Avatar: $it") },
+                            onCrash = { viewModel.avatarCrashed() },
+                        )
+                        if (avatarOn && !standing && !keyboardUp) avatar(Modifier.fillMaxWidth().height(220.dp))
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            Messages(state, viewModel::remember, viewModel::readAloud, onPlayCard, { action -> if (action.pick) picking = true else viewModel.runAction(action) }, Modifier.fillMaxSize())
+                            if (avatarOn && standing) avatar(Modifier.fillMaxSize())
                         }
-                        Messages(state, viewModel::remember, viewModel::readAloud, onPlayCard, { action -> if (action.pick) picking = true else viewModel.runAction(action) }, Modifier.weight(1f))
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                         Composer(state, { viewModel.send(it) }, viewModel::stop, toggleTalk, viewModel::stopSpeaking) { action -> if (action.pick) picking = true else viewModel.runAction(action) }
                     }

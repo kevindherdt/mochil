@@ -32,6 +32,7 @@ window.hermesAvatar = {
   calm: () => avatar.calm(),
   // The saved background (a scene, or the picture uploaded on the website) and where she sits in the frame.
   look: (look) => {
+    host.dataset.corner = look.scene === "clear" ? "1" : "";
     host.style.background = sceneCss(look.scene, look.image ? `/api/avatar/background?v=${look.image}` : "");
     avatar.setFrame(look.frame);
   },

@@ -109,7 +109,13 @@ export function clampFrame(frame) {
 }
 
 /** Scale and place the model: `base` is the default fit, the frame zooms about the middle and nudges by up to half the frame. */
-export function placeModel({ width, height, modelWidth, modelHeight, frame }) {
+export function placeModel({ width, height, modelWidth, modelHeight, frame, corner = false }) {
+  if (corner) {
+    // Standing in the chat: sized as if she had a card of her own, and put in the bottom right corner of the whole area.
+    const box = { width: Math.min(width, 340), height: Math.min(height * 0.6, 480) };
+    const inner = placeModel({ width: box.width, height: box.height, modelWidth, modelHeight, frame });
+    return { scale: inner.scale, x: inner.x + (width - box.width), y: inner.y + (height - box.height) };
+  }
   const f = clampFrame(frame);
   const base = Math.max((width / modelWidth) * 1.45, height / (modelHeight * 0.55));
   const scale = base * f.zoom;

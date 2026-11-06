@@ -33,6 +33,7 @@ fun HermesAvatarView(
     credential: DeviceCredential,
     info: String,
     look: String,
+    passTouches: Boolean = false, // standing in front of the chat: taps and scrolls go to what is behind her
     level: () -> Float,
     reply: String,
     speaking: Boolean,
@@ -46,7 +47,9 @@ fun HermesAvatarView(
     AndroidView(
         modifier = modifier,
         factory = { context ->
-            WebView(context).apply {
+            object : WebView(context) {
+                override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean = if (passTouches) false else super.dispatchTouchEvent(event)
+            }.apply {
                 setBackgroundColor(Color.TRANSPARENT)
                 settings.javaScriptEnabled = true
                 settings.allowFileAccess = false

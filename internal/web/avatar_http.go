@@ -231,6 +231,9 @@ func (m *multiServer) serveAvatarFile(w http.ResponseWriter, r *http.Request, ro
 		http.NotFound(w, r)
 		return
 	}
+	if stat, err := os.Stat(full); err == nil && !stat.IsDir() && strings.EqualFold(path.Ext(clean), ".png") && m.cfg.AvatarState != "" {
+		full = avatarTextureForPhones(filepath.Join(filepath.Dir(m.cfg.AvatarState), "avatar-textures"), full, stat.Size(), stat.ModTime().UnixNano())
+	}
 	file, err := os.Open(full)
 	if err != nil {
 		http.NotFound(w, r)
