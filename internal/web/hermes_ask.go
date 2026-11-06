@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,20 +16,33 @@ import (
 var (
 	errHermesUnreachable = errors.New("Hermes did not answer")
 	errHermesFailed      = errors.New("Hermes could not answer")
+	errHelperNotSet      = errors.New("no helper model is set")
 )
 
-// hermesAsk sends one question to Hermes and returns its whole answer. It starts no chat session and keeps no history,
-// so helpers (polish a note, settle an ISBN) never show up among the person's chats. The caller owns the timeout.
+// hermesAsk sends one question to the helper model and returns its whole answer. It talks to a plain language model
+// (settings.HelperURL, OpenAI-style), never to the Hermes agent: the agent has tools and a persona, and a small model
+// given a one-line task once looped through Home Assistant calls for an hour. A plain model has nothing to wander into,
+// and no long agent prompt to read first. It keeps no history, so helpers never show up among the person's chats.
+// The caller owns the timeout.
 func hermesAsk(ctx context.Context, settings appconfig.Hermes, system, user string) (string, error) {
-	model := strings.TrimSpace(settings.Model)
-	if model == "" {
-		model = "hermes-agent"
+	if !settings.HelperConfigured() {
+		return "", errHelperNotSet
 	}
-	request, _ := json.Marshal(map[string]any{"model": model, "stream": false, "messages": []map[string]string{
-		{"role": "system", "content": system},
-		{"role": "user", "content": user},
-	}})
-	response, err := hermesCall(ctx, settings, http.MethodPost, "/v1/chat/completions", request, "application/json")
+	base := strings.TrimRight(strings.TrimSpace(settings.HelperURL), "/")
+	if !strings.HasSuffix(base, "/v1") {
+		base += "/v1"
+	}
+	request, _ := json.Marshal(map[string]any{
+		"model": strings.TrimSpace(settings.HelperModel), "stream": false,
+		"reasoning_effort": "none", // thinking models: just answer (ignored by servers that do not know it)
+		"messages":         []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": user}},
+	})
+	call, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/chat/completions", bytes.NewReader(request))
+	if err != nil {
+		return "", errors.Join(errHermesUnreachable, err)
+	}
+	call.Header.Set("Content-Type", "application/json")
+	response, err := (&http.Client{}).Do(call)
 	if err != nil {
 		return "", errors.Join(errHermesUnreachable, err)
 	}

@@ -48,7 +48,7 @@ func askServer(t *testing.T, reply string) (*multiServer, *string) {
 		_, _ = w.Write(payload)
 	}))
 	t.Cleanup(hermes.Close)
-	server.cfg.Hermes = appconfig.Hermes{URL: hermes.URL, Key: "k"}
+	server.cfg.Hermes = appconfig.Hermes{URL: hermes.URL, Key: "k", HelperURL: hermes.URL, HelperModel: "m"}
 	return server, &sent
 }
 

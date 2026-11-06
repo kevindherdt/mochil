@@ -56,6 +56,12 @@ export const hermesPanelHTML = `
         <div class="provider-field-footer"><small id="hermes-status" role="status">Leave the key blank to keep the saved one.</small><button type="button" id="hermes-test">Test connection</button></div>
       </section>
       <section class="provider-field">
+        <strong>Helper model</strong>
+        <label>Model address<input id="hermes-helper-url" maxlength="300" placeholder="http://192.168.50.249:11434" autocomplete="off" /></label>
+        <label>Model name<input id="hermes-helper-model" maxlength="100" placeholder="maternion/ling-3.0-tiny:8b" autocomplete="off" /></label>
+        <div class="provider-field-footer"><small>Polish and ISBN questions call this plain model directly (an Ollama or LM Studio address), never the agent, so they are quick and cannot wander into your tools.</small></div>
+      </section>
+      <section class="provider-field">
         <strong>What she can do</strong>
         <div class="module-list" id="hermes-features">
           ${hermesFeatures.map((f) => `<div class="module-row"><div><strong>${f.label}</strong><span>${f.note}</span></div><button type="button" class="module-switch" role="switch" aria-checked="true" aria-label="${f.label}" data-feature="${f.id}"></button></div>`).join("")}
@@ -107,7 +113,7 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
   return {
     bind() {
       catalog.bind();
-      for (const id of ["name", "persona", "url", "key", "model"]) field(id).addEventListener("input", onDirty);
+      for (const id of ["name", "persona", "url", "key", "model", "helper-url", "helper-model"]) field(id).addEventListener("input", onDirty);
       $("#hermes-inventory-load").onclick = async () => {
         const button = $("#hermes-inventory-load"), note = $("#hermes-inventory-note"), box = $("#hermes-inventory");
         button.disabled = true;
@@ -166,6 +172,8 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
       field("persona").value = saved.persona || "";
       field("url").value = saved.url || "";
       field("model").value = saved.model || "";
+      field("helper-url").value = saved.helper_url || "";
+      field("helper-model").value = saved.helper_model || "";
       field("key").value = "";
       const features = saved.features || {};
       for (const box of document.querySelectorAll("#hermes-features [data-feature]")) box.setAttribute("aria-checked", String(features[box.dataset.feature] !== false && !(box.dataset.feature === "library_play" && saved.no_library_play)));
@@ -175,6 +183,7 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
       const value = {
         name: field("name").value.trim(), persona: field("persona").value.trim(),
         url: field("url").value.trim(), model: field("model").value.trim(), key: field("key").value.trim(),
+        helper_url: field("helper-url").value.trim(), helper_model: field("helper-model").value.trim(),
       };
       if (Object.values(value).every((item) => !item) && !saved.key_configured) { delete settings.hermes; return; }
       const off = Object.fromEntries([...document.querySelectorAll("#hermes-features [data-feature]")].filter((box) => box.getAttribute("aria-checked") !== "true").map((box) => [box.dataset.feature, false]));

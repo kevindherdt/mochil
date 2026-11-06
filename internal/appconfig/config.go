@@ -70,6 +70,16 @@ type Hermes struct {
 	Features map[string]bool `json:"features,omitempty"`
 	// InventoryURL is the read-only list helper (tools/hermes-inventory). Blank means the Hermes host on port 8643.
 	InventoryURL string `json:"inventory_url,omitempty"`
+	// HelperURL and HelperModel name a plain language model (an OpenAI-style address such as an Ollama or LM Studio
+	// server) that the one-shot helpers (Polish a note, Ask Hermes about ISBNs) call directly. They never go through the
+	// Hermes agent: its tools can wander (a small model once looped through Home Assistant calls for a bare "ping").
+	HelperURL   string `json:"helper_url,omitempty"`
+	HelperModel string `json:"helper_model,omitempty"`
+}
+
+// HelperConfigured says whether the one-shot helpers have a model to call.
+func (h Hermes) HelperConfigured() bool {
+	return strings.TrimSpace(h.HelperURL) != "" && strings.TrimSpace(h.HelperModel) != ""
 }
 
 // HermesFeatures are the abilities inside the Hermes module that can be switched off one by one.

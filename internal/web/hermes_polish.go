@@ -55,8 +55,8 @@ func polishState(job *polishJob) map[string]any {
 
 func (m *multiServer) hermesPolish(w http.ResponseWriter, r *http.Request) {
 	settings := m.hermesSettings()
-	if !hermesConfigured(settings) {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Hermes is not set up. Open Settings, Hermes, and enter the address and key."})
+	if !settings.HelperConfigured() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Polish needs a helper model. Open Settings, Hermes, and enter the model address and name under Helper model."})
 		return
 	}
 	if !settings.Feature("polish") {

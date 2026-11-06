@@ -41,9 +41,9 @@ var isbnAskJob = editorJob{
 	key: isbnAskKey,
 	available: func(m *multiServer) bool {
 		settings := m.hermesSettings()
-		return m.isbnFound != nil && hermesConfigured(settings) && settings.Feature("isbn")
+		return m.isbnFound != nil && settings.HelperConfigured() && settings.Feature("isbn")
 	},
-	unavailable: "Asking Hermes needs Hermes set up and the ISBN ability switched on in Settings, Hermes.",
+	unavailable: "Asking needs a helper model and the ISBN ability switched on in Settings, Hermes.",
 	busy:        "Hermes is already looking at ISBNs in this library.",
 	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, _ bool) (string, error) {
 		store, settings := m.isbnFound, m.hermesSettings()

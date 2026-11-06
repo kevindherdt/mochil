@@ -44,7 +44,7 @@ func polishServer(t *testing.T, note string, reply string, features map[string]b
 	}))
 	t.Cleanup(hermes.Close)
 	m := &multiServer{
-		cfg:       MultiConfig{Hermes: appconfig.Hermes{URL: hermes.URL, Key: "k", Features: features}},
+		cfg:       MultiConfig{Hermes: appconfig.Hermes{URL: hermes.URL, Key: "k", HelperURL: hermes.URL, HelperModel: "m", Features: features}},
 		libraries: []Library{{ID: "vault", Name: "Vault", Kind: "vault", Documents: store, VaultWriter: writer}},
 	}
 	return m, store.Items()[0].ID, &sent, path
@@ -144,7 +144,7 @@ func TestPolishRunsOnAfterTheRequestAndCanBePickedUpOrStopped(t *testing.T) {
 		_, _ = io.WriteString(w, `{"choices":[{"message":{"content":`+strconv.Quote(note)+`}}]}`)
 	}))
 	defer slow.Close()
-	m.cfg.Hermes.URL = slow.URL
+	m.cfg.Hermes.HelperURL = slow.URL
 
 	code, state := polishCall(m, http.MethodPost, page)
 	if code != http.StatusAccepted || state["status"] != "running" {
