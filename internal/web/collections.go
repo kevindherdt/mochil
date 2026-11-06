@@ -189,7 +189,6 @@ func (s *collectionStore) remove(account, id string) error {
 }
 
 var errSmartCollection = errors.New("a smart collection fills itself from its search")
-var errWrongLibrary = errors.New("this collection belongs to another library")
 
 func sameMember(a, b collectionMember) bool {
 	return a.Type == b.Type && a.LibraryID == b.LibraryID && a.BookID == b.BookID && a.Series == b.Series
@@ -420,16 +419,7 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := m.collections.member(account, id, member, r.Method == http.MethodPost); err != nil {
-			switch {
-			case errors.Is(err, errSmartCollection):
-				http.Error(w, err.Error(), http.StatusConflict)
-			case errors.Is(err, errWrongLibrary):
-				http.Error(w, err.Error(), http.StatusBadRequest)
-			case errors.Is(err, os.ErrNotExist):
-				http.NotFound(w, r)
-			default:
-				http.Error(w, "Collection could not be saved", http.StatusInternalServerError)
-			}
+			writeCollectionError(w, r, err)
 			return
 		}
 		w.WriteHeader(204)
@@ -465,11 +455,7 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 		}
 	case http.MethodDelete:
 		if err := m.collections.remove(account, id); err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				http.NotFound(w, r)
-			} else {
-				http.Error(w, "Collection could not be saved", http.StatusInternalServerError)
-			}
+			writeCollectionError(w, r, err)
 			return
 		}
 		w.WriteHeader(204)
