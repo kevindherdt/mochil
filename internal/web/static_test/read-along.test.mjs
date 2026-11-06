@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clipIndexAt, firstClipOnPage, flattenOverlay, isCoarse, loadReadAlong } from '../static/read-along.js'
+import { firstClipOnPage, flattenOverlay, isCoarse, loadReadAlong } from '../static/read-along.js'
 
 const overlay = {
   audio: ['a.mp3', 'b.mp3'],
@@ -15,14 +15,6 @@ test('overlay clips flatten in reading order and drop empty ranges', () => {
   assert.deepEqual(clips.map(clip => clip.id), ['s0', 's1', 't0'])
   assert.equal(clips[2].audio, 'b.mp3')
   assert.deepEqual(flattenOverlay(null), [])
-})
-
-test('the clip being spoken is found from the audio file and time', () => {
-  const clips = flattenOverlay(overlay)
-  assert.equal(clipIndexAt(clips, 'a.mp3', 3), 1)
-  assert.equal(clipIndexAt(clips, 'b.mp3', 1), 2)
-  assert.equal(clipIndexAt(clips, 'a.mp3', 9), -1)
-  assert.equal(clipIndexAt(clips, 'a.mp3', 3, 1), 1, 'the hint is tried first')
 })
 
 test('playback starts at the first narrated text on the page, else the chapter start', () => {

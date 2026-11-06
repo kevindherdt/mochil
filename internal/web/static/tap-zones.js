@@ -18,5 +18,3 @@ export function savedTapZones(storage) {
     return tapZoneChoices.includes(saved) ? saved : "edges";
   } catch { return "edges"; }
 }
-
-export const nextTapZones = (zones) => tapZoneChoices[(tapZoneChoices.indexOf(zones) + 1) % tapZoneChoices.length];

@@ -137,27 +137,6 @@ private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRe
     }
 }
 
-@Composable
-internal fun BookRow(book: BookSummary, coverUrl: String?, header: String?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit, indent: Boolean = false, showAuthors: Boolean = true, card: Boolean = false) {
-    Row(
-        (if (card) Modifier.homeCard() else Modifier.fillMaxWidth()).combinedClickable(onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) }, onLongClickLabel = "Add ${book.title} to collection", onLongClick = { onCollect(book) }).padding(start = if (card) 12.dp else if (indent) 48.dp else 20.dp, end = if (card) 12.dp else 4.dp, top = if (card) 12.dp else 8.dp, bottom = if (card) 12.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        PublicationArtwork(coverUrl, header, "Cover of ${book.title}", Modifier.size(width = 44.dp, height = 66.dp))
-        Column(Modifier.weight(1f)) {
-            Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (showAuthors && book.authors.isNotEmpty()) Text(book.authors.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (book.readAlong) ReadAlongLabel(Modifier.padding(top = 2.dp))
-            book.readingStatus().takeIf { it == ReadingStatus.OnHold || it == ReadingStatus.Dropped }?.let { StatusPill(it.label, modifier = Modifier.padding(top = 4.dp)) }
-            if (book.readingFraction != null || book.finished) ThinProgress(
-                progress = { if (book.finished) 1f else book.readingFraction?.toFloat() ?: 0f },
-                modifier = Modifier.fillMaxWidth().padding(top = 5.dp).height(3.dp),
-            )
-        }
-    }
-}
-
 /** The words "Read-along" with the headphones, for rows where there is no cover corner to mark. */
 @Composable
 internal fun ReadAlongLabel(modifier: Modifier = Modifier) {

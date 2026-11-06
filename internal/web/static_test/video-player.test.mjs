@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { retryVideoProgressConflict, videoHLSURL, videoProgressPayload, videoResumePosition } from "../static/video-player.js";
+import { videoHLSURL, videoResumePosition } from "../static/video-player.js";
 
 test("video HLS URLs encode every server-controlled path segment", () => {
   assert.equal(
@@ -19,21 +19,6 @@ test("video resume positions reject the end boundary and invalid values", () => 
   assert.equal(videoResumePosition(3600, -1), 0);
   assert.equal(videoResumePosition(0, 10), 0);
   assert.equal(videoResumePosition(3600, Number.NaN), 0);
-});
-
-test("a deliberate browser seek carries one explicit progress claim", () => {
-  const payload = videoProgressPayload(
-    { library_id: "anime", id: "episode-1" },
-    12,
-    120,
-    "browser",
-    false,
-    true,
-  );
-  assert.equal(payload.explicit_seek, true);
-  assert.equal(retryVideoProgressConflict(payload, false), true);
-  assert.equal(retryVideoProgressConflict({ ...payload, explicit_seek: false }, false), false);
-  assert.equal(retryVideoProgressConflict({ ...payload, explicit_seek: false }, true), true);
 });
 
 test("closing video relinquishes the active item before pause can save again", async () => {

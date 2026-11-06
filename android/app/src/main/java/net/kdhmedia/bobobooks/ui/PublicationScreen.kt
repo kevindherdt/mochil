@@ -245,14 +245,6 @@ private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGro
     if (sheet) PublicationViewSheet(state, onGrouping, onSort, onLayout) { sheet = false }
 }
 
-internal fun publicationGroupingLabel(grouping: PublicationGrouping) = when (grouping) {
-    PublicationGrouping.Continue -> "Continue"
-    PublicationGrouping.Series -> "Series"
-    PublicationGrouping.Authors -> "Authors"
-    PublicationGrouping.Collections -> "Collections"
-    PublicationGrouping.Books -> "All books"
-    PublicationGrouping.Recent -> "Recently added"
-}
 
 private fun visibleBooks(state: LibraryState): List<BookSummary> {
     if (!state.downloadedOnly) return state.books

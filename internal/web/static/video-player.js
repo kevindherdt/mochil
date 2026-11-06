@@ -24,22 +24,6 @@ export function videoResumePosition(duration, requested) {
     : 0;
 }
 
-export function videoProgressPayload(item, position, duration, deviceID, finished, explicitSeek) {
-  return {
-    libraryID: item.library_id,
-    itemID: item.id,
-    position_seconds: position,
-    duration_seconds: duration,
-    device_id: deviceID,
-    finished,
-    explicit_seek: explicitSeek === true,
-  };
-}
-
-export function retryVideoProgressConflict(payload, passiveRetry) {
-  return payload?.explicit_seek === true || passiveRetry;
-}
-
 export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
   mountVideoPlayer(document);
   const player = $("#video-player");

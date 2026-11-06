@@ -8,10 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BrowseModeMenuTest {
-    @Test fun `publication modes use concise user-facing labels`() {
-        assertEquals(listOf("Continue", "Series", "Authors", "Collections", "Recently added", "All books"), PublicationGrouping.entries.map(::publicationGroupingLabel))
-    }
-
     @Test fun `track mode is contextual for music and audiobooks`() {
         assertEquals("Tracks", musicGroupingLabel(MusicGrouping.Tracks, "music"))
         assertEquals("All audiobooks", musicGroupingLabel(MusicGrouping.Tracks, "audiobooks"))

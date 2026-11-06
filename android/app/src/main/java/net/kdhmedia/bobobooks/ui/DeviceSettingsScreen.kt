@@ -330,9 +330,6 @@ private fun AnnotationDeletionDialog(confirmation: String, deleting: Boolean, on
 }
 
 @Composable
-internal fun SectionTitle(title: String) = Text(title, modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 2.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-
-@Composable
 private fun ReleaseNoteSection(title: String, items: List<String>) {
     if (items.isEmpty()) return
     Text(title, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)

@@ -308,11 +308,6 @@ private fun audioFocusContext(track: AudioTrack): String = listOfNotNull(
     track.resumePositionSeconds.takeIf { it > 0 && !track.finished }?.let { "Resume at ${formatTvDuration(it)}" },
 ).joinToString(" · ").ifBlank { "Play audio" }
 
-private fun videoFocusContext(item: VideoItem): String = listOfNotNull(
-    item.show.takeIf(String::isNotBlank), item.episode.takeIf { it > 0 }?.let { "S${item.season}E$it" },
-    item.durationSeconds.takeIf { it > 0 }?.let(::formatTvDuration), item.resumeSeconds.takeIf { it > 0 }?.let { "Resume at ${formatTvDuration(it)}" },
-).joinToString(" · ").ifBlank { "Play video" }
-
 private fun formatTvDuration(seconds: Double): String {
     val total = seconds.toLong().coerceAtLeast(0)
     val hours = total / 3600

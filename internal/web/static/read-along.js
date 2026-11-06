@@ -24,15 +24,6 @@ export function flattenOverlay(overlay) {
 /** True for a clip too long to be one sentence. */
 export const isCoarse = clip => clip.end - clip.begin > MAX_SENTENCE
 
-/** Index of the clip that is speaking at `time` within the clip's own audio file; the clip after a gap otherwise. */
-export function clipIndexAt(clips, audio, time, hint = 0) {
-  const fits = clip => clip.audio === audio && time >= clip.begin - 0.02 && time < clip.end
-  if (clips[hint] && fits(clips[hint])) return hint
-  if (clips[hint + 1] && fits(clips[hint + 1])) return hint + 1
-  const found = clips.findIndex(fits)
-  return found
-}
-
 /** The first clip of `href` whose text is on screen, else the first clip of that chapter. */
 export function firstClipOnPage(clips, href, isOnPage) {
   const own = clips.map((clip, index) => ({ clip, index })).filter(({ clip }) => clip.href === href)

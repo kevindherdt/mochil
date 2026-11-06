@@ -118,11 +118,3 @@ internal val MOBILE_CONTENT_GUTTER = 16.dp
 
 internal fun isRailLibrarySelected(destination: MobileShellDestination, selectedLibraryId: String?, libraryId: String): Boolean =
     destination == MobileShellDestination.Library && libraryId == selectedLibraryId
-
-internal fun mobileRailSelectedIndex(destination: MobileShellDestination, selectedLibraryId: String?, libraries: List<LibrarySummary>, showCollections: Boolean, showSources: Boolean): Int = when (destination) {
-    MobileShellDestination.Home -> 0
-    MobileShellDestination.Library -> libraries.indexOfFirst { it.id == selectedLibraryId }.takeIf { it >= 0 }?.plus(1) ?: -1
-    MobileShellDestination.Collections -> if (showCollections) libraries.size + 1 else -1
-    MobileShellDestination.Sources -> if (showSources) libraries.size + 1 + (if (showCollections) 1 else 0) else -1
-    MobileShellDestination.Settings -> libraries.size + 1 + (if (showCollections) 1 else 0) + (if (showSources) 1 else 0)
-}
