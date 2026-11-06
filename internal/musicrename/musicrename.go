@@ -157,7 +157,11 @@ func (e *Engine) Apply(library string, moves []Move) (Ledger, error) {
 			err = os.Rename(from, to)
 		}
 		if err != nil {
-			e.revert(&ledger)
+			if e.revert(&ledger) > 0 {
+				// Some files could not be put back: keep the record open so Undo can try again.
+				_ = e.save(ledger)
+				return ledger, fmt.Errorf("could not rename %s (%v); some files already renamed could not be put back, use Undo to retry", ledger.Moves[i].From, err)
+			}
 			ledger.State = "failed"
 			_ = e.save(ledger)
 			return ledger, fmt.Errorf("could not rename %s (%v); the files already renamed were put back", ledger.Moves[i].From, err)

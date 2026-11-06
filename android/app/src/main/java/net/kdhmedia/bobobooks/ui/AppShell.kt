@@ -107,7 +107,10 @@ fun AppShell(
             target == PendingShellOpen.SETTINGS -> openSettings()
             else -> {
                 val wanted = PendingShellOpen.libraryId(target)
-                val library = libraries.firstOrNull { it.id == wanted } ?: return@LaunchedEffect // not loaded yet: try again when it is
+                val library = libraries.firstOrNull { it.id == wanted } ?: run {
+                    if (libraries.isNotEmpty()) PendingShellOpen.target = null // the library is gone: forget it, do not jump later
+                    return@LaunchedEffect // not loaded yet: try again when it is
+                }
                 openLibrary(library)
             }
         }

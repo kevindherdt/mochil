@@ -1,5 +1,8 @@
 package net.kdhmedia.bobobooks.hermes
 
+import net.kdhmedia.bobobooks.ui.PendingShellOpen
+import net.kdhmedia.bobobooks.ui.MobileShellDestination
+import net.kdhmedia.bobobooks.ui.MobileLibraryRail
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -168,13 +171,13 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlay
                     title = {
                         androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                             // The same Home / library switcher as the rest of the app; choosing something leaves the chat and the app goes there.
-                            if (state.libraries.isNotEmpty()) androidx.compose.foundation.layout.Box(Modifier.width(84.dp)) {
-                                net.kdhmedia.bobobooks.ui.MobileLibraryRail(
-                                    state.libraries, null, net.kdhmedia.bobobooks.ui.MobileShellDestination.Home,
-                                    { net.kdhmedia.bobobooks.ui.PendingShellOpen.target = net.kdhmedia.bobobooks.ui.PendingShellOpen.HOME; onClose() },
+                            if (state.libraries.isNotEmpty()) Box(Modifier.width(84.dp)) {
+                                MobileLibraryRail(
+                                    state.libraries, null, MobileShellDestination.Home,
+                                    { PendingShellOpen.target = PendingShellOpen.HOME; onClose() },
                                     false, false, {}, {},
-                                    { net.kdhmedia.bobobooks.ui.PendingShellOpen.target = net.kdhmedia.bobobooks.ui.PendingShellOpen.SETTINGS; onClose() },
-                                    { library -> net.kdhmedia.bobobooks.ui.PendingShellOpen.target = net.kdhmedia.bobobooks.ui.PendingShellOpen.library(library.id); onClose() },
+                                    { PendingShellOpen.target = PendingShellOpen.SETTINGS; onClose() },
+                                    { library -> PendingShellOpen.target = PendingShellOpen.library(library.id); onClose() },
                                     chatName = state.name,
                                 )
                             }

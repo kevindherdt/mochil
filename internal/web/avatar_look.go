@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // How the avatar looks: the scene behind her, and for each model how big it sits in the frame and where. The scenes are
@@ -47,6 +48,9 @@ func (m *multiServer) avatarBackgroundVersion() int64 {
 	return 0
 }
 
+// avatarChoiceLock serialises changes to the saved avatar choice.
+var avatarChoiceLock sync.Mutex
+
 func (m *multiServer) saveAvatarChoice(w http.ResponseWriter, choice avatarChoice) bool {
 	data, _ := json.Marshal(choice)
 	if err := os.MkdirAll(filepath.Dir(m.cfg.AvatarState), 0o755); err != nil {
@@ -78,6 +82,8 @@ func (m *multiServer) avatarLook(w http.ResponseWriter, r *http.Request, root st
 		http.Error(w, "Choose a scene or a frame.", http.StatusBadRequest)
 		return
 	}
+	avatarChoiceLock.Lock() // read, change and write as one step, so two devices cannot overwrite each other
+	defer avatarChoiceLock.Unlock()
 	choice := m.avatarSaved()
 	if request.Scene != nil {
 		if !avatarScenes[*request.Scene] || (*request.Scene == "image" && m.avatarBackgroundVersion() == 0) {
@@ -154,6 +160,8 @@ func (m *multiServer) avatarBackground(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"version": m.avatarBackgroundVersion()})
 	case http.MethodDelete:
+		avatarChoiceLock.Lock()
+		defer avatarChoiceLock.Unlock()
 		_ = os.Remove(file)
 		if choice := m.avatarSaved(); strings.EqualFold(choice.Scene, "image") {
 			choice.Scene = ""

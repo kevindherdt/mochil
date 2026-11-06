@@ -178,6 +178,8 @@ func (m *multiServer) avatarSelect(w http.ResponseWriter, r *http.Request, root 
 		http.Error(w, "Unknown avatar.", http.StatusBadRequest)
 		return
 	}
+	avatarChoiceLock.Lock()
+	defer avatarChoiceLock.Unlock()
 	choice := m.avatarSaved()
 	choice.Model = request.Model
 	if request.Voice != nil {
@@ -193,14 +195,7 @@ func (m *multiServer) avatarSelect(w http.ResponseWriter, r *http.Request, root 
 			return
 		}
 	}
-	data, _ := json.Marshal(choice)
-	if err := os.MkdirAll(filepath.Dir(m.cfg.AvatarState), 0o755); err != nil {
-		http.Error(w, "Could not save the avatar.", http.StatusInternalServerError)
-		return
-	}
-	temporary := m.cfg.AvatarState + ".tmp"
-	if err := os.WriteFile(temporary, data, 0o644); err != nil || os.Rename(temporary, m.cfg.AvatarState) != nil {
-		http.Error(w, "Could not save the avatar.", http.StatusInternalServerError)
+	if !m.saveAvatarChoice(w, choice) {
 		return
 	}
 	writeJSON(w, http.StatusOK, choice)
