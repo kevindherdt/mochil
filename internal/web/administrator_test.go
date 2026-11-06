@@ -36,7 +36,7 @@ func TestAdministratorOnlyPolicySeparatesGlobalAndPersonalMutations(t *testing.T
 		{"/api/reading/books/one", http.MethodPut},
 		{"/api/audio-progress", http.MethodPut},
 		{"/api/video-progress", http.MethodPut},
-		{"/api/wiki", http.MethodPost},
+		{"/api/wiki", http.MethodGet},
 		{"/api/collections", http.MethodPost},
 		{"/api/annotations/books/one", http.MethodPost},
 		{"/api/external-library", http.MethodPost},
@@ -97,11 +97,36 @@ func TestAdministratorOnlyCoversDiagnosticsAndSharedVoiceChanges(t *testing.T) {
 	}
 	for _, request := range [][2]string{
 		{"/api/narration/voices/one/sample", http.MethodGet},
-		{"/api/narration/voices", http.MethodPost},
 		{"/api/narration/voices", http.MethodGet},
 	} {
 		if administratorOnly(request[0], request[1]) {
 			t.Errorf("gated although ordinary users need it: %s %s", request[1], request[0])
+		}
+	}
+}
+
+func TestSharedNotesAndVoiceCloningAreAdministratorWrites(t *testing.T) {
+	for _, request := range [][2]string{
+		{"/api/narration/voices", http.MethodPost},
+		{"/api/wiki", http.MethodPost},
+		{"/api/wiki/pages/x", http.MethodPut},
+		{"/api/wiki/pages/x", http.MethodDelete},
+		{"/api/vaults/notes/pages", http.MethodPost},
+		{"/api/vaults/notes/pages/a.md", http.MethodPut},
+	} {
+		if !administratorOnly(request[0], request[1]) {
+			t.Errorf("%s %s should need an administrator", request[1], request[0])
+		}
+	}
+	for _, request := range [][2]string{
+		{"/api/wiki", http.MethodGet},
+		{"/api/wiki/pages/x", http.MethodGet},
+		{"/api/vaults/notes/pages/a.md", http.MethodGet},
+		{"/api/narration/voices", http.MethodGet},
+		{"/api/narration/voices/someone/sample", http.MethodGet},
+	} {
+		if administratorOnly(request[0], request[1]) {
+			t.Errorf("%s %s is reading and must stay open", request[1], request[0])
 		}
 	}
 }

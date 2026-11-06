@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.17",
+   "date": "2026-11-06",
+   "new": [
+    "Shared notes and voices: only administrators can change the wiki and vault pages or make a new narration voice from a recording; everyone can still read and listen"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.16",
    "date": "2026-11-06",
    "new": [
