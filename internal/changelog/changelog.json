@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.22",
+   "date": "2026-11-07",
+   "fixed": [
+    "Narration: renaming or deleting a voice on a server without a voice folder now answers 'no such voice' instead of failing"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.21",
    "date": "2026-11-07",
    "fixed": [

@@ -168,3 +168,13 @@ func TestVoicesFromMochiAreReadAsTheyAre(t *testing.T) {
 		t.Fatalf("list: %+v", list)
 	}
 }
+
+func TestWithoutAVoiceFolderChangesFindNoVoice(t *testing.T) {
+	var none *Voices
+	if err := none.Rename("0123456789abcdef0123456789abcdef", "x"); !errors.Is(err, ErrNoSuchVoice) {
+		t.Fatalf("rename: %v", err)
+	}
+	if err := none.Delete("0123456789abcdef0123456789abcdef"); !errors.Is(err, ErrNoSuchVoice) {
+		t.Fatalf("delete: %v", err)
+	}
+}

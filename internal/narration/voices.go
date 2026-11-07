@@ -142,6 +142,9 @@ func (v *Voices) Rename(id, name string) error {
 	if !ok {
 		return ErrBadName
 	}
+	if v == nil {
+		return ErrNoSuchVoice
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	voice, found := v.read(id)
@@ -153,6 +156,9 @@ func (v *Voices) Rename(id, name string) error {
 }
 
 func (v *Voices) Delete(id string) error {
+	if v == nil {
+		return ErrNoSuchVoice
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if _, found := v.read(id); !found {
