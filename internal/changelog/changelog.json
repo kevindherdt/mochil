@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.29",
+   "date": "2026-11-07",
+   "fixed": [
+    "Library editor: choosing it from the menu now opens it in the same tab, like Hermes, instead of a separate window, so the app feels like one place"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.28",
    "date": "2026-11-07",
    "fixed": [

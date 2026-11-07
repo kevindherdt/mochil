@@ -35,7 +35,7 @@ import { createAlphabetPeek } from "./alphabet-peek.js?v=1";
 import { createPublicationDestinations } from "./publication-destinations.js?v=9";
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
-import { createEditorMenu } from "./editor-link.js?v=5";
+import { createEditorMenu } from "./editor-link.js?v=6";
 import { createModuleMenus } from "./hermes-link.js?v=2";
 import { followKeyboard } from "./keyboard-viewport.js?v=1";
 

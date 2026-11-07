@@ -44,3 +44,10 @@ test("the editor menu entry needs the server's offer and the person's choice, an
   assert.equal(createEditorMenu({ storage }).shown(), false);
   assert.equal(changes, 2);
 });
+
+test("choosing the Library editor opens it in this tab, like Hermes, not in a new window", () => {
+  const opened = [];
+  const menu = createEditorMenu({ storage: null, open: () => opened.push("/editor") });
+  menu.toolbar.openEditor();
+  assert.deepEqual(opened, ["/editor"]);
+});

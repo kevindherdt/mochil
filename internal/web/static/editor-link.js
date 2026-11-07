@@ -18,7 +18,7 @@ export async function editorAvailable(document, fetchImpl) {
 const storageKey = "bobobooks-editor-in-menu-v1";
 
 /** Whether the editor is a page in the Home/library menu: offered by the server, and not hidden on this device. */
-export function createEditorMenu({ storage = globalThis.localStorage, onChange = () => {}, document = null, fetchImpl = null } = {}) {
+export function createEditorMenu({ storage = globalThis.localStorage, onChange = () => {}, document = null, fetchImpl = null, open = () => globalThis.location?.assign("/editor") } = {}) {
   let available = false;
   const read = () => {
     try { return storage?.getItem(storageKey) !== "0"; } catch (_) { return true; }
@@ -29,8 +29,9 @@ export function createEditorMenu({ storage = globalThis.localStorage, onChange =
     available: () => available,
     shown: () => shown,
     entries,
-    // What the Home/library menu needs: the extra entry, and what choosing it does.
-    toolbar: { extraDestinations: entries, openEditor: () => globalThis.open?.("/editor", "_blank", "noopener") },
+    // What the Home/library menu needs: the extra entry, and what choosing it does (it opens in this tab, like Hermes,
+    // so the app stays one place; the editor has its own Back arrow).
+    toolbar: { extraDestinations: entries, openEditor: open },
     setAvailable(value) {
       if (available === value) return;
       available = value;
