@@ -220,6 +220,12 @@ func (s *Store) Subscribe(ctx context.Context, rawURL string) (Feed, error) {
 		return Feed{}, err
 	}
 	s.mu.Lock()
+	for _, existing := range s.feeds {
+		if existing.ID == id { // a second subscribe of the same address finished first
+			s.mu.Unlock()
+			return cloneFeed(existing), nil
+		}
+	}
 	s.feeds = append(s.feeds, feed)
 	err = s.saveLocked()
 	if err == nil {
@@ -229,24 +235,27 @@ func (s *Store) Subscribe(ctx context.Context, rawURL string) (Feed, error) {
 	return cloneFeed(feed), err
 }
 func (s *Store) Refresh(ctx context.Context, id string) (Feed, error) {
-	s.mu.RLock()
-	index := -1
-	var current Feed
-	for i, feed := range s.feeds {
-		if feed.ID == id {
-			index = i
-			current = feed
-			break
-		}
-	}
-	s.mu.RUnlock()
-	if index < 0 {
+	current, ok := s.Feed(id)
+	if !ok {
 		return Feed{}, os.ErrNotExist
 	}
 	fresh, err := s.fetch(ctx, current)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// The fetch takes seconds; the feed may have been removed or changed meanwhile, so find it again
+	// and keep the policy as it is now rather than as it was when the fetch began.
+	index := -1
+	for i := range s.feeds {
+		if s.feeds[i].ID == id {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return Feed{}, os.ErrNotExist
+	}
 	if err != nil {
+		current = cloneFeed(s.feeds[index])
 		current.LastError = err.Error()
 		current.Updated = time.Now().UTC()
 		s.feeds[index] = current
@@ -254,6 +263,7 @@ func (s *Store) Refresh(ctx context.Context, id string) (Feed, error) {
 		s.version++
 		return cloneFeed(current), err
 	}
+	fresh.Policy = s.feeds[index].Policy
 	s.feeds[index] = fresh
 	err = s.saveLocked()
 	if err == nil {

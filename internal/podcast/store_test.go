@@ -2,10 +2,12 @@ package podcast
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -209,5 +211,51 @@ func TestFeedPolicyValidation(t *testing.T) {
 	}
 	if _, err = store.SetPolicy("missing", FeedPolicy{DeletePlayedAfterDays: 3651}); err == nil {
 		t.Fatal("excessive played retention should fail")
+	}
+}
+
+func TestRefreshOfARemovedFeedDoesNotTouchOthersAndKeepsNewPolicy(t *testing.T) {
+	var hold atomic.Bool
+	started, release := make(chan struct{}, 4), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hold.Load() && r.URL.Path == "/slow" {
+			started <- struct{}{}
+			<-release
+		}
+		_, _ = w.Write([]byte(`<?xml version="1.0"?><rss><channel><title>Feed` + r.URL.Path + `</title><item><guid>g</guid><enclosure url="https://media.example/a.mp3" type="audio/mpeg" length="1"/></item></channel></rss>`))
+	}))
+	defer server.Close()
+	store, err := Open(filepath.Join(t.TempDir(), "feeds.json"), server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := store.Subscribe(context.Background(), server.URL+"/first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slow, err := store.Subscribe(context.Background(), server.URL+"/slow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hold.Store(true)
+	done := make(chan error, 1)
+	go func() { _, err := store.Refresh(context.Background(), slow.ID); done <- err }()
+	<-started
+	if _, err := store.SetPolicy(slow.ID, FeedPolicy{AutoDownload: true, RetainDownloads: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Remove(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	feeds := store.Feeds()
+	if len(feeds) != 1 || feeds[0].ID != slow.ID || feeds[0].Policy.RetainDownloads != 3 {
+		t.Fatalf("feeds after refresh: %+v", feeds)
+	}
+	if _, err := store.Refresh(context.Background(), first.ID); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a removed feed must stay removed: %v", err)
 	}
 }

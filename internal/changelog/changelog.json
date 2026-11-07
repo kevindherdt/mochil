@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.24",
+   "date": "2026-11-07",
+   "fixed": [
+    "Podcasts: removing a feed while another refresh is running no longer risks a crash or overwriting a different feed, and a retention policy changed during a refresh is no longer lost"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.23",
    "date": "2026-11-07",
    "fixed": [
