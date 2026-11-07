@@ -3,7 +3,9 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"opdshelf/internal/catalog"
 	"opdshelf/internal/jobs"
@@ -92,4 +94,13 @@ func (m *multiServer) startEditorJob(w http.ResponseWriter, r *http.Request, job
 	default:
 		writeJSON(w, http.StatusAccepted, map[string]any{"books": len(books)})
 	}
+}
+
+// reportAsking tells the page which book Hermes is on, so a slow answer reads as work in progress, not a stuck page.
+func reportAsking(ctx context.Context, index, total, asked, maximum int, book catalog.Book) {
+	title := []rune(strings.TrimSpace(book.Title))
+	if len(title) > 40 {
+		title = append(title[:39], '…')
+	}
+	jobs.Report(ctx, int64(index), int64(total), fmt.Sprintf("Asking Hermes about “%s” (question %d of up to %d)", string(title), asked, maximum))
 }

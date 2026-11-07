@@ -2,7 +2,7 @@ import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, match
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
-import { mountTools, resumeJobs } from "./editor-tools.js?v=10";
+import { mountTools, resumeJobs } from "./editor-tools.js?v=12";
 import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
 import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=8";
@@ -57,7 +57,8 @@ async function api(path, options) {
 }
 
 const shown = (row) => withPending(row, state.pending);
-const status = (text) => { $("#ed-status").textContent = text; };
+// kind "problem" paints the line as something to act on (a tool that cannot start), not as passing progress.
+const status = (text, kind) => { const line = $("#ed-status"); line.textContent = text; line.classList.toggle("problem", kind === "problem"); };
 
 async function loadRows(append = false) {
   const target = Infinity;
@@ -435,7 +436,8 @@ async function start() {
   await loadRows();
 }
 const stopButton = $("#ed-stop");
-const stop = { show: (onClick) => { stopButton.hidden = false; stopButton.onclick = onClick; }, hide: () => { stopButton.hidden = true; } };
+const statusLine = $(".ed-statusline");
+const stop = { show: (onClick) => { stopButton.hidden = false; stopButton.onclick = onClick; statusLine.classList.add("busy"); }, hide: () => { stopButton.hidden = true; statusLine.classList.remove("busy"); } };
 const toolContext = () => ({ state, api, status, reload: () => loadRows(), stop });
 start().then(() => resumeJobs(toolContext()));
 keepInView($("#ed-tools"), $("#ed-tools-list"));

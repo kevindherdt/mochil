@@ -83,6 +83,7 @@ var isbnAskJob = editorJob{
 				break
 			}
 			asked++
+			reportAsking(ctx, index, len(books), asked, maximumISBNAsks, book)
 			facts := isbn.Facts{Title: book.Title, Authors: strings.Join(book.Authors, ", "), Series: book.Series, Volume: book.SeriesIndex, Format: book.Format}
 			askCtx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 			reply, err := hermesAsk(askCtx, settings, isbn.AskInstructions, isbn.AskMessage(facts, result, evidence))

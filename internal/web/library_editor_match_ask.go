@@ -64,6 +64,7 @@ var matchAskJob = editorJob{
 				break
 			}
 			asked++
+			reportAsking(ctx, index, len(books), asked, maximumMatchAsks, book)
 			askCtx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 			reply, err := hermesAsk(askCtx, settings, matchask.Instructions, matchask.Message(askBook(book), askCandidates(match.Candidates)))
 			cancel()

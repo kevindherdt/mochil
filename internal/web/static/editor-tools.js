@@ -8,8 +8,8 @@ const JOBS = {
   count: { path: "/api/metadata/editor/count", doing: "Counting words and pages for", done: "Counted." },
   check: { path: "/api/metadata/editor/check", doing: "Checking", done: "Checked." },
   isbn: { path: "/api/metadata/editor/isbn", doing: "Looking for ISBNs in", done: "Searched." },
-  isbnAsk: { path: "/api/metadata/editor/isbn-ask", doing: "Asking Hermes about ISBNs in", done: "Asked." },
-  matchAsk: { path: "/api/metadata/editor/match-ask", doing: "Asking Hermes about Hardcover matches in", done: "Asked." },
+  isbnAsk: { path: "/api/metadata/editor/isbn-ask", doing: "Asking Hermes about ISBNs in", done: "Asked.", detail: true },
+  matchAsk: { path: "/api/metadata/editor/match-ask", doing: "Asking Hermes about Hardcover matches in", done: "Asked.", detail: true },
   matches: { path: "/api/metadata/editor/matches", doing: "Finding Hardcover matches for", done: "Looked up." },
 };
 const wait = () => new Promise((resolve) => setTimeout(resolve, 1000));
@@ -21,7 +21,7 @@ async function watchJob({ state, api, status, reload, stop }, job, { start = tru
   if (start) {
     status(`${label}…`);
     try { await api(job.path, { method: "POST", body: { library: state.library, ids: [...state.selected] } }); }
-    catch (error) { status(error.message); return; }
+    catch (error) { status(error.message, "problem"); return; }
   }
   let stopping = false;
   let failures = 0;
@@ -50,7 +50,7 @@ async function watchJob({ state, api, status, reload, stop }, job, { start = tru
         status(stopping || reply.status === "canceled" ? `Stopped${reply.total ? ` after ${reply.current || 0} of ${reply.total}` : ""}. What was done is kept.` : "");
         return;
       }
-      if (!stopping) status(`${label}… ${reply.current || 0} of ${reply.total || "?"}`);
+      if (!stopping) status(`${label}… ${reply.current || 0} of ${reply.total || "?"}${job.detail && reply.message ? ` · ${reply.message}` : ""}`);
     }
   } finally { stop?.hide(); }
 }

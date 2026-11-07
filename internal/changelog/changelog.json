@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.27",
+   "date": "2026-11-07",
+   "new": [
+    "Library editor: while Hermes is asked about ISBNs or Hardcover matches, the status line shows a spinner and which book it is on (question 3 of up to 40), so a slow answer no longer looks like nothing is happening; a tool that cannot start (for example no helper model set in Settings, Hermes) now says so in a highlighted box"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.26",
    "date": "2026-11-07",
    "fixed": [
