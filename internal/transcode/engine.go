@@ -259,6 +259,10 @@ func (e *Engine) run(ctx context.Context, current *session, jobKey string, file 
 	defer stopWatch()
 	command := exec.CommandContext(ctx, e.command, args...)
 	command.ExtraFiles = []*os.File{file}
+	// See the matching comment in internal/video/hls.go's run(): without
+	// WaitDelay, a grandchild process that outlives a killed direct child
+	// would make Run() hang until it exits on its own.
+	command.WaitDelay = 5 * time.Second
 	stderr := &boundedBuffer{remaining: 128 << 10}
 	command.Stdout, command.Stderr = io.Discard, stderr
 	err := command.Run()

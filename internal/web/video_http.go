@@ -180,7 +180,8 @@ func (m *multiServer) apiVideoPreferences(w http.ResponseWriter, r *http.Request
 }
 
 func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet || m.hls == nil {
+	isStop := r.Method == http.MethodDelete || r.Method == http.MethodPost
+	if (r.Method != http.MethodGet && !isStop) || m.hls == nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -210,6 +211,19 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 	item, exists := library.Video.Item(itemID)
 	if !exists {
 		http.NotFound(w, r)
+		return
+	}
+	if isStop {
+		// The client closing the player (or navigating away, via
+		// sendBeacon — which can only POST, never DELETE) tells the server
+		// to stop encoding right away, instead of relying on the passive
+		// idle timeout to notice nobody is fetching segments anymore up to
+		// a minute later. Stopping something that already finished, or was
+		// never started, is a harmless no-op either way: the client may
+		// race a close against an encoder that is already done, so this
+		// always reports success.
+		m.hls.Stop(m.hls.Key(item, audioIndex, quality))
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	key := ""

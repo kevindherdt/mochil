@@ -36,6 +36,7 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
   const subtitleSelect = $("#subtitle-track");
   let hlsPlayer;
   let activeItem;
+  let activeHLSSource;
   const seekOrigin = createMediaSeekOrigin();
 
   function hidePreview() {
@@ -173,6 +174,18 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
   function destroyHLS() {
     hlsPlayer?.destroy();
     hlsPlayer = undefined;
+    stopServerTranscode();
+  }
+
+  // Tells the server to stop encoding the HLS stream it had been preparing,
+  // instead of leaving that up to the passive ~75s idle timeout. Best
+  // effort: a lost connection here just means the idle timeout handles it
+  // instead, no worse than before this existed.
+  function stopServerTranscode() {
+    if (!activeHLSSource) return;
+    const url = activeHLSSource;
+    activeHLSSource = undefined;
+    fetch(url, { method: "DELETE", keepalive: true }).catch(() => {});
   }
 
   async function attachHLS(item, audioIndex, resumeAt = 0, quality = effectivePlaybackQuality()) {
@@ -181,6 +194,7 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     video.removeAttribute("src");
     video.load();
     const source = videoHLSURL(item, audioIndex, quality === 'maximum' ? 'high' : quality);
+    activeHLSSource = source;
     const knownDuration = Number(item.duration_seconds);
     const resumePosition = videoResumePosition(knownDuration, resumeAt);
     if (resumePosition) seekOrigin.expectAutomatic(resumePosition);
@@ -378,6 +392,13 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
   );
   video.addEventListener("webkitbeginfullscreen", lockLandscape);
   video.addEventListener("webkitendfullscreen", unlockOrientation);
+  // Closing the tab or navigating away never runs the close button's click
+  // handler. Without this, the server would keep transcoding until its own
+  // ~75s idle timeout noticed; sendBeacon survives the page unloading where
+  // a plain fetch would not.
+  window.addEventListener("pagehide", () => {
+    if (activeHLSSource) navigator.sendBeacon?.(activeHLSSource);
+  });
 
   return { open: openPlayer };
 }

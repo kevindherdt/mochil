@@ -29,3 +29,22 @@ test("closing video relinquishes the active item before pause can save again", a
   const pause = closeBody.indexOf("video.pause()");
   assert.ok(finalSave >= 0 && relinquish > finalSave && pause > relinquish, closeBody);
 });
+
+test("destroying the HLS player also tells the server to stop its encoder", async () => {
+  const source = await readFile(new URL("../static/video-player.js", import.meta.url), "utf8");
+  const destroyBody = source.match(/function destroyHLS\(\) \{([\s\S]*?)\n  \}/)?.[1] || "";
+  assert.match(destroyBody, /stopServerTranscode\(\)/);
+});
+
+test("the server stop request is a DELETE against the active HLS source, and clears it so it cannot fire twice", async () => {
+  const source = await readFile(new URL("../static/video-player.js", import.meta.url), "utf8");
+  const stopBody = source.match(/function stopServerTranscode\(\) \{([\s\S]*?)\n  \}/)?.[1] || "";
+  assert.match(stopBody, /if \(!activeHLSSource\) return/);
+  assert.match(stopBody, /method:\s*"DELETE"/);
+  assert.match(stopBody, /activeHLSSource = undefined/);
+});
+
+test("a pagehide (tab close, navigating away) beacons the stop since fetch would not survive it", async () => {
+  const source = await readFile(new URL("../static/video-player.js", import.meta.url), "utf8");
+  assert.match(source, /addEventListener\("pagehide",\s*\(\)\s*=>\s*\{\s*if \(activeHLSSource\) navigator\.sendBeacon/);
+});

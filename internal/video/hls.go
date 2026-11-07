@@ -415,6 +415,12 @@ func (s *HLSStore) run(ctx context.Context, session *hlsSession, jobKey, source 
 	defer close(stop)
 	command := exec.CommandContext(ctx, s.command, args...)
 	command.ExtraFiles = []*os.File{file}
+	// A real encoder can leave a grandchild process alive after Cancel kills
+	// the direct child (a forking wrapper, or a hardware-accel helper that
+	// does not die with its parent). Without WaitDelay, Run() would block
+	// until that straggler exits on its own, holding the stop request (and
+	// the goroutine) hostage well past when the caller asked to stop.
+	command.WaitDelay = 5 * time.Second
 	stderr := &limitedBuffer{remaining: 128 << 10}
 	command.Stdout, command.Stderr = io.Discard, stderr
 	session.mu.Lock()
@@ -460,26 +466,13 @@ func (s *HLSStore) finish(session *hlsSession, jobKey string, command *exec.Cmd,
 }
 
 func (s *HLSStore) stopWhenIdle(session *hlsSession, jobKey string) {
-	ticker := time.NewTicker(15 * time.Second)
-	defer ticker.Stop()
-	for range ticker.C {
-		session.mu.Lock()
-		active := session.jobKey == jobKey
-		idle := time.Since(session.lastUsed)
-		session.mu.Unlock()
-		if !active {
-			return
-		}
-		if idle > s.idleAfter {
-			s.pool.Cancel(jobKey)
-			return
-		}
-	}
+	idleStopHLSSession(&s.idleAfter, s.pool.Cancel, session, jobKey)
 }
 
 func (s *HLSStore) Jobs() []jobs.State { return s.pool.Snapshot() }
 
 func (s *HLSStore) Close() { s.pool.Close() }
+
 
 func (s *HLSStore) Open(key, name string) (*os.File, string, error) {
 	if len(key) != 32 || (name != "index.m3u8" && name != "init.mp4" && !hlsSegmentName.MatchString(name)) {
