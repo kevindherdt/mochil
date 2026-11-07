@@ -423,9 +423,8 @@ class EpubReaderActivity : FragmentActivity() {
     }
 
     private fun validatedPublication(): File? {
-        val requested = intent.getStringExtra(EXTRA_PATH)?.let(::File)?.canonicalFile ?: return null
-        val root = File(filesDir, "publications").canonicalFile
-        return requested.takeIf { it.isFile && it.path.startsWith(root.path + File.separator) && it.extension.equals("epub", true) }
+        val root = File(filesDir, "publications")
+        return validatedEpubPath(intent.getStringExtra(EXTRA_PATH), root)
     }
 
     private fun showError(message: String) {

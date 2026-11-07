@@ -343,9 +343,7 @@ class VideoPlayerActivity : ComponentActivity() {
 
     private fun pictureInPictureParams(autoEnter: Boolean): PictureInPictureParams {
         val size = player?.videoSize
-        val width = size?.width?.takeIf { it > 0 } ?: 16
-        val height = size?.height?.takeIf { it > 0 } ?: 9
-        val ratio = (width.toDouble() / height).coerceIn(1.0 / 2.39, 2.39)
+        val ratio = videoPictureInPictureAspectRatio(size?.width ?: 0, size?.height ?: 0)
         return PictureInPictureParams.Builder().setAspectRatio(Rational((ratio * 1_000).toInt(), 1_000)).apply {
             if (this@VideoPlayerActivity::playerView.isInitialized) {
                 val source = Rect()

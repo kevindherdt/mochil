@@ -484,12 +484,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun nextBookAfter(book: BookSummary): BookSummary? {
-        if (book.series.isBlank()) return null
         val current = mutableState.value
         val candidates = current.seriesBooks.takeIf { books -> books.any { it.id == book.id } } ?: current.books
-        val ordered = candidates.filter { it.libraryId == book.libraryId && it.series == book.series }
-            .sortedWith(compareBy<BookSummary> { it.seriesIndex ?: Double.MAX_VALUE }.thenBy { it.title.lowercase() })
-        return ordered.getOrNull(ordered.indexOfFirst { it.id == book.id } + 1)
+        return nextBookInSeries(candidates, book)
     }
 }
 
