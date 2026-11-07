@@ -136,10 +136,9 @@ func (s *Store) DeleteAccount(account string) (int, error) {
 	for _, publication := range books {
 		count += len(publication.Items)
 	}
-	previous := cloneData(s.data)
 	delete(s.data.Accounts, account)
 	if err := s.saveLocked(); err != nil {
-		s.data = previous
+		s.data.Accounts[account] = books
 		return 0, err
 	}
 	return count, nil
@@ -156,22 +155,36 @@ func (s *Store) Apply(account, libraryID, bookID string, changes []Change) (Resu
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous := cloneData(s.data)
 	books := s.data.Accounts[account]
+	rollbackAccount := func() {}
 	if books == nil {
 		books = map[string]publication{}
 		s.data.Accounts[account] = books
+		rollbackAccount = func() { delete(s.data.Accounts, account) }
 	}
 	key := publicationKey(libraryID, bookID)
-	currentPublication := books[key]
-	if currentPublication.Items == nil {
-		currentPublication.Items = map[string]Annotation{}
+	// Work on a fresh copy of just this one publication's items (bounded by
+	// MaximumItemsPerBook, not by the size of the whole store), so the
+	// original map stored at books[key] is never mutated in place and a
+	// failed persist or a mid-batch limit can simply be dropped.
+	priorPublication, hadPublication := books[key]
+	rollbackPublication := func() {
+		if hadPublication {
+			books[key] = priorPublication
+		} else {
+			delete(books, key)
+		}
+		rollbackAccount()
+	}
+	currentPublication := publication{Revision: priorPublication.Revision, Items: make(map[string]Annotation, len(priorPublication.Items)+1)}
+	for id, annotation := range priorPublication.Items {
+		currentPublication.Items[id] = annotation
 	}
 	result := Result{}
 	for _, change := range changes {
 		current, exists := currentPublication.Items[change.Annotation.ID]
 		if !exists && len(currentPublication.Items) >= MaximumItemsPerBook {
-			s.data = previous
+			rollbackPublication()
 			return Result{}, ErrInvalid
 		}
 		if current.Revision != change.BaseRevision {
@@ -199,7 +212,7 @@ func (s *Store) Apply(account, libraryID, bookID string, changes []Change) (Resu
 	books[key] = currentPublication
 	result.Revision = currentPublication.Revision
 	if err := s.saveLocked(); err != nil {
-		s.data = previous
+		rollbackPublication()
 		return Result{}, err
 	}
 	return result, nil
@@ -247,19 +260,4 @@ func cloneAnnotation(annotation Annotation) Annotation {
 	return annotation
 }
 
-func cloneData(data storeData) storeData {
-	clone := storeData{Version: data.Version, Accounts: make(map[string]map[string]publication, len(data.Accounts))}
-	for account, books := range data.Accounts {
-		copyBooks := make(map[string]publication, len(books))
-		for key, publication := range books {
-			copyPublication := publication
-			copyPublication.Items = make(map[string]Annotation, len(publication.Items))
-			for id, annotation := range publication.Items {
-				copyPublication.Items[id] = cloneAnnotation(annotation)
-			}
-			copyBooks[key] = copyPublication
-		}
-		clone.Accounts[account] = copyBooks
-	}
-	return clone
-}
+

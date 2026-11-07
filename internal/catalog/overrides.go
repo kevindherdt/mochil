@@ -51,17 +51,26 @@ func (s *OverrideStore) SetArtwork(libraryID, bookID, artworkURL, provider, prov
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous := cloneOverrideLibraries(s.data.Libraries)
-	if s.data.Libraries[libraryID] == nil {
-		s.data.Libraries[libraryID] = map[string]MetadataOverride{}
+	books := s.data.Libraries[libraryID]
+	rollbackLibrary := func() {}
+	if books == nil {
+		books = map[string]MetadataOverride{}
+		s.data.Libraries[libraryID] = books
+		rollbackLibrary = func() { delete(s.data.Libraries, libraryID) }
 	}
-	value := s.data.Libraries[libraryID][bookID]
+	priorValue, hadValue := books[bookID]
+	value := priorValue
 	value.ArtworkURL = strings.TrimSpace(artworkURL)
 	value.Provider = strings.TrimSpace(provider)
 	value.ProviderID = strings.TrimSpace(providerID)
-	s.data.Libraries[libraryID][bookID] = value
+	books[bookID] = value
 	if err := s.saveLocked(); err != nil {
-		s.data.Libraries = previous
+		if hadValue {
+			books[bookID] = priorValue
+		} else {
+			delete(books, bookID)
+		}
+		rollbackLibrary()
 		return err
 	}
 	s.generation++
@@ -72,15 +81,15 @@ func (s *OverrideStore) DeleteArtwork(libraryID, bookID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	books := s.data.Libraries[libraryID]
-	value, ok := books[bookID]
-	if !ok || value.ArtworkURL == "" {
+	priorValue, ok := books[bookID]
+	if !ok || priorValue.ArtworkURL == "" {
 		return nil
 	}
-	previous := cloneOverrideLibraries(s.data.Libraries)
+	value := priorValue
 	value.ArtworkURL, value.Provider, value.ProviderID = "", "", ""
 	books[bookID] = value
 	if err := s.saveLocked(); err != nil {
-		s.data.Libraries = previous
+		books[bookID] = priorValue
 		return err
 	}
 	s.generation++
@@ -135,20 +144,50 @@ func (s *OverrideStore) ApplyWithUndo(libraryID string, changes map[string]map[s
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous := cloneOverrideLibraries(s.data.Libraries)
-	if s.data.Libraries[libraryID] == nil {
-		s.data.Libraries[libraryID] = map[string]MetadataOverride{}
+	books := s.data.Libraries[libraryID]
+	rollbackLibrary := func() {}
+	if books == nil {
+		books = map[string]MetadataOverride{}
+		s.data.Libraries[libraryID] = books
+		rollbackLibrary = func() { delete(s.data.Libraries, libraryID) }
+	}
+	// Capture only the entries this batch is about to touch (bounded by
+	// len(changes)), not a clone of every library's every override, so a
+	// mid-batch validation failure or a failed persist can be undone
+	// without copying anyone else's data.
+	type priorEntry struct {
+		value MetadataOverride
+		had   bool
+	}
+	captured := map[string]priorEntry{}
+	capture := func(bookID string) {
+		if _, done := captured[bookID]; done {
+			return
+		}
+		value, had := books[bookID]
+		captured[bookID] = priorEntry{value, had}
+	}
+	abort := func() {
+		for bookID, entry := range captured {
+			if entry.had {
+				books[bookID] = entry.value
+			} else {
+				delete(books, bookID)
+			}
+		}
+		rollbackLibrary()
 	}
 	for bookID, fields := range changes {
 		if strings.TrimSpace(bookID) == "" {
-			s.data.Libraries = previous
+			abort()
 			return nil, errors.New("metadata override book ID is empty")
 		}
-		value := s.data.Libraries[libraryID][bookID]
+		capture(bookID)
+		value := books[bookID]
 		for field, raw := range fields {
 			raw = strings.TrimSpace(raw)
 			if raw == "" {
-				s.data.Libraries = previous
+				abort()
 				return nil, fmt.Errorf("metadata override %s cannot be empty", field)
 			}
 			switch field {
@@ -175,7 +214,7 @@ func (s *OverrideStore) ApplyWithUndo(libraryID string, changes map[string]map[s
 			case "rating":
 				stars, err := strconv.ParseFloat(raw, 64)
 				if err != nil || stars < 0 || stars > 5 || math.IsNaN(stars) {
-					s.data.Libraries = previous
+					abort()
 					return nil, errors.New("metadata override rating must be between 0 and 5 stars")
 				}
 				rating := int(math.Round(stars * 2))
@@ -183,36 +222,60 @@ func (s *OverrideStore) ApplyWithUndo(libraryID string, changes map[string]map[s
 			case "identifiers":
 				identifiers, err := parseOverrideIdentifiers(raw)
 				if err != nil {
-					s.data.Libraries = previous
+					abort()
 					return nil, err
 				}
 				value.Identifiers = identifiers
 			case "series_index":
 				number, err := strconv.ParseFloat(raw, 64)
 				if err != nil || math.IsNaN(number) || math.IsInf(number, 0) {
-					s.data.Libraries = previous
+					abort()
 					return nil, errors.New("metadata override volume number is invalid")
 				}
 				value.SeriesIndex = &number
 			default:
-				s.data.Libraries = previous
+				abort()
 				return nil, fmt.Errorf("unsupported metadata override field %q", field)
 			}
 		}
-		s.data.Libraries[libraryID][bookID] = value
+		books[bookID] = value
 	}
 	if err := s.saveLocked(); err != nil {
-		s.data.Libraries = previous
+		abort()
 		return nil, err
 	}
 	s.generation++
 	undo := func() error {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		current := s.data.Libraries
-		s.data.Libraries = cloneOverrideLibraries(previous)
+		currentBooks := s.data.Libraries[libraryID]
+		rollbackUndoLibrary := func() {}
+		if currentBooks == nil {
+			currentBooks = map[string]MetadataOverride{}
+			s.data.Libraries[libraryID] = currentBooks
+			rollbackUndoLibrary = func() { delete(s.data.Libraries, libraryID) }
+		}
+		// Capture the state right before undo runs so a failed persist
+		// here restores exactly that, not the pre-apply state.
+		beforeUndo := map[string]priorEntry{}
+		for bookID, entry := range captured {
+			value, had := currentBooks[bookID]
+			beforeUndo[bookID] = priorEntry{value, had}
+			if entry.had {
+				currentBooks[bookID] = entry.value
+			} else {
+				delete(currentBooks, bookID)
+			}
+		}
 		if err := s.saveLocked(); err != nil {
-			s.data.Libraries = current
+			for bookID, entry := range beforeUndo {
+				if entry.had {
+					currentBooks[bookID] = entry.value
+				} else {
+					delete(currentBooks, bookID)
+				}
+			}
+			rollbackUndoLibrary()
 			return err
 		}
 		s.generation++
@@ -233,11 +296,11 @@ func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func(
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	value, ok := s.data.Libraries[libraryID][bookID]
+	books := s.data.Libraries[libraryID]
+	priorValue, ok := books[bookID]
 	if !ok {
 		return func() error { return nil }, nil
 	}
-	previous := cloneOverrideLibraries(s.data.Libraries)
 	all := len(fields) == 0
 	has := func(name string) bool {
 		for _, field := range fields {
@@ -247,6 +310,7 @@ func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func(
 		}
 		return all
 	}
+	value := priorValue
 	if has("title") {
 		value.Title = ""
 	}
@@ -288,119 +352,39 @@ func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func(
 	}
 	if value.Title == "" && len(value.Authors) == 0 && value.Series == "" && value.SeriesIndex == nil && value.ArtworkURL == "" && value.Provider == "" && value.ProviderID == "" &&
 		len(value.Tags) == 0 && value.Publisher == "" && value.Published == "" && value.Language == "" && value.Rating == nil && value.Description == "" && len(value.Identifiers) == 0 && value.TitleSort == "" && value.AuthorSort == "" {
-		delete(s.data.Libraries[libraryID], bookID)
+		delete(books, bookID)
 	} else {
-		s.data.Libraries[libraryID][bookID] = value
+		books[bookID] = value
 	}
 	if err := s.saveLocked(); err != nil {
-		s.data.Libraries = previous
+		books[bookID] = priorValue
 		return nil, err
 	}
 	s.generation++
 	return func() error {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		current := s.data.Libraries
-		s.data.Libraries = cloneOverrideLibraries(previous)
+		currentBooks := s.data.Libraries[libraryID]
+		rollbackUndoLibrary := func() {}
+		if currentBooks == nil {
+			currentBooks = map[string]MetadataOverride{}
+			s.data.Libraries[libraryID] = currentBooks
+			rollbackUndoLibrary = func() { delete(s.data.Libraries, libraryID) }
+		}
+		beforeUndo, hadBeforeUndo := currentBooks[bookID]
+		currentBooks[bookID] = priorValue
 		if err := s.saveLocked(); err != nil {
-			s.data.Libraries = current
+			if hadBeforeUndo {
+				currentBooks[bookID] = beforeUndo
+			} else {
+				delete(currentBooks, bookID)
+			}
+			rollbackUndoLibrary()
 			return err
 		}
 		s.generation++
 		return nil
 	}, nil
-}
-
-func splitOverrideList(value string) []string {
-	var out []string
-	for _, part := range strings.Split(value, ",") {
-		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
-}
-
-// parseOverrideIdentifiers reads "isbn:978..., hardcover:dune" into a map of lowercase scheme to value.
-func parseOverrideIdentifiers(raw string) (map[string]string, error) {
-	out := map[string]string{}
-	for _, part := range splitOverrideList(raw) {
-		scheme, id, ok := strings.Cut(part, ":")
-		scheme, id = strings.ToLower(strings.TrimSpace(scheme)), strings.TrimSpace(id)
-		if !ok || scheme == "" || id == "" || strings.ContainsAny(scheme, " <>&\"'/") {
-			return nil, fmt.Errorf("an identifier must look like scheme:value, not %q", part)
-		}
-		out[scheme] = id
-	}
-	if len(out) == 0 {
-		return nil, errors.New("metadata override identifiers cannot be empty")
-	}
-	return out, nil
-}
-
-func splitOverrideAuthors(value string) []string {
-	parts := strings.Split(value, " & ")
-	authors := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if part = strings.TrimSpace(part); part != "" {
-			authors = append(authors, part)
-		}
-	}
-	return authors
-}
-
-func (s *OverrideStore) apply(libraryID string, book Book) Book {
-	s.mu.RLock()
-	value, ok := s.data.Libraries[libraryID][book.ID]
-	s.mu.RUnlock()
-	if !ok {
-		return book
-	}
-	if value.Title != "" {
-		book.Title = value.Title
-	}
-	if len(value.Authors) != 0 {
-		book.Authors = append([]string(nil), value.Authors...)
-		book.AuthorSort = append([]string(nil), value.Authors...)
-	}
-	if value.Series != "" {
-		book.Series = value.Series
-	}
-	if len(value.Tags) != 0 {
-		book.Tags = append([]string(nil), value.Tags...)
-	}
-	if value.Publisher != "" {
-		book.Publisher = value.Publisher
-	}
-	if value.Published != "" {
-		book.Published = value.Published
-	}
-	if value.Language != "" {
-		book.Language = value.Language
-	}
-	if value.Rating != nil {
-		book.Rating = *value.Rating
-	}
-	if value.Description != "" {
-		book.Description = value.Description
-	}
-	if len(value.Identifiers) != 0 {
-		book.Identifiers = map[string]string{}
-		for scheme, id := range value.Identifiers {
-			book.Identifiers[scheme] = id
-		}
-	}
-	if value.TitleSort != "" {
-		book.TitleSort = value.TitleSort
-	}
-	if value.AuthorSort != "" {
-		book.AuthorSort = splitOverrideAuthors(value.AuthorSort)
-	}
-	if value.SeriesIndex != nil {
-		number := *value.SeriesIndex
-		book.SeriesIndex = &number
-	}
-	return book
 }
 
 func (s *OverrideStore) saveLocked() error {

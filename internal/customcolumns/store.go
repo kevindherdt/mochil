@@ -65,6 +65,9 @@ func Open(path string) (*Store, error) {
 }
 
 func (s *Store) saveLocked() error {
+	if s.path == "" {
+		return nil
+	}
 	raw, err := json.MarshalIndent(s.data, "", "  ")
 	if err != nil {
 		return err
@@ -249,22 +252,73 @@ func (s *Store) Set(library string, changes map[string]map[string]string) (func(
 	defer s.mu.Unlock()
 	type cell struct{ book, column string }
 	before := map[cell]string{}
+	normalized := map[cell]string{}
 	for book, cells := range changes {
 		for column, value := range cells {
 			definition, ok := s.column(column)
 			if !ok {
 				return nil, fmt.Errorf("%w: there is no column %s", ErrInvalid, column)
 			}
-			if _, err := Normalize(definition, value); err != nil {
+			stored, err := Normalize(definition, value)
+			if err != nil {
 				return nil, err
 			}
-			before[cell{book, column}] = s.data.Values[library][book][column]
+			key := cell{book, column}
+			normalized[key] = stored
+			if _, done := before[key]; !done {
+				before[key] = s.data.Values[library][book][column]
+			}
 		}
 	}
-	snapshot := s.data
-	s.data = s.cloneLocked()
-	write := func(book, column, value string) {
+	// write mutates the real stored maps directly (creating/removing the
+	// book and library sub-maps as needed), rather than a full clone of
+	// every library's every book's every column. Its cost is bounded by
+	// the number of cells in `changes`, not by total store size.
+	write := s.writeCellLocked(library)
+	for key, stored := range normalized {
+		write(key.book, key.column, stored)
+	}
+	if err := s.saveLocked(); err != nil {
+		for key, value := range before {
+			write(key.book, key.column, value)
+		}
+		return nil, err
+	}
+	return func() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		write := s.writeCellLocked(library)
+		// Capture the state right before undo runs so a failed persist
+		// here restores exactly that, not the pre-Set state.
+		preUndo := map[cell]string{}
+		for key := range before {
+			preUndo[key] = s.data.Values[library][key.book][key.column]
+		}
+		for key, value := range before {
+			if _, ok := s.column(key.column); ok {
+				write(key.book, key.column, value)
+			}
+		}
+		if err := s.saveLocked(); err != nil {
+			for key, value := range preUndo {
+				write(key.book, key.column, value)
+			}
+			return err
+		}
+		return nil
+	}, nil
+}
+
+// writeCellLocked returns a function that sets or clears one cell in
+// library, creating or removing the book/library sub-maps as needed so a
+// cell that did not exist before leaves no trace behind when cleared again.
+// Shared by Set and its undo so both use the exact same map-mutation logic.
+func (s *Store) writeCellLocked(library string) func(book, column, value string) {
+	return func(book, column, value string) {
 		if value == "" {
+			if s.data.Values[library] == nil {
+				return
+			}
 			delete(s.data.Values[library][book], column)
 			if len(s.data.Values[library][book]) == 0 {
 				delete(s.data.Values[library], book)
@@ -282,45 +336,4 @@ func (s *Store) Set(library string, changes map[string]map[string]string) (func(
 		}
 		s.data.Values[library][book][column] = value
 	}
-	for book, cells := range changes {
-		for column, value := range cells {
-			definition, _ := s.column(column)
-			stored, _ := Normalize(definition, value)
-			write(book, column, stored)
-		}
-	}
-	if err := s.saveLocked(); err != nil {
-		s.data = snapshot
-		return nil, err
-	}
-	return func() error {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		previous := s.data
-		s.data = s.cloneLocked()
-		for key, value := range before {
-			if _, ok := s.column(key.column); ok {
-				write(key.book, key.column, value)
-			}
-		}
-		if err := s.saveLocked(); err != nil {
-			s.data = previous
-			return err
-		}
-		return nil
-	}, nil
-}
-
-func (s *Store) cloneLocked() data {
-	out := data{Columns: append([]Column{}, s.data.Columns...), Values: map[string]map[string]map[string]string{}}
-	for library, books := range s.data.Values {
-		out.Values[library] = map[string]map[string]string{}
-		for book, cells := range books {
-			out.Values[library][book] = map[string]string{}
-			for column, value := range cells {
-				out.Values[library][book][column] = value
-			}
-		}
-	}
-	return out
 }

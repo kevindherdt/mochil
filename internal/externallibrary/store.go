@@ -152,21 +152,26 @@ func (s *Store) Put(account string, title Title) (Title, error) {
 	now := s.now().UnixMilli()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous := cloneData(s.data)
-	values := normalizedAccount(s.data.Accounts[account])
-	if _, exists := values.Titles[title.ID]; !exists && len(values.Titles) >= 20_000 {
+	values, rollbackAccount := s.ensureAccountLocked(account)
+	priorTitle, hadTitle := values.Titles[title.ID]
+	if !hadTitle && len(values.Titles) >= 20_000 {
+		rollbackAccount()
 		return Title{}, errors.New("external library title limit reached")
 	}
-	if existing, ok := values.Titles[title.ID]; ok {
-		title.AddedAt = existing.AddedAt
+	if hadTitle {
+		title.AddedAt = priorTitle.AddedAt
 	} else {
 		title.AddedAt = now
 	}
 	title.UpdatedAt = now
 	values.Titles[title.ID] = title
-	s.data.Accounts[account] = values
 	if err := s.saveLocked(); err != nil {
-		s.data = previous
+		if hadTitle {
+			values.Titles[title.ID] = priorTitle
+		} else {
+			delete(values.Titles, title.ID)
+		}
+		rollbackAccount()
 		return Title{}, err
 	}
 	return title, nil
@@ -176,15 +181,21 @@ func (s *Store) Remove(account, titleID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	values := normalizedAccount(s.data.Accounts[account])
-	if _, ok := values.Titles[titleID]; !ok {
+	priorTitle, ok := values.Titles[titleID]
+	if !ok {
 		return os.ErrNotExist
 	}
-	previous := cloneData(s.data)
+	priorProgress, hadProgress := values.Progress[titleID]
 	delete(values.Titles, titleID)
 	delete(values.Progress, titleID)
 	s.data.Accounts[account] = values
 	if err := s.saveLocked(); err != nil {
-		s.data = previous
+		values.Titles[titleID] = priorTitle
+		if hadProgress {
+			values.Progress[titleID] = priorProgress
+		} else {
+			delete(values.Progress, titleID)
+		}
 		return err
 	}
 	return nil
@@ -196,13 +207,13 @@ func (s *Store) DeleteAccount(account string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, exists := s.data.Accounts[account]; !exists {
+	previous, exists := s.data.Accounts[account]
+	if !exists {
 		return nil
 	}
-	previous := cloneData(s.data)
 	delete(s.data.Accounts, account)
 	if err := s.saveLocked(); err != nil {
-		s.data = previous
+		s.data.Accounts[account] = previous
 		return err
 	}
 	return nil
@@ -239,29 +250,52 @@ func (s *Store) PutProgress(account, titleID string, value Progress, baseRevisio
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	values := normalizedAccount(s.data.Accounts[account])
+	values, rollbackAccount := s.ensureAccountLocked(account)
 	if _, ok := values.Titles[titleID]; !ok {
+		rollbackAccount()
 		return Progress{}, os.ErrNotExist
 	}
-	current := values.Progress[titleID][value.RemoteChapterID]
-	if current.Revision == 0 && len(values.Progress[titleID]) >= 10_000 {
+	chapters := values.Progress[titleID]
+	createdChapters := chapters == nil
+	if createdChapters {
+		chapters = map[string]Progress{}
+		values.Progress[titleID] = chapters
+	}
+	current := chapters[value.RemoteChapterID]
+	if current.Revision == 0 && len(chapters) >= 10_000 {
+		if createdChapters {
+			delete(values.Progress, titleID)
+		}
+		rollbackAccount()
 		return Progress{}, errors.New("external title chapter limit reached")
 	}
 	if current.Revision != baseRevision {
 		if equivalentProgress(current, value) {
+			if createdChapters {
+				delete(values.Progress, titleID)
+			}
+			rollbackAccount()
 			return current, nil
 		}
+		if createdChapters {
+			delete(values.Progress, titleID)
+		}
+		rollbackAccount()
 		return current, ErrConflict
 	}
-	previous := cloneData(s.data)
+	priorEntry, hadEntry := chapters[value.RemoteChapterID]
 	value.TitleID, value.Revision, value.UpdatedAt = titleID, current.Revision+1, s.now().UnixMilli()
-	if values.Progress[titleID] == nil {
-		values.Progress[titleID] = map[string]Progress{}
-	}
-	values.Progress[titleID][value.RemoteChapterID] = value
-	s.data.Accounts[account] = values
+	chapters[value.RemoteChapterID] = value
 	if err := s.saveLocked(); err != nil {
-		s.data = previous
+		if hadEntry {
+			chapters[value.RemoteChapterID] = priorEntry
+		} else {
+			delete(chapters, value.RemoteChapterID)
+		}
+		if createdChapters {
+			delete(values.Progress, titleID)
+		}
+		rollbackAccount()
 		return Progress{}, err
 	}
 	return value, nil
@@ -348,24 +382,23 @@ func normalizedAccount(value accountData) accountData {
 	}
 	return value
 }
+
+// ensureAccountLocked returns the account's data, normalizing/creating it if
+// absent. The returned rollback (a no-op if nothing was created) removes
+// exactly that fresh, still-empty account so a failed persist leaves the
+// store exactly as it was -- without copying any other account's data.
+func (s *Store) ensureAccountLocked(account string) (values accountData, rollback func()) {
+	existing, had := s.data.Accounts[account]
+	if had {
+		values = normalizedAccount(existing)
+		s.data.Accounts[account] = values
+		return values, func() {}
+	}
+	values = normalizedAccount(accountData{})
+	s.data.Accounts[account] = values
+	return values, func() { delete(s.data.Accounts, account) }
+}
+
 func validKey(value string, maximum int) bool {
 	return value != "" && len(value) <= maximum && !strings.ContainsRune(value, '\x00')
-}
-func cloneData(value fileData) fileData {
-	result := fileData{Version: value.Version, Accounts: make(map[string]accountData, len(value.Accounts))}
-	for account, values := range value.Accounts {
-		copyAccount := normalizedAccount(accountData{})
-		for id, title := range values.Titles {
-			title.Authors = append([]string(nil), title.Authors...)
-			copyAccount.Titles[id] = title
-		}
-		for titleID, chapters := range values.Progress {
-			copyAccount.Progress[titleID] = map[string]Progress{}
-			for chapterID, progress := range chapters {
-				copyAccount.Progress[titleID][chapterID] = progress
-			}
-		}
-		result.Accounts[account] = copyAccount
-	}
-	return result
 }
