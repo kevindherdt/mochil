@@ -3,14 +3,14 @@ import test from "node:test";
 import { TOOLS, mountTools } from "../static/editor-tools.js";
 import { COLUMNS, countText } from "../static/editor-model.js";
 
-test("the Tools menu lists every tool and runs the one clicked, then closes", () => {
+test("the Tools menu lists every tool and runs the one clicked, then closes", async () => {
   let handler;
   const list = { innerHTML: "", addEventListener: (type, fn) => (handler = fn) };
   const details = { open: true };
   const ran = [];
   TOOLS.push({ id: "probe", label: "Probe", hint: "test", run: (context) => ran.push(context.tag) });
   try {
-    mountTools({ list, details, context: () => ({ tag: "ctx" }) });
+    await mountTools({ list, details, context: () => ({ tag: "ctx" }), hermesEnabled: true });
     assert.match(list.innerHTML, /data-tool="count"/);
     assert.match(list.innerHTML, /data-tool="probe"/);
     handler({ target: { closest: () => ({ dataset: { tool: "probe" } }) } });
@@ -19,6 +19,39 @@ test("the Tools menu lists every tool and runs the one clicked, then closes", ()
   } finally {
     TOOLS.pop();
   }
+});
+
+test("the two Ask Hermes tools are left out unless hermesEnabled resolves true", async () => {
+  const list = { innerHTML: "", addEventListener: () => {} };
+  const details = { open: false };
+  await mountTools({ list, details, context: () => ({}) }); // hermesEnabled omitted: fails closed
+  assert.doesNotMatch(list.innerHTML, /data-tool="isbn-ask"/);
+  assert.doesNotMatch(list.innerHTML, /data-tool="match-ask"/);
+  assert.match(list.innerHTML, /data-tool="isbn"/, "the non-AI tool stays");
+
+  await mountTools({ list, details, context: () => ({}), hermesEnabled: false });
+  assert.doesNotMatch(list.innerHTML, /data-tool="isbn-ask"/);
+
+  await mountTools({ list, details, context: () => ({}), hermesEnabled: Promise.resolve(true) });
+  assert.match(list.innerHTML, /data-tool="isbn-ask"/);
+  assert.match(list.innerHTML, /data-tool="match-ask"/);
+});
+
+test("a click can only reach a tool that was actually rendered", async () => {
+  let handler;
+  const list = { innerHTML: "", addEventListener: (type, fn) => (handler = fn) };
+  const ran = [];
+  const context = () => ({ noted: true });
+  const tool = TOOLS.find((entry) => entry.id === "isbn-ask");
+  const original = tool.run;
+  try {
+    await mountTools({ list, details: { open: false }, context, hermesEnabled: false });
+    tool.run = () => ran.push("should not run");
+    handler({ target: { closest: () => ({ dataset: { tool: "isbn-ask" } }) } });
+  } finally {
+    tool.run = original;
+  }
+  assert.deepEqual(ran, [], "the hidden tool's button does not exist, so nothing it maps to can run");
 });
 
 test("Words and Pages are read-only, sortable, numeric columns that start hidden", () => {

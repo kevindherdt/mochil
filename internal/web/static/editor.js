@@ -2,7 +2,7 @@ import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, match
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
-import { mountTools, resumeJobs } from "./editor-tools.js?v=12";
+import { mountTools, resumeJobs } from "./editor-tools.js?v=13";
 import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
 import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=8";
@@ -13,6 +13,7 @@ import { collectionsDialog, fillCollectionFilter } from "./editor-collections.js
 import { manageCollections } from "./editor-collections-manage.js?v=2";
 import { hardcoverSyncDialog } from "./editor-hardcover.js?v=3";
 import { scrollTopFor, stillCovers, windowFor } from "./virtual-rows.js?v=2";
+import { moduleEnabled } from "./module-enabled.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -442,7 +443,7 @@ const toolContext = () => ({ state, api, status, reload: () => loadRows(), stop 
 start().then(() => resumeJobs(toolContext()));
 keepInView($("#ed-tools"), $("#ed-tools-list"));
 keepInView($(".ed-columns:not(.ed-tools)"), $("#ed-columns-list"));
-mountTools({ list: $("#ed-tools-list"), details: $("#ed-tools"), context: toolContext });
+mountTools({ list: $("#ed-tools-list"), details: $("#ed-tools"), context: toolContext, hermesEnabled: moduleEnabled("hermes") });
 
 
 // ---- find matches ---------------------------------------------------------------------------------------------

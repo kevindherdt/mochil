@@ -1,13 +1,13 @@
 // The library editor is an optional module for administrators. It is offered in the Home/library menu only when it is
 // on and this person may use it; any failure leaves it out. It is a desktop tool (wide table, keyboard editing), so a
 // phone or touch tablet never offers it.
+import { moduleEnabled } from "./module-enabled.js?v=1";
+
 export async function editorAvailable(document, fetchImpl) {
   const view = document.defaultView;
   if (typeof view?.matchMedia === "function" && !view.matchMedia("(min-width: 900px) and (hover: hover) and (pointer: fine)").matches) return false;
   try {
-    const modules = await (await fetchImpl("/api/modules")).json();
-    const list = Array.isArray(modules) ? modules : modules.data || [];
-    if (!list.some((module) => module.id === "editor" && module.enabled)) return false;
+    if (!(await moduleEnabled("editor", fetchImpl))) return false;
     const probe = await fetchImpl("/api/metadata/editor/books?library=-&limit=1");
     return !(probe.status === 403 || probe.status === 401 || probe.status >= 500);
   } catch (_) {

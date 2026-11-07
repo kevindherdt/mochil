@@ -1,10 +1,10 @@
 // The Hermes chat is an optional module. It is offered in the Home/library menu only when the module is on; any
 // failure to find out leaves it out.
+import { moduleEnabled } from "./module-enabled.js?v=1";
+
 export async function hermesAvailable(fetchImpl) {
   try {
-    const modules = await (await fetchImpl("/api/modules")).json();
-    const list = Array.isArray(modules) ? modules : modules.data || [];
-    if (!list.some((module) => module.id === "hermes" && module.enabled)) return false;
+    if (!(await moduleEnabled("hermes", fetchImpl))) return false;
     // Only administrators may chat with Hermes; anyone else is told no and never sees the entry.
     return (await fetchImpl("/api/hermes/status")).ok;
   } catch (_) {

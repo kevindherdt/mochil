@@ -98,13 +98,11 @@ test('each kind of card gets its colour family, and every family has a chip colo
   }
 })
 
-test('a book opens with a book icon, everything else plays', () => {
+test('cards no longer duplicate the kind badge with a second icon on hover', () => {
   const book1 = jumpCardHTML({ type: 'book', item: book('x', 1) }, escapeHTML)
-  assert.match(book1, /jump-go is-open/)
-  assert.doesNotMatch(book1, /m8 5 11 7-11 7V5Z/)
+  assert.doesNotMatch(book1, /jump-go/)
   const video1 = jumpCardHTML({ type: 'video', item: video('x', 1) }, escapeHTML)
-  assert.match(video1, /m8 5 11 7-11 7V5Z/)
-  assert.doesNotMatch(video1, /is-open/)
+  assert.doesNotMatch(video1, /jump-go/)
 })
 
 test('every kind of library has its own icon and a strong colour whose text reads against it', async () => {

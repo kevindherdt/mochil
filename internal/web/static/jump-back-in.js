@@ -6,9 +6,6 @@ import { kindIconSVG } from './kind-icons.js?v=2'
 
 export const kindIcon = item => kindIconSVG(item.library_kind)
 
-const PLAY = '<path d="m8 5 11 7-11 7V5Z"/>'
-const BOOK = '<path d="M12 6.5C10.3 5.2 8 4.8 4 5v13c4-.2 6.3.2 8 1.5 1.7-1.3 4-1.7 8-1.5V5c-4-.2-6.3.2-8 1.5ZM12 6.5v13"/>'
-
 export const kindLabel = item => LABELS[item.library_kind] || (item.type === 'book' ? 'Book' : 'Media')
 
 /** The colour family of a card: books and their kin share one, and so on. Styled by data-family, so a new kind only needs a line here. */
@@ -58,7 +55,7 @@ export function jumpCardHTML(entry, escapeHTML) {
     ? `<a class="jump-card" href="${escapeHTML(item.read_url)}" data-family="${kindFamily(entry)}"`
     : `<button type="button" class="jump-card" data-jump-type="${type}" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}" data-family="${kindFamily(entry)}"`
   const close = type === 'book' ? 'a' : 'button'
-  return `${open} data-kind="${escapeHTML(item.library_kind || type)}"><span class="jump-art"${backdrop}>${art}<span class="jump-tag" role="img" aria-label="${escapeHTML(kindLabel(item))}" title="${escapeHTML(kindLabel(item))}">${kindIcon(item)}${type === 'book' && item.read_along ? `<span class="jump-tag-audio" title="Has its own recording" role="img" aria-label="Has its own recording">${headphones}</span>` : ''}</span><span class="jump-go${type === 'book' ? ' is-open' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24">${type === 'book' ? BOOK : PLAY}</svg></span></span><strong>${escapeHTML(title)}</strong><small>${escapeHTML([who, jumpDetail(entry)].filter(Boolean).join(' · '))}</small></${close}>`
+  return `${open} data-kind="${escapeHTML(item.library_kind || type)}"><span class="jump-art"${backdrop}>${art}<span class="jump-tag" role="img" aria-label="${escapeHTML(kindLabel(item))}" title="${escapeHTML(kindLabel(item))}">${kindIcon(item)}${type === 'book' && item.read_along ? `<span class="jump-tag-audio" title="Has its own recording" role="img" aria-label="Has its own recording">${headphones}</span>` : ''}</span></span><strong>${escapeHTML(title)}</strong><small>${escapeHTML([who, jumpDetail(entry)].filter(Boolean).join(' · '))}</small></${close}>`
 }
 
 /** How to hide (or bring back) one in-progress item: each kind has its own endpoint. */
