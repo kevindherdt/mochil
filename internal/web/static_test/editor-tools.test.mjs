@@ -134,7 +134,7 @@ test("Asking Hermes shows which book it is on while the slow answer is awaited",
   const said = [];
   const realTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (fn) => realTimeout(fn, 0);
-  const replies = [{ status: "running", current: 4, total: 60, message: "Asking Hermes about “Dune” (question 2 of up to 40)" }, { status: "ready", message: "Asked." }];
+  const replies = [{ status: "running", current: 4, total: 60, message: "Asking Hermes about “Dune” (question 2)" }, { status: "ready", message: "Asked." }];
   try {
     await TOOLS.find((tool) => tool.id === "isbn-ask").run({
       state: { library: "books", selected: new Set() },
@@ -143,7 +143,7 @@ test("Asking Hermes shows which book it is on while the slow answer is awaited",
       reload: async () => {},
     });
   } finally { globalThis.setTimeout = realTimeout; }
-  assert.ok(said.some((text) => /4 of 60 · Asking Hermes about “Dune” \(question 2 of up to 40\)/.test(text)), said.join("|"));
+  assert.ok(said.some((text) => /4 of 60 · Asking Hermes about “Dune” \(question 2\)/.test(text)), said.join("|"));
 });
 
 test("A tool the server refuses to start says why, marked as a problem", async () => {

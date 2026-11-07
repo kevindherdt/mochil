@@ -15,9 +15,6 @@ import (
 
 func matchAskKey(library string) string { return "match-ask:" + library }
 
-// maximumMatchAsks bounds one run: each question waits for a model, and a person reads the results afterwards.
-const maximumMatchAsks = 40
-
 func askBook(book catalog.Book) matchask.Book {
 	return matchask.Book{Title: book.Title, Authors: strings.Join(book.Authors, ", "), Series: book.Series, Volume: book.SeriesIndex, Published: book.Published, Description: book.Description}
 }
@@ -43,7 +40,7 @@ var matchAskJob = editorJob{
 	busy:        "Hermes is already looking at Hardcover matches in this library.",
 	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, _ bool) (string, error) {
 		store, settings := m.matchFound, m.hermesSettings()
-		var asked, picked, unsure, skipped, waiting int
+		var asked, picked, unsure, waiting int
 		for index, book := range books {
 			if ctx.Err() != nil {
 				break
@@ -56,15 +53,11 @@ var matchAskJob = editorJob{
 			if !looked || match.How != "title" || match.Clear || match.Asked || len(match.Candidates) == 0 {
 				continue
 			}
-			if asked >= maximumMatchAsks {
-				skipped++
-				continue
-			}
 			if !m.waitHermesTurn(ctx) {
 				break
 			}
 			asked++
-			reportAsking(ctx, index, len(books), asked, maximumMatchAsks, book)
+			reportAsking(ctx, index, len(books), asked, book)
 			askCtx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 			reply, err := hermesAsk(askCtx, settings, matchask.Instructions, matchask.Message(askBook(book), askCandidates(match.Candidates)))
 			cancel()
@@ -109,9 +102,6 @@ var matchAskJob = editorJob{
 		message := fmt.Sprintf("Asked Hermes about %d books: %d picked, %d still unsure", asked, picked, unsure)
 		if waiting > 0 {
 			message += fmt.Sprintf(", %d got no usable answer and stay for the next run", waiting)
-		}
-		if skipped > 0 {
-			message += fmt.Sprintf(". %d more were left for the next run (up to %d per run)", skipped, maximumMatchAsks)
 		}
 		return message, nil
 	},

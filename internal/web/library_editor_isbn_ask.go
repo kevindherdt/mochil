@@ -19,9 +19,6 @@ import (
 // (checked again here, including the check digit), and the choice is stored as a finding beside the book, exactly like
 // the automatic ones. Nothing is written to a book until the person uses "Use found ISBN" and saves.
 
-// maximumISBNAsks keeps one run to a size a small local model can finish; run it again for the rest.
-const maximumISBNAsks = 40
-
 func isbnAskKey(library string) string { return "isbn-ask:" + library }
 
 // findBookISBNEvidence is findBookISBN plus the text around each number.
@@ -47,7 +44,7 @@ var isbnAskJob = editorJob{
 	busy:        "Hermes is already looking at ISBNs in this library.",
 	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, _ bool) (string, error) {
 		store, settings := m.isbnFound, m.hermesSettings()
-		var asked, picked, unsure, nothing, unreadable, clear, hadISBN, skipped, alreadyAsked int
+		var asked, picked, unsure, nothing, unreadable, clear, hadISBN, alreadyAsked int
 		for index, book := range books {
 			if ctx.Err() != nil {
 				break
@@ -62,10 +59,6 @@ var isbnAskJob = editorJob{
 				continue
 			} else if have && prior.Asked {
 				alreadyAsked++ // Hermes could not settle it last time; run Find ISBNs again to reopen it
-				continue
-			}
-			if asked >= maximumISBNAsks {
-				skipped++
 				continue
 			}
 			result, evidence, err := findBookISBNEvidence(ctx, lib, book)
@@ -86,7 +79,7 @@ var isbnAskJob = editorJob{
 				break
 			}
 			asked++
-			reportAsking(ctx, index, len(books), asked, maximumISBNAsks, book)
+			reportAsking(ctx, index, len(books), asked, book)
 			facts := isbn.Facts{Title: book.Title, Authors: strings.Join(book.Authors, ", "), Series: book.Series, Volume: book.SeriesIndex, Format: book.Format}
 			askCtx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 			reply, err := hermesAsk(askCtx, settings, isbn.AskInstructions, isbn.AskMessage(facts, result, evidence))
@@ -126,9 +119,6 @@ var isbnAskJob = editorJob{
 		}
 		if unreadable > 0 {
 			message += ", " + strconv.Itoa(unreadable) + " could not be read"
-		}
-		if skipped > 0 {
-			message += fmt.Sprintf(". %d more were left for the next run (up to %d per run)", skipped, maximumISBNAsks)
 		}
 		if alreadyAsked > 0 {
 			message += fmt.Sprintf(". %d were asked before and stay unsure", alreadyAsked)
