@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.28",
+   "date": "2026-11-07",
+   "fixed": [
+    "Ask Hermes about ISBNs: a book Hermes could not settle is no longer asked about again on the next run, so running it again moves on to the next books (up to 40 questions per run)"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.27",
    "date": "2026-11-07",
    "new": [

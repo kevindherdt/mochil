@@ -34,6 +34,9 @@ type Result struct {
 	Own        string      `json:"own,omitempty"`
 	Ambiguous  bool        `json:"ambiguous,omitempty"`
 	Candidates []Candidate `json:"candidates,omitempty"`
+	// Asked is set once Hermes has been asked about this book and could not settle it, so a later run moves on to
+	// the next books instead of asking the same ones again.
+	Asked bool `json:"asked,omitempty"`
 }
 
 // The named signals. Each one is a reason a person can read; the numbers only order them.

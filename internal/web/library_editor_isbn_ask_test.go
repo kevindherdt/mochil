@@ -119,3 +119,18 @@ func TestAskingNeedsHermesAndTheAbility(t *testing.T) {
 		t.Fatalf("not set up = %d", response.Code)
 	}
 }
+
+func TestABookHermesCouldNotSettleIsNotAskedAgainOnTheNextRun(t *testing.T) {
+	server, sent := askServer(t, `{"isbn":"9780306406157","confidence":"low","reason":"maybe"}`)
+	if status := runISBNAsk(t, server); !strings.Contains(status["message"].(string), "0 picked, 1 still unsure") {
+		t.Fatalf("first run = %v", status)
+	}
+	*sent = ""
+	status := runISBNAsk(t, server)
+	if *sent != "" {
+		t.Fatal("Hermes was asked about the same book again; a second run must move on to other books")
+	}
+	if !strings.Contains(status["message"].(string), "asked before") {
+		t.Fatalf("second run = %v", status)
+	}
+}

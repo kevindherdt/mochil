@@ -47,7 +47,7 @@ var isbnAskJob = editorJob{
 	busy:        "Hermes is already looking at ISBNs in this library.",
 	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, _ bool) (string, error) {
 		store, settings := m.isbnFound, m.hermesSettings()
-		var asked, picked, unsure, nothing, unreadable, clear, hadISBN, skipped int
+		var asked, picked, unsure, nothing, unreadable, clear, hadISBN, skipped, alreadyAsked int
 		for index, book := range books {
 			if ctx.Err() != nil {
 				break
@@ -59,6 +59,9 @@ var isbnAskJob = editorJob{
 			}
 			if prior, have := store.Get(lib.ID, book.ID, book.Size, book.Modified); have && prior.Own != "" {
 				clear++ // already settled, by the search or by an earlier question
+				continue
+			} else if have && prior.Asked {
+				alreadyAsked++ // Hermes could not settle it last time; run Find ISBNs again to reopen it
 				continue
 			}
 			if asked >= maximumISBNAsks {
@@ -97,8 +100,7 @@ var isbnAskJob = editorJob{
 				if errors.Is(err, errHermesUnreachable) {
 					return "", errors.New("Hermes did not answer. What was settled so far is kept.")
 				}
-				unsure++
-				store.Put(lib.ID, book.ID, book.Size, book.Modified, result)
+				unsure++ // no usable answer: not marked, so the next run tries this book again
 				continue
 			}
 			answer, ok := isbn.ParseAnswer(reply)
@@ -107,6 +109,7 @@ var isbnAskJob = editorJob{
 				store.Put(lib.ID, book.ID, book.Size, book.Modified, isbn.Choose(result, chosen, answer))
 				picked++
 			} else {
+				result.Asked = true
 				store.Put(lib.ID, book.ID, book.Size, book.Modified, result)
 				unsure++
 			}
@@ -127,8 +130,11 @@ var isbnAskJob = editorJob{
 		if skipped > 0 {
 			message += fmt.Sprintf(". %d more were left for the next run (up to %d per run)", skipped, maximumISBNAsks)
 		}
+		if alreadyAsked > 0 {
+			message += fmt.Sprintf(". %d were asked before and stay unsure", alreadyAsked)
+		}
 		if asked == 0 && unreadable == 0 && nothing == 0 {
-			message = "Nothing to ask: " + strconv.Itoa(hadISBN) + " already have an ISBN and " + strconv.Itoa(clear) + " have a clear one found."
+			message = "Nothing to ask: " + strconv.Itoa(hadISBN) + " already have an ISBN, " + strconv.Itoa(clear) + " have a clear one found and " + strconv.Itoa(alreadyAsked) + " were asked before and stay unsure."
 		}
 		return message, nil
 	},
