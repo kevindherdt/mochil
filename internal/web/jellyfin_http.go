@@ -100,7 +100,18 @@ func (m *multiServer) jellyfin(w http.ResponseWriter, r *http.Request) {
 		if password == "" {
 			password = credentials.Password
 		}
+		remote := requestAddress(r)
+		if m.jellyfinLogins.blocked(remote) {
+			w.Header().Set("Retry-After", "900")
+			http.Error(w, "Too many attempts", http.StatusTooManyRequests)
+			return
+		}
 		identity, ok := m.authenticateAccount(credentials.Username, password)
+		if !ok {
+			m.jellyfinLogins.fail(remote)
+		} else {
+			m.jellyfinLogins.clear(remote)
+		}
 		if !ok || m.jellyfinDevices == nil {
 			http.Error(w, "Invalid username or password", http.StatusUnauthorized)
 			return

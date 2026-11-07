@@ -196,6 +196,7 @@ type multiServer struct {
 	androidDevices         *androidDeviceStore
 	dropSessions           func(account string) error // signs an account out of every browser
 	jellyfinDevices        *androidDeviceStore
+	jellyfinLogins         jellyfinLimiter
 	androidPairings        *androidPairingStore
 	androidDiagnosticStore *androidDiagnosticStore
 	narration              *narration.Engine

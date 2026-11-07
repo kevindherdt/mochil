@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.25",
+   "date": "2026-11-07",
+   "fixed": [
+    "Security: signing in through the Jellyfin-compatible route now locks out an address after ten wrong passwords, like the normal sign-in"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.24",
    "date": "2026-11-07",
    "fixed": [
