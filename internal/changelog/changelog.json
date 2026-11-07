@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.26",
+   "date": "2026-11-07",
+   "fixed": [
+    "Updates and restarts: the server now waits for requests in progress (such as a saved reading position) to finish before it stops"
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.25",
    "date": "2026-11-07",
    "fixed": [

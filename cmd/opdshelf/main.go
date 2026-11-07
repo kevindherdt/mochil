@@ -138,7 +138,9 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
+	drained := make(chan struct{})
 	go func() {
+		defer close(drained)
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -149,6 +151,9 @@ func main() {
 		logger.Error("server stopped", "error", err)
 		os.Exit(1)
 	}
+	// ListenAndServe returns the moment shutdown begins; wait for requests in flight (a saved reading position, an
+	// upload) to finish before the stores they write to are closed and the process exits.
+	<-drained
 	application.close()
 }
 
