@@ -85,6 +85,8 @@ type process struct {
 	stdin   io.WriteCloser
 	replies chan reply
 	done    chan struct{}
+	quit    chan struct{} // closed when the process is dropped, so the reader never waits for replies nobody wants
+	killer  sync.Once
 	stderr  *tailBuffer
 }
 
@@ -283,7 +285,7 @@ func (e *Engine) startLocked(ctx context.Context) (*process, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFailed, err)
 	}
-	p := &process{cmd: cmd, stdin: stdin, replies: make(chan reply, 4), done: make(chan struct{}), stderr: stderr}
+	p := &process{cmd: cmd, stdin: stdin, replies: make(chan reply, 4), done: make(chan struct{}), quit: make(chan struct{}), stderr: stderr}
 	go func() {
 		defer safely.Recover("narration reader")
 		defer close(p.done)
@@ -299,7 +301,12 @@ func (e *Engine) startLocked(ctx context.Context) (*process, error) {
 			if json.Unmarshal(line, &r) != nil {
 				continue
 			}
-			p.replies <- r
+			select {
+			case p.replies <- r:
+			case <-p.quit:
+				_ = cmd.Wait() // dropped mid-answer: reap the process instead of leaving it a zombie
+				return
+			}
 		}
 	}()
 	// The first line says the model has loaded. Loading takes a few seconds.
@@ -355,6 +362,7 @@ func (e *Engine) Close() {
 }
 
 func kill(p *process) {
+	p.killer.Do(func() { close(p.quit) })
 	_ = p.stdin.Close()
 	if p.cmd.Process != nil {
 		_ = p.cmd.Process.Kill()

@@ -27,6 +27,11 @@ for line in sys.stdin:
         open(r["state"], "wb").write(b"state:" + r["language"].encode())
         print(json.dumps({"id": r["id"], "ok": True}), flush=True)
         continue
+    if r["text"] == "flood":
+        open(os.path.join(os.path.dirname(__file__), "pid"), "w").write(str(os.getpid()))
+        for _ in range(40):
+            print(json.dumps({"id": r["id"], "more": True, "sample_rate": 8000, "pcm": ""}), flush=True)
+        time.sleep(30)
     if r["text"] == "crash":
         sys.exit(3)
     if r["text"] == "slow":
@@ -189,4 +194,31 @@ func TestSpeakStreamHandsOverEachPieceAndStopsWhenTheCallerLeaves(t *testing.T) 
 	if _, err := e.Speak(context.Background(), "again", "alba", "english"); err != nil {
 		t.Fatalf("the engine recovers after an abandoned sentence: %v", err)
 	}
+}
+
+func TestAbandonedStreamingWorkerIsReaped(t *testing.T) {
+	directory := t.TempDir()
+	script := filepath.Join(directory, "fake.py")
+	if err := os.WriteFile(script, []byte(fakeWorker), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e := New(Config{IdleSecs: 60, command: []string{"python3", "-u", script}})
+	t.Cleanup(e.Close)
+	left := errors.New("caller left")
+	err := e.SpeakStream(context.Background(), "flood", "alba", "english", func(Audio) error { return left })
+	if !errors.Is(err, left) {
+		t.Fatalf("err=%v", err)
+	}
+	pid, err := os.ReadFile(filepath.Join(directory, "pid"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat("/proc/" + string(pid)); os.IsNotExist(err) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("the abandoned worker was left running or as a zombie")
 }
