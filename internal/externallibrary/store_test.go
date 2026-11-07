@@ -160,14 +160,20 @@ func TestSharedProviderReferenceSurvivesOneAccountRemoval(t *testing.T) {
 	store, _ := Open("")
 	value := Title{ProviderID: "remote", SourceID: "44", RemoteTitleID: "9", Name: "Example", ExecutionLocation: ExecutionServer}
 	first, _ := store.Put("one", value)
-	_, _ = store.Put("two", value)
-	if !store.ReferencedByAnotherAccount("one", "remote", "44", "9") {
-		t.Fatal("expected another account reference")
+	second, _ := store.Put("two", value)
+	if _, ok := store.Get("one", first.ID); !ok {
+		t.Fatal("expected account one's own copy before removal")
+	}
+	if _, ok := store.Get("two", second.ID); !ok {
+		t.Fatal("expected account two's own copy before removal")
 	}
 	if err := store.Remove("one", first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if store.ReferencedByAnotherAccount("two", "remote", "44", "9") {
-		t.Fatal("removed account remained referenced")
+	if _, ok := store.Get("one", first.ID); ok {
+		t.Fatal("account one's copy should be gone after removal")
+	}
+	if _, ok := store.Get("two", second.ID); !ok {
+		t.Fatal("account two's own copy must survive account one's unrelated removal: each account's saved title is independent storage, never a shared record")
 	}
 }

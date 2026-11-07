@@ -114,23 +114,6 @@ func (s *Store) Get(account, titleID string) (Title, bool) {
 	return title, ok
 }
 
-// ReferencedByAnotherAccount prevents a shared provider title from being
-// removed globally while another BoboBooks account still has it saved.
-func (s *Store) ReferencedByAnotherAccount(account, providerID, sourceID, remoteTitleID string) bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	for candidate, values := range s.data.Accounts {
-		if candidate == account {
-			continue
-		}
-		for _, title := range values.Titles {
-			if title.ProviderID == providerID && title.SourceID == sourceID && title.RemoteTitleID == remoteTitleID {
-				return true
-			}
-		}
-	}
-	return false
-}
 
 func (s *Store) Put(account string, title Title) (Title, error) {
 	account = strings.TrimSpace(account)
