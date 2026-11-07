@@ -54,10 +54,13 @@ export function createModulesSettings({ document, $, onDirty = () => {} }) {
         state[button.dataset.module] = !state[button.dataset.module];
         touched.add(button.dataset.module);
         // Their tabs follow the switch at once, without waiting for Save. Avatar needs Hermes.
-        for (const id of ["hermes", "avatar"]) {
+        for (const id of ["hermes", "avatar", "editor"]) {
           const tab = $(`[data-settings-tab="${id}"]`);
           if (tab) tab.hidden = !(state[id] && (id !== "avatar" || state.hermes));
         }
+        // The editor's Hermes-assisted tools section depends on Hermes specifically, not just on the editor module.
+        const abilities = $("#editor-hermes-abilities");
+        if (abilities) abilities.hidden = !state.hermes;
         render();
         onDirty();
         $(`[data-module="${button.dataset.module}"]`)?.focus();

@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="/assets/series-hub.css?v=4" />
     <link rel="stylesheet" href="/assets/theme-tokens.css?v=7" />
     <link rel="stylesheet" href="/assets/activity-panel.css?v=2" />
-    <link rel="stylesheet" href="/assets/dashboard.css?v=24" />
+    <link rel="stylesheet" href="/assets/dashboard.css?v=25" />
     <link rel="stylesheet" href="/assets/kind-colors.css?v=4" />
     <link rel="stylesheet" href="/assets/sticky-shell.css?v=17" />
     <link rel="stylesheet" href="/assets/destination-rail.css?v=7" />
@@ -173,6 +173,7 @@
             data-settings-tab="libraries"
             aria-pressed="true"
           ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Libraries</span></button>
+          <button data-settings-tab="editor" aria-pressed="false" hidden><i class="ico" data-icon="table" aria-hidden="true"></i><span>Editor</span></button>
           <button data-settings-tab="modules" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg><span>Modules</span></button>
           <button data-settings-tab="sync" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4M6 3v4h4M18 21v-4h-4"/></svg><span>Devices &amp; sync</span></button>
           <button data-settings-tab="playback" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/></svg><span>Playback</span></button>
@@ -189,6 +190,13 @@
         <section class="settings-panel" data-settings-panel="diagnostics" hidden>
           <header><h2>Diagnostics</h2><p>Server health at a glance: uptime, memory, slow requests and background errors.</p></header>
         </section>
+        <section class="settings-panel" data-settings-panel="editor" hidden>
+          <header><h2>Editor</h2><p>The library editor is an optional module for administrators: a spreadsheet-like table for books, with Hermes-assisted tools when Hermes is on.</p></header>
+          <div class="system-card">
+            <label class="check-field" id="editor-menu-toggle" hidden><input type="checkbox" /><span><strong>Show the library editor in the Home and library menu</strong><small>Only hides the entry on this device; the editor itself stays available.</small></span></label>
+          </div>
+          <div id="editor-hermes-abilities-mount"></div>
+        </section>
         <section class="settings-panel" data-settings-panel="libraries">
           <header class="libraries-head">
             <div>
@@ -197,11 +205,10 @@
             </div>
             <button class="add" id="add-library" type="button">Add library</button>
           </header>
-          <label class="check-field" id="editor-menu-toggle" hidden><input type="checkbox" /><span><strong>Show the library editor in the Home and library menu</strong></span></label>
           <div id="library-settings"></div>
         </section>
       </section>
     </main>
-    <script type="module" src="/assets/app.js?v=523"></script>
+    <script type="module" src="/assets/app.js?v=524"></script>
   </body>
 </html>

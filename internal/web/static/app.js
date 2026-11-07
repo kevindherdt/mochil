@@ -1,10 +1,10 @@
 import { createBookCards } from "./book-cards.js?v=16";
 import { createCollections } from "./collections.js?v=19";
 import { createReadingDashboard } from "./reading-dashboard.js?v=17";
-import { createJumpBackIn } from "./jump-back-in.js?v=17";
+import { createJumpBackIn } from "./jump-back-in.js?v=18";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=13";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
-import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=111";
+import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=112";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=5";
 import { createBookSelection } from "./book-selection.js?v=4";
