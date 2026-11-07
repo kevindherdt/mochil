@@ -54,7 +54,7 @@ internal fun ReaderDefaultSettings(customFonts: CustomFontViewModel = viewModel(
         selectedCustomFont?.let(customFontStore::typeface)?.let(::FontFamily)
     }
     fun update(transform: ReaderPreferences.() -> ReaderPreferences) {
-        preferences = preferences.transform().also(store::save)
+        preferences = store.update(transform)
     }
     SettingsCard("Reader defaults") {
     Text("Font", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -136,7 +136,7 @@ private fun TapZoneSettings() {
     Text("Tap zones", Modifier.padding(start = 8.dp, top = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(TapZones.entries, key = TapZones::name) { zones ->
-            FilterChip(selected = preferences.tapZones == zones, onClick = { preferences = preferences.copy(tapZones = zones).also(store::save) }, label = { Text(zones.label.replaceFirstChar(Char::uppercase)) })
+            FilterChip(selected = preferences.tapZones == zones, onClick = { preferences = store.update { it.copy(tapZones = zones) } }, label = { Text(zones.label.replaceFirstChar(Char::uppercase)) })
         }
     }
     Text("Edges turns the page at the outer quarters. One hand goes back from the left fifth and forward from the rest. The middle always opens the menu, except with Off, where every tap does.", Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

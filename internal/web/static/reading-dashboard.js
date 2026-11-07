@@ -5,7 +5,7 @@ import { compactRelativeTime } from './date-format.js?v=1'
 export function dashboardReadingTitle(item) {
   const title = String(item?.title || '').trim() || 'Untitled'
   const series = String(item?.series || '').trim()
-  return series && /^chapter\s+/i.test(title) ? `${series} — ${title}` : title
+  return series && series.toLowerCase() !== title.toLowerCase() && /^chapter\s+/i.test(title) ? `${series} — ${title}` : title
 }
 
 export function createReadingDashboard({ document, $, $$, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks, isLibraryVisible = () => true }) {

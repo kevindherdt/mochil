@@ -13,6 +13,7 @@ import { createReaderHardcover } from '/assets/reader-hardcover.js?v=3'
 import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
 import { tapAction, savedTapZones } from '/assets/tap-zones.js?v=2'
 import { applyMotion } from '/assets/motion-preference.js?v=1'
+import { loadReaderSettings, saveReaderSettings, readiumPreferences } from '/assets/reader-settings.js?v=2'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js?v=2'
 
 const $ = selector => document.querySelector(selector)
@@ -21,8 +22,8 @@ const base = `${location.origin}/api/readium/${encodeURIComponent(library)}/${en
 const positionKey = `bobobooks-readium-position:${library}:${id}`
 const deviceKey = 'bobobooks-device-id'
 const randomDeviceID = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
-const deviceID = localStorage.getItem(deviceKey) || randomDeviceID()
-localStorage.setItem(deviceKey, deviceID)
+const deviceID = (() => { try { return localStorage.getItem(deviceKey) || randomDeviceID() } catch { return randomDeviceID() } })()
+try { localStorage.setItem(deviceKey, deviceID) } catch {}
 const deviceName = globalThis.navigator.userAgentData?.platform || globalThis.navigator.platform || 'Web reader'
 const positionStore = {
   load() { try { return JSON.parse(localStorage.getItem(positionKey) || 'null') } catch { return null } },
@@ -44,21 +45,18 @@ const sync = createReaderPositionSync({
   renderStatus: status => { syncStatus = status; renderLocation() },
 })
 sync.start()
-const sizeKey = 'bobobooks-readium-font-size'
 
-const savedTheme = localStorage.getItem('bobobooks-theme-mode') || localStorage.getItem('bobobooks-theme') || localStorage.getItem('opdshelf-theme') || 'system'
+
+const savedTheme = (() => { try { return localStorage.getItem('bobobooks-theme-mode') || localStorage.getItem('bobobooks-theme') || localStorage.getItem('opdshelf-theme') || 'system' } catch { return 'system' } })()
 const theme = savedTheme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : savedTheme
 document.documentElement.dataset.theme = theme
 try { applyMotion(document.documentElement, localStorage) } catch { /* storage can be blocked; animations then stay on */ }
-const palette = theme === 'light'
-  ? { backgroundColor: '#f5efe6', textColor: '#241f1a', linkColor: '#c85d3a', selectionBackgroundColor: '#c85d3a', selectionTextColor: '#fff8f2' }
-  : { backgroundColor: '#171513', textColor: '#f4eee6', linkColor: '#f09a72', selectionBackgroundColor: '#f09a72', selectionTextColor: '#2a1510' }
+
 
 const timing = new URLSearchParams(location.search).get('debug') ? createReaderTiming({ document }) : null
 let lastHref = ''
 // A readable measure and some air at the page edges; wide windows get a spread only when it stays comfortable.
-const comfort = { pageGutter: 40, lineHeight: 1.6, hyphens: true, optimalLineLength: 70, maximalLineLength: 80 }
-let fontSize = Number(localStorage.getItem(sizeKey)) || 1
+const readerSettings = loadReaderSettings(localStorage)
 let navigator
 let dialog
 let readAlong
@@ -66,6 +64,7 @@ let narration
 let bookSearch
 
 function handleKey(event) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || document.querySelector('dialog[open]') || event.target?.closest?.('input, select, textarea, button, [contenteditable]:not([contenteditable="false"]), [role="textbox"]')) return
   if (event.key === 'ArrowRight' || event.key === 'PageDown') step(1)
   else if (event.key === 'ArrowLeft' || event.key === 'PageUp') step(-1)
   else if (event.key === 'Escape' && !document.querySelector('dialog[open]')) $('#reader-back').click()
@@ -144,7 +143,7 @@ function pointerZone(point) {
 const step = (direction) => new Promise(resolve => { timing?.begin(direction > 0 ? 'next page' : 'previous page'); (direction > 0 ? navigator.goForward : navigator.goBackward).call(navigator, true, resolve) })
 
 function applyPreferences() {
-  return navigator.submitPreferences({ ...palette, ...comfort, fontSize, scroll: false })
+  return navigator.submitPreferences(readiumPreferences(readerSettings, theme))
 }
 
 try {
@@ -167,7 +166,7 @@ try {
   const local = positionStore.load()
   const remote = await sync.load().catch(() => null)
   const choice = selectInitialReadingPosition(local, remote)
-  let initial = parseLocator(local?.locators?.readium) ?? parseLocator(localStorage.getItem(positionKey) || 'null')
+  let initial = parseLocator(local?.locators?.readium) ?? parseLocator(JSON.stringify(local))
   let resumed = choice.source
   if (choice.source === 'remote') {
     const found = await resolveRemotePosition({
@@ -219,7 +218,7 @@ try {
     miscPointer(count) { if (count === 1) document.body.classList.toggle('controls-visible') },
     zoom() {}, scroll() {}, customEvent() {}, handleLocator: () => false,
     textSelected() {}, contentProtection() {}, contextMenu() {}, viewportChanged() {}, timelineItemChanged() {},
-  }, positions, initial, { preferences: { ...palette, ...comfort, fontSize, scroll: false }, defaults: {} })
+  }, positions, initial, { preferences: readiumPreferences(readerSettings, theme), defaults: {} })
   if ((await navigator.load()) === false) throw new Error('The first page could not be displayed.')
   $('#loading').hidden = true
   prefetchBookParts(publication)
@@ -271,12 +270,26 @@ try {
   }
   const readout = $('#size-readout')
   const resize = delta => {
-    fontSize = Math.min(2.4, Math.max(0.7, +(fontSize + delta).toFixed(2)))
-    localStorage.setItem(sizeKey, fontSize)
-    readout.textContent = `${Math.round(fontSize * 100)}%`
+    readerSettings.fontSize = Math.min(2.4, Math.max(0.7, +(readerSettings.fontSize + delta).toFixed(2)))
+    saveReaderSettings(localStorage, readerSettings)
+    readout.textContent = `${Math.round(readerSettings.fontSize * 100)}%`
     applyPreferences()
   }
-  readout.textContent = `${Math.round(fontSize * 100)}%`
+  readout.textContent = `${Math.round(readerSettings.fontSize * 100)}%`
+  for (const [id, key, numeric] of [
+    ['reading-flow', 'flow', false], ['reading-font', 'fontFamily', false],
+    ['reading-line-height', 'lineHeight', true], ['reading-margin', 'pageGutter', true], ['reading-columns', 'columnCount', true], ['reading-theme', 'theme', false],
+  ]) {
+    const field = $(`#${id}`)
+    field.value = String(readerSettings[key])
+    field.onchange = () => {
+      readerSettings[key] = numeric ? Number(field.value) : field.value
+      $('#reading-columns').disabled = readerSettings.flow === 'scrolled'
+      saveReaderSettings(localStorage, readerSettings)
+      applyPreferences()
+    }
+  }
+  $('#reading-columns').disabled = readerSettings.flow === 'scrolled'
   $('#smaller').onclick = $('#size-down').onclick = () => resize(-0.1)
   $('#larger').onclick = $('#size-up').onclick = () => resize(0.1)
   $('#settings-open').onclick = () => $('#reader-settings').showModal()

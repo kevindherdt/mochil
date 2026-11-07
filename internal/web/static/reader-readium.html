@@ -43,6 +43,18 @@
     <div class="rs-body">
       <section class="rs-section"><h3>Text</h3>
         <div class="rs-row"><span>Size</span><div class="rs-stepper"><button type="button" id="size-down" aria-label="Smaller text">−</button><output id="size-readout">100%</output><button type="button" id="size-up" aria-label="Larger text">+</button></div></div>
+        <label class="rs-row"><span>Font</span><select id="reading-font"><option value="">Book default</option><option value="serif">Serif</option><option value="sans-serif">Sans serif</option><option value="monospace">Monospace</option></select></label>
+        <label class="rs-row"><span>Line spacing</span><select id="reading-line-height"><option value="1.4">Compact</option><option value="1.6">Comfortable</option><option value="1.8">Relaxed</option><option value="2">Wide</option></select></label>
+      </section>
+      <section class="rs-section"><h3>Layout</h3>
+        <label class="rs-row"><span>Reading mode</span><select id="reading-flow"><option value="paginated">Pages</option><option value="scrolled">Scroll</option></select></label>
+        <label class="rs-row"><span>Pages on screen</span><select id="reading-columns" aria-describedby="reading-columns-note"><option value="0">Automatic</option><option value="1">One page</option><option value="2">Two pages (wide screens)</option></select></label>
+        <p class="rs-note" id="reading-columns-note">Pages on screen applies in Pages mode. Two pages may use one on narrow screens.</p>
+        <label class="rs-row"><span>Page margins</span><select id="reading-margin"><option value="16">Minimal</option><option value="24">Narrow</option><option value="40">Comfortable</option><option value="64">Wide</option></select></label>
+        <p class="rs-note">Text and layout settings apply to reflowable EPUBs; fixed-layout books may not change.</p>
+      </section>
+      <section class="rs-section"><h3>Appearance</h3>
+        <label class="rs-row"><span>Reader theme</span><select id="reading-theme"><option value="app">Match app</option><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Night</option></select></label>
       </section>
       <section class="rs-section"><h3>Page turning</h3>
         <label class="rs-row"><span>Tap zones</span><select id="tap-zones-select"><option value="edges">Edges</option><option value="one hand">One hand</option><option value="off">Off</option></select></label>
@@ -61,6 +73,6 @@
     <p id="book-search-status" role="status"></p>
     <div id="book-search-results"></div>
   </dialog>
-  <script type="module" src="/assets/reader-readium.js?v=48"></script>
+  <script type="module" src="/assets/reader-readium.js?v=50"></script>
 </body>
 </html>

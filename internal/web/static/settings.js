@@ -13,6 +13,7 @@ import { createLoginLookSettings } from "./login-look-settings.js?v=11";
 import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=11";
 import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=14";
 import { createReadingSyncSettings } from "./reading-sync-settings.js?v=12";
+import { createReadingDefaults } from "./reading-defaults-settings.js?v=1";
 import { createStorageSettings } from "./storage-settings.js?v=13";
 import {
   attachFolderBrowse,
@@ -46,6 +47,7 @@ export function createSettings({
   let settings;
   let settingsDirty = false;
   let persistedLibraryIDs = new Set();
+  const readingDefaults = createReadingDefaults({ document, storage: globalThis.localStorage });
   const folderPicker = createFolderPicker({ document, requestJSON });
   const accountsSettings = createAccountsSettings({ document, $, requestJSON });
   const managedIngestUI = createManagedIngestUI({ $, requestJSON });
@@ -107,6 +109,7 @@ export function createSettings({
   }
 
   function renderSettings() {
+    readingDefaults.load();
     librarySettings.load(settings.libraries);
     storageSettings.load(settings);
     modulesSettings.load(moduleList, settings);
@@ -149,6 +152,7 @@ export function createSettings({
   }
 
   function bind() {
+    readingDefaults.bind();
     accountsSettings.bind();
     managedIngestUI.bind();
     playbackSettings.bind();
@@ -175,7 +179,7 @@ export function createSettings({
             panel.hidden =
               panel.dataset.settingsPanel !== button.dataset.settingsTab;
           });
-          $(".settings-save").hidden = ["accounts", "narration", "diagnostics"].includes(
+          $(".settings-save").hidden = ["accounts", "narration", "diagnostics", "reading"].includes(
             button.dataset.settingsTab,
           );
           button.scrollIntoView({ block: "nearest", inline: "nearest" });

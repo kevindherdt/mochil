@@ -44,6 +44,37 @@ test('a book card is a link, a video card is a button, and both carry their type
   assert.match(v, /jump-tag" role="img" aria-label="Video" title="Video"><svg class="kind-icon"/)
 })
 
+test('a manga chapter card names its series in the visible title and remove action', () => {
+  const item = book('x', 1, { library_kind: 'manga', title: 'Chapter 0', series: 'Aku no Kyouten' })
+  const html = jumpItemHTML({ type: 'book', item }, escapeHTML)
+  assert.match(html, /<strong>Aku no Kyouten — Chapter 0<\/strong>/)
+  assert.match(html, /aria-label="Remove Aku no Kyouten — Chapter 0 from Jump back in"/)
+})
+
+test('book cards preserve normal and already qualified titles and handle absent series', () => {
+  for (const [title, series, expected] of [
+    ['The Great Hunt', 'The Wheel of Time', 'The Great Hunt'],
+    ['Aku no Kyouten — Chapter 0', 'Aku no Kyouten', 'Aku no Kyouten — Chapter 0'],
+    ['Chapter 0', '', 'Chapter 0'],
+    ['', 'Series', 'Untitled'],
+  ]) {
+    const html = jumpItemHTML({ type: 'book', item: book('x', 1, { title, series }) }, escapeHTML)
+    assert.ok(html.includes(`<strong>${expected}</strong>`), html)
+    assert.ok(html.includes(`data-title="${expected}"`), html)
+  }
+})
+
+test('a series identical to its chapter title is not repeated', () => {
+  const html = jumpItemHTML({ type: 'book', item: book('x', 1, { title: 'Chapter 0', series: 'chapter 0' }) }, escapeHTML)
+  assert.match(html, /<strong>Chapter 0<\/strong>/)
+})
+
+test('chapter series and title are escaped in cards and remove actions', () => {
+  const html = jumpItemHTML({ type: 'book', item: book('x', 1, { title: 'Chapter <0>', series: 'A & B' }) }, escapeHTML)
+  assert.match(html, /<strong>A &amp; B — Chapter &lt;0><\/strong>/)
+  assert.match(html, /aria-label="Remove A &amp; B — Chapter &lt;0> from Jump back in"/)
+})
+
 test('no kind crowds out the others: the newest three of each, ordered together', () => {
   const books = Array.from({ length: 6 }, (_, i) => book('b' + i, 100 - i))
   const merged = mergeJumpItems({ books, videos: [video('show', 1)], audios: [audio('story', 2)] })

@@ -1,4 +1,5 @@
 import { headphones } from './read-along-badge.js?v=2'
+import { dashboardReadingTitle } from './reading-dashboard.js?v=18'
 
 const LABELS = { books: 'Book', lightnovels: 'Light novel', 'light-novels': 'Light novel', novels: 'Light novel', manga: 'Manga', comics: 'Comic', movies: 'Movie', tv: 'TV show', video: 'Video', anime: 'Anime', music: 'Music', audiobooks: 'Audiobook', podcasts: 'Podcast' }
 
@@ -45,7 +46,7 @@ export function jumpDetail({ type, item }) {
 
 export function jumpCardHTML(entry, escapeHTML) {
   const { type, item } = entry
-  const title = item.title || 'Untitled'
+  const title = type === 'book' ? dashboardReadingTitle(item) : item.title || 'Untitled'
   const who = type === 'book' ? (item.authors || []).join(', ') : item.artist || item.series || ''
   const art = type === 'book'
     ? `<img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url || '')}" data-title="${escapeHTML(title)}" alt="">`
@@ -67,7 +68,7 @@ export function dismissRequest(type, item, dismissed) {
 
 /** A card plus the small button that takes it off the row. */
 export function jumpItemHTML(entry, escapeHTML) {
-  const title = escapeHTML(entry.item.title || 'Untitled')
+  const title = escapeHTML(entry.type === 'book' ? dashboardReadingTitle(entry.item) : entry.item.title || 'Untitled')
   return `<article class="jump-item">${jumpCardHTML(entry, escapeHTML)}<button type="button" class="jump-dismiss" data-jump-dismiss data-jump-type="${entry.type}" data-library="${escapeHTML(entry.item.library_id)}" data-item="${escapeHTML(entry.item.id)}" data-title="${title}" aria-label="Remove ${title} from Jump back in" title="Remove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></article>`
 }
 

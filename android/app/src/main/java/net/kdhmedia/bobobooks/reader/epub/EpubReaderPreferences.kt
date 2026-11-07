@@ -74,6 +74,12 @@ internal fun sharpTextColors(sharpness: TextSharpness, dark: Boolean, sepia: Boo
 class EpubReaderPreferencesStore(context: Context) {
     private val preferences = context.getSharedPreferences("epub_reader_preferences", Context.MODE_PRIVATE)
 
+    fun update(transform: (ReaderPreferences) -> ReaderPreferences): ReaderPreferences = synchronized(updateLock) {
+        transform(load()).also(::save)
+    }
+
+    private companion object { val updateLock = Any() }
+
     fun load() = ReaderPreferences(
         fontSize = preferences.getFloat("font_size", 1f).toDouble().coerceIn(0.7, 2.0),
         theme = runCatching { Theme.valueOf(preferences.getString("theme", Theme.LIGHT.name)!!) }.getOrDefault(Theme.LIGHT),
@@ -88,7 +94,7 @@ class EpubReaderPreferencesStore(context: Context) {
         tapZones = runCatching { TapZones.valueOf(preferences.getString("tap_zones", TapZones.Off.name)!!) }.getOrDefault(TapZones.Off),
     )
 
-    fun save(value: ReaderPreferences) {
+    private fun save(value: ReaderPreferences) {
         preferences.edit()
             .putFloat("font_size", value.fontSize.toFloat())
             .putString("theme", value.theme.name)

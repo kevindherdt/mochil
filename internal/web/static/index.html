@@ -176,6 +176,7 @@
           <button data-settings-tab="editor" aria-pressed="false" hidden><i class="ico" data-icon="table" aria-hidden="true"></i><span>Editor</span></button>
           <button data-settings-tab="modules" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg><span>Modules</span></button>
           <button data-settings-tab="sync" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4M6 3v4h4M18 21v-4h-4"/></svg><span>Devices &amp; sync</span></button>
+          <button data-settings-tab="reading" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1m0-14c3-2 6-2 9-1v14c-3-1-6-1-9 1m0-14v14"/></svg><span>Reading</span></button>
           <button data-settings-tab="playback" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/></svg><span>Playback</span></button>
           <button data-settings-tab="narration" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Narration</span></button>
           <button data-settings-tab="metadata" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/></svg><span>Metadata</span></button>
@@ -186,6 +187,23 @@
                 <section class="settings-panel" data-settings-panel="narration" hidden>
           <header><h2>Narration</h2><p>The voices the reader can read aloud with. Make a new one from a short recording.</p></header>
           <p class="panel-empty">Narration is off or not installed. Turn it on under Modules to manage voices here.</p>
+        </section>
+        <section class="settings-panel" data-settings-panel="reading" hidden>
+          <header><h2>Reading defaults</h2><p>Readium EPUB reader defaults are saved immediately in this browser, not synced to other devices. Text and layout settings apply to reflowable EPUBs; fixed-layout books may not change.</p></header>
+          <div class="system-card">
+            <h3>Text</h3>
+            <label>Text size (%) <input id="reading-default-size" type="number" min="70" max="240" step="1" required></label>
+            <label>Font <select id="reading-default-font"><option value="">Book default</option><option value="serif">Serif</option><option value="sans-serif">Sans serif</option><option value="monospace">Monospace</option></select></label>
+            <label>Line spacing <select id="reading-default-line-height"><option value="1.4">Compact</option><option value="1.6">Comfortable</option><option value="1.8">Relaxed</option><option value="2">Wide</option></select></label>
+          </div>
+          <div class="system-card">
+            <h3>Layout</h3>
+            <label>Reading mode <select id="reading-default-flow"><option value="paginated">Pages</option><option value="scrolled">Scroll</option></select></label>
+            <label>Pages on screen <select id="reading-default-columns" aria-describedby="reading-default-columns-note"><option value="0">Automatic</option><option value="1">One page</option><option value="2">Two pages (wide screens)</option></select></label>
+            <p id="reading-default-columns-note">Pages on screen applies in Pages mode. Two pages may use one on narrow screens.</p>
+            <label>Page margins <select id="reading-default-margin"><option value="16">Minimal</option><option value="24">Narrow</option><option value="40">Comfortable</option><option value="64">Wide</option></select></label>
+          </div>
+          <div class="system-card"><h3>Appearance</h3><label>Reader theme <select id="reading-default-theme"><option value="app">Match app</option><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Night</option></select></label></div>
         </section>
         <section class="settings-panel" data-settings-panel="diagnostics" hidden>
           <header><h2>Diagnostics</h2><p>Server health at a glance: uptime, memory, slow requests and background errors.</p></header>
@@ -209,6 +227,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="/assets/app.js?v=524"></script>
+    <script type="module" src="/assets/app.js?v=525"></script>
   </body>
 </html>

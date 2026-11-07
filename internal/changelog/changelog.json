@@ -2,6 +2,25 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.87",
+      "date": "2026-11-08",
+      "fixed": [
+        "Readium EPUB reader preferences now save without overwriting other recently changed settings"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.32",
+      "date": "2026-11-08",
+      "new": [
+        "Readium EPUB reader: choose text size and font, line spacing, page margins, page or scroll layout, and light, sepia or night reading themes"
+      ],
+      "fixed": [
+        "Jump back in now shows the manga series name alongside chapter titles"
+      ]
+    },
+    {
+      "component": "android",
       "version": "0.18.118",
       "date": "2026-11-07",
       "fixed": [

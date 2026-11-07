@@ -75,7 +75,7 @@ internal fun EpubReaderChrome(
     readingStatistics: ReadingStatistics,
     preferences: ReaderPreferences,
     customFonts: List<CustomReaderFont>,
-    onPreferences: (ReaderPreferences) -> Unit,
+    onPreferences: ((ReaderPreferences) -> ReaderPreferences) -> Unit,
     chapters: List<EpubChapter>,
     onChapter: (EpubChapter) -> Unit,
     searchState: EpubSearchState,
@@ -180,35 +180,35 @@ internal fun EpubReaderChrome(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row {
-                                ReaderChromeTextButton("A−", chromeContent) { onPreferences(preferences.copy(fontSize = (preferences.fontSize - 0.1).coerceAtLeast(0.7))) }
-                                ReaderChromeTextButton("A+", chromeContent) { onPreferences(preferences.copy(fontSize = (preferences.fontSize + 0.1).coerceAtMost(2.0))) }
+                                ReaderChromeTextButton("A−", chromeContent) { onPreferences { current -> current.copy(fontSize = (current.fontSize - 0.1).coerceAtLeast(0.7)) } }
+                                ReaderChromeTextButton("A+", chromeContent) { onPreferences { current -> current.copy(fontSize = (current.fontSize + 0.1).coerceAtMost(2.0)) } }
                             }
-                            ReaderChromeTextButton(preferences.theme.label, chromeContent) { onPreferences(preferences.copy(theme = preferences.theme.next())) }
+                            ReaderChromeTextButton(preferences.theme.label, chromeContent) { onPreferences { current -> current.copy(theme = current.theme.next()) } }
                             ReaderChromeTextButton(
                                 if (preferences.font == ReaderFont.Custom) customFonts.firstOrNull { it.id == preferences.customFontId }?.name ?: "Custom" else preferences.font.shortLabel,
                                 chromeContent,
                             ) { fontsExpanded = true }
-                            ReaderChromeTextButton(if (preferences.scroll) "Scroll" else "Paged", chromeContent) { onPreferences(preferences.copy(scroll = !preferences.scroll)) }
+                            ReaderChromeTextButton(if (preferences.scroll) "Scroll" else "Paged", chromeContent) { onPreferences { current -> current.copy(scroll = !current.scroll) } }
                         }
                         ReaderChromeTextButton(if (preferences.showProgressBar) "Hide progress bar" else "Show progress bar", chromeContent) {
-                            onPreferences(preferences.copy(showProgressBar = !preferences.showProgressBar))
+                            onPreferences { current -> current.copy(showProgressBar = !current.showProgressBar) }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             ReaderChromeTextButton(if (preferences.showChapterTimeRemaining) "Chapter time: on" else "Chapter time: off", chromeContent) {
-                                onPreferences(preferences.copy(showChapterTimeRemaining = !preferences.showChapterTimeRemaining))
+                                onPreferences { current -> current.copy(showChapterTimeRemaining = !current.showChapterTimeRemaining) }
                             }
                             ReaderChromeTextButton(if (preferences.showBookTimeRemaining) "Book time: on" else "Book time: off", chromeContent) {
-                                onPreferences(preferences.copy(showBookTimeRemaining = !preferences.showBookTimeRemaining))
+                                onPreferences { current -> current.copy(showBookTimeRemaining = !current.showBookTimeRemaining) }
                             }
                         }
                         ReaderChromeTextButton("Tap zones: ${preferences.tapZones.label}", chromeContent) {
-                            onPreferences(preferences.copy(tapZones = preferences.tapZones.next()))
+                            onPreferences { current -> current.copy(tapZones = current.tapZones.next()) }
                         }
                         ReaderChromeTextButton("Sharper text: ${preferences.sharpness.label}", chromeContent) {
-                            onPreferences(preferences.copy(sharpness = preferences.sharpness.next()))
+                            onPreferences { current -> current.copy(sharpness = current.sharpness.next()) }
                         }
                         ReaderChromeTextButton(if (preferences.showSystemStatusBar) "Status icons: on" else "Status icons: off", chromeContent) {
-                            onPreferences(preferences.copy(showSystemStatusBar = !preferences.showSystemStatusBar))
+                            onPreferences { current -> current.copy(showSystemStatusBar = !current.showSystemStatusBar) }
                         }
                     }
                 }
@@ -225,14 +225,14 @@ internal fun EpubReaderChrome(
             LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding()) {
                 items(ReaderFont.entries.filterNot { it == ReaderFont.Custom }, key = { "built-in:${it.name}" }) { font ->
                     TextButton(
-                        onClick = { fontsExpanded = false; onPreferences(preferences.copy(font = font, customFontId = null)) },
+                        onClick = { fontsExpanded = false; onPreferences { current -> current.copy(font = font, customFontId = null) } },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     ) { Text(if (preferences.font == font) "✓  ${font.label}" else font.label, modifier = Modifier.fillMaxWidth()) }
                 }
                 items(customFonts, key = { "custom:${it.id}" }) { font ->
                     val selected = preferences.font == ReaderFont.Custom && preferences.customFontId == font.id
                     TextButton(
-                        onClick = { fontsExpanded = false; onPreferences(preferences.copy(font = ReaderFont.Custom, customFontId = font.id)) },
+                        onClick = { fontsExpanded = false; onPreferences { current -> current.copy(font = ReaderFont.Custom, customFontId = font.id) } },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     ) { Text(if (selected) "✓  ${font.name}" else font.name, modifier = Modifier.fillMaxWidth()) }
                 }

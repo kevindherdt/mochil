@@ -81,12 +81,8 @@ class EpubReaderActivity : FragmentActivity() {
         enableEdgeToEdge()
         val preferencesStore = EpubReaderPreferencesStore(this)
         fontRuntime = EpubFontRuntime(CustomFontStore(this))
-        val storedReaderPreferences = preferencesStore.load()
-        readerPreferences = fontRuntime.validated(storedReaderPreferences)
+        readerPreferences = preferencesStore.update(fontRuntime::validated)
         applyReaderSystemBars(readerPreferences.showSystemStatusBar)
-        if (readerPreferences != storedReaderPreferences) {
-            preferencesStore.save(readerPreferences)
-        }
         bookmarkStore = EpubBookmarkStore(this)
         readingStatisticsStore = ReadingStatisticsStore(this)
         readingStatistics = readingStatisticsStore.snapshot(publicationKey)
@@ -143,9 +139,9 @@ class EpubReaderActivity : FragmentActivity() {
                     readingStatistics = readingStatistics,
                     preferences = readerPreferences,
                     customFonts = fontRuntime.availableFonts(),
-                    onPreferences = { updated ->
+                    onPreferences = { transform ->
+                        val updated = preferencesStore.update(transform)
                         readerPreferences = updated
-                        preferencesStore.save(updated)
                         applyReaderSystemBars(updated.showSystemStatusBar)
                         lifecycleScope.launch {
                             fontRuntime.apply(navigator, updated)
