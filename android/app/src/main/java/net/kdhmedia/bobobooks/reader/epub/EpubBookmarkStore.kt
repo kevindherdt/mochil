@@ -10,15 +10,7 @@ data class EpubBookmark(val locator: Locator, val createdAt: Long)
 class EpubBookmarkStore(context: Context) {
     private val preferences = context.getSharedPreferences("epub_reader_bookmarks", Context.MODE_PRIVATE)
 
-    fun list(publicationKey: String): List<EpubBookmark> = runCatching {
-        val encoded = preferences.getString(publicationKey, "[]").orEmpty()
-        require(encoded.length <= MAX_ENCODED_SIZE)
-        val values = JSONArray(encoded)
-        List(minOf(values.length(), MAX_BOOKMARKS)) { index ->
-            val value = values.getJSONObject(index)
-            EpubBookmark(Locator.fromJSON(value.getJSONObject("locator"))!!, value.optLong("created_at"))
-        }
-    }.getOrDefault(emptyList()).sortedByDescending(EpubBookmark::createdAt)
+    fun list(publicationKey: String): List<EpubBookmark> = parseBookmarks(preferences.getString(publicationKey, "[]").orEmpty())
 
     fun toggle(publicationKey: String, locator: Locator): List<EpubBookmark> {
         val existing = list(publicationKey)
@@ -42,12 +34,24 @@ class EpubBookmarkStore(context: Context) {
         }
         preferences.edit().putString(publicationKey, values.toString()).apply()
     }
-
-    companion object {
-        private const val MAX_BOOKMARKS = 200
-        private const val MAX_ENCODED_SIZE = 4 * 1024 * 1024
-    }
 }
+
+private const val MAX_BOOKMARKS = 200
+private const val MAX_ENCODED_SIZE = 4 * 1024 * 1024
+
+/** Reads the saved bookmarks, skipping an entry that cannot be read so one bad bookmark never hides (or erases) the rest. */
+internal fun parseBookmarks(encoded: String): List<EpubBookmark> =
+    readSavedEntries(encoded) { value ->
+        EpubBookmark(Locator.fromJSON(value.getJSONObject("locator"))!!, value.optLong("created_at"))
+    }.sortedByDescending(EpubBookmark::createdAt)
+
+internal fun <T> readSavedEntries(encoded: String, decode: (JSONObject) -> T): List<T> = runCatching {
+    require(encoded.length <= MAX_ENCODED_SIZE)
+    val values = JSONArray(encoded)
+    (0 until minOf(values.length(), MAX_BOOKMARKS)).mapNotNull { index ->
+        runCatching { decode(values.getJSONObject(index)) }.getOrNull()
+    }
+}.getOrDefault(emptyList())
 
 fun Locator.bookmarkIdentifier(): String = buildString {
     append(href)
