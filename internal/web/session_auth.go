@@ -56,13 +56,16 @@ type sessionAuth struct {
 	loginBackground func() string // "glow" or "spines", read from the settings each time the page is drawn
 	now             func() time.Time
 
-	persistMu   sync.Mutex // snapshot and write happen as one step, so an older snapshot cannot land after a newer one
-	mu          sync.Mutex
-	sessions    map[[32]byte]webSession
-	store       *sessionStore // nil: sessions live only in memory
-	lastSaved   time.Time
-	loginTokens map[[32]byte]time.Time
-	failures    map[string]loginAttempts
+	persistMu          sync.Mutex // snapshot and write happen as one step, so an older snapshot cannot land after a newer one
+	transitionMu       sync.Mutex // serializes login cookie issuance with logout revocation
+	mu                 sync.Mutex
+	pendingRevocations map[[32]byte]struct{}
+	persistedSessions  map[[32]byte]webSession // last successfully loaded or saved disk snapshot
+	sessions           map[[32]byte]webSession
+	store              *sessionStore // nil: sessions live only in memory
+	lastSaved          time.Time
+	loginTokens        map[[32]byte]time.Time
+	failures           map[string]loginAttempts
 }
 
 // SessionContinuity owns browser sessions across live handler replacements.
@@ -116,6 +119,10 @@ func (s *SessionContinuity) wrap(username, password string, authenticate func(st
 	if s.auth.store == nil && s.storePath != "" {
 		s.auth.store = newSessionStore(s.storePath, s.username, s.password)
 		s.auth.sessions = s.auth.store.load(time.Now())
+		s.auth.persistedSessions = make(map[[32]byte]webSession, len(s.auth.sessions))
+		for key, session := range s.auth.sessions {
+			s.auth.persistedSessions[key] = session
+		}
 	}
 	auth := s.auth
 	background := s.background
@@ -255,6 +262,17 @@ func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
 		a.loginPage(w, r, http.StatusUnauthorized, "That username or password is not correct.")
 		return
 	}
+	a.transitionMu.Lock()
+	defer a.transitionMu.Unlock()
+	a.mu.Lock()
+	pending := len(a.pendingRevocations) != 0
+	a.mu.Unlock()
+	if pending {
+		if err := a.persist(); err != nil {
+			logoutFailurePage(w)
+			return
+		}
+	}
 	a.clearFailure(remote)
 	remember := r.Form.Get("remember") == "1"
 	token, ok := a.createSession(identity, remember)
@@ -268,17 +286,6 @@ func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: token, Path: "/", HttpOnly: true, Secure: requestIsHTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: int(maxAge.Seconds())})
 	http.Redirect(w, r, next, http.StatusSeeOther)
-}
-
-func (a *sessionAuth) logout(w http.ResponseWriter, r *http.Request) {
-	if cookie, err := r.Cookie(sessionCookieName); err == nil {
-		a.mu.Lock()
-		delete(a.sessions, sessionKey(cookie.Value))
-		a.mu.Unlock()
-		a.persist()
-	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Path: "/", HttpOnly: true, Secure: requestIsHTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: -1})
-	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
 func (a *sessionAuth) createSession(identity accounts.Identity, remember bool) (string, bool) {
@@ -333,9 +340,22 @@ func (a *sessionAuth) persist() error {
 			snapshot[key] = session
 		}
 	}
+	covered := make([][32]byte, 0, len(a.pendingRevocations))
+	for key := range a.pendingRevocations {
+		covered = append(covered, key)
+	}
 	a.lastSaved = a.now()
 	a.mu.Unlock()
-	return a.store.save(snapshot)
+	if err := a.store.save(snapshot); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.persistedSessions = snapshot
+	for _, key := range covered {
+		delete(a.pendingRevocations, key)
+	}
+	a.mu.Unlock()
+	return nil
 }
 
 func (a *sessionAuth) validSession(r *http.Request) (accounts.Identity, bool) {

@@ -72,7 +72,7 @@ const collectionsController = createCollections({
   installCoverFallbacks,
   getSelectedLibrary: libraryState.selected,
   getItemLayout: () => itemLayout,
-  isActive: () => collectionMode,
+  isActive: () => collectionMode && !$("#library-view").hidden,
   abortBrowse: () => {
     bookCatalogue?.abort();
     seriesCatalogue?.abort();

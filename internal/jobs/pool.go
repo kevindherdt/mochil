@@ -257,6 +257,8 @@ func (p *Pool) execute(job task) {
 	}
 	if state.Status != "queued" {
 		delete(p.pending, job.key)
+		p.pruneLocked()
+		p.persistOrLog("skipped canceled job")
 		p.mu.Unlock()
 		return
 	}
@@ -280,6 +282,8 @@ func (p *Pool) execute(job task) {
 	if state.Status == "canceled" {
 		delete(p.pending, job.key)
 		p.closeDoneLocked(job.key)
+		p.pruneLocked()
+		p.persistOrLog("canceled job finished")
 		return
 	}
 	done := time.Now().UTC()
@@ -345,7 +349,9 @@ func (p *Pool) pruneLocked() {
 		removed := false
 		for index, key := range p.order {
 			state, ok := p.states[key]
-			if !ok || (state.Status != "queued" && state.Status != "running") {
+			// A canceled job still owns its key until its worker exits (or a
+			// canceled queued task is consumed). Status alone is not ownership.
+			if !p.pending[key] && (!ok || (state.Status != "queued" && state.Status != "running")) {
 				delete(p.states, key)
 				delete(p.done, key)
 				delete(p.cancels, key)

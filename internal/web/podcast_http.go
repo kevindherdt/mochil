@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"mime"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"opdshelf/internal/jobs"
 	"opdshelf/internal/podcast"
 )
 
@@ -381,7 +383,19 @@ func (m *multiServer) apiPodcastDownload(w http.ResponseWriter, r *http.Request)
 	case http.MethodGet:
 		writeJSON(w, http.StatusOK, m.podcastDownloads.Status(id))
 	case http.MethodPost:
-		writeJSON(w, http.StatusAccepted, m.podcastDownloads.Start(episode))
+		state, err := m.podcastDownloads.StartWithError(episode)
+		status := http.StatusAccepted
+		switch {
+		case errors.Is(err, jobs.ErrDuplicate):
+			status = http.StatusConflict
+		case errors.Is(err, jobs.ErrQueueFull), errors.Is(err, jobs.ErrClosed):
+			status = http.StatusServiceUnavailable
+		case err != nil:
+			status = http.StatusInternalServerError
+		case state.Status == "ready":
+			status = http.StatusOK
+		}
+		writeJSON(w, status, state)
 	case http.MethodDelete:
 		if err := m.podcastDownloads.Delete(id); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

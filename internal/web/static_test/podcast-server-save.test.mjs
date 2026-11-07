@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createServerSave, serverSaveHTML, serverSaveState } from '../static/podcast-server-save.js'
+import { requestJSON } from '../static/http-json.js'
 
 const escapeHTML = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
@@ -60,6 +61,25 @@ test('a failed download says why and can be tried again', async () => {
   assert.equal(s.button.dataset.state, 'failed')
   assert.match(s.status.textContent, /Could not save “Episode 9” to the server: the feed returned 404/)
   s.click(); await settle()
+  assert.equal(s.button.dataset.state, 'ready')
+})
+
+test('a rejected HTTP admission shows its retry message and retries only on another click', async t => {
+  const s = shelf()
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++
+    return requests === 1
+      ? new Response(JSON.stringify({ status: 'failed', error: 'The previous download is still stopping. Please try again shortly.' }), { status: 409, headers: { 'content-type': 'application/json' } })
+      : new Response(JSON.stringify({ status: 'ready' }), { status: 200, headers: { 'content-type': 'application/json' } })
+  })
+  createServerSave({ container: s.container, requestJSON, status: s.status, wait: async () => {}, MutationObserverClass: undefined })
+  s.click(); await settle()
+  assert.equal(s.button.dataset.state, 'failed')
+  assert.match(s.status.textContent, /previous download is still stopping.*try again shortly/i)
+  assert.equal(requests, 1)
+  s.click(); await settle()
+  assert.equal(requests, 2)
   assert.equal(s.button.dataset.state, 'ready')
 })
 

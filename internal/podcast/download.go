@@ -40,6 +40,11 @@ type Downloader struct {
 // account-owned playback state outside the shared podcast download package.
 type PlaybackLookup func(episodeID string) (time.Time, bool)
 
+// NewDownloader bounds completed downloads by maxBytes. An episode larger
+// than that limit fails without evicting existing downloads; zero or negative
+// maxBytes selects the default limit. Existing over-limit caches are left
+// untouched at startup and trimmed oldest-first on the next successful
+// admission. Failed removals may leave the cache over its configured limit.
 func NewDownloader(root string, client *http.Client, maxBytes int64) *Downloader {
 	if client == nil {
 		client = NewPublicHTTPClient(0)
@@ -73,31 +78,55 @@ func (d *Downloader) Status(id string) Download {
 	}
 	return d.state[id]
 }
+
+// Start returns the current download state, preserving the existing caller contract.
 func (d *Downloader) Start(episode Episode) Download {
-	if _, ok := d.Path(episode.ID); ok {
-		return Download{EpisodeID: episode.ID, Status: "ready"}
-	}
-	d.mu.Lock()
-	delete(d.deleted, episode.ID)
-	if state := d.state[episode.ID]; state.Status == "queued" || state.Status == "downloading" {
-		d.mu.Unlock()
-		return state
-	}
-	state := Download{EpisodeID: episode.ID, Status: "queued"}
-	d.state[episode.ID] = state
-	d.mu.Unlock()
-	if err := d.pool.Submit(episode.ID, func(ctx context.Context) error { return d.download(ctx, episode) }); err != nil {
-		d.fail(episode.ID, err)
-		return d.Status(episode.ID)
-	}
+	state, _ := d.StartWithError(episode)
 	return state
 }
-func (d *Downloader) Delete(id string) error {
-	d.pool.Cancel(id)
+
+// StartWithError reports admission failures separately from download state.
+func (d *Downloader) StartWithError(episode Episode) (Download, error) {
 	d.mu.Lock()
+	defer d.mu.Unlock()
+	if _, ok := d.Path(episode.ID); ok {
+		return Download{EpisodeID: episode.ID, Status: "ready"}, nil
+	}
+	if state := d.state[episode.ID]; state.Status == "queued" || state.Status == "downloading" {
+		return state, nil
+	}
+	previous := d.state[episode.ID]
+	state := Download{EpisodeID: episode.ID, Status: "queued"}
+	d.state[episode.ID] = state
+	if err := d.pool.Submit(episode.ID, func(ctx context.Context) error { return d.download(ctx, episode) }); err != nil {
+		message := "The server could not start this download. Try again later."
+		switch {
+		case errors.Is(err, jobs.ErrDuplicate):
+			message = "The previous download is still stopping. Please try again shortly."
+		case errors.Is(err, jobs.ErrQueueFull):
+			message = "The download queue is full. Please try again shortly."
+		case errors.Is(err, jobs.ErrClosed):
+			message = "Server downloads are unavailable. Please try again later."
+		}
+		state = Download{EpisodeID: episode.ID, Status: "failed", Error: message}
+		if errors.Is(err, jobs.ErrDuplicate) && previous.Status == "failed" && !d.deleted[episode.ID] {
+			// The failed worker can still own its pool key during cleanup.
+			// Report this admission error without losing the original failure.
+			d.state[episode.ID] = previous
+		} else {
+			d.state[episode.ID] = state
+		}
+		return state, err
+	}
+	delete(d.deleted, episode.ID)
+	return state, nil
+}
+func (d *Downloader) Delete(id string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.pool.Cancel(id)
 	d.deleted[id] = true
 	delete(d.state, id)
-	d.mu.Unlock()
 	err := os.Remove(filepath.Join(d.root, id+".media"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -214,6 +243,11 @@ func (d *Downloader) download(parent context.Context, episode Episode) error {
 		d.fail(episode.ID, errors.New("episode exceeds 2 GiB"))
 		return errors.New("episode exceeds 2 GiB")
 	}
+	if response.ContentLength > d.maxBytes {
+		err := errors.New("episode exceeds download cache limit")
+		d.fail(episode.ID, err)
+		return err
+	}
 	temporary, err := os.CreateTemp(d.root, ".podcast-*")
 	if err != nil {
 		d.fail(episode.ID, err)
@@ -226,22 +260,38 @@ func (d *Downloader) download(parent context.Context, episode Episode) error {
 		total = 0
 	}
 	progress := &downloadProgressWriter{writer: temporary, ctx: ctx, total: total}
-	written, err := io.Copy(progress, io.LimitReader(response.Body, d.maxEpisodeBytes+1))
+	limit := min(d.maxEpisodeBytes, d.maxBytes)
+	written, err := io.Copy(progress, io.LimitReader(response.Body, limit+1))
 	if err == nil && written > d.maxEpisodeBytes {
 		err = errors.New("episode exceeds 2 GiB")
+	} else if err == nil && written > d.maxBytes {
+		err = errors.New("episode exceeds download cache limit")
 	}
 	if closeErr := temporary.Close(); err == nil {
 		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(name, filepath.Join(d.root, episode.ID+".media"))
 	}
 	if err != nil {
 		d.fail(episode.ID, err)
 		return err
 	}
-	d.set(Download{EpisodeID: episode.ID, Status: "ready", Bytes: written})
-	d.evict(episode.ID)
+	// Serialize publication with Delete; cancellation alone cannot stop a body
+	// whose final Read succeeds after its context has been canceled.
+	d.mu.Lock()
+	if err = ctx.Err(); err == nil && d.deleted[episode.ID] {
+		err = context.Canceled
+	}
+	if err == nil {
+		err = os.Rename(name, filepath.Join(d.root, episode.ID+".media"))
+	}
+	if err == nil {
+		d.state[episode.ID] = Download{EpisodeID: episode.ID, Status: "ready", Bytes: written}
+		d.evict(episode.ID)
+	}
+	d.mu.Unlock()
+	if err != nil {
+		d.fail(episode.ID, err)
+		return err
+	}
 	return nil
 }
 
@@ -272,6 +322,9 @@ func (d *Downloader) set(value Download) {
 func (d *Downloader) fail(id string, err error) {
 	d.set(Download{EpisodeID: id, Status: "failed", Error: err.Error()})
 }
+
+// evict runs under d.mu, serializing cache admission with deletion and other
+// completions so one completion cannot evict another's newly published file.
 func (d *Downloader) evict(keep string) {
 	entries, _ := os.ReadDir(d.root)
 	type file struct {
@@ -302,6 +355,11 @@ func (d *Downloader) evict(keep string) {
 		}
 		if os.Remove(file.path) == nil {
 			total -= file.size
+			id := filepath.Base(file.path)
+			id = id[:len(id)-len(".media")]
+			if d.state[id].Status == "ready" {
+				delete(d.state, id)
+			}
 		}
 	}
 }

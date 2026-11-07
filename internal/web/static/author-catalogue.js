@@ -44,7 +44,8 @@ export function createAuthorCatalogue({
     if (!author) return
     restore.set(author.name)
     cards.releaseCovers(index)
-    index.innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to authors"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(author.name)}</h2><p>${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</p></div></div><div class="series-focus-books"><p>Loading books…</p></div>`
+    const count = author.count == null ? '' : `<p>${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</p>`
+    index.innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to authors"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(author.name)}</h2>${count}</div></div><div class="series-focus-books"><p>Loading books…</p></div>`
     index.querySelector('.back-button').onclick = () => listReturn.restore()
     const params = new URLSearchParams({ library: author.library_id, author: author.name, limit: 500 })
     if (search) params.set('q', search)
@@ -112,7 +113,8 @@ export function createAuthorCatalogue({
       const result = await requestJSON(`/api/authors?${params}`, { signal: currentRequest.signal })
       if (getBrowseMode() !== 'authors' || request !== currentRequest) return false
       if (wanted) {
-        open(result.data.find(item => item.name === wanted) || { library_id: libraryState.selected(), name: wanted }, '')
+        $('#status').textContent = ''
+        await open(result.data.find(item => item.name === wanted) || { library_id: libraryState.selected(), name: wanted }, '')
         return true
       }
       total = Number(result.response.headers.get('X-Total-Count')) || result.data.length
