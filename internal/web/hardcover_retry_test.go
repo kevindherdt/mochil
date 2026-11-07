@@ -27,7 +27,7 @@ func TestARetryComesAroundLaterEachTimeAndThenStops(t *testing.T) {
 		now = now.Add(delay)
 	}
 	retries.failed(finished, now)
-	if retries.size() != 0 {
+	if len(retries.waiting) != 0 {
 		t.Fatal("after the last delay the job must be given up on")
 	}
 }
@@ -36,13 +36,13 @@ func TestOnlyWhatWouldBeLostIsRetried(t *testing.T) {
 	retries := newHardcoverRetries()
 	now := time.Now()
 	retries.failed(hardcoverJob{account: "reader", library: "books", book: "a1", event: reading.Reading}, now)
-	if retries.size() != 0 {
+	if len(retries.waiting) != 0 {
 		t.Fatal("the repeating reading status comes again with the next page turn")
 	}
 	retries.failed(hardcoverJob{account: "reader", library: "books", book: "a1", event: reading.Reading, progress: .4, isProgress: true}, now)
 	retries.failed(hardcoverJob{account: "reader", library: "books", book: "a1", event: reading.Finished}, now)
-	if retries.size() != 2 {
-		t.Fatalf("progress and finished are kept, got %d", retries.size())
+	if len(retries.waiting) != 2 {
+		t.Fatalf("progress and finished are kept, got %d", len(retries.waiting))
 	}
 }
 
@@ -51,7 +51,7 @@ func TestAJobThatWentThroughOrWasReplacedIsForgotten(t *testing.T) {
 	job := hardcoverJob{account: "reader", library: "books", book: "a1", event: reading.Reading, progress: .4, isProgress: true}
 	retries.failed(job, time.Now())
 	retries.settled(job)
-	if retries.size() != 0 || len(retries.due(time.Now().Add(24*time.Hour))) != 0 {
+	if len(retries.waiting) != 0 || len(retries.due(time.Now().Add(24*time.Hour))) != 0 {
 		t.Fatal("a settled job must not come back")
 	}
 }

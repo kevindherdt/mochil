@@ -341,10 +341,6 @@ type scanPlan struct {
 	schedule func()
 }
 
-func (s *scanScheduler) reset(parent context.Context, interval time.Duration, schedule func()) {
-	s.resetPlans(parent, []scanPlan{{interval, schedule}})
-}
-
 func (s *scanScheduler) resetPlans(parent context.Context, plans []scanPlan) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -84,12 +84,17 @@ function installCoverFallbacks(root = document) {
 }
 
 // The extra columns of the list rows on wide screens: creator, series (or format) and a progress line.
+// The header naming these columns is aria-hidden (it is a second, visual-only cue for sighted
+// users), so each cell carries its own aria-label to keep the series and progress info available
+// to screen readers.
 function listColumns(book, inSeries) {
   const state = bookReadingState(book)
   const index = book.series_index != null ? ` #${Number(book.series_index)}` : ''
   const where = inSeries ? (book.series_index != null ? `Vol. ${Number(book.series_index)}` : '') : book.series ? `${book.series}${index}` : ''
   const meter = state.finished ? '<b>Read</b>' : state.percentage ? `<span class="book-list-meter-bar" style="--progress:${state.percentage}%"></span><b>${state.percentage}%</b>` : ''
-  return `<span class="book-list-col book-list-creator">${escapeHTML(author(book))}</span><span class="book-list-col book-list-series">${where ? escapeHTML(where) : '<em>—</em>'}</span><span class="book-list-col book-list-meter">${meter}</span>`
+  const seriesLabel = where ? `Series: ${where}` : 'No series'
+  const progressLabel = state.label || 'Not started'
+  return `<span class="book-list-col book-list-creator">${escapeHTML(author(book))}</span><span class="book-list-col book-list-series" aria-label="${escapeHTML(seriesLabel)}">${where ? escapeHTML(where) : '<em aria-hidden="true">—</em>'}</span><span class="book-list-col book-list-meter" aria-label="${escapeHTML(progressLabel)}">${meter}</span>`
 }
 
 function bookMarkup(book, layout = 'covers', showListAuthor = true) {

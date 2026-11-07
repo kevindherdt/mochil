@@ -36,7 +36,7 @@ func TestCorpusRoundTrip(t *testing.T) {
 			return nil
 		}
 		books++
-		for index := 0; index < book.Len(); index += max(1, book.Len()/6) {
+		for index := 0; index < len(book.spine); index += max(1, len(book.spine)/6) {
 			chapter, err := book.chapter(index)
 			if err != nil || len(chapter.flat) < 400 {
 				continue

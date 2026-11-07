@@ -186,21 +186,6 @@ func (p *Package) Text(document Document, limit int64) (Text, error) {
 	return Text{Body: body.String(), Types: types}, nil
 }
 
-// File reads one named file of the archive, if it is there and not larger than limit.
-func (p *Package) File(name string, limit int64) ([]byte, bool) {
-	entry := p.files[name]
-	if entry == nil {
-		return nil, false
-	}
-	reader, err := entry.Open()
-	if err != nil {
-		return nil, false
-	}
-	defer reader.Close()
-	data, err := io.ReadAll(io.LimitReader(reader, limit))
-	return data, err == nil
-}
-
 func unescapeHref(href string) string {
 	if i := strings.IndexAny(href, "#?"); i >= 0 {
 		href = href[:i]

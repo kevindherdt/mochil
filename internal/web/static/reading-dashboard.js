@@ -1,5 +1,6 @@
 import { mountDashboard } from './dashboard-template.js?v=11'
 import { readAlongMarkup } from './read-along-badge.js?v=2'
+import { compactRelativeTime } from './date-format.js?v=1'
 
 export function dashboardReadingTitle(item) {
   const title = String(item?.title || '').trim() || 'Untitled'
@@ -11,14 +12,6 @@ export function createReadingDashboard({ document, $, $$, escapeHTML, requestJSO
 mountDashboard(document)
 let undoTimer
 let readingFinished = false
-
-function relativeTime(timestamp) {
-  const seconds = Math.max(0, Math.floor(Date.now() / 1000 - timestamp / 1000))
-  if (seconds < 60) return 'Just now'
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
-  return `${Math.floor(seconds / 86400)}d ago`
-}
 
 function readingURL(item, action) {
   return `/api/reading/${encodeURIComponent(item.library_id)}/${encodeURIComponent(item.id)}/${action}`
@@ -65,7 +58,7 @@ async function loadReadingRail(showFinished = readingFinished) {
     $('#reading-track').innerHTML = items.map((item, index) => {
       const displayTitle = dashboardReadingTitle(item)
       return `<article class="reading-item">
-      <a href="${item.read_url}" aria-label="${readingFinished ? 'Open' : 'Continue'} ${escapeHTML(displayTitle)}"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(displayTitle)}" alt=""><span><strong>${escapeHTML(displayTitle)}</strong>${readAlongMarkup(item, 'label')}<small>${readingFinished ? 'Finished' : `${Math.round(item.fraction * 100)}% · ${relativeTime(item.updated_at)}`}</small><i aria-hidden="true" style="--progress:${Math.round(item.fraction * 100)}%"></i></span></a>
+      <a href="${item.read_url}" aria-label="${readingFinished ? 'Open' : 'Continue'} ${escapeHTML(displayTitle)}"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(displayTitle)}" alt=""><span><strong>${escapeHTML(displayTitle)}</strong>${readAlongMarkup(item, 'label')}<small>${readingFinished ? 'Finished' : `${Math.round(item.fraction * 100)}% · ${compactRelativeTime(item.updated_at)}`}</small><i aria-hidden="true" style="--progress:${Math.round(item.fraction * 100)}%"></i></span></a>
       ${readingFinished ? `<button class="reading-restore" data-library="${escapeHTML(item.library_id)}" data-book="${escapeHTML(item.id)}">Restore</button>` : `<button class="reading-dismiss" data-index="${index}" aria-label="Remove ${escapeHTML(displayTitle)} from Continue reading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>`}
     </article>`
     }).join('')

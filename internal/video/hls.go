@@ -86,6 +86,11 @@ type HLSStore struct {
 	sessions    map[string]*hlsSession
 	idleAfter   time.Duration
 	readyAfter  time.Duration
+
+	statsMu      sync.Mutex
+	statsReady   bool
+	statsTotal   int64
+	statsEntries map[string]hlsCacheStat
 }
 
 type hlsSession struct {
@@ -101,6 +106,67 @@ type hlsSession struct {
 	retryAfter time.Time
 	done       bool
 	start      int
+
+	notifyMu sync.Mutex
+	notifyCh chan struct{}
+}
+
+// wake notifies every goroutine blocked in waitChannel that something about
+// this session changed (a segment landed, or the job finished/failed), so
+// Open() can react immediately instead of waiting for its next poll tick.
+func (h *hlsSession) wake() {
+	h.notifyMu.Lock()
+	old := h.notifyCh
+	h.notifyCh = nil
+	h.notifyMu.Unlock()
+	if old != nil {
+		close(old)
+	}
+}
+
+// waitChannel returns a channel that is closed the next time wake() runs.
+func (h *hlsSession) waitChannel() chan struct{} {
+	h.notifyMu.Lock()
+	defer h.notifyMu.Unlock()
+	if h.notifyCh == nil {
+		h.notifyCh = make(chan struct{})
+	}
+	return h.notifyCh
+}
+
+// watchHLSSegments runs alongside an active ffmpeg encode. ffmpeg writes
+// segment files directly to disk outside of our process, so we cannot be
+// notified of a new segment the way we would for an in-process writer;
+// instead this single goroutine polls tightly on behalf of every current
+// and future waiter, and wakes them all the moment it observes a change.
+// This replaces N concurrent Open() callers each sleeping on their own fixed
+// interval with one lightweight watcher per active session.
+func watchHLSSegments(stop <-chan struct{}, session *hlsSession) {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	var lastCount int
+	var lastSize int64
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+		}
+		entries, err := os.ReadDir(session.directory)
+		if err != nil {
+			continue
+		}
+		var size int64
+		for _, entry := range entries {
+			if info, infoErr := entry.Info(); infoErr == nil {
+				size += info.Size()
+			}
+		}
+		if len(entries) != lastCount || size != lastSize {
+			lastCount, lastSize = len(entries), size
+			session.wake()
+		}
+	}
 }
 
 func NewHLSStore(root, command string, maxBytes int64, workers, maxHeight int, vaapiDevice string) (*HLSStore, error) {
@@ -340,9 +406,13 @@ func (s *HLSStore) run(ctx context.Context, session *hlsSession, jobKey, source 
 	file, err := os.Open(source)
 	if err != nil {
 		s.finish(session, jobKey, nil, err)
+		session.wake()
 		return err
 	}
 	defer file.Close()
+	stop := make(chan struct{})
+	go safely.Run("video segment watch", func() { watchHLSSegments(stop, session) })
+	defer close(stop)
 	command := exec.CommandContext(ctx, s.command, args...)
 	command.ExtraFiles = []*os.File{file}
 	stderr := &limitedBuffer{remaining: 128 << 10}
@@ -365,6 +435,7 @@ func (s *HLSStore) run(ctx context.Context, session *hlsSession, jobKey, source 
 		err = errors.New(message)
 	}
 	s.finish(session, jobKey, command, err)
+	session.wake()
 	s.evict(session.key)
 	return err
 }
@@ -427,13 +498,14 @@ func (s *HLSStore) Open(key, name string) (*os.File, string, error) {
 	if session == nil {
 		return nil, "", os.ErrNotExist
 	}
+	path := filepath.Join(session.directory, name)
 	deadline := time.Now().Add(s.readyAfter)
 	for {
 		session.mu.Lock()
 		session.lastUsed = time.Now()
 		failed := session.failed
 		session.mu.Unlock()
-		file, err := os.Open(filepath.Join(session.directory, name))
+		file, err := os.Open(path)
 		if err == nil {
 			mediaType := "video/mp2t"
 			if name == "index.m3u8" {
@@ -446,10 +518,21 @@ func (s *HLSStore) Open(key, name string) (*os.File, string, error) {
 		if failed != nil {
 			return nil, "", fmt.Errorf("HLS conversion failed: %w", failed)
 		}
-		if time.Now().After(deadline) {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
 			return nil, "", errors.New("HLS segment is not ready")
 		}
-		time.Sleep(50 * time.Millisecond)
+		// Wait to be signaled by the watcher started alongside the active
+		// encode (or by finish() on completion/failure) instead of busy
+		// polling on a fixed interval; the timer only guards the overall
+		// deadline.
+		wait := session.waitChannel()
+		timer := time.NewTimer(remaining)
+		select {
+		case <-wait:
+		case <-timer.C:
+		}
+		timer.Stop()
 	}
 }
 

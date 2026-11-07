@@ -162,18 +162,6 @@ func (s *collectionStore) create(account, name, libraryID string, rule *collecti
 	s.data.Accounts[account] = append(s.data.Accounts[account], c)
 	return c, s.persistLocked(previous)
 }
-func (s *collectionStore) update(account, id, name string) (savedCollection, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.data.Accounts[account] {
-		if s.data.Accounts[account][i].ID == id {
-			previous := cloneCollectionData(s.data)
-			s.data.Accounts[account][i].Name = name
-			return s.data.Accounts[account][i], s.persistLocked(previous)
-		}
-	}
-	return savedCollection{}, os.ErrNotExist
-}
 func (s *collectionStore) remove(account, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -237,13 +225,19 @@ func (m *multiServer) resolveCollection(account string, c savedCollection) []res
 		return m.resolveSmartCollection(account, c)
 	}
 	seen := map[string]bool{}
+	booksByLibrary := map[string][]catalog.Book{}
 	var out []resolvedCollectionBook
 	for _, member := range c.Members {
 		lib, ok := m.library(member.LibraryID)
 		if !ok || lib.Store == nil {
 			continue
 		}
-		for _, book := range lib.Store.Books() {
+		books, cached := booksByLibrary[lib.ID]
+		if !cached {
+			books = lib.Store.Books()
+			booksByLibrary[lib.ID] = books
+		}
+		for _, book := range books {
 			match := member.Type == "book" && book.ID == member.BookID || member.Type == "series" && book.Series == member.Series
 			if !match {
 				continue
@@ -470,11 +464,14 @@ func (m *multiServer) opdsCollections(w http.ResponseWriter, r *http.Request) {
 	items := m.collections.list(account)
 	if rest == "" || rest == "/" {
 		var all []catalog.Book
+		libraryBooks := make(map[string][]catalog.Book, len(m.libraries))
 		for _, l := range m.libraries {
 			if l.Store == nil {
 				continue
 			}
-			all = append(all, l.Store.Books()...)
+			books := l.Store.Books()
+			libraryBooks[l.ID] = books
+			all = append(all, books...)
 		}
 		feed := m.root.feed("Collections", "urn:bobobooks:collections", all)
 		libraryID := r.URL.Query().Get("library")
@@ -493,7 +490,7 @@ func (m *multiServer) opdsCollections(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 				href := m.root.href("/opds/collections?library=" + url.QueryEscape(library.ID))
-				feed.Entries = append(feed.Entries, navEntry(library.Name, fmt.Sprintf("%d collections", count), href, updated(library.Store.Books()), "collection-library:"+library.ID))
+				feed.Entries = append(feed.Entries, navEntry(library.Name, fmt.Sprintf("%d collections", count), href, updated(libraryBooks[library.ID]), "collection-library:"+library.ID))
 			}
 			m.root.writeFeed(w, feed, "navigation")
 			return

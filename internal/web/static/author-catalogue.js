@@ -16,7 +16,7 @@ const stateHandlers = (retry) => ({
 });
 
 export function createAuthorCatalogue({
-  $, document, escapeHTML, requestJSON, createContinuousPager, cards, collections,
+  $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager, cards, collections,
   libraryState, getBrowseMode, getItemLayout, getGroupLayout, abortOthers, getActiveBucket,
   AbortController: AbortControllerClass = AbortController,
 }) {
@@ -25,6 +25,7 @@ export function createAuthorCatalogue({
   let total = 0
   let loading = false
   let pager
+  let authorWindow
   const index = $('#series-index')
   const restore = createDetailRestore()
 
@@ -69,17 +70,30 @@ export function createAuthorCatalogue({
       renderStatePanel(index, emptySpec({ noun: 'authors', query: $('#search')?.value || '', bucket: getActiveBucket() }), stateHandlers(() => load(false)))
       return
     }
-    if (getGroupLayout() === 'list') {
-      if (!append) index.innerHTML = '<div class="series-list author-list"></div>'
-      index.querySelector('.author-list').insertAdjacentHTML('beforeend', items.map((author, position) => `<button class="author-row" data-index="${start + position}" data-bucket="${escapeHTML(author.bucket || '#')}"><span><strong>${escapeHTML(author.name)}</strong>${!libraryState.selected() && author.library_name ? `<small>${escapeHTML(author.library_name)}</small>` : ''}</span><span class="series-count">${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</span></button>`).join(''))
-      installActions(search)
-      return
+    const isList = getGroupLayout() === 'list'
+    const wrapperClass = isList ? 'series-list author-list' : 'series-cover-grid author-cover-grid'
+    const wrapperSelector = isList ? '.author-list' : '.author-cover-grid'
+    if (!append) {
+      index.innerHTML = `<div class="virtual-spacer" data-top-spacer aria-hidden="true"></div><div class="${wrapperClass}"></div><div class="virtual-spacer" data-bottom-spacer aria-hidden="true"></div>`
+      authorWindow = createBoundedWindow({
+        container: index.querySelector(wrapperSelector),
+        topSpacer: index.querySelector('[data-top-spacer]'),
+        bottomSpacer: index.querySelector('[data-bottom-spacer]'),
+        onRemove: nodes => nodes.forEach(node => cards.releaseCovers(node)),
+      })
     }
-    if (!append) index.innerHTML = '<div class="series-cover-grid author-cover-grid"></div>'
-    index.querySelector('.author-cover-grid').insertAdjacentHTML('beforeend', items.map((author, position) => {
-      const context = !libraryState.selected() && author.library_name ? `<p>${escapeHTML(author.library_name)}</p>` : ''
-      return `<article class="series-card author-card" data-bucket="${escapeHTML(author.bucket || '#')}"><button data-index="${start + position}" aria-label="Open books by ${escapeHTML(author.name)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(author.cover_url)}" data-title="${escapeHTML(author.name)}" alt="Representative cover for ${escapeHTML(author.name)}"><span class="series-count-badge">${author.count.toLocaleString()}</span></span><h2>${escapeHTML(author.name)}</h2>${context}</button></article>`
-    }).join(''))
+    const wrapper = index.querySelector(wrapperSelector)
+    // A late page must not clobber an author list the person has since left.
+    if (!wrapper) return
+    const markup = isList
+      ? items.map((author, position) => `<button class="author-row" data-index="${start + position}" data-bucket="${escapeHTML(author.bucket || '#')}"><span><strong>${escapeHTML(author.name)}</strong>${!libraryState.selected() && author.library_name ? `<small>${escapeHTML(author.library_name)}</small>` : ''}</span><span class="series-count">${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</span></button>`).join('')
+      : items.map((author, position) => {
+          const context = !libraryState.selected() && author.library_name ? `<p>${escapeHTML(author.library_name)}</p>` : ''
+          return `<article class="series-card author-card" data-bucket="${escapeHTML(author.bucket || '#')}"><button data-index="${start + position}" aria-label="Open books by ${escapeHTML(author.name)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(author.cover_url)}" data-title="${escapeHTML(author.name)}" alt="Representative cover for ${escapeHTML(author.name)}"><span class="series-count-badge">${author.count.toLocaleString()}</span></span><h2>${escapeHTML(author.name)}</h2>${context}</button></article>`
+        }).join('')
+    const insertion = authorWindow.begin('append')
+    wrapper.insertAdjacentHTML('beforeend', markup)
+    authorWindow.finish(insertion)
     installActions(search)
   }
 

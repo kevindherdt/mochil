@@ -4,11 +4,76 @@ import (
 	"archive/zip"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+// TestDiscoverNamedReusesTheWalkAcrossConsecutivePages proves (and, once fixed,
+// guards against) the bug where every pagination call re-walked the whole
+// source tree from scratch just to skip past entries already returned.
+func TestDiscoverNamedReusesTheWalkAcrossConsecutivePages(t *testing.T) {
+	executor, incoming, _, _ := newTestExecutor(t, 1<<20)
+	for i := 0; i < 40; i++ {
+		name := fmt.Sprintf("book-%02d.epub", i)
+		if err := os.WriteFile(filepath.Join(incoming, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var visits int
+	executor.discoveryVisitHook = func() { visits++ }
+
+	first, err := executor.Discover(context.Background(), Publication, "", 5)
+	if err != nil || len(first.Items) != 5 || first.NextCursor == "" {
+		t.Fatalf("first page = %#v, %v", first, err)
+	}
+	if visits == 0 {
+		t.Fatal("expected the first page to walk the source tree at least once")
+	}
+
+	visits = 0
+	second, err := executor.Discover(context.Background(), Publication, first.NextCursor, 5)
+	if err != nil || len(second.Items) != 5 {
+		t.Fatalf("second page = %#v, %v", second, err)
+	}
+	if visits != 0 {
+		t.Fatalf("second page re-walked the source tree instead of reusing the cached listing: %d directory-entry visits", visits)
+	}
+}
+
+// TestDiscoverNamedCacheRefreshesAfterItsTTL proves the cached listing is not
+// stale forever: it still picks up files added after the cache window elapses,
+// while serving consecutive pages inside the window from the same snapshot.
+func TestDiscoverNamedCacheRefreshesAfterItsTTL(t *testing.T) {
+	executor, incoming, _, _ := newTestExecutor(t, 1<<20)
+	if err := os.WriteFile(filepath.Join(incoming, "a.epub"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fixed := time.Now()
+	executor.now = func() time.Time { return fixed }
+
+	first, err := executor.Discover(context.Background(), Publication, "", 10)
+	if err != nil || len(first.Items) != 1 {
+		t.Fatalf("first page = %#v, %v", first, err)
+	}
+
+	if err := os.WriteFile(filepath.Join(incoming, "b.epub"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stillWarm, err := executor.Discover(context.Background(), Publication, "", 10)
+	if err != nil || len(stillWarm.Items) != 1 {
+		t.Fatalf("expected the warm cache to still serve the old snapshot: %#v %v", stillWarm, err)
+	}
+
+	executor.now = func() time.Time { return fixed.Add(discoveryCacheTTL + time.Second) }
+	refreshed, err := executor.Discover(context.Background(), Publication, "", 10)
+	if err != nil || len(refreshed.Items) != 2 {
+		t.Fatalf("expected the cache to refresh past its TTL and see the new file: %#v %v", refreshed, err)
+	}
+}
 
 func TestDiscoveryIsBoundedStableAndProposesStructuredTargets(t *testing.T) {
 	executor, incoming, _, _ := newTestExecutor(t, 1<<20)

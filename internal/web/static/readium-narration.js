@@ -194,7 +194,8 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
     if (!ms && !player.sleepAtChapterEnd) sleepSelect.value = '0'
   }
   sleepSelect.onchange = () => { player.setSleep(sleepSelect.value === 'chapter' ? 'chapter' : Number(sleepSelect.value)); showSleep() }
-  setInterval(showSleep, 15000)
+  const sleepPoll = setInterval(showSleep, 15000)
+  globalThis.window?.addEventListener('pagehide', () => clearInterval(sleepPoll))
   $('#settings-open').addEventListener('click', () => { showSleep(); warm() }) // the reader opens the dialog; this prepares the voice
   paint()
   // Double-click a word, or triple-click a paragraph, to carry on reading from there: it starts narration, or jumps to it.

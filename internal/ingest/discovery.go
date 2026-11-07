@@ -10,12 +10,88 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
 	MaximumDiscoveryItems  = 100
 	maximumDiscoveryVisits = 25000
+	discoveryCacheTTL      = 5 * time.Second
 )
+
+// discoveredFile is one regular, non-symlink file found below the source
+// root, cached between pagination calls so that consecutive DiscoverNamed
+// calls don't each re-walk the whole tree just to skip past what a cursor has
+// already returned.
+type discoveredFile struct {
+	relative string
+	size     int64
+}
+
+// discoveryCache is a short-lived snapshot of one full walk of the source
+// tree. It is rebuilt from scratch whenever it is missing or older than
+// discoveryCacheTTL, so pagination that completes within the TTL (the normal
+// case: a client paging through results) does one walk total instead of one
+// walk per page, while a cache that outlives the TTL never serves a listing
+// that is more than discoveryCacheTTL stale.
+type discoveryCache struct {
+	builtAt   time.Time
+	files     []discoveredFile // in the same order filepath.WalkDir visited them, which DiscoverNamed's cursor comparisons depend on
+	truncated bool
+}
+
+// discoveryListing returns the cached walk of the source tree, rebuilding it
+// if the cache is missing, stale, or in flight for the first time.
+func (e *Executor) discoveryListing(ctx context.Context) (*discoveryCache, error) {
+	e.discoveryCacheMu.Lock()
+	defer e.discoveryCacheMu.Unlock()
+	if e.discoveryCache != nil && e.now().Sub(e.discoveryCache.builtAt) < discoveryCacheTTL {
+		return e.discoveryCache, nil
+	}
+	cache := &discoveryCache{builtAt: e.now()}
+	visits := 0
+	err := filepath.WalkDir(e.sourceRoot, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		visits++
+		if e.discoveryVisitHook != nil {
+			e.discoveryVisitHook()
+		}
+		if visits > maximumDiscoveryVisits {
+			cache.truncated = true
+			return fs.SkipAll
+		}
+		if path == e.sourceRoot || entry.IsDir() {
+			return nil
+		}
+		if entry.Type()&fs.ModeSymlink != 0 {
+			return nil
+		}
+		relative, err := filepath.Rel(e.sourceRoot, path)
+		if err != nil {
+			return err
+		}
+		relative = filepath.ToSlash(relative)
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return nil
+		}
+		cache.files = append(cache.files, discoveredFile{relative: relative, size: info.Size()})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	e.discoveryCache = cache
+	return cache, nil
+}
 
 type DiscoveryItem struct {
 	SourcePath      string   `json:"source_path"`
@@ -52,71 +128,49 @@ func (e *Executor) DiscoverNamed(ctx context.Context, requested Kind, after stri
 	if limit < 1 || limit > MaximumDiscoveryItems {
 		limit = MaximumDiscoveryItems
 	}
+	if err := ctx.Err(); err != nil {
+		return DiscoveryPage{}, err
+	}
+	listing, err := e.discoveryListing(ctx)
+	if err != nil {
+		return DiscoveryPage{}, err
+	}
 	containers := map[string]bool{}
 	items := make([]DiscoveryItem, 0, limit+1)
-	visits := 0
-	err := filepath.WalkDir(e.sourceRoot, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
+	for _, file := range listing.files {
+		if file.relative <= after {
+			continue
 		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		visits++
-		if visits > maximumDiscoveryVisits {
-			return fs.SkipAll
-		}
-		if path == e.sourceRoot || entry.IsDir() {
-			return nil
-		}
-		if entry.Type()&fs.ModeSymlink != 0 {
-			return nil
-		}
-		relative, err := filepath.Rel(e.sourceRoot, path)
-		if err != nil {
-			return err
-		}
-		relative = filepath.ToSlash(relative)
-		if relative <= after {
-			return nil
-		}
-		kind, recognized := kindForExtension(filepath.Ext(relative))
+		kind, recognized := kindForExtension(filepath.Ext(file.relative))
 		if !recognized || (requested != "" && requested != kind) {
-			return nil
+			continue
 		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
+		if file.size > e.maxFileBytes {
+			continue
 		}
-		if !info.Mode().IsRegular() || info.Size() > e.maxFileBytes {
-			return nil
-		}
-		proposal := InferPath(kind, relative)
+		proposal := InferPath(kind, file.relative)
 		if kind == Publication {
-			proposal = dropContainerAuthor(proposal, relative, e.sourceRoot, containers)
+			proposal = dropContainerAuthor(proposal, file.relative, e.sourceRoot, containers)
 		}
-		if kind == Publication && strings.EqualFold(filepath.Ext(relative), ".epub") {
+		if kind == Publication && strings.EqualFold(filepath.Ext(file.relative), ".epub") {
 			// the book's own metadata beats a guess from its name; an unreadable book keeps the guess
+			path := filepath.Join(e.sourceRoot, filepath.FromSlash(file.relative))
 			if embedded, err := ReadEmbedded(path); err == nil {
 				proposal = Combine(proposal, embedded)
 			}
 		}
-		target, _ := TargetFor(naming, relative, proposal) // a book that cannot be named is listed without a target, for review
-		items = append(items, DiscoveryItem{SourcePath: relative, Size: info.Size(), Kind: kind, Proposal: proposal, SuggestedTarget: target})
+		target, _ := TargetFor(naming, file.relative, proposal) // a book that cannot be named is listed without a target, for review
+		items = append(items, DiscoveryItem{SourcePath: file.relative, Size: file.size, Kind: kind, Proposal: proposal, SuggestedTarget: target})
 		if len(items) > limit {
-			return fs.SkipAll
+			break
 		}
-		return nil
-	})
-	if err != nil {
-		return DiscoveryPage{}, err
 	}
 	page := DiscoveryPage{Items: items}
 	if len(page.Items) > limit {
 		page.Items = page.Items[:limit]
 		page.NextCursor = page.Items[len(page.Items)-1].SourcePath
 	}
-	if visits > maximumDiscoveryVisits {
+	if listing.truncated {
 		page.Truncated = true
 	}
 	return page, nil

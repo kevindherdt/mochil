@@ -3,33 +3,21 @@ package document
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 )
 
-func TestVaultExtensionPolicyDoesNotWidenOrdinaryDocumentSources(t *testing.T) {
-	if slices.Contains(SupportedExtensions(), ".png") {
-		t.Fatal("ordinary document source unexpectedly accepts Wiki images")
-	}
-	for _, extension := range []string{".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif"} {
-		if !slices.Contains(SupportedVaultExtensions(), extension) {
-			t.Fatalf("vault source does not accept %s", extension)
-		}
-	}
-}
-
 func TestIdentifyAcceptsInitialFormatsAndRejectsUnsafePaths(t *testing.T) {
 	now := time.Unix(100, 0)
 	for _, name := range []string{"Notes/Hello.md", "Guide.markdown", "plain.txt", "manual.PDF", "report.DOCX", "data.JSON", "table.csv", "config.yaml", "book.toml", "paper.tex", "events.log"} {
-		item, ok := Identify("notes", name, 10, now)
+		item, ok := identify("notes", name, 10, now, false)
 		if !ok || item.ID == "" || item.Revision == "" {
-			t.Fatalf("Identify(%q) = %#v, %v", name, item, ok)
+			t.Fatalf("identify(%q) = %#v, %v", name, item, ok)
 		}
 	}
 	for _, name := range []string{"../secret.md", "/absolute.txt", "book.epub", "cover.png", "._resource.pdf", ".obsidian/state.json", "Folder/.private.md"} {
-		if _, ok := Identify("notes", name, 10, now); ok {
-			t.Fatalf("Identify(%q) accepted unsafe or unsupported path", name)
+		if _, ok := identify("notes", name, 10, now, false); ok {
+			t.Fatalf("identify(%q) accepted unsafe or unsupported path", name)
 		}
 	}
 }

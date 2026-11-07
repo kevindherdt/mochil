@@ -40,12 +40,6 @@ func TestCollectionStoreRollsBackFailedPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.path = filepath.Join(blocker, "collections.json")
-	if _, err = store.update("alice", collection.ID, "Changed"); err == nil {
-		t.Fatal("update through an invalid state path succeeded")
-	}
-	if got := store.list("alice"); len(got) != 1 || got[0].Name != "Favorites" {
-		t.Fatalf("failed update remained visible: %+v", got)
-	}
 	member := collectionMember{Type: "book", LibraryID: "books", BookID: "one"}
 	if err = store.member("alice", collection.ID, member, true); err == nil {
 		t.Fatal("member write through an invalid state path succeeded")

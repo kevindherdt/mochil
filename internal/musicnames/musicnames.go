@@ -61,12 +61,6 @@ func albumArtist(t Track) string {
 	return Clean(t.Artist)
 }
 
-// Propose names every track of one album. exists reports whether a relative path is already taken by a file that is
-// not part of this album; it may be nil, which means nothing outside the album exists.
-func Propose(tracks []Track, exists func(relative string) bool) []Proposal {
-	return propose(tracks, exists, false)
-}
-
 // ProposeFileNames is Propose for renaming files where they are: every track keeps its own folder, so cover art,
 // lyrics and anything else next to it stay with it, and only the file name changes.
 func ProposeFileNames(tracks []Track, exists func(relative string) bool) []Proposal {

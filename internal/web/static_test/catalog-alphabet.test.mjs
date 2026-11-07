@@ -49,3 +49,32 @@ test('the jump rail forwards wheel movement instead of scrolling its letters', (
     globalThis.window = originalWindow
   }
 })
+
+test('rapid wheel ticks are batched into a single scroll per animation frame', () => {
+  const root = element()
+  const originalWindow = globalThis.window
+  const movement = []
+  let frame
+  globalThis.window = {
+    innerHeight: 900,
+    scrollBy: (...args) => movement.push(args),
+    requestAnimationFrame: callback => { frame = callback },
+  }
+  try {
+    const alphabet = createCatalogAlphabet({ element: root, onFilter() {}, onJump() {} })
+    alphabet.configure({ jump: true, navigation: [{ bucket: 'A' }] })
+    root.listeners.wheel({ deltaMode: 0, deltaY: 20, preventDefault() {} })
+    root.listeners.wheel({ deltaMode: 0, deltaY: 30, preventDefault() {} })
+    root.listeners.wheel({ deltaMode: 0, deltaY: -5, preventDefault() {} })
+    // Nothing scrolls synchronously: every tick only queues the movement.
+    assert.deepEqual(movement, [])
+    frame()
+    assert.deepEqual(movement, [[0, 45]])
+    // A tick after the flush schedules its own, separate frame.
+    root.listeners.wheel({ deltaMode: 0, deltaY: 10, preventDefault() {} })
+    frame()
+    assert.deepEqual(movement, [[0, 45], [0, 10]])
+  } finally {
+    globalThis.window = originalWindow
+  }
+})

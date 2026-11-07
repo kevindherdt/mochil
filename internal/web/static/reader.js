@@ -234,10 +234,11 @@ try {
     }
   })
   offerKoSyncPosition(serverPosition, { auto: true }).catch(() => { readingSync.applyingRemote = false })
-  setInterval(() => checkForRemotePosition().catch(() => {}), 30000)
+  const remotePositionPoll = setInterval(() => checkForRemotePosition().catch(() => {}), 30000)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkForRemotePosition().catch(() => {})
   })
+  window.addEventListener('pagehide', () => clearInterval(remotePositionPoll))
   bindReaderNavigation({
     document, view, previousButton: $('#prev'), nextButton: $('#next'), onActivity: () => wake(),
     controlsVisible: () => document.body.classList.contains('controls-visible'),

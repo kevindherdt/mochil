@@ -35,6 +35,11 @@ type Engine struct {
 	mu                    sync.Mutex
 	sessions              map[string]*session
 	idleAfter, readyAfter time.Duration
+
+	statsMu      sync.Mutex
+	statsReady   bool
+	statsTotal   int64
+	statsEntries map[string]cacheStat
 }
 
 type session struct {
@@ -46,6 +51,67 @@ type session struct {
 	failed          error
 	retryAfter      time.Time
 	failures, start int
+
+	notifyMu sync.Mutex
+	notifyCh chan struct{}
+}
+
+// wake notifies every goroutine blocked in waitChannel that something about
+// this session changed (a segment landed, or the job finished/failed), so
+// Open() can react immediately instead of waiting for its next poll tick.
+func (s *session) wake() {
+	s.notifyMu.Lock()
+	old := s.notifyCh
+	s.notifyCh = nil
+	s.notifyMu.Unlock()
+	if old != nil {
+		close(old)
+	}
+}
+
+// waitChannel returns a channel that is closed the next time wake() runs.
+func (s *session) waitChannel() chan struct{} {
+	s.notifyMu.Lock()
+	defer s.notifyMu.Unlock()
+	if s.notifyCh == nil {
+		s.notifyCh = make(chan struct{})
+	}
+	return s.notifyCh
+}
+
+// watchSegments runs alongside an active ffmpeg encode. ffmpeg writes
+// segment files directly to disk outside of our process, so we cannot be
+// notified of a new segment the way we would for an in-process writer;
+// instead this single goroutine polls tightly on behalf of every current
+// and future waiter, and wakes them all the moment it observes a change.
+// This replaces N concurrent Open() callers each sleeping on their own fixed
+// interval with one lightweight watcher per active session.
+func watchSegments(ctx context.Context, current *session) {
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	var lastCount int
+	var lastSize int64
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		entries, err := os.ReadDir(current.directory)
+		if err != nil {
+			continue
+		}
+		var size int64
+		for _, entry := range entries {
+			if info, infoErr := entry.Info(); infoErr == nil {
+				size += info.Size()
+			}
+		}
+		if len(entries) != lastCount || size != lastSize {
+			lastCount, lastSize = len(entries), size
+			current.wake()
+		}
+	}
 }
 
 func NewEngine(root, command string, maxBytes int64, workers, segmentSeconds int) (*Engine, error) {
@@ -188,6 +254,9 @@ func (e *Engine) start(file *os.File, request Request, start int, force bool) (s
 
 func (e *Engine) run(ctx context.Context, current *session, jobKey string, file *os.File, args []string) error {
 	defer file.Close()
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	go safely.Run("transcode segment watch", func() { watchSegments(watchCtx, current) })
+	defer stopWatch()
 	command := exec.CommandContext(ctx, e.command, args...)
 	command.ExtraFiles = []*os.File{file}
 	stderr := &boundedBuffer{remaining: 128 << 10}
@@ -203,6 +272,7 @@ func (e *Engine) run(ctx context.Context, current *session, jobKey string, file 
 		err = errors.New(message)
 	}
 	e.finish(current, jobKey, err)
+	current.wake()
 	e.evict(current.key)
 	return err
 }
@@ -252,23 +322,35 @@ func (e *Engine) Open(key, name string) (*os.File, string, error) {
 	if current == nil {
 		return nil, "", os.ErrNotExist
 	}
+	path := filepath.Join(current.directory, name)
 	deadline := time.Now().Add(e.readyAfter)
 	for {
 		current.mu.Lock()
 		current.lastUsed = time.Now()
 		failed := current.failed
 		current.mu.Unlock()
-		file, err := os.Open(filepath.Join(current.directory, name))
+		file, err := os.Open(path)
 		if err == nil {
 			return file, mapResourceType(name), nil
 		}
 		if failed != nil {
 			return nil, "", fmt.Errorf("HLS conversion failed: %w", failed)
 		}
-		if time.Now().After(deadline) {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
 			return nil, "", errors.New("HLS segment is not ready")
 		}
-		time.Sleep(50 * time.Millisecond)
+		// Wait to be signaled by the watcher started alongside the active
+		// encode (or by finish() on completion/failure) instead of busy
+		// polling on a fixed interval; the timer only guards the overall
+		// deadline.
+		wait := current.waitChannel()
+		timer := time.NewTimer(remaining)
+		select {
+		case <-wait:
+		case <-timer.C:
+		}
+		timer.Stop()
 	}
 }
 

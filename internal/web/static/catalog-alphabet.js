@@ -26,12 +26,28 @@ export function createCatalogAlphabet({ element, onFilter, onJump }) {
   })
 
   // The fixed jump rail is navigation, not a second scrolling surface. Forward
-  // wheel movement to the page so its letters remain spatially stable.
+  // wheel movement to the page so its letters remain spatially stable. Wheel
+  // events can fire many times per frame, so the actual scroll is batched to
+  // at most once per animation frame instead of once per tick.
+  let pendingScroll = 0
+  let scrollScheduled = false
+  function flushPendingScroll() {
+    scrollScheduled = false
+    const amount = pendingScroll
+    pendingScroll = 0
+    if (amount) globalThis.window?.scrollBy(0, amount)
+  }
   element.addEventListener('wheel', event => {
     if (!jumpMode) return
     event.preventDefault()
     const multiplier = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? globalThis.window?.innerHeight || 1 : 1
-    globalThis.window?.scrollBy(0, event.deltaY * multiplier)
+    pendingScroll += event.deltaY * multiplier
+    if (!scrollScheduled) {
+      scrollScheduled = true
+      const schedule = globalThis.window?.requestAnimationFrame || globalThis.requestAnimationFrame
+      if (schedule) schedule(flushPendingScroll)
+      else flushPendingScroll()
+    }
   }, { passive: false })
 
   function configure({ jump, active = '', navigation = [] }) {

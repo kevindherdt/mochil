@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -52,38 +51,6 @@ var vaultAssetFormats = map[string]string{
 	".webp": "image/webp",
 	".gif":  "image/gif",
 	".avif": "image/avif",
-}
-
-// SupportedExtensions returns a stable copy suitable for configuring remote
-// directory crawlers without duplicating the document format policy.
-func SupportedExtensions() []string {
-	return supportedExtensions(formats)
-}
-
-// SupportedVaultExtensions includes declarative image attachments without
-// widening an ordinary Documents shelf.
-func SupportedVaultExtensions() []string {
-	combined := make(map[string]string, len(formats)+len(vaultAssetFormats))
-	for extension, mediaType := range formats {
-		combined[extension] = mediaType
-	}
-	for extension, mediaType := range vaultAssetFormats {
-		combined[extension] = mediaType
-	}
-	return supportedExtensions(combined)
-}
-
-func supportedExtensions(allowed map[string]string) []string {
-	extensions := make([]string, 0, len(allowed))
-	for extension := range allowed {
-		extensions = append(extensions, extension)
-	}
-	sort.Strings(extensions)
-	return extensions
-}
-
-func Identify(libraryID, relative string, size int64, modified time.Time) (Item, bool) {
-	return identify(libraryID, relative, size, modified, false)
 }
 
 func identify(libraryID, relative string, size int64, modified time.Time, allowVaultAssets bool) (Item, bool) {

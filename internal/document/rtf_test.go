@@ -63,7 +63,7 @@ func TestRTFContentIsIncludedInSearch(t *testing.T) {
 	if len(matches) != 1 || coverage.Indexed != 1 || !coverage.Complete {
 		t.Fatalf("matches = %#v, coverage = %#v", matches, coverage)
 	}
-	item, ok := Identify("notes", "Archive.rtf", 1, time.Unix(1, 0))
+	item, ok := identify("notes", "Archive.rtf", 1, time.Unix(1, 0), false)
 	if !ok || item.Format != "rtf" {
 		t.Fatalf("identify RTF = %#v, %v", item, ok)
 	}

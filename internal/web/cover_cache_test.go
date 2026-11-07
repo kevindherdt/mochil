@@ -6,9 +6,68 @@ import (
 	"image/color"
 	"image/jpeg"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
+
+// TestCoverCacheReadDoesNotHoldLockDuringOptimize guards against read()
+// holding c.mu across the CPU-bound decode/resize/encode on a cache miss,
+// which would serialize all concurrent cover generation onto one goroutine.
+// write() already computes outside the lock; read() must do the same.
+func TestCoverCacheReadDoesNotHoldLockDuringOptimize(t *testing.T) {
+	cache := newCoverCache(t.TempDir(), 0, 300, 450, 75, nil)
+	legacy := cache.legacyPath("books", "slow")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, testJPEG(t, 400, 600, 5), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	cache.optimizeHook = func() {
+		close(started)
+		<-release
+	}
+
+	done := make(chan struct{})
+	go func() {
+		cache.read("books", "slow")
+		close(done)
+	}()
+
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("optimize never started")
+	}
+
+	// The CPU-bound work is "in progress" right now. The mutex must still be
+	// free to acquire; if read() held it across optimize, this would block.
+	lockAcquired := make(chan struct{})
+	go func() {
+		cache.mu.Lock()
+		cache.mu.Unlock()
+		close(lockAcquired)
+	}()
+	select {
+	case <-lockAcquired:
+	case <-time.After(200 * time.Millisecond):
+		t.Fatal("cover cache lock was held during optimize; cover generation is serialized")
+	}
+
+	close(release)
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("read never completed")
+	}
+	if cached, ok := cache.read("books", "slow"); !ok || len(cached) == 0 {
+		t.Fatal("optimized cover was not cached after read")
+	}
+}
 
 func testJPEG(t *testing.T, width, height int, seed uint8) []byte {
 	t.Helper()

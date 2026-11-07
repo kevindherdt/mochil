@@ -32,6 +32,10 @@ type Executor struct {
 	now          func() time.Time
 	commit       func(JournalEntry) (bool, error)
 	mu           sync.Mutex
+
+	discoveryCacheMu   sync.Mutex
+	discoveryCache     *discoveryCache
+	discoveryVisitHook func() // test-only: counts WalkDir callback invocations
 }
 
 var ErrManualReview = errors.New("managed ingest requires manual review")

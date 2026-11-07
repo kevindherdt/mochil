@@ -58,10 +58,10 @@ func TestScanSchedulerWaitsForPreviousCallback(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var once sync.Once
-	scheduler.reset(context.Background(), time.Millisecond, func() {
+	scheduler.resetPlans(context.Background(), []scanPlan{{time.Millisecond, func() {
 		once.Do(func() { close(started) })
 		<-release
-	})
+	}}})
 	select {
 	case <-started:
 	case <-time.After(time.Second):
@@ -69,7 +69,7 @@ func TestScanSchedulerWaitsForPreviousCallback(t *testing.T) {
 	}
 	reset := make(chan struct{})
 	go func() {
-		scheduler.reset(context.Background(), 0, func() {})
+		scheduler.resetPlans(context.Background(), []scanPlan{{0, func() {}}})
 		close(reset)
 	}()
 	select {

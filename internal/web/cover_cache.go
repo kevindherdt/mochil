@@ -33,6 +33,9 @@ type coverCache struct {
 	mu            sync.Mutex
 	size          int64
 	sizeReady     bool
+	// optimizeHook, when set (tests only), runs once per optimizeTo call so a
+	// test can observe and pace the CPU-bound work without timing races.
+	optimizeHook func()
 }
 
 type cachedCover struct {
@@ -55,32 +58,37 @@ func (c *coverCache) legacyPath(libraryID, bookID string) string {
 
 func (c *coverCache) read(libraryID, bookID string) ([]byte, bool) {
 	path := c.path(libraryID, bookID)
-	data, err := os.ReadFile(path)
+	if data, err := os.ReadFile(path); err == nil {
+		now := time.Now()
+		_ = os.Chtimes(path, now, now)
+		return data, true
+	}
+	legacy := c.legacyPath(libraryID, bookID)
+	legacyData, err := os.ReadFile(legacy)
 	if err != nil {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		// A writer may have populated the optimized path while we waited.
-		if data, err = os.ReadFile(path); err == nil {
-			_ = os.Chtimes(path, time.Now(), time.Now())
-			return data, true
-		}
-		legacy := c.legacyPath(libraryID, bookID)
-		data, err = os.ReadFile(legacy)
-		if err != nil {
-			return nil, false
-		}
-		optimized, ok := c.optimize(data)
-		if !ok {
-			return nil, false
-		}
-		if c.writeLocked(path, optimized) == nil {
-			_ = os.Remove(legacy)
-		}
-		data = optimized
+		return nil, false
+	}
+	// The CPU-bound decode/resize/encode runs outside the lock, same as
+	// write(), so concurrent cover generation is not serialized onto one
+	// goroutine.
+	optimized, ok := c.optimize(legacyData)
+	if !ok {
+		return nil, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	// A writer may have populated the optimized path while we worked.
+	if data, err := os.ReadFile(path); err == nil {
+		now := time.Now()
+		_ = os.Chtimes(path, now, now)
+		return data, true
+	}
+	if c.writeLocked(path, optimized) == nil {
+		_ = os.Remove(legacy)
 	}
 	now := time.Now()
 	_ = os.Chtimes(path, now, now)
-	return data, true
+	return optimized, true
 }
 
 func (c *coverCache) write(libraryID, bookID string, original []byte) ([]byte, bool) {
@@ -155,6 +163,9 @@ func (c *coverCache) thumbnail(libraryID, id string, full []byte, width int) ([]
 }
 
 func (c *coverCache) optimizeTo(data []byte, maximumWidth, maximumHeight int) ([]byte, bool) {
+	if c.optimizeHook != nil {
+		c.optimizeHook()
+	}
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || config.Width <= 0 || config.Height <= 0 || int64(config.Width)*int64(config.Height) > maxCoverPixels {
 		return nil, false

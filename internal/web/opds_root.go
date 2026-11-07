@@ -13,11 +13,15 @@ import (
 )
 
 func (m *multiServer) catalog(w http.ResponseWriter, r *http.Request) {
+	libraryBooks := make([][]catalog.Book, len(m.libraries))
 	var allBooks []catalog.Book
-	for _, library := range m.libraries {
-		if library.Store != nil {
-			allBooks = append(allBooks, library.Store.Books()...)
+	for index, library := range m.libraries {
+		if library.Store == nil {
+			continue
 		}
+		books := library.Store.Books()
+		libraryBooks[index] = books
+		allBooks = append(allBooks, books...)
 	}
 	feed := m.root.feed("BoboBooks", "urn:opdshelf:root", allBooks)
 	if m.reading != nil && m.reading.Has(m.readingAccount(r), false) {
@@ -26,11 +30,11 @@ func (m *multiServer) catalog(w http.ResponseWriter, r *http.Request) {
 	if m.collections != nil && len(m.collections.list(m.readingAccount(r))) > 0 {
 		feed.Entries = append(feed.Entries, navEntry("Collections", "Curated books and series", m.root.href("/opds/collections"), updated(allBooks), "collections"))
 	}
-	for _, library := range m.libraries {
+	for index, library := range m.libraries {
 		if library.Store == nil {
 			continue
 		}
-		books := library.Store.Books()
+		books := libraryBooks[index]
 		href := m.root.href("/opds/libraries/" + url.PathEscape(library.ID))
 		description := fmt.Sprintf("%d items", len(books))
 		if library.Kind != "" {

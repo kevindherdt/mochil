@@ -106,3 +106,51 @@ func TestOPDSEntryTellsAReadAlongBookApart(t *testing.T) {
 		t.Fatalf("read-along book was not marked: %+v", narrated)
 	}
 }
+
+type countingBooksBackend struct {
+	books []catalog.Book
+	reads int
+}
+
+func (b *countingBooksBackend) Scan() (catalog.Stats, error) { return catalog.Stats{Books: len(b.books)}, nil }
+func (b *countingBooksBackend) Books() []catalog.Book {
+	b.reads++
+	return append([]catalog.Book(nil), b.books...)
+}
+func (b *countingBooksBackend) Book(id string) (catalog.Book, bool) {
+	for _, book := range b.books {
+		if book.ID == id {
+			return book, true
+		}
+	}
+	return catalog.Book{}, false
+}
+func (b *countingBooksBackend) Acquire(context.Context, catalog.Book) (catalog.Acquisition, error) {
+	return catalog.Acquisition{}, nil
+}
+
+// TestOPDSHandlersCloneTheCatalogueOnlyOnce guards against the catalog,
+// series, authors, titles, recent and search handlers cloning the whole
+// catalogue (store.Books() deep-copies it) more than once while serving a
+// single request.
+func TestOPDSHandlersCloneTheCatalogueOnlyOnce(t *testing.T) {
+	backend := &countingBooksBackend{books: []catalog.Book{
+		{ID: "one", Title: "One", Series: "Saga", AuthorSort: []string{"Writer"}},
+		{ID: "two", Title: "Two", Series: "Saga", AuthorSort: []string{"Other"}},
+	}}
+	handler, err := New(Config{}, backend, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/opds", "/opds/series", "/opds/authors", "/opds/titles", "/opds/recent", "/opds/search?q=one"} {
+		backend.reads = 0
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest("GET", path, nil))
+		if response.Code != 200 {
+			t.Fatalf("%s status %d: %s", path, response.Code, response.Body.String())
+		}
+		if backend.reads != 1 {
+			t.Fatalf("%s cloned the catalogue %d times, want 1", path, backend.reads)
+		}
+	}
+}

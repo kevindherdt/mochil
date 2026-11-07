@@ -46,6 +46,7 @@ import { createMusicDestinationState, restoreAudioDestination } from './destinat
 import { createLoadingHeightGuard } from './loading-height-guard.js?v=1'
 import { createAudioRootCatalogue } from './audio-root-catalogue.js?v=1'
 import { createAudioSurfaceControls } from './audio-surface-controls.js?v=5'
+import { applyMusicTrackWindow, musicTrackMarkup, musicTrackRenderMode } from './music-track-render.js?v=1'
 
 export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNavigation = () => {}, isLibraryVisible = () => true }) {
   mountAudioPlayer(document)
@@ -103,6 +104,15 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
   const localMusicWindow=createMusicCollectionWindow({onMore:render})
   const playbackOrder=createAudioPlaybackOrder({key,getQueue:()=>music.queue,getActive:()=>active})
   const {audiobookCard,context,musicAlbumRow,musicCard,row}=createAudioItemView({escapeHTML,relativePublishedDate,playlists:()=>music.playlists,isFavorite:item=>music.isFavorite(item),browse:()=>$('#music-browse')?.value})
+  function renderMusicTrackList(newItems, append) {
+    const covers = $('#music-layout').value === 'covers'
+    const markup = musicTrackMarkup(newItems, covers, musicCard, row)
+    const mode = musicTrackRenderMode(append)
+    $('#audio-items').classList.toggle('music-track-grid', covers)
+    const removed = applyMusicTrackWindow({ mode, markup, container: $('#audio-items'), trackWindow })
+    if (removed.start) { items.splice(0, removed.start); startOffset += removed.start }
+    if (removed.end) { items.splice(-removed.end, removed.end); nextCursor = '' }
+  }
   function render(newItems = items, append = false) {
     playerQueue.sync(music.queue, active)
     $('#audio-items').removeAttribute('aria-busy')
@@ -114,7 +124,7 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
     const spokenView=spokenMediaSurface?.({kind:activeKind,browse,items,podcast:{feeds:podcastFeeds,show:podcastCatalogue.show,episodes:podcastCatalogue.episodes,total:podcastCatalogue.total},audiobook:{group:audiobookCatalogue.group,books:audiobookCatalogue.books,groups:audiobookCatalogue.series,groupType:audiobookCatalogue.groupType},layouts:{podcasts:$('#podcast-layout').value,audiobookSeries:$('#audiobook-series-layout').value,audiobookItems:$('#audiobook-item-layout').value},search:activeSearch,natural,row,audiobookCard,escapeHTML})
     if(spokenView){$('#status').textContent=spokenView.status;$('#audio-items').innerHTML=spokenView.html}
     else if(activeKind==='music'&&browse!=='tracks') {const view=localMusicWindow.apply(musicLibraryView({browse,discovery,catalogue:musicCatalogue,playlists:music.playlists,selectedPlaylist:playlistController.selected,favorites:favoriteView(),queue:music.queue,items,layout:$('#music-layout').value,row,card:musicCard,albumRow:(item,index)=>musicAlbumRow(item,index),escapeHTML,loadErrors:music.loadErrors,collectionLimit:localMusicWindow.limit}));if(view){playlistController.setSelected(view.selectedPlaylist);$('#status').textContent=view.status;patchItems($('#audio-items'),view.html)}}
-    else if(activeKind==='music'&&browse==='tracks') {const covers=$('#music-layout').value==='covers',markup=newItems.map(item=>covers?musicCard(item):row(item)).join(''),mode=append===true?'append':append==='prepend'?'prepend':'replace';$('#audio-items').classList.toggle('music-track-grid',covers);if(mode==='replace'){trackWindow.reset();$('#audio-items').innerHTML=markup||'<p class="empty-state">Nothing found here yet.</p>'}else{const insertion=trackWindow.begin(mode);$('#audio-items').insertAdjacentHTML(mode==='append'?'beforeend':'afterbegin',markup);const removed=trackWindow.finish(insertion);if(removed.start){items.splice(0,removed.start);startOffset+=removed.start}if(removed.end){items.splice(-removed.end,removed.end);nextCursor=''}}}
+    else if(activeKind==='music'&&browse==='tracks') renderMusicTrackList(newItems,append)
     else $('#audio-items').innerHTML=groupedAudioHTML(items,{label:groupLabel,row,escapeHTML,music:activeKind==='music',total})
     $('#audio-items').querySelectorAll('.audio-glyph').forEach(el=>artwork(el,find(el)?.artwork_url))
     $('#audio-items').querySelectorAll('[data-art]').forEach(el=>artwork(el,el.dataset.art,el.matches('.music-group-heading-art,.music-playlist-heading>.music-playlist-art,.podcast-focus-art,.audiobook-focus-art')))

@@ -82,8 +82,3 @@ func (r *hardcoverRetries) due(now time.Time) []hardcoverJob {
 	return ready
 }
 
-func (r *hardcoverRetries) size() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.waiting)
-}

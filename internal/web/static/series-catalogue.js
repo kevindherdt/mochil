@@ -30,6 +30,7 @@ export function createSeriesCatalogue({
   document,
   escapeHTML,
   requestJSON,
+  createBoundedWindow,
   createContinuousPager,
   cards,
   collections,
@@ -46,6 +47,7 @@ export function createSeriesCatalogue({
   let total = 0;
   let loading = false;
   let pager;
+  let groupWindow;
   const detailPagers = new Set();
   const restore = createDetailRestore();
   const index = $("#series-index");
@@ -177,6 +179,17 @@ export function createSeriesCatalogue({
       });
   }
 
+  function onNodesRemoved(nodes) {
+    nodes.forEach((node) => {
+      cards.releaseCovers(node);
+      const pager = node.querySelector?.(".series-books")?._seriesPager;
+      if (pager) {
+        pager.disconnect();
+        detailPagers.delete(pager);
+      }
+    });
+  }
+
   function renderPage(series, append, search) {
     const start = groups.length;
     groups.push(...series);
@@ -187,36 +200,40 @@ export function createSeriesCatalogue({
       renderStatePanel(index, emptySpec({ noun: "series", query: $("#search")?.value || "", bucket }), stateHandlers(() => load(false)));
       return;
     }
-    if (getSeriesLayout() === "covers") {
-      if (!append) index.innerHTML = '<div class="series-cover-grid"></div>';
-      // A late page must not clobber a series that was opened meanwhile.
-      if (!index.querySelector(".series-cover-grid")) return;
-      index.querySelector(".series-cover-grid").insertAdjacentHTML(
-        "beforeend",
-        series
+    const covers = getSeriesLayout() === "covers";
+    const wrapperClass = covers ? "series-cover-grid" : "series-list";
+    const wrapperSelector = `.${wrapperClass}`;
+    if (!append) {
+      index.innerHTML = `<div class="virtual-spacer" data-top-spacer aria-hidden="true"></div><div class="${wrapperClass}"></div><div class="virtual-spacer" data-bottom-spacer aria-hidden="true"></div>`;
+      groupWindow = createBoundedWindow({
+        container: index.querySelector(wrapperSelector),
+        topSpacer: index.querySelector("[data-top-spacer]"),
+        bottomSpacer: index.querySelector("[data-bottom-spacer]"),
+        onRemove: onNodesRemoved,
+      });
+    }
+    const wrapper = index.querySelector(wrapperSelector);
+    // A late page must not clobber a series that was opened meanwhile.
+    if (!wrapper) return;
+    const markup = covers
+      ? series
           .map((item, position) => {
             const detail = context(item);
             const countLabel = `${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}`;
             const stack = item.count > 1 && item.cover_url ? ` is-stack" style="--stack-cover:url('${escapeHTML(encodeURI(item.cover_url))}')` : "";
             return `<article class="series-card${stack}" data-bucket="${escapeHTML(item.bucket || '#')}"><button data-index="${start + position}" aria-label="Open ${escapeHTML(item.name)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(item.name)}" alt="Representative cover for ${escapeHTML(item.name)}"><span class="series-count-badge" aria-label="${countLabel}">${item.count.toLocaleString()}</span></span><h2>${escapeHTML(item.name)}</h2>${detail ? `<p>${escapeHTML(detail)}</p>` : ""}</button><button class="collection-save series-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></article>`;
           })
-          .join(""),
-      );
-      bindCoverActions(search);
-      return;
-    }
-    if (!append) index.innerHTML = '<div class="series-list"></div>';
-    if (!index.querySelector(".series-list")) return;
-    index.querySelector(".series-list").insertAdjacentHTML(
-      "beforeend",
-      series
-        .map((item, position) => {
-          const detail = context(item);
-          return `<details class="series-row" data-index="${start + position}" data-bucket="${escapeHTML(item.bucket || '#')}"><summary><span><strong>${escapeHTML(item.name)}</strong>${detail ? `<small>${escapeHTML(detail)}</small>` : ""}</span><span class="series-count">${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}</span><span class="series-row-cover"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(item.name)}" alt=""></span><button class="collection-save series-row-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></summary><div class="series-books"><p>Loading books…</p></div></details>`;
-        })
-        .join(""),
-    );
-    bindListActions(search);
+          .join("")
+      : series
+          .map((item, position) => {
+            const detail = context(item);
+            return `<details class="series-row" data-index="${start + position}" data-bucket="${escapeHTML(item.bucket || '#')}"><summary><span><strong>${escapeHTML(item.name)}</strong>${detail ? `<small>${escapeHTML(detail)}</small>` : ""}</span><span class="series-count">${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}</span><span class="series-row-cover"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(item.name)}" alt=""></span><button class="collection-save series-row-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></summary><div class="series-books"><p>Loading books…</p></div></details>`;
+          })
+          .join("");
+    const insertion = groupWindow.begin("append");
+    wrapper.insertAdjacentHTML("beforeend", markup);
+    groupWindow.finish(insertion);
+    covers ? bindCoverActions(search) : bindListActions(search);
   }
 
   async function load(append = false) {

@@ -51,8 +51,6 @@ func Open(reader io.ReaderAt, size int64) (*Book, error) {
 	return book, nil
 }
 
-func (b *Book) Len() int { return len(b.spine) }
-
 func (b *Book) chapter(index int) (*chapterText, error) {
 	if index < 0 || index >= len(b.spine) {
 		return nil, ErrInvalid

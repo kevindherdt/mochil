@@ -22,12 +22,12 @@ export function createPublicationCatalogues({
     onNavigationChange, setCurrentBucket,
   })
   series = createSeriesCatalogue({
-    $, document, escapeHTML, requestJSON, createContinuousPager, cards, collections, libraryState,
+    $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager, cards, collections, libraryState,
     getBrowseMode, getSeriesLayout, getItemLayout, getActiveBucket,
     abortBooks: () => { books.abort(); authors?.abort(); continuing?.abort() },
   })
   authors = createAuthorCatalogue({
-    $, document, escapeHTML, requestJSON, createContinuousPager, cards, collections, libraryState,
+    $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager, cards, collections, libraryState,
     getBrowseMode, getItemLayout, getGroupLayout: getSeriesLayout, getActiveBucket,
     abortOthers: () => { books.abort(); series.abort(); continuing?.abort() },
   })

@@ -11,10 +11,25 @@ function deferred() {
   return { promise, resolve };
 }
 
-function fixture(requestJSON) {
+function windowedElement() {
+  return { innerHTML: "", insertAdjacentHTML(_where, markup) { this.innerHTML += markup } };
+}
+
+function fixture(requestJSON, { createBoundedWindow, getSeriesLayout = () => "covers", releaseCovers = () => {} } = {}) {
+  const seriesCoverGrid = windowedElement();
+  const seriesList = windowedElement();
+  const topSpacer = windowedElement();
+  const bottomSpacer = windowedElement();
   const index = {
     hidden: true,
     innerHTML: "",
+    querySelector(selector) {
+      if (selector === ".series-cover-grid") return seriesCoverGrid;
+      if (selector === ".series-list") return seriesList;
+      if (selector === "[data-top-spacer]") return topSpacer;
+      if (selector === "[data-bottom-spacer]") return bottomSpacer;
+      return null;
+    },
     querySelectorAll: () => [],
   };
   const elements = {
@@ -26,22 +41,28 @@ function fixture(requestJSON) {
     "#series-load-more": {},
   };
   let bookAborts = 0;
+  const defaultBoundedWindow = () => ({
+    reset() {},
+    begin() { return {}; },
+    finish() { return { start: 0, end: 0 }; },
+  });
   const catalogue = createSeriesCatalogue({
     $: (selector) => elements[selector],
-    document: { createElement() {} },
+    document: { createElement() { return { classList: { add() {} }, querySelector() { return null } } } },
     escapeHTML: String,
     requestJSON,
+    createBoundedWindow: createBoundedWindow || defaultBoundedWindow,
     createContinuousPager: () => ({ refresh() {} }),
     cards: {
       markup() {},
       bookmarkIcon: "bookmark",
       installCoverFallbacks() {},
-      releaseCovers() {},
+      releaseCovers,
     },
     collections: { installActions() {} },
     libraryState: { selected: () => "books" },
     getBrowseMode: () => "series",
-    getSeriesLayout: () => "covers",
+    getSeriesLayout,
     getItemLayout: () => "covers",
     getActiveBucket: () => "R",
     abortBooks: () => bookAborts++,
@@ -55,7 +76,7 @@ function fixture(requestJSON) {
     },
   });
   catalogue.bind();
-  return { catalogue, elements, getBookAborts: () => bookAborts };
+  return { catalogue, elements, getBookAborts: () => bookAborts, seriesCoverGrid, seriesList, topSpacer, bottomSpacer };
 }
 
 const response = (data, total = data.length) => ({
@@ -100,4 +121,39 @@ test("a superseded series response cannot replace newer state", async () => {
   requests[0].resolve(response([], 99));
   assert.equal(await first, false);
   assert.equal(elements["#status"].textContent, "Series under R");
+});
+
+test("the series grid is wrapped in a bounded window that releases trimmed covers", async () => {
+  const boundedWindowCalls = [];
+  const releasedNodes = [];
+  let onRemove;
+  const windowStub = {
+    reset() {},
+    begin(mode) { return { mode }; },
+    finish() {
+      onRemove(["trimmed-series-card"]);
+      return { start: 1, end: 0 };
+    },
+  };
+  const { catalogue, seriesCoverGrid, topSpacer, bottomSpacer } = fixture(
+    async (url) => {
+      if (url.startsWith("/api/series?")) return response([{ name: "Discworld", count: 3, library_id: "books", bucket: "D" }]);
+      throw new Error(`Unexpected request: ${url}`);
+    },
+    {
+      createBoundedWindow: (options) => {
+        boundedWindowCalls.push(options);
+        onRemove = options.onRemove;
+        return windowStub;
+      },
+      releaseCovers: (node) => releasedNodes.push(node),
+    },
+  );
+  assert.equal(await catalogue.load(), true);
+  assert.equal(boundedWindowCalls.length, 1, "the series catalogue hands its grid to createBoundedWindow");
+  assert.equal(boundedWindowCalls[0].container, seriesCoverGrid);
+  assert.equal(boundedWindowCalls[0].topSpacer, topSpacer);
+  assert.equal(boundedWindowCalls[0].bottomSpacer, bottomSpacer);
+  assert.match(seriesCoverGrid.innerHTML, /Discworld/);
+  assert.ok(releasedNodes.includes("trimmed-series-card"), "nodes trimmed by the window release their cover resources");
 });

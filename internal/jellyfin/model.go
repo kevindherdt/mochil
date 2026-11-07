@@ -12,10 +12,6 @@ func ID(kind, value string) string {
 	sum := sha256.Sum256([]byte("bobobooks-jellyfin\x00" + kind + "\x00" + value))
 	return hex.EncodeToString(sum[:16])
 }
-func Token(username, password, server string) string {
-	sum := sha256.Sum256([]byte(username + "\x00" + password + "\x00" + server))
-	return hex.EncodeToString(sum[:])
-}
 
 type User struct {
 	Name, ServerID, ID string
