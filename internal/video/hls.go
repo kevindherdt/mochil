@@ -276,9 +276,9 @@ func (s *HLSStore) start(file *os.File, item Item, audioIndex int, quality HLSQu
 // EnsureSegment redirects an active encoder to a distant uncached part of the
 // movie. Stable segment numbers let every seek share the same persistent cache.
 func (s *HLSStore) EnsureSegment(file *os.File, item Item, audioIndex int, quality HLSQuality, segment int) error {
-	if segment < 0 {
+	if segment < 0 || item.Duration > 0 && float64(segment*hlsSegmentSeconds) >= item.Duration+hlsSegmentSeconds {
 		_ = file.Close()
-		return errors.New("invalid HLS segment")
+		return errors.New("invalid HLS segment") // past the end: never start an encoder there
 	}
 	key := s.Key(item, audioIndex, quality)
 	directory := filepath.Join(s.root, key)

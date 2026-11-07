@@ -75,9 +75,9 @@ func (e *Engine) Start(file *os.File, request Request) (string, error) {
 }
 
 func (e *Engine) Ensure(file *os.File, request Request, segment int) error {
-	if segment < 0 {
+	if segment < 0 || request.Source.Duration > 0 && float64(segment*e.segmentSeconds) >= request.Source.Duration+float64(e.segmentSeconds) {
 		closeFile(file)
-		return errors.New("invalid HLS segment")
+		return errors.New("invalid HLS segment") // past the end: never start an encoder there
 	}
 	key := e.Key(request)
 	if key == "" {

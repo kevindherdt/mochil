@@ -242,3 +242,28 @@ func TestHLSFailureUsesRetryCooldown(t *testing.T) {
 		t.Fatalf("immediate retry was not cooled down: %v", err)
 	}
 }
+
+func TestHLSSegmentPastTheEndStartsNoEncoder(t *testing.T) {
+	root := t.TempDir()
+	script := filepath.Join(root, "encoder.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(root, "source.mkv")
+	if err := os.WriteFile(source, []byte("video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := NewHLSStore(filepath.Join(root, "hls"), script, 1<<20, 2, 1080, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	item := Item{LibraryID: "movies", ID: "short", Revision: "one", Duration: 120, Audio: []AudioStream{{Index: 1}}}
+	file, _ := os.Open(source)
+	if err := store.EnsureSegment(file, item, 1, HLSQualityHigh, 99999); err == nil {
+		t.Fatal("a segment far past the end must be refused")
+	}
+	if len(store.Jobs()) != 0 {
+		t.Fatalf("an encoder was started: %v", store.Jobs())
+	}
+}
