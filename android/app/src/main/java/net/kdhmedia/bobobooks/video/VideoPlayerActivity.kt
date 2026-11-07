@@ -28,12 +28,10 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TimeBar
 import androidx.media3.ui.TrackSelectionDialogBuilder
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.diagnostics.PerformanceDiagnostics
 import net.kdhmedia.bobobooks.playback.shouldPersistPeriodicProgress
@@ -53,9 +51,9 @@ class VideoPlayerActivity : ComponentActivity() {
     private lateinit var playerOverlay: VideoPlayerOverlay
     private lateinit var playerView: PlayerView
     private lateinit var scrubPreview: VideoScrubPreviewView
-    private var scrubPreviewJob: Job? = null
-    private var scrubPreviewSecond: Int? = null
-    private val scrubPreviewCache = BoundedLruCache<String, android.graphics.Bitmap>(maxEntries = 24)
+    private val scrubController by lazy {
+        VideoScrubController(lifecycleScope, BoundedLruCache(maxEntries = 24)) { seconds, bitmap -> scrubPreview.showFrame(seconds, bitmap) }
+    }
     private var closeRequested = false
     private val progressReporter by lazy {
         VideoProgressReporter(lifecycleScope, journal = deviceCredential?.let { videoProgressJournalOrNull(this, it) },
@@ -430,31 +428,14 @@ class VideoPlayerActivity : ComponentActivity() {
         val current = player ?: return
         val entry = playbackEntries.getOrNull(current.currentMediaItemIndex) ?: return
         val durationSeconds = current.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1_000.0) ?: entry.durationSeconds
-        val seconds = quantizedVideoPreviewSeconds(positionMs, durationSeconds) ?: return hideScrubPreview()
-        scrubPreview.showPosition((positionMs / 1_000L).toInt())
-        if (scrubPreviewSecond == seconds) return
-        scrubPreviewSecond = seconds
-        scrubPreviewJob?.cancel()
-        val cacheKey = videoScrubPreviewCacheKey(entry, seconds)
-        scrubPreviewCache.get(cacheKey)?.let { cached ->
-            scrubPreview.showFrame(seconds, cached)
-            return
-        }
-        val credential = deviceCredential ?: return
         val requestedIndex = current.currentMediaItemIndex
-        scrubPreviewJob = lifecycleScope.launch(Dispatchers.IO) {
-            val bitmap = runCatching { loadVideoPreview(credential.serverUrl, credential.token, entry, seconds) }.getOrNull() ?: return@launch
-            scrubPreviewCache.put(cacheKey, bitmap)
-            withContext(Dispatchers.Main) {
-                if (player?.currentMediaItemIndex == requestedIndex && scrubPreviewSecond == seconds) scrubPreview.showFrame(seconds, bitmap)
-            }
-        }
+        val seconds = scrubController.request(entry, positionMs, durationSeconds, deviceCredential) { player?.currentMediaItemIndex == requestedIndex }
+            ?: return hideScrubPreview()
+        scrubPreview.showPosition((positionMs / 1_000L).toInt())
     }
 
     private fun hideScrubPreview() {
-        scrubPreviewJob?.cancel()
-        scrubPreviewJob = null
-        scrubPreviewSecond = null
+        scrubController.cancel()
         if (this::scrubPreview.isInitialized) scrubPreview.hidePreview()
     }
 

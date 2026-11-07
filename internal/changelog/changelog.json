@@ -1,1219 +1,1265 @@
 {
- "entries": [
-  {
-   "component": "web",
-   "version": "2026.11.29",
-   "date": "2026-11-07",
-   "fixed": [
-    "Library editor: choosing it from the menu now opens it in the same tab, like Hermes, instead of a separate window, so the app feels like one place"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.28",
-   "date": "2026-11-07",
-   "fixed": [
-    "Ask Hermes about ISBNs and Hardcover matches: one run now goes through every eligible book, one small question each (no more limit of 40; Stop keeps what is done), and a book Hermes could not settle is not asked about again on the next run"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.27",
-   "date": "2026-11-07",
-   "new": [
-    "Library editor: while Hermes is asked about ISBNs or Hardcover matches, the status line shows a spinner and which book it is on (question 3 of up to 40), so a slow answer no longer looks like nothing is happening; a tool that cannot start (for example no helper model set in Settings, Hermes) now says so in a highlighted box"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.26",
-   "date": "2026-11-07",
-   "fixed": [
-    "Updates and restarts: the server now waits for requests in progress (such as a saved reading position) to finish before it stops"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.25",
-   "date": "2026-11-07",
-   "fixed": [
-    "Security: signing in through the Jellyfin-compatible route now locks out an address after ten wrong passwords, like the normal sign-in"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.24",
-   "date": "2026-11-07",
-   "fixed": [
-    "Podcasts: removing a feed while another refresh is running no longer risks a crash or overwriting a different feed, and a retention policy changed during a refresh is no longer lost"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.23",
-   "date": "2026-11-07",
-   "fixed": [
-    "Video and audio streaming: asking for a part far beyond the end of a file no longer starts a conversion at a position that does not exist"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.22",
-   "date": "2026-11-07",
-   "fixed": [
-    "Narration: renaming or deleting a voice on a server without a voice folder now answers 'no such voice' instead of failing"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.21",
-   "date": "2026-11-07",
-   "fixed": [
-    "Read-aloud: leaving a page in the middle of a sentence no longer leaves the speech worker behind as a stuck process"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.20",
-   "date": "2026-11-06",
-   "new": [
-    "Narration voices: ordinary accounts no longer see the buttons to make, rename or delete a voice or to set the default voice; administrators keep them"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.19",
-   "date": "2026-11-06",
-   "new": [
-    "Vault: ordinary accounts see the shared vault read-only (no edit controls); the wiki stays each person's own notes, open to everyone"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.18",
-   "date": "2026-11-06",
-   "new": [
-    "Metadata repair: a repaired EPUB keeps its file permissions (it became owner-only before, which could lock other programs out of the library) and is swapped in with a single atomic step"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.17",
-   "date": "2026-11-06",
-   "new": [
-    "Shared notes and voices: only administrators can change the wiki and vault pages or make a new narration voice from a recording; everyone can still read and listen"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.16",
-   "date": "2026-11-06",
-   "new": [
-    "Security: podcast artwork and episodes from a feed are only served as pictures or audio/video, so a hostile feed cannot make the server hand out a script or page"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.15",
-   "date": "2026-11-06",
-   "new": [
-    "KOReader plugin: reading progress now saves for every account, not only the first one",
-    "Collections: a failed save or a book from another library now shows the right message instead of \"not found\""
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.14",
-   "date": "2026-11-06",
-   "new": [
-    "KOReader sync: repeated wrong keys for one user from one address are now blocked for 15 minutes, as on the website login"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.13",
-   "date": "2026-11-06",
-   "new": [
-    "Security: phones signed in to ordinary accounts can no longer change server-wide settings (podcast feeds, narration voices); only administrators can, as on the website",
-    "Sign-in: a client that has not sent a password yet no longer counts as a failed attempt, so it cannot lock everyone out",
-    "Accounts: passwords are limited to 72 characters, with a clear message"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.117",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes chat: leaving to a library that no longer exists no longer jumps the app around later",
-    "Cleanup: unused code removed"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.12",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes avatar: changing the background or size on two devices at once can no longer lose a change",
-    "Hermes avatar: a size change made just before switching avatars is saved to the right one",
-    "Music: if a file-name change fails part-way and some files cannot be put back, Undo can still retry",
-    "Cleanup: unused code removed"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.116",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes avatar: four new cosy scenes, Rainy window, Desk at night, Bookshop loft and Balcony dusk"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.11",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes avatar: four new cosy scenes, Rainy window, Desk at night, Bookshop loft and Balcony dusk"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.115",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes avatar: the Size slider goes much smaller"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.10",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes avatar: the Size slider goes much smaller"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.114",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes chat: with the Transparent background she stands in the chat itself, in front of the messages, with no box around her",
-    "Hermes avatar: big models like Alexia and Sparkle now show up on the phone"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.09",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes chat: with the Transparent background she stands in the chat itself, in front of the text, with no box or border",
-    "Hermes avatar: models with huge pictures (Alexia, Sparkle, Ice girl) are served smaller, so they show on phones; the originals are untouched"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.113",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes chat: the Home / library switcher is in the top bar",
-    "Hermes avatar: the saved background now shows (it was invisible)",
-    "Hermes avatar: the backgrounds are drawn scenes, the Cosy room is a room",
-    "Hermes avatar: a Transparent background, so she lives inside the chat"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.08",
-   "date": "2026-11-06",
-   "new": [
-    "Hermes chat: a Home / library switcher in the top bar, so there is a way out",
-    "Hermes avatar: the backgrounds are drawn scenes, the Cosy room is a room",
-    "Hermes avatar: a Transparent background, so she lives inside the chat"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.112",
-   "date": "2026-11-05",
-   "new": [
-    "Hermes avatar: shows the background and position saved on the website, and Chat settings can change both"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.111",
-   "date": "2026-11-05",
-   "new": [
-    "Hermes chat follows the new Voice and Quick actions switches from Settings, Hermes"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.07",
-   "date": "2026-11-05",
-   "new": [
-    "Hermes chat: Remember now sits under your own message, like hers",
-    "Settings, Hermes: Voice and Quick actions switches",
-    "Wiki: on wide screens the page text no longer drops into the outline column",
-    "Hermes chat: pick a background behind the avatar (six built-in scenes or your own picture) and zoom and move her in the frame"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.06",
-   "date": "2026-11-05",
-   "new": [
-    "Settings, Hermes: switch single abilities on or off (play from library, home control, radio and speakers, memory)",
-    "The Hermes and Avatar tabs now appear and disappear as soon as you flip their module switch",
-    "Settings, Hermes: a read-only list of the plugins, skills and tool servers she has installed (needs the small helper in tools/hermes-inventory)",
-    "Settings, Hermes, Find more: search the Hermes plugin and skill catalogs and install official or verified ones, added switched off; community ones are shown but not installable here"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.110",
-   "date": "2026-11-05",
-   "new": [
-    "Tapping Play on a song that is already loaded pauses or resumes it, and all the songs of an answer are queued so you can skip between them"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.109",
-   "date": "2026-11-05",
-   "new": [
-    "Play cards stay in the chat, so a song can be played again later, and they show the cover",
-    "Finding a song forgives a typo and ignores words like 'library'"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.108",
-   "date": "2026-11-05",
-   "new": [
-    "Asking the assistant to play something from your library is answered at once, even on the slow night model, and tapping Play stops her voice"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.107",
-   "date": "2026-11-04",
-   "new": [
-    "Ask the assistant to play a song, audiobook or podcast and a Play card appears under her answer; tap it to play in the app's own player"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.05",
-   "date": "2026-11-04",
-   "new": [
-    "Ask the assistant to play a song, audiobook or podcast and she finds it in your library: a Play card appears under her answer"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.106",
-   "date": "2026-11-04",
-   "new": [
-    "The assistant chat now says what she is doing at home in plain words: 'Controlling the home', 'Checking a device', 'Looking at the home's devices'"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.04",
-   "date": "2026-11-04",
-   "new": [
-    "The Hermes chat shows what she is doing at home in plain words (Controlling the home, Checking a device) while she works"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.105",
-   "date": "2026-11-04",
-   "fixed": [
-    "Talking with the assistant: if the microphone is taken away while you talk (a call, a Bluetooth change, another app), the app now stops listening and says so, instead of possibly closing and sending you to the home screen"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.104",
-   "date": "2026-11-04",
-   "fixed": [
-    "The assistant chat could close and throw you back to the home screen while she was speaking. The avatar's page could be stopped by the phone for memory, and that closed the whole app. Now the app stays open, the avatar switches itself off and a note says how to turn it back on"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.103",
-   "date": "2026-11-04",
-   "new": [
-    "Chat settings: the gear in the assistant chat now holds everything in one sheet. New: choose which character appears above the chat (the same choice as on the website). The avatar switch, reading aloud, voice, hands-free and interrupt settings are there too"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.102",
-   "date": "2026-11-04",
-   "new": [
-    "Quick actions in the assistant chat: the + button next to the message box offers What's new in my library, What should I read next, Tell me about a book (pick one from a search), and Polish my text. A new chat also shows the first two as buttons",
-    "Each one sends your question together with what your library knows (recent books, what you are reading or finished, one book's description). The context is folded under the message as 'Library context sent with this', so you can always see exactly what she was given"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.101",
-   "date": "2026-11-04",
-   "fixed": [
-    "Assistant chat: deleting or renaming a chat that fails now says so instead of doing nothing",
-    "Deleting the chat she is still answering now ends the reply first and checks again a minute later, because Hermes saves a chat when its reply finishes and could bring it back"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.100",
-   "date": "2026-11-04",
-   "new": [
-    "Her avatar in the chat: the same Live2D character as on the website, above the conversation. She blinks, sways, shows a mood from what she says, and her mouth moves with her voice as it plays. It steps aside while you type, and 'Show her avatar' in the voice settings switches it off",
-    "The avatar and its files come from your own server and are only for administrator devices; the app never loads anything from other sites. Very large models (8192-pixel textures) can fail on weaker phones"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.99",
-   "date": "2026-11-04",
-   "fixed": [
-    "Chat with your assistant: when the connection drops while she is answering (for example 'Software caused connection abort'), the app now waits for the reply the server saved and shows it, instead of ending with an error"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.98",
-   "date": "2026-11-03",
-   "new": [
-    "Talk with your assistant in the app: the microphone button listens, your speech is turned into text on your own server, and she answers out loud, sentence by sentence as the reply is written. The app asks for the microphone only when you tap it",
-    "Hands-free conversation listens again after each answer (say 'stop' to end it), with an option to interrupt her by speaking. Listening and speech stop when you leave the screen",
-    "Voice settings in the chat: read replies aloud, choose her voice, hands-free and interrupt. A Read aloud button sits under each of her messages"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.97",
-   "date": "2026-11-03",
-   "new": [
-    "Chat with your assistant in the app: open it from the library menu (named after her, for example Lyana). Replies stream in, with a Waiting note while she is slow, a list of your chats to reopen, rename or delete, and a Remember button on any message",
-    "What she remembers: the heart in the chat shows what she has picked up about you",
-    "Only an administrator's device is offered the chat, and it needs the Hermes module switched on in the server"
-   ]
-  },
-  {
-   "component": "web",
-   "version": "2026.11.03",
-   "date": "2026-11-03",
-   "new": [
-    "Hermes chat (optional module): talk to your Hermes Agent from the website at /hermes, with streaming replies, stop, and a list of conversations. Hermes keeps the memory; BoboBooks only relays the chat and keeps the Hermes key on the server",
-    "Switch it on in Settings → Modules after adding hermes.url and hermes.key to the config",
-    "Only administrators can use the Hermes chat, and it talks to a separate Hermes profile (its own memory, no terminal or file tools) so your main Hermes is unaffected",
-    "Settings has a Hermes tab: address, key (write-only), model, the assistant's name, and a persona you can start from a template and edit, with a Test connection button",
-    "Chats are saved on the server (as Hermes sessions): start a chat on one device and open it on another; rename or delete from the list. A reply that finishes after you close the tab is still saved",
-    "Hermes can read replies aloud with Pocket TTS: switch on 'Read replies aloud' in the voice options, or press Read aloud under any message. Speech starts after the first sentence and keeps going while the rest is written, and she answers in short spoken sentences while it is on",
-    "Settings, Narration has a Default voice with its own Save button: used by the Hermes chat and as the starting voice in the reader",
-    "Talk to Hermes: the microphone button records you, the server turns your speech into text with a local Whisper model (nothing leaves your server), and she answers out loud. Optional hands-free conversation that listens again after each answer (say 'stop' to end it), and an option to interrupt her by speaking",
-    "Avatar module (Settings, Modules): a Live2D character beside the Hermes chat that blinks, sways, shows blush or love from her words and moves her mouth with her voice. Add model folders to the avatar folder and choose one in Settings, Avatar",
-    "Hermes chat shows what she is doing before she answers (searching the web, reading a page, remembering) as small live steps above her reply",
-    "Avatar: switch avatars from the chat's voice options, give each avatar its own voice (Settings, Avatar), and a full-screen voice mode with a big avatar, small captions and one microphone button",
-    "Hermes chat has a settings cogwheel: change her voice, switch avatars and turn on reading aloud, hands-free and interrupt on the fly (also inside the full-screen voice mode)",
-    "Faster speech in the Hermes chat: her voice now streams, so you hear the first sound about half a second after a sentence is ready instead of waiting for the whole sentence",
-    "Hermes quick actions: the + button next to the message box sends a question together with library context (what's new, what to read next, details of a book you pick), and a Polish my text starter. The context is shown folded under your message so you can see what she was given",
-    "Hermes chat: a slow answer no longer breaks the connection. While she is still working, the page shows a Waiting step with the seconds, and a failure after that point is shown in the chat instead of as a broken stream",
-    "Hermes chat: \"What she remembers\" in the sidebar lists what she has picked up about you, and a Remember button on any message saves it to her memory (needs hermes.memory_bank in the config; memories stay on your server)"
-   ],
-   "changes": [
-    "The Hermes menu entry opens in the same window, and the back arrow returns to where you were",
-    "Hermes chat redesigned: avatar and name, grouped conversation list (Today, Yesterday, Earlier), typing indicator, copy button, lists and links in replies, a growing message box, and voice options shown as 'coming next'"
-   ],
-   "fixed": [
-    "The Hermes page is no longer cached for a day, so updates show up straight away; the status line now says what is wrong when it cannot connect"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.96",
-   "date": "2026-11-03",
-   "new": [
-    "A changelog: the update card in Settings lists what each release changed, and the server keeps the full history at /api/changelog"
-   ],
-   "fixed": [
-    "The update card now shows release notes (they were not being read)"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.95",
-   "date": "2026-11-03",
-   "changes": [
-    "Diagnostics upload in small batches",
-    "A batch the server refuses is dropped instead of blocking every later send"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.94",
-   "date": "2026-11-03",
-   "changes": [
-    "Header icons (layout, search, view) are passed as data, so the cover/list button always shows and applies the current choice",
-    "Reproduced and verified on the emulator"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.93",
-   "date": "2026-11-03",
-   "changes": [
-    "Back from Settings returns to Collections or Sources when Settings was opened from there"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.92",
-   "date": "2026-11-03",
-   "changes": [
-    "The Collections cover/list button flips whatever is current at the moment of the tap"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.91",
-   "date": "2026-11-03",
-   "changes": [
-    "The combined Collections place puts its cover/list button beside the switcher, like the libraries"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.90",
-   "date": "2026-11-03",
-   "changes": [
-    "Long-press a collection to rename or delete it",
-    "Smart and series-held collections are labelled instead of offering Add",
-    "One covers/list choice for every Collections view, and changing it no longer empties an open collection"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.89",
-   "date": "2026-11-03",
-   "changes": [
-    "TV nav panel opens as a rounded Plex-style panel with a Libraries heading and a light pill on the focused entry",
-    "Round Mark watched button on movies"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.88",
-   "date": "2026-11-03",
-   "changes": [
-    "Saved is removed everywhere (screen, view model, repository, start-screen button, OPDS bookmark icon)"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.87",
-   "date": "2026-11-02",
-   "changes": [
-    "Movies, shows and anime share one card and one flat list row",
-    "Progress lines end without the stray dot",
-    "The header layout button always reads the current state"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.86",
-   "date": "2026-11-02",
-   "changes": [
-    "Back from a collection opened in the combined Collections place returns to all collections"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.85",
-   "date": "2026-11-02",
-   "changes": [
-    "Saved is gone from the menu",
-    "Collections is one place listing every collection from every library, each marked with its library's icon"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.84",
-   "date": "2026-11-02",
-   "changes": [
-    "A library always opens on a full view",
-    "In progress and Collections are no longer remembered as the place to start"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.83",
-   "date": "2026-11-02",
-   "changes": [
-    "The plain book list is dense (small cover, title, author, percent)",
-    "Books inside a series or under an author are a table led by the series number"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.82",
-   "date": "2026-11-02",
-   "changes": [
-    "Collections show stacked covers like the web",
-    "The View sheet groups by series, authors or none, with an in-progress filter",
-    "Collections moves to the switcher menu"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.81",
-   "date": "2026-11-02",
-   "changes": [
-    "The View menu is a small sheet of chips",
-    "The list layout is flat rows with hairlines",
-    "Collections follow the covers/list switch"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.80",
-   "date": "2026-11-02",
-   "changes": [
-    "Book libraries lose the tab row",
-    "One View menu picks series, authors, in progress, collections or all books by title, author, series or recently added"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.79",
-   "date": "2026-11-02",
-   "changes": [
-    "Swipe left and right between the book tabs"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.78",
-   "date": "2026-11-02",
-   "changes": [
-    "Book screens put search and options beside the library switcher, the tabs get the whole row below, and the switcher row is shorter"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.77",
-   "date": "2026-11-02",
-   "changes": [
-    "TV show and movie art sits upper right with the facts (year, runtime, genres, age rating, TMDB score) on the left",
-    "Media screens put search and layout in the switcher row"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.76",
-   "date": "2026-11-02",
-   "changes": [
-    "The theme family chips wrap instead of squeezing the last one into a thin column"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.75",
-   "date": "2026-11-02",
-   "changes": [
-    "Holding Select on a TV card opens the menu without the release starting playback"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.74",
-   "date": "2026-11-02",
-   "changes": [
-    "Library counts in the switcher menu use thousands separators"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.73",
-   "date": "2026-11-02",
-   "changes": [
-    "The library pill row is one compact icon switcher with a menu of Home, libraries, Saved, Sources and Settings",
-    "Every theme but e-ink gets the soft accent glow"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.68",
-   "date": "2026-11-02",
-   "changes": [
-    "Cover cards in a row are the same height (title two lines, one detail line)"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.67",
-   "date": "2026-11-02",
-   "changes": [
-    "Home mixes reading, watching and listening in one Jump back in list with a coloured type icon",
-    "Finished stays last"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.66",
-   "date": "2026-11-02",
-   "changes": [
-    "Back to the bordered show cards on the phone, matching the rest of the app"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.65",
-   "date": "2026-11-02",
-   "changes": [
-    "Phone show grid is borderless posters with an unwatched count badge and year and season count beneath"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.64",
-   "date": "2026-11-02",
-   "changes": [
-    "Browse views (Continue, Series, Authors…) are tabs in the header instead of a hidden menu"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.63",
-   "date": "2026-11-02",
-   "changes": [
-    "Now Playing sits on the cover's backdrop with rounded artwork and a quieter header"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.62",
-   "date": "2026-11-02",
-   "changes": [
-    "Book screens get the focused-cover backdrop and tighter cover tiles"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.61",
-   "date": "2026-11-02",
-   "changes": [
-    "Podcast screens get the focused-art backdrop and smaller show tiles"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.60",
-   "date": "2026-11-02",
-   "changes": [
-    "Podcasts play through the device stream route instead of the web route that rejects the device token"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.59",
-   "date": "2026-11-02",
-   "changes": [
-    "Video player seek bar in the TV accent, thicker with a larger handle"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.58",
-   "date": "2026-11-02",
-   "changes": [
-    "A TMDB backdrop fills the screen instead of being drawn as a poster card"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.57",
-   "date": "2026-11-02",
-   "changes": [
-    "Show and movie pages open on the title's backdrop with a compact title, story, Play and season buttons, and a rail of episode cards"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.56",
-   "date": "2026-11-02",
-   "changes": [
-    "Library order rows in Settings are plain rows with Up, Down and Shown/Hidden buttons the remote can reach"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.54",
-   "date": "2026-11-02",
-   "changes": [
-    "No Rotate or Picture in picture in the TV video menu",
-    "Music borrows the focused cover's colours as a glow, and screens without art get a soft ambient glow"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.53",
-   "date": "2026-11-02",
-   "changes": [
-    "Reorder the rail's libraries in Settings",
-    "Home cards use the same poster-and-caption card as the shelves"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.52",
-   "date": "2026-11-02",
-   "changes": [
-    "Full-screen blurred backdrop of the focused title behind Home and the video shelves, compact title and synopsis, unfocused cards step back"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.51",
-   "date": "2026-11-02",
-   "changes": [
-    "Poster walls use smaller cards, about seven to a row like Plex"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.50",
-   "date": "2026-11-02",
-   "changes": [
-    "Movies, TV and Anime are always a poster wall, matched or not",
-    "Episodes inside a show stay wide"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.49",
-   "date": "2026-11-02",
-   "changes": [
-    "A shelf of matched TMDB posters becomes a poster wall (tall cards, title and year beneath) like Plex and Emby"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.48",
-   "date": "2026-11-02",
-   "changes": [
-    "Tall TMDB posters sit whole on wide tiles instead of being cropped",
-    "Video shelves drop the library title and let the spotlight art run behind the top bar"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.47",
-   "date": "2026-11-02",
-   "changes": [
-    "Spotlight scrolls with the shelf instead of clipping cards, more room above the now-playing bar",
-    "Playback failures report their error code, exception type and HTTP status"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.46",
-   "date": "2026-11-02",
-   "changes": [
-    "Warm amber accent on the near-black TV theme",
-    "Home tiles back to their size"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.45",
-   "date": "2026-11-02",
-   "changes": [
-    "Home drops the repeated Continue watching label and gives the room to larger tiles",
-    "Audio playback diagnostics name parsing, track and unspecified errors"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.44",
-   "date": "2026-11-02",
-   "changes": [
-    "Wide cards for video, captions under audio/book covers, frosted rail and dock, slim progress bars, TV action buttons, grid no longer wobbles when moving focus"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.42",
-   "date": "2026-11-02",
-   "changes": [
-    "Near-black cinema colours on TV (artwork carries the colour, theme accent kept)"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.41",
-   "date": "2026-11-02",
-   "changes": [
-    "Movie and show shelves open with a spotlight over the focused poster (art, title, year, length, synopsis)"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.40",
-   "date": "2026-11-02",
-   "changes": [
-    "No repeated or 0% watched lines on Home",
-    "Synopsis shows under the focused tile when known"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.39",
-   "date": "2026-11-02",
-   "changes": [
-    "Home backdrop follows the focused tile with title and progress over it",
-    "Continue rows as wide art tiles",
-    "Release leftovers (Bluray-1080p, tags) and '1 episodes' cleaned from TV titles",
-    "Settings update buttons keep focus while checking and the install button takes focus"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.38",
-   "date": "2026-11-02",
-   "changes": [
-    "Poster-first cards with the title on a shade over the art and animated focus",
-    "The focused item's length no longer sits in the header",
-    "Rail and content clear of TV overscan"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.37",
-   "date": "2026-11-02",
-   "changes": [
-    "Show screen (poster, story, Play/Resume, season pills, episode rows with progress) and movie detail page",
-    "No stray focus rectangles on pills and rail"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.36",
-   "date": "2026-11-02",
-   "changes": [
-    "Focus grows and settles with a short animation, rail opens smoothly, full-screen glow off on TV for smoother navigation, Settings fits the screen and follows focus, slimmer playback dock"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.35",
-   "date": "2026-11-02",
-   "changes": [
-    "Persistent left navigation rail (Home, every library, Settings) replaces the top pills and the per-screen back rail",
-    "Left reaches it from anywhere and lands on the current screen",
-    "Back from the rail goes Home",
-    "Focus lands on the first card when a library loads"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.31",
-   "date": "2026-11-02",
-   "changes": [
-    "Media tiles fill their cell with true poster/square/16:9 art, larger type, finished badge, wider spacing",
-    "Singular book counts",
-    "Episode tiles drop the repeated show name"
-   ],
-   "tv": true
-  },
-  {
-   "component": "android",
-   "version": "0.18.30",
-   "date": "2026-11-02",
-   "changes": [
-    "Sign-in screen scrolls on small screens",
-    "Selected browse pill scrolls into view",
-    "Maestro emulator flows and debug-only test certificate"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.28",
-   "date": "2026-11-02",
-   "changes": [
-    "Tighter browse pills so Collections is not clipped"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.27",
-   "date": "2026-11-01",
-   "changes": [
-    "Stacked series covers sit centred in their card"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.26",
-   "date": "2026-11-01",
-   "changes": [
-    "Series stack shows the cover itself, tilted and darkened, behind the front one"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.25",
-   "date": "2026-11-01",
-   "changes": [
-    "All four browse pills fit",
-    "Layout switch moves into the menu",
-    "Stacked series covers show more of the pile"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.24",
-   "date": "2026-11-01",
-   "changes": [
-    "Settings grouped into titled cards",
-    "Series covers stacked and tilted"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.23",
-   "date": "2026-11-01",
-   "changes": [
-    "Settings tabs as pills, server row with Connected label, theme swatches"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.22",
-   "date": "2026-10-31",
-   "changes": [
-    "Authors, Collections, Music, Podcast and Video grids as bordered cards"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.21",
-   "date": "2026-10-31",
-   "changes": [
-    "Books browse as Series/Authors/All/Collections pills",
-    "Bordered cover cards with a collect button"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.20",
-   "date": "2026-10-31",
-   "changes": [
-    "Book and video lists as cards, shimmer on covers, on hold/dropped label"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.19",
-   "date": "2026-10-31",
-   "changes": [
-    "Wiki recent list is computed once per tree, not on every redraw"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.18",
-   "date": "2026-10-31",
-   "changes": [
-    "Home cards, loading shimmer and a rounded settings surface"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.17",
-   "date": "2026-10-31",
-   "changes": [
-    "Wiki lists the pages edited last above the tree"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.16",
-   "date": "2026-10-31",
-   "changes": [
-    "Finished list on Home with Restore"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.15",
-   "date": "2026-10-31",
-   "changes": [
-    "Reading status in the book options (reading, read, on hold, dropped, unread) and an On hold & dropped list on Home with Resume"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.13",
-   "date": "2026-10-29",
-   "changes": [
-    "Podcast shows say when their feed could not be refreshed"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.12",
-   "date": "2026-10-29",
-   "changes": [
-    "Audio and subtitle pickers in the video player no longer crash (AppCompat dialog theme)"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.11",
-   "date": "2026-10-29",
-   "changes": [
-    "Fix the new video player layout failing to load (play/pause must be an ImageButton)"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.10",
-   "date": "2026-10-29",
-   "changes": [
-    "Video player reports why the new layout could not load"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.9",
-   "date": "2026-10-29",
-   "changes": [
-    "New phone video player layout"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.8",
-   "date": "2026-10-29",
-   "changes": [
-    "Video player title follows the episode",
-    "Release notes and version"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.7",
-   "date": "2026-10-28",
-   "changes": [
-    "Failed converted stream falls back to the original",
-    "Small songs are not re-encoded"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.6",
-   "date": "2026-10-28",
-   "changes": [
-    "Music always starts from the beginning"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.5",
-   "date": "2026-10-28",
-   "changes": [
-    "Tidy Settings categories, read-aloud speed defaults"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.4",
-   "date": "2026-10-27",
-   "changes": [
-    "One-hand tap zones keep a menu strip",
-    "Tap zones and sharper text in Settings"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.3",
-   "date": "2026-10-27",
-   "changes": [
-    "Instant swipes, tap zones, read from here"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.2",
-   "date": "2026-10-27",
-   "changes": [
-    "Home badges, reduce animations, sharper text"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.1",
-   "date": "2026-10-27",
-   "changes": [
-    "Mark read-along books, start reading from the page"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.18.0",
-   "date": "2026-10-27",
-   "changes": [
-    "Play a read-along book's own recording"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.17.1",
-   "date": "2026-10-27",
-   "changes": [
-    "Fix the reader crashing when narration starts"
-   ]
-  },
-  {
-   "component": "android",
-   "version": "0.17.0",
-   "date": "2026-10-27",
-   "changes": [
-    "Read aloud in the book reader"
-   ]
-  }
- ]
+  "entries": [
+    {
+      "component": "android",
+      "version": "0.18.118",
+      "date": "2026-11-07",
+      "fixed": [
+        "The app now properly signs you out of background activity (downloads, playback, progress sync) once a device is revoked, instead of quietly retrying forever",
+        "Closed a minor path-traversal gap in the Hermes avatar view"
+      ],
+      "performance": [
+        "Comic pages no longer redecode every time the screen redraws",
+        "The Hermes chat screen scrolls more smoothly and decrypts messages less often",
+        "WebDAV browsing and video scrubbing feel snappier"
+      ],
+      "changes": [
+        "Cleaned up duplicated code and inconsistent library categorization behind the scenes"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.31",
+      "date": "2026-11-07",
+      "performance": [
+        "Reading, listening, and watching progress now save much faster on large libraries",
+        "Book covers generate faster when several are missing from cache at once",
+        "The library feed and collections load faster by not rebuilding the catalogue multiple times per request",
+        "Transcoded video and podcast caches clean up old data faster",
+        "Importing from a folder no longer slows down the more files it has already seen"
+      ],
+      "fixed": [
+        "Author and series lists no longer slow down the longer you scroll",
+        "Series and progress info in list view is now read correctly by screen readers"
+      ],
+      "changes": [
+        "Removed several small pieces of unused code"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.30",
+      "date": "2026-11-07",
+      "fixed": [
+        "Signing out when the server briefly can't save sessions no longer silently claims success; you get a clear retry message instead",
+        "Signing in can no longer slip through while a sign-out from another device is still being recorded",
+        "A podcast download that failed right as a retry started no longer gets mislabeled as 'still stopping'"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.29",
+      "date": "2026-11-07",
+      "fixed": [
+        "Library editor: choosing it from the menu now opens it in the same tab, like Hermes, instead of a separate window, so the app feels like one place"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.28",
+      "date": "2026-11-07",
+      "fixed": [
+        "Ask Hermes about ISBNs and Hardcover matches: one run now goes through every eligible book, one small question each (no more limit of 40; Stop keeps what is done), and a book Hermes could not settle is not asked about again on the next run"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.27",
+      "date": "2026-11-07",
+      "new": [
+        "Library editor: while Hermes is asked about ISBNs or Hardcover matches, the status line shows a spinner and which book it is on (question 3 of up to 40), so a slow answer no longer looks like nothing is happening; a tool that cannot start (for example no helper model set in Settings, Hermes) now says so in a highlighted box"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.26",
+      "date": "2026-11-07",
+      "fixed": [
+        "Updates and restarts: the server now waits for requests in progress (such as a saved reading position) to finish before it stops"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.25",
+      "date": "2026-11-07",
+      "fixed": [
+        "Security: signing in through the Jellyfin-compatible route now locks out an address after ten wrong passwords, like the normal sign-in"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.24",
+      "date": "2026-11-07",
+      "fixed": [
+        "Podcasts: removing a feed while another refresh is running no longer risks a crash or overwriting a different feed, and a retention policy changed during a refresh is no longer lost"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.23",
+      "date": "2026-11-07",
+      "fixed": [
+        "Video and audio streaming: asking for a part far beyond the end of a file no longer starts a conversion at a position that does not exist"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.22",
+      "date": "2026-11-07",
+      "fixed": [
+        "Narration: renaming or deleting a voice on a server without a voice folder now answers 'no such voice' instead of failing"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.21",
+      "date": "2026-11-07",
+      "fixed": [
+        "Read-aloud: leaving a page in the middle of a sentence no longer leaves the speech worker behind as a stuck process"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.20",
+      "date": "2026-11-06",
+      "new": [
+        "Narration voices: ordinary accounts no longer see the buttons to make, rename or delete a voice or to set the default voice; administrators keep them"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.19",
+      "date": "2026-11-06",
+      "new": [
+        "Vault: ordinary accounts see the shared vault read-only (no edit controls); the wiki stays each person's own notes, open to everyone"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.18",
+      "date": "2026-11-06",
+      "new": [
+        "Metadata repair: a repaired EPUB keeps its file permissions (it became owner-only before, which could lock other programs out of the library) and is swapped in with a single atomic step"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.17",
+      "date": "2026-11-06",
+      "new": [
+        "Shared notes and voices: only administrators can change the wiki and vault pages or make a new narration voice from a recording; everyone can still read and listen"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.16",
+      "date": "2026-11-06",
+      "new": [
+        "Security: podcast artwork and episodes from a feed are only served as pictures or audio/video, so a hostile feed cannot make the server hand out a script or page"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.15",
+      "date": "2026-11-06",
+      "new": [
+        "KOReader plugin: reading progress now saves for every account, not only the first one",
+        "Collections: a failed save or a book from another library now shows the right message instead of \"not found\""
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.14",
+      "date": "2026-11-06",
+      "new": [
+        "KOReader sync: repeated wrong keys for one user from one address are now blocked for 15 minutes, as on the website login"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.13",
+      "date": "2026-11-06",
+      "new": [
+        "Security: phones signed in to ordinary accounts can no longer change server-wide settings (podcast feeds, narration voices); only administrators can, as on the website",
+        "Sign-in: a client that has not sent a password yet no longer counts as a failed attempt, so it cannot lock everyone out",
+        "Accounts: passwords are limited to 72 characters, with a clear message"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.117",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes chat: leaving to a library that no longer exists no longer jumps the app around later",
+        "Cleanup: unused code removed"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.12",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes avatar: changing the background or size on two devices at once can no longer lose a change",
+        "Hermes avatar: a size change made just before switching avatars is saved to the right one",
+        "Music: if a file-name change fails part-way and some files cannot be put back, Undo can still retry",
+        "Cleanup: unused code removed"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.116",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes avatar: four new cosy scenes, Rainy window, Desk at night, Bookshop loft and Balcony dusk"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.11",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes avatar: four new cosy scenes, Rainy window, Desk at night, Bookshop loft and Balcony dusk"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.115",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes avatar: the Size slider goes much smaller"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.10",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes avatar: the Size slider goes much smaller"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.114",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes chat: with the Transparent background she stands in the chat itself, in front of the messages, with no box around her",
+        "Hermes avatar: big models like Alexia and Sparkle now show up on the phone"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.09",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes chat: with the Transparent background she stands in the chat itself, in front of the text, with no box or border",
+        "Hermes avatar: models with huge pictures (Alexia, Sparkle, Ice girl) are served smaller, so they show on phones; the originals are untouched"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.113",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes chat: the Home / library switcher is in the top bar",
+        "Hermes avatar: the saved background now shows (it was invisible)",
+        "Hermes avatar: the backgrounds are drawn scenes, the Cosy room is a room",
+        "Hermes avatar: a Transparent background, so she lives inside the chat"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.08",
+      "date": "2026-11-06",
+      "new": [
+        "Hermes chat: a Home / library switcher in the top bar, so there is a way out",
+        "Hermes avatar: the backgrounds are drawn scenes, the Cosy room is a room",
+        "Hermes avatar: a Transparent background, so she lives inside the chat"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.112",
+      "date": "2026-11-05",
+      "new": [
+        "Hermes avatar: shows the background and position saved on the website, and Chat settings can change both"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.111",
+      "date": "2026-11-05",
+      "new": [
+        "Hermes chat follows the new Voice and Quick actions switches from Settings, Hermes"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.07",
+      "date": "2026-11-05",
+      "new": [
+        "Hermes chat: Remember now sits under your own message, like hers",
+        "Settings, Hermes: Voice and Quick actions switches",
+        "Wiki: on wide screens the page text no longer drops into the outline column",
+        "Hermes chat: pick a background behind the avatar (six built-in scenes or your own picture) and zoom and move her in the frame"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.06",
+      "date": "2026-11-05",
+      "new": [
+        "Settings, Hermes: switch single abilities on or off (play from library, home control, radio and speakers, memory)",
+        "The Hermes and Avatar tabs now appear and disappear as soon as you flip their module switch",
+        "Settings, Hermes: a read-only list of the plugins, skills and tool servers she has installed (needs the small helper in tools/hermes-inventory)",
+        "Settings, Hermes, Find more: search the Hermes plugin and skill catalogs and install official or verified ones, added switched off; community ones are shown but not installable here"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.110",
+      "date": "2026-11-05",
+      "new": [
+        "Tapping Play on a song that is already loaded pauses or resumes it, and all the songs of an answer are queued so you can skip between them"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.109",
+      "date": "2026-11-05",
+      "new": [
+        "Play cards stay in the chat, so a song can be played again later, and they show the cover",
+        "Finding a song forgives a typo and ignores words like 'library'"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.108",
+      "date": "2026-11-05",
+      "new": [
+        "Asking the assistant to play something from your library is answered at once, even on the slow night model, and tapping Play stops her voice"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.107",
+      "date": "2026-11-04",
+      "new": [
+        "Ask the assistant to play a song, audiobook or podcast and a Play card appears under her answer; tap it to play in the app's own player"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.05",
+      "date": "2026-11-04",
+      "new": [
+        "Ask the assistant to play a song, audiobook or podcast and she finds it in your library: a Play card appears under her answer"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.106",
+      "date": "2026-11-04",
+      "new": [
+        "The assistant chat now says what she is doing at home in plain words: 'Controlling the home', 'Checking a device', 'Looking at the home's devices'"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.04",
+      "date": "2026-11-04",
+      "new": [
+        "The Hermes chat shows what she is doing at home in plain words (Controlling the home, Checking a device) while she works"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.105",
+      "date": "2026-11-04",
+      "fixed": [
+        "Talking with the assistant: if the microphone is taken away while you talk (a call, a Bluetooth change, another app), the app now stops listening and says so, instead of possibly closing and sending you to the home screen"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.104",
+      "date": "2026-11-04",
+      "fixed": [
+        "The assistant chat could close and throw you back to the home screen while she was speaking. The avatar's page could be stopped by the phone for memory, and that closed the whole app. Now the app stays open, the avatar switches itself off and a note says how to turn it back on"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.103",
+      "date": "2026-11-04",
+      "new": [
+        "Chat settings: the gear in the assistant chat now holds everything in one sheet. New: choose which character appears above the chat (the same choice as on the website). The avatar switch, reading aloud, voice, hands-free and interrupt settings are there too"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.102",
+      "date": "2026-11-04",
+      "new": [
+        "Quick actions in the assistant chat: the + button next to the message box offers What's new in my library, What should I read next, Tell me about a book (pick one from a search), and Polish my text. A new chat also shows the first two as buttons",
+        "Each one sends your question together with what your library knows (recent books, what you are reading or finished, one book's description). The context is folded under the message as 'Library context sent with this', so you can always see exactly what she was given"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.101",
+      "date": "2026-11-04",
+      "fixed": [
+        "Assistant chat: deleting or renaming a chat that fails now says so instead of doing nothing",
+        "Deleting the chat she is still answering now ends the reply first and checks again a minute later, because Hermes saves a chat when its reply finishes and could bring it back"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.100",
+      "date": "2026-11-04",
+      "new": [
+        "Her avatar in the chat: the same Live2D character as on the website, above the conversation. She blinks, sways, shows a mood from what she says, and her mouth moves with her voice as it plays. It steps aside while you type, and 'Show her avatar' in the voice settings switches it off",
+        "The avatar and its files come from your own server and are only for administrator devices; the app never loads anything from other sites. Very large models (8192-pixel textures) can fail on weaker phones"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.99",
+      "date": "2026-11-04",
+      "fixed": [
+        "Chat with your assistant: when the connection drops while she is answering (for example 'Software caused connection abort'), the app now waits for the reply the server saved and shows it, instead of ending with an error"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.98",
+      "date": "2026-11-03",
+      "new": [
+        "Talk with your assistant in the app: the microphone button listens, your speech is turned into text on your own server, and she answers out loud, sentence by sentence as the reply is written. The app asks for the microphone only when you tap it",
+        "Hands-free conversation listens again after each answer (say 'stop' to end it), with an option to interrupt her by speaking. Listening and speech stop when you leave the screen",
+        "Voice settings in the chat: read replies aloud, choose her voice, hands-free and interrupt. A Read aloud button sits under each of her messages"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.97",
+      "date": "2026-11-03",
+      "new": [
+        "Chat with your assistant in the app: open it from the library menu (named after her, for example Lyana). Replies stream in, with a Waiting note while she is slow, a list of your chats to reopen, rename or delete, and a Remember button on any message",
+        "What she remembers: the heart in the chat shows what she has picked up about you",
+        "Only an administrator's device is offered the chat, and it needs the Hermes module switched on in the server"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.03",
+      "date": "2026-11-03",
+      "new": [
+        "Hermes chat (optional module): talk to your Hermes Agent from the website at /hermes, with streaming replies, stop, and a list of conversations. Hermes keeps the memory; BoboBooks only relays the chat and keeps the Hermes key on the server",
+        "Switch it on in Settings \u2192 Modules after adding hermes.url and hermes.key to the config",
+        "Only administrators can use the Hermes chat, and it talks to a separate Hermes profile (its own memory, no terminal or file tools) so your main Hermes is unaffected",
+        "Settings has a Hermes tab: address, key (write-only), model, the assistant's name, and a persona you can start from a template and edit, with a Test connection button",
+        "Chats are saved on the server (as Hermes sessions): start a chat on one device and open it on another; rename or delete from the list. A reply that finishes after you close the tab is still saved",
+        "Hermes can read replies aloud with Pocket TTS: switch on 'Read replies aloud' in the voice options, or press Read aloud under any message. Speech starts after the first sentence and keeps going while the rest is written, and she answers in short spoken sentences while it is on",
+        "Settings, Narration has a Default voice with its own Save button: used by the Hermes chat and as the starting voice in the reader",
+        "Talk to Hermes: the microphone button records you, the server turns your speech into text with a local Whisper model (nothing leaves your server), and she answers out loud. Optional hands-free conversation that listens again after each answer (say 'stop' to end it), and an option to interrupt her by speaking",
+        "Avatar module (Settings, Modules): a Live2D character beside the Hermes chat that blinks, sways, shows blush or love from her words and moves her mouth with her voice. Add model folders to the avatar folder and choose one in Settings, Avatar",
+        "Hermes chat shows what she is doing before she answers (searching the web, reading a page, remembering) as small live steps above her reply",
+        "Avatar: switch avatars from the chat's voice options, give each avatar its own voice (Settings, Avatar), and a full-screen voice mode with a big avatar, small captions and one microphone button",
+        "Hermes chat has a settings cogwheel: change her voice, switch avatars and turn on reading aloud, hands-free and interrupt on the fly (also inside the full-screen voice mode)",
+        "Faster speech in the Hermes chat: her voice now streams, so you hear the first sound about half a second after a sentence is ready instead of waiting for the whole sentence",
+        "Hermes quick actions: the + button next to the message box sends a question together with library context (what's new, what to read next, details of a book you pick), and a Polish my text starter. The context is shown folded under your message so you can see what she was given",
+        "Hermes chat: a slow answer no longer breaks the connection. While she is still working, the page shows a Waiting step with the seconds, and a failure after that point is shown in the chat instead of as a broken stream",
+        "Hermes chat: \"What she remembers\" in the sidebar lists what she has picked up about you, and a Remember button on any message saves it to her memory (needs hermes.memory_bank in the config; memories stay on your server)"
+      ],
+      "changes": [
+        "The Hermes menu entry opens in the same window, and the back arrow returns to where you were",
+        "Hermes chat redesigned: avatar and name, grouped conversation list (Today, Yesterday, Earlier), typing indicator, copy button, lists and links in replies, a growing message box, and voice options shown as 'coming next'"
+      ],
+      "fixed": [
+        "The Hermes page is no longer cached for a day, so updates show up straight away; the status line now says what is wrong when it cannot connect"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.96",
+      "date": "2026-11-03",
+      "new": [
+        "A changelog: the update card in Settings lists what each release changed, and the server keeps the full history at /api/changelog"
+      ],
+      "fixed": [
+        "The update card now shows release notes (they were not being read)"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.95",
+      "date": "2026-11-03",
+      "changes": [
+        "Diagnostics upload in small batches",
+        "A batch the server refuses is dropped instead of blocking every later send"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.94",
+      "date": "2026-11-03",
+      "changes": [
+        "Header icons (layout, search, view) are passed as data, so the cover/list button always shows and applies the current choice",
+        "Reproduced and verified on the emulator"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.93",
+      "date": "2026-11-03",
+      "changes": [
+        "Back from Settings returns to Collections or Sources when Settings was opened from there"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.92",
+      "date": "2026-11-03",
+      "changes": [
+        "The Collections cover/list button flips whatever is current at the moment of the tap"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.91",
+      "date": "2026-11-03",
+      "changes": [
+        "The combined Collections place puts its cover/list button beside the switcher, like the libraries"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.90",
+      "date": "2026-11-03",
+      "changes": [
+        "Long-press a collection to rename or delete it",
+        "Smart and series-held collections are labelled instead of offering Add",
+        "One covers/list choice for every Collections view, and changing it no longer empties an open collection"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.89",
+      "date": "2026-11-03",
+      "changes": [
+        "TV nav panel opens as a rounded Plex-style panel with a Libraries heading and a light pill on the focused entry",
+        "Round Mark watched button on movies"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.88",
+      "date": "2026-11-03",
+      "changes": [
+        "Saved is removed everywhere (screen, view model, repository, start-screen button, OPDS bookmark icon)"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.87",
+      "date": "2026-11-02",
+      "changes": [
+        "Movies, shows and anime share one card and one flat list row",
+        "Progress lines end without the stray dot",
+        "The header layout button always reads the current state"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.86",
+      "date": "2026-11-02",
+      "changes": [
+        "Back from a collection opened in the combined Collections place returns to all collections"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.85",
+      "date": "2026-11-02",
+      "changes": [
+        "Saved is gone from the menu",
+        "Collections is one place listing every collection from every library, each marked with its library's icon"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.84",
+      "date": "2026-11-02",
+      "changes": [
+        "A library always opens on a full view",
+        "In progress and Collections are no longer remembered as the place to start"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.83",
+      "date": "2026-11-02",
+      "changes": [
+        "The plain book list is dense (small cover, title, author, percent)",
+        "Books inside a series or under an author are a table led by the series number"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.82",
+      "date": "2026-11-02",
+      "changes": [
+        "Collections show stacked covers like the web",
+        "The View sheet groups by series, authors or none, with an in-progress filter",
+        "Collections moves to the switcher menu"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.81",
+      "date": "2026-11-02",
+      "changes": [
+        "The View menu is a small sheet of chips",
+        "The list layout is flat rows with hairlines",
+        "Collections follow the covers/list switch"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.80",
+      "date": "2026-11-02",
+      "changes": [
+        "Book libraries lose the tab row",
+        "One View menu picks series, authors, in progress, collections or all books by title, author, series or recently added"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.79",
+      "date": "2026-11-02",
+      "changes": [
+        "Swipe left and right between the book tabs"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.78",
+      "date": "2026-11-02",
+      "changes": [
+        "Book screens put search and options beside the library switcher, the tabs get the whole row below, and the switcher row is shorter"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.77",
+      "date": "2026-11-02",
+      "changes": [
+        "TV show and movie art sits upper right with the facts (year, runtime, genres, age rating, TMDB score) on the left",
+        "Media screens put search and layout in the switcher row"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.76",
+      "date": "2026-11-02",
+      "changes": [
+        "The theme family chips wrap instead of squeezing the last one into a thin column"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.75",
+      "date": "2026-11-02",
+      "changes": [
+        "Holding Select on a TV card opens the menu without the release starting playback"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.74",
+      "date": "2026-11-02",
+      "changes": [
+        "Library counts in the switcher menu use thousands separators"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.73",
+      "date": "2026-11-02",
+      "changes": [
+        "The library pill row is one compact icon switcher with a menu of Home, libraries, Saved, Sources and Settings",
+        "Every theme but e-ink gets the soft accent glow"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.68",
+      "date": "2026-11-02",
+      "changes": [
+        "Cover cards in a row are the same height (title two lines, one detail line)"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.67",
+      "date": "2026-11-02",
+      "changes": [
+        "Home mixes reading, watching and listening in one Jump back in list with a coloured type icon",
+        "Finished stays last"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.66",
+      "date": "2026-11-02",
+      "changes": [
+        "Back to the bordered show cards on the phone, matching the rest of the app"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.65",
+      "date": "2026-11-02",
+      "changes": [
+        "Phone show grid is borderless posters with an unwatched count badge and year and season count beneath"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.64",
+      "date": "2026-11-02",
+      "changes": [
+        "Browse views (Continue, Series, Authors\u2026) are tabs in the header instead of a hidden menu"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.63",
+      "date": "2026-11-02",
+      "changes": [
+        "Now Playing sits on the cover's backdrop with rounded artwork and a quieter header"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.62",
+      "date": "2026-11-02",
+      "changes": [
+        "Book screens get the focused-cover backdrop and tighter cover tiles"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.61",
+      "date": "2026-11-02",
+      "changes": [
+        "Podcast screens get the focused-art backdrop and smaller show tiles"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.60",
+      "date": "2026-11-02",
+      "changes": [
+        "Podcasts play through the device stream route instead of the web route that rejects the device token"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.59",
+      "date": "2026-11-02",
+      "changes": [
+        "Video player seek bar in the TV accent, thicker with a larger handle"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.58",
+      "date": "2026-11-02",
+      "changes": [
+        "A TMDB backdrop fills the screen instead of being drawn as a poster card"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.57",
+      "date": "2026-11-02",
+      "changes": [
+        "Show and movie pages open on the title's backdrop with a compact title, story, Play and season buttons, and a rail of episode cards"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.56",
+      "date": "2026-11-02",
+      "changes": [
+        "Library order rows in Settings are plain rows with Up, Down and Shown/Hidden buttons the remote can reach"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.54",
+      "date": "2026-11-02",
+      "changes": [
+        "No Rotate or Picture in picture in the TV video menu",
+        "Music borrows the focused cover's colours as a glow, and screens without art get a soft ambient glow"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.53",
+      "date": "2026-11-02",
+      "changes": [
+        "Reorder the rail's libraries in Settings",
+        "Home cards use the same poster-and-caption card as the shelves"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.52",
+      "date": "2026-11-02",
+      "changes": [
+        "Full-screen blurred backdrop of the focused title behind Home and the video shelves, compact title and synopsis, unfocused cards step back"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.51",
+      "date": "2026-11-02",
+      "changes": [
+        "Poster walls use smaller cards, about seven to a row like Plex"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.50",
+      "date": "2026-11-02",
+      "changes": [
+        "Movies, TV and Anime are always a poster wall, matched or not",
+        "Episodes inside a show stay wide"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.49",
+      "date": "2026-11-02",
+      "changes": [
+        "A shelf of matched TMDB posters becomes a poster wall (tall cards, title and year beneath) like Plex and Emby"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.48",
+      "date": "2026-11-02",
+      "changes": [
+        "Tall TMDB posters sit whole on wide tiles instead of being cropped",
+        "Video shelves drop the library title and let the spotlight art run behind the top bar"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.47",
+      "date": "2026-11-02",
+      "changes": [
+        "Spotlight scrolls with the shelf instead of clipping cards, more room above the now-playing bar",
+        "Playback failures report their error code, exception type and HTTP status"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.46",
+      "date": "2026-11-02",
+      "changes": [
+        "Warm amber accent on the near-black TV theme",
+        "Home tiles back to their size"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.45",
+      "date": "2026-11-02",
+      "changes": [
+        "Home drops the repeated Continue watching label and gives the room to larger tiles",
+        "Audio playback diagnostics name parsing, track and unspecified errors"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.44",
+      "date": "2026-11-02",
+      "changes": [
+        "Wide cards for video, captions under audio/book covers, frosted rail and dock, slim progress bars, TV action buttons, grid no longer wobbles when moving focus"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.42",
+      "date": "2026-11-02",
+      "changes": [
+        "Near-black cinema colours on TV (artwork carries the colour, theme accent kept)"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.41",
+      "date": "2026-11-02",
+      "changes": [
+        "Movie and show shelves open with a spotlight over the focused poster (art, title, year, length, synopsis)"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.40",
+      "date": "2026-11-02",
+      "changes": [
+        "No repeated or 0% watched lines on Home",
+        "Synopsis shows under the focused tile when known"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.39",
+      "date": "2026-11-02",
+      "changes": [
+        "Home backdrop follows the focused tile with title and progress over it",
+        "Continue rows as wide art tiles",
+        "Release leftovers (Bluray-1080p, tags) and '1 episodes' cleaned from TV titles",
+        "Settings update buttons keep focus while checking and the install button takes focus"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.38",
+      "date": "2026-11-02",
+      "changes": [
+        "Poster-first cards with the title on a shade over the art and animated focus",
+        "The focused item's length no longer sits in the header",
+        "Rail and content clear of TV overscan"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.37",
+      "date": "2026-11-02",
+      "changes": [
+        "Show screen (poster, story, Play/Resume, season pills, episode rows with progress) and movie detail page",
+        "No stray focus rectangles on pills and rail"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.36",
+      "date": "2026-11-02",
+      "changes": [
+        "Focus grows and settles with a short animation, rail opens smoothly, full-screen glow off on TV for smoother navigation, Settings fits the screen and follows focus, slimmer playback dock"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.35",
+      "date": "2026-11-02",
+      "changes": [
+        "Persistent left navigation rail (Home, every library, Settings) replaces the top pills and the per-screen back rail",
+        "Left reaches it from anywhere and lands on the current screen",
+        "Back from the rail goes Home",
+        "Focus lands on the first card when a library loads"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.31",
+      "date": "2026-11-02",
+      "changes": [
+        "Media tiles fill their cell with true poster/square/16:9 art, larger type, finished badge, wider spacing",
+        "Singular book counts",
+        "Episode tiles drop the repeated show name"
+      ],
+      "tv": true
+    },
+    {
+      "component": "android",
+      "version": "0.18.30",
+      "date": "2026-11-02",
+      "changes": [
+        "Sign-in screen scrolls on small screens",
+        "Selected browse pill scrolls into view",
+        "Maestro emulator flows and debug-only test certificate"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.28",
+      "date": "2026-11-02",
+      "changes": [
+        "Tighter browse pills so Collections is not clipped"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.27",
+      "date": "2026-11-01",
+      "changes": [
+        "Stacked series covers sit centred in their card"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.26",
+      "date": "2026-11-01",
+      "changes": [
+        "Series stack shows the cover itself, tilted and darkened, behind the front one"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.25",
+      "date": "2026-11-01",
+      "changes": [
+        "All four browse pills fit",
+        "Layout switch moves into the menu",
+        "Stacked series covers show more of the pile"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.24",
+      "date": "2026-11-01",
+      "changes": [
+        "Settings grouped into titled cards",
+        "Series covers stacked and tilted"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.23",
+      "date": "2026-11-01",
+      "changes": [
+        "Settings tabs as pills, server row with Connected label, theme swatches"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.22",
+      "date": "2026-10-31",
+      "changes": [
+        "Authors, Collections, Music, Podcast and Video grids as bordered cards"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.21",
+      "date": "2026-10-31",
+      "changes": [
+        "Books browse as Series/Authors/All/Collections pills",
+        "Bordered cover cards with a collect button"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.20",
+      "date": "2026-10-31",
+      "changes": [
+        "Book and video lists as cards, shimmer on covers, on hold/dropped label"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.19",
+      "date": "2026-10-31",
+      "changes": [
+        "Wiki recent list is computed once per tree, not on every redraw"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.18",
+      "date": "2026-10-31",
+      "changes": [
+        "Home cards, loading shimmer and a rounded settings surface"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.17",
+      "date": "2026-10-31",
+      "changes": [
+        "Wiki lists the pages edited last above the tree"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.16",
+      "date": "2026-10-31",
+      "changes": [
+        "Finished list on Home with Restore"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.15",
+      "date": "2026-10-31",
+      "changes": [
+        "Reading status in the book options (reading, read, on hold, dropped, unread) and an On hold & dropped list on Home with Resume"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.13",
+      "date": "2026-10-29",
+      "changes": [
+        "Podcast shows say when their feed could not be refreshed"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.12",
+      "date": "2026-10-29",
+      "changes": [
+        "Audio and subtitle pickers in the video player no longer crash (AppCompat dialog theme)"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.11",
+      "date": "2026-10-29",
+      "changes": [
+        "Fix the new video player layout failing to load (play/pause must be an ImageButton)"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.10",
+      "date": "2026-10-29",
+      "changes": [
+        "Video player reports why the new layout could not load"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.9",
+      "date": "2026-10-29",
+      "changes": [
+        "New phone video player layout"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.8",
+      "date": "2026-10-29",
+      "changes": [
+        "Video player title follows the episode",
+        "Release notes and version"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.7",
+      "date": "2026-10-28",
+      "changes": [
+        "Failed converted stream falls back to the original",
+        "Small songs are not re-encoded"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.6",
+      "date": "2026-10-28",
+      "changes": [
+        "Music always starts from the beginning"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.5",
+      "date": "2026-10-28",
+      "changes": [
+        "Tidy Settings categories, read-aloud speed defaults"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.4",
+      "date": "2026-10-27",
+      "changes": [
+        "One-hand tap zones keep a menu strip",
+        "Tap zones and sharper text in Settings"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.3",
+      "date": "2026-10-27",
+      "changes": [
+        "Instant swipes, tap zones, read from here"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.2",
+      "date": "2026-10-27",
+      "changes": [
+        "Home badges, reduce animations, sharper text"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.1",
+      "date": "2026-10-27",
+      "changes": [
+        "Mark read-along books, start reading from the page"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.18.0",
+      "date": "2026-10-27",
+      "changes": [
+        "Play a read-along book's own recording"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.17.1",
+      "date": "2026-10-27",
+      "changes": [
+        "Fix the reader crashing when narration starts"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "0.17.0",
+      "date": "2026-10-27",
+      "changes": [
+        "Read aloud in the book reader"
+      ]
+    }
+  ]
 }

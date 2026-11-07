@@ -15,6 +15,11 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal fun quantizedVideoPreviewSeconds(positionMs: Long, durationSeconds: Double, intervalSeconds: Int = 10): Int? {
     if (!durationSeconds.isFinite() || durationSeconds <= 0.0 || intervalSeconds <= 0) return null
@@ -85,6 +90,50 @@ internal class BoundedLruCache<K, V : Any>(private val maxEntries: Int = 24) {
  *  video does not serve a stale frame) plus the quantized second. */
 internal fun videoScrubPreviewCacheKey(entry: VideoPlaybackEntry, seconds: Int): String =
     "${entry.libraryId}\u0000${entry.itemId}\u0000${entry.revision}\u0000$seconds"
+
+/** Coordinates one scrub-preview request at a time: quantizes the position, serves from
+ *  [cache] on a hit, or fetches on a miss and posts the frame back only if the caller confirms
+ *  (via [isCurrent]) the request is still relevant by the time it lands. Extracted out of
+ *  VideoPlayerActivity to keep that file within the project's module-size budget. */
+internal class VideoScrubController(
+    private val scope: CoroutineScope,
+    private val cache: BoundedLruCache<String, Bitmap>,
+    private val onFrame: (Int, Bitmap) -> Unit,
+) {
+    private var job: Job? = null
+    var currentSecond: Int? = null
+        private set
+
+    fun request(
+        entry: VideoPlaybackEntry,
+        positionMs: Long,
+        durationSeconds: Double,
+        credential: net.kdhmedia.bobobooks.auth.DeviceCredential?,
+        isCurrent: () -> Boolean,
+    ): Int? {
+        val seconds = quantizedVideoPreviewSeconds(positionMs, durationSeconds) ?: return null
+        if (currentSecond == seconds) return seconds
+        currentSecond = seconds
+        job?.cancel()
+        val cacheKey = videoScrubPreviewCacheKey(entry, seconds)
+        cache.get(cacheKey)?.let { onFrame(seconds, it); return seconds }
+        val cred = credential ?: return seconds
+        job = scope.launch(Dispatchers.IO) {
+            val bitmap = runCatching { loadVideoPreview(cred.serverUrl, cred.token, entry, seconds) }.getOrNull() ?: return@launch
+            cache.put(cacheKey, bitmap)
+            withContext(Dispatchers.Main) {
+                if (isCurrent() && currentSecond == seconds) onFrame(seconds, bitmap)
+            }
+        }
+        return seconds
+    }
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        currentSecond = null
+    }
+}
 
 internal class VideoScrubPreviewView(context: Context) : FrameLayout(context) {
     private val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
