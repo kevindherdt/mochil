@@ -80,6 +80,7 @@ class AnnotationClient {
         try {
             if (body != null) connection.outputStream.use { it.write(body) }
             val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
             if (status !in 200..299) error("The server returned $status while synchronizing annotations.")
             decode(JSONObject(connection.inputStream.use { it.readBoundedResponseText() }))
         } finally {

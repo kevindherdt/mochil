@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import net.kdhmedia.bobobooks.catalogue.LibraryShellProjection
+import net.kdhmedia.bobobooks.catalogue.LibraryKind
+import net.kdhmedia.bobobooks.catalogue.LibraryCategory
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
@@ -37,11 +39,13 @@ private enum class TvRoute { Home, Library, NowPlaying, Settings }
 
 internal enum class TvResumeRefresh { Libraries, Dashboard, VideoProgress }
 
+/** Delegates to [LibraryKind] so "which kinds get a resume refresh" can never drift from the rail's or
+ * MediaKindStyle's grouping of the same kinds. */
 internal fun tvResumeRefreshes(route: String, libraryKind: String): Set<TvResumeRefresh> = when (route) {
     "Home" -> setOf(TvResumeRefresh.Libraries, TvResumeRefresh.Dashboard)
     "Library" -> buildSet {
         add(TvResumeRefresh.Libraries)
-        if (libraryKind in setOf("movies", "tv", "anime")) add(TvResumeRefresh.VideoProgress)
+        if (LibraryKind.fromWire(libraryKind).category == LibraryCategory.Video) add(TvResumeRefresh.VideoProgress)
     }
     "Settings" -> setOf(TvResumeRefresh.Libraries)
     else -> emptySet()
@@ -78,13 +82,14 @@ internal fun TvConnectedApp(
     val railFocus = remember { FocusRequester() }
     val selectLibrary: (LibrarySummary) -> Unit = { selected ->
         libraryViewModel.select(selected)
-        when (selected.kind) {
-            "movies", "tv", "anime" -> videoViewModel.open(selected.id, selected.kind)
-            "music", "audiobooks" -> {
+        when (LibraryKind.fromWire(selected.kind)) {
+            LibraryKind.Movies, LibraryKind.Tv, LibraryKind.Anime -> videoViewModel.open(selected.id, selected.kind)
+            LibraryKind.Music, LibraryKind.Audiobooks -> {
                 if (selected.kind == "music") musicQueueViewModel.ensureLoaded()
                 musicViewModel.open(selected.id, selected.kind)
             }
-            "podcasts" -> podcastViewModel.open(selected.id)
+            LibraryKind.Podcasts -> podcastViewModel.open(selected.id)
+            else -> {}
         }
     }
     val playVideo: (VideoItem) -> Unit = { item ->

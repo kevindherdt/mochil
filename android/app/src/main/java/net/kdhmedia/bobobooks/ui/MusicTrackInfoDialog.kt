@@ -49,14 +49,7 @@ internal fun trackMetadataDetails(track: AudioTrack): List<Pair<String, String>>
     if (track.bitDepth > 0) add("Bit depth" to "${track.bitDepth}-bit")
     if (track.bitrate in 1_000..1_000_000_000) add("Bitrate" to "${track.bitrate / 1_000} kbps")
     if (track.durationSeconds > 0) add("Duration" to formatTrackDuration(track.durationSeconds))
-    if (track.sizeBytes > 0) add("File size" to formatMusicFileSize(track.sizeBytes))
+    if (track.sizeBytes > 0) add("File size" to formatByteSize(track.sizeBytes))
 }
 
 internal fun formatSampleRate(sampleRate: Int): String = if (sampleRate % 1_000 == 0) "${sampleRate / 1_000} kHz" else String.format(Locale.US, "%.1f kHz", sampleRate / 1_000.0)
-
-internal fun formatMusicFileSize(bytes: Long): String = when {
-    bytes >= 1_073_741_824 -> String.format(Locale.US, "%.1f GB", bytes / 1_073_741_824.0)
-    bytes >= 1_048_576 -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
-    bytes >= 1_024 -> String.format(Locale.US, "%.1f KB", bytes / 1_024.0)
-    else -> "$bytes B"
-}

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import net.kdhmedia.bobobooks.catalogue.LibraryKind
 import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,14 +89,16 @@ internal fun tvRailSelectedKey(route: String, selectedLibraryId: String?): Strin
     else -> null
 }
 
-internal fun tvRailIcon(kind: String): ImageVector = when (kind) {
-    "movies" -> Icons.Default.Movie
-    "tv", "anime" -> Icons.Default.Tv
-    "music" -> Icons.Default.Album
-    "audiobooks" -> Icons.Default.Headphones
-    "podcasts" -> Icons.Default.Mic
-    "books", "lightnovels", "manga", "comics", "mixed", "calibre" -> Icons.Default.AutoStories
-    else -> Icons.Default.VideoLibrary
+/** Delegates to [net.kdhmedia.bobobooks.catalogue.LibraryKind] so the rail's grouping of manga/comics with
+ * books can never drift from MediaKindStyle's or TvConnectedApp's grouping again. */
+internal fun tvRailIcon(kind: String): ImageVector = when (LibraryKind.fromWire(kind)) {
+    LibraryKind.Movies -> Icons.Default.Movie
+    LibraryKind.Tv, LibraryKind.Anime -> Icons.Default.Tv
+    LibraryKind.Music -> Icons.Default.Album
+    LibraryKind.Audiobooks -> Icons.Default.Headphones
+    LibraryKind.Podcasts -> Icons.Default.Mic
+    LibraryKind.Books, LibraryKind.LightNovels, LibraryKind.Manga, LibraryKind.Comics, LibraryKind.Mixed, LibraryKind.Calibre -> Icons.Default.AutoStories
+    LibraryKind.Vault -> Icons.Default.VideoLibrary
 }
 
 /**

@@ -10,7 +10,10 @@ data class HermesChat(val id: String, val title: String, val updated: Double, va
 /** Something from the library she offers to play, shown as a card with a Play button under her answer. */
 data class HermesCard(val id: String, val library: String, val kind: String, val title: String, val subtitle: String)
 
-data class HermesMessage(val role: String, val text: String, val cards: List<HermesCard> = emptyList()) {
+/** [id] is stable identity for LazyColumn keying: it is generated once per message and
+ *  survives `.copy()` (streaming text/cards updates), so the chat list never rekeys the
+ *  bubble that is actively growing. */
+data class HermesMessage(val role: String, val text: String, val cards: List<HermesCard> = emptyList(), val id: String = java.util.UUID.randomUUID().toString()) {
     val fromUser: Boolean get() = role == "user"
 }
 

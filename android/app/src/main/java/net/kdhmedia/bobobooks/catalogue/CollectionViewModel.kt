@@ -50,13 +50,13 @@ class CollectionViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     /** Sets the reader's own label for the open book: unread, reading, read, on_hold or dropped. */
-    fun setReadingStatus(status: String) {
+    internal fun setReadingStatus(status: ReadingStatus) {
         val saved = credential ?: return fail("This device is no longer connected.")
         val book = mutableState.value.book ?: return
         if (mutableState.value.statusBusy) return
         mutableState.value = mutableState.value.copy(statusBusy = true, message = null)
         viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { ReadingStatusClient().set(saved, book.libraryId, book.id, status) } }
+            runCatching { withContext(Dispatchers.IO) { ReadingStatusClient().set(saved, book.libraryId, book.id, status.wire) } }
                 .onSuccess {
                     val current = mutableState.value
                     if (current.book?.id != book.id) return@onSuccess

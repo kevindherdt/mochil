@@ -91,6 +91,7 @@ class PlaybackService : MediaSessionService() {
             override fun onPlayerError(error: PlaybackException) {
                 PerformanceDiagnostics.record("playback", playbackDiagnosticName(error.errorCodeName), outcome = "error")
                 playbackDetailNames(error).forEach { PerformanceDiagnostics.record("playback", it, outcome = "error") }
+                net.kdhmedia.bobobooks.network.httpStatusFromPlaybackError(error)?.let { net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(it) }
                 // A converted stream is a convenience for slow connections, never a requirement: if it fails, the
                 // original file takes over at the same position instead of playback simply stopping.
                 val item = player.currentMediaItem ?: return

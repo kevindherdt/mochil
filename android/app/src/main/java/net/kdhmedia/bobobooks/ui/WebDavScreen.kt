@@ -104,7 +104,7 @@ fun WebDavScreen(onBack: () -> Unit, model: WebDavViewModel = viewModel(), playb
                 Icon(if (entry.collection) Icons.Outlined.Folder else Icons.AutoMirrored.Outlined.InsertDriveFile, null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
                     Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(if (entry.collection) "Folder" else listOf(entry.extension.uppercase(), formatFileSize(entry.contentLength)).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (entry.collection) "Folder" else listOf(entry.extension.uppercase(), formatByteSize(entry.contentLength)).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (state.openingHref == entry.href) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             } }
@@ -142,9 +142,4 @@ private fun WebDavConnectionDialog(existing: WebDavConnection?, onDismiss: () ->
     } }, confirmButton = { TextButton(onClick = { onSave(name, url, username, password) }, enabled = name.isNotBlank() && url.isNotBlank() && (username.isBlank() == password.isBlank())) { Text(if (existing == null) "Add library" else "Save changes") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
-private fun formatFileSize(bytes: Long): String = when {
-    bytes <= 0 -> ""
-    bytes >= 1L shl 30 -> "%.1f GiB".format(bytes.toDouble() / (1L shl 30))
-    bytes >= 1L shl 20 -> "%.1f MiB".format(bytes.toDouble() / (1L shl 20))
-    else -> "%.0f KiB".format(bytes.toDouble() / (1L shl 10))
-}
+private fun formatFileSize(bytes: Long): String = formatByteSize(bytes)

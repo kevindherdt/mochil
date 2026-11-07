@@ -9,25 +9,49 @@ internal data class CachedWebDavPage(val connectionId: String, val credentialKey
 
 internal class WebDavPageCache(context: Context) {
     private val encrypted = EncryptedPayloadStore(context, "webdav_page_cache", "bobobooks_webdav_page_cache")
+    // The on-disk blob is bounded (~2MB) but a page navigation can happen many times a minute; a full
+    // decrypt + JSON parse (and, on write, re-serialize) on every one of them is wasted work once this
+    // instance (held at WebDavViewModel scope, i.e. for the life of the WebDAV screen session) has already
+    // seen the blob once. Keep the decoded form in memory and only touch the encrypted store again on a write.
+    private val memory = DecodedWebDavCacheMemory(load = encrypted::load, save = encrypted::save)
 
-    @Synchronized fun get(connection: WebDavConnection, url: String): WebDavPage? = decodeWebDavCache(encrypted.load()).firstOrNull {
+    @Synchronized fun get(connection: WebDavConnection, url: String): WebDavPage? = memory.decoded().firstOrNull {
         it.connectionId == connection.id && it.credentialKey == webDavCredentialKey(connection) && it.page.url == url
     }?.page
 
     @Synchronized fun put(connection: WebDavConnection, page: WebDavPage) {
         val identity = webDavCredentialKey(connection)
-        val current = decodeWebDavCache(encrypted.load()).filterNot { it.connectionId == connection.id && it.page.url == page.url }
+        val current = memory.decoded().filterNot { it.connectionId == connection.id && it.page.url == page.url }
         val bounded = (current + CachedWebDavPage(connection.id, identity, page.copy(entries = page.entries.take(MAX_ENTRIES_PER_PAGE), notModified = false), System.currentTimeMillis()))
             .sortedByDescending(CachedWebDavPage::usedAt).take(MAX_PAGES)
         val payload = encodeWebDavCache(bounded)
-        if (payload.size <= MAX_PAYLOAD_BYTES) encrypted.save(payload)
+        if (payload.size <= MAX_PAYLOAD_BYTES) memory.replace(bounded, payload)
     }
 
     @Synchronized fun removeConnection(connectionId: String) {
-        encrypted.save(encodeWebDavCache(decodeWebDavCache(encrypted.load()).filterNot { it.connectionId == connectionId }))
+        val bounded = memory.decoded().filterNot { it.connectionId == connectionId }
+        memory.replace(bounded, encodeWebDavCache(bounded))
     }
 
     private companion object { const val MAX_PAGES = 24; const val MAX_ENTRIES_PER_PAGE = 500; const val MAX_PAYLOAD_BYTES = 2 * 1024 * 1024 }
+}
+
+/**
+ * The decode/encode round trip itself (free functions below), kept separate from any Android
+ * dependency so the memoization can be exercised in a plain JVM unit test: [decoded] only calls
+ * [load] (and therefore only decrypts/parses) the first time, or again after an explicit [replace]
+ * miss; every other call reuses the in-memory list.
+ */
+internal class DecodedWebDavCacheMemory(private val load: () -> ByteArray?, private val save: (ByteArray) -> Boolean) {
+    private var cached: List<CachedWebDavPage>? = null
+
+    fun decoded(): List<CachedWebDavPage> = cached ?: decodeWebDavCache(load()).also { cached = it }
+
+    /** Persists [payload] and, only if that succeeds, adopts [list] as the in-memory cache so the
+     *  next [decoded] does not need to re-read and re-parse what was just written. */
+    fun replace(list: List<CachedWebDavPage>, payload: ByteArray) {
+        if (save(payload)) cached = list
+    }
 }
 
 internal fun encodeWebDavCache(values: List<CachedWebDavPage>): ByteArray = JSONArray().apply { values.forEach { cached -> put(JSONObject().apply {

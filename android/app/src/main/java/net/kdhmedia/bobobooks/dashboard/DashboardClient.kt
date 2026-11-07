@@ -10,6 +10,7 @@ import net.kdhmedia.bobobooks.diagnostics.PerformanceDiagnostics
 import net.kdhmedia.bobobooks.network.readBoundedResponseText
 import net.kdhmedia.bobobooks.network.requireAtMost
 import net.kdhmedia.bobobooks.network.openAndroidApiGet
+import net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession
 import org.json.JSONArray
 import org.json.JSONObject
 import net.kdhmedia.bobobooks.catalogue.toBookSummary
@@ -56,7 +57,9 @@ class DashboardClient {
         connection.setRequestProperty("Authorization", "Bearer ${credential.token}")
         connection.setRequestProperty("Accept", "application/json")
         try {
-            if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode}.")
+            val status = connection.responseCode
+            reportIfExpiredDeviceSession(status)
+            if (status !in 200..299) error("The server returned $status.")
         } finally { connection.disconnect() }
     }
 
@@ -74,7 +77,9 @@ class DashboardClient {
             connection.outputStream.use { output ->
                 output.write(listeningDismissalBody(dismissed).toByteArray())
             }
-            if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode}.")
+            val status = connection.responseCode
+            reportIfExpiredDeviceSession(status)
+            if (status !in 200..299) error("The server returned $status.")
         } finally { connection.disconnect() }
     }
 

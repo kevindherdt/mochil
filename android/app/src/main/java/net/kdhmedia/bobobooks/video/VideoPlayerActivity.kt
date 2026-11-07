@@ -55,6 +55,7 @@ class VideoPlayerActivity : ComponentActivity() {
     private lateinit var scrubPreview: VideoScrubPreviewView
     private var scrubPreviewJob: Job? = null
     private var scrubPreviewSecond: Int? = null
+    private val scrubPreviewCache = BoundedLruCache<String, android.graphics.Bitmap>(maxEntries = 24)
     private var closeRequested = false
     private val progressReporter by lazy {
         VideoProgressReporter(lifecycleScope, journal = deviceCredential?.let { videoProgressJournalOrNull(this, it) },
@@ -434,10 +435,16 @@ class VideoPlayerActivity : ComponentActivity() {
         if (scrubPreviewSecond == seconds) return
         scrubPreviewSecond = seconds
         scrubPreviewJob?.cancel()
+        val cacheKey = videoScrubPreviewCacheKey(entry, seconds)
+        scrubPreviewCache.get(cacheKey)?.let { cached ->
+            scrubPreview.showFrame(seconds, cached)
+            return
+        }
         val credential = deviceCredential ?: return
         val requestedIndex = current.currentMediaItemIndex
         scrubPreviewJob = lifecycleScope.launch(Dispatchers.IO) {
             val bitmap = runCatching { loadVideoPreview(credential.serverUrl, credential.token, entry, seconds) }.getOrNull() ?: return@launch
+            scrubPreviewCache.put(cacheKey, bitmap)
             withContext(Dispatchers.Main) {
                 if (player?.currentMediaItemIndex == requestedIndex && scrubPreviewSecond == seconds) scrubPreview.showFrame(seconds, bitmap)
             }

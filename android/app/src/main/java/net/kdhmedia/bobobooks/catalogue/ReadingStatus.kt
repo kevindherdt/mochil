@@ -23,20 +23,20 @@ internal fun BookSummary.readingStatus(): ReadingStatus = when {
     else -> ReadingStatus.Unread
 }
 
-/** The book as the list will show it once the server has accepted [wire]. */
-internal fun BookSummary.withReadingStatus(wire: String): BookSummary = when (wire) {
-    "read" -> copy(finished = true, status = "", readingFraction = 1.0)
-    "reading" -> copy(finished = false, status = "", readingFraction = (readingFraction ?: 0.0).coerceAtLeast(0.001))
-    "on_hold", "dropped" -> copy(finished = false, status = wire)
-    else -> copy(finished = false, status = "", readingFraction = null)
+/** The book as the list will show it once the server has accepted [status]. */
+internal fun BookSummary.withReadingStatus(status: ReadingStatus): BookSummary = when (status) {
+    ReadingStatus.Read -> copy(finished = true, status = "", readingFraction = 1.0)
+    ReadingStatus.Reading -> copy(finished = false, status = "", readingFraction = (readingFraction ?: 0.0).coerceAtLeast(0.001))
+    ReadingStatus.OnHold, ReadingStatus.Dropped -> copy(finished = false, status = status.wire)
+    ReadingStatus.Unread -> copy(finished = false, status = "", readingFraction = null)
 }
 
-internal fun readingStatusMessage(wire: String) = when (wire) {
-    "read" -> "Marked as read."
-    "reading" -> "Back in your reading list."
-    "on_hold" -> "Put on hold. It stays out of Continue reading until you resume it."
-    "dropped" -> "Marked as dropped. It stays out of Continue reading until you resume it."
-    else -> "Marked as unread."
+internal fun readingStatusMessage(status: ReadingStatus) = when (status) {
+    ReadingStatus.Read -> "Marked as read."
+    ReadingStatus.Reading -> "Back in your reading list."
+    ReadingStatus.OnHold -> "Put on hold. It stays out of Continue reading until you resume it."
+    ReadingStatus.Dropped -> "Marked as dropped. It stays out of Continue reading until you resume it."
+    ReadingStatus.Unread -> "Marked as unread."
 }
 
 internal class ReadingStatusClient {
@@ -52,7 +52,9 @@ internal class ReadingStatusClient {
         connection.setRequestProperty("Content-Type", "application/json")
         try {
             connection.outputStream.use { it.write(JSONObject().put("status", status).toString().toByteArray()) }
-            if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode}.")
+            val responseStatus = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(responseStatus)
+            if (responseStatus !in 200..299) error("The server returned $responseStatus.")
         } finally { connection.disconnect() }
     }
 

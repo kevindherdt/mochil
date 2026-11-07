@@ -33,6 +33,7 @@ internal class WikiClient : WikiRemote {
         val connection = openAndroidApiGet(credential, path, readTimeoutMillis = 30_000)
         return try {
             val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
             if (status !in 200..299) throw WikiException(status, "The server returned $status while saving a Wiki image.")
             val contentType = connection.contentType.orEmpty().substringBefore(';').lowercase()
             if (!contentType.startsWith("image/")) throw WikiException(status, "This Wiki attachment is not a supported image.")
@@ -135,6 +136,7 @@ internal class WikiClient : WikiRemote {
     private fun readResponse(connection: HttpURLConnection): String {
         return try {
             val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
             val maximum = if (status in 200..299) MAX_WIKI_RESPONSE_BYTES else MAX_ERROR_RESPONSE_BYTES
             val text = (if (status in 200..299) connection.inputStream else connection.errorStream)
                 ?.use { it.readBoundedResponseText(maximum) }.orEmpty()

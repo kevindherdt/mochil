@@ -13,6 +13,10 @@ import okhttp3.Request
 class OpdsArtworkRepository(context: Context) {
     private val directory = File(context.cacheDir, "opds-artwork").apply { mkdirs() }
     private val concurrency = Semaphore(4)
+    // Trimming used to re-scan and sum the whole directory on every single write. This instance is
+    // held at OpdsViewModel scope (one per OPDS screen session), so track the running total in memory
+    // instead: one real directory scan the first time anything is written, then O(1) bookkeeping.
+    private val cacheSize = ArtworkCacheSize(directory)
 
     suspend fun load(connection: OpdsConnection, artworkUrl: String): File = concurrency.withPermit {
         val origin = validatedHttps(connection.catalogueUrl)
@@ -43,7 +47,7 @@ class OpdsArtworkRepository(context: Context) {
                     temporary.writeBytes(bytes)
                     require(temporary.renameTo(target) || runCatching { temporary.copyTo(target, overwrite = true); true }.getOrDefault(false)) { "Could not cache OPDS artwork." }
                     target.setLastModified(System.currentTimeMillis())
-                    trimArtworkCache(directory, target)
+                    trimArtworkCache(directory, target, cacheSize, bytes.size.toLong())
                 } finally { temporary.delete() }
                 return@withPermit target
             }
@@ -58,15 +62,32 @@ class OpdsArtworkRepository(context: Context) {
     }
 }
 
-private fun trimArtworkCache(directory: File, protected: File) {
-    val files = directory.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }.orEmpty()
-    var total = files.sumOf(File::length)
-    if (total <= MAX_CACHE_BYTES) return
-    files.filterNot { it == protected }.sortedBy(File::lastModified).forEach { file ->
-        if (total <= MAX_CACHE_BYTES) return
-        val size = file.length()
-        if (file.delete()) total -= size
+/** Running total of the artwork cache directory's size, scanned from disk only once (lazily) and
+ *  then updated incrementally by callers, instead of a full listFiles()+sumOf() on every write. */
+internal class ArtworkCacheSize(private val directory: File) {
+    private var total: Long? = null
+
+    /** Adds [delta] (negative to subtract) to the tracked total, scanning the directory first if this
+     *  is the first call. Returns the new total. */
+    @Synchronized fun add(delta: Long): Long {
+        val current = (total ?: scan()) + delta
+        total = current
+        return current
     }
+
+    private fun scan(): Long = directory.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") }?.sumOf(File::length) ?: 0L
+}
+
+private fun trimArtworkCache(directory: File, protected: File, cacheSize: ArtworkCacheSize, writtenBytes: Long) {
+    val total = cacheSize.add(writtenBytes)
+    if (total <= MAX_CACHE_BYTES) return
+    var removed = 0L
+    directory.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") && it != protected }?.sortedBy(File::lastModified)?.forEach { file ->
+        if (total - removed <= MAX_CACHE_BYTES) return@forEach
+        val size = file.length()
+        if (file.delete()) removed += size
+    }
+    if (removed > 0) cacheSize.add(-removed)
 }
 
 private const val MAX_CACHE_BYTES = 256L * 1024 * 1024

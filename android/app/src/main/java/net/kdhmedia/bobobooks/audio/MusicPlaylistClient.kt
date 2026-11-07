@@ -20,7 +20,9 @@ class MusicPlaylistClient internal constructor(private val connectionFactory: (U
     fun overview(credential: DeviceCredential): List<MusicPlaylistOverview> {
         val connection = open(credential, "/api/android/v1/audio-playlists?view=summary", "GET")
         return try {
-            if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode}.")
+            val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
+            if (status !in 200..299) error("The server returned $status.")
             val text = connection.inputStream.use { it.readBoundedResponseText() }
             if (text.trimStart().startsWith("[")) {
                 // Older servers ignore view=summary and return full arrays.
@@ -42,7 +44,7 @@ class MusicPlaylistClient internal constructor(private val connectionFactory: (U
     fun get(credential: DeviceCredential, name: String): MusicPlaylist {
         val connection = open(credential, "/api/android/v1/audio-playlists/${segment(name)}", "GET")
         try {
-            when (val status = connection.responseCode) {
+            when (val status = connection.responseCode.also { net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(it) }) {
                 HttpURLConnection.HTTP_BAD_METHOD -> Unit // Older servers only offered collection GET.
                 HttpURLConnection.HTTP_NOT_FOUND -> throw MusicPlaylistMissing()
                 in 200..299 -> {
@@ -64,7 +66,9 @@ class MusicPlaylistClient internal constructor(private val connectionFactory: (U
     fun list(credential: DeviceCredential): List<MusicPlaylist> {
         val connection = open(credential, "/api/android/v1/audio-playlists", "GET")
         return try {
-            if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode}.")
+            val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
+            if (status !in 200..299) error("The server returned $status.")
             val values = JSONArray(connection.inputStream.use { it.readBoundedResponseText() }).requireAtMost(MAX_PLAYLISTS, "Music playlists")
             List(values.length()) { index -> values.getJSONObject(index).run {
                 MusicPlaylist(getString("name"), parseTracks((optJSONArray("items") ?: JSONArray()).requireAtMost(MAX_PLAYLIST_ITEMS, "Music playlist")))
@@ -133,8 +137,10 @@ class MusicPlaylistClient internal constructor(private val connectionFactory: (U
     private fun request(connection: HttpURLConnection, body: String? = null) {
         try {
             if (body != null) connection.outputStream.use { it.write(body.toByteArray()) }
-            if (connection.responseCode == HttpURLConnection.HTTP_PRECON_FAILED) throw MusicPlaylistConflict()
-            if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode}.")
+            val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
+            if (status == HttpURLConnection.HTTP_PRECON_FAILED) throw MusicPlaylistConflict()
+            if (status !in 200..299) error("The server returned $status.")
         } finally { connection.disconnect() }
     }
 

@@ -23,4 +23,23 @@ class MusicQueueClientTest {
             } finally { server.stop(0) }
         }
     }
+
+    @Test fun `a 401 reading or saving the queue expires the device session, other failures do not`() {
+        for (status in listOf(401, 500)) {
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            server.createContext("/api/android/v1/audio-queue") { exchange ->
+                exchange.requestBody.use { it.readBytes() }
+                exchange.sendResponseHeaders(status, -1); exchange.close()
+            }
+            server.start()
+            try {
+                net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected()
+                val before = net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value
+                val credential = DeviceCredential("http://127.0.0.1:${server.address.port}", "device", "token")
+                runCatching { MusicQueueClient().get(credential) }
+                val expectedBump = if (status == 401) before + 1 else before
+                assertEquals("status $status", expectedBump, net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value)
+            } finally { net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected(); server.stop(0) }
+        }
+    }
 }

@@ -3,6 +3,7 @@ package net.kdhmedia.bobobooks.dashboard
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import net.kdhmedia.bobobooks.auth.DeviceCredential
+import net.kdhmedia.bobobooks.catalogue.toBookSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -53,5 +54,26 @@ class DashboardClientTest {
         assertEquals(true, body.getBoolean("dismissed"))
         assertFalse(body.has("position_seconds"))
         assertFalse(body.has("duration_seconds"))
+    }
+
+    @Test fun `a 401 dismissing reading or listening expires the device session, other failures do not`() {
+        for (status in listOf(401, 500)) {
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            server.createContext("/api/android/v1/reading") { exchange -> exchange.sendResponseHeaders(status, -1); exchange.close() }
+            server.createContext("/api/android/v1/audio-progress") { exchange ->
+                exchange.requestBody.use { it.readBytes() }
+                exchange.sendResponseHeaders(status, -1); exchange.close()
+            }
+            server.start()
+            try {
+                net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected()
+                val before = net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value
+                val credential = DeviceCredential("http://127.0.0.1:${server.address.port}", "device", "token")
+                val book = JSONObject().put("id", "book").put("library_id", "books").toBookSummary()
+                runCatching { DashboardClient().dismissReading(credential, book) }
+                val expectedAfterFirst = if (status == 401) before + 1 else before
+                assertEquals("dismissReading status $status", expectedAfterFirst, net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value)
+            } finally { net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected(); server.stop(0) }
+        }
     }
 }

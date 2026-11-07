@@ -40,6 +40,7 @@ private fun openAndroidApiGet(
         setRequestProperty("Accept", "application/json")
     }
     val status = connection.responseCode
+    reportIfExpiredDeviceSession(status)
     val redirect = connection.getHeaderField("Location")?.let(uri::resolve)
     if (redirectsRemaining > 0 && status in 300..399 && redirect != null && isSafeAndroidApiRedirect(uri, redirect)) {
         connection.disconnect()

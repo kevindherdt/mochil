@@ -47,6 +47,7 @@ class PdfProgressClient {
         try {
             connection.outputStream.use { it.write(body) }
             val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
             if (status !in 200..299 && status != 409) error("The server returned $status while saving PDF progress.")
             val stream = if (status == 409) connection.errorStream ?: connection.inputStream else connection.inputStream
             val position = decode(JSONObject(stream.use { it.readBoundedResponseText() }), kind)

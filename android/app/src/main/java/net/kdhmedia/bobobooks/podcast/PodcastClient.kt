@@ -154,7 +154,9 @@ class PodcastClient {
         }
         try {
             connection.outputStream.use { it.write(JSONObject().put("finished", played).toString().toByteArray()) }
-            if (connection.responseCode !in 200..299) throw PodcastClientException(connection.responseCode, "Episode status could not be updated.")
+            val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
+            if (status !in 200..299) throw PodcastClientException(status, "Episode status could not be updated.")
         } finally { connection.disconnect() }
     }
 
@@ -186,6 +188,7 @@ class PodcastClient {
 
     private fun ensureSuccess(connection: HttpURLConnection) {
         val status = connection.responseCode
+        net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
         if (status !in 200..299) {
             val detail = runCatching { connection.errorStream?.use { it.readBoundedResponseText(MAX_ERROR_RESPONSE_BYTES) }?.trim() }.getOrNull().orEmpty()
             throw PodcastClientException(status, detail)

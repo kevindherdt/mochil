@@ -12,7 +12,9 @@ class MusicQueueClient {
     fun get(credential: DeviceCredential): List<AudioTrack> {
         val connection = open(credential, "GET")
         return try {
-            if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode}.")
+            val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
+            if (status !in 200..299) error("The server returned $status.")
             parseTracks(JSONArray(connection.inputStream.use { it.readBoundedResponseText() }).requireAtMost(MAX_QUEUE_ITEMS, "Music queue"))
         } finally { connection.disconnect() }
     }
@@ -25,7 +27,9 @@ class MusicQueueClient {
         val body = JSONArray().apply { tracks.forEach { put(JSONObject().put("library_id", it.libraryId).put("item_id", it.id)) } }.toString()
         try {
             connection.outputStream.use { it.write(body.toByteArray()) }
-            if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode}.")
+            val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
+            if (status !in 200..299) error("The server returned $status.")
         } finally { connection.disconnect() }
     }
 

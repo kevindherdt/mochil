@@ -167,6 +167,28 @@ class HermesAvatarTest {
         assertNull(avatarTarget(origin, origin, "/"))
     }
 
+    @Test fun percentEncodedTraversalSegmentsCannotEscapeTheAssetRoot() {
+        // A literal `!path.contains("..")` check never sees a traversal segment that is percent-encoded,
+        // so it would have let this straight through as if it were a plain file under /assets/.
+        assertNull(avatarTarget(origin, origin, "/assets/%2e%2e/%2e%2e/config/config.json"))
+        assertNull(avatarTarget(origin, origin, "/assets/%2e%2e%2fconfig.json"))
+        assertNull(avatarTarget(origin, origin, "/api/avatar/%2e%2e/hermes/chats"))
+        // Doubly-encoded ("%252e" decodes once to "%2e", decodes again to ".") must not slip past either.
+        assertNull(avatarTarget(origin, origin, "/assets/%252e%252e/config.json"))
+        // A legitimate file one level deep must still resolve normally.
+        assertEquals("$origin/assets/models/Ice/Ice.model3.json", avatarTarget(origin, origin, "/assets/models/Ice/Ice.model3.json"))
+    }
+
+    @Test fun theOldSubstringCheckWouldHaveLetAnEncodedTraversalThrough() {
+        // This reproduces exactly what the old `avatarTarget` check did, to document the bug it had:
+        // a literal substring search for ".." never matches "%2e%2e", so it passed the guard.
+        val path = "/assets/%2e%2e/%2e%2e/config/config.json"
+        val oldCheckPassed = path.startsWith("/assets/") && !path.contains("..")
+        assertTrue(oldCheckPassed)
+        // ...while the fixed implementation now rejects the very same path.
+        assertNull(avatarTarget(origin, origin, path))
+    }
+
     @Test fun theAvatarListGivesChoicesAndEachModelsVoice() {
         val info = parseHermesAvatarInfo(org.json.JSONObject("""{"core":true,"selected":"Ice","models":[{"id":"Hiyori","name":"Hiyori"},{"id":"Ice","name":"Ice"},{"id":".","name":"Root"}],"voices":{"Ice":"alba"}}"""))!!
         assertEquals("Ice", info.id)

@@ -63,6 +63,29 @@ internal fun loadVideoPreview(serverUrl: String, token: String, entry: VideoPlay
     }
 }
 
+/** Scrubbing drags repeatedly land back on the same quantized timeline bucket (see
+ *  [quantizedVideoPreviewSeconds]); without a cache every one of those re-fetches and re-decodes
+ *  the same frame from the server. Bounded LRU, same `LinkedHashMap(..., accessOrder = true)` +
+ *  `removeEldestEntry` shape used elsewhere in this codebase (TvGridPositionStore, VideoProgressClient),
+ *  generalized over the value type so the eviction logic itself can be unit tested without a real
+ *  [Bitmap] (which the JVM unit test SDK stub cannot construct or mock). */
+internal class BoundedLruCache<K, V : Any>(private val maxEntries: Int = 24) {
+    init { require(maxEntries > 0) }
+    private val entries = object : LinkedHashMap<K, V>(maxEntries, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean = size > maxEntries
+    }
+
+    @Synchronized fun get(key: K): V? = entries[key]
+    @Synchronized fun put(key: K, value: V) { entries[key] = value }
+    @Synchronized fun size(): Int = entries.size
+    @Synchronized fun clear() = entries.clear()
+}
+
+/** The cache key for one timeline bucket: scoped to the item (and its revision, so a re-encoded
+ *  video does not serve a stale frame) plus the quantized second. */
+internal fun videoScrubPreviewCacheKey(entry: VideoPlaybackEntry, seconds: Int): String =
+    "${entry.libraryId}\u0000${entry.itemId}\u0000${entry.revision}\u0000$seconds"
+
 internal class VideoScrubPreviewView(context: Context) : FrameLayout(context) {
     private val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
     private val time = TextView(context).apply {

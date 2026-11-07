@@ -82,6 +82,7 @@ class ReadingProgressClient : ReadingProgressGateway {
         try {
             connection.outputStream.use { it.write(body) }
             val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
             if (status !in 200..299 && status != 409) error("The server returned $status while saving reading progress.")
             val stream = if (status == 409) connection.errorStream ?: connection.inputStream else connection.inputStream
             val position = decode(JSONObject(stream.use { it.readBoundedResponseText() }))
@@ -122,6 +123,7 @@ class ReadingProgressClient : ReadingProgressGateway {
         try {
             connection.outputStream.use { it.write(body) }
             val status = connection.responseCode
+            net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(status)
             if (status !in 200..299 && status != 409) error("The server returned $status while saving external reading progress.")
             val stream = if (status == 409) connection.errorStream ?: connection.inputStream else connection.inputStream
             val position = decodeExternal(JSONObject(stream.use { it.readBoundedResponseText() }))

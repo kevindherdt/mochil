@@ -47,6 +47,20 @@ class MusicPlaylistClientTest {
         }
     }
 
+    @Test fun `a 401 fetching or mutating a playlist expires the device session, other failures do not`() {
+        for (status in listOf(401, 500)) {
+            withServer(status, "failure") { credential, _ ->
+                net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected()
+                val before = net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value
+                try {
+                    runCatching { MusicPlaylistClient().get(credential, "Saved") }
+                    val expectedBump = if (status == 401) before + 1 else before
+                    assertEquals("status $status", expectedBump, net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value)
+                } finally { net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected() }
+            }
+        }
+    }
+
     private fun withServer(status: Int, detail: String, test: (DeviceCredential, MutableList<String>) -> Unit) {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val requests = java.util.Collections.synchronizedList(mutableListOf<String>())

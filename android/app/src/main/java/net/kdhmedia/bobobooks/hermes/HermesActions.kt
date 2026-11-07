@@ -1,5 +1,6 @@
 package net.kdhmedia.bobobooks.hermes
 
+import net.kdhmedia.bobobooks.catalogue.ReadingStatus
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -64,7 +65,7 @@ suspend fun gatherContext(action: HermesAction, api: suspend (String) -> List<JS
     return when {
         action.id == "recent" -> section("Recently added books", api("books?sort=recent&limit=15"), 15)
         action.id == "next" -> listOf(
-            section("Reading now", safe("reading"), 8),
+            section("Reading now", safe(ReadingStatus.Reading.wire), 8),
             section("Recently finished", safe("reading?finished=true&limit=12"), 12),
             section("Recently added", safe("books?sort=recent&limit=12"), 12),
         ).filter { it.isNotEmpty() }.joinToString("\n\n")

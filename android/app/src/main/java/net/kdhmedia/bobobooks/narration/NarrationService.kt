@@ -92,6 +92,7 @@ class NarrationService : MediaSessionService() {
             }
             override fun onPlayerError(error: PlaybackException) {
                 // One sentence that cannot be made is skipped; a server that is gone ends narration.
+                net.kdhmedia.bobobooks.network.httpStatusFromPlaybackError(error)?.let { net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(it) }
                 if (++failures > MAX_FAILURES) { player.stop(); return }
                 player.seekToNextMediaItem()
                 player.prepare()

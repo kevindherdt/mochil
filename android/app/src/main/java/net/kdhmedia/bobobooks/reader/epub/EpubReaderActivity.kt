@@ -19,6 +19,7 @@ import androidx.fragment.app.commit
 import androidx.lifecycle.lifecycleScope
 import java.io.File
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CancellationException
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -482,6 +483,11 @@ class EpubReaderActivity : FragmentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         publication?.close()
+        // flushScope outlives lifecycleScope on purpose: onPause's position flush (bounded by
+        // FLUSH_TIMEOUT_MILLIS) must survive a quick pause/resume without being torn down early.
+        // But once the activity is actually destroyed there is nothing left to flush for, so cancel
+        // it explicitly here instead of leaving it to the 8s timeout (or GC) to notice.
+        flushScope.cancel()
     }
 
     companion object {

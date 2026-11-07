@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.audio.AudioTrack
 import net.kdhmedia.bobobooks.catalogue.BookSummary
+import net.kdhmedia.bobobooks.catalogue.ReadingStatus
 import net.kdhmedia.bobobooks.diagnostics.PerformanceDiagnostics
 import net.kdhmedia.bobobooks.video.VideoClient
 import net.kdhmedia.bobobooks.video.VideoItem
@@ -79,7 +80,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         val saved = credential ?: return
         refreshGeneration++
         viewModelScope.launch {
-            runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { net.kdhmedia.bobobooks.catalogue.ReadingStatusClient().set(saved, book.libraryId, book.id, "reading") } }
+            runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { net.kdhmedia.bobobooks.catalogue.ReadingStatusClient().set(saved, book.libraryId, book.id, ReadingStatus.Reading.wire) } }
                 .onSuccess {
                     mutableState.value = mutableState.value.copy(
                         held = mutableState.value.held.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id },

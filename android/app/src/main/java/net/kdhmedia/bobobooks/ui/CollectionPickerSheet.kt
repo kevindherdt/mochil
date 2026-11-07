@@ -50,7 +50,7 @@ internal fun CollectionPickerSheet(
     onToggle: (PublicationCollection) -> Unit,
     onCreate: (String) -> Unit,
     onShowBookDetails: (net.kdhmedia.bobobooks.catalogue.BookSummary) -> Unit,
-    onSetReadingStatus: (String) -> Unit,
+    onSetReadingStatus: (ReadingStatus) -> Unit,
     onClose: () -> Unit,
 ) {
     val target = state.target ?: return
@@ -71,7 +71,7 @@ internal fun CollectionPickerSheet(
                     ReadingStatus.entries.forEach { option ->
                         FilterChip(
                             selected = option == current,
-                            onClick = { onSetReadingStatus(option.wire) },
+                            onClick = { onSetReadingStatus(option) },
                             enabled = !state.statusBusy,
                             label = { Text(option.label) },
                         )

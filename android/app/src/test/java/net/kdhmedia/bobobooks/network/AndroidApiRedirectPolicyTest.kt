@@ -39,4 +39,21 @@ class AndroidApiRedirectPolicyTest {
         assertFalse(isSafeAndroidApiRedirect(api, URI("http://books.example/api/android/v1/documents")))
         assertTrue(isSafeAndroidApiRedirect(api, URI("https://books.example/api/android/v1/documents")))
     }
+
+    @Test fun `a 401 from the shared GET path expires every client's device session`() {
+        for (status in listOf(401, 403, 404, 500)) {
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            server.createContext("/api/android/v1/whoami") { exchange -> exchange.sendResponseHeaders(status, -1); exchange.close() }
+            server.start()
+            try {
+                net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected()
+                val before = net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value
+                val credential = DeviceCredential("http://127.0.0.1:${server.address.port}", "device", "token")
+                val connection = openAndroidApiGet(credential, "/api/android/v1/whoami")
+                try { connection.responseCode } finally { connection.disconnect() }
+                val expectedBump = if (status == 401) before + 1 else before
+                assertEquals("status $status", expectedBump, net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value)
+            } finally { net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected(); server.stop(0) }
+        }
+    }
 }

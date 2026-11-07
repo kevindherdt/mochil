@@ -80,7 +80,7 @@ internal fun BookDetail(book: BookSummary, coverUrl: String?, header: String?, o
                 if (book.series.isNotBlank()) DetailValue("Series", book.series + book.seriesIndex?.let { " · ${formatSeriesIndex(it)}" }.orEmpty())
                 if (book.format.isNotBlank()) DetailValue("Format", book.format.uppercase())
                 if (book.language.isNotBlank()) DetailValue("Language", book.language)
-                if (book.size > 0) DetailValue("File size", formatBytes(book.size))
+                if (book.size > 0) DetailValue("File size", formatByteSize(book.size))
             }
             if (book.description.isNotBlank()) {
                 HorizontalDivider()
@@ -207,8 +207,3 @@ internal fun PublicationEmpty(message: String) {
 
 private fun formatSeriesIndex(index: Double): String =
     if (index % 1.0 == 0.0) "Volume ${index.toInt()}" else "Volume $index"
-
-private fun formatBytes(bytes: Long): String {
-    val mib = bytes / (1024.0 * 1024.0)
-    return if (mib >= 1024) "%.1f GB".format(mib / 1024.0) else "%.1f MB".format(mib)
-}

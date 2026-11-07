@@ -110,7 +110,7 @@ fun ComicReaderScreen(file: File, title: String, progressKey: String, requestedP
         if (archive.pageCount == 0) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No supported images were found in this comic.") }
         } else if (mode == ComicMode.Paged) {
-            PagedComic(archive, savedPage, requestedPage, onRequestedPageConsumed, rightToLeft, pageFit, pageTurns, { chromeVisible = !chromeVisible }) {
+            PagedComic(archive, progressKey, savedPage, requestedPage, onRequestedPageConsumed, rightToLeft, pageFit, pageTurns, { chromeVisible = !chromeVisible }) {
                 currentPage = it
                 onPage(it)
                 if (it == archive.pageCount - 1) {
@@ -121,7 +121,7 @@ fun ComicReaderScreen(file: File, title: String, progressKey: String, requestedP
                 localProgress.save(progressKey, it)
             }
         } else {
-            WebtoonComic(archive, savedPage, requestedPage, onRequestedPageConsumed, pageTurns, { chromeVisible = !chromeVisible }) {
+            WebtoonComic(archive, progressKey, savedPage, requestedPage, onRequestedPageConsumed, pageTurns, { chromeVisible = !chromeVisible }) {
                 currentPage = it
                 onPage(it)
                 if (it == archive.pageCount - 1) {
@@ -221,7 +221,7 @@ private fun ReaderToolbar(
 }
 
 @Composable
-private fun PagedComic(archive: ComicArchive, initialPage: Int, requestedPage: Int?, onRequestedPageConsumed: () -> Unit, rightToLeft: Boolean, pageFit: PageFit, pageTurns: Flow<ReaderPageTurn>, onTap: () -> Unit, onPage: (Int) -> Unit) {
+private fun PagedComic(archive: ComicArchive, cacheKeyPrefix: String, initialPage: Int, requestedPage: Int?, onRequestedPageConsumed: () -> Unit, rightToLeft: Boolean, pageFit: PageFit, pageTurns: Flow<ReaderPageTurn>, onTap: () -> Unit, onPage: (Int) -> Unit) {
     val pager = rememberPagerState(initialPage = initialPage, pageCount = { archive.pageCount })
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.distinctUntilChanged().collect(onPage)
@@ -236,11 +236,11 @@ private fun PagedComic(archive: ComicArchive, initialPage: Int, requestedPage: I
         modifier = Modifier.fillMaxSize().pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) },
         reverseLayout = rightToLeft,
         beyondViewportPageCount = 1,
-    ) { page -> ComicPage(archive, page, Modifier.fillMaxSize(), pageFit.contentScale) }
+    ) { page -> ComicPage(archive, cacheKeyPrefix, page, Modifier.fillMaxSize(), pageFit.contentScale) }
 }
 
 @Composable
-private fun WebtoonComic(archive: ComicArchive, initialPage: Int, requestedPage: Int?, onRequestedPageConsumed: () -> Unit, pageTurns: Flow<ReaderPageTurn>, onTap: () -> Unit, onPage: (Int) -> Unit) {
+private fun WebtoonComic(archive: ComicArchive, cacheKeyPrefix: String, initialPage: Int, requestedPage: Int?, onRequestedPageConsumed: () -> Unit, pageTurns: Flow<ReaderPageTurn>, onTap: () -> Unit, onPage: (Int) -> Unit) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = initialPage)
     LaunchedEffect(list) {
         snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().collect(onPage)
@@ -251,7 +251,7 @@ private fun WebtoonComic(archive: ComicArchive, initialPage: Int, requestedPage:
     } }
     LaunchedEffect(requestedPage) { requestedPage?.let { list.scrollToItem(it.coerceIn(0, archive.pageCount - 1)); onRequestedPageConsumed() } }
     LazyColumn(Modifier.fillMaxSize().pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) }, state = list) {
-        items(archive.pageCount, key = { it }) { page -> ComicPage(archive, page, Modifier.fillMaxWidth(), ContentScale.FillWidth) }
+        items(archive.pageCount, key = { it }) { page -> ComicPage(archive, cacheKeyPrefix, page, Modifier.fillMaxWidth(), ContentScale.FillWidth) }
     }
 }
 
@@ -268,15 +268,28 @@ private val PageFit.contentScale: ContentScale get() = when (this) {
 }
 
 @Composable
-private fun ComicPage(archive: ComicArchive, page: Int, modifier: Modifier, scale: ContentScale) {
+private fun ComicPage(archive: ComicArchive, cacheKeyPrefix: String, page: Int, modifier: Modifier, scale: ContentScale) {
     val data by produceState<ByteArray?>(null, archive, page) {
         value = withContext(Dispatchers.IO) { runCatching { archive.page(page) }.getOrNull() }
     }
     if (data == null) {
         Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     } else {
+        val context = LocalContext.current
+        // Reusing a stable ImageRequest (keyed by the decoded bytes) lets Coil's own bounded
+        // memory cache serve repeat compositions of this page without re-decoding a bitmap;
+        // the key is scoped to this book + page so different comics never collide, and the
+        // disk cache stays off since these bytes are already local and already cached above.
+        val request = remember(data) {
+            ImageRequest.Builder(context)
+                .data(data)
+                .memoryCacheKey("comic:$cacheKeyPrefix:$page")
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.DISABLED)
+                .build()
+        }
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current).data(data).memoryCachePolicy(CachePolicy.DISABLED).diskCachePolicy(CachePolicy.DISABLED).build(),
+            model = request,
             contentDescription = "Page ${page + 1}",
             contentScale = scale,
             modifier = modifier,

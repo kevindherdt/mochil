@@ -34,4 +34,23 @@ class AnnotationClientRedirectTest {
             assertEquals("PUT", mutationMethod)
         } finally { server.stop(0) }
     }
+
+    @Test fun `a 401 synchronizing annotations expires the device session, other failures do not`() = runBlocking {
+        for (status in listOf(401, 500)) {
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            server.createContext("/api/android/v1/annotations/books/book") { exchange ->
+                exchange.requestBody.use { it.readBytes() }
+                exchange.sendResponseHeaders(status, -1); exchange.close()
+            }
+            server.start()
+            try {
+                net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected()
+                val before = net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value
+                val credential = DeviceCredential("http://127.0.0.1:${server.address.port}", "device", "token")
+                runCatching { AnnotationClient().changes(credential, "books", "book", 0) }
+                val expectedBump = if (status == 401) before + 1 else before
+                assertEquals("status $status", expectedBump, net.kdhmedia.bobobooks.auth.DeviceSessionEvents.generation.value)
+            } finally { net.kdhmedia.bobobooks.auth.DeviceSessionEvents.connected(); server.stop(0) }
+        }
+    }
 }

@@ -24,10 +24,10 @@ class BookSummaryParserTest {
         val held = JSONObject("""{"id":"one","library_id":"books","title":"One","reading_progress":{"fraction":0.3,"status":"on_hold"}}""").toBookSummary()
         assertEquals("on_hold", held.status)
         assertEquals(ReadingStatus.OnHold, held.readingStatus())
-        assertEquals(ReadingStatus.Read, held.withReadingStatus("read").readingStatus())
-        assertEquals(ReadingStatus.Reading, held.withReadingStatus("reading").readingStatus())
-        assertEquals(ReadingStatus.Unread, held.withReadingStatus("unread").readingStatus())
-        assertEquals(ReadingStatus.Dropped, held.withReadingStatus("dropped").readingStatus())
+        assertEquals(ReadingStatus.Read, held.withReadingStatus(ReadingStatus.Read).readingStatus())
+        assertEquals(ReadingStatus.Reading, held.withReadingStatus(ReadingStatus.Reading).readingStatus())
+        assertEquals(ReadingStatus.Unread, held.withReadingStatus(ReadingStatus.Unread).readingStatus())
+        assertEquals(ReadingStatus.Dropped, held.withReadingStatus(ReadingStatus.Dropped).readingStatus())
     }
 
     @Test

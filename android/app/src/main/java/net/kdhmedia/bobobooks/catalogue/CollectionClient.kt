@@ -64,6 +64,7 @@ internal class CollectionClient {
         return try {
             if (connection.responseCode !in 200..299) {
                 val detail = connection.errorStream?.use { it.readBoundedResponseText(MAX_ERROR_RESPONSE_BYTES) }?.trim().orEmpty()
+                net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession(connection.responseCode)
                 error(detail.take(180).ifBlank { "The server returned ${connection.responseCode}." })
             }
             connection.inputStream?.use { it.readBoundedResponseText() }.orEmpty()

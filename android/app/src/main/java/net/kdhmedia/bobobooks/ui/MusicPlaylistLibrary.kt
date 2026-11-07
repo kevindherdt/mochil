@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.audio.AudioTrack
 import net.kdhmedia.bobobooks.audio.identityKey
 import net.kdhmedia.bobobooks.audio.MusicPlaylistState
-import java.util.Locale
 
 data class MusicPlaylistBindings(
     val state: MusicPlaylistState,
@@ -176,15 +175,8 @@ internal fun playlistOfflineSummary(tracks: List<AudioTrack>, state: PlaylistOff
     val size = tracks.distinctBy(AudioTrack::identityKey).sumOf { it.sizeBytes.coerceAtLeast(0) }
     val parts = mutableListOf(trackLabel)
     if (state.downloaded > 0) parts += "${state.downloaded} offline"
-    if (size > 0) parts += formatPlaylistBytes(size)
+    if (size > 0) parts += formatByteSize(size)
     return parts.joinToString(" · ")
-}
-
-private fun formatPlaylistBytes(bytes: Long): String = when {
-    bytes >= 1_073_741_824 -> String.format(Locale.US, "%.1f GB", bytes / 1_073_741_824.0)
-    bytes >= 1_048_576 -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
-    bytes >= 1_024 -> String.format(Locale.US, "%.1f KB", bytes / 1_024.0)
-    else -> "$bytes B"
 }
 
 @Composable

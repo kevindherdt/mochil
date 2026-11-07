@@ -6,6 +6,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.network.openAndroidApiGet
+import net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession
 import org.json.JSONObject
 
 class AudioProgressClient {
@@ -54,7 +55,9 @@ class AudioProgressClient {
         )
         return try {
             connection.outputStream.use { it.write(body.toByteArray()) }
-            when (connection.responseCode) {
+            val status = connection.responseCode
+            reportIfExpiredDeviceSession(status)
+            when (status) {
                 in 200..299 -> {
                     val value = connection.inputStream.use { it.readPlaybackProgressResponse() }
                     AudioProgressSaveResult.Saved(RemoteAudioProgress(value.optLong("revision", revision + 1), value.optDouble("position_seconds", positionSeconds), value.optBoolean("finished", finished)))

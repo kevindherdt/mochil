@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -217,7 +218,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlay
                         )
                         if (avatarOn && !standing && !keyboardUp) avatar(Modifier.fillMaxWidth().height(220.dp))
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            Messages(state, viewModel::remember, viewModel::readAloud, onPlayCard, { action -> if (action.pick) picking = true else viewModel.runAction(action) }, Modifier.fillMaxSize())
+                            Messages(state, deviceCredential, viewModel::remember, viewModel::readAloud, onPlayCard, { action -> if (action.pick) picking = true else viewModel.runAction(action) }, Modifier.fillMaxSize())
                             if (avatarOn && standing) avatar(Modifier.fillMaxSize())
                         }
                         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
@@ -253,7 +254,7 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlay
 }
 
 @Composable
-private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard, List<HermesCard>) -> Unit, onAction: (HermesAction) -> Unit, modifier: Modifier) {
+private fun Messages(state: HermesChatState, credential: net.kdhmedia.bobobooks.auth.DeviceCredential?, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard, List<HermesCard>) -> Unit, onAction: (HermesAction) -> Unit, modifier: Modifier) {
     val listState = rememberLazyListState()
     val last = state.messages.lastOrNull()
     LaunchedEffect(state.messages.size, last?.text?.length, state.steps.size) {
@@ -275,19 +276,18 @@ private fun Messages(state: HermesChatState, onRemember: (String) -> Unit, onRea
         return
     }
     LazyColumn(modifier.fillMaxWidth(), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(state.messages.size) { index ->
-            val message = state.messages[index]
+        itemsIndexed(state.messages, key = { _, message -> message.id }) { index, message ->
             val streaming = state.busy && index == state.messages.lastIndex && !message.fromUser
-            Bubble(message, streaming, if (streaming) state.steps else emptyList(), state.voice.canSpeak, onRemember, onRead, onPlayCard)
+            Bubble(message, streaming, if (streaming) state.steps else emptyList(), state.voice.canSpeak, credential, onRemember, onRead, onPlayCard)
         }
     }
 }
 
 @Composable
-private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, canRead: Boolean, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard, List<HermesCard>) -> Unit) {
+private fun Bubble(message: HermesMessage, streaming: Boolean, steps: List<HermesStep>, canRead: Boolean, credential: net.kdhmedia.bobobooks.auth.DeviceCredential?, onRemember: (String) -> Unit, onRead: (String) -> Unit, onPlayCard: (HermesCard, List<HermesCard>) -> Unit) {
     val context = LocalContext.current
     val mine = message.fromUser
-    val credential = remember(message.cards.isNotEmpty()) { if (message.cards.isEmpty()) null else net.kdhmedia.bobobooks.auth.DeviceCredentialStore(context).load() }
+    // The device credential is decrypted once at the screen, not per bubble: AndroidKeyStore work must not repeat per visible message.
     // A message sent by a quick action carries library context; show what was asked, with the context folded away.
     val parts = remember(message.text) { if (mine) splitContext(message.text) else SplitContext(message.text, "") }
     var showContext by rememberSaveable(message.text) { mutableStateOf(false) }
@@ -456,8 +456,7 @@ private fun MemorySheet(state: HermesChatState, onRefresh: () -> Unit, onDismiss
                 else -> {
                     Text("${state.memories.size} thing${if (state.memories.size == 1) "" else "s"} picked up from your chats. She keeps them herself; this list is only for looking.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyColumn(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        items(state.memories.size) { index ->
-                            val memory = state.memories[index]
+                        items(state.memories, key = { "${it.date}:${it.text}" }) { memory ->
                             Column(Modifier.padding(vertical = 8.dp)) {
                                 Text(memory.text, style = MaterialTheme.typography.bodyLarge)
                                 if (memory.date.isNotBlank()) Text(memory.date.take(10), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

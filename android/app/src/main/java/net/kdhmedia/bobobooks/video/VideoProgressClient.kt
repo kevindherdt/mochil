@@ -8,6 +8,7 @@ import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.playback.shouldUploadPassiveProgress
 import net.kdhmedia.bobobooks.playback.readPlaybackProgressResponse
 import net.kdhmedia.bobobooks.network.openAndroidApiGet
+import net.kdhmedia.bobobooks.network.reportIfExpiredDeviceSession
 import org.json.JSONObject
 
 /** Revision-aware playback progress; passive players never replace newer remote state. */
@@ -65,7 +66,9 @@ internal class VideoProgressClient {
         )
         return try {
             connection.outputStream.use { it.write(body.toByteArray()) }
-            when (connection.responseCode) {
+            val status = connection.responseCode
+            reportIfExpiredDeviceSession(status)
+            when (status) {
                 in 200..299 -> VideoProgressSaveResult.Saved(connection.inputStream.use { it.readPlaybackProgressResponse() }.snapshot())
                 409 -> VideoProgressSaveResult.Conflict
                 else -> error("Video progress update failed.")

@@ -95,10 +95,40 @@ internal fun avatarOrigin(serverUrl: String): String {
 internal fun avatarTarget(origin: String, requestOrigin: String, path: String): String? {
     if (requestOrigin != origin) return null
     return when {
-        path.startsWith("/api/avatar/") && !path.contains("..") -> "$origin/api/android/v1/avatar/" + path.removePrefix("/api/avatar/")
-        path.startsWith("/assets/") && !path.contains("..") -> origin + path
+        path.startsWith("/api/avatar/") && canonicalAssetPath(path)?.startsWith("/api/avatar/") == true ->
+            "$origin/api/android/v1/avatar/" + path.removePrefix("/api/avatar/")
+        path.startsWith("/assets/") && canonicalAssetPath(path)?.startsWith("/assets/") == true ->
+            origin + path
         else -> null
     }
+}
+
+/**
+ * A literal `!path.contains("..")` check only catches a traversal segment written out in full; a
+ * percent-encoded one (`%2e%2e`, or a doubly-encoded `%252e%252e`) slips straight past it because the
+ * substring never appears in the raw path. This decodes the path and resolves every `.`/`..` segment
+ * against a bare root, returning the canonical result (or null once a segment climbs above the root)
+ * so callers can check it never leaves the root it claims to be under — the actual request still uses
+ * the original, still-encoded path, so a legitimately encoded filename is never altered.
+ */
+internal fun canonicalAssetPath(path: String): String? {
+    var decoded = path
+    // Decode repeatedly (bounded) so a doubly-encoded segment cannot hide behind one decode pass.
+    repeat(3) {
+        val next = runCatching { java.net.URLDecoder.decode(decoded, "UTF-8") }.getOrNull() ?: return@repeat
+        if (next == decoded) return@repeat
+        decoded = next
+    }
+    if (!decoded.startsWith("/")) return null
+    val stack = ArrayDeque<String>()
+    for (segment in decoded.split("/")) {
+        when (segment) {
+            "", "." -> Unit
+            ".." -> { if (stack.isEmpty()) return null; stack.removeLast() }
+            else -> stack.addLast(segment)
+        }
+    }
+    return "/" + stack.joinToString("/")
 }
 
 /** The page is part of the app; it is served under the server's own address so its scripts and files are same-origin. */
