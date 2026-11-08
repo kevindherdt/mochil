@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.40",
+      "date": "2026-11-08",
+      "fixed": [
+        "The Read-aloud settings panel no longer overlaps the Text panel the first time the reader settings dialog is opened"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.39",
       "date": "2026-11-08",
       "fixed": [

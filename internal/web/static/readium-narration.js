@@ -161,9 +161,13 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
     }
   }
   button.hidden = false
-  section.hidden = false
   const tab = $('#rs-tab-narration')
   if (tab) tab.hidden = false
+  // Narration becomes available asynchronously, well after the settings dialog
+  // may already be open on another tab. Only reveal this panel if its tab is
+  // the one currently selected; otherwise stay hidden like any other inactive
+  // panel, so at most one panel is ever visible at a time.
+  section.hidden = !(tab && tab.getAttribute('aria-selected') === 'true')
   showPlace().catch(() => {})
   button.onclick = () => player.toggle()
   const voiceSelect = $('#narration-voice'), speedSelect = $('#narration-speed')
