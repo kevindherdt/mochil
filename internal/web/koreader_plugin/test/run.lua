@@ -1325,6 +1325,39 @@ local continueHome = function(entries)
 end
 local readingBook = {id = "n1", library = "books", title = "Neuromancer", authors = {"William Gibson"}, format = "epub", size = 1048576}
 
+test("both home styles qualify generic chapters without changing edition identity", function()
+    for _, plain in ipairs{true, false} do
+        local plugin = H.newPlugin()
+        local opened = {}
+        plugin.openBook = function(_, book) opened[#opened + 1] = book.id end
+        local series = "A very long manga series name that should remain part of the title"
+        local page = openHome(plugin, continueHome{
+            {title=" Chapter 0 ", authors={"Writer"}, book={id="a", library="manga", series=series, read_along=true}},
+            {title="Chapter 0", authors={"Writer"}, book={id="b", library="manga", series=series}},
+            {title="Chapter 2", authors={}, book={id="c", library="manga"}},
+            {title="Aku no Kyouten — Chapter 3", authors={}, book={id="d", library="manga", series="Aku no Kyouten"}},
+        }, plain)
+        local targets
+        if plain then
+            targets = {}; for _, item in ipairs(page.item_table) do if item.callback and (item.text:find("Chapter", 1, true)) then targets[#targets + 1] = item end end
+        else targets = findAll(page, function(w) return type(w.onTapCard) == "function" end) end
+        eq(#targets, 4)
+        local texts = {}
+        for _, item in ipairs(targets) do
+            local text = plain and item.text or table.concat(H.widgetText(item), " ")
+            texts[#texts + 1] = text
+            if plain then item.callback() else item.onTapCard() end
+        end
+        local all = table.concat(texts, "\n")
+        assert(all:find(series .. " — Chapter 0", 1, true), all)
+        assert(all:find("Read-along", 1, true), all)
+        assert(all:find("Chapter 2", 1, true), all)
+        assert(all:find("Aku no Kyouten — Chapter 3", 1, true), all)
+        assert(not all:find("Aku no Kyouten — Aku no Kyouten", 1, true), all)
+        table.sort(opened); eq(table.concat(opened, ","), "a,b,c,d")
+    end
+end)
+
 test("tapping Continue reading offers a download, or opens the book when it is already here (both page styles)", function()
     for _, plain in ipairs{true, false} do
         local root = downloadFolder()

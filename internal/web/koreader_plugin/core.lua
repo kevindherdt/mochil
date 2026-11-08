@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.5"
+BoboBooks.release = "1.8.6"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -920,7 +920,13 @@ end
 
 local function continueTitle(entry)
     local book = entry.book
-    return tostring(entry.title or "") .. (type(book) == "table" and book.read_along == true and ("  ·  " .. _("Read-along")) or "")
+    local title = tostring(entry.title or ""):match("^%s*(.-)%s*$")
+    if title == "" then title = _("Untitled") end
+    local series = type(book) == "table" and tostring(book.series or ""):match("^%s*(.-)%s*$") or ""
+    if series ~= "" and series:lower() ~= title:lower() and title:lower():match("^chapter%s+") then
+        title = series .. " — " .. title
+    end
+    return title .. (type(book) == "table" and book.read_along == true and ("  ·  " .. _("Read-along")) or "")
 end
 
 -- The rows of the page for what the server said (or why it could not be asked).

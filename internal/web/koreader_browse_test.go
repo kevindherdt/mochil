@@ -215,6 +215,33 @@ func TestPluginHomeContinueReadingSaysWhichBookItIs(t *testing.T) {
 	}
 }
 
+func TestPluginHomeHTTPIncludesMangaSeriesAndEditionMetadata(t *testing.T) {
+	server, token := browseTestServer(t)
+	backend := staticBackend{books: []catalog.Book{
+		{ID: "chapter", Path: "chapter.cbz", Title: "Chapter 0", Series: "Aku no Kyouten", ReadAlong: true},
+	}}
+	server.libraries = []Library{{ID: "manga", Name: "Manga", Kind: "manga", Store: backend}}
+	server.query = catalogquery.New([]catalogquery.Library{{ID: "manga", Name: "Manga", Kind: "manga", Store: backend}})
+	if _, err := server.reading.Put("reader", reading.Position{LibraryID: "manga", BookID: "chapter", Fraction: 0.16, UpdatedAt: 100}, 0); err != nil {
+		t.Fatal(err)
+	}
+	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/home", token)
+	if response.Code != http.StatusOK {
+		t.Fatalf("home status = %d", response.Code)
+	}
+	var home koReaderHome
+	if err := json.Unmarshal(response.Body.Bytes(), &home); err != nil {
+		t.Fatal(err)
+	}
+	if len(home.Continue) != 1 || home.Continue[0].Book == nil {
+		t.Fatalf("continue = %+v", home.Continue)
+	}
+	entry := home.Continue[0]
+	if entry.Title != "Chapter 0" || entry.Book.Series != "Aku no Kyouten" || entry.Book.ID != "chapter" || entry.Book.Library != "manga" || !entry.Book.ReadAlong {
+		t.Fatalf("home entry = %+v book = %+v", entry, entry.Book)
+	}
+}
+
 func TestPluginLibrariesAreChosenFirstAndFilterTheirSeriesAndAuthors(t *testing.T) {
 	server, token := browseTestServer(t)
 	second := staticBackend{books: []catalog.Book{
