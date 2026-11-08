@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.96",
+      "date": "2026-11-08",
+      "changes": ["Android TV navigation now uses a more compact translucent rail that expands over the content"]
+    },
+    {
       "component": "web",
       "version": "2026.11.42",
       "date": "2026-11-08",
