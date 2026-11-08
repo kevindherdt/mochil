@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.7"
+BoboBooks.release = "1.8.8"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -1077,13 +1077,19 @@ function BoboBooks:buildHomeWidget(home, failure)
     local function add(item) body[#body + 1] = item end
     local titlebar = TitleBar:new{width = width, fullscreen = true, title = _("BoboBooks"), subtitle = self:subtitleFor(home, failure),
         with_bottom_line = true, close_callback = close}
-    add(VerticalSpan:new{width = margin})
+    local function iconAction(icon, label, callback)
+        return {icon = icon, icon_width = Screen:scaleBySize(24), icon_height = Screen:scaleBySize(24),
+            height = Screen:scaleBySize(36), callback = callback,
+            hold_callback = function() UIManager:show(InfoMessage:new{text = label, timeout = 3}) end}
+    end
+    add(VerticalSpan:new{width = Screen:scaleBySize(6)})
     add(tiles{{
-        {text = _("Refresh"), callback = function() self:showHome(true) end},
-        {text = _("Settings"), callback = function() self:showSettingsPage() end},
-        {text = _("Files"), callback = function() self:showFiles() end},
+        iconAction("appbar.search", _("Search books"), function() self:browseKind("books", _("Books")) end),
+        iconAction("cre.render.reload", _("Refresh"), function() self:showHome(true) end),
+        iconAction("appbar.settings", _("Settings"), function() self:showSettingsPage() end),
+        iconAction("appbar.filebrowser", _("Files"), function() self:showFiles() end),
     }})
-    add(VerticalSpan:new{width = margin})
+    add(VerticalSpan:new{width = Screen:scaleBySize(6)})
     if failure then
         add(section(_("Could not reach BoboBooks")))
         add(TextWidget:new{text = BoboBooks.describeFailure(failure), face = Font:getFace("cfont", 18), max_width = inner})
@@ -1096,11 +1102,12 @@ function BoboBooks:buildHomeWidget(home, failure)
              {text = _("Authors") .. "   " .. count(home.authors), callback = function() self:browseKind("authors", _("Authors")) end}},
             {{text = _("Series") .. "   " .. count(home.series), callback = function() self:browseKind("series", _("Series")) end},
              {text = _("Collections") .. "   " .. count(home.collections), callback = function() self:browseKind("collections", _("Collections")) end}},
-            {{text = _("Search books"), callback = function() self:browseKind("books", _("Books")) end}},
         })
-        add(VerticalSpan:new{width = margin})
-        add(section(_("Continue reading")))
-        add(tiles{{{text = _("Show all"), callback = function() self:showContinue(home) end}}})
+        add(VerticalSpan:new{width = Screen:scaleBySize(6)})
+        add(tiles{{
+            {text = _("Continue reading"), align = "left", callback = function() self:showContinue(home) end},
+            {text = _("Show all"), callback = function() self:showContinue(home) end},
+        }})
         add(VerticalSpan:new{width = Screen:scaleBySize(6)})
         -- How many cards fit under what is already there; the same book on the shelf twice is shown once.
         local used = 0

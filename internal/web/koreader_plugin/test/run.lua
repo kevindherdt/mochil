@@ -670,7 +670,7 @@ test("the home page shows what is in progress and the size of the library", func
     local page = openHome(plugin, function() return 200, H.encode{account = "kevin", server = "https://books.test", books = 5758, series = 1191, authors = 1118, collections = 1,
         continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.05}, {title = "1984", authors = {"George Orwell"}, fraction = 0.34}}} end)
     local text = pageText(page)
-    for _, expected in ipairs{"Neuromancer", "William Gibson", "5%", "1984", "34%", "5758", "1191", "1118", "Collections   1", "Settings"} do
+    for _, expected in ipairs{"Neuromancer", "William Gibson", "5%", "1984", "34%", "5758", "1191", "1118", "Collections   1"} do
         assert(text:find(expected, 1, true), "missing '" .. expected .. "' in:\n" .. text)
     end
     assert(text:find("kevin", 1, true) and text:find("books.test", 1, true), "the account and server belong in the header:\n" .. text)
@@ -683,7 +683,7 @@ test("the home page still opens when the server cannot be reached, and says why"
     assert(text:find("Could not reach BoboBooks", 1, true), text)
     assert(text:find("looked up", 1, true), "the reason should be in plain words:\n" .. text)
     assert(not text:find("Wi%-Fi"))
-    assert(text:find("Refresh", 1, true), "there must be a way to try again")
+    assert(H.findButton(page, "Try again"), "there must be a way to try again")
 end)
 
 test("a book on the shelf twice is listed once", function()
@@ -899,8 +899,33 @@ test("continue list keeps long titles and wraps rows", function()
     assert(pageText(list):find(long, 1, true))
 end)
 
-test("both home styles offer book search", function()
-    for _, plain in ipairs{false, true} do
+test("designed home toolbar uses native icons and preserves actions", function()
+    local plugin = H.newPlugin()
+    local calls = {}
+    plugin.browseKind = function(_, kind) calls[#calls + 1] = kind end
+    plugin.showSettingsPage = function() calls[#calls + 1] = "settings" end
+    plugin.showFiles = function() calls[#calls + 1] = "files" end
+    local page = openHome(plugin, function() return 200, H.encode{continue={}} end)
+    local function findIcon(node, icon, seen)
+        if type(node) ~= "table" then return end
+        seen = seen or {}; if seen[node] then return end; seen[node] = true
+        if node.icon == icon and node.callback then return node end
+        for key, child in pairs(node) do
+            if key ~= "show_parent" then local found = findIcon(child, icon, seen); if found then return found end end
+        end
+    end
+    for _, item in ipairs{{"appbar.search", "books"}, {"appbar.settings", "settings"}, {"appbar.filebrowser", "files"}} do
+        local button = assert(findIcon(page, item[1]), "missing icon " .. item[1])
+        assert(button.hold_callback, "icon needs an explanatory hold action")
+        button.hold_callback()
+        assert(H.shown[#H.shown].text and #H.shown[#H.shown].text > 0, "hold must explain the icon")
+        button.callback(); eq(calls[#calls], item[2])
+    end
+    assert(findIcon(page, "cre.render.reload"), "missing refresh icon")
+end)
+
+test("plain home offers book search", function()
+    for _, plain in ipairs{true} do
         local plugin = H.newPlugin()
         local kind
         plugin.browseKind = function(_, value) kind = value end
@@ -1139,7 +1164,7 @@ test("the page keeps a margin on the left of the cards and buttons", function()
     end
     local indent = find(page, function(w) return w.padding_left and w.padding_left > 0 end)
     assert(indent, "the content under the title bar needs a left margin")
-    assert(find(indent, function(w) return w.text == "Refresh" end), "the buttons must be inside the indented area")
+    assert(find(indent, function(w) return w.icon == "cre.render.reload" end), "the buttons must be inside the indented area")
     assert(find(indent, function(w) return w.text == "Book" end), "the cards must be inside the indented area")
     assert(not find(indent, function(w) return w.subtitle ~= nil end), "the title bar spans the screen, outside the margin")
 end)

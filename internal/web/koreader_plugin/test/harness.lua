@@ -149,7 +149,8 @@ function H.findButton(widget, text, seen)
     seen = seen or {}
     if type(widget) ~= "table" or seen[widget] then return nil end
     seen[widget] = true
-    if widget.text == text and widget.callback then return widget end
+    local icons = {Settings = "appbar.settings", Files = "appbar.filebrowser", Refresh = "cre.render.reload", ["Search books"] = "appbar.search"}
+    if (widget.text == text or widget.icon == icons[text] and icons[text] ~= nil) and widget.callback then return widget end
     for key, value in pairs(widget) do
         if type(value) == "table" and key ~= "show_parent" then
             local found = H.findButton(value, text, seen)
