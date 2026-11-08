@@ -34,6 +34,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.diagnostics.PerformanceDiagnostics
+import net.kdhmedia.bobobooks.isTelevisionDevice
 import net.kdhmedia.bobobooks.playback.shouldPersistPeriodicProgress
 import net.kdhmedia.bobobooks.webdav.BoboMediaDataSourceFactory
 
@@ -72,7 +73,7 @@ class VideoPlayerActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
         }
         val localPlayback = intent.getBooleanExtra(EXTRA_LOCAL, false)
-        val television = (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
+        val television = isTelevisionDevice(this)
         val credential = DeviceCredentialStore(this).load()
         deviceCredential = credential
         if (!localPlayback && credential == null) return finish()

@@ -128,6 +128,13 @@ mounts are replaceable inputs rather than boot dependencies.
 - KOReader sync (progress) plus a KOReader plugin that browses and downloads from the library
 - Android app (pairing, background playback, TV), distributed from the server
 
+KOReader downloads are associated with the server and catalogue entry. Existing
+files without a server-specific ownership record (including downloads made by
+older plugin versions) are left untouched and are not automatically recognized;
+a new download uses a numbered filename instead. You can still open the old file
+and its KOReader reading data from the file browser. Changing the server address
+also causes a fresh download rather than guessing that the old file belongs to it.
+
 ### Optional modules
 
 Everything below is switched on in Settings > Modules, is off by default unless

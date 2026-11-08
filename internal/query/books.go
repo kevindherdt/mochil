@@ -93,7 +93,28 @@ func (s *Service) Books(request BooksRequest) BooksResult {
 			}
 		}
 	}
-	if request.Sort == "recent" {
+	if request.Sort == "series_volume" {
+		// Sort the complete result before paging; depth is intentionally ignored
+		// here because KOReader presents every volume in numeric order.
+		sort.Slice(items, func(i, j int) bool {
+			a, b := items[i], items[j]
+			x, y := a.Book.SeriesIndex, b.Book.SeriesIndex
+			if x == nil || y == nil {
+				if x != y {
+					return x != nil
+				}
+			} else if *x != *y {
+				return *x < *y
+			}
+			if a.Book.Title != b.Book.Title {
+				return a.Book.Title < b.Book.Title
+			}
+			if a.LibraryID != b.LibraryID {
+				return a.LibraryID < b.LibraryID
+			}
+			return a.Book.ID < b.Book.ID
+		})
+	} else if request.Sort == "recent" {
 		sort.SliceStable(items, func(i, j int) bool {
 			if !items[i].Book.Modified.Equal(items[j].Book.Modified) {
 				return items[i].Book.Modified.After(items[j].Book.Modified)

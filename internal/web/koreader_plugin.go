@@ -316,8 +316,13 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if digest, ready := publicationDigest(m.publications, lib.ID, book); ready && digest == document {
-				position, exists = candidate, true
-				position, _ = m.readingSync.Link(account, lib.ID, book.ID, document)
+				var err error
+				position, err = m.readingSync.Link(account, lib.ID, book.ID, document)
+				if err != nil {
+					http.Error(w, "Could not link book", http.StatusInternalServerError)
+					return
+				}
+				exists = true
 				break
 			}
 		}
@@ -373,10 +378,13 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		}
 		matches = preferActiveKoReaderMatch(matches, m.reading.List(account, false))
 		if len(matches) == 1 {
-			position, exists = m.reading.Get(account, matches[0].libraryID, matches[0].bookID)
 			var linkErr error
 			position, linkErr = m.readingSync.Link(account, matches[0].libraryID, matches[0].bookID, document)
-			exists = linkErr == nil
+			if linkErr != nil {
+				http.Error(w, "Could not link book", http.StatusInternalServerError)
+				return
+			}
+			exists = true
 		}
 	}
 	if m.kosync != nil {
@@ -393,17 +401,25 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		request.TextAnchor = m.anchorForKoReader(position.LibraryID, position.BookID, request.Progress)
 	}
 	if exists {
-		position, _ = m.readingSync.Record(account, position.LibraryID, position.BookID, reading.SyncProgress{
+		var err error
+		position, err = m.readingSync.Record(account, position.LibraryID, position.BookID, reading.SyncProgress{
 			Document: document, Progress: request.Progress, Percentage: request.Percentage,
 			Device: request.Device, DeviceID: request.DeviceID, Timestamp: request.Timestamp,
 		}, request.TextAnchor)
+		if err != nil {
+			http.Error(w, "Could not save progress", http.StatusInternalServerError)
+			return
+		}
 	}
 	// "Finished" was chosen on the device; the position stays where the reader left it. Without the flag the usual
 	// rule applies (98% or more is read), so a book that is no longer marked complete is being read again.
 	if exists && request.Finished && !position.Finished {
-		_, _ = m.reading.SetFinished(account, position.LibraryID, position.BookID, true)
+		if _, err := m.reading.SetFinished(account, position.LibraryID, position.BookID, true); err != nil {
+			http.Error(w, "Could not save progress", http.StatusInternalServerError)
+			return
+		}
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"saved": true, "linked": exists})
+	writeJSON(w, http.StatusOK, map[string]bool{"saved": exists, "linked": exists})
 }
 
 // koSyncUserFor names the sync-store user that mirrors an account's KOReader progress, or "" when it has none.

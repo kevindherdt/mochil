@@ -2,6 +2,24 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.34",
+      "date": "2026-11-08",
+      "fixed": [
+        "KOReader sync better protects unsent highlights and reports progress failures accurately",
+        "KOReader series browsing includes volumes beyond the first 500 and avoids opening another book when download names collide"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "2026.11.89",
+      "date": "2026-11-08",
+      "fixed": [
+        "Video playback recognizes more Android TV devices and uses TV controls",
+        "TV home no longer requests focus on an unavailable retry button while loading"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.33",
       "date": "2026-11-08",
       "new": ["Readium: import custom fonts and adjust a warm reading tint on this browser"],

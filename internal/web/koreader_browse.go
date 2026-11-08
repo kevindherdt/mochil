@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -128,8 +127,8 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 	if selectedSeries {
 		name := query.Get("series")
 		request.Series = &name
-		// A series is read in order, so take all of it and page it ourselves after sorting by volume.
-		request.Limit, request.Offset = catalogquery.MaxPageSize, 0
+		// Sort all matching volumes before the query applies pagination.
+		request.Sort = "series_volume"
 	}
 	if selectedAuthor {
 		name := query.Get("author")
@@ -137,20 +136,7 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 	}
 	result := m.query.Books(request)
 	out.Kind, out.Total = "books", result.Total
-	items := result.Items
-	if selectedSeries {
-		sort.SliceStable(items, func(i, j int) bool {
-			a, b := items[i].Book.SeriesIndex, items[j].Book.SeriesIndex
-			switch {
-			case a == nil || b == nil:
-				return a != nil
-			default:
-				return *a < *b
-			}
-		})
-		items = items[min(offset, len(items)):min(offset+limit, len(items))]
-	}
-	for _, item := range items {
+	for _, item := range result.Items {
 		out.Books = append(out.Books, koReaderBookOf(item.LibraryID, item.Book))
 	}
 	return out, true

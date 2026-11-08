@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.3"
+BoboBooks.release = "1.8.4"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -51,8 +51,8 @@ function BoboBooks:init()
     BoboBooks.hookMenus()
     self.device_id = G_reader_settings:readSetting("bobobooks_device_id")
     if not self.device_id then self.device_id = BoboBooks.newDeviceId(); G_reader_settings:saveSetting("bobobooks_device_id", self.device_id) end
-    self.auto_push_callback = function() if self:isOnline() then self:push(false) end end
-    self.annotation_sync_callback = function() self:syncAnnotations(false) end
+    self.auto_push_callback = function() if self:syncPolicy() ~= "manual" and self:isOnline() then self:push(false) end end
+    self.annotation_sync_callback = function() if self:syncPolicy() ~= "manual" then self:syncAnnotations(false) end end
     self.ui.menu:registerToMainMenu(self)
 end
 
@@ -153,7 +153,7 @@ end
 
 function BoboBooks:setSyncPolicy(policy)
     G_reader_settings:saveSetting("bobobooks_sync_policy", policy)
-    if policy == "manual" then UIManager:unschedule(self.auto_push_callback) end
+    if policy == "manual" then UIManager:unschedule(self.auto_push_callback); UIManager:unschedule(self.annotation_sync_callback) end
 end
 
 function BoboBooks:currentFragment()
@@ -296,7 +296,7 @@ function BoboBooks:resolveAnnotationLocator(remote)
     return best and best[1], best and best[2]
 end
 
-function BoboBooks:applyRemoteAnnotations(remotes)
+function BoboBooks:applyRemoteAnnotations(remotes, dirty)
     if not self.ui or not self.ui.annotation or not self.ui.rolling then return 0 end
     local annotations, changed = self.ui.annotation.annotations, 0
     self.annotation_imported_ids = {}
@@ -333,8 +333,13 @@ function BoboBooks:applyRemoteAnnotations(remotes)
                                     if item.bobobooks_id and item.bobobooks_id ~= remote.id then
                                         duplicate_of_existing = true
                                     elseif clean_text(item.text) == quote then
-                                        index = candidate
-                                        item.bobobooks_original_id = "koreader:" .. sha2.md5(annotation_key(item))
+                                        local local_id = item.bobobooks_id or ("koreader:" .. sha2.md5(annotation_key(item)))
+                                        if (dirty and dirty[local_id]) or clean_text(item.note) ~= clean_text(remote.note) then
+                                            duplicate_of_existing = true
+                                        else
+                                            index = candidate
+                                            item.bobobooks_original_id = local_id
+                                        end
                                     end
                                     break
                                 end
@@ -410,8 +415,21 @@ function BoboBooks:syncAnnotations(interactive)
         return
     end
     revision = math.max(revision, tonumber(pulled.revision) or 0)
-    self:applyRemoteAnnotations(pulled.applied)
+    -- Never import over a local edit that has not been acknowledged by the server.
+    -- Keep its old base revision so the server can report a real conflict.
+    local before, dirty, safe_remotes = self:localAnnotations(), {}, {}
+    for id, item in pairs(before) do
+        local saved = snapshot[id]
+        if type(saved) ~= "table" or not saved.signature or saved.signature ~= item._signature then dirty[id] = true end
+    end
+    for id, saved in pairs(snapshot) do
+        if not before[id] and type(saved) == "table" and saved.signature then dirty[id] = true end
+    end
     for _, remote in ipairs(pulled.applied or {}) do
+        if not dirty[remote.id] then safe_remotes[#safe_remotes + 1] = remote end
+    end
+    self:applyRemoteAnnotations(safe_remotes, dirty)
+    for _, remote in ipairs(safe_remotes) do
         if type(remote.id) == "string" then
             remote_revisions[remote.id] = tonumber(remote.revision) or 0
             local existing = snapshot[remote.id]
@@ -476,6 +494,7 @@ function BoboBooks:syncAnnotations(interactive)
 end
 
 function BoboBooks:onAnnotationsModified()
+    if self:syncPolicy() == "manual" then return end
     UIManager:unschedule(self.annotation_sync_callback)
     UIManager:scheduleIn(2, self.annotation_sync_callback)
 end
@@ -524,12 +543,14 @@ function BoboBooks:push(interactive)
     local props = self.ui.doc_props or {}
 	local timestamp = os.time()
     local result, err = self:request("PUT", {progress=progress, percentage=percentage, device=Device.model, device_id=self.device_id, timestamp=timestamp, filename=filename, title=metadata_text(props.display_title or props.title):sub(1, 1024), authors=metadata_text(props.authors), identifiers=metadata_text(props.identifiers), series=metadata_text(props.series):sub(1, 1024), series_index=tonumber(props.series_index), text_anchor=self:textAnchor(progress, percentage), finished=finished or nil}, false, nil, not interactive)
+    local unmatched = result and (result.saved == false or result.linked == false)
+    if unmatched then result = nil end
     if result then
 		self.last_sent_position = signature
 		self.ui.doc_settings:saveSetting("bobobooks_pushed_at", timestamp * 1000)
 		self.ui.doc_settings:saveSetting("bobobooks_seen_at", timestamp * 1000)
 	end
-    if interactive then UIManager:show(InfoMessage:new{text=result and _("Progress sent to BoboBooks.") or (err == "expired" and _("Pairing expired. Install a newly downloaded BoboBooks plugin.") or _("BoboBooks sync failed.")), timeout=4}) end
+    if interactive then UIManager:show(InfoMessage:new{text=result and _("Progress sent to BoboBooks.") or (unmatched and _("This file could not be matched to the BoboBooks catalogue.") or (err == "expired" and _("Pairing expired. Install a newly downloaded BoboBooks plugin.") or _("BoboBooks sync failed."))), timeout=4}) end
 end
 
 function BoboBooks:apply(position)
@@ -628,8 +649,8 @@ function BoboBooks:onReaderReady()
             if not ok then logger.err("BoboBooks: sync step failed: " .. tostring(err)) end
         end)
     end
-    step(1, function() self:pull(false) end)
-    step(8, function() self:syncAnnotations(false) end)
+    step(1, function() if self:syncPolicy() ~= "manual" then self:pull(false) end end)
+    step(8, function() if self:syncPolicy() ~= "manual" then self:syncAnnotations(false) end end)
     step(20, function() self:maybeCheckForUpdate() end)
 end
 -- Closing a book or going to sleep must not hold the screen: one short time budget covers everything sent.
@@ -671,20 +692,14 @@ local function is_newer(candidate, current)
 end
 BoboBooks.isNewerVersion = is_newer
 
--- Code is only taken over an encrypted link, or from a server on the local network.
+-- Executable code must never be fetched over plaintext HTTP, even on a LAN.
 function BoboBooks.updatesAllowed(url)
-    url = tostring(url or "")
-    if url:match("^https://") then return true end
-    local host = url:match("^http://([^/:]+)")
-    if not host then return false end
-    if host == "localhost" or host:match("^127%.") or host:match("^10%.") or host:match("^192%.168%.") then return true end
-    local second = tonumber(host:match("^172%.(%d+)%."))
-    return second ~= nil and second >= 16 and second <= 31
+    return tostring(url or ""):match("^https://") ~= nil
 end
 
 function BoboBooks:fetchRaw(path, maximum, quick)
     local sink = {}
-    local req = {url=config.server_url .. path, method="GET", sink=ltn12.sink.table(sink), headers={Authorization="Bearer " .. config.token}}
+    local req = {url=config.server_url .. path, method="GET", redirect=false, sink=ltn12.sink.table(sink), headers={Authorization="Bearer " .. config.token}}
     local block, total = 10, 30
     if quick then
         block, total = 4, 8
@@ -1188,8 +1203,22 @@ function BoboBooks.downloadPath(root, book, layout)
     return root .. "/" .. BoboBooks.cleanName(author or "Unknown author") .. "/" .. title .. "." .. format
 end
 
+-- Legacy/unowned files cannot be attributed safely to a server; leave them untouched.
+local function downloadIdentity(book)
+    return sha2.md5(tostring(config.server_url or "")) .. "\0" .. tostring(book.library) .. "\0" .. tostring(book.id)
+end
+
 function BoboBooks:downloadTarget(book)
-    return BoboBooks.downloadPath(BoboBooks.downloadRoot(), book, BoboBooks.downloadLayout())
+    local path = BoboBooks.downloadPath(BoboBooks.downloadRoot(), book, BoboBooks.downloadLayout())
+    local owners = G_reader_settings:readSetting("bobobooks_download_owners") or {}
+    local identity = downloadIdentity(book)
+    local stem, ext = path:match("^(.*)(%.[^./]+)$")
+    local candidate, index = path, 1
+    while (owners[candidate] and owners[candidate] ~= identity) or (util.pathExists(candidate) and owners[candidate] ~= identity) do
+        candidate = (stem or path) .. " (" .. index .. ")" .. (ext or "")
+        index = index + 1
+    end
+    return candidate
 end
 
 -- Every widget of the browsing pages that is open, so opening a book can clear them away.
@@ -1257,8 +1286,14 @@ function BoboBooks:downloadBook(book, done)
                 if code == 401 then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.")
                 elseif code == 404 then failure = _("The server no longer has this book.")
                 else failure = BoboBooks.describeFailure(code and ("http " .. code) or answer) end
+            elseif util.pathExists(path) then
+                failure = _("Could not save the book because the destination already exists.")
             elseif not os.rename(part, path) then
                 failure = _("Could not save the book.")
+            else
+                local owners = G_reader_settings:readSetting("bobobooks_download_owners") or {}
+                owners[path] = downloadIdentity(book)
+                G_reader_settings:saveSetting("bobobooks_download_owners", owners)
             end
             if failure then pcall(file.close, file); os.remove(part) end
         end

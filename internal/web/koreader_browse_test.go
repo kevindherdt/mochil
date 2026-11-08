@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -92,6 +93,59 @@ func TestPluginBrowseOpensASeriesInVolumeOrderAndPages(t *testing.T) {
 	byAuthor := browseRequest(t, server, token, "kind=authors&author="+url.QueryEscape("Frank Herbert")+"&library=books")
 	if len(byAuthor.Books) != 2 {
 		t.Fatalf("author books = %+v", byAuthor)
+	}
+}
+
+func TestPluginBrowseLargeSeriesPagesInVolumeOrder(t *testing.T) {
+	server, token := browseTestServer(t)
+	books := make([]catalog.Book, 502)
+	for i := range books {
+		// Reverse title order and vary depth so the query's default order differs
+		// from the plugin's volume order.
+		volume := float64(502 - i)
+		path := fmt.Sprintf("nested/%d/book.epub", i)
+		if i%2 == 0 {
+			path = fmt.Sprintf("%d.epub", i)
+		}
+		books[i] = catalog.Book{ID: fmt.Sprintf("%03d", 502-i), Title: fmt.Sprintf("Book %03d", i), Path: path, Series: "Saga", SeriesIndex: &volume}
+	}
+	backend := staticBackend{books: books}
+	server.query = catalogquery.New([]catalogquery.Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}})
+	for _, offset := range []int{0, 99, 499, 500, 501, 502, 503} {
+		got := browseRequest(t, server, token, fmt.Sprintf("kind=series&series=Saga&library=books&limit=1&offset=%d", offset))
+		if got.Total != 502 {
+			t.Fatalf("offset %d: total = %d", offset, got.Total)
+		}
+		if offset >= 502 {
+			if len(got.Books) != 0 {
+				t.Fatalf("offset %d: got %v", offset, got.Books)
+			}
+		} else if len(got.Books) != 1 || got.Books[0].ID != fmt.Sprintf("%03d", offset+1) {
+			t.Fatalf("offset %d: books = %+v, want volume %d", offset, got.Books, offset+1)
+		}
+	}
+}
+
+func TestPluginBrowseSeriesSortsAcrossLibrariesAndMissingVolumes(t *testing.T) {
+	server, token := browseTestServer(t)
+	a := staticBackend{books: []catalog.Book{
+		{ID: "later", Title: "A", Series: "Saga", SeriesIndex: ptr(2)},
+		{ID: "missing", Title: "Missing", Series: "Saga"},
+	}}
+	b := staticBackend{books: []catalog.Book{
+		{ID: "first", Title: "Z", Series: "Saga", SeriesIndex: ptr(1)},
+		{ID: "tied", Title: "B", Series: "Saga", SeriesIndex: ptr(2)},
+	}}
+	server.query = catalogquery.New([]catalogquery.Library{
+		{ID: "a", Name: "A", Kind: "books", Store: a},
+		{ID: "b", Name: "B", Kind: "books", Store: b},
+	})
+	want := []string{"first", "later", "tied", "missing"}
+	for offset, id := range want {
+		got := browseRequest(t, server, token, fmt.Sprintf("kind=series&series=Saga&limit=1&offset=%d", offset))
+		if got.Total != len(want) || len(got.Books) != 1 || got.Books[0].ID != id {
+			t.Fatalf("offset %d: got %+v, want %s", offset, got, id)
+		}
 	}
 }
 

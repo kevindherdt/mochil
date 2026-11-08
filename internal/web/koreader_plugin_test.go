@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 
 	"opdshelf/internal/accounts"
+	"opdshelf/internal/acquisition"
 	"strings"
 	"testing"
 	"time"
@@ -372,7 +374,7 @@ func putPluginProgress(t *testing.T, server *multiServer, token, document string
 	request.Header.Set("Authorization", "Bearer "+token)
 	response := httptest.NewRecorder()
 	server.koReaderPlugin(response, request)
-	if response.Code != http.StatusOK {
+	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != `{"linked":true,"saved":true}` {
 		t.Fatalf("progress = %d %s", response.Code, response.Body.String())
 	}
 }
@@ -442,5 +444,150 @@ func TestKoSyncMirrorUserFollowsTheAccountName(t *testing.T) {
 	server.cfg.KoSyncUsername = "shared"
 	if got := server.koSyncUserFor(second.ID); got != "shared" {
 		t.Fatalf("a configured sync user wins, got %q", got)
+	}
+}
+
+func TestPluginUnmatchedProgressDoesNotClaimSaved(t *testing.T) {
+	server, token := browseTestServer(t)
+	server.readingSync = reading.NewSyncCoordinator(server.reading)
+	server.kosync, _ = newKoSyncStore("", false)
+	document := strings.Repeat("ab", 16)
+	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+document, strings.NewReader(`{"progress":"/body/p[1]","percentage":0.4,"timestamp":123}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != `{"linked":false,"saved":false}` {
+		t.Fatalf("unmatched progress = %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestPluginProgressReportsReadingStoreFailure(t *testing.T) {
+	server, token := browseTestServer(t)
+	path := filepath.Join(t.TempDir(), "private-reading.json")
+	store, err := reading.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.reading = store
+	server.readingSync = reading.NewSyncCoordinator(store)
+	server.kosync, _ = newKoSyncStore("", false)
+	document := strings.Repeat("cd", 16)
+	if _, err := server.readingSync.Link("reader", "books", "a1", document); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+document, strings.NewReader(`{"progress":"/body/p[1]","percentage":0.4,"timestamp":123}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
+		t.Fatalf("failed record = %d %s", response.Code, response.Body.String())
+	}
+	position, _ := store.Get("reader", "books", "a1")
+	if position.Fraction != 0 {
+		t.Fatalf("failed record persisted: %+v", position)
+	}
+}
+
+func TestPluginProgressReportsFinishStoreFailure(t *testing.T) {
+	server, token := browseTestServer(t)
+	path := filepath.Join(t.TempDir(), "private-reading.json")
+	store, err := reading.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.reading = store
+	server.readingSync = reading.NewSyncCoordinator(store)
+	server.kosync, _ = newKoSyncStore("", false)
+	document := strings.Repeat("ef", 16)
+	if _, err := server.readingSync.Link("reader", "books", "a1", document); err != nil {
+		t.Fatal(err)
+	}
+	var sabotageErr error
+	store.Observe(func(_ string, _ reading.Event, _ reading.Position) {
+		if sabotageErr = os.Remove(path); sabotageErr == nil {
+			sabotageErr = os.Mkdir(path, 0700)
+		}
+	})
+	body := fmt.Sprintf(`{"progress":"/body/p[1]","percentage":0.4,"timestamp":%d,"finished":true}`, time.Now().Unix())
+	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+document, strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if sabotageErr != nil {
+		t.Fatal(sabotageErr)
+	}
+	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
+		t.Fatalf("failed finish = %d %s", response.Code, response.Body.String())
+	}
+	position, _ := store.Get("reader", "books", "a1")
+	if position.Finished || position.Fraction != 0.4 {
+		t.Fatalf("unexpected partial result: %+v", position)
+	}
+}
+
+func TestPluginProgressReportsLinkStoreFailure(t *testing.T) {
+	server, token := browseTestServer(t)
+	path := filepath.Join(t.TempDir(), "private-reading.json")
+	store, err := reading.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.reading = store
+	server.readingSync = reading.NewSyncCoordinator(store)
+	server.kosync, _ = newKoSyncStore("", false)
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	document := strings.Repeat("aa", 16)
+	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+document, strings.NewReader(`{"progress":"/body/p[1]","percentage":0.4,"timestamp":123,"filename":"Neuromancer.epub"}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
+		t.Fatalf("failed link = %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestPluginProgressReportsDigestLinkStoreFailure(t *testing.T) {
+	server, token := browseTestServer(t)
+	path := filepath.Join(t.TempDir(), "private-reading.json")
+	store, err := reading.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.reading = store
+	server.readingSync = reading.NewSyncCoordinator(store)
+	server.kosync, _ = newKoSyncStore("", false)
+	if _, err := store.Put("reader", reading.Position{LibraryID: "books", BookID: "a1", Fraction: 0.3}, 0); err != nil {
+		t.Fatal(err)
+	}
+	_, book, ok := server.findBook("books/a1")
+	if !ok {
+		t.Fatal("book missing")
+	}
+	server.publications = acquisition.NewPublicationCache(t.TempDir(), 1024, 0, nil)
+	content := []byte("cached publication")
+	if err := os.WriteFile(server.publications.Path("books", book), content, 0600); err != nil {
+		t.Fatal(err)
+	}
+	document := koSyncPartialMD5(bytes.NewReader(content))
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+document, strings.NewReader(`{"progress":"/body/p[1]","percentage":0.4,"timestamp":123}`))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
+		t.Fatalf("failed digest link = %d %s", response.Code, response.Body.String())
 	}
 }

@@ -22,6 +22,18 @@ test("pushing sends the position with the book's identity", function()
     eq(body.device, "TestReader")
 end)
 
+test("an unmatched position is not acknowledged and is retried", function()
+    local plugin, _, settings = H.newPlugin()
+    H.respond = function() return 200, H.encode{saved=false, linked=false} end
+    plugin:push(true)
+    eq(plugin.last_sent_position, nil)
+    eq(settings.bobobooks_pushed_at, nil)
+    eq(settings.bobobooks_seen_at, nil)
+    assert(not H.shown[#H.shown].text:find("Progress sent", 1, true))
+    plugin:push(false)
+    eq(#H.requests, 2)
+end)
+
 test("pulling a newer position moves the reader there", function()
     local plugin = H.newPlugin()
     H.respond = function() return 200, H.encode{position = {koreader_locator = "/body/DocFragment[7]/p[1]", updated_at = 50, fraction = 0.6}} end
@@ -32,8 +44,9 @@ end)
 
 test("a highlight deleted elsewhere is removed through KOReader's own annotation list", function()
     local removed
-    local plugin, ui = H.newPlugin()
+    local plugin, ui, settings = H.newPlugin()
     ui.annotation.annotations = {{bobobooks_id = "r1", drawer = "lighten", text = "x", pos0 = "a", pos1 = "b"}}
+    settings.bobobooks_annotation_snapshot = {r1={revision=1, signature=plugin:localAnnotations().r1._signature}}
     ui.annotation.removeItemByIndex = function(self, index) removed = index; table.remove(self.annotations, index) end
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision = 2, applied = {{id = "r1", deleted = true, revision = 2}}} end
@@ -45,14 +58,92 @@ test("a highlight deleted elsewhere is removed through KOReader's own annotation
 end)
 
 test("a reader without removeItemByIndex still loses the deleted highlight", function()
-    local plugin, ui = H.newPlugin()
+    local plugin, ui, settings = H.newPlugin()
     ui.annotation.annotations = {{bobobooks_id = "r1", drawer = "lighten", text = "x", pos0 = "a", pos1 = "b"}}
+    settings.bobobooks_annotation_snapshot = {r1={revision=1, signature=plugin:localAnnotations().r1._signature}}
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision = 2, applied = {{id = "r1", deleted = true, revision = 2}}} end
         return 200, H.encode{revision = 2, applied = {}, conflicts = {}}
     end
     plugin:syncAnnotations(true)
     eq(#ui.annotation.annotations, 0)
+end)
+
+test("a remote edit cannot overwrite an unsent local note", function()
+    local plugin, ui, settings = H.newPlugin()
+    local item = {bobobooks_id="r1", bobobooks_revision=1, drawer="lighten", text="quote", note="old", pos0="a", pos1="b", datetime="2026-01-01 10:00:00"}
+    ui.annotation.annotations = {item}
+    local original = plugin:localAnnotations().r1._signature
+    settings.bobobooks_annotation_snapshot = {r1={revision=1, signature=original}}
+    item.note = "local edit"
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote edit", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
+        return 200, H.encode{revision=2, applied={}, conflicts={{id="r1"}}}
+    end
+    plugin:syncAnnotations(true)
+    eq(item.note, "local edit", "remote edit destroyed the local note")
+    local sent = H.decode(H.requests[2].body).changes[1]
+    eq(sent.annotation.note, "local edit")
+    eq(sent.base_revision, 1, "conflict must use the last synchronized revision")
+end)
+
+test("a remote match with a different id cannot overwrite an unsent local note", function()
+    local plugin, ui = H.newPlugin()
+    local item = {drawer="lighten", text="quote", note="local", pos0="a", pos1="b"}
+    ui.annotation.annotations = {item}
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
+        return 200, H.encode{revision=2, applied={}, conflicts={}}
+    end
+    plugin:syncAnnotations(true)
+    eq(item.note, "local", "remote match destroyed an unsent local note")
+    eq(H.decode(H.requests[2].body).changes[1].annotation.note, "local")
+end)
+
+test("a matched remote note cannot overwrite a local note after it was uploaded", function()
+    local plugin, ui, settings = H.newPlugin()
+    local item = {drawer="lighten", text="quote", note="local", pos0="a", pos1="b"}
+    ui.annotation.annotations = {item}
+    local local_id, annotation = next(plugin:localAnnotations())
+    settings.bobobooks_annotation_snapshot = {[local_id]={revision=1, signature=annotation._signature}}
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
+        return 200, H.encode{revision=2, applied={}, conflicts={}}
+    end
+    plugin:syncAnnotations(true)
+    eq(item.note, "local", "a different remote note overwrote the uploaded local note")
+end)
+
+test("a snapshotless local edit survives a conflicting remote edit", function()
+    local plugin, ui = H.newPlugin()
+    local item = {bobobooks_id="r1", bobobooks_revision=1, drawer="lighten", text="quote", note="local", pos0="a", pos1="b"}
+    ui.annotation.annotations = {item}
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
+        return 200, H.encode{revision=2, applied={}, conflicts={{id="r1"}}}
+    end
+    plugin:syncAnnotations(true)
+    eq(item.note, "local")
+    eq(H.decode(H.requests[2].body).changes[1].base_revision, 0)
+end)
+
+test("a remote edit does not resurrect a locally deleted highlight", function()
+    local plugin, ui, settings = H.newPlugin()
+    local item = {bobobooks_id="r1", bobobooks_revision=1, drawer="lighten", text="quote", pos0="a", pos1="b", datetime="2026-01-01 10:00:00"}
+    ui.annotation.annotations = {item}
+    settings.bobobooks_annotation_snapshot = {r1={revision=1, signature=plugin:localAnnotations().r1._signature}}
+    ui.annotation.annotations = {}
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
+        return 200, H.encode{revision=2, applied={}, conflicts={{id="r1"}}}
+    end
+    plugin:syncAnnotations(true)
+    eq(#ui.annotation.annotations, 0, "remote edit resurrected local deletion")
+    plugin:syncAnnotations(true)
+    eq(#ui.annotation.annotations, 0)
+    local change = H.decode(H.requests[#H.requests].body).changes[1]
+    eq(change.annotation.deleted, true)
+    eq(change.base_revision, 1)
 end)
 
 test("an error inside the plugin never reaches KOReader", function()
@@ -111,12 +202,25 @@ test("going to sleep only sends the position", function()
     eq(fired("/annotations/"), false)
 end)
 
+test("manual mode blocks queued and open-time automatic sync", function()
+    local plugin = H.newPlugin()
+    plugin:onAnnotationsModified()
+    plugin:onReaderReady()
+    plugin:setSyncPolicy("manual")
+    for _, task in ipairs({table.unpack(H.scheduled)}) do task.fn() end
+    plugin:onAnnotationsModified()
+    for _, task in ipairs({table.unpack(H.scheduled)}) do task.fn() end
+    eq(fired("/progress/"), false, "manual mode sent automatic progress")
+    eq(fired("/annotations/"), false, "manual mode sent automatic highlights")
+end)
+
 test("manual sync mode never syncs in the background", function()
     local plugin = H.newPlugin()
     plugin:setSyncPolicy("manual")
     plugin:onCloseDocument()
     plugin:onSuspend()
     eq(#H.requests, 0)
+    plugin:setSyncPolicy("close")
 end)
 
 -- ===== updating the plugin from inside KOReader =====
@@ -205,18 +309,39 @@ test("an update that needs a newer loader asks for a fresh install", function()
     eq(H.read(H.dir .. "bobobooks_core.lua"), H.core_source)
 end)
 
-test("code is only downloaded over https or from the local network", function()
+test("code is only downloaded over https", function()
     local plugin = H.newPlugin()
     offer("9.9.9")
     local config = require("bobobooks_config")
     config.server_url = "http://books.example.com"
     plugin:checkForUpdate(true)
-    eq(#H.requests, 0, "nothing should be requested over plain http to the internet")
+    eq(#H.requests, 0)
+    local trusted = plugin.updatesAllowed
+    eq(trusted("http://172.20.0.5"), false); eq(trusted("http://172.40.0.5"), false); eq(trusted("ftp://x"), false)
+end)
+
+test("executable updates are never fetched over plain http", function()
+    local plugin = H.newPlugin()
+    offer("9.9.9")
+    local config = require("bobobooks_config")
     config.server_url = "http://192.168.1.20:8099"
     plugin:checkForUpdate(true)
-    eq(#H.requests, 1)
-    local trusted = plugin.updatesAllowed
-    eq(trusted("http://172.20.0.5"), true); eq(trusted("http://172.40.0.5"), false); eq(trusted("ftp://x"), false)
+    eq(#H.requests, 0, "a local network does not authenticate executable code")
+    eq(plugin.updatesAllowed("http://localhost"), false)
+    eq(plugin.updatesAllowed("https://books.example.com"), true)
+end)
+
+test("update requests disable redirects", function()
+    local plugin = H.newPlugin()
+    offer("9.9.9")
+    local respond = H.respond
+    H.respond = function(req)
+        eq(req.redirect, false, "update request can be redirected to plaintext or another host")
+        return respond(req)
+    end
+    plugin:checkForUpdate(true)
+    assert(#H.requests > 0)
+    assert(H.shown[#H.shown].ok_callback, "update manifest should be accepted")
 end)
 
 test("an automatic check runs at most once a day and can be turned off", function()
@@ -983,6 +1108,49 @@ test("downloading saves the book where the layout says, with the device token, a
     assert(H.findButton(again.buttons, "Open") and not H.findButton(again.buttons, "Download"), "a downloaded book offers Open")
 end)
 
+test("two books with the same filename never open one another", function()
+    downloadFolder()
+    local plugin = H.newPlugin()
+    local one = {id="one", library="books", title="Same", authors={"Writer"}, format="epub"}
+    local two = {id="two", library="books", title="Same", authors={"Writer"}, format="epub"}
+    H.respond = function() return 200, "ONE" end
+    plugin:downloadBook(one)
+    H.scheduled[#H.scheduled].fn()
+    plugin:openBook(two)
+    eq(#H.opened, 0, "opened the first book for a different catalogue entry")
+    assert(H.findButton(H.shown[#H.shown].buttons, "Download"))
+end)
+
+test("identical catalogue ids on different servers never open the other server's book", function()
+    downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, "SERVER ONE" end
+    plugin:downloadBook(neuromancer)
+    H.scheduled[#H.scheduled].fn()
+    require("bobobooks_config").server_url = "https://different-server.test"
+    plugin:openBook(neuromancer)
+    eq(#H.opened, 0, "opened a book owned by a different server")
+    assert(H.findButton(H.shown[#H.shown].buttons, "Download"))
+end)
+
+test("unowned and legacy-owned files are left untouched rather than claimed", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    local dir = root .. "/William Gibson"
+    os.execute("mkdir -p '" .. dir .. "'")
+    local path = dir .. "/Neuromancer.epub"
+    H.write(path, "ORIGINAL")
+    plugin:openBook(neuromancer)
+    eq(#H.opened, 0)
+    assert(H.findButton(H.shown[#H.shown].buttons, "Download"))
+    G_reader_settings:saveSetting("bobobooks_download_owners", {[path]="books\0n1"})
+    H.respond = function() return 200, "NEW" end
+    plugin:downloadBook(neuromancer)
+    H.scheduled[#H.scheduled].fn()
+    eq(H.read(path), "ORIGINAL")
+    eq(H.read(dir .. "/Neuromancer (1).epub"), "NEW")
+end)
+
 test("a failed download leaves no file behind and says what happened", function()
     local root = downloadFolder()
     local plugin = H.newPlugin()
@@ -1008,6 +1176,7 @@ test("a downloaded book is marked in the list", function()
     local plugin = H.newPlugin()
     os.execute("mkdir -p '" .. root .. "/William Gibson'")
     H.write(root .. "/William Gibson/Neuromancer.epub", "x")
+    G_reader_settings:saveSetting("bobobooks_download_owners", {[root .. "/William Gibson/Neuromancer.epub"]=require("ffi/sha2").md5("https://books.test") .. "\0books\0n1"})
     H.respond = browseServer{["kind=books"] = {kind = "books", total = 2, books = {dune, neuromancer}}}
     plugin:showBrowse{kind = "books", title = "Library"}
     local list = H.shown[#H.shown]
@@ -1085,6 +1254,7 @@ test("tapping Continue reading offers a download, or opens the book when it is a
         assert(dialog.buttons and H.findButton(dialog.buttons, "Download"), "a book that is not here yet offers Download")
         os.execute("mkdir -p '" .. root .. "/William Gibson'")
         H.write(root .. "/William Gibson/Neuromancer.epub", "x")
+        G_reader_settings:saveSetting("bobobooks_download_owners", {[root .. "/William Gibson/Neuromancer.epub"]=require("ffi/sha2").md5("https://books.test") .. "\0books\0n1"})
         tap()
         eq(H.opened[#H.opened], root .. "/William Gibson/Neuromancer.epub")
     end

@@ -88,8 +88,8 @@ internal fun TvHomeScreen(
     // Open on the first thing to resume; with nothing to resume (or a failed load) the rail is the place to be.
     LaunchedEffect(state.error, state.loading, empty) {
         when {
-            state.error != null -> retryFocus.requestFocus()
             state.loading && empty -> Unit
+            state.error != null -> retryFocus.requestFocus()
             empty -> focusRail()
             else -> runCatching { firstFocus.requestFocus() }
         }
