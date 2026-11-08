@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +69,7 @@ internal enum class TvArtworkRatio(val aspect: Float) {
 
 /** Lets the library screen hand focus to the first card once content has loaded. */
 internal val LocalTvContentFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
+private val LocalTvRememberedCardFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -87,11 +89,12 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120
         }
     }
     val gridFocused = remember { mutableStateOf(false) }
-    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvGridBringIntoView, LocalTvGridFocused provides gridFocused) {
+    val rememberedCardFocus = remember(positionKey) { FocusRequester() }
+    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvGridBringIntoView, LocalTvGridFocused provides gridFocused, LocalTvRememberedCardFocus provides rememberedCardFocus) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minColumnWidth),
         state = gridState,
-        modifier = Modifier.fillMaxSize().then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier).onFocusChanged { gridFocused.value = it.hasFocus }.focusRestorer().focusGroup(),
+        modifier = Modifier.fillMaxSize().then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier).onFocusChanged { gridFocused.value = it.hasFocus }.focusProperties { onEnter = { runCatching { rememberedCardFocus.requestFocus() } } }.focusRestorer().focusGroup(),
         contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 130.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -183,18 +186,19 @@ internal fun TvWideMediaCard(
     onFocused: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    val focusRequester = remember(focusIdentity?.routeKey, focusIdentity?.itemKey) { FocusRequester() }
-    val restoreFocus = focusIdentity?.let { it.positions.get(it.routeKey)?.focusedItemKey == it.itemKey } == true
-    if (restoreFocus) focusIdentity.let { identity ->
-        LaunchedEffect(identity.routeKey, identity.itemKey) { focusRequester.requestFocus() }
+    val rememberedCardFocus = LocalTvRememberedCardFocus.current
+    val standaloneFocus = remember(focusIdentity?.routeKey, focusIdentity?.itemKey) { FocusRequester() }
+    val isRemembered = focusIdentity?.let { it.positions.focusedItem(it.routeKey) == it.itemKey } == true
+    if (rememberedCardFocus == null && isRemembered) {
+        LaunchedEffect(focusIdentity.routeKey, focusIdentity.itemKey) { standaloneFocus.requestFocus() }
     }
     val shape = RoundedCornerShape(14.dp)
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(70.dp)
+            .then(if (isRemembered && rememberedCardFocus != null) Modifier.focusRequester(rememberedCardFocus) else if (rememberedCardFocus == null && focusIdentity != null) Modifier.focusRequester(standaloneFocus) else Modifier)
             .tvRemoteLongPress(onLongClick != null) { onLongClick?.invoke() }
             .then(if (focused) Modifier.scale(TV_CARD_FOCUS_SCALE).zIndex(1f) else Modifier)
-            .then(if (focusIdentity != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) {
@@ -257,11 +261,7 @@ internal fun TvMediaCard(
     onFocused: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    val focusRequester = remember(focusIdentity?.routeKey, focusIdentity?.itemKey) { FocusRequester() }
-    val restoreFocus = focusIdentity?.let { it.positions.get(it.routeKey)?.focusedItemKey == it.itemKey } == true
-    if (restoreFocus) focusIdentity.let { identity ->
-        LaunchedEffect(identity.routeKey, identity.itemKey) { focusRequester.requestFocus() }
-    }
+    val rememberedCardFocus = LocalTvRememberedCardFocus.current
     val shape = RoundedCornerShape(12.dp)
     val gridFocused = LocalTvGridFocused.current
     val overlay = ratio == TvArtworkRatio.Landscape
@@ -269,8 +269,8 @@ internal fun TvMediaCard(
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
+            .then(if (focusIdentity != null && focusIdentity.positions.focusedItem(focusIdentity.routeKey) == focusIdentity.itemKey && rememberedCardFocus != null) Modifier.focusRequester(rememberedCardFocus) else Modifier)
             .tvRemoteLongPress(onLongClick != null) { onLongClick?.invoke() }
-            .then(if (focusIdentity != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) {

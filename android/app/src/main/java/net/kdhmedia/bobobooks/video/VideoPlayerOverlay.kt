@@ -172,6 +172,7 @@ internal class VideoPlayerOverlay(
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(16), dp(12), dp(16), dp(12))
         isFocusable = true
+        background = focusBackground()
         setOnClickListener { closeMenu(); action() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48))
     }
