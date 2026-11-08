@@ -356,6 +356,34 @@ try {
   $('#reading-columns').disabled = readerSettings.flow === 'scrolled'
   $('#smaller').onclick = $('#size-down').onclick = () => resize(-0.1)
   $('#larger').onclick = $('#size-up').onclick = () => resize(0.1)
+  // Settings dialog tabs: one former section is on screen at a time, remembered across opens.
+  const rsTabs = [...document.querySelectorAll('#reader-settings [data-rs-tab]')]
+  const rsPanels = [...document.querySelectorAll('#reader-settings [data-rs-panel]')]
+  function selectRsTab(name) {
+    for (const tab of rsTabs) {
+      const active = tab.dataset.rsTab === name
+      tab.setAttribute('aria-selected', String(active))
+      tab.tabIndex = active ? 0 : -1
+    }
+    for (const panel of rsPanels) panel.hidden = panel.dataset.rsPanel !== name
+    try { sessionStorage.setItem('bobobooks-reader-settings-tab', name) } catch { /* private mode */ }
+  }
+  for (const tab of rsTabs) {
+    tab.onclick = () => selectRsTab(tab.dataset.rsTab)
+    tab.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+      event.preventDefault()
+      const visible = rsTabs.filter(candidate => !candidate.hidden)
+      const at = visible.indexOf(tab)
+      const next = visible[(at + (event.key === 'ArrowRight' ? 1 : -1) + visible.length) % visible.length]
+      next.focus()
+      selectRsTab(next.dataset.rsTab)
+    })
+  }
+  try {
+    const remembered = sessionStorage.getItem('bobobooks-reader-settings-tab')
+    if (remembered && rsTabs.some(tab => tab.dataset.rsTab === remembered && !tab.hidden)) selectRsTab(remembered)
+  } catch { /* private mode */ }
   $('#settings-open').onclick = () => $('#reader-settings').showModal()
   $('#close-settings').onclick = () => $('#reader-settings').close()
   const seek = $('#seek')

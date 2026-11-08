@@ -1,4 +1,4 @@
-import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, FILTERS, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns as baseVisibleColumns, withPending, FOUND_BY_CHECK, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=16";
+import { COLUMNS, countText, progressText, setCustomColumns, matchChanges, matchFields, scoreText, filterBarHTML, defaultColumns, fieldValue, issueText, merge, pendingCount, renumber, replaceText, request, setAll, shown as cellText, stage, validate, visibleColumns as baseVisibleColumns, withPending, isbnOf, fillFromMatch, folderOf } from "./editor-model.js?v=17";
 
 import { blockedText, confirmText, doneText, transferRequest } from "./editor-transfer.js?v=1";
 import { attachSuggestions } from "./field-suggestions.js?v=3";
@@ -119,11 +119,7 @@ $(".ed-scroll").addEventListener("scroll", () => { if (!state.editing) drawRows(
 function render() {
   document.body.classList.toggle("ed-comfortable", state.density === "comfortable");
   document.querySelectorAll("[data-density]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.density === state.density)));
-  $("#ed-filters").innerHTML = FILTERS.map(([id, label]) => {
-    const count = id === "all" ? state.libraryTotal : id === "issues" ? ["duplicate", "no_author", "no_number"].reduce((n, k) => n + (state.counts[k] || 0), 0) : state.counts[id] || 0;
-    if (FOUND_BY_CHECK.has(id) && !count && state.filter !== id) return ""; // only after Tools > Check quality has found some
-    return `<button type="button" data-filter="${id}" aria-pressed="${state.filter === id}">${label}<small>${count}</small></button>`;
-  }).join("");
+  $("#ed-filters").innerHTML = filterBarHTML(state);
   const columns = visibleColumns(state.columns);
   const editable = editableColumns();
   $("#ed-head").innerHTML = '<th class="ed-check"><input type="checkbox" id="ed-all" aria-label="Select all loaded books"></th><th class="ed-cover">Cover</th>' +

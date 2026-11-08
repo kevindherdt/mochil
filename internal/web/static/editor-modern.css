@@ -5,6 +5,7 @@ body[data-look=modern] .ed-top h1{letter-spacing:.01em}
 body[data-look=modern] .ed-filters button{padding:5px 14px;border-color:transparent;background:color-mix(in srgb,var(--raised) 70%,transparent)}
 body[data-look=modern] .ed-filters button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 body[data-look=modern] .ed-filters button[aria-pressed=true] small{color:inherit;opacity:.75}
+body[data-look=modern] .ed-filters-menu summary{padding:5px 14px;border-color:transparent;background:color-mix(in srgb,var(--raised) 70%,transparent)}
 body[data-look=modern] .ed-scroll{border-color:transparent;border-radius:var(--r-16,16px);background:color-mix(in srgb,var(--surface) 60%,transparent);box-shadow:0 8px 30px #0003}
 body[data-look=modern] .ed-grid th{background:var(--surface);font-size:var(--fs-11);letter-spacing:.09em;border-bottom:1px solid var(--line)}
 body[data-look=modern] .ed-grid td{border-bottom-color:color-mix(in srgb,var(--line) 35%,transparent)}

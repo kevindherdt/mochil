@@ -11,9 +11,9 @@
   #audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col):hover,#audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col):focus-within{background:var(--card-bg);border-color:var(--card-hover-border)}
   #audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col) .audio-open{display:grid;grid-template-columns:40px minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) 70px;gap:18px;align-items:center;width:100%;padding:8px 6px 8px 14px;text-align:left}
   #audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col) .audio-open>span:nth-child(2) small{display:none}
-  #audio-index[data-kind="music"] .audio-col{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--fs-13)}
-  #audio-index[data-kind="music"] .audio-col-artist{color:var(--text)}
-  #audio-index[data-kind="music"] .audio-col-time{text-align:right;font-variant-numeric:tabular-nums}
+  #audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col) .audio-col{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--fs-13)}
+  #audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col) .audio-col-artist{color:var(--text)}
+  #audio-index[data-kind="music"] #audio-items>.audio-item:has(.audio-col) .audio-col-time{text-align:right;font-variant-numeric:tabular-nums}
 }
 /* Hovering a row (mouse only) dims its art and shows a play triangle, so the whole row clearly plays. */
 @media (min-width:900px) and (hover:hover) and (pointer:fine){

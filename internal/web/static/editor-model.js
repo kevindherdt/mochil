@@ -249,6 +249,49 @@ export const FILTERS = [
   ["edited", "Edited"],
 ];
 
+// The filter bar used to be one chip per FILTERS entry, 14+ wide and crammed with zero-count
+// chips nobody could use yet. All and Needs review stay pinned in the open bar (the two most
+// reached for); everything else lives behind a "Filters" menu, grouped by what it is about, and
+// a filter with nothing to show (and that is not the active one) is left out of the menu entirely.
+export const FILTER_PINNED = ["all", "issues"];
+export const FILTER_GROUPS = [
+  { label: "Data quality", filters: ["no_author", "no_number", "duplicate", "side_story", "no_description", "no_cover", "unreadable"] },
+  { label: "ISBN", filters: ["no_isbn", "isbn_found", "isbn_unsure"] },
+  { label: "Match", filters: ["match_found", "match_unsure", "hardcover_doubt", "hardcover_nomatch", "hardcover_ignored", "match_none"] },
+];
+// Anything pinned or grouped is not repeated here; today that leaves only "Edited".
+export const FILTER_OTHER = FILTERS.map(([id]) => id).filter((id) => !FILTER_PINNED.includes(id) && !FILTER_GROUPS.some((group) => group.filters.includes(id)));
+
+// filterCount gives the number shown on a filter's chip: the library total for "all", the sum of
+// the three classic issue kinds for "issues", and the server's own count for everything else.
+export function filterCount(id, state) {
+  if (id === "all") return state.libraryTotal;
+  if (id === "issues") return ["duplicate", "no_author", "no_number"].reduce((n, k) => n + (state.counts[k] || 0), 0);
+  return state.counts[id] || 0;
+}
+
+const filterLabels = () => Object.fromEntries(FILTERS);
+
+function filterButtonHTML(id, state) {
+  const count = filterCount(id, state);
+  if (!FILTER_PINNED.includes(id) && !count && state.filter !== id) return ""; // nothing to show, and not already chosen
+  return `<button type="button" data-filter="${id}" aria-pressed="${state.filter === id}">${filterLabels()[id]}<small>${count}</small></button>`;
+}
+
+// filterBarHTML renders the whole bar: the pinned chips, then a "Filters" dropdown with the rest
+// grouped under a heading each, carrying a badge while the active filter lives inside it.
+export function filterBarHTML(state) {
+  const pinned = FILTER_PINNED.map((id) => filterButtonHTML(id, state)).join("");
+  const groups = FILTER_GROUPS.map((group) => {
+    const buttons = group.filters.map((id) => filterButtonHTML(id, state)).join("");
+    return buttons ? `<p class="ed-filters-group-label">${group.label}</p>${buttons}` : "";
+  }).join("");
+  const other = FILTER_OTHER.map((id) => filterButtonHTML(id, state)).join("");
+  const activeInMenu = [...FILTER_GROUPS.flatMap((group) => group.filters), ...FILTER_OTHER].includes(state.filter);
+  const summary = `Filters${activeInMenu ? '<small class="ed-filters-badge">1</small>' : ""}`;
+  return `${pinned}<details class="ed-columns ed-filters-menu" id="ed-filters-menu"${activeInMenu ? " open" : ""}><summary>${summary}</summary><div class="ed-columns-list ed-filters-groups">${groups}${other}</div></details>`;
+}
+
 // ---- matching a book to a candidate from a metadata source -------------------------------------------------------
 
 const withIdentifier = (current, scheme, id) => [...String(current || "").split(",").map((part) => part.trim()).filter((part) => part && !part.toLowerCase().startsWith(`${scheme}:`)), `${scheme}:${id}`].join(", ");

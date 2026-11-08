@@ -38,10 +38,15 @@ dialog,dialog header{background:var(--dialog)}
 /* Search: the results scroll inside the dialog, and the last one is never cut off. */
 #book-search[open]{display:flex;flex-direction:column;overflow:hidden}
 #book-search-results{flex:1 1 auto;min-height:0;max-height:none;padding-bottom:24px}
-/* Settings: small sections, one heading each. */
-.rs-body{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:2px 18px 20px}
-.rs-section{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:14px;border-top:1px solid var(--line)}
-.rs-section:first-child{border-top:0;padding-top:0}
+/* Settings: a tab per former section, so one group is on screen at a time. */
+.rs-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;padding:0 18px 10px;border-bottom:1px solid var(--line)}
+.rs-tabs button{flex:0 0 auto;padding:8px 12px;border:0;border-radius:var(--r-8) var(--r-8) 0 0;background:transparent;color:var(--muted);font:600 13px/1.2 inherit;white-space:nowrap;cursor:pointer}
+.rs-tabs button[aria-selected="true"]{color:var(--text);background:var(--raised)}
+.rs-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rs-tabs button[hidden]{display:none}
+.rs-body{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:16px 18px 20px}
+.rs-section{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:10px}
+.rs-section[hidden]{display:none}
 .rs-section h3{margin:0;color:var(--muted);font:650 12px/1.2 inherit;letter-spacing:.06em;text-transform:uppercase}
 .rs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--text)}
 .rs-row select,.rs-field select{height:40px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-8);background:var(--raised);color:var(--text);font:inherit}

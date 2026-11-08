@@ -31,7 +31,10 @@ test('Readium narrow settings and search excerpts', async t => {
       const dialog = document.querySelector('#reader-settings')
       dialog.showModal()
       const bounds = dialog.getBoundingClientRect()
+      // The tab strip scrolls horizontally on its own (like the app Settings nav does on
+      // narrow screens), so its buttons may extend past the dialog; that is by design.
       return [...dialog.querySelectorAll('button, select, input, .rs-note')].filter(el => {
+        if (el.closest('.rs-tabs')) return false
         const r = el.getBoundingClientRect()
         return r.width && (r.left < bounds.left - 1 || r.right > bounds.right + 1)
       }).map(el => el.id || el.className || el.tagName)

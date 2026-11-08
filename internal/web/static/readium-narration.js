@@ -162,6 +162,8 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
   }
   button.hidden = false
   section.hidden = false
+  const tab = $('#rs-tab-narration')
+  if (tab) tab.hidden = false
   showPlace().catch(() => {})
   button.onclick = () => player.toggle()
   const voiceSelect = $('#narration-voice'), speedSelect = $('#narration-speed')

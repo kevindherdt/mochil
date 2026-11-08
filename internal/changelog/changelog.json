@@ -2,6 +2,16 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.38",
+      "date": "2026-11-08",
+      "fixed": [
+        "Reader settings (Text, Layout, Appearance, Page turning, Read aloud) are now organized as tabs instead of one long scroll",
+        "The Library Editor's 14 filter chips are now grouped into a Filters menu, with zero-count filters hidden",
+        "The Music Discover 'Recently added' rail no longer duplicates artist/album/duration text on wide screens"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.37",
       "date": "2026-11-08",
       "fixed": [
