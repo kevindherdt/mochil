@@ -99,6 +99,18 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 				continue
 			}
 			resolved := m.resolveCollection(account, saved)
+			if search != "" {
+				needle := strings.ToLower(search)
+				filtered := resolved[:0]
+				for _, entry := range resolved {
+					book := entry.book
+					key := strings.ToLower(book.Title + " " + book.Series + " " + strings.Join(book.Authors, " "))
+					if strings.Contains(key, needle) {
+						filtered = append(filtered, entry)
+					}
+				}
+				resolved = filtered
+			}
 			out.Kind, out.Total = "books", len(resolved)
 			for _, entry := range resolved[min(offset, len(resolved)):min(offset+limit, len(resolved))] {
 				out.Books = append(out.Books, koReaderBookOf(entry.library.ID, entry.book))

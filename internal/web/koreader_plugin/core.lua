@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.6"
+BoboBooks.release = "1.8.7"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -938,7 +938,7 @@ function BoboBooks:homeRows(home, failure)
         add({text=_("Could not reach BoboBooks"), mandatory="", callback=function() self:testConnection() end})
         add({text=BoboBooks.describeFailure(failure), mandatory=""})
     else
-        add({text=_("Continue reading"), bold=true, mandatory=""})
+        add({text=_("Continue reading (up to 5 from server)"), bold=true, mandatory=""})
         local list = type(home.continue) == "table" and home.continue or {}
         if #list == 0 then add({text=_("Nothing in progress yet"), mandatory="", dim=true}) end
         -- Collapse repeated identities, not distinct editions with the same title.
@@ -954,6 +954,7 @@ function BoboBooks:homeRows(home, failure)
             end
         end
         add({text=_("Your library"), bold=true, mandatory=""})
+        add({text=_("Search books"), mandatory=">", callback=function() self:browseKind("books", _("Books")) end})
         add({text=tonumber(home.libraries) and _("Libraries") or _("Books"), mandatory=tostring(tonumber(home.libraries) or tonumber(home.books) or 0), callback=function() self:openLibraries(home) end})
         add({text=_("Series"), mandatory=tostring(tonumber(home.series) or 0), callback=function() self:browseKind("series", _("Series")) end})
         add({text=_("Authors"), mandatory=tostring(tonumber(home.authors) or 0), callback=function() self:browseKind("authors", _("Authors")) end})
@@ -962,6 +963,79 @@ function BoboBooks:homeRows(home, failure)
     add({text=_("Settings"), bold=true, mandatory=">", callback=function() self:showSettingsPage() end})
     add({text=_("Plugin version"), mandatory=BoboBooks.release, callback=function() self:showInstallDetails() end})
     return rows
+end
+
+-- Load the complete Continue reading list in bounded server pages.
+function BoboBooks:showContinue(home)
+    local Menu = require("ui/widget/menu")
+    local Screen = require("device").screen
+    local state = {entries = {}, offset = 0, total = 0}
+    local widget
+    local fetch, render
+
+    local function entryRows(entries)
+        local rows, result, inside = self:homeRows({continue = entries}), {}, false
+        for _index, row in ipairs(rows) do
+            if row.text == _("Continue reading (up to 5 from server)") then inside = true
+            elseif row.text == _("Your library") then break
+            elseif inside then result[#result + 1] = row end
+        end
+        return result
+    end
+
+    render = function()
+        local rows = {}
+        if state.failure then
+            rows[#rows + 1] = {text = _("Could not load the full list. Showing available entries."), mandatory = ""}
+            rows[#rows + 1] = {text = state.failure, mandatory = ""}
+            rows[#rows + 1] = {text = _("Try again"), callback = function() fetch(state.offset) end}
+        else
+            rows[#rows + 1] = {text = _("Loaded ") .. tostring(state.offset) .. " / " .. tostring(state.total), mandatory = ""}
+        end
+        if state.failure and #state.entries == 0 then
+            rows[#rows + 1] = {text = _("No cached home entries"), mandatory = "", dim = true}
+        else
+            for _, row in ipairs(entryRows(state.entries)) do rows[#rows + 1] = row end
+        end
+        if not state.failure and state.offset < state.total then
+            rows[#rows + 1] = {text = _("Show more"), mandatory = tostring(state.total - state.offset), callback = function() fetch(state.offset) end}
+        end
+        if widget then widget:switchItemTable(_("Continue reading"), rows) end
+        return rows
+    end
+
+    fetch = function(offset)
+        local called, result, err = BoboBooks.whileLoading(_("Loading…"), function()
+            self.deadline = os.time() + 10
+            local worked, answer, why = pcall(self.request, self, "GET", nil, true, "continue?limit=30&offset=" .. offset, true)
+            self.deadline = nil
+            return worked, answer, why
+        end)
+        local total = result and tonumber(result.total)
+        if not called or type(result) ~= "table" or type(result.continue) ~= "table" or not total or total < 0
+            or (offset < total and #result.continue == 0) then
+            if offset == 0 then state.entries = type(home.continue) == "table" and home.continue or {} end
+            local reason = called and err or nil
+            if reason == "http_404" or reason == "http_405" then state.failure = _("This server may not support the full list.")
+            elseif reason == "expired" then state.failure = _("Authentication expired.")
+            else state.failure = _("Request failed or returned an invalid response.") end
+        else
+            if offset == 0 then state.entries = {} end
+            for _, entry in ipairs(result.continue) do state.entries[#state.entries + 1] = entry end
+            state.offset = offset + #result.continue
+            state.total, state.failure = total, nil
+        end
+        render()
+    end
+
+    fetch(0)
+    widget = Menu:new{title = _("Continue reading"), item_table = render(), is_borderless = true,
+        is_popout = false, covers_fullscreen = true, single_line = false,
+        width = Screen:getWidth(), height = Screen:getHeight(),
+        close_callback = function() UIManager:close(widget) end}
+    BoboBooks.keepOpen(widget, Menu)
+    self:track(widget)
+    UIManager:show(widget)
 end
 
 function BoboBooks:subtitleFor(home, failure)
@@ -1022,17 +1096,20 @@ function BoboBooks:buildHomeWidget(home, failure)
              {text = _("Authors") .. "   " .. count(home.authors), callback = function() self:browseKind("authors", _("Authors")) end}},
             {{text = _("Series") .. "   " .. count(home.series), callback = function() self:browseKind("series", _("Series")) end},
              {text = _("Collections") .. "   " .. count(home.collections), callback = function() self:browseKind("collections", _("Collections")) end}},
+            {{text = _("Search books"), callback = function() self:browseKind("books", _("Books")) end}},
         })
         add(VerticalSpan:new{width = margin})
         add(section(_("Continue reading")))
+        add(tiles{{{text = _("Show all"), callback = function() self:showContinue(home) end}}})
         add(VerticalSpan:new{width = Screen:scaleBySize(6)})
         -- How many cards fit under what is already there; the same book on the shelf twice is shown once.
         local used = 0
         pcall(function() used = titlebar:getSize().h + body:getSize().h end)
         -- Measuring makes the group remember where each item goes; items added afterwards need that forgotten.
         if body.resetLayout then body:resetLayout() end
+        if used >= height then error("Home controls do not fit the screen") end
         local card_height = Screen:scaleBySize(104)
-        local room = math.max(1, math.floor((height - used - Screen:scaleBySize(80)) / (card_height + Screen:scaleBySize(8))))
+        local room = math.max(0, math.floor((height - used - Screen:scaleBySize(24)) / (card_height + Screen:scaleBySize(8))))
         local list, seen, shown = type(home.continue) == "table" and home.continue or {}, {}, 0
         if #list == 0 then add(TextWidget:new{text = _("Nothing in progress yet"), face = Font:getFace("cfont", 18), max_width = inner}) end
         for _index, book in ipairs(list) do
@@ -1135,7 +1212,7 @@ function BoboBooks:buildHomeList(home, failure)
     local widget
     widget = Menu:new{
         title=_("BoboBooks"), subtitle=self:subtitleFor(home, failure), item_table=self:homeRows(home, failure),
-        is_borderless=true, is_popout=false, covers_fullscreen=true, single_line=true,
+        is_borderless=true, is_popout=false, covers_fullscreen=true, single_line=false,
         width=Screen:getWidth(), height=Screen:getHeight(),
         close_callback=function() UIManager:close(widget); if self.home_widget == widget then self.home_widget = nil end end,
     }
@@ -1154,7 +1231,9 @@ function BoboBooks:showHome(refresh)
         elseif not home then failure = self.last_error or err or "" end
         if failure == "expired" then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.") end
         local widget
-        if not self.home_safe_mode and G_reader_settings:readSetting("bobobooks_designed_page") == true then
+        local screen = require("device").screen
+        local compact = screen:getHeight() < screen:scaleBySize(600) or screen:getWidth() >= screen:getHeight()
+        if not compact and not self.home_safe_mode and G_reader_settings:readSetting("bobobooks_designed_page") == true then
             local built, designed = pcall(self.buildHomeWidget, self, home, failure)
             if built then
                 widget = designed

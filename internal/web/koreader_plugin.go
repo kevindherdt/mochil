@@ -248,7 +248,7 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	annotationRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/annotations/")
 	updateRequest := r.URL.Path == "/api/koreader/v1/plugin/manifest" || r.URL.Path == "/api/koreader/v1/plugin/core.lua"
 	if !progressRequest && !annotationRequest && !updateRequest {
-		browsing := r.URL.Path == "/api/koreader/v1/browse" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/")
+		browsing := r.URL.Path == "/api/koreader/v1/browse" || r.URL.Path == "/api/koreader/v1/continue" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/")
 		if (r.URL.Path != "/api/koreader/v1/status" && r.URL.Path != "/api/koreader/v1/home" && !browsing) || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
@@ -285,6 +285,10 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/koreader/v1/home" {
 		m.serveKoReaderHome(w, account)
+		return
+	}
+	if r.URL.Path == "/api/koreader/v1/continue" {
+		m.serveKoReaderContinue(w, r, account)
 		return
 	}
 	if r.URL.Path == "/api/koreader/v1/status" {

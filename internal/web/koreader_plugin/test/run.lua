@@ -785,6 +785,157 @@ test("when the server cannot be reached the page offers Try again", function()
     assert(pageText(H.shown[#H.shown]):find("Go to", 1, true), "trying again should show the page")
 end)
 
+test("designed home exposes every returned edition through Show all", function()
+    local plugin = H.newPlugin()
+    local entries = {}
+    for i = 1, 12 do entries[i] = {title = "Edition " .. i, authors = {"A"}, fraction = 0.1, book = {id = tostring(i), library = "L", title = "Edition " .. i}} end
+    local page = openHome(plugin, function(req)
+        if req.url:find("/continue?", 1, true) then return 200, H.encode{total = #entries, continue = entries} end
+        return 200, H.encode{continue = {entries[1]}}
+    end)
+    local button = H.findButton(page, "Show all")
+    assert(button, "home must expose hidden entries")
+    button.callback()
+    local list = H.shown[#H.shown]
+    assert(list.item_table, "Show all opens a paginated menu")
+    local found = 0
+    for _, row in ipairs(list.item_table) do if row.text:find("Edition ", 1, true) then found = found + 1; assert(row.callback) end end
+    eq(found, 12)
+end)
+
+test("Show all pages preserve edition identity, formatting and callbacks", function()
+    local plugin = H.newPlugin()
+    local selected
+    plugin.openBook = function(_, book) selected = book end
+    local page = openHome(plugin, function(req)
+        if req.url:find("offset=30", 1, true) then
+            return 200, H.encode{total=31, continue={{title="Chapter 1", authors={"A"}, book={library="L", id="second", series="Saga", read_along=true}}}}
+        elseif req.url:find("/continue?", 1, true) then
+            local entries = {{title="Chapter 1", authors={"A"}, book={library="L", id="first", series="Saga"}}}
+            for i=2,30 do entries[i] = {title="Book " .. i, book={library="L", id=tostring(i)}} end
+            return 200, H.encode{total=31, continue=entries}
+        end
+        return 200, H.encode{continue={}}
+    end)
+    H.findButton(page, "Show all").callback()
+    local list = H.shown[#H.shown]
+    assert(pageText(list):find("Loaded 30 / 31", 1, true))
+    H.findButton(list, "Show more").callback()
+    assert(fired("offset=30"))
+    assert(pageText(list):find("Loaded 31 / 31", 1, true))
+    local editions = {}
+    for _, row in ipairs(list.item_table) do if row.text:find("Saga — Chapter 1", 1, true) then editions[#editions+1] = row end end
+    eq(#editions, 2)
+    assert(not editions[1].text:find("Read-along", 1, true))
+    assert(editions[2].text:find("Read-along", 1, true))
+    editions[1].callback(); eq(selected.id, "first")
+    editions[2].callback(); eq(selected.id, "second")
+end)
+
+test("Show all falls back to home entries on unsupported or failed requests and retries", function()
+    for _, failure in ipairs{404, 500, "network", "invalid"} do
+        H.reset()
+        local plugin = H.newPlugin()
+        local selected
+        plugin.openBook = function(_, book) selected = book.id end
+        local fail = true
+        local page = openHome(plugin, function(req)
+            if req.url:find("/continue?", 1, true) then
+                if not fail then return 200, H.encode{total=1, continue={{title="Remote", book={id="remote", library="L"}}}} end
+                if failure == "network" then return nil, "timeout" end
+                if failure == "invalid" then return 200, H.encode{total=3} end
+                return failure, ""
+            end
+            return 200, H.encode{continue={{title="Cached", book={id="cached", library="L"}}}}
+        end)
+        H.findButton(page, "Show all").callback()
+        local list = H.shown[#H.shown]
+        assert(pageText(list):find("Could not load the full list", 1, true))
+        local cached = H.findButton(list, "Cached")
+        assert(cached); cached.callback(); eq(selected, "cached")
+        assert(not pageText(list):find("Loaded 1 / 1", 1, true))
+        fail = false; H.findButton(list, "Try again").callback()
+        assert(pageText(list):find("Remote", 1, true))
+        assert(not pageText(list):find("Cached", 1, true))
+    end
+end)
+
+test("failed full list with no cached entries does not claim nothing is in progress", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function(req)
+        if req.url:find("/continue?", 1, true) then return nil, "timeout" end
+        return 200, H.encode{continue={}}
+    end)
+    H.findButton(page, "Show all").callback()
+    local text = pageText(H.shown[#H.shown])
+    assert(not text:find("Nothing in progress yet", 1, true), text)
+    assert(text:find("No cached home entries", 1, true), text)
+end)
+
+test("Show all retains fetched pages when a later request fails", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function(req)
+        if req.url:find("offset=30", 1, true) then return nil, "timeout" end
+        if req.url:find("/continue?", 1, true) then
+            local entries = {}; for i=1,30 do entries[i]={title="Book " .. i} end
+            return 200, H.encode{total=31, continue=entries}
+        end
+        return 200, H.encode{continue={{title="Home cached"}}}
+    end)
+    H.findButton(page, "Show all").callback()
+    local list = H.shown[#H.shown]
+    H.findButton(list, "Show more").callback()
+    assert(pageText(list):find("Could not load the full list", 1, true))
+    assert(pageText(list):find("Book 30", 1, true))
+    assert(not pageText(list):find("Home cached", 1, true))
+    assert(H.findButton(list, "Try again"))
+end)
+
+test("continue list keeps long titles and wraps rows", function()
+    local plugin = H.newPlugin()
+    local long = string.rep("Long title ", 20)
+    local list = openHome(plugin, function() return 200, H.encode{continue={{title=long, authors={}}}} end, true)
+    eq(list.single_line, false)
+    assert(pageText(list):find(long, 1, true))
+end)
+
+test("both home styles offer book search", function()
+    for _, plain in ipairs{false, true} do
+        local plugin = H.newPlugin()
+        local kind
+        plugin.browseKind = function(_, value) kind = value end
+        local page = openHome(plugin, function() return 200, H.encode{continue={}} end, plain)
+        local search = H.findButton(page, "Search books")
+        assert(search, "missing book search")
+        search.callback()
+        eq(kind, "books")
+    end
+end)
+
+test("small portrait and landscape screens use the paginated home without changing the preference", function()
+    local screen = require("device").screen
+    local oldWidth, oldHeight = screen.getWidth, screen.getHeight
+    for _, size in ipairs{{400, 550}, {800, 400}} do
+        screen.getWidth = function() return size[1] end
+        screen.getHeight = function() return size[2] end
+        local page = openHome(H.newPlugin(), function() return 200, H.encode{continue = {{title="Visible", authors={}}}} end)
+        assert(page.item_table, "small screen must use paginated list")
+        assert(pageText(page):find("Visible", 1, true))
+        eq(G_reader_settings:readSetting("bobobooks_designed_page"), true)
+    end
+    screen.getWidth, screen.getHeight = oldWidth, oldHeight
+end)
+
+test("designed home falls back when its fixed controls do not fit", function()
+    local saved = package.preload["ui/widget/titlebar"]
+    package.loaded["ui/widget/titlebar"] = nil
+    package.preload["ui/widget/titlebar"] = function() return {new = function(_, fields) fields.getSize = function() return {w=600, h=900} end; return fields end} end
+    local page = openHome(H.newPlugin(), function() return 200, H.encode{continue={{title="Visible", authors={}}}} end)
+    package.preload["ui/widget/titlebar"] = saved
+    package.loaded["ui/widget/titlebar"] = nil
+    assert(page.item_table and pageText(page):find("Visible", 1, true), "overflow must use the list")
+end)
+
 test("only as many book cards as fit on the screen are shown", function()
     local plugin = H.newPlugin()
     local many = {}
