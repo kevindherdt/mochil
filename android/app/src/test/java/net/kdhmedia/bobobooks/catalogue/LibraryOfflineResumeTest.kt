@@ -85,6 +85,77 @@ class LibraryOfflineResumeTest {
         } finally { server.stop(0) }
     }
 
+    @Test fun cachedFallbackShowsSafeHttpDiagnostic() {
+        val secret = "private-token-and-library-name"
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val bytes = secret.toByteArray()
+            exchange.sendResponseHeaders(503, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val app = RuntimeEnvironment.getApplication()
+            val library = LibrarySummary("books", "Books", "books", 1)
+            LibraryNavigationStore(app).apply { saveLibraries(listOf(library)); select("books") }
+            val vm = LibraryViewModel(app)
+            LibraryViewModel::class.java.getDeclaredField("credential").apply { isAccessible = true }
+                .set(vm, DeviceCredential("http://127.0.0.1:${server.address.port}", "test", "test"))
+            vm.refresh()
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (System.nanoTime() < deadline && !vm.state.value.offlineOnly) {
+                shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10)
+            }
+            assertTrue("Cached libraries should remain usable", vm.state.value.offlineOnly)
+            val diagnostic = runCatching {
+                vm.state.value.javaClass.getMethod("getOfflineDiagnostic").invoke(vm.state.value) as? String
+            }.getOrNull()
+            assertTrue("Offline fallback must show the HTTP status", diagnostic?.contains("503") == true)
+            assertFalse("Server response bodies must not be displayed", diagnostic.orEmpty().contains(secret))
+            assertFalse("Server addresses must not be displayed", diagnostic.orEmpty().contains("127.0.0.1"))
+        } finally { server.stop(0) }
+    }
+
+    @Test fun explicitRetryDuringPendingForegroundRefreshStartsAnotherAttempt() {
+        val arrived = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val count = requests.incrementAndGet()
+            if (count == 1) { arrived.countDown(); release.await(5, java.util.concurrent.TimeUnit.SECONDS) }
+            val bytes = "[]".toByteArray()
+            exchange.sendResponseHeaders(if (count == 1) 503 else 200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val vm = LibraryViewModel(RuntimeEnvironment.getApplication())
+            LibraryViewModel::class.java.getDeclaredField("credential").apply { isAccessible = true }
+                .set(vm, DeviceCredential("http://127.0.0.1:${server.address.port}", "test", "test"))
+            val library = LibrarySummary("books", "Books", "books", 1)
+            @Suppress("UNCHECKED_CAST")
+            val state = LibraryViewModel::class.java.getDeclaredField("mutableState").apply { isAccessible = true }
+                .get(vm) as MutableStateFlow<LibraryState>
+            state.value = LibraryState(allLibraries = listOf(library), libraries = listOf(library), selected = library,
+                initialLoading = false, offlineOnly = true)
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(20))
+            vm.refreshLibrarySummaries()
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (System.nanoTime() < deadline && arrived.count > 0) {
+                shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10)
+            }
+            assertTrue("First request must reach the server", arrived.count == 0L)
+            vm.retry()
+            release.countDown()
+            val retryDeadline = System.nanoTime() + 5_000_000_000L
+            while (System.nanoTime() < retryDeadline && requests.get() < 2) {
+                shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10)
+            }
+            assertTrue("Explicit retry must not be dropped during an in-flight request", requests.get() >= 2)
+        } finally { release.countDown(); server.stop(0) }
+    }
+
     @Test fun foregroundRecoveryLoadsLibrarySelectedWhileRequestWasPending() {
         val arrived = java.util.concurrent.CountDownLatch(1)
         val release = java.util.concurrent.CountDownLatch(1)

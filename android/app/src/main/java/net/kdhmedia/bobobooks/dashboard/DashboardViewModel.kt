@@ -26,10 +26,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private var refreshGeneration = 0L
     private var refreshInFlight = false
     private var refreshPending = false
+    private var mutationGeneration = 0L
+    private var lastHeldGeneration = 0L
 
     init { refresh() }
 
-    fun refresh() {
+    fun refresh() = refresh(showLoading = true)
+
+    private fun refresh(showLoading: Boolean) {
         if (refreshInFlight) {
             refreshPending = true
             return
@@ -37,17 +41,19 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         val saved = credential ?: return run { mutableState.value = DashboardState(loading = false, error = "This device is no longer connected.") }
         refreshInFlight = true
         val generation = ++refreshGeneration
-        mutableState.value = mutableState.value.copy(loading = true, error = null)
+        if (showLoading) mutableState.value = mutableState.value.copy(loading = true, error = null)
         viewModelScope.launch {
             val snapshot = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) {
                 PerformanceDiagnostics.measure("network", "load_dashboard_home") { client.home(saved) }
             } }.getOrNull()
             if (snapshot != null) {
                 refreshInFlight = false
-                if (refreshPending) { refreshPending = false; refresh(); return@launch }
-                if (generation != refreshGeneration) return@launch
-                mutableState.value = snapshot.toDashboardState().copy(held = mutableState.value.held, finished = mutableState.value.finished)
-                loadHeld(saved, generation)
+                val current = generation == refreshGeneration
+                if (current) {
+                    mutableState.value = snapshot.toDashboardState().copy(held = mutableState.value.held, finished = mutableState.value.finished)
+                }
+                if (current) loadHeld(saved, generation)
+                if (refreshPending) { refreshPending = false; refresh(showLoading = !current); return@launch }
                 return@launch
             }
             val reading = async(Dispatchers.IO) { runCatching { client.reading(saved) } }
@@ -57,9 +63,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             val listeningResult = listening.await()
             val watchingResult = watching.await()
             refreshInFlight = false
-            if (refreshPending) { refreshPending = false; refresh(); return@launch }
-            if (generation != refreshGeneration) return@launch
-            mutableState.value = DashboardState(
+            val current = generation == refreshGeneration
+            if (current) mutableState.value = DashboardState(
                 reading = readingResult.getOrNull()?.let(::homeItems) ?: mutableState.value.reading,
                 listening = listeningResult.getOrNull()?.let { homeItems(it.filter(::isLongFormListening)) } ?: mutableState.value.listening,
                 watching = watchingResult.getOrNull()?.let { homeItems(it.filter { item -> !item.dismissed && item.resumeSeconds > 0 && item.progressFraction < .95f && item.playable }) } ?: mutableState.value.watching,
@@ -68,15 +73,18 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 finished = mutableState.value.finished,
                 error = if (readingResult.isFailure && listeningResult.isFailure && watchingResult.isFailure) "Could not load your activity." else null,
             )
-            loadHeld(saved, generation)
+            if (current) loadHeld(saved, generation)
+            if (refreshPending) { refreshPending = false; refresh(showLoading = !current); return@launch }
         }
     }
 
     private fun loadHeld(saved: net.kdhmedia.bobobooks.auth.DeviceCredential, generation: Long) {
+        val mutationAtStart = mutationGeneration
         viewModelScope.launch {
             val held = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.held(saved) } }.getOrNull()
             val finished = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.finished(saved) } }.getOrNull()
-            if (generation != refreshGeneration) return@launch
+            if (mutationAtStart != mutationGeneration || generation < lastHeldGeneration) return@launch
+            lastHeldGeneration = generation
             mutableState.value = mutableState.value.copy(held = held ?: mutableState.value.held, finished = finished ?: mutableState.value.finished)
         }
     }
@@ -85,9 +93,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun resumeHeld(book: BookSummary) {
         val saved = credential ?: return
         refreshGeneration++
+        mutationGeneration++
         viewModelScope.launch {
             runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { net.kdhmedia.bobobooks.catalogue.ReadingStatusClient().set(saved, book.libraryId, book.id, ReadingStatus.Reading.wire) } }
                 .onSuccess {
+                    // Invalidate held/finished requests that started while the resume was in flight.
+                    mutationGeneration++
                     mutableState.value = mutableState.value.copy(
                         held = mutableState.value.held.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id },
                         finished = mutableState.value.finished.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id },
@@ -101,6 +112,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun dismissReading(book: BookSummary) {
         val saved = credential ?: return
         refreshGeneration++
+        mutationGeneration++
         viewModelScope.launch {
             runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.dismissReading(saved, book) } }
                 .onSuccess { mutableState.value = mutableState.value.copy(reading = mutableState.value.reading.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id }, loading = false) }
@@ -111,6 +123,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     fun dismissWatching(item: VideoItem) {
         val saved = credential ?: return
         refreshGeneration++
+        mutationGeneration++
         viewModelScope.launch {
             runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { videoClient.dismissContinueWatching(saved, item) } }
                 .onSuccess { mutableState.value = mutableState.value.copy(watching = mutableState.value.watching.filterNot { it.libraryId == item.libraryId && it.id == item.id }, loading = false) }
@@ -131,6 +144,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private fun setListeningDismissed(item: ContinueListening, dismissed: Boolean) {
         val saved = credential ?: return
         refreshGeneration++
+        mutationGeneration++
         viewModelScope.launch {
             runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.setListeningDismissed(saved, item, dismissed) } }
                 .onSuccess {

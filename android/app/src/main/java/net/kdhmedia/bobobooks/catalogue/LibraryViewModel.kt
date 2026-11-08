@@ -24,6 +24,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private var userDownloadedOnly = false
     private var offlineGrouping: PublicationGrouping? = null
     private var summaryRefreshInFlight = false
+    private var summaryRetryPending = false
     private val mutableState = MutableStateFlow(LibraryState())
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
 	private var lastLibraryRefreshAt = 0L
@@ -50,7 +51,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     val sort = navigation.sort()
                     val seriesLayout = navigation.seriesLayout()
                     val booksLayout = navigation.booksLayout()
-                    update { copy(allLibraries = libraries, libraries = visibleLibraries, selected = selected, grouping = grouping, sort = sort, seriesLayout = seriesLayout, booksLayout = booksLayout, initialLoading = false, downloadedOnly = if (offlineOnly) userDownloadedOnly else downloadedOnly, offlineOnly = false) }
+                    update { copy(allLibraries = libraries, libraries = visibleLibraries, selected = selected, grouping = grouping, sort = sort, seriesLayout = seriesLayout, booksLayout = booksLayout, initialLoading = false, downloadedOnly = if (offlineOnly) userDownloadedOnly else downloadedOnly, offlineOnly = false, offlineDiagnostic = null) }
                     if (selected?.isPublicationLibrary() == true) loadFirstPage(selected)
                 }
                 .onFailure { failure ->
@@ -68,7 +69,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         val hasOfflinePublications = selected?.isPublicationLibrary() == true && offlineBooks.any { it.libraryId == selected.id }
                         if (hasOfflinePublications && offlineGrouping == null) offlineGrouping = navigation.grouping()
                         update { copy(
-                            allLibraries = cached, libraries = visibleLibraries, selected = selected, initialLoading = false, error = null, offlineOnly = true,
+                            allLibraries = cached, libraries = visibleLibraries, selected = selected, initialLoading = false, error = null, offlineOnly = true, offlineDiagnostic = failure.offlineDiagnostic(),
                             downloadedBooks = offlineBooks, downloadedOnly = hasOfflinePublications,
                             grouping = if (hasOfflinePublications) PublicationGrouping.Books else grouping,
                         ) }
@@ -82,7 +83,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private fun refreshLibrarySummaries(force: Boolean) {
         val current = mutableState.value
-        if (summaryRefreshInFlight || (!current.offlineOnly && current.initialLoading)) return
+        if (summaryRefreshInFlight) {
+            if (force) summaryRetryPending = true
+            return
+        }
+        if (!force && !current.offlineOnly && current.initialLoading) return
         if (!force && SystemClock.elapsedRealtime() - lastLibraryRefreshAt < 15_000L) return
         val saved = credential ?: return
         val shelfGeneration = contentRequests.captureShelf()
@@ -112,9 +117,19 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         val detailOpen = latest.selectedBook != null || latest.selectedSeries != null || latest.selectedAuthor != null || latest.selectedCollection != null || latest.expandedSeries != null
                         if (((wasOffline && shelfStillOwned && !detailOpen) || previousID != selected?.id) && selected?.isPublicationLibrary() == true) loadFirstPage(selected)
                     }
-                    .onFailure { failure -> if (failure.isExpiredDeviceSession()) DeviceSessionEvents.expired() }
+                    .onFailure { failure ->
+                        if (failure.isExpiredDeviceSession()) {
+                            summaryRetryPending = false
+                            DeviceSessionEvents.expired()
+                        }
+                        else if (mutableState.value.offlineOnly) update { copy(offlineDiagnostic = failure.offlineDiagnostic()) }
+                    }
             } finally {
                 summaryRefreshInFlight = false
+                if (summaryRetryPending) {
+                    summaryRetryPending = false
+                    refreshLibrarySummaries(force = true)
+                }
             }
         }
     }
@@ -522,17 +537,3 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         return nextBookInSeries(candidates, book)
     }
 }
-
-private fun Throwable.userMessage(): String {
-    if (isExpiredDeviceSession()) DeviceSessionEvents.expired()
-    return when (this) {
-        is CatalogueException -> when (status) {
-            401 -> "This device connection has expired. Sign in again."
-            409 -> "This shelf changed while loading. Refresh it and try again."
-            else -> message ?: "Could not load this shelf."
-        }
-        else -> "Could not reach the server. Check your connection and try again."
-    }
-}
-
-internal fun Throwable.isExpiredDeviceSession(): Boolean = this is CatalogueException && status == 401

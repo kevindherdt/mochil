@@ -217,7 +217,7 @@ private fun LibraryHeader(state: LibraryState, onSelect: (LibrarySummary) -> Uni
             actions?.let { HeaderActionButtons(it) }
         }
         if (state.offlineOnly) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Offline · local downloads only", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(listOfNotNull("Offline · local downloads only", state.offlineDiagnostic).joinToString("\n"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             TextButton(onClick = onRetry) { Text("Retry") }
         }
     }

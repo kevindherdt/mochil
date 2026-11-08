@@ -72,6 +72,141 @@ class HomeRaceProbeTest {
    assertNotNull("Home should retry the endpoint after a temporary 404", client.home(credential))
   } finally { server.stop(0) }
  }
+ @Test fun queuedRefreshPublishesFirstSnapshotWhileSecondRequestIsBlocked() {
+  val firstEntered = CountDownLatch(1); val releaseFirst = CountDownLatch(1)
+  val secondEntered = CountDownLatch(1); val releaseSecond = CountDownLatch(1)
+  val calls = java.util.concurrent.atomic.AtomicInteger()
+  val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+  server.executor = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+  server.createContext("/") { ex ->
+   if (ex.requestURI.path.endsWith("/home")) {
+    if (calls.incrementAndGet() == 1) { firstEntered.countDown(); releaseFirst.await(10, TimeUnit.SECONDS) }
+    else { secondEntered.countDown(); releaseSecond.await(10, TimeUnit.SECONDS) }
+   }
+   val body = if (ex.requestURI.path.endsWith("/home")) """{"reading":[{"id":"book","library_id":"books","title":"Book","authors":[]}],"listening":[],"watching":[]}""" else "[]"
+   val bytes = body.toByteArray(); ex.sendResponseHeaders(200, bytes.size.toLong()); ex.responseBody.use { it.write(bytes) }
+  }; server.start()
+  try {
+   val vm = DashboardViewModel(RuntimeEnvironment.getApplication())
+   DashboardViewModel::class.java.getDeclaredField("credential").apply { isAccessible = true }.set(vm, DeviceCredential("http://127.0.0.1:${server.address.port}", "test", "test"))
+   vm.refresh(); shadowOf(Looper.getMainLooper()).idle()
+   assertTrue(firstEntered.await(3, TimeUnit.SECONDS))
+   vm.refresh(); releaseFirst.countDown()
+   val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+   while (secondEntered.count > 0 && System.nanoTime() < deadline) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) }
+   assertEquals("queued request should start", 0L, secondEntered.count)
+   shadowOf(Looper.getMainLooper()).idle()
+   assertEquals("first snapshot should be visible while the follow-up is blocked", "Book", vm.state.value.reading.singleOrNull()?.book?.title)
+   assertFalse("first snapshot should end initial loading", vm.state.value.loading)
+  } finally { releaseFirst.countDown(); releaseSecond.countDown(); server.stop(0) }
+ }
+
+ @Test fun queuedRefreshDoesNotStarveHeldAndFinishedWhileFollowUpIsBlocked() {
+  val firstEntered = CountDownLatch(1); val releaseFirst = CountDownLatch(1)
+  val secondEntered = CountDownLatch(1); val releaseSecond = CountDownLatch(1)
+  val calls = java.util.concurrent.atomic.AtomicInteger()
+  val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+  server.executor = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+  server.createContext("/") { ex ->
+   val path = ex.requestURI.path; val query = ex.requestURI.query.orEmpty()
+   if (path.endsWith("/home")) {
+    if (calls.incrementAndGet() == 1) { firstEntered.countDown(); releaseFirst.await(10, TimeUnit.SECONDS) }
+    else { secondEntered.countDown(); releaseSecond.await(10, TimeUnit.SECONDS) }
+   }
+   val body = when {
+    path.endsWith("/home") -> """{"reading":[],"listening":[],"watching":[]}"""
+    query.contains("held=true") -> """[{"id":"held","library_id":"books","title":"Held","authors":[]}]"""
+    query.contains("finished=true") -> """[{"id":"finished","library_id":"books","title":"Finished","authors":[]}]"""
+    else -> "[]"
+   }
+   val bytes = body.toByteArray(); ex.sendResponseHeaders(200, bytes.size.toLong()); ex.responseBody.use { it.write(bytes) }
+  }; server.start()
+  try {
+   val vm = DashboardViewModel(RuntimeEnvironment.getApplication())
+   DashboardViewModel::class.java.getDeclaredField("credential").apply { isAccessible = true }.set(vm, DeviceCredential("http://127.0.0.1:${server.address.port}", "test", "test"))
+   vm.refresh(); shadowOf(Looper.getMainLooper()).idle(); assertTrue(firstEntered.await(3, TimeUnit.SECONDS))
+   vm.refresh(); releaseFirst.countDown()
+   val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+   while ((secondEntered.count > 0 || vm.state.value.finished.isEmpty()) && System.nanoTime() < deadline) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) }
+   assertEquals("queued request should start", 0L, secondEntered.count)
+   assertEquals("Held", vm.state.value.held.singleOrNull()?.book?.title)
+   assertEquals("Finished", vm.state.value.finished.singleOrNull()?.book?.title)
+  } finally { releaseFirst.countDown(); releaseSecond.countDown(); server.stop(0) }
+ }
+
+ @Test fun queuedRefreshPublishesFallbackWhileFollowUpIsBlocked() {
+  val fallbackEntered = CountDownLatch(1); val releaseFallback = CountDownLatch(1)
+  val secondEntered = CountDownLatch(1); val releaseSecond = CountDownLatch(1)
+  val calls = java.util.concurrent.atomic.AtomicInteger()
+  val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+  server.executor = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+  server.createContext("/") { ex ->
+   val path = ex.requestURI.path
+   if (path.endsWith("/home")) {
+    if (calls.incrementAndGet() == 1) { ex.sendResponseHeaders(404, -1); ex.close(); return@createContext }
+    secondEntered.countDown(); releaseSecond.await(10, TimeUnit.SECONDS)
+   } else if (path.endsWith("/reading") && ex.requestURI.query?.contains("held=") != true && ex.requestURI.query?.contains("finished=") != true) {
+    fallbackEntered.countDown(); releaseFallback.await(10, TimeUnit.SECONDS)
+   }
+   val body = if (path.endsWith("/home")) """{"reading":[],"listening":[],"watching":[]}""" else if (path.endsWith("/reading") && ex.requestURI.query?.contains("held=") != true && ex.requestURI.query?.contains("finished=") != true) """[{"id":"book","library_id":"books","title":"Fallback","authors":[]}]""" else "[]"
+   val bytes = body.toByteArray(); ex.sendResponseHeaders(200, bytes.size.toLong()); ex.responseBody.use { it.write(bytes) }
+  }; server.start()
+  try {
+   val vm = DashboardViewModel(RuntimeEnvironment.getApplication())
+   DashboardViewModel::class.java.getDeclaredField("credential").apply { isAccessible = true }.set(vm, DeviceCredential("http://127.0.0.1:${server.address.port}", "test", "test"))
+   vm.refresh(); shadowOf(Looper.getMainLooper()).idle()
+   val fallbackDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+   while (fallbackEntered.count > 0 && System.nanoTime() < fallbackDeadline) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) }
+   assertEquals("fallback request should start", 0L, fallbackEntered.count)
+   vm.refresh(); releaseFallback.countDown()
+   val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+   while (secondEntered.count > 0 && System.nanoTime() < deadline) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) }
+   assertEquals("queued request should start", 0L, secondEntered.count)
+   shadowOf(Looper.getMainLooper()).idle()
+   assertEquals("Fallback", vm.state.value.reading.singleOrNull()?.book?.title)
+   assertFalse("fallback should end initial loading", vm.state.value.loading)
+  } finally { releaseFallback.countDown(); releaseSecond.countDown(); server.stop(0) }
+ }
+
+ @Test fun delayedHeldAndFinishedStartedDuringResumeCannotRestoreResumedBook() {
+  val statusEntered = CountDownLatch(1); val releaseStatus = CountDownLatch(1)
+  val finishedEntered = CountDownLatch(1); val releaseFinished = CountDownLatch(1); val finishedSent = CountDownLatch(1)
+  val followupEntered = CountDownLatch(1); val releaseFollowup = CountDownLatch(1)
+  val homeCalls = java.util.concurrent.atomic.AtomicInteger()
+  val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+  server.executor = Executors.newCachedThreadPool { r -> Thread(r).apply { isDaemon = true } }
+  server.createContext("/") { ex ->
+   val path = ex.requestURI.path; val query = ex.requestURI.query.orEmpty()
+   if (ex.requestMethod != "GET") { statusEntered.countDown(); releaseStatus.await(10, TimeUnit.SECONDS) }
+   if (path.endsWith("/home") && homeCalls.incrementAndGet() == 2) { followupEntered.countDown(); releaseFollowup.await(10, TimeUnit.SECONDS) }
+   if (query.contains("finished=true")) { finishedEntered.countDown(); releaseFinished.await(10, TimeUnit.SECONDS) }
+   val body = when {
+    path.endsWith("/home") -> """{"reading":[],"listening":[],"watching":[]}"""
+    query.contains("held=true") || query.contains("finished=true") -> """[{"id":"id","library_id":"lib","title":"Book","authors":[]}]"""
+    else -> "[]"
+   }.toByteArray()
+   ex.sendResponseHeaders(200, body.size.toLong()); ex.responseBody.use { it.write(body) }
+   if (query.contains("finished=true")) finishedSent.countDown()
+  }; server.start()
+  try {
+   val vm = DashboardViewModel(RuntimeEnvironment.getApplication())
+   DashboardViewModel::class.java.getDeclaredField("credential").apply { isAccessible = true }.set(vm, DeviceCredential("http://127.0.0.1:${server.address.port}", "test", "test"))
+   fun waitFor(latch: CountDownLatch) {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+    while (latch.count > 0 && System.nanoTime() < deadline) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) }
+    assertEquals("Timed out waiting for server", 0L, latch.count)
+   }
+   vm.resumeHeld(BookSummary("id", "lib", "Book", emptyList(), "", null, "", "", "", "", 0))
+   waitFor(statusEntered)
+   vm.refresh(); waitFor(finishedEntered)
+   releaseStatus.countDown(); waitFor(followupEntered)
+   releaseFinished.countDown(); waitFor(finishedSent)
+   repeat(100) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10) }
+   assertTrue("stale held response restored resumed book", vm.state.value.held.isEmpty())
+   assertTrue("stale finished response restored resumed book", vm.state.value.finished.isEmpty())
+  } finally { releaseStatus.countDown(); releaseFinished.countDown(); releaseFollowup.countDown(); server.stop(0) }
+ }
+
  @Test fun resumeDuringRefreshMustNotLeaveHomeLoading() {
   val entered = CountDownLatch(1); val release = CountDownLatch(1); val status = CountDownLatch(1)
   val homeCalls = java.util.concurrent.atomic.AtomicInteger()

@@ -42,6 +42,7 @@ data class LibraryState(
     val downloadedOnly: Boolean = false,
     val downloadedBooks: List<BookSummary> = emptyList(),
     val offlineOnly: Boolean = false,
+    val offlineDiagnostic: String? = null,
 )
 
 internal enum class LibraryRetryTarget { Discovery, Shelf, Group }
@@ -68,6 +69,7 @@ internal fun LibraryState.withRefreshedLibraries(
         libraries = visible,
         selected = refreshedSelection,
         offlineOnly = false,
+        offlineDiagnostic = null,
         books = if (changedShelf) emptyList() else books,
         series = if (changedShelf) emptyList() else series,
         authors = if (changedShelf) emptyList() else authors,

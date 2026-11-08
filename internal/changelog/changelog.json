@@ -2,6 +2,12 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.91",
+      "date": "2026-11-08",
+      "fixed": ["Home displays available results while refreshing instead of remaining on a loading screen", "Library offline mode now shows a safer explanation and retries requests more reliably"]
+    },
+    {
+      "component": "android",
       "version": "2026.11.90",
       "date": "2026-11-08",
       "fixed": ["Home and library screens recover more reliably after temporary connection failures", "Settings no longer claims the server is connected without checking"]
