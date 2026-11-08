@@ -694,6 +694,20 @@ test("a book on the shelf twice is listed once", function()
     eq(count, 1)
 end)
 
+test("continue reading distinguishes same-title editions by identity and narration metadata", function()
+    local plugin = H.newPlugin()
+    local home = {continue = {
+        {title="Neuromancer", authors={"William Gibson"}, fraction=0.1, book={id="a", library="books", format="epub"}},
+        {title="Neuromancer", authors={"William Gibson"}, fraction=0.2, book={id="b", library="books", format="epub", read_along=true}},
+    }}
+    local rows = plugin:homeRows(home)
+    local titles = {}
+    for _, item in ipairs(rows) do if item.text:find("Neuromancer", 1, true) then titles[#titles + 1] = item end end
+    eq(#titles, 2, "distinct editions must not be collapsed")
+    assert(not titles[1].text:find("Read.along"), "ordinary EPUB is not read-along")
+    assert(titles[2].text:find("Read.along"), "read-along is identified")
+end)
+
 test("nothing in progress is said plainly instead of leaving a gap", function()
     local plugin = H.newPlugin()
     local text = pageText(openHome(plugin, function() return 200, H.encode{account = "kevin", books = 0, series = 0, authors = 0, collections = 0, continue = {}} end))
@@ -822,15 +836,49 @@ test("the designed page is marked pending while it is drawn and cleared once it 
     eq(G_reader_settings:readSetting("bobobooks_page_pending"), false)
 end)
 
-test("after KOReader goes down while drawing the designed page, it is switched off for good", function()
+test("an old refresh timer cannot clear the new page's pending marker", function()
+    local plugin = H.newPlugin()
+    openHome(plugin, function() return 200, H.encode{books=1, continue={}} end)
+    local old
+    for _, task in ipairs(H.scheduled) do if task.seconds == 3 then old = task.fn end end
+    plugin:showHome(true)
+    old()
+    eq(G_reader_settings:readSetting("bobobooks_page_pending"), true, "the new draw still needs protection")
+end)
+
+test("closing the designed page before its timer does not trigger recovery on restart", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{books=1, continue={}} end)
+    page:onCloseWidget()
+    eq(G_reader_settings:readSetting("bobobooks_page_pending"), false, "a clean close clears the marker")
+    local restarted = H.newPlugin()
+    restarted:showHome()
+    assert(not H.shown[#H.shown].item_table, "a clean close keeps the designed page")
+end)
+
+test("an interrupted page falls back without erasing the preference, and retries after restart", function()
     G_reader_settings:saveSetting("bobobooks_designed_page", true)
-    G_reader_settings:saveSetting("bobobooks_page_pending", true) -- what a crash leaves behind
+    G_reader_settings:saveSetting("bobobooks_page_pending", true)
     local plugin = H.newPlugin(); plugin:init()
-    eq(G_reader_settings:readSetting("bobobooks_designed_page"), false)
+    eq(G_reader_settings:readSetting("bobobooks_designed_page"), true, "recovery must not overwrite user choice")
     eq(G_reader_settings:readSetting("bobobooks_designed_page_crashed"), true)
     H.respond = function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end
     plugin:showHome()
-    assert(H.shown[#H.shown].item_table, "after a crash the plain list must be used")
+    assert(H.shown[#H.shown].item_table, "the recovery instance uses the plain list")
+    local restarted = H.newPlugin(); restarted:init(); restarted:showHome()
+    assert(not H.shown[#H.shown].item_table, "a later restart retries the chosen design")
+end)
+
+test("changing the home preference flushes it for restart", function()
+    local plugin = H.newPlugin()
+    G_reader_settings:saveSetting("bobobooks_designed_page", false)
+    local flushed
+    G_reader_settings.flush = function() flushed = G_reader_settings:readSetting("bobobooks_designed_page") end
+    for _, entry in ipairs(plugin:menuEntries()) do
+        if entry.text and entry.text:find("Designed home page", 1, true) then entry.callback(); break end
+    end
+    G_reader_settings.flush = nil
+    eq(flushed, true, "switch should persist immediately")
 end)
 
 test("the plugin settings offer the designed page as a switch", function()
@@ -1108,6 +1156,35 @@ test("downloading saves the book where the layout says, with the device token, a
     assert(H.findButton(again.buttons, "Open") and not H.findButton(again.buttons, "Download"), "a downloaded book offers Open")
 end)
 
+test("an owned download is reused after its catalogue title changes", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    local book = {id="one", library="books", title="Old title", authors={"Writer"}, format="epub"}
+    H.respond = function() return 200, "OWNED" end
+    plugin:downloadBook(book)
+    H.scheduled[#H.scheduled].fn()
+    book.title = "New title"
+    plugin:openBook(book)
+    eq(H.opened[1], root .. "/Writer/Old title.epub", "existing owned file must open")
+    eq(#H.requests, 1, "must not redownload")
+end)
+
+test("an owned collision remains reusable when the earlier file disappears", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    local book = {id="one", library="books", title="Same", authors={"Writer"}, format="epub"}
+    os.execute("mkdir -p '" .. root .. "/Writer'")
+    local unowned = root .. "/Writer/Same.epub"
+    H.write(unowned, "UNOWNED")
+    H.respond = function() return 200, "OWNED" end
+    plugin:downloadBook(book)
+    H.scheduled[#H.scheduled].fn()
+    os.remove(unowned)
+    plugin:openBook(book)
+    eq(H.opened[1], root .. "/Writer/Same (1).epub")
+    eq(#H.requests, 1)
+end)
+
 test("two books with the same filename never open one another", function()
     downloadFolder()
     local plugin = H.newPlugin()
@@ -1149,6 +1226,19 @@ test("unowned and legacy-owned files are left untouched rather than claimed", fu
     H.scheduled[#H.scheduled].fn()
     eq(H.read(path), "ORIGINAL")
     eq(H.read(dir .. "/Neuromancer (1).epub"), "NEW")
+end)
+
+test("an unowned partial file is never overwritten", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    local dir = root .. "/William Gibson"
+    os.execute("mkdir -p '" .. dir .. "'")
+    local part = dir .. "/Neuromancer.epub.part"
+    H.write(part, "UNOWNED PART")
+    H.respond = function() return 200, "NEW" end
+    plugin:downloadBook(neuromancer)
+    H.scheduled[#H.scheduled].fn()
+    eq(H.read(part), "UNOWNED PART")
 end)
 
 test("a failed download leaves no file behind and says what happened", function()
@@ -1257,6 +1347,40 @@ test("tapping Continue reading offers a download, or opens the book when it is a
         G_reader_settings:saveSetting("bobobooks_download_owners", {[root .. "/William Gibson/Neuromancer.epub"]=require("ffi/sha2").md5("https://books.test") .. "\0books\0n1"})
         tap()
         eq(H.opened[#H.opened], root .. "/William Gibson/Neuromancer.epub")
+    end
+end)
+
+test("same-title editions show and open their own downloads in both home styles", function()
+    for _, plain in ipairs{true, false} do
+        local root = downloadFolder()
+        H.opened, H.requests, H.scheduled = {}, {}, {}
+        local plugin = H.newPlugin()
+        local a = {id="a", library="books", title="Same", authors={"Writer"}, format="epub"}
+        local b = {id="b", library="books", title="Same", authors={"Writer"}, format="epub", read_along=true}
+        H.respond = function(req) return 200, req.url:find("/a", 1, true) and "A" or "B" end
+        plugin:downloadBook(a); H.scheduled[#H.scheduled].fn()
+        plugin:downloadBook(b); H.scheduled[#H.scheduled].fn()
+        local page = openHome(plugin, continueHome{
+            {title="Same", authors={"Writer"}, book=a}, {title="Same", authors={"Writer"}, book=b},
+        }, plain)
+        local targets
+        if plain then
+            targets = {}; for _, item in ipairs(page.item_table) do if item.text:find("Same", 1, true) then targets[#targets+1] = item end end
+        else targets = findAll(page, function(w) return type(w.onTapCard) == "function" end) end
+        eq(#targets, 2)
+        local badgeCount = 0
+        for _, item in ipairs(targets) do
+            local text = plain and item.text or table.concat(H.widgetText(item), " ")
+            if text:find("Read.along") then badgeCount = badgeCount + 1 end
+            if plain then item.callback() else item.onTapCard() end
+            local expected = text:find("Read.along") and "/Writer/Same (1).epub" or "/Writer/Same.epub"
+            eq(H.opened[#H.opened], root .. expected, "each edition opens its own file")
+        end
+        eq(badgeCount, 1)
+        table.sort(H.opened)
+        eq(H.opened[1], root .. "/Writer/Same (1).epub")
+        eq(H.opened[2], root .. "/Writer/Same.epub")
+        eq(#H.requests, 3, "two downloads and the home request only")
     end
 end)
 

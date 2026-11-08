@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.4"
+BoboBooks.release = "1.8.5"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -40,13 +40,13 @@ local pack = table.pack or function(...) return {n = select("#", ...), ...} end
 
 function BoboBooks:init()
     BoboBooks.instance = self
-    -- The designed page marks itself "pending" before it is drawn and clears the mark once it has been on screen for a
-    -- moment. A mark still there at start means KOReader went down while drawing it: it stays off from then on.
+    -- A pending draw may indicate a crash, but can also follow an early exit or another plugin instance.
+    -- Fall back for this instance only; never overwrite the user's choice based on this ambiguous marker.
     if G_reader_settings:readSetting("bobobooks_page_pending") then
         G_reader_settings:saveSetting("bobobooks_page_pending", false)
-        G_reader_settings:saveSetting("bobobooks_designed_page", false)
         G_reader_settings:saveSetting("bobobooks_designed_page_crashed", true)
-        logger.err("BoboBooks: KOReader stopped while showing the designed page; it is switched off")
+        self.home_safe_mode = true
+        logger.err("BoboBooks: interrupted designed page; using the list for this instance")
     end
     BoboBooks.hookMenus()
     self.device_id = G_reader_settings:readSetting("bobobooks_device_id")
@@ -878,7 +878,8 @@ function BoboBooks:menuEntries()
             callback=function()
                 local on = G_reader_settings:readSetting("bobobooks_designed_page") == true
                 G_reader_settings:saveSetting("bobobooks_designed_page", not on)
-                if not on then G_reader_settings:saveSetting("bobobooks_designed_page_crashed", false) end
+                if not on then G_reader_settings:saveSetting("bobobooks_designed_page_crashed", false); self.home_safe_mode = false end
+                if G_reader_settings.flush then G_reader_settings:flush() end
             end},
         {text_func=function() return _("Download folder: ") .. BoboBooks.downloadRoot() end, callback=function() self:chooseDownloadFolder() end},
         {text=_("Download layout"),sub_item_table={
@@ -909,6 +910,19 @@ end
 local function percent(fraction) return string.format("%d%%", math.floor((tonumber(fraction) or 0) * 100 + 0.5)) end
 local function plural(count, one, many) return tostring(count) .. " " .. (count == 1 and one or many) end
 
+local function continueKey(entry, authors)
+    local book = entry.book
+    if type(book) == "table" and book.library and book.id then
+        return "book:" .. #tostring(book.library) .. ":" .. tostring(book.library) .. tostring(book.id)
+    end
+    return "unlinked:" .. tostring(entry.title) .. "|" .. authors
+end
+
+local function continueTitle(entry)
+    local book = entry.book
+    return tostring(entry.title or "") .. (type(book) == "table" and book.read_along == true and ("  ·  " .. _("Read-along")) or "")
+end
+
 -- The rows of the page for what the server said (or why it could not be asked).
 function BoboBooks:homeRows(home, failure)
     local rows = {}
@@ -921,15 +935,15 @@ function BoboBooks:homeRows(home, failure)
         add({text=_("Continue reading"), bold=true, mandatory=""})
         local list = type(home.continue) == "table" and home.continue or {}
         if #list == 0 then add({text=_("Nothing in progress yet"), mandatory="", dim=true}) end
-        -- The same book can be on the shelf twice (for example an ebook and its audiobook); show it once.
+        -- Collapse repeated identities, not distinct editions with the same title.
         local seen = {}
         for _index, book in ipairs(list) do
             local authors = type(book.authors) == "table" and table.concat(book.authors, ", ") or ""
-            local key = tostring(book.title) .. "|" .. authors
+            local key = continueKey(book, authors)
             if not seen[key] then
                 seen[key] = true
                 local detail = type(book.book) == "table" and book.book or nil
-                add({text=tostring(book.title or "") .. (authors ~= "" and ("  ·  " .. authors) or ""), mandatory=percent(book.fraction),
+                add({text=continueTitle(book) .. (authors ~= "" and ("  ·  " .. authors) or ""), mandatory=percent(book.fraction),
                     callback=detail and function() self:openBook(detail) end or nil})
             end
         end
@@ -1017,7 +1031,7 @@ function BoboBooks:buildHomeWidget(home, failure)
         if #list == 0 then add(TextWidget:new{text = _("Nothing in progress yet"), face = Font:getFace("cfont", 18), max_width = inner}) end
         for _index, book in ipairs(list) do
             local authors = type(book.authors) == "table" and table.concat(book.authors, ", ") or ""
-            local key = tostring(book.title) .. "|" .. authors
+            local key = continueKey(book, authors)
             if not seen[key] and shown < room then
                 seen[key] = true; shown = shown + 1
                 local fraction = math.max(0, math.min(1, tonumber(book.fraction) or 0))
@@ -1025,7 +1039,7 @@ function BoboBooks:buildHomeWidget(home, failure)
                     bordersize = Screen:scaleBySize(1), radius = Screen:scaleBySize(8), padding = Screen:scaleBySize(8), margin = 0,
                     background = Blitbuffer.COLOR_WHITE,
                     VerticalGroup:new{align = "left",
-                        TextWidget:new{text = tostring(book.title or ""), face = Font:getFace("cfont", 20), bold = true, max_width = inner - Screen:scaleBySize(24)},
+                        TextWidget:new{text = continueTitle(book), face = Font:getFace("cfont", 20), bold = true, max_width = inner - Screen:scaleBySize(24)},
                         TextWidget:new{text = authors, face = Font:getFace("cfont", 16), max_width = inner - Screen:scaleBySize(24)},
                         VerticalSpan:new{width = Screen:scaleBySize(6)},
                         ProgressWidget:new{width = inner - Screen:scaleBySize(24), height = Screen:scaleBySize(8), percentage = fraction, ticks = nil, last = nil},
@@ -1061,7 +1075,13 @@ function BoboBooks:buildHomeWidget(home, failure)
     end
     widget.key_events = {Close = {{"Back"}, doc = "close"}}
     widget.onClose = function() close(); return true end
-    widget.onCloseWidget = function() if self.home_widget == widget then self.home_widget = nil end end
+    widget.onCloseWidget = function()
+        if self.home_widget == widget then
+            self.home_widget = nil
+            G_reader_settings:saveSetting("bobobooks_page_pending", false)
+            if G_reader_settings.flush then G_reader_settings:flush() end
+        end
+    end
     return widget
 end
 
@@ -1128,7 +1148,7 @@ function BoboBooks:showHome(refresh)
         elseif not home then failure = self.last_error or err or "" end
         if failure == "expired" then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.") end
         local widget
-        if G_reader_settings:readSetting("bobobooks_designed_page") == true then
+        if not self.home_safe_mode and G_reader_settings:readSetting("bobobooks_designed_page") == true then
             local built, designed = pcall(self.buildHomeWidget, self, home, failure)
             if built then
                 widget = designed
@@ -1150,6 +1170,7 @@ function BoboBooks:showHome(refresh)
         if pending then
             -- Reaching this timer means the page was drawn and KOReader is still running.
             UIManager:scheduleIn(3, function()
+                if self.home_widget ~= widget then return end
                 G_reader_settings:saveSetting("bobobooks_page_pending", false)
                 if G_reader_settings.flush then G_reader_settings:flush() end
             end)
@@ -1209,9 +1230,18 @@ local function downloadIdentity(book)
 end
 
 function BoboBooks:downloadTarget(book)
-    local path = BoboBooks.downloadPath(BoboBooks.downloadRoot(), book, BoboBooks.downloadLayout())
+    local root = BoboBooks.downloadRoot()
+    local path = BoboBooks.downloadPath(root, book, BoboBooks.downloadLayout())
     local owners = G_reader_settings:readSetting("bobobooks_download_owners") or {}
     local identity = downloadIdentity(book)
+    -- Metadata and layout can change; a verified existing ownership record wins
+    -- over deriving a new filename. Legacy records never match this identity.
+    local existing
+    for owned_path, owner in pairs(owners) do
+        if owner == identity and type(owned_path) == "string" and owned_path:sub(1, #root + 1) == root .. "/" and util.pathExists(owned_path)
+            and (not existing or owned_path < existing) then existing = owned_path end
+    end
+    if existing then return existing end
     local stem, ext = path:match("^(.*)(%.[^./]+)$")
     local candidate, index = path, 1
     while (owners[candidate] and owners[candidate] ~= identity) or (util.pathExists(candidate) and owners[candidate] ~= identity) do
@@ -1266,9 +1296,14 @@ function BoboBooks:downloadBook(book, done)
     UIManager:scheduleIn(0.2, function()
         local failure
         local directory = path:match("^(.*)/[^/]*$")
-        local part = path .. ".part"
+        local partdir = path .. ".part"
+        local part = partdir .. "/download"
         if directory and not util.pathExists(directory) then util.makePath(directory) end
-        local file, why = io.open(part, "wb")
+        -- mkdir reserves a private staging directory without truncating unknown files.
+        local lfs = require("libs/libkoreader-lfs")
+        local reserved, reserve_error = lfs.mkdir(partdir)
+        local file, why
+        if reserved then file, why = io.open(part, "wb") else why = reserve_error end
         if not file then
             failure = _("Could not write to ") .. tostring(directory) .. (why and (": " .. tostring(why)) or "")
         else
@@ -1297,6 +1332,7 @@ function BoboBooks:downloadBook(book, done)
             end
             if failure then pcall(file.close, file); os.remove(part) end
         end
+        if reserved then lfs.rmdir(partdir) end
         UIManager:close(waiting)
         if failure then
             UIManager:show(InfoMessage:new{text = failure})
@@ -1547,7 +1583,7 @@ function BoboBooks:showInstallDetails()
     if installed then lines[#lines + 1] = _("Last update installed: ") .. tostring(installed) end
     local page_error = G_reader_settings:readSetting("bobobooks_designed_page_error")
     if page_error then lines[#lines + 1] = _("The designed page could not be drawn: ") .. tostring(page_error) end
-    if G_reader_settings:readSetting("bobobooks_designed_page_crashed") then lines[#lines + 1] = _("KOReader stopped while showing the designed page, so it is off.") end
+    if G_reader_settings:readSetting("bobobooks_designed_page_crashed") then lines[#lines + 1] = _("The designed page was interrupted; the list may be used temporarily. Your preference is unchanged.") end
     if BoboBooks.fallback_error then lines[#lines + 1] = _("The newest version could not start, so the previous one is used: ") .. BoboBooks.fallback_error end
     UIManager:show(InfoMessage:new{text=table.concat(lines, "\n")})
 end

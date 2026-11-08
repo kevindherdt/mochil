@@ -192,7 +192,7 @@ preload("ui/network/manager", {
 })
 preload("ui/uimanager", {
     show = function(_, widget) H.shown[#H.shown + 1] = widget end,
-    close = function(_, widget) H.closed[#H.closed + 1] = widget end,
+    close = function(_, widget) H.closed[#H.closed + 1] = widget; if widget.onCloseWidget then widget:onCloseWidget() end end,
     askForRestart = function(_, message) H.restart = message end,
     nextTick = function(_, fn) fn() end,
     scheduleIn = function(_, seconds, fn) H.scheduled[#H.scheduled + 1] = {seconds = seconds, fn = fn} end,
@@ -257,6 +257,7 @@ preload("datastorage", {getDataDir = function() return H.datadir end})
 preload("libs/libkoreader-lfs", {
     attributes = function(path, what) local ran = os.execute("test -d '" .. path .. "'"); if ran == true or ran == 0 then return what == "mode" and "directory" or {mode = "directory"} end end,
     mkdir = function(path) return os.execute("mkdir '" .. path .. "' 2>/dev/null") end,
+    rmdir = function(path) return os.execute("rmdir '" .. path .. "' 2>/dev/null") end,
 })
 preload("bobobooks_config", {server_url = "https://books.test", token = "t0ken"})
 
@@ -274,6 +275,8 @@ function H.read(path) local f = io.open(path, "rb"); if not f then return nil en
 function H.write(path, data) local f = assert(io.open(path, "wb")); f:write(data); f:close() end
 
 function H.reset()
+    -- Each test starts a separate simulated process; tests of recovery set this explicitly.
+    G_reader_settings:saveSetting("bobobooks_page_pending", false)
     H.restart = nil
     for module in pairs(H.menuTabs) do package.loaded[module] = nil; H.menus[module] = nil end
     H.hooked_reset = true

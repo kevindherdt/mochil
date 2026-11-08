@@ -47,6 +47,23 @@ func browseRequest(t *testing.T, server *multiServer, token, query string) koRea
 	return result
 }
 
+func TestKoReaderBookReadAlongMetadata(t *testing.T) {
+	for _, readAlong := range []bool{false, true} {
+		book := koReaderBookOf("library", catalog.Book{ID: "a", Title: "Neuromancer", Path: "book.epub", ReadAlong: readAlong})
+		data, err := json.Marshal(book)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got map[string]any
+		if err := json.Unmarshal(data, &got); err != nil {
+			t.Fatal(err)
+		}
+		if (got["read_along"] == true) != readAlong {
+			t.Fatalf("read_along=%v: %s", readAlong, data)
+		}
+	}
+}
+
 func TestPluginBrowseNeedsAPairedDeviceAndOnlyReads(t *testing.T) {
 	server, token := browseTestServer(t)
 	if response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/browse?kind=books", ""); response.Code != http.StatusUnauthorized {

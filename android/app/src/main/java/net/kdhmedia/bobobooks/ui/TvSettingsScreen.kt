@@ -73,19 +73,19 @@ fun TvSettingsScreen(
     val contentScroll = rememberScrollState()
     LaunchedEffect(category) { contentScroll.scrollTo(0) }
     Column(
-        Modifier.fillMaxSize().observeTvReadiness(readiness).padding(start = 28.dp, end = 44.dp, top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().observeTvReadiness(readiness).padding(start = 28.dp, end = 32.dp, top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.padding(start = 10.dp)) {
-                Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             }
         }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-        Column(Modifier.width(230.dp)) { TvSettingsCategoryList(category, BuildConfig.SELF_UPDATE_ENABLED) { category = it } }
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.width(210.dp)) { TvSettingsCategoryList(category, BuildConfig.SELF_UPDATE_ENABLED) { category = it } }
         Column(
-            Modifier.weight(1f).verticalScroll(contentScroll).focusRestorer().focusGroup().padding(end = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            Modifier.weight(1f).verticalScroll(contentScroll).focusRestorer().focusGroup().padding(end = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
         if (category == TvSettingsCategory.Appearance) TvSettingsGroup("Appearance") {
             Text("Theme family", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -181,8 +181,8 @@ fun TvSettingsScreen(
 
 @Composable
 private fun TvSettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         content()
     }
 }

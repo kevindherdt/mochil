@@ -19,6 +19,103 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class VideoOverlayFocusTest {
     @Test
+    fun `mobile options expose available tracks and restore focus on dismissal`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val activated = mutableListOf<String>()
+        val overlay = VideoPlayerOverlay(activity, {}, {}, { activated.add("audio") }, { activated.add("subtitles") }, {})
+        activity.setContentView(overlay)
+        overlay.useStockControls("Stock controls")
+        overlay.setTrackAvailability(audio = true, subtitles = false)
+        overlay.setControlsVisible(true)
+        fun find(view: View, description: String): View? {
+            if (view.contentDescription == description) return view
+            if (view is ViewGroup) for (index in 0 until view.childCount) {
+                find(view.getChildAt(index), description)?.let { return it }
+            }
+            return null
+        }
+        val more = find(overlay, "More video options")!!
+        more.performClick()
+        val audio = find(overlay, "Audio track")!!
+        val subtitles = find(overlay, "Subtitle track")!!
+        assertTrue(audio.isShown)
+        assertTrue(!subtitles.isShown)
+        assertTrue(audio.isFocused)
+        assertTrue(overlay.dismissMenu())
+        assertTrue(more.isFocused)
+        more.performClick()
+        audio.performClick()
+        assertTrue(activated == listOf("audio"))
+        assertTrue(!audio.isShown)
+        overlay.setTrackAvailability(audio = false, subtitles = true)
+        more.performClick()
+        assertTrue(!audio.isShown)
+        assertTrue(subtitles.isShown)
+        subtitles.performClick()
+        assertTrue(activated == listOf("audio", "subtitles"))
+    }
+
+    @Test
+    fun `tv separates track menu from playback settings`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val overlay = VideoPlayerOverlay(activity, {}, {}, {}, {}, {}, television = true)
+        activity.setContentView(overlay)
+        overlay.setTrackAvailability(audio = true, subtitles = true)
+        overlay.setControlsVisible(true)
+        fun find(view: View, description: String): View? {
+            if (view.contentDescription == description) return view
+            if (view is ViewGroup) for (index in 0 until view.childCount) {
+                find(view.getChildAt(index), description)?.let { return it }
+            }
+            return null
+        }
+        val tracks = find(overlay, "Audio and subtitles")!!
+        tracks.performClick()
+        val audio = find(overlay, "Audio track")!!
+        assertTrue(audio.isShown)
+        assertTrue(audio.isFocused)
+        assertTrue(!find(overlay, "Close video")!!.isShown)
+        assertTrue(overlay.dismissMenu())
+        assertTrue(tracks.isFocused)
+        assertTrue(!audio.isShown)
+        assertTrue(!overlay.dismissMenu())
+    }
+    @Test
+    fun `tv track availability changes update menu and back focus`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val activated = mutableListOf<String>()
+        val overlay = VideoPlayerOverlay(activity, {}, {}, { activated.add("audio") }, { activated.add("subtitles") }, {}, television = true)
+        activity.setContentView(overlay)
+        overlay.setTrackAvailability(audio = false, subtitles = true)
+        overlay.setControlsVisible(true)
+        fun find(view: View, description: String): View? {
+            if (view.contentDescription == description) return view
+            if (view is ViewGroup) for (index in 0 until view.childCount) {
+                find(view.getChildAt(index), description)?.let { return it }
+            }
+            return null
+        }
+        val tracks = find(overlay, "Audio and subtitles")!!
+        val more = find(overlay, "More video options")!!
+        tracks.performClick()
+        val audio = find(overlay, "Audio track")!!
+        val subtitles = find(overlay, "Subtitle track")!!
+        assertTrue(!audio.isShown)
+        assertTrue(subtitles.isShown && subtitles.isFocused)
+        assertTrue(overlay.dismissMenu())
+        assertTrue(tracks.isFocused)
+        tracks.performClick()
+        subtitles.performClick()
+        assertTrue(activated == listOf("subtitles"))
+        assertTrue(tracks.isFocused)
+        tracks.performClick()
+        overlay.setTrackAvailability(audio = false, subtitles = false)
+        assertTrue(!tracks.isShown && !subtitles.isShown)
+        assertTrue(more.isFocused)
+        assertTrue(!overlay.dismissMenu())
+    }
+
+    @Test
     fun `tv video menu actions visibly indicate remote focus`() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val overlay = VideoPlayerOverlay(activity, {}, {}, {}, {}, {}, television = true)
@@ -32,7 +129,7 @@ class VideoOverlayFocusTest {
             }
             return null
         }
-        find(overlay, "More video options")!!.performClick()
+        find(overlay, "Audio and subtitles")!!.performClick()
         val action = find(overlay, "Audio track") as TextView
         assertTrue("TV menu action needs a focus-aware background", action.background is StateListDrawable)
         val background = action.background as StateListDrawable
@@ -68,7 +165,7 @@ class VideoOverlayFocusTest {
             "Subtitle track" to KeyEvent.KEYCODE_ENTER,
             "Close video" to KeyEvent.KEYCODE_DPAD_CENTER,
         )) {
-            more.performClick()
+            (if (label == "Close video") more else find(overlay, "Audio and subtitles")!!).performClick()
             val action = find(overlay, label)!!
             assertTrue("$label must take focus", action.requestFocus())
             assertTrue("$label must be focused", action.isFocused)

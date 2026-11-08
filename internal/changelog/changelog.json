@@ -2,6 +2,12 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.98",
+      "date": "2026-11-08",
+      "changes": ["Made the collapsed TV rail smaller, streamlined TV Settings, clarified metered and unmetered streaming quality, and separated player audio/subtitles from other options"]
+    },
+    {
+      "component": "android",
       "version": "2026.11.97",
       "date": "2026-11-08",
       "changes": ["Made the Android TV rail smaller and centered, with more compact icons and labels"],

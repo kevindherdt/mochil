@@ -34,23 +34,41 @@ internal class VideoPlayerOverlay(
         gravity = Gravity.END
         setPadding(dp(6), dp(6), dp(6), dp(6))
         background = roundedBackground(0xE61A1A1E.toInt(), dp(12).toFloat())
-        addView(audioAction)
-        addView(subtitleAction)
+
         // A TV is never turned on its side and rarely floats a window, so those two only clutter its menu.
         if (!isTelevision) {
+            addView(audioAction)
+            addView(subtitleAction)
             addView(menuAction("Rotate", R.drawable.ic_player_rotate) { onRotate() })
             addView(menuAction("Picture in picture", R.drawable.ic_player_pip) { onPictureInPicture() })
         }
         addView(menuAction("Close video", R.drawable.ic_player_close) { onClose() })
         visibility = GONE
     }
+    private val trackMenu = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(6), dp(6), dp(6), dp(6))
+        background = roundedBackground(0xE61A1A1E.toInt(), dp(12).toFloat())
+        if (isTelevision) {
+            addView(audioAction)
+            addView(subtitleAction)
+        }
+        visibility = GONE
+    }
+    private val tracks = ImageButton(context).apply {
+        setImageResource(R.drawable.ic_player_subtitles)
+        contentDescription = "Audio and subtitles"
+        setColorFilter(Color.WHITE)
+        background = focusBackground()
+        setOnClickListener { toggleMenu(trackMenu, this) }
+        visibility = GONE
+    }
     private val more = ImageButton(context).apply {
-        setImageResource(R.drawable.ic_player_more)
+        setImageResource(if (isTelevision) R.drawable.ic_player_settings else R.drawable.ic_player_more)
         contentDescription = "More video options"
         setColorFilter(Color.WHITE)
         background = focusBackground()
-        setImageResource(R.drawable.ic_player_more)
-        setOnClickListener { menu.visibility = if (menu.visibility == VISIBLE) GONE else VISIBLE }
+        setOnClickListener { toggleMenu(menu, this) }
         visibility = GONE
     }
     private val back = ImageButton(context).apply {
@@ -110,7 +128,9 @@ internal class VideoPlayerOverlay(
         }
         if (!television) addView(bottomRow, LayoutParams(LayoutParams.MATCH_PARENT, dp(48), Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(8) })
         addView(more, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(12); marginEnd = dp(12) })
+        if (television) addView(tracks, LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(12); marginEnd = dp(64) })
         addView(menu, LayoutParams(dp(210), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(68); marginEnd = dp(12) })
+        if (television) addView(trackMenu, LayoutParams(dp(210), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(68); marginEnd = dp(12) })
         addView(messagePanel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { marginStart = dp(24); marginEnd = dp(24); bottomMargin = dp(190) })
         refreshAvailability()
     }
@@ -127,17 +147,20 @@ internal class VideoPlayerOverlay(
 
     fun setControlsVisible(visible: Boolean) {
         more.visibility = if (visible) VISIBLE else GONE
+        tracks.visibility = if (visible && isTelevision && (audioAvailable || subtitlesAvailable)) VISIBLE else GONE
         val bar = if (visible && !isTelevision) VISIBLE else GONE
         back.visibility = bar
         bottomRow.visibility = if (customControls) bar else GONE
         heading.visibility = bar
-        if (!visible) menu.visibility = GONE
+        if (!visible) closeMenu()
     }
 
     fun setTrackAvailability(audio: Boolean, subtitles: Boolean) {
         audioAvailable = audio
         subtitlesAvailable = subtitles
         refreshAvailability()
+        tracks.visibility = if (more.visibility == VISIBLE && isTelevision && (audio || subtitles)) VISIBLE else GONE
+        if (!audio && !subtitles && trackMenu.visibility == VISIBLE) { closeMenu(); more.requestFocus() }
     }
 
     fun showMessage(value: String, actionLabel: String? = null, action: (() -> Unit)? = null) {
@@ -156,8 +179,8 @@ internal class VideoPlayerOverlay(
     }
 
     private fun refreshAvailability() {
-        audioAction.visibility = if (audioAvailable && isTelevision) VISIBLE else GONE
-        subtitleAction.visibility = if (subtitlesAvailable && isTelevision) VISIBLE else GONE
+        audioAction.visibility = if (audioAvailable) VISIBLE else GONE
+        subtitleAction.visibility = if (subtitlesAvailable) VISIBLE else GONE
         audioLabel.visibility = if (audioAvailable) VISIBLE else GONE
         subtitleLabel.visibility = if (subtitlesAvailable) VISIBLE else GONE
     }
@@ -173,7 +196,7 @@ internal class VideoPlayerOverlay(
         setPadding(dp(16), dp(12), dp(16), dp(12))
         isFocusable = true
         background = focusBackground()
-        setOnClickListener { closeMenu(); action() }
+        setOnClickListener { dismissMenu(); action() }
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48))
     }
 
@@ -192,7 +215,25 @@ internal class VideoPlayerOverlay(
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)
     }
 
-    private fun closeMenu() { menu.visibility = GONE }
+    private fun toggleMenu(target: LinearLayout, anchor: View) {
+        if (target.visibility == VISIBLE) { closeMenu(); anchor.requestFocus(); return }
+        closeMenu()
+        target.visibility = VISIBLE
+        (0 until target.childCount).map { target.getChildAt(it) }.firstOrNull { it.visibility == VISIBLE }?.requestFocus()
+    }
+
+    fun dismissMenu(): Boolean {
+        val anchor = when {
+            trackMenu.visibility == VISIBLE -> tracks
+            menu.visibility == VISIBLE -> more
+            else -> return false
+        }
+        closeMenu()
+        anchor.requestFocus()
+        return true
+    }
+
+    private fun closeMenu() { menu.visibility = GONE; trackMenu.visibility = GONE }
 
     private fun roundedBackground(color: Int, radius: Float) = GradientDrawable().apply { setColor(color); cornerRadius = radius }
     private fun focusBackground() = StateListDrawable().apply {

@@ -1,9 +1,10 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,7 +44,7 @@ internal fun TvSettingsCategoryList(selected: TvSettingsCategory, updatesEnabled
     LaunchedEffect(Unit) { initialFocus.requestFocus() }
     LazyColumn(
         modifier = Modifier.fillMaxHeight().focusRestorer().focusGroup(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val categories = TvSettingsCategory.entries.filter { updatesEnabled || it != TvSettingsCategory.Updates }
         itemsIndexed(categories, key = { _, category -> category.name }) { index, category ->
@@ -50,16 +52,15 @@ internal fun TvSettingsCategoryList(selected: TvSettingsCategory, updatesEnabled
             val shape = RoundedCornerShape(12.dp)
             Card(
                 onClick = { onSelected(category) },
-                modifier = Modifier.fillMaxWidth().height(56.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .then(if (index == 0) Modifier.focusRequester(initialFocus) else Modifier)
                     .onFocusChanged { focused = it.isFocused; if (it.isFocused && selected != category) onSelected(category) }
                     .tvFocusVisual(focused, shape, selected == category, focusedScale = 1f),
                 shape = shape,
                 colors = CardDefaults.cardColors(containerColor = if (focused || selected == category) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .72f) else MaterialTheme.colorScheme.surface),
             ) {
-                androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                    Text(category.label, style = MaterialTheme.typography.titleMedium, fontWeight = if (selected == category) FontWeight.SemiBold else FontWeight.Medium)
-                    Text(category.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
+                    Text(category.label, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected == category) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
         }

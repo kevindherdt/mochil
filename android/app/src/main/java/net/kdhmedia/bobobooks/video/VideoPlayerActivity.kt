@@ -103,7 +103,7 @@ class VideoPlayerActivity : ComponentActivity() {
         player = exoPlayer
         playerOverlay = VideoPlayerOverlay(this, onClose = ::closePlayer, onRotate = ::toggleOrientation, onAudioTracks = ::showAudioTracks, onSubtitleTracks = ::showSubtitleTracks, onPictureInPicture = ::enterVideoPictureInPicture, title = playbackEntries[activeIndex].title, television = television)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = closePlayer()
+            override fun handleOnBackPressed() { if (!playerOverlay.dismissMenu()) closePlayer() }
         })
         exoPlayer.setMediaItems(playbackEntries.map { it.toVideoMediaItem(credential) }, activeIndex, playbackEntries[activeIndex].positionMs)
         exoPlayer.addListener(object : Player.Listener {

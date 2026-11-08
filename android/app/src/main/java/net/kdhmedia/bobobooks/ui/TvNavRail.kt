@@ -78,7 +78,7 @@ import net.kdhmedia.bobobooks.catalogue.LibraryViewModel
 import net.kdhmedia.bobobooks.catalogue.shellProjection
 
 /** Width the rail always occupies; it opens over the content, never pushing it, while it has focus. */
-internal val TvNavRailWidth = 48.dp
+internal val TvNavRailWidth = 40.dp
 private val TvNavRailOpenWidth = 216.dp
 
 internal const val TV_RAIL_HOME = "home"
@@ -210,7 +210,7 @@ private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, s
         else -> androidx.compose.ui.graphics.Color.White
     }
     Row(
-        modifier.fillMaxWidth().height(36.dp)
+        modifier.fillMaxWidth().height(if (expanded) 36.dp else 30.dp)
             .onFocusChanged { focused = it.isFocused }
             .background(if (focused) androidx.compose.ui.graphics.Color.White else if (selected) androidx.compose.ui.graphics.Color.White.copy(alpha = .08f) else androidx.compose.ui.graphics.Color.Transparent, shape)
             .drawBehind {
@@ -218,10 +218,10 @@ private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, s
             }
             .semantics { this.selected = selected }
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = if (expanded) 8.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = if (expanded) null else label, Modifier.size(20.dp), tint = tint)
+        Icon(icon, contentDescription = if (expanded) null else label, Modifier.size(if (expanded) 20.dp else 18.dp), tint = tint)
         if (expanded) {
             Spacer(Modifier.width(10.dp))
             Text(label, color = if (focused) androidx.compose.ui.graphics.Color(0xFF0C0D12) else androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)

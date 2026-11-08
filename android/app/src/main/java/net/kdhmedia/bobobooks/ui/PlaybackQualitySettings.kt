@@ -27,11 +27,14 @@ internal fun PlaybackQualitySettings(television: Boolean = false) {
     var policy by remember { mutableStateOf(preferences.load()) }
     Column(Modifier.fillMaxWidth().padding(horizontal = if (television) 0.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Streaming quality", style = MaterialTheme.typography.titleMedium)
-        QualityChoice("Wi-Fi", policy.wifi, television) { value ->
+        QualityChoice(if (television) "Unmetered (usually Wi-Fi or Ethernet)" else "Wi-Fi", policy.wifi, television) { value ->
             policy = policy.copy(wifi = value).also(preferences::save)
         }
-        QualityChoice("Mobile data", policy.mobile, television) { value ->
+        QualityChoice(if (television) "Metered (including cellular)" else "Mobile data", policy.mobile, television) { value ->
             policy = policy.copy(mobile = value).also(preferences::save)
+        }
+        if (television) {
+            Text("Android selects the profile by whether the network is metered, not its connection type. If network information is unavailable, the unmetered profile is used.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("Maximum keeps the original stream when supported. Lower profiles allow BoboBooks to reduce network use.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

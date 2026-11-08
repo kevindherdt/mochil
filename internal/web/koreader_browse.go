@@ -26,6 +26,7 @@ type koReaderBook struct {
 	Series      string   `json:"series,omitempty"`
 	SeriesIndex *float64 `json:"series_index,omitempty"`
 	Format      string   `json:"format"`
+	ReadAlong   bool     `json:"read_along,omitempty"`
 	Size        int64    `json:"size"`
 }
 
@@ -57,7 +58,7 @@ func koReaderBookOf(libraryID string, book catalog.Book) koReaderBook {
 	if authors == nil {
 		authors = []string{}
 	}
-	return koReaderBook{ID: book.ID, Library: libraryID, Title: book.Title, Authors: authors, Series: book.Series, SeriesIndex: book.SeriesIndex, Format: format, Size: book.Size}
+	return koReaderBook{ID: book.ID, Library: libraryID, Title: book.Title, Authors: authors, Series: book.Series, SeriesIndex: book.SeriesIndex, Format: format, ReadAlong: book.ReadAlong, Size: book.Size}
 }
 
 func koReaderPage(r *http.Request) (offset, limit int) {
