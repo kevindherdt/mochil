@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.39",
+      "date": "2026-11-08",
+      "fixed": [
+        "The reader settings tab row now fades at the edge on mobile to show more tabs are scrollable"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.38",
       "date": "2026-11-08",
       "fixed": [

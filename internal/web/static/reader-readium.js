@@ -16,6 +16,7 @@ import { applyMotion } from '/assets/motion-preference.js?v=1'
 import { loadReaderSettings, saveReaderSettings, readiumPreferences } from '/assets/reader-settings.js?v=3'
 import { createCustomFontManager, observeFontFrames, restoreFontSelection, removeSelectedFont, createFontSelectionActions } from '/assets/readium-custom-fonts.js?v=2'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js?v=2'
+import { railOverflow } from '/assets/destination-rail.js?v=4'
 
 const $ = selector => document.querySelector(selector)
 const [, library, id] = location.pathname.split('/').filter(Boolean)
@@ -386,6 +387,23 @@ try {
   } catch { /* private mode */ }
   $('#settings-open').onclick = () => $('#reader-settings').showModal()
   $('#close-settings').onclick = () => $('#reader-settings').close()
+  // The tab row can be wider than the dialog on mobile (e.g. 390px), hiding
+  // tabs like "Read aloud" off screen with no clue they're reachable by
+  // scrolling. Fade the edges, same pattern as the A-Z jump bar and
+  // destination rail. A ResizeObserver also catches the narration tab
+  // appearing later (it starts hidden) and the dialog's own open transition.
+  const rsTabsList = $('#reader-settings .rs-tabs')
+  if (rsTabsList) {
+    const updateTabOverflow = () => {
+      const overflow = railOverflow(rsTabsList.scrollLeft, rsTabsList.clientWidth, rsTabsList.scrollWidth)
+      rsTabsList.classList.toggle('has-tabs-before', overflow.before)
+      rsTabsList.classList.toggle('has-tabs-after', overflow.after)
+    }
+    rsTabsList.addEventListener('scroll', updateTabOverflow, { passive: true })
+    globalThis.ResizeObserver?.prototype && new ResizeObserver(updateTabOverflow).observe(rsTabsList)
+    $('#reader-settings').addEventListener('toggle', updateTabOverflow)
+    updateTabOverflow()
+  }
   const seek = $('#seek')
   seek.addEventListener('change', () => {
     const target = Number(seek.value) / 1000

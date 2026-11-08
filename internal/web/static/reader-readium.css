@@ -40,6 +40,12 @@ dialog,dialog header{background:var(--dialog)}
 #book-search-results{flex:1 1 auto;min-height:0;max-height:none;padding-bottom:24px}
 /* Settings: a tab per former section, so one group is on screen at a time. */
 .rs-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;padding:0 18px 10px;border-bottom:1px solid var(--line)}
+/* Mobile widths (e.g. 390px) can't fit every tab, so the list scrolls. The
+   fade mirrors the A-Z jump bar and destination rail: edges fade only on the
+   side with more tabs off screen, giving a visual cue it's scrollable. */
+.rs-tabs.has-tabs-after{-webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 24px),transparent 100%);mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 24px),transparent 100%)}
+.rs-tabs.has-tabs-before:not(.has-tabs-after){-webkit-mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 100%);mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 100%)}
+.rs-tabs.has-tabs-before.has-tabs-after{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%)}
 .rs-tabs button{flex:0 0 auto;padding:8px 12px;border:0;border-radius:var(--r-8) var(--r-8) 0 0;background:transparent;color:var(--muted);font:600 13px/1.2 inherit;white-space:nowrap;cursor:pointer}
 .rs-tabs button[aria-selected="true"]{color:var(--text);background:var(--raised)}
 .rs-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
