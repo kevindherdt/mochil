@@ -10,6 +10,27 @@ import org.junit.Test
 import org.json.JSONObject
 
 class DashboardClientTest {
+    @Test fun `home retries after a transient 404`() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var requests = 0
+        server.createContext("/api/android/v1/home") { exchange ->
+            requests++
+            if (requests == 1) { exchange.sendResponseHeaders(404, -1); exchange.close() }
+            else {
+                val body = """{"reading":[],"listening":[],"watching":[]}""".toByteArray()
+                exchange.sendResponseHeaders(200, body.size.toLong()); exchange.responseBody.use { it.write(body) }
+            }
+        }
+        server.start()
+        try {
+            val credential = DeviceCredential("http://127.0.0.1:${server.address.port}", "device", "token")
+            val client = DashboardClient()
+            assertEquals(null, client.home(credential))
+            org.junit.Assert.assertNotNull(client.home(credential))
+            assertEquals(2, requests)
+        } finally { server.stop(0) }
+    }
+
     @Test fun `combined home snapshot remains bounded and parses every lane`() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/api/android/v1/home") { exchange ->

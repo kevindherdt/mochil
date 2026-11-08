@@ -17,19 +17,14 @@ import net.kdhmedia.bobobooks.catalogue.toBookSummary
 import net.kdhmedia.bobobooks.video.VideoClient
 
 class DashboardClient {
-    private var combinedHomeSupported: Boolean? = null
-
     fun home(credential: DeviceCredential): DashboardSnapshot? {
-        if (combinedHomeSupported == false) return null
         val connection = openAndroidApiGet(credential, "/api/android/v1/home")
         return try {
             if (connection.responseCode == 404) {
-                combinedHomeSupported = false
                 null
             } else {
                 if (connection.responseCode !in 200..299) error("The server returned ${connection.responseCode}.")
                 val value = JSONObject(connection.inputStream.use { it.readBoundedResponseText() })
-                combinedHomeSupported = true
                 DashboardSnapshot(
                     reading = value.requiredHomeArray("reading").mapObjects(::continueReading),
                     listening = value.requiredHomeArray("listening").mapObjectsNotNull(::continueListening),

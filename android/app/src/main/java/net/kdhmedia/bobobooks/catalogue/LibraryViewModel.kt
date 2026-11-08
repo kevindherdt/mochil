@@ -20,6 +20,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val downloads = PublicationDownloadStore(application)
     private val visibility = LibraryVisibilityStore(application)
     private val contentRequests = LibraryRequestGeneration()
+    // Offline fallback can temporarily force downloads; retain the user's independent choice.
+    private var userDownloadedOnly = false
+    private var offlineGrouping: PublicationGrouping? = null
+    private var summaryRefreshInFlight = false
     private val mutableState = MutableStateFlow(LibraryState())
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
 	private var lastLibraryRefreshAt = 0L
@@ -46,7 +50,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     val sort = navigation.sort()
                     val seriesLayout = navigation.seriesLayout()
                     val booksLayout = navigation.booksLayout()
-                    update { copy(allLibraries = libraries, libraries = visibleLibraries, selected = selected, grouping = grouping, sort = sort, seriesLayout = seriesLayout, booksLayout = booksLayout, initialLoading = false, offlineOnly = false) }
+                    update { copy(allLibraries = libraries, libraries = visibleLibraries, selected = selected, grouping = grouping, sort = sort, seriesLayout = seriesLayout, booksLayout = booksLayout, initialLoading = false, downloadedOnly = if (offlineOnly) userDownloadedOnly else downloadedOnly, offlineOnly = false) }
                     if (selected?.isPublicationLibrary() == true) loadFirstPage(selected)
                 }
                 .onFailure { failure ->
@@ -62,6 +66,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         val selected = navigation.selected(visibleLibraries)
                         val offlineBooks = downloads.list().map(DownloadedPublication::asBookSummary)
                         val hasOfflinePublications = selected?.isPublicationLibrary() == true && offlineBooks.any { it.libraryId == selected.id }
+                        if (hasOfflinePublications && offlineGrouping == null) offlineGrouping = navigation.grouping()
                         update { copy(
                             allLibraries = cached, libraries = visibleLibraries, selected = selected, initialLoading = false, error = null, offlineOnly = true,
                             downloadedBooks = offlineBooks, downloadedOnly = hasOfflinePublications,
@@ -72,24 +77,47 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-	/** Refreshes server-owned labels and counts without discarding the open view. */
-	fun refreshLibrarySummaries() {
-		if (mutableState.value.initialLoading || SystemClock.elapsedRealtime() - lastLibraryRefreshAt < 15_000L) return
-		val saved = credential ?: return
-		lastLibraryRefreshAt = SystemClock.elapsedRealtime()
-		viewModelScope.launch {
-			runCatching { catalogue.libraries(saved, refresh = true) }
-				.onSuccess { refreshed ->
-				navigation.saveLibraries(refreshed)
-					val visible = visibility.filter(refreshed)
-					val previousID = mutableState.value.selected?.id
-					update { withRefreshedLibraries(refreshed, visible) }
-					val selected = mutableState.value.selected
-					if (previousID != selected?.id && selected?.isPublicationLibrary() == true) loadFirstPage(selected)
-				}
-				.onFailure { failure -> if (failure.isExpiredDeviceSession()) DeviceSessionEvents.expired() }
-		}
-	}
+    /** Refresh server-owned labels without allowing overlapping foreground requests. */
+    fun refreshLibrarySummaries() = refreshLibrarySummaries(force = false)
+
+    private fun refreshLibrarySummaries(force: Boolean) {
+        val current = mutableState.value
+        if (summaryRefreshInFlight || (!current.offlineOnly && current.initialLoading)) return
+        if (!force && SystemClock.elapsedRealtime() - lastLibraryRefreshAt < 15_000L) return
+        val saved = credential ?: return
+        val shelfGeneration = contentRequests.captureShelf()
+        val selectedId = current.selected?.id
+        summaryRefreshInFlight = true
+        lastLibraryRefreshAt = SystemClock.elapsedRealtime()
+        viewModelScope.launch {
+            try {
+                runCatching { catalogue.libraries(saved, refresh = true) }
+                    .onSuccess { refreshed ->
+                        // A later shelf request owns its navigation and content.
+                        val shelfStillOwned = contentRequests.isCurrentShelf(shelfGeneration)
+                        val navigationChanged = !shelfStillOwned || mutableState.value.selected?.id != selectedId
+                        navigation.saveLibraries(refreshed)
+                        val visible = visibility.filter(refreshed)
+                        val previousID = mutableState.value.selected?.id
+                        val wasOffline = mutableState.value.offlineOnly
+                        val restoredGrouping = if (wasOffline && !navigationChanged && !userDownloadedOnly) offlineGrouping else null
+                        offlineGrouping = null
+                        update {
+                            withRefreshedLibraries(refreshed, visible).let {
+                                if (wasOffline) it.copy(downloadedOnly = userDownloadedOnly, grouping = restoredGrouping ?: it.grouping) else it
+                            }
+                        }
+                        val selected = mutableState.value.selected
+                        val latest = mutableState.value
+                        val detailOpen = latest.selectedBook != null || latest.selectedSeries != null || latest.selectedAuthor != null || latest.selectedCollection != null || latest.expandedSeries != null
+                        if (((wasOffline && shelfStillOwned && !detailOpen) || previousID != selected?.id) && selected?.isPublicationLibrary() == true) loadFirstPage(selected)
+                    }
+                    .onFailure { failure -> if (failure.isExpiredDeviceSession()) DeviceSessionEvents.expired() }
+            } finally {
+                summaryRefreshInFlight = false
+            }
+        }
+    }
 
     fun select(library: LibrarySummary) {
         if (mutableState.value.selected?.id == library.id) return
@@ -336,6 +364,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setDownloadedOnly(enabled: Boolean) {
+        userDownloadedOnly = enabled
         updateDownloadedBooks()
         update {
             copy(
@@ -356,6 +385,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun retry() {
         val current = mutableState.value
+        if (current.offlineOnly) {
+            refreshLibrarySummaries(force = true)
+            return
+        }
         when (libraryRetryTarget(current.selected != null, current.selectedSeries != null || current.selectedAuthor != null || current.expandedSeries != null)) {
             LibraryRetryTarget.Group -> retrySeriesBooks()
             LibraryRetryTarget.Shelf -> current.selected?.let(::loadFirstPage)

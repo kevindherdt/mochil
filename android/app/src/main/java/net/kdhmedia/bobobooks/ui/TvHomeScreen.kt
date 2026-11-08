@@ -121,9 +121,7 @@ internal fun TvHomeScreen(
                 contentPadding = PaddingValues(bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (state.loading && empty) {
-                    item { AccessibleLoadingIndicator("Loading Home", Modifier.fillMaxWidth().height(180.dp)) }
-                } else if (state.error != null) {
+                if (state.error != null) {
                     item {
                         Column(
                             Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -134,8 +132,11 @@ internal fun TvHomeScreen(
                             Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocus).tvFocusBorder()) { Text("Try again") }
                         }
                     }
+                }
+                if (state.loading && empty) {
+                    item { AccessibleLoadingIndicator("Loading Home", Modifier.fillMaxWidth().height(180.dp)) }
                 } else if (empty) {
-                    item { Text("Start something on BoboBooks and it will appear here.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (state.error == null) item { Text("Start something on BoboBooks and it will appear here.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 } else {
                     if (state.watching.isNotEmpty()) item(key = "watching") {
                         TvSection("Continue watching", state.watching, { catalogueItemIdentityKey(it.libraryId, it.id) }, authorizationHeader, onWatch, onDismissWatching, firstFocus = firstFocus.takeIf { firstWatching != null },

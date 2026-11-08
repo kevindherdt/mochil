@@ -10,6 +10,9 @@ export function parsePlace(rest) {
 
 export function createViewRoute({ window, getView, getLibrary, hasLibrary, showHome, showSettings, showLibrary, getPlace = () => ({}) }) {
   let applying = false;
+  const initialHash = window.location.hash;
+  let initialPending = true;
+  let pendingLibraryHash;
 
   function current() {
     const view = getView();
@@ -34,18 +37,25 @@ export function createViewRoute({ window, getView, getLibrary, hasLibrary, showH
 
   function restore() {
     const hash = window.location.hash || "#/";
+    pendingLibraryHash = undefined;
     applying = true;
     try {
       if (hash === "#/settings") showSettings();
       else if (hash.startsWith("#/library/")) {
         const [rawId, ...rest] = hash.slice("#/library/".length).split("/");
         const id = decodeURIComponent(rawId);
-        if (hasLibrary(id)) showLibrary(id, parsePlace(rest.join("/")));
-        else showHome();
+        if (hasLibrary(id)) { showLibrary(id, parsePlace(rest.join("/"))); return true; }
+        else { if (initialPending) pendingLibraryHash = hash; showHome(); }
       } else if (getView() !== "dashboard") showHome();
     } finally {
       applying = false;
     }
+  }
+
+  function restoreInitial() {
+    if (!initialPending) return;
+    initialPending = false;
+    if (window.location.hash === initialHash || window.location.hash === pendingLibraryHash) return restore();
   }
 
   // The tab or an opened collection changed: update the address without adding a history entry.
@@ -58,5 +68,5 @@ export function createViewRoute({ window, getView, getLibrary, hasLibrary, showH
   window.addEventListener("bobobooks:place", sync);
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);
-  return { write, restore, sync };
+  return { write, restore, restoreInitial, sync };
 }

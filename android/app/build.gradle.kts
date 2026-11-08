@@ -51,8 +51,8 @@ android {
         applicationId = "net.kdhmedia.bobobooks"
         minSdk = 26
         targetSdk = 37
-        versionCode = 372
-        versionName = "2026.11.89"
+        versionCode = 373
+        versionName = "2026.11.90"
     }
     flavorDimensions += "distribution"
     productFlavors {
@@ -70,6 +70,7 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions.unitTests.isIncludeAndroidResources = true
     sourceSets.getByName("test").resources.directories.add(rootProject.file("../contracts").path)
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -156,6 +157,8 @@ dependencies {
     implementation("org.readium.kotlin-toolkit:readium-navigator:3.3.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.15.1")
     testImplementation("org.json:json:20250517")

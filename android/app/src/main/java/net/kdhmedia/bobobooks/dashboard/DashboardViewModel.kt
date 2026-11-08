@@ -25,11 +25,15 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     val state: StateFlow<DashboardState> = mutableState.asStateFlow()
     private var refreshGeneration = 0L
     private var refreshInFlight = false
+    private var refreshPending = false
 
     init { refresh() }
 
     fun refresh() {
-        if (refreshInFlight) return
+        if (refreshInFlight) {
+            refreshPending = true
+            return
+        }
         val saved = credential ?: return run { mutableState.value = DashboardState(loading = false, error = "This device is no longer connected.") }
         refreshInFlight = true
         val generation = ++refreshGeneration
@@ -40,6 +44,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             } }.getOrNull()
             if (snapshot != null) {
                 refreshInFlight = false
+                if (refreshPending) { refreshPending = false; refresh(); return@launch }
                 if (generation != refreshGeneration) return@launch
                 mutableState.value = snapshot.toDashboardState().copy(held = mutableState.value.held, finished = mutableState.value.finished)
                 loadHeld(saved, generation)
@@ -52,11 +57,12 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             val listeningResult = listening.await()
             val watchingResult = watching.await()
             refreshInFlight = false
+            if (refreshPending) { refreshPending = false; refresh(); return@launch }
             if (generation != refreshGeneration) return@launch
             mutableState.value = DashboardState(
-                reading = homeItems(readingResult.getOrDefault(emptyList())),
-                listening = homeItems(listeningResult.getOrDefault(emptyList()).filter(::isLongFormListening)),
-                watching = homeItems(watchingResult.getOrDefault(emptyList()).filter { !it.dismissed && it.resumeSeconds > 0 && it.progressFraction < .95f && it.playable }),
+                reading = readingResult.getOrNull()?.let(::homeItems) ?: mutableState.value.reading,
+                listening = listeningResult.getOrNull()?.let { homeItems(it.filter(::isLongFormListening)) } ?: mutableState.value.listening,
+                watching = watchingResult.getOrNull()?.let { homeItems(it.filter { item -> !item.dismissed && item.resumeSeconds > 0 && item.progressFraction < .95f && item.playable }) } ?: mutableState.value.watching,
                 loading = false,
                 held = mutableState.value.held,
                 finished = mutableState.value.finished,

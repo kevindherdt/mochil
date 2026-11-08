@@ -84,9 +84,7 @@ fun DashboardScreen(
     }
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
       LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.loading && state.reading.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
-            item { HomeSkeleton() }
-        } else if (state.error != null) {
+        if (state.error != null) {
             item {
                 Column(
                     Modifier.fillMaxWidth().padding(20.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -97,8 +95,11 @@ fun DashboardScreen(
                     Button(onClick = onRefresh) { Text("Try again") }
                 }
             }
+        }
+        if (state.loading && state.reading.isEmpty() && state.held.isEmpty() && state.finished.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
+            item { HomeSkeleton() }
         } else if (state.reading.isEmpty() && state.held.isEmpty() && state.finished.isEmpty() && state.listening.isEmpty() && state.watching.isEmpty()) {
-            item { Text("Media you start will wait for you here.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (state.error == null) item { Text("Media you start will wait for you here.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             val kindOf = { libraryId: String -> libraries.firstOrNull { it.id == libraryId }?.kind.orEmpty() }
             val jumpBackIn = dashboardJumpBackIn(

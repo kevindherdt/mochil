@@ -8,6 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [35])
 class ReaderPreferencesUpdateTest {
     @Test fun readiumChromeSendsTransformsRatherThanStaleSnapshots() {
         val chrome = java.io.File("src/main/java/net/kdhmedia/bobobooks/reader/epub/EpubReaderChrome.kt").readText()

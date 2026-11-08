@@ -21,11 +21,11 @@ import { createSearchController } from "./search-controller.js?v=2";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
 import { createAppViewController } from "./app-view-controller.js?v=2";
-import { createViewRoute } from "./view-route.js?v=5";
+import { createViewRoute } from "./view-route.js?v=6";
 import { registerServiceWorker } from "./register-sw.js?v=2";
 import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
 import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=15";
-import { createLibraryLoader } from "./library-loader.js?v=4";
+import { createLibraryLoader } from "./library-loader.js?v=5";
 import { createLibraryState } from "./library-state.js?v=2";
 import { createPublicationCatalogues } from "./publication-catalogues.js?v=26";
 import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
@@ -311,6 +311,7 @@ libraryLoader = createLibraryLoader({
   loadCurrentView,
   setStatus: (message) => ($("#status").textContent = message),
   onFirstRun: () => viewController.show("settings"),
+  onReady: () => viewRoute.restoreInitial(),
   showProblem: (error, retry) => {
     const target = $("#app-problem");
     renderStatePanel(target, errorSpec(error, "your library"), { retry });
@@ -340,6 +341,5 @@ shellLayout = createShellLayout({
     else if (browseMode === "series" && !$("#series-index").hidden) seriesCatalogue.updateCurrentFromScroll(top, bucket => catalogAlphabet.setCurrent(bucket));
   },
 });
-
-libraryLoader.load().then(() => viewRoute.restore());
+libraryLoader.load();
 registerServiceWorker();

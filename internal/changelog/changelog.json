@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.90",
+      "date": "2026-11-08",
+      "fixed": ["Home and library screens recover more reliably after temporary connection failures", "Settings no longer claims the server is connected without checking"]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.35",
+      "date": "2026-11-08",
+      "fixed": ["Library loading retries after a temporary server outage and preserves navigation"]
+    },
+    {
       "component": "web",
       "version": "2026.11.34",
       "date": "2026-11-08",

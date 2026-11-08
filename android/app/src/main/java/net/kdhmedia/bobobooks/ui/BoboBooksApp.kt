@@ -96,10 +96,11 @@ fun BoboBooksApp(
             initialValue = LibraryShellProjection(),
         )
         val lifecycleOwner = LocalLifecycleOwner.current
-        DisposableEffect(lifecycleOwner, videoViewModel) {
+        DisposableEffect(lifecycleOwner, libraryViewModel, videoViewModel, dashboardViewModel) {
             val observer = LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_RESUME) {
 					libraryViewModel.refreshLibrarySummaries()
+                    dashboardViewModel.refresh()
 					videoViewModel.refreshAfterPlayback()
 				}
             }

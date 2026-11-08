@@ -26,6 +26,34 @@ function fixture({ hash = "", libraries = ["books", "wiki"] } = {}) {
   return { state, route, window, listeners };
 }
 
+test("deferred initial restoration never overrides a user's new route", () => {
+  const f = fixture({ hash: "#/library/wiki/collections/abc" });
+  f.state.view = "settings";
+  f.route.write();
+  f.route.restoreInitial();
+  assert.deepEqual(f.state.calls, []);
+  assert.equal(f.window.location.hash, "#/settings");
+});
+
+test("a library hash navigated to before discovery is restored when ready", () => {
+  const libraries = [];
+  const f = fixture({ libraries });
+  f.window.location.hash = "#/library/wiki/collections/abc";
+  f.listeners.hashchange();
+  libraries.push("wiki");
+  assert.equal(f.route.restoreInitial(), true);
+  assert.equal(f.state.view, "library");
+  assert.equal(f.state.library, "wiki");
+  assert.equal(f.state.places.at(-1).collection, "abc");
+});
+
+test("deferred initial restoration restores the original library place", () => {
+  const f = fixture({ hash: "#/library/wiki/collections/abc" });
+  assert.equal(f.route.restoreInitial(), true);
+  assert.deepEqual(f.state.calls, ["library:wiki"]);
+  assert.equal(f.state.places[0].collection, "abc");
+});
+
 test("views are written to the hash once and not duplicated", () => {
   const { state, route, window } = fixture();
   state.view = "settings";
