@@ -39,8 +39,8 @@ dialog,dialog header{background:var(--dialog)}
 #book-search[open]{display:flex;flex-direction:column;overflow:hidden}
 #book-search-results{flex:1 1 auto;min-height:0;max-height:none;padding-bottom:24px}
 /* Settings: small sections, one heading each. */
-.rs-body{display:grid;gap:18px;padding:2px 18px 20px}
-.rs-section{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.rs-body{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:2px 18px 20px}
+.rs-section{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:14px;border-top:1px solid var(--line)}
 .rs-section:first-child{border-top:0;padding-top:0}
 .rs-section h3{margin:0;color:var(--muted);font:650 12px/1.2 inherit;letter-spacing:.06em;text-transform:uppercase}
 .rs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--text)}
@@ -51,6 +51,9 @@ dialog,dialog header{background:var(--dialog)}
 .rs-stepper output{min-width:54px;text-align:center;font-variant-numeric:tabular-nums}
 .rs-field{display:grid;gap:5px;color:var(--muted);font-size:var(--fs-14)}
 .rs-field select{width:100%}
-.rs-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rs-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rs-field{min-width:0}
+#reading-font-upload{min-width:0;max-width:100%}
+@media(max-width:400px){.rs-row:has(#reading-font-upload){align-items:stretch;flex-direction:column;gap:5px}.rs-pair{grid-template-columns:minmax(0,1fr)}}
 .rs-note{margin:0;color:var(--muted);font-size:var(--fs-14)}.rs-note:empty{display:none}
 .rs-section[hidden],.rs-field[hidden]{display:none}

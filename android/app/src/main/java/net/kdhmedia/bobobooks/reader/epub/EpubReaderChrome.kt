@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +40,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,7 +69,7 @@ data class EpubChapter(val title: String, val depth: Int, val link: Link)
 private enum class ReaderPanel(val label: String) { Contents("Contents"), Bookmarks("Bookmarks"), Highlights("Highlights"), Statistics("Stats") }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 internal fun EpubReaderChrome(
     visible: Boolean,
     title: String,
@@ -174,10 +176,9 @@ internal fun EpubReaderChrome(
                 }
                 AnimatedVisibility(settingsExpanded) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        Row(
+                        FlowRow(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Start,
                         ) {
                             Row {
                                 ReaderChromeTextButton("A−", chromeContent) { onPreferences { current -> current.copy(fontSize = (current.fontSize - 0.1).coerceAtLeast(0.7)) } }
@@ -242,8 +243,8 @@ internal fun EpubReaderChrome(
     if (contentsExpanded) {
         ModalBottomSheet(onDismissRequest = { contentsExpanded = false }) {
             Text("Reading navigation", modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
-            PrimaryTabRow(selectedTabIndex = readerPanel.ordinal) {
-                ReaderPanel.entries.forEach { panel -> Tab(selected = readerPanel == panel, onClick = { readerPanel = panel }, text = { Text(panel.label) }) }
+            PrimaryScrollableTabRow(selectedTabIndex = readerPanel.ordinal, edgePadding = 0.dp) {
+                ReaderPanel.entries.forEach { panel -> Tab(selected = readerPanel == panel, onClick = { readerPanel = panel }, text = { Text(panel.label, maxLines = 1) }) }
             }
             LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
                 when (readerPanel) {

@@ -89,7 +89,7 @@ private fun FolderSourceRow(folder: LocalFolderSource, onRefresh: (LocalFolderSo
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(folder.name, style = MaterialTheme.typography.titleMedium)
-                Text(if (folder.scanning) "Scanning…" else folder.error ?: "${folder.mediaCount} supported files", style = MaterialTheme.typography.bodySmall, color = if (folder.error == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+                Text(if (folder.scanning) "Scanning…" else folder.error ?: "${folder.mediaCount} supported ${if (folder.mediaCount == 1) "file" else "files"}", style = MaterialTheme.typography.bodySmall, color = if (folder.error == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
             }
             if (folder.scanning) CircularProgressIndicator(Modifier.size(24.dp).padding(2.dp), strokeWidth = 2.dp)
             else IconButton(onClick = { onRefresh(folder) }) { Icon(Icons.Default.Refresh, contentDescription = "Rescan ${folder.name}") }

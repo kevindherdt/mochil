@@ -182,7 +182,7 @@ export function createSettings({
           $(".settings-save").hidden = ["accounts", "narration", "diagnostics", "reading"].includes(
             button.dataset.settingsTab,
           );
-          button.scrollIntoView({ block: "nearest", inline: "nearest" });
+          button.scrollIntoView({ block: "nearest", inline: "start" });
           try { sessionStorage.setItem("bobobooks-settings-tab", button.dataset.settingsTab); } catch { /* private mode */ }
         }),
     );

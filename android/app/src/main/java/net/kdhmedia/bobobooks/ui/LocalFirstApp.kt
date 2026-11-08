@@ -1,6 +1,7 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,8 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,6 +58,7 @@ fun LocalFirstApp(
     var connectingServer by rememberSaveable { mutableStateOf(false) }
     var opdsCatalogues by rememberSaveable { mutableStateOf(false) }
     var webDavLibraries by rememberSaveable { mutableStateOf(false) }
+
     var selectedKindName by rememberSaveable { mutableStateOf(LocalMediaKind.Publications.name) }
     val selectedKind = runCatching { LocalMediaKind.valueOf(selectedKindName) }.getOrDefault(LocalMediaKind.Publications)
     val sourceState by localSources.state.collectAsStateWithLifecycle()
@@ -90,14 +94,32 @@ fun LocalFirstApp(
                 modifier = Modifier.weight(1f),
             )
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { connectingServer = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Text("Connect BoboBooks server", Modifier.padding(start = 8.dp))
-                }
-                OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) { Text("Add local media folder") }
-                OutlinedButton(onClick = { opdsCatalogues = true }, modifier = Modifier.fillMaxWidth()) { Text("OPDS catalogues") }
-                OutlinedButton(onClick = { webDavLibraries = true }, modifier = Modifier.fillMaxWidth()) { Text("WebDAV libraries") }
+                LocalSourceActions(
+                    onServer = { connectingServer = true },
+                    onFolder = { folderPicker.launch(null) },
+                    onOpds = { opdsCatalogues = true },
+                    onWebDav = { webDavLibraries = true },
+                )
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LocalSourceActions(onServer: () -> Unit, onFolder: () -> Unit, onOpds: () -> Unit, onWebDav: () -> Unit) {
+    var sourceActionsExpanded by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { sourceActionsExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Text("Manage sources", Modifier.padding(start = 8.dp))
+        }
+        if (sourceActionsExpanded) {
+            DropdownMenu(expanded = true, onDismissRequest = { sourceActionsExpanded = false }) {
+                DropdownMenuItem(text = { Text("Connect BoboBooks server") }, onClick = { sourceActionsExpanded = false; onServer() })
+                DropdownMenuItem(text = { Text("Add local media folder") }, onClick = { sourceActionsExpanded = false; onFolder() })
+                DropdownMenuItem(text = { Text("OPDS catalogues") }, onClick = { sourceActionsExpanded = false; onOpds() })
+                DropdownMenuItem(text = { Text("WebDAV libraries") }, onClick = { sourceActionsExpanded = false; onWebDav() })
             }
         }
     }

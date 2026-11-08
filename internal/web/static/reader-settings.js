@@ -10,6 +10,7 @@ export function loadReaderSettings(storage) {
   try { saved = JSON.parse(storage.getItem(key) || '{}') || {} } catch {}
   const result = { ...defaults }
   for (const [field, values] of Object.entries(choices)) if (values.includes(saved[field])) result[field] = saved[field]
+  if (typeof saved.fontFamily === 'string' && /^BoboFont[0-9a-f]{16}$/.test(saved.fontFamily)) result.fontFamily = saved.fontFamily
   try {
     const size = Number(storage.getItem('bobobooks-readium-font-size'))
     if (Number.isFinite(size) && size >= 0.7 && size <= 2.4) result.fontSize = size

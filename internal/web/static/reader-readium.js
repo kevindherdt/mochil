@@ -10,10 +10,11 @@ import { createReadAlong, loadReadAlong } from '/assets/read-along.js?v=11'
 import { mountReadiumNarration } from '/assets/readium-narration.js?v=14'
 import { createReaderSearch } from '/assets/reader-search.js?v=3'
 import { createReaderHardcover } from '/assets/reader-hardcover.js?v=3'
-import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=1'
+import { createReadiumSearch, highlightNear, clearHighlight } from '/assets/readium-search.js?v=2'
 import { tapAction, savedTapZones } from '/assets/tap-zones.js?v=2'
 import { applyMotion } from '/assets/motion-preference.js?v=1'
-import { loadReaderSettings, saveReaderSettings, readiumPreferences } from '/assets/reader-settings.js?v=2'
+import { loadReaderSettings, saveReaderSettings, readiumPreferences } from '/assets/reader-settings.js?v=3'
+import { createCustomFontManager, observeFontFrames, restoreFontSelection, removeSelectedFont, createFontSelectionActions } from '/assets/readium-custom-fonts.js?v=2'
 import { EpubNavigator, Manifest, Publication, HttpFetcher, Locator } from '/assets/vendor/readium/readium.js?v=2'
 
 const $ = selector => document.querySelector(selector)
@@ -57,6 +58,9 @@ const timing = new URLSearchParams(location.search).get('debug') ? createReaderT
 let lastHref = ''
 // A readable measure and some air at the page edges; wide windows get a spread only when it stays comfortable.
 const readerSettings = loadReaderSettings(localStorage)
+const customFonts = createCustomFontManager()
+let fontError = ''
+try { await restoreFontSelection(readerSettings, customFonts) } catch { fontError = 'Custom fonts are unavailable. Your saved selection is preserved; reload to retry.' }
 let navigator
 let dialog
 let readAlong
@@ -185,6 +189,14 @@ try {
   let ready = false
   const spineIndexOf = href => order.findIndex(link => link.href === href.split('#')[0])
 
+  const reportFontError = error => {
+    console.warn('Custom font installation failed:', error)
+    fontError = 'A custom font could not be installed in a chapter.'
+    const status = $('#reading-font-status')
+    if (status) status.textContent = fontError
+  }
+  const stopFontFrames = observeFontFrames($('#readium-host'), customFonts, reportFontError)
+  addEventListener('pagehide', event => { if (!event.persisted) stopFontFrames() })
   navigator = new EpubNavigator($('#readium-host'), publication, {
     frameLoaded(frameWindow) {
       // Pointer movement inside the chapter frame never reaches this document.
@@ -276,6 +288,56 @@ try {
     applyPreferences()
   }
   readout.textContent = `${Math.round(readerSettings.fontSize * 100)}%`
+  const fontActions = createFontSelectionActions(readerSettings, customFonts)
+  const fontSelect = $('#reading-font')
+  const fontRemove = $('#reading-font-remove')
+  const fontStatus = $('#reading-font-status')
+  const updateFontOptions = () => {
+    fontSelect.querySelectorAll('[data-custom-font]').forEach(option => option.remove())
+    for (const font of customFonts.list()) {
+      const option = document.createElement('option')
+      option.value = font.id
+      option.textContent = font.name
+      option.dataset.customFont = 'true'
+      fontSelect.append(option)
+    }
+    fontSelect.value = readerSettings.fontFamily
+    fontRemove.disabled = !customFonts.list().some(font => font.id === fontSelect.value)
+  }
+  customFonts.onchange = () => {
+    if (readerSettings.fontFamily.startsWith('BoboFont') && !customFonts.list().some(font => font.id === readerSettings.fontFamily)) {
+      fontActions.select('')
+      saveReaderSettings(localStorage, readerSettings)
+      applyPreferences()
+    }
+    updateFontOptions()
+  }
+  customFonts.onerror = () => { fontStatus.textContent = 'Could not refresh custom fonts. Reload to retry.' }
+  addEventListener('pagehide', event => { if (!event.persisted) customFonts.close() })
+  updateFontOptions()
+  if (fontError) fontStatus.textContent = fontError
+  $('#reading-font-upload').onchange = async event => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    try {
+      await fontActions.upload(file)
+      updateFontOptions()
+      saveReaderSettings(localStorage, readerSettings)
+      applyPreferences()
+      fontStatus.textContent = 'Font added to this browser.'
+    } catch (error) { fontStatus.textContent = error.message || 'Could not add font.' }
+    event.target.value = ''
+  }
+  fontRemove.onclick = async () => {
+    fontActions.invalidate()
+    try {
+      await removeSelectedFont(readerSettings, customFonts)
+      updateFontOptions()
+      saveReaderSettings(localStorage, readerSettings)
+      applyPreferences()
+      fontStatus.textContent = 'Font removed from this browser.'
+    } catch (error) { fontStatus.textContent = error.message || 'Could not remove font.' }
+  }
   for (const [id, key, numeric] of [
     ['reading-flow', 'flow', false], ['reading-font', 'fontFamily', false],
     ['reading-line-height', 'lineHeight', true], ['reading-margin', 'pageGutter', true], ['reading-columns', 'columnCount', true], ['reading-theme', 'theme', false],
@@ -283,7 +345,9 @@ try {
     const field = $(`#${id}`)
     field.value = String(readerSettings[key])
     field.onchange = () => {
-      readerSettings[key] = numeric ? Number(field.value) : field.value
+      if (key === 'fontFamily') fontActions.select(field.value)
+      else readerSettings[key] = numeric ? Number(field.value) : field.value
+      if (key === 'fontFamily') fontRemove.disabled = !customFonts.list().some(font => font.id === field.value)
       $('#reading-columns').disabled = readerSettings.flow === 'scrolled'
       saveReaderSettings(localStorage, readerSettings)
       applyPreferences()

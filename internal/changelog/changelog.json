@@ -1,6 +1,22 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.33",
+      "date": "2026-11-08",
+      "new": ["Readium: import custom fonts and adjust a warm reading tint on this browser"],
+      "fixed": ["Reader settings and navigation fit better on small screens", "Reader search excerpts keep spaces around highlighted words and between paragraphs"]
+    },
+    {
+      "component": "android",
+      "version": "2026.11.88",
+      "date": "2026-11-08",
+      "fixed": [
+        "Reader controls, navigation tabs, and reading statistics fit better on narrow screens",
+        "Local library source controls take up less space, and folder file counts use the correct singular or plural"
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.87",
       "date": "2026-11-08",

@@ -17,9 +17,16 @@ test('finds a phrase across spacing, case and node boundaries, with its surround
   const doc = documentOf('He said that the ', 'Experience  Points ', 'were not refundable at all.')
   const [hit] = findInDocument(doc, 'experience points')
   assert.equal(hit.excerpt.match, 'Experience  Points'.replace(/\s+/g, ' '))
-  assert.match(hit.excerpt.pre, /that the$/)
-  assert.match(hit.excerpt.post, /^were not/)
+  assert.match(hit.excerpt.pre, /that the $/)
+  assert.match(hit.excerpt.post, /^ were not/)
   assert.ok(hit.ratio > 0.2 && hit.ratio < 0.5)
+})
+
+test('preserves spaces around highlighted search matches without adding spaces inside words', () => {
+  const [whole] = findInDocument(documentOf('Test book for isolated layout audit.'), 'isolated')
+  assert.equal(whole.excerpt.pre + whole.excerpt.match + whole.excerpt.post, 'Test book for isolated layout audit.')
+  const [partial] = findInDocument(documentOf('an isolation test'), 'isol')
+  assert.equal(partial.excerpt.pre + partial.excerpt.match + partial.excerpt.post, 'an isolation test')
 })
 
 test('ignores curly quotes and dashes the way a reader types them', () => {

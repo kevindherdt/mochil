@@ -19,7 +19,16 @@ export function findInDocument(doc, query, limit = PER_CHAPTER) {
   const starts = new Map()
   let plain = ''
   const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) { starts.set(node, plain.length); plain += node.data }
+  // Keep inline text contiguous, but restore a word boundary between HTML blocks.
+  const blocks = 'address,article,aside,blockquote,dd,div,dl,dt,figcaption,figure,footer,h1,h2,h3,h4,h5,h6,header,li,main,nav,ol,p,pre,section,table,td,th,tr,ul'
+  let previousBlock = null
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const block = node.parentElement?.closest(blocks) || doc.body
+    if (plain && block !== previousBlock && !/\s$/u.test(plain) && !/^\s/u.test(node.data)) plain += ' '
+    starts.set(node, plain.length)
+    plain += node.data
+    previousBlock = block
+  }
   const plainAt = index => starts.get(points[index].node) + points[index].offset
   const hits = []
   for (let at = normalized.indexOf(needle); at >= 0 && hits.length < limit; at = normalized.indexOf(needle, at + needle.length)) {
@@ -28,7 +37,7 @@ export function findInDocument(doc, query, limit = PER_CHAPTER) {
     const to = Math.min(plain.length, last + 1)
     hits.push({
       ratio: at / Math.max(1, normalized.length),
-      excerpt: { pre: squash(plain.slice(Math.max(0, from - CONTEXT), from)).replace(/^/, from > CONTEXT ? '…' : ''), match: squash(plain.slice(from, to)), post: squash(plain.slice(to, to + CONTEXT)) + (to + CONTEXT < plain.length ? '…' : '') },
+      excerpt: { pre: plain.slice(Math.max(0, from - CONTEXT), from).replace(/\s+/gu, ' ').trimStart().replace(/^/, from > CONTEXT ? '…' : ''), match: squash(plain.slice(from, to)), post: plain.slice(to, to + CONTEXT).replace(/\s+/gu, ' ').trimEnd() + (to + CONTEXT < plain.length ? '…' : '') },
     })
   }
   return hits
