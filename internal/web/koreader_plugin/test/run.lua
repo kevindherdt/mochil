@@ -924,6 +924,66 @@ test("designed home toolbar uses native icons and preserves actions", function()
     assert(findIcon(page, "cre.render.reload"), "missing refresh icon")
 end)
 
+local function findAllIn(widget, predicate, found, seen)
+    found, seen = found or {}, seen or {}
+    if type(widget) ~= "table" or seen[widget] then return found end
+    seen[widget] = true
+    if predicate(widget) then found[#found + 1] = widget end
+    for key, child in pairs(widget) do if key ~= "show_parent" then findAllIn(child, predicate, found, seen) end end
+    return found
+end
+
+test("designed home separates sections with a visible divider under each heading", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end)
+    local dividers = findAllIn(page, function(w) return w.is_divider == true end)
+    assert(#dividers >= 1, "the 'Go to' heading should be followed by a divider line")
+end)
+
+test("designed home dims secondary text (authors) relative to primary titles for hierarchy", function()
+    local plugin = H.newPlugin()
+    local Blitbuffer = require("ffi/blitbuffer")
+    local page = openHome(plugin, function() return 200, H.encode{continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.3}}} end)
+    local titleNode = findAllIn(page, function(w) return w.text == "Neuromancer" end)[1]
+    local authorNode = findAllIn(page, function(w) return w.text == "William Gibson" end)[1]
+    assert(titleNode, "title text not found")
+    assert(authorNode, "author text not found")
+    assert(titleNode.bold == true, "the title stays the strong element")
+    eq(authorNode.fgcolor, Blitbuffer.COLOR_DARK_GRAY, "the author line should read as secondary")
+    assert(authorNode.fgcolor ~= titleNode.fgcolor, "title and author must not share the same emphasis")
+end)
+
+test("designed home shows the read percentage inline beside its progress bar", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.3}}} end)
+    local row = findAllIn(page, function(w) return w.is_progress_row == true end)[1]
+    assert(row, "no progress row found")
+    local hasBar, hasPercent = false, false
+    for _, child in ipairs(row) do
+        if type(child) == "table" then
+            if child.percentage ~= nil then hasBar = true end
+            if child.text == "30%" then hasPercent = true end
+        end
+    end
+    assert(hasBar, "progress row must contain the progress bar")
+    assert(hasPercent, "progress row must contain the inline percentage text")
+end)
+
+test("every continue reading card shares the same corner radius and padding", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{continue = {
+        {title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.3},
+        {title = "1984", authors = {"George Orwell"}, fraction = 0.6},
+    }} end)
+    local cards = findAllIn(page, function(w) return w.radius ~= nil and w.bordersize ~= nil end)
+    assert(#cards >= 2, "expected at least two styled cards")
+    local radius, padding = cards[1].radius, cards[1].padding
+    for _, card in ipairs(cards) do
+        eq(card.radius, radius, "card corner radius must be consistent")
+        eq(card.padding, padding, "card padding must be consistent")
+    end
+end)
+
 test("plain home offers book search", function()
     for _, plain in ipairs{true} do
         local plugin = H.newPlugin()

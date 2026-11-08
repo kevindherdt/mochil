@@ -89,7 +89,8 @@ preload("device", {model = "TestReader", home_dir = "/tmp/bobobooks-test-home", 
 -- KOReader's full-screen list: it keeps what it was given and is "shown" through UIManager like any widget.
 -- The widgets the designed page is built from: each keeps what it was given, so a test can read the page back.
 for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container/framecontainer", "ui/widget/verticalgroup",
-        "ui/widget/verticalspan", "ui/widget/textwidget", "ui/widget/titlebar", "ui/widget/buttontable", "ui/widget/progresswidget", "ui/geometry", "ui/gesturerange"} do
+        "ui/widget/verticalspan", "ui/widget/horizontalspan", "ui/widget/horizontalgroup", "ui/widget/linewidget",
+        "ui/widget/textwidget", "ui/widget/titlebar", "ui/widget/buttontable", "ui/widget/progresswidget", "ui/geometry", "ui/gesturerange"} do
     H.widgetModules = H.widgetModules or {}
     H.widgetModules[name] = function() return {new = function(_, fields) return fields or {} end} end
     if name == "ui/widget/verticalgroup" then
@@ -132,7 +133,7 @@ for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container
     package.preload[name] = H.widgetModules[name]
 end
 preload("ui/font", {getFace = function(_, name, size) return {name = name, size = size} end})
-preload("ffi/blitbuffer", {COLOR_WHITE = 1, new = function() return {free = function() end} end})
+preload("ffi/blitbuffer", {COLOR_WHITE = 1, COLOR_BLACK = 0, COLOR_GRAY = 2, COLOR_DARK_GRAY = 3, new = function() return {free = function() end} end})
 -- Every piece of text on a widget and everything inside it.
 function H.widgetText(widget, seen, out)
     seen, out = seen or {}, out or {}

@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.8"
+BoboBooks.release = "1.8.9"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -1050,7 +1050,10 @@ function BoboBooks:buildHomeWidget(home, failure)
     local InputContainer = require("ui/widget/container/inputcontainer")
     local FrameContainer = require("ui/widget/container/framecontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local LineWidget = require("ui/widget/linewidget")
     local TextWidget = require("ui/widget/textwidget")
     local TitleBar = require("ui/widget/titlebar")
     local ButtonTable = require("ui/widget/buttontable")
@@ -1061,12 +1064,25 @@ function BoboBooks:buildHomeWidget(home, failure)
     local Font = require("ui/font")
     local Screen = require("device").screen
     local width, height = Screen:getWidth(), Screen:getHeight()
+    -- A single spacing scale keeps the rhythm consistent: tight within a section, a little more between
+    -- related rows, a full margin between the page edge and its content and between unrelated sections.
+    local GAP_XS = Screen:scaleBySize(4)
+    local GAP_SM = Screen:scaleBySize(8)
     local margin = Screen:scaleBySize(16)
+    local GAP_MD = margin
     local inner = width - 2 * margin
+    -- One radius and one padding for every card, so corners and spacing read as one design, not several.
+    local CARD_RADIUS = Screen:scaleBySize(8)
+    local CARD_PADDING = Screen:scaleBySize(8)
+    local CARD_INSET = CARD_PADDING * 2 + Screen:scaleBySize(8) -- padding on both sides plus the border and a little breathing room
     local widget = InputContainer:new{covers_fullscreen = true, dimen = Geom:new{x = 0, y = 0, w = width, h = height}}
     local function close() UIManager:close(widget) end
     local function section(label)
         return TextWidget:new{text = label, face = Font:getFace("cfont", 20), bold = true, max_width = inner}
+    end
+    -- A thin rule under a heading separates it from its content without the cost of another blank gap alone.
+    local function divider()
+        return LineWidget:new{dimen = Geom:new{w = inner, h = Screen:scaleBySize(1)}, background = Blitbuffer.COLOR_GRAY, is_divider = true}
     end
     local function tiles(rows) -- a bordered grid of buttons
         return ButtonTable:new{width = inner, buttons = rows, zero_sep = true, show_parent = widget}
@@ -1075,6 +1091,13 @@ function BoboBooks:buildHomeWidget(home, failure)
 
     local body = VerticalGroup:new{align = "left"}
     local function add(item) body[#body + 1] = item end
+    -- A section heading, its rule, and the breathing room on each side, used the same way everywhere it appears.
+    local function addHeading(label)
+        add(section(label))
+        add(VerticalSpan:new{width = GAP_XS})
+        add(divider())
+        add(VerticalSpan:new{width = GAP_XS})
+    end
     local titlebar = TitleBar:new{width = width, fullscreen = true, title = _("BoboBooks"), subtitle = self:subtitleFor(home, failure),
         with_bottom_line = true, close_callback = close}
     local function iconAction(icon, label, callback)
@@ -1082,41 +1105,42 @@ function BoboBooks:buildHomeWidget(home, failure)
             height = Screen:scaleBySize(36), callback = callback,
             hold_callback = function() UIManager:show(InfoMessage:new{text = label, timeout = 3}) end}
     end
-    add(VerticalSpan:new{width = Screen:scaleBySize(6)})
+    add(VerticalSpan:new{width = GAP_SM})
     add(tiles{{
         iconAction("appbar.search", _("Search books"), function() self:browseKind("books", _("Books")) end),
         iconAction("cre.render.reload", _("Refresh"), function() self:showHome(true) end),
         iconAction("appbar.settings", _("Settings"), function() self:showSettingsPage() end),
         iconAction("appbar.filebrowser", _("Files"), function() self:showFiles() end),
     }})
-    add(VerticalSpan:new{width = Screen:scaleBySize(6)})
+    add(VerticalSpan:new{width = GAP_SM})
     if failure then
-        add(section(_("Could not reach BoboBooks")))
+        addHeading(_("Could not reach BoboBooks"))
         add(TextWidget:new{text = BoboBooks.describeFailure(failure), face = Font:getFace("cfont", 18), max_width = inner})
         add(VerticalSpan:new{width = margin})
         add(tiles{{{text = _("Try again"), callback = function() self:showHome(true) end}}})
     else
-        add(section(_("Go to")))
+        addHeading(_("Go to"))
         add(tiles{
             {{text = (tonumber(home.libraries) and _("Libraries") or _("Library")) .. "   " .. count(tonumber(home.libraries) or home.books), callback = function() self:openLibraries(home) end},
              {text = _("Authors") .. "   " .. count(home.authors), callback = function() self:browseKind("authors", _("Authors")) end}},
             {{text = _("Series") .. "   " .. count(home.series), callback = function() self:browseKind("series", _("Series")) end},
              {text = _("Collections") .. "   " .. count(home.collections), callback = function() self:browseKind("collections", _("Collections")) end}},
         })
-        add(VerticalSpan:new{width = Screen:scaleBySize(6)})
+        add(VerticalSpan:new{width = GAP_SM})
         add(tiles{{
             {text = _("Continue reading"), align = "left", callback = function() self:showContinue(home) end},
             {text = _("Show all"), callback = function() self:showContinue(home) end},
         }})
-        add(VerticalSpan:new{width = Screen:scaleBySize(6)})
+        add(VerticalSpan:new{width = GAP_SM})
         -- How many cards fit under what is already there; the same book on the shelf twice is shown once.
         local used = 0
         pcall(function() used = titlebar:getSize().h + body:getSize().h end)
         -- Measuring makes the group remember where each item goes; items added afterwards need that forgotten.
         if body.resetLayout then body:resetLayout() end
         if used >= height then error("Home controls do not fit the screen") end
-        local card_height = Screen:scaleBySize(104)
-        local room = math.max(0, math.floor((height - used - Screen:scaleBySize(24)) / (card_height + Screen:scaleBySize(8))))
+        -- A card is a title, a dimmer author line, and one row holding both the bar and its percentage.
+        local card_height = Screen:scaleBySize(92)
+        local room = math.max(0, math.floor((height - used - GAP_MD) / (card_height + GAP_SM)))
         local list, seen, shown = type(home.continue) == "table" and home.continue or {}, {}, 0
         if #list == 0 then add(TextWidget:new{text = _("Nothing in progress yet"), face = Font:getFace("cfont", 18), max_width = inner}) end
         for _index, book in ipairs(list) do
@@ -1125,15 +1149,20 @@ function BoboBooks:buildHomeWidget(home, failure)
             if not seen[key] and shown < room then
                 seen[key] = true; shown = shown + 1
                 local fraction = math.max(0, math.min(1, tonumber(book.fraction) or 0))
+                local text_width = inner - CARD_INSET
+                local percent_width = Screen:scaleBySize(40)
                 local card = FrameContainer:new{
-                    bordersize = Screen:scaleBySize(1), radius = Screen:scaleBySize(8), padding = Screen:scaleBySize(8), margin = 0,
+                    bordersize = Screen:scaleBySize(1), radius = CARD_RADIUS, padding = CARD_PADDING, margin = 0,
                     background = Blitbuffer.COLOR_WHITE,
                     VerticalGroup:new{align = "left",
-                        TextWidget:new{text = continueTitle(book), face = Font:getFace("cfont", 20), bold = true, max_width = inner - Screen:scaleBySize(24)},
-                        TextWidget:new{text = authors, face = Font:getFace("cfont", 16), max_width = inner - Screen:scaleBySize(24)},
-                        VerticalSpan:new{width = Screen:scaleBySize(6)},
-                        ProgressWidget:new{width = inner - Screen:scaleBySize(24), height = Screen:scaleBySize(8), percentage = fraction, ticks = nil, last = nil},
-                        TextWidget:new{text = percent(fraction), face = Font:getFace("cfont", 14), max_width = inner - Screen:scaleBySize(24)},
+                        TextWidget:new{text = continueTitle(book), face = Font:getFace("cfont", 20), bold = true, max_width = text_width},
+                        TextWidget:new{text = authors, face = Font:getFace("cfont", 16), fgcolor = Blitbuffer.COLOR_DARK_GRAY, max_width = text_width},
+                        VerticalSpan:new{width = GAP_XS},
+                        HorizontalGroup:new{is_progress_row = true,
+                            ProgressWidget:new{width = text_width - percent_width - GAP_SM, height = Screen:scaleBySize(8), percentage = fraction, ticks = nil, last = nil},
+                            HorizontalSpan:new{width = GAP_SM},
+                            TextWidget:new{text = percent(fraction), face = Font:getFace("cfont", 14), fgcolor = Blitbuffer.COLOR_DARK_GRAY, max_width = percent_width},
+                        },
                     },
                 }
                 -- A card for a book the server named can be tapped: it opens the book, or offers to download it.
@@ -1146,7 +1175,7 @@ function BoboBooks:buildHomeWidget(home, failure)
                     card = tappable
                 end
                 add(card)
-                add(VerticalSpan:new{width = Screen:scaleBySize(8)})
+                add(VerticalSpan:new{width = GAP_SM})
             end
         end
     end
