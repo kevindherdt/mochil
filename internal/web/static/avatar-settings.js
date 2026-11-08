@@ -11,7 +11,7 @@ const panelHTML = `
       <section class="provider-field">
         <label>Model<select id="avatar-model" aria-label="Avatar model"></select></label>
         <label>Voice for this avatar<select id="avatar-voice" aria-label="Voice for this avatar"></select></label>
-        <div class="provider-field-footer"><small id="avatar-note" role="status"></small><button type="button" id="avatar-save" class="primary" disabled>Save</button></div>
+        <div class="provider-field-footer"><small id="avatar-note" role="status"></small><button type="button" id="avatar-save" class="primary" disabled>Save avatar</button></div>
       </section>
     </div>
   </section>`;

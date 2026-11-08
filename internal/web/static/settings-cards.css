@@ -158,3 +158,16 @@
 #settings-view .hermes-catalog-row>div:first-child{display:grid;gap:2px;min-width:0}
 #settings-view .hermes-catalog-row>div:last-child{display:flex;gap:8px;align-items:center;flex:none}
 #settings-view .hermes-catalog-desc{text-align:left;color:var(--muted)}
+
+/* The menu checkbox is desktop/permission gated; its card must follow it. */
+#settings-view .editor-menu-card:not(:has(#editor-menu-toggle:not([hidden]))){display:none}
+#settings-view #editor-menu-toggle[hidden]{display:none}
+#settings-view #editor-hermes-features{padding:0}
+#settings-view #editor-hermes-features .module-row{padding:14px 0;border:0;border-radius:0;background:transparent}
+#settings-view #editor-hermes-features .module-row+.module-row{border-top:1px solid var(--line)}
+#settings-view #plugin-status:empty{display:none}
+@media (max-width:700px){
+  #settings-view .nv-chips{gap:4px}
+  #settings-view .nv-chips .nv-chip{padding-inline:10px}
+  #settings-view .settings-head{padding-top:8px}
+}

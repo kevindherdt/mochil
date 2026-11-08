@@ -2,6 +2,12 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.42",
+      "date": "2026-11-08",
+      "fixed": ["Cleaned up mobile settings spacing, removed an empty Editor card, and clarified the separate avatar save action"]
+    },
+    {
+      "component": "web",
       "version": "2026.11.41",
       "date": "2026-11-08",
       "fixed": ["Changing EPUB page margins now visibly adjusts the text width on wide screens"]
