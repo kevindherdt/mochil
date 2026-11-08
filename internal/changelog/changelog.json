@@ -2,6 +2,13 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.97",
+      "date": "2026-11-08",
+      "changes": ["Made the Android TV rail smaller and centered, with more compact icons and labels"],
+      "fixed": ["The selected TV library is prepared for focus even after changing or reordering libraries"]
+    },
+    {
+      "component": "android",
       "version": "2026.11.96",
       "date": "2026-11-08",
       "changes": ["Android TV navigation now uses a more compact translucent rail that expands over the content"]

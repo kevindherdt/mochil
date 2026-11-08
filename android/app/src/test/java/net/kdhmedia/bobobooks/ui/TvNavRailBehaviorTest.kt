@@ -3,6 +3,7 @@ package net.kdhmedia.bobobooks.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -47,7 +48,11 @@ class TvNavRailBehaviorTest {
         compose.onNodeWithText("Content").performSemanticsAction(SemanticsActions.RequestFocus)
         val collapsedBounds = compose.onNodeWithTag("rail").getUnclippedBoundsInRoot()
         val collapsed = collapsedBounds.right - collapsedBounds.left
-        assertTrue("Collapsed rail must leave room for content: $collapsed", collapsed <= 72.dp)
+        assertTrue("Collapsed rail must be substantially narrower: $collapsed", collapsed <= 48.dp)
+        val home = compose.onNodeWithContentDescription("Home").getUnclippedBoundsInRoot()
+        val settings = compose.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
+        assertTrue("Collapsed destinations should form a short floating group: $home, $settings", settings.bottom - home.top <= 100.dp)
+        assertTrue("Collapsed group should float away from the top: $home", home.top >= 80.dp)
         val contentBefore = compose.onNodeWithTag("content").getUnclippedBoundsInRoot()
         compose.runOnIdle { requester.requestFocus() }
         val expandedBounds = compose.onNodeWithTag("rail").getUnclippedBoundsInRoot()
@@ -96,5 +101,115 @@ class TvNavRailBehaviorTest {
         compose.runOnIdle { assertTrue("Settings should navigate", settings == 1) }
         compose.onNodeWithText("Home").performKeyInput { keyDown(Key.Back); keyUp(Key.Back) }
         compose.runOnIdle { assertTrue("Back should invoke shell navigation once", backs == 1) }
+    }
+
+    @Test fun manyLibrariesRemainReachableOnShortScreen() {
+        val requester = FocusRequester()
+        val libraries = (1..12).map { LibrarySummary("$it", "Library $it", "books", 0) }
+        var chosen = ""
+        compose.setContent {
+            Box(Modifier.size(640.dp, 300.dp)) {
+                TvNavRail(libraries, TV_RAIL_HOME, {}, { chosen = it.id }, {}, {}, requester)
+            }
+        }
+        compose.runOnIdle { requester.requestFocus() }
+        for (index in 0..11) {
+            val current = if (index == 0) "Home" else "Library $index"
+            compose.onNodeWithText(current).performKeyInput { keyDown(Key.DirectionDown); keyUp(Key.DirectionDown) }
+            compose.onNodeWithText("Library ${index + 1}").assertIsFocused()
+        }
+        compose.onNodeWithText("Library 12").performKeyInput { keyDown(Key.DirectionCenter); keyUp(Key.DirectionCenter) }
+        compose.runOnIdle { assertTrue("Last library must remain selectable", chosen == "12") }
+        compose.onNodeWithText("Library 12").performKeyInput { keyDown(Key.DirectionDown); keyUp(Key.DirectionDown) }
+        compose.onNodeWithText("Settings").assertIsFocused()
+    }
+
+    @Test fun changingSelectedLibraryWhileContentFocusedRestoresOffscreenSelection() {
+        val requester = FocusRequester()
+        val selected = mutableStateOf(TV_RAIL_HOME)
+        val libraries = (1..12).map { LibrarySummary("$it", "Library $it", "books", 0) }
+        compose.setContent {
+            Box(Modifier.size(640.dp, 300.dp)) {
+                Button(onClick = {}) { Text("Content") }
+                TvNavRail(libraries, selected.value, {}, {}, {}, {}, requester)
+            }
+        }
+        compose.onNodeWithText("Content").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { selected.value = tvRailLibraryKey("12") }
+        compose.onNodeWithText("Content").assertIsFocused()
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Library 12").assertIsFocused()
+    }
+
+    @Test fun reorderedLibrariesRestoreSelectedDestinationWithoutStealingContentFocus() {
+        val requester = FocusRequester()
+        val all = (1..12).map { LibrarySummary("$it", "Library $it", "books", 0) }
+        val libraries = mutableStateOf(all.reversed())
+        compose.setContent {
+            Box(Modifier.size(640.dp, 300.dp)) {
+                Button(onClick = {}) { Text("Content") }
+                TvNavRail(libraries.value, tvRailLibraryKey("12"), {}, {}, {}, {}, requester)
+            }
+        }
+        compose.onNodeWithText("Content").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { libraries.value = all }
+        compose.onNodeWithText("Content").assertIsFocused()
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Library 12").assertIsFocused()
+    }
+
+    @Test fun missingSelectionFallsBackAndLaterRestoresWhenLibraryAppears() {
+        val requester = FocusRequester()
+        val all = (1..12).map { LibrarySummary("$it", "Library $it", "books", 0) }
+        val libraries = mutableStateOf(all.dropLast(1))
+        compose.setContent {
+            Box(Modifier.size(640.dp, 300.dp)) {
+                Button(onClick = {}) { Text("Content") }
+                TvNavRail(libraries.value, tvRailLibraryKey("12"), {}, {}, {}, {}, requester)
+            }
+        }
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Home").assertIsFocused()
+        compose.onNodeWithText("Content").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { libraries.value = all }
+        compose.onNodeWithText("Content").assertIsFocused()
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Library 12").assertIsFocused()
+    }
+
+    @Test fun latestSelectionWinsAfterRapidChangesAndReturnFromRail() {
+        val requester = FocusRequester()
+        val selected = mutableStateOf(TV_RAIL_HOME)
+        val libraries = (1..20).map { LibrarySummary("$it", "Library $it", "books", 0) }
+        compose.setContent {
+            Box(Modifier.size(640.dp, 300.dp)) {
+                Button(onClick = {}) { Text("Content") }
+                TvNavRail(libraries, selected.value, {}, {}, {}, {}, requester)
+            }
+        }
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Home").assertIsFocused()
+        compose.runOnIdle { selected.value = tvRailLibraryKey("20") }
+        compose.onNodeWithText("Home").assertIsFocused()
+        compose.onNodeWithText("Content").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle {
+            selected.value = tvRailLibraryKey("1")
+            selected.value = tvRailLibraryKey("15")
+        }
+        compose.onNodeWithText("Content").assertIsFocused()
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Library 15").assertIsFocused()
+    }
+
+    @Test fun offscreenSelectedLibraryIsFocusedOnEntry() {
+        val requester = FocusRequester()
+        val libraries = (1..12).map { LibrarySummary("$it", "Library $it", "books", 0) }
+        compose.setContent {
+            Box(Modifier.size(640.dp, 300.dp)) {
+                TvNavRail(libraries, tvRailLibraryKey("12"), {}, {}, {}, {}, requester)
+            }
+        }
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Library 12").assertIsFocused()
     }
 }
