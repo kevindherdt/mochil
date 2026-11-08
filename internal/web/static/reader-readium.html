@@ -33,13 +33,13 @@
     <button class="reader-button" id="next" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     <button class="reader-button" id="larger" aria-label="Larger text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 10 5l6 14M6.5 14h7M19 9v6M16 12h6"/></svg></button>
   </nav>
-  <dialog id="contents">
-    <header><h2>Contents</h2><button class="reader-button" id="close-toc" aria-label="Close contents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+  <dialog id="contents" aria-labelledby="contents-title">
+    <header><h2 id="contents-title">Contents</h2><button class="reader-button" id="close-toc" aria-label="Close contents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
     <p id="hardcover-line" class="reader-hardcover" hidden></p>
     <div id="toc-list"></div>
   </dialog>
-  <dialog id="reader-settings">
-    <header><h2>Settings</h2><button class="reader-button" id="close-settings" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+  <dialog id="reader-settings" aria-labelledby="reader-settings-title">
+    <header><h2 id="reader-settings-title">Settings</h2><button class="reader-button" id="close-settings" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
     <div class="rs-body">
       <section class="rs-section"><h3>Text</h3>
         <div class="rs-row"><span>Size</span><div class="rs-stepper"><button type="button" id="size-down" aria-label="Smaller text">−</button><output id="size-readout">100%</output><button type="button" id="size-up" aria-label="Larger text">+</button></div></div>
@@ -75,8 +75,8 @@
       </section>
     </div>
   </dialog>
-  <dialog id="book-search">
-    <header><h2>Search</h2><button class="reader-button" id="close-search" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+  <dialog id="book-search" aria-labelledby="book-search-title">
+    <header><h2 id="book-search-title">Search</h2><button class="reader-button" id="close-search" aria-label="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
     <form id="book-search-form" class="book-search-form"><input id="book-search-input" type="search" placeholder="Search in this book" autocomplete="off" enterkeyhint="search" aria-label="Search in this book"><button class="primary" type="submit">Search</button><button type="button" id="clear-search">Clear</button></form>
     <p id="book-search-status" role="status"></p>
     <div id="book-search-results"></div>

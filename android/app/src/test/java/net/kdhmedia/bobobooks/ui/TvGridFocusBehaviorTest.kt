@@ -22,7 +22,6 @@ import org.robolectric.annotation.Config
 class TvGridFocusBehaviorTest {
     @get:Rule val compose = createComposeRule()
 
-    @org.junit.Ignore("Known defect: offscreen remembered cards are not composed on grid entry")
     @Test fun gridEntryRestoresOffscreenRememberedCardWithoutPriorScroll() {
         val positions = TvGridPositionStore().apply { focus("shelf", "30") }
         val requester = androidx.compose.ui.focus.FocusRequester()
@@ -30,7 +29,7 @@ class TvGridFocusBehaviorTest {
             Column {
                 Button(onClick = {}) { Text("Search") }
                 androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides requester) {
-                    TvMediaGrid(positionKey = "shelf", positions = positions) {
+                    TvMediaGrid(positionKey = "shelf", positions = positions, focusIndex = { it.toIntOrNull() ?: -1 }) {
                         items(40, key = { "$it" }) { index ->
                             TvWideMediaCard("Book $index", "", "", null, {}, focusIdentity = TvGridFocusIdentity("shelf", "$index", positions))
                         }
@@ -41,6 +40,130 @@ class TvGridFocusBehaviorTest {
         compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
         compose.runOnIdle { requester.requestFocus() }
         compose.onNodeWithText("Book 30").assertIsFocused()
+    }
+
+    @Test fun retryFocusWinsWhileOffscreenRestorationIsPending() {
+        val positions = TvGridPositionStore().apply { put("shelf", 39, 0); focus("shelf", "0") }
+        val requester = androidx.compose.ui.focus.FocusRequester()
+        compose.setContent {
+            Column {
+                Button(onClick = {}) { Text("Search") }
+                androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides requester) {
+                    TvMediaGrid(paging = TvPagingState(false, false, {}, error = "Failed", onRetry = {}), positionKey = "shelf", positions = positions, focusIndex = { it.toIntOrNull() ?: -1 }) {
+                        items(40, key = { "$it" }) { index ->
+                            TvWideMediaCard("Book $index", "", "", null, {}, focusIdentity = TvGridFocusIdentity("shelf", "$index", positions))
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Retry").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithText("Retry").assertIsFocused()
+    }
+
+    @Test fun cancelledRestorationDoesNotOverrideLaterRememberedSelection() {
+        val positions = TvGridPositionStore().apply { focus("shelf", "30") }
+        val requester = androidx.compose.ui.focus.FocusRequester()
+        var calls = 0
+        val cancel = mutableStateOf(true)
+        compose.setContent {
+            Column {
+                Button(onClick = {}) { Text("Search") }
+                androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides requester) {
+                    TvMediaGrid(positionKey = "shelf", positions = positions, focusIndex = {
+                        if (!cancel.value) -1 else if (++calls == 1) 30 else throw kotlinx.coroutines.CancellationException("cancel restoration")
+                    }) {
+                        items(40, key = { "$it" }) { index ->
+                            TvWideMediaCard("Book $index", "", "", null, {}, focusIdentity = TvGridFocusIdentity("shelf", "$index", positions))
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { requester.requestFocus() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Book 1").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { cancel.value = false }
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Book 1").assertIsFocused()
+    }
+
+    @Test fun newerSelectionWinsWhileOffscreenRestorationIsPending() {
+        val positions = TvGridPositionStore().apply { focus("shelf", "30") }
+        val requester = androidx.compose.ui.focus.FocusRequester()
+        compose.setContent {
+            Column {
+                Button(onClick = {}) { Text("Search") }
+                androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides requester) {
+                    TvMediaGrid(positionKey = "shelf", positions = positions, focusIndex = { it.toIntOrNull() ?: -1 }) {
+                        items(40, key = { "$it" }) { index ->
+                            TvWideMediaCard("Book $index", "", "", null, {}, focusIdentity = TvGridFocusIdentity("shelf", "$index", positions))
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Book 1").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithText("Book 1").assertIsFocused()
+    }
+
+    @Test fun pendingRestorationUsesReorderedItemPosition() {
+        val positions = TvGridPositionStore().apply { focus("shelf", "30") }
+        val requester = androidx.compose.ui.focus.FocusRequester()
+        val order = mutableStateOf((0 until 40).map(Int::toString))
+        compose.setContent {
+            val items = order.value
+            Column {
+                Button(onClick = {}) { Text("Search") }
+                androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides requester) {
+                    TvMediaGrid(positionKey = "shelf", positions = positions, focusIndex = items::indexOf) {
+                        items(items.size, key = { items[it] }) { index ->
+                            val id = items[index]
+                            TvWideMediaCard("Book $id", "", "", null, {}, focusIdentity = TvGridFocusIdentity("shelf", id, positions))
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { requester.requestFocus(); order.value = order.value.filter { it != "30" } + "30" }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithText("Book 30").assertIsFocused()
+    }
+
+    @Test fun leaveAndReenterCancelsEarlierRestoration() {
+        val positions = TvGridPositionStore().apply { focus("shelf", "30") }
+        val requester = androidx.compose.ui.focus.FocusRequester()
+        compose.setContent {
+            Column {
+                Button(onClick = {}) { Text("Search") }
+                androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides requester) {
+                    TvMediaGrid(positionKey = "shelf", positions = positions, focusIndex = { it.toIntOrNull() ?: -1 }) {
+                        items(40, key = { "$it" }) { index ->
+                            TvWideMediaCard("Book $index", "", "", null, {}, focusIdentity = TvGridFocusIdentity("shelf", "$index", positions))
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { requester.requestFocus() }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithText("Book 0").assertIsFocused()
     }
 
     @Test fun offscreenRememberedCardDoesNotStealFocusWhenScrolledIntoView() {
@@ -86,6 +209,46 @@ class TvGridFocusBehaviorTest {
         compose.onNodeWithText("Search").assertIsFocused()
         compose.runOnIdle { requester.requestFocus() }
         compose.onNodeWithText("Second").assertIsFocused()
+    }
+
+    @Test fun reorderedItemsRestoreByIdentityNotOldIndex() {
+        val positions = TvGridPositionStore().apply { put("shelf", 0, 0); focus("shelf", "30") }
+        val requester = androidx.compose.ui.focus.FocusRequester()
+        val items = (0 until 40).filter { it != 30 }.map(Int::toString) + "30"
+        compose.setContent {
+            Column {
+                Button(onClick = {}) { Text("Search") }
+                androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides requester) {
+                    TvMediaGrid(positionKey = "shelf", positions = positions, focusIndex = items::indexOf) {
+                        items(items.size, key = { items[it] }) { index ->
+                            val id = items[index]
+                            TvWideMediaCard("Book $id", "", "", null, {}, focusIdentity = TvGridFocusIdentity("shelf", id, positions))
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Book 30").assertIsFocused()
+    }
+
+    @Test fun missingRememberedItemFallsBackToAvailableCard() {
+        val positions = TvGridPositionStore().apply { focus("shelf", "missing") }
+        val requester = androidx.compose.ui.focus.FocusRequester()
+        compose.setContent {
+            Column {
+                Button(onClick = {}) { Text("Search") }
+                androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides requester) {
+                    TvMediaGrid(positionKey = "shelf", positions = positions, focusIndex = { -1 }) {
+                        item { TvWideMediaCard("Available", "", "", null, {}, focusIdentity = TvGridFocusIdentity("shelf", "available", positions)) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Available").assertIsFocused()
     }
 
     @Test fun standaloneWideCardRestoresRememberedFocus() {

@@ -43,6 +43,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -70,10 +73,13 @@ internal enum class TvArtworkRatio(val aspect: Float) {
 /** Lets the library screen hand focus to the first card once content has loaded. */
 internal val LocalTvContentFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
 private val LocalTvRememberedCardFocus = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
+private val LocalTvRestoringKey = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
+private val LocalTvCardFocusChanged = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
 
+/** focusIndex maps a focus identity to its current grid slot, including any non-card header slots. */
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120.dp, positionKey: String = "default", positions: TvGridPositionStore? = null, content: LazyGridScope.() -> Unit) {
+internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120.dp, positionKey: String = "default", positions: TvGridPositionStore? = null, focusIndex: (String) -> Int = { -1 }, content: LazyGridScope.() -> Unit) {
     val restored = positions?.get(positionKey)
     val gridState = remember(positionKey) { LazyGridState(restored?.index ?: 0, restored?.offset ?: 0) }
     DisposableEffect(positionKey, gridState, positions) {
@@ -90,11 +96,39 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120
     }
     val gridFocused = remember { mutableStateOf(false) }
     val rememberedCardFocus = remember(positionKey) { FocusRequester() }
-    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvGridBringIntoView, LocalTvGridFocused provides gridFocused, LocalTvRememberedCardFocus provides rememberedCardFocus) {
+    val scope = rememberCoroutineScope()
+    var restoringKey by remember(positionKey) { mutableStateOf<String?>(null) }
+    val focusChanges = remember { intArrayOf(0) }
+    val restorations = remember { intArrayOf(0) }
+    val currentFocusIndex by androidx.compose.runtime.rememberUpdatedState(focusIndex)
+    CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvGridBringIntoView, LocalTvGridFocused provides gridFocused, LocalTvRememberedCardFocus provides rememberedCardFocus, LocalTvRestoringKey provides restoringKey, LocalTvCardFocusChanged provides { focusChanges[0]++ }) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minColumnWidth),
         state = gridState,
-        modifier = Modifier.fillMaxSize().then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier).onFocusChanged { gridFocused.value = it.hasFocus }.focusProperties { onEnter = { runCatching { rememberedCardFocus.requestFocus() } } }.focusRestorer().focusGroup(),
+        modifier = Modifier.fillMaxSize().then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier).onFocusChanged { gridFocused.value = it.hasFocus }.focusProperties { onEnter = {
+            val key = positions?.focusedItem(positionKey)
+            val index = key?.let(focusIndex) ?: -1
+            if (key != null && index >= 0 && gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                restoringKey = key
+                val initialFocusChanges = focusChanges[0]
+                val restoration = ++restorations[0]
+                scope.launch {
+                    try {
+                        withFrameNanos { }
+                        if (gridFocused.value && focusChanges[0] <= initialFocusChanges + 1) {
+                            val currentIndex = currentFocusIndex(key)
+                            if (currentIndex >= 0) {
+                                gridState.scrollToItem(currentIndex)
+                                withFrameNanos { }
+                                if (gridFocused.value && focusChanges[0] <= initialFocusChanges + 1) runCatching { rememberedCardFocus.requestFocus() }
+                            }
+                        }
+                    } finally {
+                        if (restorations[0] == restoration) restoringKey = null
+                    }
+                }
+            } else runCatching { rememberedCardFocus.requestFocus() }
+        } }.focusRestorer().focusGroup(),
         contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 130.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -103,7 +137,8 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120
         if (paging?.error != null) item("paging-error", span = { GridItemSpan(maxLineSpan) }, contentType = "paging-error") {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(paging.error, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = paging.onRetry, modifier = Modifier.tvFocusBorder()) { Text("Retry") }
+                // A control taking focus is always a newer choice, even if it is the first grid child focused on entry.
+                Button(onClick = paging.onRetry, modifier = Modifier.onFocusChanged { if (it.isFocused) focusChanges[0] += 2 }.tvFocusBorder()) { Text("Retry") }
             }
         } else if (paging?.loading == true) item("paging-progress", contentType = "paging-progress") {
             AccessibleLoadingIndicator("Loading more items", Modifier.height(220.dp), size = 28.dp)
@@ -188,7 +223,9 @@ internal fun TvWideMediaCard(
     var focused by remember { mutableStateOf(false) }
     val rememberedCardFocus = LocalTvRememberedCardFocus.current
     val standaloneFocus = remember(focusIdentity?.routeKey, focusIdentity?.itemKey) { FocusRequester() }
-    val isRemembered = focusIdentity?.let { it.positions.focusedItem(it.routeKey) == it.itemKey } == true
+    val restoringKey = LocalTvRestoringKey.current
+    val onCardFocusChanged = LocalTvCardFocusChanged.current
+    val isRemembered = focusIdentity?.let { (restoringKey ?: it.positions.focusedItem(it.routeKey)) == it.itemKey } == true
     if (rememberedCardFocus == null && isRemembered) {
         LaunchedEffect(focusIdentity.routeKey, focusIdentity.itemKey) { standaloneFocus.requestFocus() }
     }
@@ -202,6 +239,7 @@ internal fun TvWideMediaCard(
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) {
+                    onCardFocusChanged()
                     focusIdentity?.let { identity -> identity.positions.focus(identity.routeKey, identity.itemKey) }
                     onFocused()
                 }
@@ -262,6 +300,8 @@ internal fun TvMediaCard(
 ) {
     var focused by remember { mutableStateOf(false) }
     val rememberedCardFocus = LocalTvRememberedCardFocus.current
+    val restoringKey = LocalTvRestoringKey.current
+    val onCardFocusChanged = LocalTvCardFocusChanged.current
     val shape = RoundedCornerShape(12.dp)
     val gridFocused = LocalTvGridFocused.current
     val overlay = ratio == TvArtworkRatio.Landscape
@@ -269,11 +309,12 @@ internal fun TvMediaCard(
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
-            .then(if (focusIdentity != null && focusIdentity.positions.focusedItem(focusIdentity.routeKey) == focusIdentity.itemKey && rememberedCardFocus != null) Modifier.focusRequester(rememberedCardFocus) else Modifier)
+            .then(if (focusIdentity != null && (restoringKey ?: focusIdentity.positions.focusedItem(focusIdentity.routeKey)) == focusIdentity.itemKey && rememberedCardFocus != null) Modifier.focusRequester(rememberedCardFocus) else Modifier)
             .tvRemoteLongPress(onLongClick != null) { onLongClick?.invoke() }
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) {
+                    onCardFocusChanged()
                     focusIdentity?.let { identity -> identity.positions.focus(identity.routeKey, identity.itemKey) }
                     onFocused()
                 }

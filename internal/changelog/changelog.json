@@ -2,6 +2,18 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.94",
+      "date": "2026-11-08",
+      "fixed": ["Android TV restores the previously focused library item even when it is off-screen"]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.36",
+      "date": "2026-11-08",
+      "fixed": ["Reader contents, settings and search dialogs now have accessible names"]
+    },
+    {
+      "component": "android",
       "version": "2026.11.93",
       "date": "2026-11-08",
       "fixed": ["Reader settings button has a clear accessible label for screen readers"]

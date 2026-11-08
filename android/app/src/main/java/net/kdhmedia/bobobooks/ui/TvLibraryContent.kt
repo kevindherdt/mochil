@@ -99,11 +99,11 @@ internal fun TvPodcastGrid(state: PodcastState, auth: String?, showArt: (Podcast
     var backdropArt by remember { mutableStateOf("") }
     TvBackdropEffect(backdropArt)
     if (state.selectedShow == null) {
-        TvMediaGrid(paging, minColumnWidth = 130.dp, positionKey = positionKey, positions = positions) {
+        TvMediaGrid(paging, minColumnWidth = 130.dp, positionKey = positionKey, positions = positions, focusIndex = { key -> state.shows.indexOfFirst { podcastShowFocusKey(it) == key } }) {
             items(state.shows, key = PodcastShow::id, contentType = { "podcast-show" }) { value -> TvMediaCard(value.title, "${value.episodeCount} episodes", showArt(value), auth, TvArtworkRatio.Square, { onShow(value) }, focusIdentity = TvGridFocusIdentity(positionKey, podcastShowFocusKey(value), positions)) { backdropArt = showArt(value); onFocus(TvFocusDetail(value.title, "${value.episodeCount} episodes", tvFocusDescription(value.description))) } }
         }
     } else {
-        TvMediaGrid(paging, minColumnWidth = 270.dp, positionKey = positionKey, positions = positions) {
+        TvMediaGrid(paging, minColumnWidth = 270.dp, positionKey = positionKey, positions = positions, focusIndex = { key -> state.episodes.indexOfFirst { podcastEpisodeFocusKey(it) == key } }) {
             items(state.episodes, key = AudioTrack::id, contentType = { "podcast-episode-row" }) { value ->
                 var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
                 val updating = value.identityKey in state.updatingPlayedIds
@@ -147,7 +147,13 @@ internal fun TvPublicationGrid(state: LibraryState, auth: String?, bookArt: (Boo
     val insideGroup = tvPublicationInsideGroup(state)
     var backdropArt by remember { mutableStateOf("") }
     TvBackdropEffect(backdropArt)
-    TvMediaGrid(TvPagingState(if (insideGroup) state.groupNextCursor != null else state.nextCursor != null, if (insideGroup) state.groupLoadingMore else state.loadingMore, onMore), minColumnWidth = 130.dp, positionKey = positionKey, positions = positions) {
+    TvMediaGrid(TvPagingState(if (insideGroup) state.groupNextCursor != null else state.nextCursor != null, if (insideGroup) state.groupLoadingMore else state.loadingMore, onMore), minColumnWidth = 130.dp, positionKey = positionKey, positions = positions, focusIndex = { key ->
+        when {
+            showingBooks -> books.indexOfFirst { bookFocusKey(it) == key }
+            state.grouping == PublicationGrouping.Authors -> state.authors.indexOfFirst { authorFocusKey(it) == key }
+            else -> state.series.indexOfFirst { seriesFocusKey(it) == key }
+        }
+    }) {
         if (showingBooks) items(books, key = BookSummary::id, contentType = { "publication-cover" }) { value -> TvMediaCard(value.title, value.authors.joinToString(), bookArt(value), auth, TvArtworkRatio.Portrait, { onBook(value) }, progress = value.readingFraction?.toFloat() ?: 0f, completed = value.finished, focusIdentity = TvGridFocusIdentity(positionKey, bookFocusKey(value), positions)) { backdropArt = bookArt(value); onFocus(TvFocusDetail(value.title, publicationFocusContext(value), tvFocusDescription(value.description))) } }
         else if (state.grouping == PublicationGrouping.Authors) items(state.authors, key = AuthorSummary::name, contentType = { "publication-group-cover" }) { value -> TvMediaCard(value.name, "${value.count} ${if (value.count == 1) "book" else "books"}", authorArt(value), auth, TvArtworkRatio.Portrait, { onAuthor(value) }, focusIdentity = TvGridFocusIdentity(positionKey, authorFocusKey(value), positions)) { backdropArt = authorArt(value); onFocus(TvFocusDetail(value.name, "${value.count} ${if (value.count == 1) "book" else "books"}")) } }
         else items(state.series, key = SeriesSummary::name, contentType = { "publication-group-cover" }) { value -> TvMediaCard(value.name, "${value.count} ${if (value.count == 1) "book" else "books"}", seriesArt(value), auth, TvArtworkRatio.Portrait, { onSeries(value) }, focusIdentity = TvGridFocusIdentity(positionKey, seriesFocusKey(value), positions)) { backdropArt = seriesArt(value); onFocus(TvFocusDetail(value.name, listOfNotNull("${value.count} ${if (value.count == 1) "book" else "books"}", value.authors.joinToString().takeIf(String::isNotBlank)).joinToString(" · "))) } }
@@ -178,7 +184,10 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
     // The library level is always a poster wall like Plex and Emby, matched or not; the episodes inside a show stay wide stills.
     val posterShelf = state.selectedShow == null
     val ratio = if (posterShelf) TvArtworkRatio.Portrait else TvArtworkRatio.Landscape
-    TvMediaGrid(paging, minColumnWidth = if (posterShelf) 118.dp else 210.dp, positionKey = positionKey, positions = positions) {
+    TvMediaGrid(paging, minColumnWidth = if (posterShelf) 118.dp else 210.dp, positionKey = positionKey, positions = positions, focusIndex = { key ->
+        val index = if (state.selectedShow == null && state.shows.isNotEmpty()) state.shows.indexOfFirst { videoShowFocusKey(it) == key } else state.items.indexOfFirst { videoFocusKey(it) == key }
+        if (index < 0) -1 else index + 1 // spotlight occupies the first grid slot
+    }) {
         // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed panel.
         item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(236.dp)) }
         if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath), value.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty())); onFocus(TvFocusDetail(value.name, "")) } }
@@ -215,7 +224,7 @@ internal fun TvAudioGrid(state: MusicState, visibleTracks: List<AudioTrack>, aut
     TvBackdropEffect(backdropArt)
     val visibleGroups = tvAudioGroups(state)
     if (state.selectedGroup == null && visibleGroups.isNotEmpty() && state.grouping != MusicGrouping.Discover) {
-        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 130.dp, positionKey = positionKey, positions = positions) {
+        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 130.dp, positionKey = positionKey, positions = positions, focusIndex = { key -> visibleGroups.indexOfFirst { audioGroupFocusKey(it) == key } }) {
             items(visibleGroups, key = AudioGroup::stableKey, contentType = { if (state.layout == MusicLayout.List) "audio-group-row" else "audio-group-cover" }) { value ->
                 val focused = { backdropArt = groupArt(value); onFocus(TvFocusDetail(value.name, listOf(value.subtitle, "${value.count} items").filter(String::isNotBlank).joinToString(" · "))) }
                 val focusIdentity = TvGridFocusIdentity(positionKey, audioGroupFocusKey(value), positions)
@@ -227,7 +236,7 @@ internal fun TvAudioGrid(state: MusicState, visibleTracks: List<AudioTrack>, aut
         val tracks = remember(state.grouping, state.discoveryPlayed, state.discoveryRecent, state.favoriteTracks, visibleTracks) {
             if (state.grouping == MusicGrouping.Discover) tvDiscoveryTracks(state) else visibleTracks
         }
-        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 130.dp, positionKey = positionKey, positions = positions) {
+        TvMediaGrid(paging, minColumnWidth = if (state.layout == MusicLayout.List) 270.dp else 130.dp, positionKey = positionKey, positions = positions, focusIndex = { key -> tracks.indexOfFirst { audioTrackFocusKey(it) == key } }) {
             items(tracks, key = AudioTrack::id, contentType = { if (state.layout == MusicLayout.List) "audio-track-row" else "audio-track-cover" }) { value ->
                 var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }
                 val focused = { backdropArt = trackArt(value); onFocus(TvFocusDetail(value.title, audioFocusContext(value))) }
