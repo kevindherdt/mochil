@@ -2,6 +2,12 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.93",
+      "date": "2026-11-08",
+      "fixed": ["Reader settings button has a clear accessible label for screen readers"]
+    },
+    {
+      "component": "android",
       "version": "2026.11.92",
       "date": "2026-11-08",
       "fixed": ["Android TV library cards no longer steal focus from Search as they load", "TV video menu actions now show which option is focused"]

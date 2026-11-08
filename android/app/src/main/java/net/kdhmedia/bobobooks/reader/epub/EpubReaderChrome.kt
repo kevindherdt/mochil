@@ -58,6 +58,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import org.readium.r2.navigator.preferences.Theme
@@ -134,7 +135,7 @@ internal fun EpubReaderChrome(
                     IconButton(onClick = onToggleBookmark) {
                         Icon(if (currentBookmarked) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder, contentDescription = if (currentBookmarked) "Remove bookmark" else "Add bookmark")
                     }
-                    ReaderChromeTextButton("Aa", chromeContent) { settingsExpanded = !settingsExpanded }
+                    ReaderChromeTextButton("Aa", chromeContent, Modifier.semantics { contentDescription = "Reader settings" }) { settingsExpanded = !settingsExpanded }
                 }
                 narrationControls()
                 ReaderSyncIndicator(readingSyncStatus, chromeContent)
@@ -339,8 +340,8 @@ private fun ReaderSyncIndicator(status: ReaderSyncStatus, contentColor: Color) {
 }
 
 @Composable
-private fun ReaderChromeTextButton(label: String, color: Color, onClick: () -> Unit) {
-    TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = color)) { Text(label) }
+private fun ReaderChromeTextButton(label: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = modifier, colors = ButtonDefaults.textButtonColors(contentColor = color)) { Text(label) }
 }
 
 private val Theme.label: String get() = when (this) {

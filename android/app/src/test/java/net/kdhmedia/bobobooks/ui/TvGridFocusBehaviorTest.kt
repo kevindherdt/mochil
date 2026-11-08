@@ -22,6 +22,27 @@ import org.robolectric.annotation.Config
 class TvGridFocusBehaviorTest {
     @get:Rule val compose = createComposeRule()
 
+    @org.junit.Ignore("Known defect: offscreen remembered cards are not composed on grid entry")
+    @Test fun gridEntryRestoresOffscreenRememberedCardWithoutPriorScroll() {
+        val positions = TvGridPositionStore().apply { focus("shelf", "30") }
+        val requester = androidx.compose.ui.focus.FocusRequester()
+        compose.setContent {
+            Column {
+                Button(onClick = {}) { Text("Search") }
+                androidx.compose.runtime.CompositionLocalProvider(LocalTvContentFocus provides requester) {
+                    TvMediaGrid(positionKey = "shelf", positions = positions) {
+                        items(40, key = { "$it" }) { index ->
+                            TvWideMediaCard("Book $index", "", "", null, {}, focusIdentity = TvGridFocusIdentity("shelf", "$index", positions))
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Search").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.runOnIdle { requester.requestFocus() }
+        compose.onNodeWithText("Book 30").assertIsFocused()
+    }
+
     @Test fun offscreenRememberedCardDoesNotStealFocusWhenScrolledIntoView() {
         val positions = TvGridPositionStore().apply { focus("shelf", "30") }
         val requester = androidx.compose.ui.focus.FocusRequester()
