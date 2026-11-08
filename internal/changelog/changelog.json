@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.95",
+      "date": "2026-11-08",
+      "fixed": ["The reader settings panel is now organized into Layout, Text, Appearance and Display tabs instead of one crowded row of buttons"]
+    },
+    {
       "component": "web",
       "version": "2026.11.40",
       "date": "2026-11-08",

@@ -6,8 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,9 +66,10 @@ import java.util.Date
 
 data class EpubChapter(val title: String, val depth: Int, val link: Link)
 private enum class ReaderPanel(val label: String) { Contents("Contents"), Bookmarks("Bookmarks"), Highlights("Highlights"), Statistics("Stats") }
+private enum class SettingsSection(val label: String) { Layout("Layout"), Text("Text"), Appearance("Appearance"), Display("Display") }
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun EpubReaderChrome(
     visible: Boolean,
     title: String,
@@ -109,6 +108,9 @@ internal fun EpubReaderChrome(
     var fontsExpanded by remember { mutableStateOf(false) }
     var contentsExpanded by remember { mutableStateOf(false) }
     var readerPanel by remember { mutableStateOf(ReaderPanel.Contents) }
+    // Layout is the default tab so the paging mode (Paged/Scroll) stays immediately reachable,
+    // matching the long-standing one-tap behaviour the existing settings tests rely on.
+    var settingsSection by remember { mutableStateOf(SettingsSection.Layout) }
     var searchExpanded by remember { mutableStateOf(false) }
     var searchDraft by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
@@ -176,41 +178,85 @@ internal fun EpubReaderChrome(
                     )
                 }
                 AnimatedVisibility(settingsExpanded) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        FlowRow(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Start,
-                        ) {
-                            Row {
-                                ReaderChromeTextButton("A−", chromeContent) { onPreferences { current -> current.copy(fontSize = (current.fontSize - 0.1).coerceAtLeast(0.7)) } }
-                                ReaderChromeTextButton("A+", chromeContent) { onPreferences { current -> current.copy(fontSize = (current.fontSize + 0.1).coerceAtMost(2.0)) } }
-                            }
-                            ReaderChromeTextButton(preferences.theme.label, chromeContent) { onPreferences { current -> current.copy(theme = current.theme.next()) } }
-                            ReaderChromeTextButton(
-                                if (preferences.font == ReaderFont.Custom) customFonts.firstOrNull { it.id == preferences.customFontId }?.name ?: "Custom" else preferences.font.shortLabel,
-                                chromeContent,
-                            ) { fontsExpanded = true }
-                            ReaderChromeTextButton(if (preferences.scroll) "Scroll" else "Paged", chromeContent) { onPreferences { current -> current.copy(scroll = !current.scroll) } }
-                        }
-                        ReaderChromeTextButton(if (preferences.showProgressBar) "Hide progress bar" else "Show progress bar", chromeContent) {
-                            onPreferences { current -> current.copy(showProgressBar = !current.showProgressBar) }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            ReaderChromeTextButton(if (preferences.showChapterTimeRemaining) "Chapter time: on" else "Chapter time: off", chromeContent) {
-                                onPreferences { current -> current.copy(showChapterTimeRemaining = !current.showChapterTimeRemaining) }
-                            }
-                            ReaderChromeTextButton(if (preferences.showBookTimeRemaining) "Book time: on" else "Book time: off", chromeContent) {
-                                onPreferences { current -> current.copy(showBookTimeRemaining = !current.showBookTimeRemaining) }
+                    Column(Modifier.fillMaxWidth()) {
+                        PrimaryScrollableTabRow(selectedTabIndex = settingsSection.ordinal, edgePadding = 12.dp) {
+                            SettingsSection.entries.forEach { section ->
+                                Tab(selected = settingsSection == section, onClick = { settingsSection = section }, text = { Text(section.label, maxLines = 1) })
                             }
                         }
-                        ReaderChromeTextButton("Tap zones: ${preferences.tapZones.label}", chromeContent) {
-                            onPreferences { current -> current.copy(tapZones = current.tapZones.next()) }
-                        }
-                        ReaderChromeTextButton("Sharper text: ${preferences.sharpness.label}", chromeContent) {
-                            onPreferences { current -> current.copy(sharpness = current.sharpness.next()) }
-                        }
-                        ReaderChromeTextButton(if (preferences.showSystemStatusBar) "Status icons: on" else "Status icons: off", chromeContent) {
-                            onPreferences { current -> current.copy(showSystemStatusBar = !current.showSystemStatusBar) }
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                            when (settingsSection) {
+                                SettingsSection.Text -> {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Font size", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton(
+                                            "A−", chromeContent,
+                                            Modifier.semantics { contentDescription = "Decrease font size" },
+                                        ) { onPreferences { current -> current.copy(fontSize = (current.fontSize - 0.1).coerceAtLeast(0.7)) } }
+                                        ReaderChromeTextButton(
+                                            "A+", chromeContent,
+                                            Modifier.semantics { contentDescription = "Increase font size" },
+                                        ) { onPreferences { current -> current.copy(fontSize = (current.fontSize + 0.1).coerceAtMost(2.0)) } }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Font", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton(
+                                            if (preferences.font == ReaderFont.Custom) customFonts.firstOrNull { it.id == preferences.customFontId }?.name ?: "Custom" else preferences.font.shortLabel,
+                                            chromeContent,
+                                        ) { fontsExpanded = true }
+                                    }
+                                }
+                                SettingsSection.Layout -> {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Page turning", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton(if (preferences.scroll) "Scroll" else "Paged", chromeContent) { onPreferences { current -> current.copy(scroll = !current.scroll) } }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Tap zones", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton("Tap zones: ${preferences.tapZones.label}", chromeContent) {
+                                            onPreferences { current -> current.copy(tapZones = current.tapZones.next()) }
+                                        }
+                                    }
+                                }
+                                SettingsSection.Appearance -> {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Theme", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton(preferences.theme.label, chromeContent) { onPreferences { current -> current.copy(theme = current.theme.next()) } }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Sharper text", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton("Sharper text: ${preferences.sharpness.label}", chromeContent) {
+                                            onPreferences { current -> current.copy(sharpness = current.sharpness.next()) }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Status icons", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton(if (preferences.showSystemStatusBar) "Status icons: on" else "Status icons: off", chromeContent) {
+                                            onPreferences { current -> current.copy(showSystemStatusBar = !current.showSystemStatusBar) }
+                                        }
+                                    }
+                                }
+                                SettingsSection.Display -> {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Progress bar", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton(if (preferences.showProgressBar) "Hide progress bar" else "Show progress bar", chromeContent) {
+                                            onPreferences { current -> current.copy(showProgressBar = !current.showProgressBar) }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Chapter time remaining", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton(if (preferences.showChapterTimeRemaining) "Chapter time: on" else "Chapter time: off", chromeContent) {
+                                            onPreferences { current -> current.copy(showChapterTimeRemaining = !current.showChapterTimeRemaining) }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Book time remaining", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton(if (preferences.showBookTimeRemaining) "Book time: on" else "Book time: off", chromeContent) {
+                                            onPreferences { current -> current.copy(showBookTimeRemaining = !current.showBookTimeRemaining) }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
