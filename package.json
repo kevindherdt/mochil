@@ -14,7 +14,8 @@
     "test:browser:wiki": "node scripts/browser-wiki-render-smoke.mjs",
     "test:browser:wiki-tasks": "node scripts/browser-wiki-task-smoke.mjs",
     "test:browser:reader": "node scripts/browser-reader-smoke.mjs",
-    "test:browser:stability": "node scripts/browser-stability-smoke.mjs"
+    "test:browser:stability": "node scripts/browser-stability-smoke.mjs",
+    "test:browser:settings-appearance-select": "node scripts/browser-settings-background-select-smoke.mjs"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",

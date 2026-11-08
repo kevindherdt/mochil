@@ -1,9 +1,22 @@
+import { railOverflow } from './destination-rail.js?v=4'
+
 const buckets = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
 
 export function createCatalogAlphabet({ element, onFilter, onJump }) {
   let jumpMode = false
   let current = ''
   let available = new Set(buckets)
+
+  // At 390px the full A-Z bar is ~3x the viewport (scrollWidth ~1222px vs
+  // clientWidth ~386px). overflow-x:auto alone gives no clue more letters are
+  // off screen, so flag it on the element for CSS to render an edge fade.
+  function updateOverflow() {
+    const overflow = railOverflow(element.scrollLeft, element.clientWidth, element.scrollWidth)
+    element.classList.toggle('has-letters-before', overflow.before)
+    element.classList.toggle('has-letters-after', overflow.after)
+  }
+  element.addEventListener('scroll', updateOverflow, { passive: true })
+  globalThis.ResizeObserver?.prototype && new ResizeObserver(updateOverflow).observe(element)
 
   function render() {
     element.classList.toggle('alphabet-jump', jumpMode)
@@ -13,6 +26,7 @@ export function createCatalogAlphabet({ element, onFilter, onJump }) {
       const label = bucket === '#' ? 'Numbers and symbols' : bucket
       return `<button class="letter ${current === bucket ? 'active' : ''}" data-bucket="${bucket}" aria-label="${label}" aria-pressed="${current === bucket}" ${enabled ? '' : 'disabled'}>${bucket}</button>`
     }).join('')
+    updateOverflow()
   }
 
   element.addEventListener('click', event => {

@@ -255,6 +255,6 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case len(m.libraries) == 1 && strings.HasPrefix(r.URL.Path, "/opds/"):
 		m.serveLegacy(w, r)
 	default:
-		http.NotFound(w, r)
+		m.notFoundPage(w, r)
 	}
 }

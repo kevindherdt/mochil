@@ -4,7 +4,7 @@
 /* Boxed fields everywhere in Settings. */
 #settings-view :is(.fields,.settings-fields,.system-card)>label:not(.check-field):not(.setting-toggle) :is(input:not([type=checkbox]),select){
   min-height:var(--control-h);padding:0 14px;border:1px solid var(--line);border-radius:var(--control-r);background-color:color-mix(in srgb,var(--text) 5%,transparent);box-shadow:none}
-#settings-view :is(.fields,.settings-fields,.system-card)>label select{padding-right:38px;background-position:right 10px center}
+#settings-view :is(.fields,.settings-fields,.system-card)>label select{padding-right:38px;background-position:right 10px center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #settings-view :is(.fields,.settings-fields,.system-card)>label :is(input,select):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 #settings-view :is(.fields,.settings-fields,.system-card)>label :is(input,select):focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 

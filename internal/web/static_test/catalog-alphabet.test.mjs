@@ -9,6 +9,53 @@ function element() {
   }
 }
 
+// 390px-wide phones show the full A-Z bar, which is ~3x the viewport (scrollWidth
+// 1222 vs clientWidth 386) with no fade/arrow/visible-scrollbar affordance today,
+// so most letters are undiscoverable. The rail must flag that overflow so CSS can
+// render a scroll indicator, and keep the flag correct as the user scrolls.
+function overflowElement({ scrollWidth = 1222, clientWidth = 386, scrollLeft = 0 } = {}) {
+  const classes = new Set()
+  return {
+    classList: {
+      toggle(name, on) { on ? classes.add(name) : classes.delete(name) },
+      contains(name) { return classes.has(name) },
+    },
+    classes,
+    innerHTML: '',
+    scrollTop: 0,
+    scrollWidth,
+    clientWidth,
+    scrollLeft,
+    listeners: {},
+    addEventListener(type, listener) { this.listeners[type] = listener },
+    querySelectorAll() { return [] },
+  }
+}
+
+test('flags overflow on a narrow viewport so a scroll affordance can render', () => {
+  const root = overflowElement({ scrollWidth: 1222, clientWidth: 386, scrollLeft: 0 })
+  createCatalogAlphabet({ element: root, onFilter() {}, onJump() {} }).configure({ jump: false })
+  assert.equal(root.classes.has('has-letters-after'), true, 'more letters are scrolled off to the right')
+  assert.equal(root.classes.has('has-letters-before'), false, 'already at the start, nothing hidden to the left')
+})
+
+test('clears the overflow flag once every letter fits on screen', () => {
+  const root = overflowElement({ scrollWidth: 300, clientWidth: 386, scrollLeft: 0 })
+  createCatalogAlphabet({ element: root, onFilter() {}, onJump() {} }).configure({ jump: false })
+  assert.equal(root.classes.has('has-letters-after'), false)
+  assert.equal(root.classes.has('has-letters-before'), false)
+})
+
+test('re-evaluates overflow as the rail is scrolled', () => {
+  const root = overflowElement({ scrollWidth: 1222, clientWidth: 386, scrollLeft: 0 })
+  createCatalogAlphabet({ element: root, onFilter() {}, onJump() {} }).configure({ jump: false })
+  assert.equal(root.classes.has('has-letters-before'), false)
+  root.scrollLeft = 900
+  root.listeners.scroll()
+  assert.equal(root.classes.has('has-letters-before'), true, 'scrolled past the start, earlier letters are hidden')
+  assert.equal(root.classes.has('has-letters-after'), false, 'scrolled to the end, nothing left to reveal')
+})
+
 test('disables unavailable jump letters and keeps available letters actionable', () => {
   const root = element()
   createCatalogAlphabet({ element: root, onFilter() {}, onJump() {} }).configure({ jump: true, navigation: [{ bucket: 'A' }, { bucket: 'M' }] })

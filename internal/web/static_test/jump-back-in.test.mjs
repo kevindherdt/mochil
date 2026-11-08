@@ -111,6 +111,18 @@ test('a book with its own recording shows headphones in its tag; one without doe
   assert.doesNotMatch(jumpCardHTML({ type: 'video', item: { ...video('x', 1), read_along: true } }, escapeHTML), /jump-tag-audio/)
 })
 
+// Bug: Jump back in can show the same book twice - once as plain EPUB reading progress,
+// once as a read-along entry - with the only difference being the small headphones icon
+// in the corner tag. That is too subtle to notice, so it reads as a duplicate. A short
+// text label next to the title makes the two cards visibly different on their own.
+test('a read-along card carries a visible "Read-along" text label next to its title, not just an icon', () => {
+  const html = jumpCardHTML({ type: 'book', item: { ...book('x', 1), read_along: true } }, escapeHTML)
+  assert.match(html, /<\/strong>.*Read-along/s)
+  assert.doesNotMatch(jumpCardHTML({ type: 'book', item: book('x', 1) }, escapeHTML), /Read-along/)
+  // A read-along video-progress entry has no such concept; it must not spuriously gain the label.
+  assert.doesNotMatch(jumpCardHTML({ type: 'video', item: { ...video('x', 1), read_along: true } }, escapeHTML), /Read-along/)
+})
+
 test('each kind of card gets its colour family, and every family has a chip colour that reads against its own text colour', async () => {
   assert.equal(kindFamily({ type: 'book', item: book('x', 1) }), 'book')
   assert.equal(kindFamily({ type: 'video', item: video('x', 1) }), 'video')

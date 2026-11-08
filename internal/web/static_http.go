@@ -30,6 +30,21 @@ func (m *multiServer) app(w http.ResponseWriter, r *http.Request) {
 	m.serveStatic(w, r, "static/index.html")
 }
 
+// notFoundPage answers a request for a path no route recognizes with the app's
+// own branded 404 page (logo, message, link home) instead of the bare Go
+// default "404 page not found" text.
+func (m *multiServer) notFoundPage(w http.ResponseWriter, r *http.Request) {
+	b, err := staticFiles.ReadFile("static/404.html")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = w.Write(b)
+}
+
 func (m *multiServer) assets(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/assets/")
 	if name == "" || strings.Contains(name, "..") {

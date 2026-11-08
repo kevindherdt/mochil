@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.37",
+      "date": "2026-11-08",
+      "fixed": [
+        "The 404 page now matches the app's look instead of showing raw server text",
+        "The Appearance background dropdown no longer clips its own text",
+        "Home, Discover and search results no longer leave large blank columns on wide screens",
+        "The mobile A-Z jump bar now fades at the edges to show more letters are scrollable",
+        "Mobile navigation icons (Discover, Series, Authors, All, Collections) show their labels instead of icons alone",
+        "Jump back in now labels read-along entries so they are not mistaken for duplicate books"
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.94",
       "date": "2026-11-08",

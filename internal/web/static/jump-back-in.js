@@ -1,4 +1,4 @@
-import { headphones } from './read-along-badge.js?v=2'
+import { headphones, readAlongMarkup } from './read-along-badge.js?v=2'
 import { dashboardReadingTitle } from './reading-dashboard.js?v=18'
 
 const LABELS = { books: 'Book', lightnovels: 'Light novel', 'light-novels': 'Light novel', novels: 'Light novel', manga: 'Manga', comics: 'Comic', movies: 'Movie', tv: 'TV show', video: 'Video', anime: 'Anime', music: 'Music', audiobooks: 'Audiobook', podcasts: 'Podcast' }
@@ -56,7 +56,10 @@ export function jumpCardHTML(entry, escapeHTML) {
     ? `<a class="jump-card" href="${escapeHTML(item.read_url)}" data-family="${kindFamily(entry)}"`
     : `<button type="button" class="jump-card" data-jump-type="${type}" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}" data-family="${kindFamily(entry)}"`
   const close = type === 'book' ? 'a' : 'button'
-  return `${open} data-kind="${escapeHTML(item.library_kind || type)}"><span class="jump-art"${backdrop}>${art}<span class="jump-tag" role="img" aria-label="${escapeHTML(kindLabel(item))}" title="${escapeHTML(kindLabel(item))}">${kindIcon(item)}${type === 'book' && item.read_along ? `<span class="jump-tag-audio" title="Has its own recording" role="img" aria-label="Has its own recording">${headphones}</span>` : ''}</span></span><strong>${escapeHTML(title)}</strong><small>${escapeHTML([who, jumpDetail(entry)].filter(Boolean).join(' · '))}</small></${close}>`
+  // The headphones icon alone is too subtle: a read-along book can otherwise sit next to its own
+  // plain EPUB progress card with no visible difference, and look like an accidental duplicate.
+  // A short text label next to the title makes the two kinds of card tell themselves apart.
+  return `${open} data-kind="${escapeHTML(item.library_kind || type)}"><span class="jump-art"${backdrop}>${art}<span class="jump-tag" role="img" aria-label="${escapeHTML(kindLabel(item))}" title="${escapeHTML(kindLabel(item))}">${kindIcon(item)}${type === 'book' && item.read_along ? `<span class="jump-tag-audio" title="Has its own recording" role="img" aria-label="Has its own recording">${headphones}</span>` : ''}</span></span><strong>${escapeHTML(title)}</strong>${type === 'book' ? readAlongMarkup(item, 'label') : ''}<small>${escapeHTML([who, jumpDetail(entry)].filter(Boolean).join(' · '))}</small></${close}>`
 }
 
 /** How to hide (or bring back) one in-progress item: each kind has its own endpoint. */

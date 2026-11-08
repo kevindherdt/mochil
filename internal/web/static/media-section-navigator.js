@@ -1,4 +1,4 @@
-import { createCatalogAlphabet } from './catalog-alphabet.js?v=4'
+import { createCatalogAlphabet } from './catalog-alphabet.js?v=5'
 import { catalogTitleBucket } from './catalog-title-bucket.js'
 
 // Pick the newest row that has crossed the sticky header's reading line. A

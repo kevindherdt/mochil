@@ -1,14 +1,14 @@
 import { createBookCards } from "./book-cards.js?v=16";
 import { createCollections } from "./collections.js?v=19";
 import { createReadingDashboard } from "./reading-dashboard.js?v=18";
-import { createJumpBackIn } from "./jump-back-in.js?v=19";
+import { createJumpBackIn } from "./jump-back-in.js?v=20";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=13";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
 import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=113";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=5";
 import { createBookSelection } from "./book-selection.js?v=4";
-import { createCatalogAlphabet } from "./catalog-alphabet.js?v=3";
+import { createCatalogAlphabet } from "./catalog-alphabet.js?v=4";
 import { createMediaSectionNavigator } from "./media-section-navigator.js?v=2";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
 import { requestJSON } from "./http-json.js?v=2";

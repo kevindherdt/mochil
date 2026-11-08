@@ -16,9 +16,10 @@
 /* The tabs sit together in one soft rounded group. */
 .destination-rail{padding:3px;border:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-radius:var(--r-12);background:color-mix(in srgb,var(--raised) 45%,transparent)}
 
-/* Icon tabs: the current tab shows its name, the others only their icon, until the screen is wide enough for every name. */
-.destination-rail button.has-icon{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+/* Icon tabs: a compact label stays visible next to every icon at any width (the
+   rail already scrolls with an edge fade + swipe, same as the A-Z bar), so icon-only
+   buttons never lose their text and become undiscoverable on narrow phones. */
+.destination-rail button.has-icon{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .destination-rail button.has-icon svg{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.destination-rail button.has-icon span{display:none}
-.destination-rail button.has-icon.active span{display:inline}
-@media(min-width:760px){.destination-rail button.has-icon span{display:inline}}
+.destination-rail button.has-icon span{display:inline;font-size:var(--fs-13);white-space:nowrap}
+@media(max-width:480px){.destination-rail button.has-icon span{font-size:var(--fs-12)}}

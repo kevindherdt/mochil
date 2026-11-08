@@ -51,9 +51,18 @@
   ):hover { transform: translateY(var(--card-lift)); }
 }
 
-/* Roomier covers on wider screens, the way the mock-ups breathe; phones keep their two columns. */
+/* Roomier covers on wider screens, the way the mock-ups breathe; phones keep their two columns.
+   Columns are capped (not left to stretch via 1fr) and the row is centred: a handful of items
+   then reads as a deliberate, centred block instead of a left-pinned fragment with a wide empty
+   gap beside it. On a fully populated grid this has no visible effect at all. */
 @media (min-width: 761px) {
-  .book-grid, .series-cover-grid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: clamp(22px, 2.4vw, 34px); }
+  .book-grid, .series-cover-grid { grid-template-columns: repeat(auto-fit, minmax(196px, 220px)); gap: clamp(22px, 2.4vw, 34px); justify-content: center; }
+}
+/* Very wide desktop screens (1440px+) get a little extra room per card instead of simply
+   accumulating more and more skinny columns, so the grid still looks intentional rather than
+   sparse at 1440/1920px. */
+@media (min-width: 1440px) {
+  .book-grid, .series-cover-grid { grid-template-columns: repeat(auto-fit, minmax(196px, 240px)); gap: clamp(26px, 2.2vw, 40px); }
 }
 /* A small format badge on the corner of a book cover. */
 .cover-tag{position:absolute;top:8px;left:8px;z-index:2;padding:3px 8px;border-radius:var(--r-6);background:var(--kind-book);color:var(--kind-book-ink);font-size:var(--fs-11,11px);font-weight:700;letter-spacing:.04em;box-shadow:0 2px 8px #0006;pointer-events:none}
