@@ -29,5 +29,8 @@ export function readiumPreferences(settings, appTheme) {
     : theme === 'sepia'
       ? { backgroundColor: '#f4ecd8', textColor: '#433624', linkColor: '#8b4529', selectionBackgroundColor: '#b87350', selectionTextColor: '#fff8f2' }
       : { backgroundColor: '#171513', textColor: '#f4eee6', linkColor: '#f09a72', selectionBackgroundColor: '#f09a72', selectionTextColor: '#2a1510' }
-  return { ...palette, fontSize: settings.fontSize, fontFamily: settings.fontFamily || null, lineHeight: settings.lineHeight, pageGutter: settings.pageGutter, scrollPaddingLeft: settings.pageGutter, scrollPaddingRight: settings.pageGutter, columnCount: settings.columnCount || null, scroll: settings.flow === 'scrolled', hyphens: true, optimalLineLength: 70, maximalLineLength: 80 }
+  // Readium includes gutters in its maximum page width; compensate so a
+  // larger gutter also narrows the centered text block on wide screens.
+  const maximalLineLength = 80 + (40 - settings.pageGutter) / 4
+  return { ...palette, fontSize: settings.fontSize, fontFamily: settings.fontFamily || null, lineHeight: settings.lineHeight, pageGutter: settings.pageGutter, scrollPaddingLeft: settings.pageGutter, scrollPaddingRight: settings.pageGutter, columnCount: settings.columnCount || null, scroll: settings.flow === 'scrolled', hyphens: true, optimalLineLength: 70, maximalLineLength }
 }
