@@ -1,6 +1,7 @@
 package net.kdhmedia.bobobooks.ui
 
 import net.kdhmedia.bobobooks.hermes.LocalHermesChatEntry
+import net.kdhmedia.bobobooks.ui.theme.LocalEInkPalette
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,7 +71,12 @@ internal fun MobileLibraryRail(
     var open by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val current = if (chatName != null) Triple(Icons.Outlined.ChatBubbleOutline, muted, chatName) else when (destination) {
-        MobileShellDestination.Library -> selectedLibrary?.let { mediaKindStyle(it.kind) }?.let { Triple(it.icon, it.color, selectedLibrary.name) }
+        MobileShellDestination.Library -> selectedLibrary?.let {
+            mediaKindStyle(
+                it.kind,
+                monochromeColor = if (LocalEInkPalette.current) MaterialTheme.colorScheme.onSurface else null,
+            )
+        }?.let { Triple(it.icon, it.color, selectedLibrary.name) }
         MobileShellDestination.Collections -> Triple(Icons.Outlined.FolderOpen, muted, "Collections")
         MobileShellDestination.Sources -> Triple(Icons.Outlined.Cloud, muted, "Sources")
         MobileShellDestination.Settings -> Triple(Icons.Default.Settings, muted, "Settings")
@@ -101,7 +107,10 @@ internal fun MobileLibraryRail(
             }
             entry(Icons.Default.Home, muted, "Home", null, chatName == null && destination == MobileShellDestination.Home, onOpenHome)
             libraries.forEach { library ->
-                val style = mediaKindStyle(library.kind)
+                val style = mediaKindStyle(
+                    library.kind,
+                    monochromeColor = if (LocalEInkPalette.current) MaterialTheme.colorScheme.onSurface else null,
+                )
                 entry(style.icon, style.color, library.name, library.count.takeIf { it > 0 }, isRailLibrarySelected(destination, selectedLibrary?.id, library.id)) { onSelectLibrary(library) }
             }
             if (showCollections) entry(Icons.Outlined.FolderOpen, muted, "Collections", null, destination == MobileShellDestination.Collections, onOpenCollections)

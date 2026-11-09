@@ -80,6 +80,7 @@ private val MaterialLight = light(0xFF3F5F90, 0xFFF9F9FF, 0xFFFFFFFF, 0xFFE8EAF2
 
 /** Whether animations are switched off (the default on e-ink screens). Screens use [MotionVisibility] and [scrollTo] instead of animating directly. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
+val LocalEInkPalette = staticCompositionLocalOf { false }
 
 @Composable
 fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cinema: Boolean = false, content: @Composable () -> Unit) {
@@ -95,7 +96,10 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, c
         AppPalette.Material -> when { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDark -> dynamicDarkColorScheme(context); Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context); isDark -> MaterialDark; else -> MaterialLight }
     }
     val colors = if (cinema) picked.asCinema(if (chosen.palette == AppPalette.Twilight) Color(0xFFF0A35A) else null) else picked
-    CompositionLocalProvider(LocalReduceMotion provides chosen.reduceMotion) {
+    CompositionLocalProvider(
+        LocalReduceMotion provides chosen.reduceMotion,
+        LocalEInkPalette provides (chosen.palette == AppPalette.EInk),
+    ) {
         MaterialTheme(colorScheme = colors) {
             // Every theme but e-ink wears a faint glow of its own accent, like the web (Twilight adds amber); it sits over the screen and never takes touches.
             if (glow && chosen.palette != AppPalette.EInk) Box(Modifier.fillMaxSize()) { content(); ThemeGlow(isDark, if (chosen.palette == AppPalette.Twilight) Color(0xFFF0A35A) else null) } else content()

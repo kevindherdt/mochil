@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.104",
+      "date": "2026-11-09",
+      "fixed": [
+        "Media-type icons on Home, library navigation and collection covers now use the e-ink theme's high-contrast monochrome ink instead of pale category colors that faded in grayscale"
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.103",
       "date": "2026-11-09",
       "fixed": [

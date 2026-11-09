@@ -52,6 +52,7 @@ import net.kdhmedia.bobobooks.dashboard.ContinueListening
 import net.kdhmedia.bobobooks.dashboard.ContinueReading
 import net.kdhmedia.bobobooks.dashboard.DashboardState
 import net.kdhmedia.bobobooks.video.VideoItem
+import net.kdhmedia.bobobooks.ui.theme.LocalEInkPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,7 +142,10 @@ internal fun <T> dashboardJumpBackIn(vararg lists: List<T>): List<T> {
 /** A round icon in the library kind's own strong colour, so a book, a film and a recording can be told apart at a glance. */
 @Composable
 private fun MediaTypeBadge(kind: String) {
-    val style = mediaKindStyle(kind)
+    val style = mediaKindStyle(
+        kind,
+        monochromeColor = if (LocalEInkPalette.current) MaterialTheme.colorScheme.onSurface else null,
+    )
     Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(style.color.copy(alpha = .20f)), contentAlignment = Alignment.Center) {
         Icon(style.icon, contentDescription = style.label, modifier = Modifier.size(20.dp), tint = style.color)
     }

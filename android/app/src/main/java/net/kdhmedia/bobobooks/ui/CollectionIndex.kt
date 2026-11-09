@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.catalogue.LibrarySummary
 import net.kdhmedia.bobobooks.catalogue.PublicationCollection
+import net.kdhmedia.bobobooks.ui.theme.LocalEInkPalette
 
 /**
  * The collections of one library, or of all of them: two stacked-cover tiles to a row, or flat rows. When [libraryOf] is given
@@ -74,8 +75,13 @@ if (covers) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                             PublicationArtwork(cover, header, "Cover of ${collection.name}", Modifier.fillMaxWidth().aspectRatio(0.75f))
                         }
                         libraryOf?.invoke(collection)?.let { library ->
-                            val style = mediaKindStyle(library.kind)
-                            Surface(Modifier.align(Alignment.TopStart).padding(6.dp), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = .85f)) {
+                            val monochrome = if (LocalEInkPalette.current) MaterialTheme.colorScheme.onSurface else null
+                            val style = mediaKindStyle(library.kind, monochromeColor = monochrome)
+                            Surface(
+                                Modifier.align(Alignment.TopStart).padding(6.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (LocalEInkPalette.current) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = .85f),
+                            ) {
                                 Icon(style.icon, style.label, Modifier.padding(5.dp).size(16.dp), tint = style.color)
                             }
                         }

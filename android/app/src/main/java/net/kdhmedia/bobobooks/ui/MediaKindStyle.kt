@@ -22,7 +22,8 @@ internal data class MediaKindStyle(val icon: ImageVector, val color: Color, val 
 /** Parses [kind] through [LibraryKind] so this never drifts from the canonical kind -> category mapping
  * that TvNavRail and TvConnectedApp also use; manga and comics keep their own icon/colour here (that is
  * about per-kind identification, not category grouping) while still agreeing they are both publications. */
-internal fun mediaKindStyle(kind: String): MediaKindStyle = when (LibraryKind.fromWire(kind)) {
+internal fun mediaKindStyle(kind: String, monochromeColor: Color? = null): MediaKindStyle {
+    val style = when (LibraryKind.fromWire(kind)) {
     LibraryKind.LightNovels -> MediaKindStyle(Icons.Outlined.AutoStories, Color(0xFFFF8FC0), "Light novel")
     LibraryKind.Manga -> MediaKindStyle(Icons.Outlined.Dashboard, Color(0xFFFFA45C), "Manga")
     LibraryKind.Comics -> MediaKindStyle(Icons.Outlined.ChatBubbleOutline, Color(0xFFFF7A7A), "Comic")
@@ -34,4 +35,6 @@ internal fun mediaKindStyle(kind: String): MediaKindStyle = when (LibraryKind.fr
     LibraryKind.Podcasts -> MediaKindStyle(Icons.Outlined.Mic, Color(0xFFC3E94A), "Podcast")
     LibraryKind.Vault -> MediaKindStyle(Icons.Outlined.Description, Color(0xFF9AA8BD), "Wiki")
     LibraryKind.Books, LibraryKind.Mixed, LibraryKind.Calibre -> MediaKindStyle(Icons.AutoMirrored.Outlined.MenuBook, Color(0xFF7FB2F7), "Book")
+    }
+    return monochromeColor?.let { style.copy(color = it) } ?: style
 }
