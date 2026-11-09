@@ -1450,6 +1450,66 @@ test("a list that cannot load says why and offers to try again", function()
     assert(pageText(list):find("Dune", 1, true), "trying again loads the list")
 end)
 
+-- ===== streaming a comic page-by-page (OPDS-PSE style, no local file) =====
+local streamableComic = {id = "comic", library = "manga", title = "Comic", authors = {"Artist"}, format = "cbz", streamable = true, page_count = 5}
+
+test("the book dialog offers Stream only when the server marked the book streamable", function()
+    local plugin = H.newPlugin()
+    plugin:showBook(streamableComic)
+    local dialog = H.shown[#H.shown]
+    assert(H.findButton(dialog.buttons, "Stream"), "a streamable comic must offer Stream")
+    assert(H.findButton(dialog.buttons, "Download"), "Download must still be offered alongside Stream")
+
+    local notStreamable = {id = "n1", library = "books", title = "Neuromancer", authors = {"William Gibson"}, format = "epub"}
+    plugin:showBook(notStreamable)
+    local plain = H.shown[#H.shown]
+    assert(not H.findButton(plain.buttons, "Stream"), "a non-streamable book must not offer Stream")
+    assert(H.findButton(plain.buttons, "Download"), "Download is unaffected")
+end)
+
+test("Stream closes the dialog and opens a fullscreen ImageViewer sized to the page count", function()
+    local plugin = H.newPlugin()
+    plugin:showBook(streamableComic)
+    local dialog = H.shown[#H.shown]
+    local closedBefore = #H.closed
+    H.findButton(dialog.buttons, "Stream").callback()
+    eq(#H.closed, closedBefore + 1, "the book dialog should close")
+    local viewer = H.shown[#H.shown]
+    eq(viewer.fullscreen, true)
+    eq(viewer.images_list_nb, 5)
+end)
+
+test("the streamed page table fetches each page from the Bearer-gated koreader pages endpoint", function()
+    local plugin = H.newPlugin()
+    H.respond = function(req) return 200, "PAGE-BYTES" end
+    plugin:streamBook(streamableComic)
+    local viewer = H.shown[#H.shown]
+    local page = viewer.image[1]
+    local request = lastRequestFor("/api/koreader/v1/pages/manga/comic/0")
+    assert(request, "page 1 should fetch index 0 from the new endpoint")
+    assert(request.headers.Authorization:find("Bearer", 1, true), "the page fetch must use the device token")
+    assert(page and page._rendered_from == "PAGE-BYTES", "the fetched bytes should be handed to RenderImage")
+end)
+
+test("a failed page fetch falls back to the placeholder image instead of crashing", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 404, "" end
+    plugin:streamBook(streamableComic)
+    local viewer = H.shown[#H.shown]
+    local page = viewer.image[1]
+    assert(page and page._rendered_from_file, "a failed fetch should render the placeholder file")
+end)
+
+test("streaming resumes at the book's last-read page when known, otherwise opens at page 1", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, "PAGE-BYTES" end
+    plugin:streamBook({id = "comic", library = "manga", title = "Comic", format = "cbz", streamable = true, page_count = 5, last_page = 4})
+    eq(H.shown[#H.shown]._shown_image_num, 4, "known progress should resume at that page")
+
+    plugin:streamBook(streamableComic)
+    eq(H.shown[#H.shown]._shown_image_num, 1, "unknown progress opens at page 1")
+end)
+
 test("downloads are laid out as Series/<series>/<NN - title> and <author>/<title>, with safe names", function()
     local root = "/books"
     local plugin = H.newPlugin()

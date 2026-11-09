@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.10"
+BoboBooks.release = "1.8.11"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -1518,8 +1518,67 @@ function BoboBooks:showBook(book)
             end)
         end}
     end
-    dialog = ButtonDialog:new{title = table.concat(lines, "\n"), buttons = {{action}, {{text = _("Close"), callback = close}}}}
+    local buttons = {}
+    -- Streaming is server-gated (library PageStreaming plus the book's own page metadata; see
+    -- koReaderBookOf in koreader_browse.go) and is offered alongside, never instead of, Download.
+    if book.streamable then
+        buttons[#buttons + 1] = {{text = _("Stream"), callback = function() close(); self:streamBook(book) end}}
+    end
+    buttons[#buttons + 1] = {action}
+    buttons[#buttons + 1] = {{text = _("Close"), callback = close}}
+    dialog = ButtonDialog:new{title = table.concat(lines, "\n"), buttons = buttons}
     UIManager:show(dialog)
+end
+
+-- Opens a comic page-by-page without ever downloading or storing a file, the same way
+-- KOReader's own plugins/opds.koplugin/opdspse.lua streams OPDS-PSE: a lazy table whose
+-- metatable __index fetches one page's bytes (over this plugin's own Bearer-gated
+-- /api/koreader/v1/pages/{library}/{id}/{pageNumber} endpoint, zero-indexed, never the
+-- generic session/Basic-only /stream/ route) and decodes them with RenderImage, and
+-- ui/widget/imageviewer paginates through that table with its usual tap/swipe gestures.
+function BoboBooks:streamBook(book)
+    local RenderImage = require("ui/renderimage")
+    local base = config.server_url .. "/api/koreader/v1/pages/" .. url_encode(book.library) .. "/" .. url_encode(book.id) .. "/"
+    local count = tonumber(book.page_count) or 0
+    local page_table = {image_disposable = true}
+    setmetatable(page_table, {__index = function(_, key)
+        if type(key) ~= "number" then
+            return RenderImage:renderImageFile("resources/koreader.png", false)
+        end
+        local index = key - 1
+        local page_data = {}
+        socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT)
+        local called, reply, answer = pcall(http.request, {
+            url = base .. tostring(index),
+            method = "GET",
+            sink = ltn12.sink.table(page_data),
+            headers = {Authorization = "Bearer " .. config.token, ["Accept-Encoding"] = "identity"},
+        })
+        socketutil:reset_timeout()
+        local code = tonumber(answer)
+        if called and code == 200 then
+            local data = table.concat(page_data)
+            return RenderImage:renderImageData(data, #data, false) or RenderImage:renderImageFile("resources/koreader.png", false)
+        end
+        logger.dbg("BoboBooks:streamBook: page request failed:", called and answer or reply)
+        return RenderImage:renderImageFile("resources/koreader.png", false)
+    end})
+    local ImageViewer = require("ui/widget/imageviewer")
+    local viewer = ImageViewer:new{
+        image = page_table,
+        fullscreen = true,
+        with_title_bar = false,
+        image_disposable = false, -- the page table's own image_disposable covers each page instead
+        images_list_nb = count,
+    }
+    self:closeBrowsing()
+    UIManager:show(viewer)
+    local last_page = tonumber(book.last_page)
+    if last_page and last_page > 0 then
+        viewer:switchToImageNum(last_page)
+    else
+        viewer:switchToImageNum(1)
+    end
 end
 
 -- A page of the library: books, or series, authors and collections to open. It loads a screenful at a time.

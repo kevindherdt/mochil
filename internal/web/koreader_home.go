@@ -35,7 +35,7 @@ func (m *multiServer) koReaderHomeView(account, server string) koReaderHome {
 			entry := koReaderHomeBook{Title: view.Title, Authors: view.Authors, Fraction: view.Fraction}
 			switch view.LibraryKind {
 			case "books", "comics", "manga", "mixed":
-				book := koReaderBookOf(view.LibraryID, view.Book)
+				book := m.koReaderBookOf(account, view.LibraryID, view.Book)
 				entry.Book = &book
 			}
 			home.Continue = append(home.Continue, entry)

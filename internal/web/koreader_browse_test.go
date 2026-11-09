@@ -64,6 +64,58 @@ func TestKoReaderBookReadAlongMetadata(t *testing.T) {
 	}
 }
 
+func TestKoReaderBrowseAdvertisesStreamingOnlyWhenLibraryHasPageStreamingEnabled(t *testing.T) {
+	for _, pageStreaming := range []bool{false, true} {
+		server, token := updateTestServer(t)
+		backend := streamingBackend{book: catalog.Book{
+			ID: "comic", Path: "Comic.cbz", Title: "Comic", Format: "cbz",
+			MediaType: "application/vnd.comicbook+zip", PageCount: 3, PageMediaType: "image/jpeg",
+		}}
+		library := Library{ID: "manga", Name: "Manga", Kind: "manga", Store: backend, PageStreaming: pageStreaming}
+		server.libraries = []Library{library}
+		server.query = catalogquery.New([]catalogquery.Library{{ID: "manga", Name: "Manga", Kind: "manga", Store: backend}})
+		books := browseRequest(t, server, token, "kind=books")
+		if len(books.Books) != 1 {
+			t.Fatalf("pageStreaming=%v books=%+v", pageStreaming, books)
+		}
+		book := books.Books[0]
+		if book.Streamable != pageStreaming {
+			t.Fatalf("pageStreaming=%v streamable=%v", pageStreaming, book.Streamable)
+		}
+		wantPageCount := 0
+		if pageStreaming {
+			wantPageCount = 3
+		}
+		if book.PageCount != wantPageCount {
+			t.Fatalf("pageStreaming=%v page_count=%d", pageStreaming, book.PageCount)
+		}
+	}
+}
+
+func TestKoReaderBrowseResumesAtLastReadPageForStreamableBooks(t *testing.T) {
+	server, token := updateTestServer(t)
+	backend := streamingBackend{book: catalog.Book{
+		ID: "comic", Path: "Comic.cbz", Title: "Comic", Format: "cbz",
+		MediaType: "application/vnd.comicbook+zip", PageCount: 10, PageMediaType: "image/jpeg",
+	}}
+	library := Library{ID: "manga", Name: "Manga", Kind: "manga", Store: backend, PageStreaming: true}
+	server.libraries = []Library{library}
+	server.query = catalogquery.New([]catalogquery.Library{{ID: "manga", Name: "Manga", Kind: "manga", Store: backend}})
+
+	books := browseRequest(t, server, token, "kind=books")
+	if len(books.Books) != 1 || books.Books[0].LastPage != 0 {
+		t.Fatalf("with no reading position, last_page should be unset (page 1): %+v", books.Books)
+	}
+
+	if _, err := server.reading.Put("reader", reading.Position{LibraryID: "manga", BookID: "comic", Fraction: 0.5}, 0); err != nil {
+		t.Fatal(err)
+	}
+	books = browseRequest(t, server, token, "kind=books")
+	if len(books.Books) != 1 || books.Books[0].LastPage != 6 {
+		t.Fatalf("expected last_page=6 (50%% of 10 pages, 1-indexed): %+v", books.Books)
+	}
+}
+
 func TestPluginBrowseNeedsAPairedDeviceAndOnlyReads(t *testing.T) {
 	server, token := browseTestServer(t)
 	if response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/browse?kind=books", ""); response.Code != http.StatusUnauthorized {

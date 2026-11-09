@@ -1,6 +1,7 @@
 package web
 
 import (
+	"io"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -28,6 +29,16 @@ type koReaderBook struct {
 	Format      string   `json:"format"`
 	ReadAlong   bool     `json:"read_along,omitempty"`
 	Size        int64    `json:"size"`
+	// Streamable and PageCount mirror the OPDS-PSE gating already used for the generic feed
+	// (catalogue_http.go's bookView) and the Android app (androidPublicationPage): only a
+	// library with PageStreaming enabled, a backend that implements PageBackend, and a book
+	// with known comic pages can be streamed page-by-page via /api/koreader/v1/pages/....
+	Streamable bool `json:"streamable,omitempty"`
+	PageCount  int  `json:"page_count,omitempty"`
+	// LastPage is the 1-indexed page the account last read, computed from the same fraction-based
+	// progress-sync the plugin already pulls for "Continue reading" (reading.Store.Get). It is left
+	// out when there is no recorded position, so the plugin opens a fresh stream at page 1.
+	LastPage int `json:"last_page,omitempty"`
 }
 
 // koReaderGroup is a series, author or collection the plugin can open.
@@ -59,6 +70,27 @@ func koReaderBookOf(libraryID string, book catalog.Book) koReaderBook {
 		authors = []string{}
 	}
 	return koReaderBook{ID: book.ID, Library: libraryID, Title: book.Title, Authors: authors, Series: book.Series, SeriesIndex: book.SeriesIndex, Format: format, ReadAlong: book.ReadAlong, Size: book.Size}
+}
+
+// koReaderBookOf is the method form used by every production call site: it fills in the
+// Streamable/PageCount/LastPage fields using the real Library (koReaderBookOf the free function
+// has no access to Library.PageStreaming, the backend's PageBackend capability, or the account's
+// reading position, which is why the test helper above calls it directly without those fields).
+func (m *multiServer) koReaderBookOf(account, libraryID string, book catalog.Book) koReaderBook {
+	out := koReaderBookOf(libraryID, book)
+	if lib, ok := m.library(libraryID); ok && lib.PageStreaming && book.PageCount > 0 && book.PageMediaType != "" {
+		if _, capable := catalog.PageCapability(lib.Store); capable {
+			out.Streamable = true
+			out.PageCount = book.PageCount
+			if m.reading != nil {
+				if position, found := m.reading.Get(account, libraryID, book.ID); found && position.Fraction > 0 {
+					page := int(position.Fraction*float64(book.PageCount)) + 1
+					out.LastPage = min(max(page, 1), book.PageCount)
+				}
+			}
+		}
+	}
+	return out
 }
 
 func koReaderPage(r *http.Request) (offset, limit int) {
@@ -113,7 +145,7 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 			}
 			out.Kind, out.Total = "books", len(resolved)
 			for _, entry := range resolved[min(offset, len(resolved)):min(offset+limit, len(resolved))] {
-				out.Books = append(out.Books, koReaderBookOf(entry.library.ID, entry.book))
+				out.Books = append(out.Books, m.koReaderBookOf(account, entry.library.ID, entry.book))
 			}
 			return out, true
 		}
@@ -150,7 +182,7 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 	result := m.query.Books(request)
 	out.Kind, out.Total = "books", result.Total
 	for _, item := range result.Items {
-		out.Books = append(out.Books, koReaderBookOf(item.LibraryID, item.Book))
+		out.Books = append(out.Books, m.koReaderBookOf(account, item.LibraryID, item.Book))
 	}
 	return out, true
 }
@@ -252,4 +284,65 @@ func (m *multiServer) serveKoReaderDownload(w http.ResponseWriter, r *http.Reque
 	w.Header().Set("Content-Type", mediaType)
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(filepath.Base(book.Path)))
 	http.ServeContent(w, r, filepath.Base(book.Path), book.Modified, acquisition.Reader)
+}
+
+// serveKoReaderPage serves one OPDS-PSE comic page over the Bearer-gated KOReader API:
+// /api/koreader/v1/pages/{library}/{id}/{page}. It mirrors android_devices.go's
+// androidPublicationPage (itself mirroring web.go's session/Basic-only streamPage) so the
+// BoboBooks KOReader plugin's lazy page table (core.lua, modeled on upstream
+// plugins/opds.koplugin/opdspse.lua) can fetch pages with its device Bearer token, which
+// the generic session/Basic-gated /stream/{id} route never accepts.
+func (m *multiServer) serveKoReaderPage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	remainder := strings.TrimPrefix(r.URL.Path, "/api/koreader/v1/pages/")
+	bookPath, pageSegment, ok := cutLastSlash(remainder)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	library, book, ok := m.findBook(bookPath)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	backend, ok := catalog.PageCapability(library.Store)
+	if !library.PageStreaming || !ok {
+		http.NotFound(w, r)
+		return
+	}
+	index, err := strconv.Atoi(pageSegment)
+	if err != nil || index < 0 || index >= book.PageCount {
+		http.Error(w, "Invalid page", http.StatusBadRequest)
+		return
+	}
+	page, err := backend.Page(r.Context(), book, index)
+	if err != nil {
+		http.Error(w, "Page is temporarily unavailable", http.StatusBadGateway)
+		return
+	}
+	defer page.Reader.Close()
+	if page.MediaType == "" {
+		http.Error(w, "Unsupported page image", http.StatusUnsupportedMediaType)
+		return
+	}
+	w.Header().Set("Content-Type", page.MediaType)
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	if page.Size >= 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(page.Size, 10))
+	}
+	_, _ = io.Copy(w, page.Reader)
+}
+
+// cutLastSlash splits "{library}/{id}/{page}" into ("{library}/{id}", "{page}") at the final
+// slash, since findBook expects the library/id pair and library or book IDs cannot themselves
+// contain an unescaped slash.
+func cutLastSlash(remainder string) (bookPath, last string, ok bool) {
+	index := strings.LastIndex(remainder, "/")
+	if index < 0 {
+		return "", "", false
+	}
+	return remainder[:index], remainder[index+1:], true
 }

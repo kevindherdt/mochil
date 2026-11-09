@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.44",
+      "date": "2026-11-09",
+      "new": [
+        "The BoboBooks KOReader plugin can now stream a comic or manga chapter page by page, without downloading the archive first, using the same OPDS-PSE mechanism KOReader's own built-in OPDS browser uses: a Stream option appears next to Download when a library has page streaming enabled, and reopening a streamed book resumes at the last page read"
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.99",
       "date": "2026-11-08",

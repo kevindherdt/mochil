@@ -83,6 +83,17 @@ preload("ui/widget/infomessage", Widget:extend{})
 preload("ui/widget/buttondialog", Widget:extend{})
 preload("ui/widget/inputdialog", Widget:extend{getInputText = function(self) return self.input_text end})
 preload("ui/widget/pathchooser", Widget:extend{})
+-- ImageViewer: KOReader's full-screen paginated image widget, used by Stream. The test harness
+-- keeps it minimal (no real rendering); tests inspect the fields the plugin passed in.
+preload("ui/widget/imageviewer", Widget:extend{
+    switchToImageNum = function(self, num) self._shown_image_num = num end,
+})
+-- RenderImage: in real KOReader this decodes bytes into a bitmap. The stand-in just remembers
+-- what it was given, so a test can tell a successful page fetch from the error placeholder.
+preload("ui/renderimage", {
+    renderImageData = function(_, data, _, _) return {_rendered_from = data} end,
+    renderImageFile = function(_, path, _) return {_rendered_from_file = path} end,
+})
 H.opened = {}
 preload("apps/reader/readerui", {showReader = function(_, path) H.opened[#H.opened + 1] = path end})
 preload("device", {model = "TestReader", home_dir = "/tmp/bobobooks-test-home", screen = {getWidth = function() return 600 end, getHeight = function() return 800 end, scaleBySize = function(_, n) return n end}})
