@@ -463,6 +463,45 @@ test("an update that is installed but not running is visible in the menu", funct
     G_reader_settings:saveSetting("bobobooks_installed_version", nil)
 end)
 
+test("the menu offers highlight export actions, book-scoped ones gated on an open book", function()
+    local plugin = H.newPlugin()
+    local entries = plugin:menuEntries()
+    local function find(label) for _, entry in ipairs(entries) do if entry.text == label then return entry end end end
+    local notes = find("Export this book's highlights to Notes")
+    local backup = find("Back up all my highlights")
+    assert(notes and notes.callback, "a menu entry must export this book's highlights to Notes")
+    assert(notes.enabled_func and notes.enabled_func() == true, "exporting to Notes needs an open book")
+    assert(backup and backup.callback, "a menu entry must back up all highlights")
+    assert(backup.enabled_func == nil, "backing up all highlights needs no open book")
+end)
+
+test("push, pull and sync-highlights are registered as gesture-bindable Dispatcher actions", function()
+    local plugin = H.newPlugin()
+    plugin:onDispatcherRegisterActions()
+    local push = H.registered_actions["bobobooks_push"]
+    local pull = H.registered_actions["bobobooks_pull"]
+    local sync = H.registered_actions["bobobooks_sync_highlights"]
+    assert(push and push.event and push.general == true, "push must be a general, gesture-bindable action")
+    assert(pull and pull.event and pull.general == true, "pull must be a general, gesture-bindable action")
+    assert(sync and sync.event and sync.general == true, "sync highlights must be a general, gesture-bindable action")
+end)
+
+test("the Dispatcher-registered events trigger the matching push/pull/sync action", function()
+    local plugin = H.newPlugin()
+    plugin:onDispatcherRegisterActions()
+    plugin["on" .. H.registered_actions["bobobooks_push"].event](plugin)
+    eq(H.requests[#H.requests].method, "PUT", "the push gesture must push")
+    H.respond = function() return 200, H.encode{position = {koreader_locator = "/body/DocFragment[1]/p[1]", updated_at = 1, fraction = 0.1}} end
+    plugin["on" .. H.registered_actions["bobobooks_pull"].event](plugin)
+    eq(H.events[#H.events] and H.events[#H.events].name, "GotoXPointer", "the pull gesture must pull")
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision = 1, applied = {}} end
+        return 200, H.encode{revision = 1, applied = {}, conflicts = {}}
+    end
+    plugin["on" .. H.registered_actions["bobobooks_sync_highlights"].event](plugin)
+    assert(fired("/annotations/"), "the sync-highlights gesture must sync annotations")
+end)
+
 test("the loader starts the plugin from its core", function()
     local class = startLoader(loaderFolder(H.core_source_for_loader()))
     eq(type(class.push), "function")
@@ -1717,6 +1756,43 @@ test("an empty 200 response is rejected instead of being saved and owned as a bo
     assert(H.shown[#H.shown].text:find("empty", 1, true) or H.shown[#H.shown].text:find("no data", 1, true), "the failure must say the download was empty")
 end)
 
+test("Back up all highlights saves the export to a file in the download folder", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, "EXPORTED-JSON" end
+    plugin:backupHighlights()
+    assert(fired("/api/koreader/v1/annotations/export"), "the export endpoint must be requested")
+    local message = H.shown[#H.shown]
+    local path = message.text:match("(/%S+%.json)")
+    assert(path, "the confirmation should name the saved file: " .. tostring(message.text))
+    eq(H.read(path), "EXPORTED-JSON")
+end)
+
+test("a failed highlight backup says what happened and saves nothing", function()
+    downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function() return 404, "" end
+    plugin:backupHighlights()
+    assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
+end)
+
+test("Export highlights to Notes posts to the book's notes endpoint and confirms", function()
+    local plugin = H.newPlugin()
+    H.respond = function(req) return 201, H.encode{slug = "annotations-a-book"} end
+    plugin:exportHighlightsToNotes(true)
+    local request = H.requests[#H.requests]
+    assert(request.url:find("/notes", 1, true), "must post to the notes endpoint")
+    assert(request.method == "POST")
+    assert(H.shown[#H.shown].text:find("xported", 1, true), H.shown[#H.shown].text)
+end)
+
+test("a failed Notes export says what happened", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 409, "" end
+    plugin:exportHighlightsToNotes(true)
+    assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
+end)
+
 test("a failed download leaves no file behind and says what happened", function()
     local root = downloadFolder()
     local plugin = H.newPlugin()
@@ -1946,6 +2022,21 @@ test("Library opens the list of libraries, and a library offers books, series an
         row(library, "All books").callback()
         assert(lastRequestFor("kind=books") and lastRequestFor("library=light-novels"), "books too")
     end
+end)
+
+test("a library page offers a Continue reading here filter scoped to just that library", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, libraryHome{booksLibrary, lightNovels}, true)
+    row(page, "Libraries").callback()
+    local list = H.shown[#H.shown]
+    row(list, "Light novels").callback()
+    local library = H.shown[#H.shown]
+    local continueRow = row(library, "Continue reading here")
+    assert(continueRow and continueRow.callback, "a library page must offer a scoped continue-reading entry")
+    continueRow.callback()
+    local continueList = H.shown[#H.shown]
+    assert(lastRequestFor("library=light-novels") and lastRequestFor("/continue"), "the continue list must be filtered to this library")
+    assert(tostring(continueList.title):find("Light novels", 1, true), "the scoped list should say which library it is")
 end)
 
 test("with one library there is nothing to choose, and empty collections are not offered", function()

@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.12"
+BoboBooks.release = "1.9.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -56,6 +56,19 @@ function BoboBooks:init()
     self.annotation_sync_callback = function() if self:syncPolicy() ~= "manual" then self:syncAnnotations(false) end end
     self.ui.menu:registerToMainMenu(self)
 end
+
+-- Lets any gesture (multiswipe, tap zone, physical button) trigger push/pull/sync-highlights without
+-- opening the menu, the same registration pattern KOReader's own stock plugins use (e.g. hello.koplugin).
+function BoboBooks:onDispatcherRegisterActions()
+    local Dispatcher = require("dispatcher")
+    Dispatcher:registerAction("bobobooks_push", {category="none", event="BoboBooksPush", title=_("BoboBooks: push reading position"), general=true})
+    Dispatcher:registerAction("bobobooks_pull", {category="none", event="BoboBooksPull", title=_("BoboBooks: pull reading position"), general=true})
+    Dispatcher:registerAction("bobobooks_sync_highlights", {category="none", event="BoboBooksSyncHighlights", title=_("BoboBooks: sync highlights"), general=true})
+end
+
+function BoboBooks:onBoboBooksPush() self:push(true) end
+function BoboBooks:onBoboBooksPull() self:pull(true) end
+function BoboBooks:onBoboBooksSyncHighlights() self:syncAnnotations(true) end
 
 function BoboBooks:digest()
     local saved = self.ui.doc_settings:readSetting("partial_md5_checksum")
@@ -550,6 +563,62 @@ function BoboBooks:currentPosition()
     return progress, percentage
 end
 
+-- Saves a full backup of every highlight/note this account has, as the server's own JSON export, to the download
+-- folder. Book-independent: unlike syncing, no document needs to be open.
+function BoboBooks:backupHighlights()
+    local raw, err = self:fetchRaw("/api/koreader/v1/annotations/export", 8 * 1024 * 1024)
+    if not raw then
+        UIManager:show(InfoMessage:new{text=_("Could not back up highlights: ") .. BoboBooks.describeFailure(err), timeout=5})
+        return
+    end
+    local root = BoboBooks.downloadRoot()
+    if not util.pathExists(root) then util.makePath(root) end
+    local path = root .. "/bobobooks-annotations-" .. os.date("%Y%m%d-%H%M%S") .. ".json"
+    local file = io.open(path, "wb")
+    if not file then
+        UIManager:show(InfoMessage:new{text=_("Could not write the backup file."), timeout=5})
+        return
+    end
+    file:write(raw)
+    file:close()
+    UIManager:show(InfoMessage:new{text=_("Highlights backed up to ") .. path, timeout=5})
+end
+
+-- Renders this book's highlights into a page of the server's own Notes/wiki feature (Markdown, viewed on the
+-- server, not opened as a file here) via the Bearer-gated digest route, mirroring the browser-facing endpoint.
+function BoboBooks:exportHighlightsToNotes(interactive)
+    if not self.ui or not self.ui.document then
+        if interactive then UIManager:show(InfoMessage:new{text=_("Open a book to export its highlights."), timeout=4}) end
+        return
+    end
+    local digest = self:digest()
+    if not digest then
+        if interactive then UIManager:show(InfoMessage:new{text=_("Could not identify this book."), timeout=4}) end
+        return
+    end
+    local sink, payload = {}, "{}"
+    socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT)
+    local called, reply, answer = pcall(http.request, {
+        url = config.server_url .. "/api/koreader/v1/annotations/" .. digest .. "/notes",
+        method = "POST", sink = ltn12.sink.table(sink), source = ltn12.source.string(payload),
+        headers = {Authorization = "Bearer " .. config.token, ["Content-Type"] = "application/json", ["Content-Length"] = tostring(#payload)},
+    })
+    socketutil:reset_timeout()
+    local code = tonumber(answer)
+    if called and code == 201 then
+        if interactive then UIManager:show(InfoMessage:new{text=_("Highlights exported to Notes."), timeout=4}) end
+        return
+    end
+    if interactive then
+        local reason
+        if code == 404 then reason = _("This book is not linked yet. Sync its highlights first.")
+        elseif code == 409 then reason = _("This book has no highlights to export.")
+        elseif code == 413 then reason = _("These highlights are too large to export.")
+        else reason = BoboBooks.describeFailure(called and (code and ("http " .. code) or answer) or reply) end
+        UIManager:show(InfoMessage:new{text=_("Could not export highlights: ") .. reason, timeout=5})
+    end
+end
+
 -- A book marked finished in KOReader (the end-of-book prompt, or the book status) counts as read in BoboBooks even
 -- when the last page was not reached.
 function BoboBooks:markedFinished()
@@ -927,6 +996,8 @@ function BoboBooks:menuEntries()
         {text=_("Pull reading position"),enabled_func=has_book,callback=function() self:pull(true) end},
         {text=_("Push reading position"),enabled_func=has_book,callback=function() self:push(true) end},
         {text=_("Sync highlights"),enabled_func=has_book,callback=function() self:syncAnnotations(true) end},
+        {text=_("Export this book's highlights to Notes"),enabled_func=has_book,callback=function() self:exportHighlightsToNotes(true) end},
+        {text=_("Back up all my highlights"),callback=function() self:backupHighlights() end},
         {text_func=function()
             local installed = G_reader_settings:readSetting("bobobooks_installed_version")
             if installed and BoboBooks.isNewerVersion(installed, BoboBooks.release) then
@@ -944,6 +1015,9 @@ function BoboBooks:menuEntries()
 end
 
 -- ===== the home page: a full-screen, text-first list (the page behind the BoboBooks tab) =====
+local function url_encode(text)
+    return (tostring(text):gsub("[^%w%-_%.~]", function(char) return string.format("%%%02X", char:byte()) end))
+end
 local function percent(fraction) return string.format("%d%%", math.floor((tonumber(fraction) or 0) * 100 + 0.5)) end
 local function plural(count, one, many) return tostring(count) .. " " .. (count == 1 and one or many) end
 
@@ -1003,7 +1077,7 @@ function BoboBooks:homeRows(home, failure)
 end
 
 -- Load the complete Continue reading list in bounded server pages.
-function BoboBooks:showContinue(home)
+function BoboBooks:showContinue(home, library, library_name)
     local Menu = require("ui/widget/menu")
     local Screen = require("device").screen
     local state = {entries = {}, offset = 0, total = 0}
@@ -1042,16 +1116,18 @@ function BoboBooks:showContinue(home)
     end
 
     fetch = function(offset)
+        local resource = "continue?limit=30&offset=" .. offset
+        if library then resource = resource .. "&library=" .. url_encode(library) end
         local called, result, err = BoboBooks.whileLoading(_("Loading…"), function()
             self.deadline = os.time() + 10
-            local worked, answer, why = pcall(self.request, self, "GET", nil, true, "continue?limit=30&offset=" .. offset, true)
+            local worked, answer, why = pcall(self.request, self, "GET", nil, true, resource, true)
             self.deadline = nil
             return worked, answer, why
         end)
         local total = result and tonumber(result.total)
         if not called or type(result) ~= "table" or type(result.continue) ~= "table" or not total or total < 0
             or (offset < total and #result.continue == 0) then
-            if offset == 0 then state.entries = type(home.continue) == "table" and home.continue or {} end
+            if offset == 0 then state.entries = (not library and type(home) == "table" and type(home.continue) == "table") and home.continue or {} end
             local reason = called and err or nil
             if reason == "http_404" or reason == "http_405" then state.failure = _("This server may not support the full list.")
             elseif reason == "expired" then state.failure = _("Authentication expired.")
@@ -1066,7 +1142,8 @@ function BoboBooks:showContinue(home)
     end
 
     fetch(0)
-    widget = Menu:new{title = _("Continue reading"), item_table = render(), is_borderless = true,
+    local title = library_name and (_("Continue reading") .. " · " .. library_name) or _("Continue reading")
+    widget = Menu:new{title = title, item_table = render(), is_borderless = true,
         is_popout = false, covers_fullscreen = true, single_line = false,
         width = Screen:getWidth(), height = Screen:getHeight(),
         close_callback = function() UIManager:close(widget) end}
@@ -1367,10 +1444,6 @@ end
 
 -- ===== browsing the library and downloading books =====
 local BROWSE_PAGE = 30
-
-local function url_encode(text)
-    return (tostring(text):gsub("[^%w%-_%.~]", function(char) return string.format("%%%02X", char:byte()) end))
-end
 
 -- A name that is safe as a file or folder name on every file system KOReader runs on.
 function BoboBooks.cleanName(text, maximum)
@@ -1789,6 +1862,9 @@ function BoboBooks:showLibrary(library)
     if (tonumber(library.collections) or 0) > 0 then
         items[#items + 1] = {text = _("Collections"), mandatory = tostring(library.collections), callback = open("collections", _("Collections"))}
     end
+    items[#items + 1] = {text = _("Continue reading here"), callback = function()
+        self:showContinue(nil, library.library or library.id, tostring(library.name))
+    end}
     widget = Menu:new{
         title = tostring(library.name), item_table = items, is_borderless = true, is_popout = false, covers_fullscreen = true, single_line = true,
         width = Screen:getWidth(), height = Screen:getHeight(),
@@ -1852,7 +1928,8 @@ end
 local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=true}
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
-        "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary"} do
+        "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
+        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))

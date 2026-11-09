@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.51",
+      "date": "2026-11-09",
+      "added": [
+        "KOReader plugin 1.9.0: a library's own page now offers a Continue-reading list scoped to just that library; push, pull and sync-highlights are registered as gesture-bindable Dispatcher actions so a swipe/tap-zone/button can trigger them without opening the menu; new menu actions export a book's highlights to the server's Notes feature and back up every highlight to a local JSON file",
+        "KOReader plugin: a failed streamed comic/manga page now shows a one-time-per-page notice instead of a silent generic placeholder",
+        "New Bearer-gated KOReader endpoints: GET /api/koreader/v1/annotations/export (full account highlight backup) and POST /api/koreader/v1/annotations/{digest}/notes (render a linked book's highlights into the server's Notes feature)"
+      ],
+      "fixed": [
+        "KOReader plugin: downloadBook no longer treats a successfully-fetched but empty (0-byte) response as a valid book; fetchRaw correctly reports an oversized response instead of silently returning an empty string"
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.105",
       "date": "2026-11-09",

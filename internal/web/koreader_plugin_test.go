@@ -17,12 +17,14 @@ import (
 
 	"opdshelf/internal/accounts"
 	"opdshelf/internal/acquisition"
+	"opdshelf/internal/annotations"
 	"strings"
 	"testing"
 	"time"
 
 	"opdshelf/internal/catalog"
 	"opdshelf/internal/reading"
+	"opdshelf/internal/wiki"
 )
 
 func TestKoReaderDeviceTokensSupportMultipleDevicesAndPersistence(t *testing.T) {
@@ -589,5 +591,88 @@ func TestPluginProgressReportsDigestLinkStoreFailure(t *testing.T) {
 	server.koReaderPlugin(response, request)
 	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
 		t.Fatalf("failed digest link = %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestKoReaderPluginCanExportAllAnnotations(t *testing.T) {
+	server, token := browseTestServer(t)
+	store, err := annotations.Open(filepath.Join(t.TempDir(), "annotations.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.annotations = store
+	if _, err := store.Apply("reader", "books", "a1", []annotations.Change{
+		{Annotation: annotations.Annotation{ID: "mark", Kind: "highlight", Quote: "a quote", CreatedAt: 1, UpdatedAt: 1}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/annotations/export", token)
+	if response.Code != http.StatusOK {
+		t.Fatalf("export = %d %s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), "a quote") {
+		t.Fatalf("export should contain the reader's highlight, got %s", response.Body.String())
+	}
+}
+
+func TestKoReaderPluginRejectsExportWithoutAnnotationSupport(t *testing.T) {
+	server, token := browseTestServer(t)
+	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/annotations/export", token)
+	if response.Code != http.StatusNotImplemented {
+		t.Fatalf("export without a store = %d %s, want 501", response.Code, response.Body.String())
+	}
+}
+
+func TestKoReaderPluginCanExportALinkedBooksHighlightsToNotes(t *testing.T) {
+	server, token := browseTestServer(t)
+	annotationStore, err := annotations.Open(filepath.Join(t.TempDir(), "annotations.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.annotations = annotationStore
+	wikiStore, err := wiki.Open(filepath.Join(t.TempDir(), "wiki.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.wiki = wikiStore
+	server.readingSync = reading.NewSyncCoordinator(server.reading)
+	document := strings.Repeat("ab", 16)
+	if _, err := server.readingSync.Link("reader", "books", "a1", document); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := annotationStore.Apply("reader", "books", "a1", []annotations.Change{
+		{Annotation: annotations.Annotation{ID: "mark", Kind: "highlight", Quote: "a quote", CreatedAt: 1, UpdatedAt: 1}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/koreader/v1/annotations/"+document+"/notes", strings.NewReader("{}"))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("notes export = %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestKoReaderPluginRefusesNotesExportForAnUnlinkedDocument(t *testing.T) {
+	server, token := browseTestServer(t)
+	annotationStore, err := annotations.Open(filepath.Join(t.TempDir(), "annotations.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.annotations = annotationStore
+	wikiStore, err := wiki.Open(filepath.Join(t.TempDir(), "wiki.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.wiki = wikiStore
+	server.readingSync = reading.NewSyncCoordinator(server.reading)
+	document := strings.Repeat("cd", 16)
+	request := httptest.NewRequest(http.MethodPost, "/api/koreader/v1/annotations/"+document+"/notes", strings.NewReader("{}"))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("unlinked notes export = %d %s, want 404", response.Code, response.Body.String())
 	}
 }

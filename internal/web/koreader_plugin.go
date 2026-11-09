@@ -299,6 +299,28 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"connected": true, "account": account, "server": strings.TrimRight(m.cfg.PublicURL, "/")})
 		return
 	}
+	if annotationRequest && m.annotations == nil {
+		http.Error(w, "Annotation sync is unavailable", http.StatusNotImplemented)
+		return
+	}
+	if annotationRequest && r.URL.Path == "/api/koreader/v1/annotations/export" {
+		m.exportAnnotations(w, r, account)
+		return
+	}
+	if annotationRequest && strings.HasSuffix(r.URL.Path, "/notes") {
+		digest := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/koreader/v1/annotations/"), "/notes"))
+		if !koSyncDocumentID.MatchString(digest) {
+			http.Error(w, "Invalid document", 400)
+			return
+		}
+		position, exists := m.readingSync.FindDocument(account, digest)
+		if !exists {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "book_not_linked"})
+			return
+		}
+		m.annotationsToNotes(w, r, account, position.LibraryID, position.BookID)
+		return
+	}
 	prefix := "/api/koreader/v1/progress/"
 	if annotationRequest {
 		prefix = "/api/koreader/v1/annotations/"

@@ -83,6 +83,8 @@ preload("ui/widget/infomessage", Widget:extend{})
 preload("ui/widget/buttondialog", Widget:extend{})
 preload("ui/widget/inputdialog", Widget:extend{getInputText = function(self) return self.input_text end})
 preload("ui/widget/pathchooser", Widget:extend{})
+H.registered_actions = {}
+preload("dispatcher", {registerAction = function(self, name, spec) H.registered_actions[name] = spec end})
 -- ImageViewer: KOReader's full-screen paginated image widget, used by Stream. The test harness
 -- keeps it minimal (no real rendering); tests inspect the fields the plugin passed in.
 preload("ui/widget/imageviewer", Widget:extend{
@@ -327,6 +329,7 @@ function H.reset()
     H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events, H.closed, H.sink_result, H.sink_error = {}, {}, {}, {}, {}, {}, {}, nil, nil
     H.opened = {}
     H.respond = function() return 200, "{}" end
+    H.registered_actions = {}
 end
 
 local store = {}
