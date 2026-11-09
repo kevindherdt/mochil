@@ -2,14 +2,126 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
+
+func TestCoverCacheMaintainLeavesSourceWhenDestinationStatFails(t *testing.T) {
+	cache := newCoverCache(t.TempDir(), 1<<30, 300, 450, 75, nil)
+	legacy := cache.legacyPath("books", "loop")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, testJPEG(t, 400, 600, 11), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	destination := cache.path("books", "loop")
+	if err := os.Symlink(destination, destination); err != nil {
+		t.Fatal(err)
+	}
+
+	cache.maintain(context.Background())
+
+	if _, err := os.Stat(legacy); err != nil {
+		t.Fatalf("maintenance removed the source after destination stat failed: %v", err)
+	}
+	if info, err := os.Lstat(destination); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("maintenance replaced the uninspectable destination: info=%v err=%v", info, err)
+	}
+}
+
+func TestCoverCacheMaintainSkipsEvictionScanWhenCacheIsStable(t *testing.T) {
+	cache := newCoverCache(t.TempDir(), 1<<30, 300, 450, 75, nil)
+	path := cache.path("books", "stable")
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	data := []byte("already optimized")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cache.mu.Lock()
+	cache.size = int64(len(data))
+	cache.sizeReady = true
+	cache.mu.Unlock()
+
+	evictions := 0
+	cache.evictHook = func() { evictions++ }
+	cache.maintain(context.Background())
+	if evictions != 0 {
+		t.Fatalf("stable maintenance ran %d full eviction scans, want none", evictions)
+	}
+}
+
+func TestCoverCacheMaintainDoesNotHoldLockDuringOptimize(t *testing.T) {
+	cache := newCoverCache(t.TempDir(), 0, 300, 450, 75, nil)
+	legacy := cache.legacyPath("books", "slow")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, testJPEG(t, 400, 600, 9), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	releaseOptimize := func() { releaseOnce.Do(func() { close(release) }) }
+	cache.optimizeHook = func() {
+		close(started)
+		<-release
+	}
+
+	done := make(chan struct{})
+	go func() {
+		cache.maintain(context.Background())
+		close(done)
+	}()
+	defer func() {
+		releaseOptimize()
+		<-done
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("maintenance optimization never started")
+	}
+
+	lockAcquired := make(chan struct{})
+	go func() {
+		cache.mu.Lock()
+		cache.mu.Unlock()
+		close(lockAcquired)
+	}()
+	defer func() {
+		releaseOptimize()
+		<-done
+		<-lockAcquired
+	}()
+	select {
+	case <-lockAcquired:
+	case <-time.After(200 * time.Millisecond):
+		releaseOptimize()
+		t.Fatal("cover cache lock was held during maintenance image optimization")
+	}
+
+	releaseOptimize()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("maintenance never completed")
+	}
+	if _, err := os.Stat(cache.path("books", "slow")); err != nil {
+		t.Fatalf("maintenance did not write the optimized cover: %v", err)
+	}
+}
 
 // TestCoverCacheReadDoesNotHoldLockDuringOptimize guards against read()
 // holding c.mu across the CPU-bound decode/resize/encode on a cache miss,

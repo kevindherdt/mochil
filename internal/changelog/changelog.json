@@ -2,6 +2,26 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.105",
+      "date": "2026-11-09",
+      "fixed": [
+        "Hands-free microphone lifecycle changes are serialized so rapid or overlapping start/stop calls cannot strand a recorder; delayed audio from earlier sessions is ignored, and microphone startup failures release the recorder and audio effects"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.49",
+      "date": "2026-11-09",
+      "performance": [
+        "Background cover-cache maintenance now decodes and resizes covers outside the cache lock, and skips a full eviction scan when the cache is already within its limit",
+        "Episodes loaded from multiple TV/anime seasons are deduplicated by ID without repeatedly scanning the growing list"
+      ],
+      "fixed": [
+        "A season response that arrives after changing the video view no longer overwrites the current shelf"
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.104",
       "date": "2026-11-09",
       "fixed": [

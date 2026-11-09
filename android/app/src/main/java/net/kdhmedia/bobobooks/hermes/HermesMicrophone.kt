@@ -18,7 +18,8 @@ import kotlin.math.sqrt
  */
 class HermesMicrophone(private val handlers: TalkHandlers) : TalkMicrophone {
     private val main = Handler(Looper.getMainLooper())
-    private val vad = HermesVad()
+    @Volatile private var vad = HermesVad()
+    private val captureRunGate = CaptureRunGate()
     @Volatile private var running = false
     @Volatile private var muted = false
     @Volatile private var pickier = false
@@ -26,9 +27,11 @@ class HermesMicrophone(private val handlers: TalkHandlers) : TalkMicrophone {
     private var record: AudioRecord? = null
     private var effects: List<android.media.audiofx.AudioEffect> = emptyList()
 
+    @Synchronized
     @SuppressLint("MissingPermission") // The screen asks for the permission before it starts the microphone.
     override fun start() {
         if (running) return
+        val run = captureRunGate.start()
         val minimum = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val audio = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minimum, BLOCK * 8))
         if (audio.state != AudioRecord.STATE_INITIALIZED) { audio.release(); throw IllegalStateException("The microphone could not be opened") }
@@ -37,39 +40,51 @@ class HermesMicrophone(private val handlers: TalkHandlers) : TalkMicrophone {
             if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(audio.audioSessionId)?.also { it.enabled = true } else null,
         )
         record = audio
-        vad.reset()
+        val runVad = HermesVad()
+        vad = runVad
         running = true
-        audio.startRecording()
+        startCaptureOrCleanup(start = { audio.startRecording() }) {
+            captureRunGate.stop()
+            running = false
+            effects.forEach { runCatching { it.release() } }
+            effects = emptyList()
+            record = null
+            runCatching { audio.release() }
+        }
         worker = thread(name = "hermes-microphone", isDaemon = true) {
-            // An error on this thread would close the whole app, so every failure is reported instead (the microphone
-            // can be taken away by a call, a Bluetooth change or another app).
-            try { loop(audio) } catch (error: Throwable) { if (running) { running = false; main.post { handlers.onError(error) } } }
+            // A blocked old read can finish after stop() and a fast restart; its error belongs only to that capture run.
+            try { loop(audio, run, runVad) } catch (error: Throwable) {
+                if (captureRunGate.isCurrent(run)) main.post {
+                    if (captureRunGate.isCurrent(run)) handlers.onError(error)
+                }
+            }
         }
     }
 
-    private fun loop(audio: AudioRecord) {
+    private fun loop(audio: AudioRecord, run: Int, vad: HermesVad) {
         val block = ShortArray(BLOCK)
         var preroll = ArrayDeque<ShortArray>()
         var utterance: MutableList<ShortArray>? = null
-        while (running) {
+        while (captureRunGate.isCurrent(run)) {
             var read = 0
-            while (read < BLOCK && running) {
+            while (read < BLOCK && captureRunGate.isCurrent(run)) {
                 val count = audio.read(block, read, BLOCK - read)
                 if (count == AudioRecord.ERROR_DEAD_OBJECT) throw IllegalStateException("The microphone was taken by another app")
-                if (count <= 0) { if (!running) return; Thread.sleep(5); continue }
+                if (count <= 0) { if (!captureRunGate.isCurrent(run)) return; Thread.sleep(5); continue }
                 read += count
             }
-            if (!running) return
+            if (!captureRunGate.isCurrent(run)) return
             if (muted) { vad.reset(); utterance = null; preroll.clear(); continue }
             var sum = 0.0
             for (sample in block) { val v = sample / 32768.0; sum += v * v }
             val event = vad.feed(sqrt(sum / BLOCK), BLOCK_MS)
+            if (!captureRunGate.isCurrent(run)) return
             val copy = block.copyOf()
             if (utterance != null) utterance.add(copy) else { preroll.addLast(copy); if (preroll.size > PREROLL) preroll.removeFirst() }
             when {
                 event == HermesVad.Event.Start -> {
                     utterance = preroll.toMutableList(); preroll = ArrayDeque()
-                    main.post { handlers.onSpeechStart() }
+                    main.post { if (captureRunGate.isCurrent(run)) handlers.onSpeechStart() }
                 }
                 event == HermesVad.Event.End && utterance != null -> {
                     // Keep only a little of the closing silence.
@@ -80,13 +95,15 @@ class HermesMicrophone(private val handlers: TalkHandlers) : TalkMicrophone {
                     blocks.forEachIndexed { i, b -> b.copyInto(pcm, i * BLOCK) }
                     val wav = encodeWav16k(pcm)
                     val ms = (blocks.size * BLOCK_MS).toInt()
-                    main.post { handlers.onUtterance(wav, ms) }
+                    main.post { if (captureRunGate.isCurrent(run)) handlers.onUtterance(wav, ms) }
                 }
             }
         }
     }
 
+    @Synchronized
     override fun stop() {
+        captureRunGate.stop()
         running = false
         effects.forEach { runCatching { it.release() } }
         effects = emptyList()

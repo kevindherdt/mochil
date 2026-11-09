@@ -6,6 +6,10 @@ import { createVideoPlayer } from "./video-player.js?v=13";
 import { mountVideoLibrary } from "./video-library-template.js?v=2";
 import { bindVideoShowPreferences } from "./video-show-preferences.js?v=2";
 import { cleanVideoTitle } from "./video-format.js?v=2";
+import {
+  applySeasonItems,
+  isCurrentVideoSeasonView,
+} from "./video-season-state.js?v=1";
 
 function addArtwork(element, url) {
   if (!element || !url) return;
@@ -40,6 +44,7 @@ export function createVideoLibrary({
   let activeKind = "movies";
   let activeMetadataProvider = "";
   let items = [];
+  let itemIDs = new Set();
   let total = 0;
   let startOffset = 0;
   let prepending = false;
@@ -189,6 +194,7 @@ export function createVideoLibrary({
   };
 
   async function loadSeason(libraryID, show, season, target, search, other) {
+    const view = { request, items, knownIDs: itemIDs, target };
     target.innerHTML = '<p class="video-season-status">Loading episodes…</p>';
     const query = new URLSearchParams({
       library: libraryID,
@@ -200,11 +206,7 @@ export function createVideoLibrary({
     if (other) query.set("other", "1");
     try {
       const result = await requestJSON(`/api/videos?${query}`);
-      items.push(
-        ...result.data.filter(
-          (item) => !items.some((existing) => existing.id === item.id),
-        ),
-      );
+      if (!applySeasonItems(view, request, items, itemIDs, result.data)) return;
       target.innerHTML =
         result.data.map(videoMarkup).join("") ||
         '<p class="empty-state">No episodes found.</p>';
@@ -212,6 +214,7 @@ export function createVideoLibrary({
       bindVideos(target);
       bindMetadata(target);
     } catch (error) {
+      if (!isCurrentVideoSeasonView(view, request, items, itemIDs)) return;
       target.innerHTML = `<p class="empty-state" role="alert">Could not load this season: ${escapeHTML(error.message)}</p>`;
     }
   }
@@ -219,6 +222,7 @@ export function createVideoLibrary({
   async function loadShows(libraryID, search) {
     request?.abort();
     items = [];
+    itemIDs = new Set();
     startOffset = 0;
     videoWindow.reset();
     $("#videos").innerHTML = "";
@@ -340,6 +344,7 @@ export function createVideoLibrary({
     if (reset) {
       request?.abort();
       items = [];
+      itemIDs = new Set();
       total = 0;
       startOffset = 0;
     }

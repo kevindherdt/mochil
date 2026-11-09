@@ -33,9 +33,9 @@ type coverCache struct {
 	mu            sync.Mutex
 	size          int64
 	sizeReady     bool
-	// optimizeHook, when set (tests only), runs once per optimizeTo call so a
-	// test can observe and pace the CPU-bound work without timing races.
+	// optimizeHook and evictHook, when set (tests only), let tests observe and pace expensive cache work.
 	optimizeHook func()
+	evictHook    func()
 }
 
 type cachedCover struct {
@@ -191,8 +191,6 @@ func (c *coverCache) optimizeTo(data []byte, maximumWidth, maximumHeight int) ([
 }
 
 func (c *coverCache) maintain(ctx context.Context) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	var migrated, before, after int64
 	_ = filepath.WalkDir(c.directory, func(path string, entry fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
@@ -218,27 +216,57 @@ func (c *coverCache) maintain(ctx context.Context) {
 		if !ok {
 			return nil
 		}
-		newPath := path
-		if filepath.Ext(path) != ".jpg" {
-			newPath = path + ".jpg"
-		}
-		if err := c.writeLocked(newPath, optimized); err != nil {
+		newPath := path + ".jpg"
+
+		// Decode/resize/encode above without c.mu. Recheck the source under the
+		// lock before replacing it: a normal write or invalidation may have won
+		// while this background maintenance work was running.
+		c.mu.Lock()
+		currentInfo, statErr := os.Stat(path)
+		if statErr != nil || !os.SameFile(info, currentInfo) || currentInfo.Size() != info.Size() || !currentInfo.ModTime().Equal(info.ModTime()) {
+			c.mu.Unlock()
 			return nil
 		}
-		if newPath != path {
-			_ = os.Remove(path)
+		targetInfo, targetErr := os.Stat(newPath)
+		if targetErr == nil {
+			// A concurrent request may already have created a regular optimized file.
+			if targetInfo.Mode().IsRegular() && os.Remove(path) == nil {
+				migrated++
+			}
+			c.mu.Unlock()
+			return nil
 		}
-		after += int64(len(optimized))
+		if !os.IsNotExist(targetErr) {
+			// Do not replace a destination that could not be safely inspected.
+			c.mu.Unlock()
+			return nil
+		}
+		if err := c.writeLocked(newPath, optimized); err != nil {
+			c.mu.Unlock()
+			return nil
+		}
+		if os.Remove(path) == nil {
+			after += int64(len(optimized))
+		}
 		migrated++
+		c.mu.Unlock()
 		return nil
 	})
-	c.evictLocked()
+
+	c.mu.Lock()
+	if !c.sizeReady || migrated > 0 || (c.maximumBytes > 0 && c.size > c.maximumBytes) {
+		c.evictLocked()
+	}
+	c.mu.Unlock()
 	if migrated > 0 && c.logger != nil {
 		c.logger.Info("cover cache optimized", "covers", migrated, "before_bytes", before, "after_bytes", after, "maximum_bytes", c.maximumBytes)
 	}
 }
 
 func (c *coverCache) evictLocked() {
+	if c.evictHook != nil {
+		c.evictHook()
+	}
 	var files []cachedCover
 	var total int64
 	_ = filepath.WalkDir(c.directory, func(path string, entry fs.DirEntry, err error) error {

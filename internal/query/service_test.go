@@ -45,6 +45,49 @@ func (b *testBackend) replace(books []catalog.Book) {
 	b.mu.Unlock()
 }
 
+func TestBooksAcrossLibrariesNormalizeTitlesAndUseStableTieBreaks(t *testing.T) {
+	first, second := &testBackend{}, &testBackend{}
+	first.replace([]catalog.Book{{ID: "z", Title: "Alpha"}, {ID: "apple", Title: "An Apple"}})
+	second.replace([]catalog.Book{{ID: "a", Title: "The Alpha"}, {ID: "book", Title: "A Book"}})
+	service := New([]Library{
+		{ID: "a", Name: "First", Store: first},
+		{ID: "b", Name: "Second", Store: second},
+	})
+
+	result := service.Books(BooksRequest{Limit: 10})
+	want := []string{"a/z", "b/a", "a/apple", "b/book"}
+	if len(result.Items) != len(want) {
+		t.Fatalf("got %d books, want %d: %+v", len(result.Items), len(want), result.Items)
+	}
+	for index, item := range result.Items {
+		if got := item.LibraryID + "/" + item.Book.ID; got != want[index] {
+			t.Fatalf("item %d = %q, want %q", index, got, want[index])
+		}
+	}
+}
+
+func BenchmarkBooksMultiLibraryTitleSort50000(b *testing.B) {
+	backends := []*testBackend{{}, {}}
+	libraries := []Library{{ID: "a", Name: "First", Store: backends[0]}, {ID: "b", Name: "Second", Store: backends[1]}}
+	for libraryIndex, backend := range backends {
+		books := make([]catalog.Book, 25_000)
+		for index := range books {
+			books[index] = catalog.Book{ID: fmt.Sprintf("%08d", index), Title: fmt.Sprintf("The Book Volume %08d", libraryIndex*25_000+index)}
+		}
+		backend.replace(books)
+	}
+	service := New(libraries)
+	if got := service.Books(BooksRequest{Limit: 500}); len(got.Items) != 500 {
+		b.Fatalf("warm-up returned %d books", len(got.Items))
+	}
+	b.ResetTimer()
+	for range b.N {
+		if got := service.Books(BooksRequest{Limit: 500}); len(got.Items) != 500 {
+			b.Fatalf("returned %d books", len(got.Items))
+		}
+	}
+}
+
 func TestBooksComposesFiltersOrderingAndPagination(t *testing.T) {
 	one, two := 1.0, 2.0
 	books := &testBackend{}
