@@ -51,6 +51,7 @@ import net.kdhmedia.bobobooks.webdav.WebDavConnection
 import net.kdhmedia.bobobooks.webdav.WebDavViewModel
 import net.kdhmedia.bobobooks.playback.PlaybackViewModel
 import net.kdhmedia.bobobooks.audio.AudioTrack
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 @Composable
 fun WebDavScreen(onBack: () -> Unit, model: WebDavViewModel = viewModel(), playback: PlaybackViewModel = viewModel()) {
@@ -95,7 +96,7 @@ fun WebDavScreen(onBack: () -> Unit, model: WebDavViewModel = viewModel(), playb
                 Text("No WebDAV libraries yet", style = MaterialTheme.typography.titleLarge)
                 Text("Add the HTTPS WebDAV address supplied by your storage provider.", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } }
-            if (state.loading && state.entries.isEmpty()) item { Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp) } }
+            if (state.loading && state.entries.isEmpty()) item { Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(28.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp) } }
             if (query.isNotBlank() && visibleEntries.isEmpty()) item { Text("No indexed media matches “${query.trim()}”.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(visibleEntries, key = { it.href }) { entry -> Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (entry.collection) "Open ${entry.name}" else "Download and open ${entry.name}") { model.open(entry) }.padding(horizontal = 8.dp, vertical = 12.dp),
@@ -106,7 +107,7 @@ fun WebDavScreen(onBack: () -> Unit, model: WebDavViewModel = viewModel(), playb
                     Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(if (entry.collection) "Folder" else listOf(entry.extension.uppercase(), formatByteSize(entry.contentLength)).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (state.openingHref == entry.href) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                if (state.openingHref == entry.href) if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(22.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             } }
         }
     }

@@ -65,4 +65,40 @@ class ReduceMotionLoadingSpinnerSourceTest {
 
     @Test fun musicPlaylistLibrarySpinnersAreGated() =
         assertSiteIsGated("ui/MusicPlaylistLibrary.kt", 3)
+
+    @Test fun opdsScreenLoadingSpinnersAreGated() =
+        assertSiteIsGated("ui/OpdsScreen.kt", 2)
+
+    @Test fun webDavScreenLoadingSpinnersAreGated() =
+        assertSiteIsGated("ui/WebDavScreen.kt", 2)
+
+    @Test fun localMediaLibraryScanningSpinnerIsGated() =
+        assertSiteIsGated("ui/LocalMediaLibrary.kt", 1)
+
+    @Test fun authorBrowseLoadingSpinnerIsGated() =
+        assertSiteIsGated("ui/AuthorBrowse.kt", 1)
+
+    @Test fun publicationPagingIndicatorIsGated() =
+        assertSiteIsGated("ui/PublicationItems.kt", 1)
+
+    @Test fun podcastSubscribeSearchSpinnerIsGated() =
+        assertSiteIsGated("ui/PodcastSubscribeDialog.kt", 1)
+
+    @Test fun podcastEpisodeActionSpinnersAreGated() =
+        assertSiteIsGated("ui/PodcastEpisodes.kt", 3)
+
+    @Test fun musicPlaylistLibraryActionSpinnersAreGated() =
+        assertSiteIsGated("ui/MusicPlaylistLibrary.kt", 5)
+
+    @Test fun musicPlaylistsPanelSpinnersAreGated() =
+        assertSiteIsGated("ui/MusicPlaylistsPanel.kt", 3)
+
+    @Test fun musicTrackDownloadSpinnerIsGated() =
+        assertSiteIsGated("ui/MusicTrackRows.kt", 1)
+
+    @Test fun musicQueueSavingSpinnerIsGated() =
+        assertSiteIsGated("ui/MusicQueuePanel.kt", 1)
+
+    @Test fun loginSpinnerIsGated() =
+        assertSiteIsGated("ui/LoginScreen.kt", 1)
 }

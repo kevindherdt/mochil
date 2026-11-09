@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.auth.LoginState
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 @Composable
 fun LoginScreen(
@@ -105,7 +106,12 @@ fun LoginScreen(
 				modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(52.dp),
             ) {
                 if (state.loading) {
-                    CircularProgressIndicator(
+                    if (LocalReduceMotion.current) CircularProgressIndicator(
+                        progress = { 1f },
+                        modifier = Modifier.height(20.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    ) else CircularProgressIndicator(
                         modifier = Modifier.height(20.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary,

@@ -50,6 +50,7 @@ import net.kdhmedia.bobobooks.opds.OpdsConnection
 import net.kdhmedia.bobobooks.opds.OpdsState
 import net.kdhmedia.bobobooks.opds.OpdsViewModel
 import net.kdhmedia.bobobooks.source.SourceItem
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 @Composable
 fun OpdsScreen(onBack: () -> Unit, model: OpdsViewModel = viewModel()) {
@@ -121,7 +122,7 @@ private fun OpdsContents(state: OpdsState, onFolder: (SourceItem) -> Unit, onOpe
                 Text("Add the HTTPS address provided by your library or self-hosted catalogue.", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (state.loading && state.items.isEmpty()) item { Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp) } }
+        if (state.loading && state.items.isEmpty()) item { Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(28.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp) } }
         items(state.items, key = { "${it.id}:${it.navigationUrl}:${it.acquisitionUrl}" }) { item ->
             val folder = item.navigationUrl != null && item.acquisitionUrl == null
             if (!folder) LaunchedEffect(item.artworkUrl) { onArtwork(item) }
@@ -138,7 +139,7 @@ private fun OpdsContents(state: OpdsState, onFolder: (SourceItem) -> Unit, onOpe
                     val detail = if (folder) "Catalogue" else item.authors.joinToString().ifBlank { item.mediaType.substringAfter('/').uppercase() }
                     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (item.id in state.openingIds) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                if (item.id in state.openingIds) if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(22.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             }
         }
         if (state.nextUrl != null) item { TextButton(onClick = onMore, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text(if (state.loading) "Loading…" else "Load more") } }

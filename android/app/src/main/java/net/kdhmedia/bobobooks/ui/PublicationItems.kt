@@ -58,6 +58,7 @@ import coil3.request.ImageRequest
 import net.kdhmedia.bobobooks.catalogue.BookSummary
 import net.kdhmedia.bobobooks.catalogue.LibraryState
 import net.kdhmedia.bobobooks.catalogue.catalogueItemIdentityKey
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 @Composable
 internal fun BookDetail(book: BookSummary, coverUrl: String?, header: String?, onBack: () -> Unit) {
@@ -188,7 +189,9 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.publicationPaging(st
 }
 
 @Composable
-private fun PagingIndicator() = Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(26.dp)) }
+private fun PagingIndicator() = Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
+    if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(26.dp)) else CircularProgressIndicator(Modifier.size(26.dp))
+}
 
 @Composable
 internal fun InlineError(message: String, onRetry: () -> Unit) {

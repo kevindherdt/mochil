@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.podcast.PodcastDiscoveryResult
 import net.kdhmedia.bobobooks.podcast.PodcastState
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 private enum class SubscribeMode { Search, Rss }
 
@@ -63,7 +64,7 @@ internal fun PodcastSubscribeDialog(
 @Composable
 private fun DiscoveryResults(state: PodcastState, authorizationHeader: String?, artworkUrl: (PodcastDiscoveryResult) -> String, subscribe: (String) -> Unit) {
     when {
-        state.discoverySearching -> Box(Modifier.fillMaxWidth().height(96.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) }
+        state.discoverySearching -> Box(Modifier.fillMaxWidth().height(96.dp), contentAlignment = Alignment.Center) { if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(28.dp)) else CircularProgressIndicator(Modifier.size(28.dp)) }
         state.discoveryError != null -> Text(state.discoveryError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         state.discoveryQuery.isNotBlank() && state.discoveryResults.isEmpty() -> Text("No podcasts found.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {

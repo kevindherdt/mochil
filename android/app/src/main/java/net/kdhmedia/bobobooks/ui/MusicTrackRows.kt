@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.audio.AudioTrack
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import kotlin.math.roundToLong
 
 @Composable
@@ -96,7 +97,7 @@ internal fun MusicTrackRow(
             if (track.durationSeconds > 0) {
                 Text(formatTrackDuration(track.durationSeconds), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (downloading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            if (downloading) if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
         MusicTrackActionMenu(track, downloaded, favorite, downloading, menuExpanded, { menuExpanded = false }, onToggleDownload, onToggleFavorite, onPlayNext, onAddToQueue, playlistNames, onAddToPlaylist)
     }

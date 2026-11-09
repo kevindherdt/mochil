@@ -34,6 +34,7 @@ import net.kdhmedia.bobobooks.catalogue.LibraryState
 import net.kdhmedia.bobobooks.catalogue.PublicationLayout
 import net.kdhmedia.bobobooks.catalogue.currentLayout
 import net.kdhmedia.bobobooks.catalogue.catalogueItemIdentityKey
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 @Composable
 internal fun AuthorBrowse(state: LibraryState, artwork: (AuthorSummary) -> String?, header: String?, onOpen: (AuthorSummary) -> Unit, onMore: () -> Unit, onRetry: () -> Unit) {
@@ -82,7 +83,7 @@ internal fun AuthorDetail(author: AuthorSummary, state: LibraryState, coverUrl: 
             }
         }
         when {
-            state.groupLoading -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { CircularProgressIndicator() }
+            state.groupLoading -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }) else CircularProgressIndicator() }
             state.groupError != null && state.seriesBooks.isEmpty() -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Text(state.groupError, color = MaterialTheme.colorScheme.error); Button(onClick = onRetry) { Text("Try again") } }
             state.currentLayout() == PublicationLayout.Covers -> BookGrid(state.seriesBooks, coverUrl, header, state.groupPagingState(), onRead, collectionActions.book, onMore, onRetry)
             else -> BookList(state.seriesBooks, coverUrl, header, state.groupPagingState(), onRead, collectionActions.book, onMore, onRetry, table = true, showAuthors = false)

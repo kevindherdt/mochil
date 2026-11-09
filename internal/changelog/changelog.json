@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.103",
+      "date": "2026-11-09",
+      "fixed": [
+        "E-ink devices no longer animate loading indicators across OPDS, WebDAV, local folders, book details, podcasts and music when Reduce animations is enabled; existing indicator sizes and styles are preserved"
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.102",
       "date": "2026-11-09",
       "fixed": [

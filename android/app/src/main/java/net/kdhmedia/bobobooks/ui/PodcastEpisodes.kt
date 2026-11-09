@@ -30,6 +30,7 @@ import net.kdhmedia.bobobooks.podcast.PodcastPlayedFilter
 import net.kdhmedia.bobobooks.podcast.PodcastState
 import net.kdhmedia.bobobooks.podcast.PodcastEpisodeSort
 import net.kdhmedia.bobobooks.podcast.isCrediblePodcastDate
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 @Composable
 internal fun PodcastEpisodes(
@@ -110,19 +111,24 @@ private fun PodcastEpisodeRow(episode: AudioTrack, downloaded: Boolean, download
             if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-            if (resolvingPlayback) CircularProgressIndicator(
-                Modifier.size(20.dp).align(Alignment.CenterVertically).semantics {
+            if (resolvingPlayback) {
+                val modifier = Modifier.size(20.dp).align(Alignment.CenterVertically).semantics {
                     contentDescription = "Opening ${episode.title} from synced position"
-                },
-                strokeWidth = 2.dp,
-            )
+                }
+                if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = modifier, strokeWidth = 2.dp)
+                else CircularProgressIndicator(modifier, strokeWidth = 2.dp)
+            }
             IconButton(onClick = { onSetPlayed(!episode.finished) }, enabled = !updatingPlayed) {
-                if (updatingPlayed) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Default.CheckCircle, contentDescription = if (episode.finished) "Mark ${episode.title} as unplayed" else "Mark ${episode.title} as played", tint = if (episode.finished) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (updatingPlayed) {
+                    if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else Icon(Icons.Default.CheckCircle, contentDescription = if (episode.finished) "Mark ${episode.title} as unplayed" else "Mark ${episode.title} as played", tint = if (episode.finished) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = onDownload, enabled = !downloading) {
-                if (downloading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Icon(if (downloaded) Icons.Default.DownloadDone else Icons.Default.CloudDownload, contentDescription = if (downloaded) "Remove download for ${episode.title}" else "Download ${episode.title}", tint = if (downloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (downloading) {
+                    if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else Icon(if (downloaded) Icons.Default.DownloadDone else Icons.Default.CloudDownload, contentDescription = if (downloaded) "Remove download for ${episode.title}" else "Download ${episode.title}", tint = if (downloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

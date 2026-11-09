@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.audio.AudioTrack
 import net.kdhmedia.bobobooks.audio.MusicPlaylistState
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 @Composable
 fun MusicPlaylistsPanel(
@@ -60,7 +61,7 @@ fun MusicPlaylistsPanel(
                 Text("Playlists", style = MaterialTheme.typography.headlineSmall)
                 Text("Saved on your server", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (state.saving) CircularProgressIndicator(Modifier.padding(10.dp), strokeWidth = 2.dp)
+            if (state.saving) if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.padding(10.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.padding(10.dp), strokeWidth = 2.dp)
             TextButton(onClick = { adding = !adding }, enabled = queue.isNotEmpty() && !state.saving) { Text(if (adding) "Cancel" else "Save queue") }
         }
         if (adding) {
@@ -81,7 +82,7 @@ fun MusicPlaylistsPanel(
         }
         state.error?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         when {
-            state.loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(32.dp))
+            state.loading -> if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(32.dp)) else CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(32.dp))
             state.playlists.isEmpty() -> Text("No playlists yet. Save the current queue when it is ready.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 items(state.playlists, key = { it.name.lowercase() }) { playlist ->
@@ -99,7 +100,7 @@ fun MusicPlaylistsPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (playing == playlist.name) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        if (playing == playlist.name) if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(24.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                         else Icon(Icons.Default.PlayArrow, contentDescription = null, tint = if (playlist.trackCount == 0) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f)) {
                             Text(playlist.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

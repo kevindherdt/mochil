@@ -131,7 +131,7 @@ private fun PlaylistDetail(name: String, tracks: List<AudioTrack>, saving: Boole
             IconButton(onClick = { tracks.firstOrNull()?.let { bindings.play(tracks, it) } }, enabled = tracks.isNotEmpty()) { Icon(Icons.Default.PlayArrow, contentDescription = "Play playlist") }
             Box {
                 IconButton(onClick = { menu = true }, enabled = !downloading) {
-                    if (downloading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (downloading) if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(24.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     else Icon(Icons.Default.MoreVert, contentDescription = "Playlist options")
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -216,7 +216,7 @@ private fun PlaylistTrackRow(track: AudioTrack, artwork: String, header: String?
                 Text(track.artist.ifBlank { "Unknown artist" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(formatTrackDuration(track.durationSeconds), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            if (saving) if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Move up") }, enabled = index > 0, onClick = { menu = false; onMove(-1) })

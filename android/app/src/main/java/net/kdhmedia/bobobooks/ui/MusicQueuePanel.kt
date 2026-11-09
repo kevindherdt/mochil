@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.audio.AudioTrack
 import net.kdhmedia.bobobooks.audio.MusicQueueState
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 @Composable
 fun MusicQueuePanel(
@@ -51,7 +52,7 @@ fun MusicQueuePanel(
                 Text("Queue", style = MaterialTheme.typography.headlineSmall)
                 Text("${state.tracks.size} ${if (state.tracks.size == 1) "track" else "tracks"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (state.saving) CircularProgressIndicator(Modifier.padding(10.dp), strokeWidth = 2.dp)
+            if (state.saving) if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.padding(10.dp), strokeWidth = 2.dp) else CircularProgressIndicator(Modifier.padding(10.dp), strokeWidth = 2.dp)
             IconButton(onClick = onOpenPlaylists) { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = "Playlists") }
             if (state.tracks.isNotEmpty()) TextButton(onClick = onClear) { Text("Clear") }
         }
