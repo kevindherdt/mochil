@@ -346,3 +346,31 @@ func TestPluginLibrariesAreChosenFirstAndFilterTheirSeriesAndAuthors(t *testing.
 		t.Fatalf("home libraries = %d", home.Libraries)
 	}
 }
+
+func TestKoReaderBrowseReportsWhetherABookIsMarkedFinished(t *testing.T) {
+	server, token := browseTestServer(t)
+	unfinished := browseRequest(t, server, token, "kind=books")
+	for _, book := range unfinished.Books {
+		if book.Finished {
+			t.Fatalf("a1 must not start out finished: %+v", book)
+		}
+	}
+	if _, err := server.reading.SetFinished("reader", "books", "a1", true); err != nil {
+		t.Fatal(err)
+	}
+	finished := browseRequest(t, server, token, "kind=books")
+	var found bool
+	for _, book := range finished.Books {
+		if book.ID == "a1" {
+			found = true
+			if !book.Finished {
+				t.Fatalf("a1 should now report finished: %+v", book)
+			}
+		} else if book.Finished {
+			t.Fatalf("only a1 should be finished, got %+v", book)
+		}
+	}
+	if !found {
+		t.Fatal("a1 missing from the browse list")
+	}
+}

@@ -2,6 +2,16 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.54",
+      "date": "2026-11-09",
+      "new": [
+        "KOReader plugin 1.12.0: the book dialog now offers a mark/unmark-finished toggle before ever downloading or opening a book, reflecting the account's current finished status from the catalog",
+        "New Bearer-gated KOReader endpoint: PUT /api/koreader/v1/finished/{library}/{id}",
+        "KOReader browse/download responses now report whether each book is marked finished"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.53",
       "date": "2026-11-09",
       "new": [

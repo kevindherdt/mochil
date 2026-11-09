@@ -1603,6 +1603,41 @@ test("the book dialog offers Stream only when the server marked the book streama
     assert(H.findButton(plain.buttons, "Download"), "Download is unaffected")
 end)
 
+test("the book dialog offers a mark-finished toggle that reflects the server's current status", function()
+    local plugin = H.newPlugin()
+    plugin:showBook(dune)
+    local unfinished = H.shown[#H.shown]
+    assert(H.findButton(unfinished.buttons, "Mark as finished"), "an unfinished book should offer to mark it finished")
+    assert(not H.findButton(unfinished.buttons, "Mark as unfinished"))
+
+    local finishedBook = {id = "a1", library = "books", title = "Dune", authors = {"Frank Herbert"}, format = "epub", finished = true}
+    plugin:showBook(finishedBook)
+    local finished = H.shown[#H.shown]
+    assert(H.findButton(finished.buttons, "Mark as unfinished"), "a finished book should offer to mark it unfinished")
+    assert(not H.findButton(finished.buttons, "Mark as finished"))
+end)
+
+test("tapping the mark-finished toggle calls the Bearer-gated finished endpoint and confirms", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{finished = true} end
+    plugin:showBook(dune)
+    local dialog = H.shown[#H.shown]
+    H.findButton(dialog.buttons, "Mark as finished").callback()
+    local request = H.requests[#H.requests]
+    assert(request.method == "PUT" and request.url:find("/finished/books/a1", 1, true), "must PUT to the finished endpoint")
+    eq(H.decode(request.body).finished, true)
+    assert(H.shown[#H.shown].text:find("inished", 1, true), H.shown[#H.shown].text)
+end)
+
+test("a failed mark-finished toggle says what happened", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 404, "" end
+    plugin:showBook(dune)
+    local dialog = H.shown[#H.shown]
+    H.findButton(dialog.buttons, "Mark as finished").callback()
+    assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
+end)
+
 test("Stream closes the dialog and opens a fullscreen ImageViewer sized to the page count", function()
     local plugin = H.newPlugin()
     plugin:showBook(streamableComic)

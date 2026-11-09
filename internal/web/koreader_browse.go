@@ -10,6 +10,7 @@ import (
 
 	"opdshelf/internal/catalog"
 	catalogquery "opdshelf/internal/query"
+	"opdshelf/internal/reading"
 )
 
 // The plugin lists a small page at a time: an e-reader on a slow link reads a screenful, not a catalogue.
@@ -39,6 +40,9 @@ type koReaderBook struct {
 	// progress-sync the plugin already pulls for "Continue reading" (reading.Store.Get). It is left
 	// out when there is no recorded position, so the plugin opens a fresh stream at page 1.
 	LastPage int `json:"last_page,omitempty"`
+	// Finished mirrors reading.Position.Finished, so the plugin can offer a mark/unmark-finished
+	// toggle from the catalog before ever downloading or opening the book.
+	Finished bool `json:"finished,omitempty"`
 }
 
 // koReaderGroup is a series, author or collection the plugin can open.
@@ -78,15 +82,19 @@ func koReaderBookOf(libraryID string, book catalog.Book) koReaderBook {
 // reading position, which is why the test helper above calls it directly without those fields).
 func (m *multiServer) koReaderBookOf(account, libraryID string, book catalog.Book) koReaderBook {
 	out := koReaderBookOf(libraryID, book)
+	var position reading.Position
+	var hasPosition bool
+	if m.reading != nil {
+		position, hasPosition = m.reading.Get(account, libraryID, book.ID)
+		out.Finished = hasPosition && position.Finished
+	}
 	if lib, ok := m.library(libraryID); ok && lib.PageStreaming && book.PageCount > 0 && book.PageMediaType != "" {
 		if _, capable := catalog.PageCapability(lib.Store); capable {
 			out.Streamable = true
 			out.PageCount = book.PageCount
-			if m.reading != nil {
-				if position, found := m.reading.Get(account, libraryID, book.ID); found && position.Fraction > 0 {
-					page := int(position.Fraction*float64(book.PageCount)) + 1
-					out.LastPage = min(max(page, 1), book.PageCount)
-				}
+			if hasPosition && position.Fraction > 0 {
+				page := int(position.Fraction*float64(book.PageCount)) + 1
+				out.LastPage = min(max(page, 1), book.PageCount)
 			}
 		}
 	}

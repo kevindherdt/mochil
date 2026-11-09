@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.11.0"
+BoboBooks.release = "1.12.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -1643,6 +1643,19 @@ function BoboBooks:downloadBook(book, done)
     end)
 end
 
+-- Marks (or unmarks) a catalog book finished before it is ever downloaded or opened, via the
+-- Bearer-gated /api/koreader/v1/finished/{library}/{id} route -- unlike push's digest-keyed progress
+-- route, this needs no local file, since status_only skips self:digest() entirely.
+function BoboBooks:setBookFinished(book, finished)
+    local result, err = self:request("PUT", {finished = finished}, true, "finished/" .. url_encode(book.library) .. "/" .. url_encode(book.id))
+    if not result then
+        UIManager:show(InfoMessage:new{text=_("Could not update finished status: ") .. BoboBooks.describeFailure(err), timeout=5})
+        return false
+    end
+    UIManager:show(InfoMessage:new{text = finished and _("Marked finished.") or _("Marked unfinished."), timeout=3})
+    return true
+end
+
 -- One book: what it is, and the one thing to do with it.
 function BoboBooks:showBook(book)
     local ButtonDialog = require("ui/widget/buttondialog")
@@ -1678,6 +1691,10 @@ function BoboBooks:showBook(book)
         buttons[#buttons + 1] = {{text = _("Stream"), callback = function() close(); self:streamBook(book) end}}
     end
     buttons[#buttons + 1] = {action}
+    buttons[#buttons + 1] = {{text = book.finished and _("Mark as unfinished") or _("Mark as finished"), callback = function()
+        close()
+        self:setBookFinished(book, not book.finished)
+    end}}
     buttons[#buttons + 1] = {{text = _("Close"), callback = close}}
     dialog = ButtonDialog:new{title = table.concat(lines, "\n"), buttons = buttons}
     UIManager:show(dialog)
@@ -1970,7 +1987,7 @@ local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
-        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice"} do
+        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))
