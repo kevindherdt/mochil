@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.48",
+      "date": "2026-11-09",
+      "fixed": [
+        "The Hermes voice assistant's \"listening\" mic ring no longer disappears on e-ink: its decorative glow is now hidden there, but the crisp ring that actually signals voice input is active stays visible on every palette"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.47",
       "date": "2026-11-09",
       "fixed": [

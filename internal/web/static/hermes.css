@@ -160,7 +160,8 @@ button { cursor: pointer; }
 .hm-vm-mic { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); }
 :root:not([data-palette=eink]) .hm-vm-mic { box-shadow: 0 6px 22px color-mix(in srgb, #000 35%, transparent); }
 .hm-vm-mic svg { width: 28px; height: 28px; }
-.hm-vm-mic.on { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 22px color-mix(in srgb, #000 35%, transparent); }
+.hm-vm-mic.on { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent); }
+:root:not([data-palette=eink]) .hm-vm-mic.on { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 22px color-mix(in srgb, #000 35%, transparent); }
 @media (prefers-reduced-motion: no-preference) { .hm-vm-mic.on { animation: hm-pulse 1.4s infinite ease-in-out; } }
 .hm-opt select { max-width: 11rem; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .3rem .4rem; }
 .hm-vm-cog { position: absolute; top: max(.8rem, env(safe-area-inset-top)); left: max(1rem, env(safe-area-inset-left)); background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(6px); }
