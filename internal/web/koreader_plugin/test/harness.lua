@@ -93,7 +93,28 @@ for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container
         "ui/widget/textwidget", "ui/widget/titlebar", "ui/widget/buttontable", "ui/widget/progresswidget", "ui/geometry", "ui/gesturerange"} do
     H.widgetModules = H.widgetModules or {}
     H.widgetModules[name] = function() return {new = function(_, fields) return fields or {} end} end
-    if name == "ui/widget/verticalgroup" then
+    if name == "ui/widget/textwidget" then
+        -- Real KOReader TextWidget: always a single line (never grows taller for long text) and, when
+        -- max_width is given with truncate_with_ellipsis (the real default), the *drawn* text is cut short
+        -- with a trailing "…". The budget below is deliberately generous (character count, not real font
+        -- metrics) so ordinary titles/authors used elsewhere in this suite are never touched; only text that
+        -- would clearly overflow a card gets shortened, matching what real device truncation is for.
+        H.widgetModules[name] = function()
+            return {new = function(_, fields)
+                fields = fields or {}
+                fields._full_text = fields.text
+                if type(fields.text) == "string" and fields.max_width and fields.truncate_with_ellipsis ~= false then
+                    local budget = math.floor(fields.max_width / 4)
+                    if budget > 0 and #fields.text > budget then
+                        fields.text = fields.text:sub(1, math.max(1, budget - 1)) .. "…"
+                        fields._is_truncated = true
+                    end
+                end
+                fields.getSize = fields.getSize or function(self) return {w = math.min(#self.text * 4, self.max_width or math.huge), h = 10} end
+                return fields
+            end}
+        end
+    elseif name == "ui/widget/verticalgroup" then
         -- Like KOReader's: the layout is worked out once and remembered, so items added after that have no position.
         H.widgetModules[name] = function()
             local Group = {}
@@ -133,7 +154,7 @@ for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container
     package.preload[name] = H.widgetModules[name]
 end
 preload("ui/font", {getFace = function(_, name, size) return {name = name, size = size} end})
-preload("ffi/blitbuffer", {COLOR_WHITE = 1, COLOR_BLACK = 0, COLOR_GRAY = 2, COLOR_DARK_GRAY = 3, new = function() return {free = function() end} end})
+preload("ffi/blitbuffer", {COLOR_WHITE = 1, COLOR_BLACK = 0, COLOR_GRAY = 2, COLOR_DARK_GRAY = 3, COLOR_LIGHT_GRAY = 4, new = function() return {free = function() end} end})
 -- Every piece of text on a widget and everything inside it.
 function H.widgetText(widget, seen, out)
     seen, out = seen or {}, out or {}

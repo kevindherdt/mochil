@@ -29,6 +29,9 @@ data class BookSummary(
     val readAlong: Boolean = false,
     /** "on_hold" or "dropped" when the reader shelved the book; empty otherwise. */
     val status: String = "",
+    /** A `{pageNumber}` URL template for OPDS-PSE page streaming; null when the server cannot stream this book. */
+    val pageStreamURL: String? = null,
+    val pageCount: Int = 0,
 ) : java.io.Serializable
 
 data class SeriesSummary(
@@ -81,6 +84,8 @@ internal fun JSONObject.toBookSummary(): BookSummary {
         readingFraction = fraction, finished = progress?.optBoolean("finished") ?: optBoolean("finished"),
         readAlong = optBoolean("read_along"),
         status = (progress ?: this).optString("status"),
+        pageStreamURL = optString("page_stream_url").takeIf { it.isNotBlank() },
+        pageCount = optInt("page_count"),
     )
 }
 

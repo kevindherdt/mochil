@@ -1,6 +1,5 @@
 package net.kdhmedia.bobobooks.reader.comic
 
-import java.io.Closeable
 import java.io.File
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -21,7 +20,7 @@ class ComicArchive(
     file: File,
     private val maxCachedPages: Int = defaultMaxCachedPages,
     private val maxCacheBytes: Long = defaultMaxCacheBytes,
-) : Closeable {
+) : ComicPageSource {
     private val archive = ZipFile(file)
     private val pages: List<ZipEntry> = archive.entries().asSequence()
         .filter { !it.isDirectory && extension(it.name) in supportedExtensions && it.size in 1..maximumPageBytes }
@@ -43,9 +42,9 @@ class ComicArchive(
     var decodeCount: Int = 0
         private set
 
-    val pageCount: Int get() = pages.size
+    override val pageCount: Int get() = pages.size
 
-    fun page(index: Int): ByteArray {
+    override fun page(index: Int): ByteArray {
         cached(index)?.let { return it }
         val lock = pageLocks.getOrPut(index) { Any() }
         synchronized(lock) {

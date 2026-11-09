@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.9"
+BoboBooks.release = "1.8.10"
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -1072,8 +1072,9 @@ function BoboBooks:buildHomeWidget(home, failure)
     local GAP_MD = margin
     local inner = width - 2 * margin
     -- One radius and one padding for every card, so corners and spacing read as one design, not several.
+    -- The radius stays tight/minimal (not a rounded pill); the padding is generous so text never feels cramped.
     local CARD_RADIUS = Screen:scaleBySize(8)
-    local CARD_PADDING = Screen:scaleBySize(8)
+    local CARD_PADDING = Screen:scaleBySize(12)
     local CARD_INSET = CARD_PADDING * 2 + Screen:scaleBySize(8) -- padding on both sides plus the border and a little breathing room
     local widget = InputContainer:new{covers_fullscreen = true, dimen = Geom:new{x = 0, y = 0, w = width, h = height}}
     local function close() UIManager:close(widget) end
@@ -1151,18 +1152,44 @@ function BoboBooks:buildHomeWidget(home, failure)
                 local fraction = math.max(0, math.min(1, tonumber(book.fraction) or 0))
                 local text_width = inner - CARD_INSET
                 local percent_width = Screen:scaleBySize(40)
+                -- The title and its percentage share one row: the title is built first so its own rendered
+                -- width can be measured, and a spacer is sized to exactly fill the remainder. That pins the
+                -- percentage flush to a fixed right edge no matter how short or long the title is, instead of
+                -- the percentage drifting left whenever a title doesn't fill its slot.
+                local title_widget = TextWidget:new{text = continueTitle(book), face = Font:getFace("cfont", 20), bold = true,
+                    max_width = text_width - percent_width - GAP_SM, truncate_with_ellipsis = true, truncate_left = false}
+                local title_width = 0
+                if type(title_widget.getSize) == "function" then
+                    local measured, size = pcall(title_widget.getSize, title_widget)
+                    if measured and size and size.w then title_width = size.w end
+                end
+                local spacer_width = math.max(0, text_width - percent_width - GAP_SM - title_width)
+                -- An explicit width and height make every card identical no matter what it holds: KOReader's
+                -- TextWidget never wraps to a second line, but it also never *clips* an overlong title or
+                -- author on its own, so a card would quietly draw wider/taller than its siblings on real
+                -- devices without both max_width (clamps the drawn width) and a forced frame height here.
                 local card = FrameContainer:new{
                     bordersize = Screen:scaleBySize(1), radius = CARD_RADIUS, padding = CARD_PADDING, margin = 0,
-                    background = Blitbuffer.COLOR_WHITE,
+                    background = Blitbuffer.COLOR_WHITE, width = inner, height = card_height,
                     VerticalGroup:new{align = "left",
-                        TextWidget:new{text = continueTitle(book), face = Font:getFace("cfont", 20), bold = true, max_width = text_width},
-                        TextWidget:new{text = authors, face = Font:getFace("cfont", 16), fgcolor = Blitbuffer.COLOR_DARK_GRAY, max_width = text_width},
-                        VerticalSpan:new{width = GAP_XS},
-                        HorizontalGroup:new{is_progress_row = true,
-                            ProgressWidget:new{width = text_width - percent_width - GAP_SM, height = Screen:scaleBySize(8), percentage = fraction, ticks = nil, last = nil},
-                            HorizontalSpan:new{width = GAP_SM},
-                            TextWidget:new{text = percent(fraction), face = Font:getFace("cfont", 14), fgcolor = Blitbuffer.COLOR_DARK_GRAY, max_width = percent_width},
+                        HorizontalGroup:new{is_title_row = true,
+                            title_widget,
+                            HorizontalSpan:new{width = spacer_width},
+                            -- Solid black, fixed-width and never truncated: a short label like "42%" must
+                            -- never wrap or get cut, and it carries no less emphasis than plain body text.
+                            TextWidget:new{text = percent(fraction), face = Font:getFace("cfont", 14),
+                                max_width = percent_width, truncate_with_ellipsis = false},
                         },
+                        -- Solid black like every other card label: hierarchy comes from size/weight alone, not
+                        -- from dithering the author line gray, which reads as muddy/faint on an e-ink panel.
+                        TextWidget:new{text = authors, face = Font:getFace("cfont", 16),
+                            max_width = text_width, truncate_with_ellipsis = true, truncate_left = false},
+                        VerticalSpan:new{width = GAP_XS},
+                        -- A thin, borderless bar on a light track reads as a minimal progress indicator rather
+                        -- than the thicker bordered widget style used elsewhere in KOReader's UI.
+                        ProgressWidget:new{width = text_width, height = Screen:scaleBySize(3), percentage = fraction,
+                            ticks = nil, last = nil, bordersize = 0,
+                            fillcolor = Blitbuffer.COLOR_BLACK, bgcolor = Blitbuffer.COLOR_LIGHT_GRAY},
                     },
                 }
                 -- A card for a book the server named can be tapped: it opens the book, or offers to download it.

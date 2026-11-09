@@ -26,6 +26,17 @@ class PublicationOpener(
         nextBook: BookSummary? = null,
         onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
     ): Intent = withContext(Dispatchers.IO) {
+        val streamURL = book.pageStreamURL
+        if (book.format.equals("cbz", true) && !streamURL.isNullOrBlank()) {
+            // The server's page_stream_url only indicates that this book is streamable (it is the
+            // same gate the web/OPDS client is bound by); it is never dereferenced directly, since
+            // it points at the session/Basic-only /stream/ endpoint which rejects device tokens.
+            // The device fetches pages through the Bearer-gated Android route instead.
+            val route = client.publicationPageTemplate(book)
+            return@withContext intentForStream(route, book.pageCount, book.title, "${book.libraryId}:${book.id}", book.libraryId, book.id).apply {
+                if (nextBook != null) putExtra(ComicReaderActivity.EXTRA_NEXT_BOOK, nextBook)
+            }
+        }
         val directory = File(context.filesDir, "publications").apply { mkdirs() }
         val extension = book.format.lowercase().takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
         val baseName = book.title.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().take(80).ifBlank { "publication" }
@@ -55,6 +66,24 @@ class PublicationOpener(
         intentFor(file, mediaType, title, progressKey, format).apply {
             if (!externalTitleId.isNullOrBlank()) putExtra(EpubReaderActivity.EXTRA_EXTERNAL_TITLE_ID, externalTitleId)
         }
+
+    /** Builds a reader [Intent] that fetches comic pages on demand instead of opening a local file. */
+    private fun intentForStream(
+        pageStreamURL: String,
+        pageCount: Int,
+        title: String,
+        progressKey: String,
+        libraryId: String,
+        bookId: String,
+    ): Intent = Intent(context, ComicReaderActivity::class.java).apply {
+        putExtra(ComicReaderActivity.EXTRA_STREAM_URL, pageStreamURL)
+        putExtra(ComicReaderActivity.EXTRA_PAGE_COUNT, pageCount)
+        putExtra(ComicReaderActivity.EXTRA_TITLE, title)
+        putExtra(ComicReaderActivity.EXTRA_PROGRESS_KEY, progressKey)
+        putExtra(ComicReaderActivity.EXTRA_LIBRARY_ID, libraryId)
+        putExtra(ComicReaderActivity.EXTRA_BOOK_ID, bookId)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 
     private fun intentFor(
         file: File,

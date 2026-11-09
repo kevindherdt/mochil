@@ -7,12 +7,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"opdshelf/internal/catalog"
 	"opdshelf/internal/webpub"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -286,6 +288,8 @@ func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {
 		m.androidAvatar(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/narration/"):
 		forwardAndroidPath(r, "/api/android/v1/narration/", "/api/narration/", m.narrationAPI, w)
+	case strings.HasPrefix(r.URL.Path, "/api/android/v1/publications/") && strings.Contains(r.URL.Path, "/pages/"):
+		m.androidPublicationPage(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/publications/"):
 		m.androidPublication(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/readium/"):
@@ -381,6 +385,53 @@ func (m *multiServer) androidPublication(w http.ResponseWriter, r *http.Request)
 	forwardURL.Path = "/read/" + url.PathEscape(library.ID) + "/" + url.PathEscape(book.ID)
 	forward.URL = &forwardURL
 	m.readBook(w, forward)
+}
+
+// androidPublicationPage serves one OPDS-PSE comic page over the Bearer-gated Android API,
+// mirroring web.go's streamPage (session/Basic-only) so a device token can stream manga/comic
+// pages without ever needing the session cookie or HTTP Basic auth that gate /stream/{id}.
+func (m *multiServer) androidPublicationPage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	remainder := strings.TrimPrefix(r.URL.Path, "/api/android/v1/publications/")
+	bookPath, pageSegment, ok := strings.Cut(remainder, "/pages/")
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	library, book, ok := m.findBook(bookPath)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	backend, ok := catalog.PageCapability(library.Store)
+	if !library.PageStreaming || !ok {
+		http.NotFound(w, r)
+		return
+	}
+	index, err := strconv.Atoi(pageSegment)
+	if err != nil || index < 0 || index >= book.PageCount {
+		http.Error(w, "Invalid page", http.StatusBadRequest)
+		return
+	}
+	page, err := backend.Page(r.Context(), book, index)
+	if err != nil {
+		http.Error(w, "Page is temporarily unavailable", http.StatusBadGateway)
+		return
+	}
+	defer page.Reader.Close()
+	if page.MediaType == "" {
+		http.Error(w, "Unsupported page image", http.StatusUnsupportedMediaType)
+		return
+	}
+	w.Header().Set("Content-Type", page.MediaType)
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	if page.Size >= 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(page.Size, 10))
+	}
+	_, _ = io.Copy(w, page.Reader)
 }
 
 func forwardAndroidPath(r *http.Request, from, to string, handler http.HandlerFunc, w http.ResponseWriter) {

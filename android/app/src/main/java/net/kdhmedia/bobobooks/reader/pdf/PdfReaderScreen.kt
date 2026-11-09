@@ -1,9 +1,7 @@
 package net.kdhmedia.bobobooks.reader.pdf
 
 import android.graphics.Bitmap
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import net.kdhmedia.bobobooks.ui.MotionVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -132,7 +130,7 @@ fun PdfReaderScreen(
             beyondViewportPageCount = 1,
             modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onTap = { chromeVisible = !chromeVisible }) },
         ) { page -> PdfPage(document, page) }
-        AnimatedVisibility(chromeVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+        MotionVisibility(chromeVisible, modifier = Modifier.align(Alignment.TopCenter)) {
             Row(
                 Modifier.fillMaxWidth().background(Color(0xE6171513)).statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -142,7 +140,7 @@ fun PdfReaderScreen(
                 IconButton(onClick = onOpenExternal) { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open PDF in another app", tint = Color.White) }
             }
         }
-        AnimatedVisibility(chromeVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
+        MotionVisibility(chromeVisible, modifier = Modifier.align(Alignment.BottomCenter)) {
             Column(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp).background(Color(0xE6171513), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

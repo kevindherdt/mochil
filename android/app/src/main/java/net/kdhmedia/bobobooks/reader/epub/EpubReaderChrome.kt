@@ -1,8 +1,6 @@
 package net.kdhmedia.bobobooks.reader.epub
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import net.kdhmedia.bobobooks.ui.MotionVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -124,7 +122,7 @@ internal fun EpubReaderChrome(
             onClick = onDismiss,
         ),
     ) {
-        AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+        MotionVisibility(visible, modifier = Modifier.align(Alignment.TopCenter)) {
             Surface(color = preferences.theme.chromeSurface, contentColor = preferences.theme.chromeContent) {
             Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -141,7 +139,7 @@ internal fun EpubReaderChrome(
                 }
                 narrationControls()
                 ReaderSyncIndicator(readingSyncStatus, chromeContent)
-                AnimatedVisibility(searchExpanded) {
+                MotionVisibility(searchExpanded) {
                     OutlinedTextField(
                         value = searchDraft,
                         onValueChange = { searchDraft = it },
@@ -177,7 +175,7 @@ internal fun EpubReaderChrome(
                         color = if (syncMessageIsError) Color(0xFFFFB4AB) else chromeContent.copy(alpha = 0.78f),
                     )
                 }
-                AnimatedVisibility(settingsExpanded) {
+                MotionVisibility(settingsExpanded) {
                     Column(Modifier.fillMaxWidth()) {
                         PrimaryScrollableTabRow(selectedTabIndex = settingsSection.ordinal, edgePadding = 12.dp) {
                             SettingsSection.entries.forEach { section ->
@@ -263,7 +261,7 @@ internal fun EpubReaderChrome(
             }
             }
         }
-        AnimatedVisibility(visible && progression != null && !preferences.showProgressBar, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
+        MotionVisibility(visible && progression != null && !preferences.showProgressBar, modifier = Modifier.align(Alignment.BottomCenter)) {
             ReaderProgressLabel(progression ?: 0.0, readingStatistics)
         }
     }

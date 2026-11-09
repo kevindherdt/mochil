@@ -122,6 +122,17 @@ class CatalogueClient {
     fun publicationUrl(credential: DeviceCredential, book: BookSummary, textOnly: Boolean = false): String =
         "${credential.serverUrl}/api/android/v1/publications/${encodePath(book.libraryId)}/${encodePath(book.id)}" + if (textOnly) "?text=1" else ""
 
+    /**
+     * A `{pageNumber}` template for [book]'s OPDS-PSE comic pages, resolved against
+     * [DeviceCredential.serverUrl] by [net.kdhmedia.bobobooks.reader.comic.StreamedComicPageSource].
+     * This is the Bearer-gated Android route (mirroring [publicationUrl]'s pattern), never the
+     * server's raw `page_stream_url` value: that field only gates `/stream/{id}`, which accepts a
+     * session cookie or HTTP Basic auth but never a device Bearer token, so trusting it directly
+     * would 401 on every real device.
+     */
+    fun publicationPageTemplate(book: BookSummary): String =
+        "/api/android/v1/publications/${encodePath(book.libraryId)}/${encodePath(book.id)}/pages/{pageNumber}"
+
     private fun request(credential: DeviceCredential, path: String): CatalogueResponse {
         val connection = openAndroidApiGet(credential, path)
         return connection.run {

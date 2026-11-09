@@ -36,9 +36,9 @@ internal class VideoPlayerOverlay(
         background = roundedBackground(0xE61A1A1E.toInt(), dp(12).toFloat())
 
         // A TV is never turned on its side and rarely floats a window, so those two only clutter its menu.
+        // On mobile, audio/subtitle selection already has a quick-access path in the bottom bar
+        // (audioLabel/subtitleLabel), so this overflow menu does not duplicate those entries.
         if (!isTelevision) {
-            addView(audioAction)
-            addView(subtitleAction)
             addView(menuAction("Rotate", R.drawable.ic_player_rotate) { onRotate() })
             addView(menuAction("Picture in picture", R.drawable.ic_player_pip) { onPictureInPicture() })
         }

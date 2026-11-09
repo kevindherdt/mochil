@@ -19,13 +19,39 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class VideoOverlayFocusTest {
     @Test
-    fun `mobile options expose available tracks and restore focus on dismissal`() {
+    fun `mobile bottom bar quick access activates tracks without an overflow menu`() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val activated = mutableListOf<String>()
         val overlay = VideoPlayerOverlay(activity, {}, {}, { activated.add("audio") }, { activated.add("subtitles") }, {})
         activity.setContentView(overlay)
-        overlay.useStockControls("Stock controls")
         overlay.setTrackAvailability(audio = true, subtitles = false)
+        overlay.setControlsVisible(true)
+        fun find(view: View, description: String): View? {
+            if (view.contentDescription == description) return view
+            if (view is ViewGroup) for (index in 0 until view.childCount) {
+                find(view.getChildAt(index), description)?.let { return it }
+            }
+            return null
+        }
+        val audio = find(overlay, "Audio tracks")!!
+        val subtitles = find(overlay, "Subtitles")!!
+        assertTrue(audio.isShown)
+        assertTrue(!subtitles.isShown)
+        audio.performClick()
+        assertTrue(activated == listOf("audio"))
+        overlay.setTrackAvailability(audio = false, subtitles = true)
+        assertTrue(!audio.isShown)
+        assertTrue(subtitles.isShown)
+        subtitles.performClick()
+        assertTrue(activated == listOf("audio", "subtitles"))
+    }
+
+    @Test
+    fun `mobile overflow menu has no audio or subtitle track entries`() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val overlay = VideoPlayerOverlay(activity, {}, {}, {}, {}, {})
+        activity.setContentView(overlay)
+        overlay.setTrackAvailability(audio = true, subtitles = true)
         overlay.setControlsVisible(true)
         fun find(view: View, description: String): View? {
             if (view.contentDescription == description) return view
@@ -36,23 +62,11 @@ class VideoOverlayFocusTest {
         }
         val more = find(overlay, "More video options")!!
         more.performClick()
-        val audio = find(overlay, "Audio track")!!
-        val subtitles = find(overlay, "Subtitle track")!!
-        assertTrue(audio.isShown)
-        assertTrue(!subtitles.isShown)
-        assertTrue(audio.isFocused)
-        assertTrue(overlay.dismissMenu())
-        assertTrue(more.isFocused)
-        more.performClick()
-        audio.performClick()
-        assertTrue(activated == listOf("audio"))
-        assertTrue(!audio.isShown)
-        overlay.setTrackAvailability(audio = false, subtitles = true)
-        more.performClick()
-        assertTrue(!audio.isShown)
-        assertTrue(subtitles.isShown)
-        subtitles.performClick()
-        assertTrue(activated == listOf("audio", "subtitles"))
+        assertTrue(find(overlay, "Audio track") == null)
+        assertTrue(find(overlay, "Subtitle track") == null)
+        assertTrue(find(overlay, "Rotate")!!.isShown)
+        assertTrue(find(overlay, "Picture in picture")!!.isShown)
+        assertTrue(find(overlay, "Close video")!!.isShown)
     }
 
     @Test

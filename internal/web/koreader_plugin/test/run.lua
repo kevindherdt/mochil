@@ -940,33 +940,92 @@ test("designed home separates sections with a visible divider under each heading
     assert(#dividers >= 1, "the 'Go to' heading should be followed by a divider line")
 end)
 
-test("designed home dims secondary text (authors) relative to primary titles for hierarchy", function()
+test("designed home keeps title as the strong element without coloring the author gray", function()
     local plugin = H.newPlugin()
-    local Blitbuffer = require("ffi/blitbuffer")
     local page = openHome(plugin, function() return 200, H.encode{continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.3}}} end)
     local titleNode = findAllIn(page, function(w) return w.text == "Neuromancer" end)[1]
     local authorNode = findAllIn(page, function(w) return w.text == "William Gibson" end)[1]
     assert(titleNode, "title text not found")
     assert(authorNode, "author text not found")
     assert(titleNode.bold == true, "the title stays the strong element")
-    eq(authorNode.fgcolor, Blitbuffer.COLOR_DARK_GRAY, "the author line should read as secondary")
-    assert(authorNode.fgcolor ~= titleNode.fgcolor, "title and author must not share the same emphasis")
+    assert(not authorNode.bold, "the author line is not bold, so hierarchy still reads clearly")
+    assert(titleNode.face and authorNode.face and titleNode.face.size ~= authorNode.face.size,
+        "title and author must differ in size since color can no longer carry hierarchy")
 end)
 
-test("designed home shows the read percentage inline beside its progress bar", function()
+test("no card text uses a gray/dithered color; hierarchy comes from weight and size alone", function()
     local plugin = H.newPlugin()
-    local page = openHome(plugin, function() return 200, H.encode{continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.3}}} end)
-    local row = findAllIn(page, function(w) return w.is_progress_row == true end)[1]
-    assert(row, "no progress row found")
-    local hasBar, hasPercent = false, false
-    for _, child in ipairs(row) do
-        if type(child) == "table" then
-            if child.percentage ~= nil then hasBar = true end
-            if child.text == "30%" then hasPercent = true end
+    local Blitbuffer = require("ffi/blitbuffer")
+    local page = openHome(plugin, function() return 200, H.encode{continue = {
+        {title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.3},
+    }} end)
+    local grays = {Blitbuffer.COLOR_GRAY, Blitbuffer.COLOR_DARK_GRAY, Blitbuffer.COLOR_LIGHT_GRAY}
+    local texts = findAllIn(page, function(w) return type(w.text) == "string" and #w.text > 0 end)
+    assert(#texts >= 3, "expected at least the title, author and percentage text widgets")
+    for _, node in ipairs(texts) do
+        for _, gray in ipairs(grays) do
+            assert(node.fgcolor ~= gray, "card text must not use a gray/dithered color: " .. tostring(node.text))
         end
     end
-    assert(hasBar, "progress row must contain the progress bar")
-    assert(hasPercent, "progress row must contain the inline percentage text")
+end)
+
+test("the title row holds both the title and the percentage on one line", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.3}}} end)
+    local row = findAllIn(page, function(w) return w.is_title_row == true end)[1]
+    assert(row, "no title row found")
+    local hasTitle, hasPercent, titleIndex, percentIndex = false, false, nil, nil
+    for index, child in ipairs(row) do
+        if type(child) == "table" then
+            if child.text == "Neuromancer" then hasTitle = true; titleIndex = index end
+            if child.text == "30%" then hasPercent = true; percentIndex = index end
+        end
+    end
+    assert(hasTitle, "title row must contain the title text")
+    assert(hasPercent, "title row must contain the inline percentage text")
+    assert(titleIndex < percentIndex, "the title must sit left of the percentage")
+end)
+
+test("the percentage stays flush at a fixed right edge and never wraps, regardless of title length", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{continue = {
+        {title = "Hi", authors = {}, fraction = 0.3},
+        {title = "A Rather Much Longer Book Title Than The First One", authors = {}, fraction = 0.3},
+    }} end)
+    local rows = findAllIn(page, function(w) return w.is_title_row == true end)
+    eq(#rows, 2, "expected one title row per card")
+    local totals = {}
+    for i, row in ipairs(rows) do
+        local sum, percentNode = 0, nil
+        for _, child in ipairs(row) do
+            if type(child) == "table" then
+                if child.getSize then sum = sum + child:getSize().w
+                elseif child.width then sum = sum + child.width end
+                if child.text == "30%" then percentNode = child end
+            end
+        end
+        totals[i] = sum
+        assert(percentNode, "percentage text missing from title row " .. i)
+        assert(percentNode.max_width and percentNode.max_width > 0, "percentage must have a fixed width so it cannot wrap")
+        assert(percentNode.truncate_with_ellipsis == false, "the short percentage label must not be truncated/wrapped")
+    end
+    assert(math.abs(totals[1] - totals[2]) < 1,
+        "the title row's total width (title + spacer + percentage) must be constant regardless of title length, " ..
+        "proving the percentage is pinned to a fixed right edge: " .. totals[1] .. " vs " .. totals[2])
+end)
+
+test("the continue reading progress indicator is a thin bar with a light track, not a thick bordered widget", function()
+    local plugin = H.newPlugin()
+    local Blitbuffer = require("ffi/blitbuffer")
+    local page = openHome(plugin, function() return 200, H.encode{continue = {{title = "Neuromancer", authors = {"William Gibson"}, fraction = 0.3}}} end)
+    local bar = findAllIn(page, function(w) return w.percentage ~= nil end)[1]
+    assert(bar, "no progress indicator found")
+    assert(bar.height ~= nil and bar.height <= 4, "the indicator must be a thin bar (height <= 4), not the old thicker style: height=" .. tostring(bar.height))
+    eq(bar.bordersize, 0, "a thin minimal indicator must not use a thick border")
+    eq(bar.bgcolor, Blitbuffer.COLOR_LIGHT_GRAY, "the unfilled track should read as a light background")
+    -- The bar must not itself be in its own row with the percentage any more (that moved to the title row).
+    local row = findAllIn(page, function(w) return w.is_progress_row == true end)[1]
+    assert(not row, "the progress bar must no longer be merged into a separate percentage row")
 end)
 
 test("every continue reading card shares the same corner radius and padding", function()
@@ -982,6 +1041,47 @@ test("every continue reading card shares the same corner radius and padding", fu
         eq(card.radius, radius, "card corner radius must be consistent")
         eq(card.padding, padding, "card padding must be consistent")
     end
+    assert(radius > 0 and radius <= 8, "corner radius should stay tight/minimal, not a rounded pill: got " .. radius)
+    assert(padding >= 10, "internal padding should read as generous breathing room, not cramped: got " .. padding)
+end)
+
+test("continue reading cards get an explicit fixed height regardless of author line length", function()
+    local plugin = H.newPlugin()
+    local page = openHome(plugin, function() return 200, H.encode{continue = {
+        {title = "Solo Author Book", authors = {"One Author"}, fraction = 0.2},
+        {title = "Multi Author Book", authors = {"KARASUYAMA Eiji", "KISHI Yuusuke"}, fraction = 0.4},
+    }} end)
+    local cards = findAllIn(page, function(w) return w.radius ~= nil and w.bordersize ~= nil end)
+    eq(#cards, 2, "expected two continue reading cards")
+    assert(cards[1].height ~= nil and cards[1].height > 0, "cards must declare an explicit fixed height, not rely on auto-sizing from their content")
+    eq(cards[1].height, cards[2].height, "a multi-author card must be exactly as tall as a single-author card")
+end)
+
+test("long title and author text is truncated with an ellipsis, but the tap target keeps the full identity", function()
+    local plugin = H.newPlugin()
+    local longAuthors = {}
+    for i = 1, 12 do longAuthors[i] = "Author Name Number " .. i end
+    local authorText = table.concat(longAuthors, ", ")
+    local longTitle = string.rep("Very Long Title Segment ", 10):match("^%s*(.-)%s*$")
+    local detail = {id = "full-id", library = "books", format = "epub", title = longTitle}
+    local page = openHome(plugin, function() return 200, H.encode{continue = {
+        {title = longTitle, authors = longAuthors, fraction = 0.1, book = detail},
+    }} end)
+    local titleNode = findAllIn(page, function(w) return type(w.text) == "string" and longTitle:find(w.text:gsub("…$", ""), 1, true) == 1 end)[1]
+    assert(titleNode, "title widget not found")
+    assert(titleNode.text ~= longTitle, "the on-screen title must actually be shortened: " .. titleNode.text)
+    eq(titleNode.text:sub(-3), "…", "a long title must be truncated with a trailing ellipsis: " .. titleNode.text)
+    local authorNode = findAllIn(page, function(w) return type(w.text) == "string" and authorText:find(w.text:gsub("…$", ""), 1, true) == 1 end)[1]
+    assert(authorNode, "author widget not found")
+    assert(authorNode.text ~= authorText, "the on-screen author line must actually be shortened: " .. authorNode.text)
+    eq(authorNode.text:sub(-3), "…", "a long multi-author line must be truncated with a trailing ellipsis: " .. authorNode.text)
+    local card = findAllIn(page, function(w) return type(w.onTapCard) == "function" end)[1]
+    assert(card, "no tappable card found")
+    local opened
+    plugin.openBook = function(_, book) opened = book end
+    card.onTapCard()
+    eq(opened.id, "full-id", "tapping must still navigate using the untruncated book identity")
+    eq(opened.title, longTitle, "the full original title must reach the open callback, not the truncated label")
 end)
 
 test("plain home offers book search", function()

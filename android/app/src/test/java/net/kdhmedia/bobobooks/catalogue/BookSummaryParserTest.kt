@@ -35,4 +35,18 @@ class BookSummaryParserTest {
         val held = JSONObject("""{"id":"one","library_id":"books","title":"One","fraction":0.2,"status":"dropped"}""").toBookSummary()
         assertEquals(ReadingStatus.Dropped, held.readingStatus())
     }
+
+    @Test
+    fun aStreamableComicCarriesItsPageStreamUrlAndPageCount() {
+        val book = JSONObject("""{"id":"one","library_id":"manga","title":"One","format":"cbz","page_count":42,"page_stream_url":"/stream/manga/one?page={pageNumber}"}""").toBookSummary()
+        assertEquals("/stream/manga/one?page={pageNumber}", book.pageStreamURL)
+        assertEquals(42, book.pageCount)
+    }
+
+    @Test
+    fun aNonStreamableComicHasNoPageStreamUrl() {
+        val book = JSONObject("""{"id":"one","library_id":"manga","title":"One","format":"cbz"}""").toBookSummary()
+        assertEquals(null, book.pageStreamURL)
+        assertEquals(0, book.pageCount)
+    }
 }

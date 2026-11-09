@@ -43,7 +43,15 @@ class ComicReaderActivity : ComponentActivity() {
         val requested = intent.getStringExtra(EXTRA_PATH)?.let(::File)
         val root = File(filesDir, "publications").canonicalFile
         val file = requested?.canonicalFile?.takeIf { it.isFile && it.path.startsWith(root.path + File.separator) }
-        if (file == null) {
+        val credential = DeviceCredentialStore(this).load()
+        val streamUrl = intent.getStringExtra(EXTRA_STREAM_URL)?.takeIf { it.startsWith("/") && it.contains("{pageNumber}") }
+        val source: ComicSource? = when {
+            file != null -> ComicSource.Local(file)
+            streamUrl != null && credential != null ->
+                ComicSource.Streamed(credential.serverUrl, streamUrl, intent.getIntExtra(EXTRA_PAGE_COUNT, 0), credential.token)
+            else -> null
+        }
+        if (source == null) {
             finish()
             return
         }
@@ -74,7 +82,7 @@ class ComicReaderActivity : ComponentActivity() {
             BoboBooksTheme {
                 val progressState by progress.state.collectAsStateWithLifecycle()
                 ComicReaderScreen(
-                    file = file,
+                    source = source,
                     title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
                     progressKey = progressKey,
                     requestedPage = progressState.requestedPage,
@@ -124,6 +132,8 @@ class ComicReaderActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PATH = "publication_path"
+        const val EXTRA_STREAM_URL = "publication_stream_url"
+        const val EXTRA_PAGE_COUNT = "publication_page_count"
         const val EXTRA_TITLE = "publication_title"
         const val EXTRA_PROGRESS_KEY = "publication_progress_key"
         const val EXTRA_LIBRARY_ID = "publication_library_id"
