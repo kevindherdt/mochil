@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.102",
+      "date": "2026-11-09",
+      "fixed": [
+        "Fixed a crash that could kick you straight back to the library while Hermes was reading a reply aloud: an audio-engine race between stopping the voice and the sound still playing could throw an error that killed the whole app instead of just stopping quietly"
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.48",
       "date": "2026-11-09",

@@ -129,39 +129,59 @@ class HermesSpeaker(
     private suspend fun play(current: Reply) {
         var framesWritten = 0L
         try {
-            for (sentence in current.sentences) {
-                val rate = sentence.rate.await()
-                val audio = track?.takeIf { it.sampleRate == rate } ?: newTrack(rate).also { release(); track = it; framesWritten = 0; resetLoudness(rate); it.play() }
-                var first = true
-                var waiting = ByteArray(0)
-                for (piece in sentence.pieces) {
-                    if (first) {
-                        // Wait until a little is buffered so the start does not stutter.
-                        waiting += piece
-                        if (waiting.size / 2.0 / rate < prebufferSeconds) continue
-                        first = false
-                        framesWritten += write(audio, waiting)
-                        waiting = ByteArray(0)
-                    } else framesWritten += write(audio, piece)
+            try {
+                for (sentence in current.sentences) {
+                    val rate = sentence.rate.await()
+                    val audio = track?.takeIf { it.sampleRate == rate } ?: newTrack(rate).also { release(); track = it; framesWritten = 0; resetLoudness(rate); it.play() }
+                    var first = true
+                    var waiting = ByteArray(0)
+                    for (piece in sentence.pieces) {
+                        if (first) {
+                            // Wait until a little is buffered so the start does not stutter.
+                            waiting += piece
+                            if (waiting.size / 2.0 / rate < prebufferSeconds) continue
+                            first = false
+                            framesWritten += write(audio, waiting)
+                            waiting = ByteArray(0)
+                        } else framesWritten += write(audio, piece)
+                    }
+                    if (waiting.isNotEmpty()) framesWritten += write(audio, waiting)
                 }
-                if (waiting.isNotEmpty()) framesWritten += write(audio, waiting)
+                // Everything is queued: wait for the sound to finish, but never forever.
+                val audio = track
+                var waited = 0
+                while (audio != null && current.scope.isActive && audio.playbackHeadPosition < framesWritten && waited < 600) { delay(50); waited += 1 }
+            } catch (released: IllegalStateException) {
+                // Any other AudioTrack call (play(), sampleRate, playbackHeadPosition) can throw the same way as
+                // write() if stop()/release() races it from another thread. Treat it like a clean end of playback.
             }
-            // Everything is queued: wait for the sound to finish, but never forever.
-            val audio = track
-            var waited = 0
-            while (audio != null && current.scope.isActive && audio.playbackHeadPosition < framesWritten && waited < 600) { delay(50); waited += 1 }
         } finally {
             if (reply === current) { reply = null; release(); setActive(false) }
         }
     }
 
-    private fun write(audio: AudioTrack, bytes: ByteArray): Long {
+    private fun write(audio: AudioTrack, bytes: ByteArray): Long =
+        writeBytes(bytes) { offset, length -> audio.write(bytes, offset, length) }
+
+    /**
+     * Writes [bytes] in a loop via [writeFn] (bound to one [AudioTrack] by the caller), measuring loudness as it goes.
+     * [AudioTrack.write] throws [IllegalStateException] when the track was paused/flushed/released concurrently on
+     * another thread - which happens routinely here: [stop] (called from [leave]/[onCleared] when the user backs out
+     * of the chat, or from a new [begin] interrupting an old reply) races with a [play] coroutine still mid-sentence.
+     * That race is expected, not a bug, so it must not escape as an uncaught exception and crash the whole app.
+     */
+    internal fun writeBytes(bytes: ByteArray, writeFn: (offset: Int, length: Int) -> Int): Long {
         measure(bytes)
         var offset = 0
-        while (offset < bytes.size) {
-            val count = audio.write(bytes, offset, bytes.size - offset)
-            if (count <= 0) break
-            offset += count
+        try {
+            while (offset < bytes.size) {
+                val count = writeFn(offset, bytes.size - offset)
+                if (count <= 0) break
+                offset += count
+            }
+        } catch (released: IllegalStateException) {
+            // Track was stopped/released on another thread while this write was in flight. Stop writing; the
+            // caller treats a short count the same as a clean end of this sentence.
         }
         return offset / 2L
     }
