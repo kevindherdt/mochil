@@ -103,6 +103,36 @@ test("a remote match with a different id cannot overwrite an unsent local note",
     eq(H.decode(H.requests[2].body).changes[1].annotation.note, "local")
 end)
 
+test("a conflict during an interactive sync shows a blocking message", function()
+    local plugin, ui = H.newPlugin()
+    local item = {drawer="lighten", text="quote", note="local edit", pos0="a", pos1="b"}
+    ui.annotation.annotations = {item}
+    local original = plugin:localAnnotations().r1 and plugin:localAnnotations().r1._signature
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision=2, applied={}} end
+        return 200, H.encode{revision=2, applied={}, conflicts={{id="r1"}}}
+    end
+    plugin:syncAnnotations(true)
+    local foundConflict = false
+    for _, widget in ipairs(H.shown) do if widget.text and widget.text:find("kept for review", 1, true) then foundConflict = true end end
+    assert(foundConflict, "an interactive sync should show the conflict, not stay silent")
+    eq(#H.notified, 0, "an interactive sync must not use the background toast")
+end)
+
+test("a conflict during a background sync uses a non-blocking toast, not a modal", function()
+    local plugin, ui = H.newPlugin()
+    local item = {drawer="lighten", text="quote", note="local edit", pos0="a", pos1="b"}
+    ui.annotation.annotations = {item}
+    local shownBefore
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision=2, applied={}} end
+        return 200, H.encode{revision=2, applied={}, conflicts={{id="r1"}}}
+    end
+    plugin:syncAnnotations(false)
+    eq(#H.shown, 0, "a background sync's conflict must not pop a blocking InfoMessage")
+    assert(#H.notified == 1 and H.notified[1]:find("kept for review", 1, true), "a background sync's conflict should use a non-blocking toast")
+end)
+
 test("a matched remote note cannot overwrite a local note after it was uploaded", function()
     local plugin, ui, settings = H.newPlugin()
     local item = {drawer="lighten", text="quote", note="local", pos0="a", pos1="b"}
@@ -501,6 +531,29 @@ test("the Dispatcher-registered events trigger the matching push/pull/sync actio
     plugin["on" .. H.registered_actions["bobobooks_sync_highlights"].event](plugin)
     assert(fired("/annotations/"), "the sync-highlights gesture must sync annotations")
 end)
+
+test("the reader-ready hook adds a 'Sync to BoboBooks' button to the highlight popup", function()
+    local plugin = H.newPlugin()
+    plugin:onReaderReady()
+    local register = H.highlight_dialog_buttons["bobobooks_sync_highlight"]
+    assert(register, "a highlight dialog button must be registered on reader ready")
+    local button = register()
+    assert(button and button.text and type(button.callback) == "function", "the registered entry must be a usable button")
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision = 1, applied = {}} end
+        return 200, H.encode{revision = 1, applied = {}, conflicts = {}}
+    end
+    button.callback()
+    assert(fired("/annotations/"), "tapping the button must sync highlights")
+end)
+
+test("the highlight popup button is not registered when the reader has no highlight module", function()
+    local plugin, ui = H.newPlugin()
+    ui.highlight = nil
+    plugin:onReaderReady()
+    eq(H.highlight_dialog_buttons["bobobooks_sync_highlight"], nil)
+end)
+
 
 test("the loader starts the plugin from its core", function()
     local class = startLoader(loaderFolder(H.core_source_for_loader()))

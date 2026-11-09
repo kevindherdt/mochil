@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.53",
+      "date": "2026-11-09",
+      "new": [
+        "KOReader plugin 1.11.0: a background (non-interactive) highlight sync that hits a conflict now shows a non-blocking toast instead of a modal dialog, avoiding an unnecessary full-screen repaint on e-ink while reading; interactive syncs still show the full message",
+        "KOReader plugin: the highlight popup now offers a 'Sync to BoboBooks' button to push that highlight's change immediately, without waiting for the usual debounce or background sync"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.52",
       "date": "2026-11-09",
       "new": [

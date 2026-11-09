@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.10.0"
+BoboBooks.release = "1.11.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -521,7 +521,12 @@ function BoboBooks:syncAnnotations(interactive)
         end
         if #(applied.conflicts or {}) > 0 then
             cursor_safe = false
-            UIManager:show(InfoMessage:new{text=_("Some highlights changed elsewhere and were kept for review."), timeout=6})
+            local text = _("Some highlights changed elsewhere and were kept for review.")
+            if interactive then
+                UIManager:show(InfoMessage:new{text=text, timeout=6})
+            else
+                require("ui/widget/notification"):notify(text)
+            end
         end
     end
     if cursor_safe then revision = math.max(tonumber(revision) or 0, pulled_revision) end
@@ -760,6 +765,13 @@ function BoboBooks:onReaderReady()
     self.last_fragment = self:currentFragment()
     self.reachable = nil
     if os.time() < (BoboBooks.unreachable_until or 0) then self.reachable = false end
+    -- A quick way to push a highlight's own change right after making it, without waiting for the usual
+    -- debounce/background sync. Real KOReader hook: ReaderHighlight:addToHighlightDialog.
+    if self.ui.highlight and type(self.ui.highlight.addToHighlightDialog) == "function" then
+        self.ui.highlight:addToHighlightDialog("bobobooks_sync_highlight", function()
+            return {text = _("Sync to BoboBooks"), callback = function() self:syncAnnotations(true) end}
+        end)
+    end
     -- Let the book finish drawing first, never pop a Wi-Fi prompt on open, and do the network work one short
     -- step at a time: each step has its own few seconds, and an unreachable server ends the chain after the first.
     local function step(delay, work)

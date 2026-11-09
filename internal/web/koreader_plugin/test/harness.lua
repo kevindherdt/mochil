@@ -85,6 +85,8 @@ preload("ui/widget/inputdialog", Widget:extend{getInputText = function(self) ret
 preload("ui/widget/pathchooser", Widget:extend{})
 H.registered_actions = {}
 preload("dispatcher", {registerAction = function(self, name, spec) H.registered_actions[name] = spec end})
+H.notified = {}
+preload("ui/widget/notification", {notify = function(self, text) H.notified[#H.notified + 1] = text end})
 -- ImageViewer: KOReader's full-screen paginated image widget, used by Stream. The test harness
 -- keeps it minimal (no real rendering); tests inspect the fields the plugin passed in.
 preload("ui/widget/imageviewer", Widget:extend{
@@ -330,6 +332,8 @@ function H.reset()
     H.opened = {}
     H.respond = function() return 200, "{}" end
     H.registered_actions = {}
+    H.notified = {}
+    H.highlight_dialog_buttons = {}
 end
 
 local store = {}
@@ -350,6 +354,7 @@ function H.newPlugin(overrides)
         annotation = {annotations = {}, addItem = function(self, item) self.annotations[#self.annotations + 1] = item end},
         toc = {getTocTitleByPage = function() return "Chapter" end},
         menu = {registerToMainMenu = function() end},
+        highlight = {addToHighlightDialog = function(self, id, fn) H.highlight_dialog_buttons[id] = fn end},
         handleEvent = function(_, event) H.events[#H.events + 1] = event end,
     }
     for key, value in pairs(overrides or {}) do ui[key] = value end
