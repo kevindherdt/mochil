@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.9.0"
+BoboBooks.release = "1.10.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -619,6 +619,34 @@ function BoboBooks:exportHighlightsToNotes(interactive)
     end
 end
 
+-- Downloads every one of this account's Notes/wiki pages, rendered server-side to self-contained HTML, and
+-- opens it directly in KOReader's own reader (crengine, the same engine EPUB/HTML/TXT use) -- unlike the raw
+-- Markdown the Notes feature stores, which KOReader has no built-in way to render.
+function BoboBooks:readWikiOnDevice()
+    local raw, err = self:fetchRaw("/api/koreader/v1/wiki.html", 8 * 1024 * 1024)
+    if not raw then
+        UIManager:show(InfoMessage:new{text=_("Could not read your notes: ") .. BoboBooks.describeFailure(err), timeout=5})
+        return
+    end
+    local root = BoboBooks.downloadRoot()
+    if not util.pathExists(root) then util.makePath(root) end
+    local path = root .. "/bobobooks-notes.html"
+    local staged = path .. ".part"
+    local file = io.open(staged, "wb")
+    if not file then
+        UIManager:show(InfoMessage:new{text=_("Could not write the notes file."), timeout=5})
+        return
+    end
+    local wrote = file:write(raw)
+    file:close()
+    if not wrote or not os.rename(staged, path) then
+        os.remove(staged)
+        UIManager:show(InfoMessage:new{text=_("Could not write the notes file."), timeout=5})
+        return
+    end
+    self:openDownloaded(path)
+end
+
 -- A book marked finished in KOReader (the end-of-book prompt, or the book status) counts as read in BoboBooks even
 -- when the last page was not reached.
 function BoboBooks:markedFinished()
@@ -998,6 +1026,7 @@ function BoboBooks:menuEntries()
         {text=_("Sync highlights"),enabled_func=has_book,callback=function() self:syncAnnotations(true) end},
         {text=_("Export this book's highlights to Notes"),enabled_func=has_book,callback=function() self:exportHighlightsToNotes(true) end},
         {text=_("Back up all my highlights"),callback=function() self:backupHighlights() end},
+        {text=_("Read my notes & wiki on this device"),callback=function() self:readWikiOnDevice() end},
         {text_func=function()
             local installed = G_reader_settings:readSetting("bobobooks_installed_version")
             if installed and BoboBooks.isNewerVersion(installed, BoboBooks.release) then
@@ -1929,7 +1958,7 @@ local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
-        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes"} do
+        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))

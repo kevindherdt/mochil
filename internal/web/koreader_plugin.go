@@ -249,7 +249,7 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	updateRequest := r.URL.Path == "/api/koreader/v1/plugin/manifest" || r.URL.Path == "/api/koreader/v1/plugin/core.lua"
 	if !progressRequest && !annotationRequest && !updateRequest {
 		browsing := r.URL.Path == "/api/koreader/v1/browse" || r.URL.Path == "/api/koreader/v1/continue" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/") || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/pages/")
-		if (r.URL.Path != "/api/koreader/v1/status" && r.URL.Path != "/api/koreader/v1/home" && !browsing) || r.Method != http.MethodGet {
+		if (r.URL.Path != "/api/koreader/v1/status" && r.URL.Path != "/api/koreader/v1/home" && r.URL.Path != "/api/koreader/v1/wiki.html" && !browsing) || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
 		}
@@ -297,6 +297,14 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/koreader/v1/status" {
 		writeJSON(w, http.StatusOK, map[string]any{"connected": true, "account": account, "server": strings.TrimRight(m.cfg.PublicURL, "/")})
+		return
+	}
+	if r.URL.Path == "/api/koreader/v1/wiki.html" {
+		if m.wiki == nil {
+			http.Error(w, "Notes are unavailable", http.StatusNotImplemented)
+			return
+		}
+		m.koReaderWikiHTML(w, r, account)
 		return
 	}
 	if annotationRequest && m.annotations == nil {

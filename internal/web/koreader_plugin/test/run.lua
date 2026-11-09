@@ -1793,6 +1793,27 @@ test("a failed Notes export says what happened", function()
     assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
 end)
 
+test("Read my notes on this device downloads and opens the rendered HTML", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, "<html>MY NOTES</html>" end
+    plugin:readWikiOnDevice()
+    assert(fired("/api/koreader/v1/wiki.html"), "the wiki.html endpoint must be requested")
+    assert(#H.opened == 1, "the rendered notes must be opened on-device, not just saved")
+    local path = H.opened[1]
+    assert(path:find("%.html$"), "the opened file must be an .html document: " .. tostring(path))
+    eq(H.read(path), "<html>MY NOTES</html>")
+end)
+
+test("a failed notes read says what happened and opens nothing", function()
+    downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function() return 404, "" end
+    plugin:readWikiOnDevice()
+    eq(#H.opened, 0)
+    assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
+end)
+
 test("a failed download leaves no file behind and says what happened", function()
     local root = downloadFolder()
     local plugin = H.newPlugin()

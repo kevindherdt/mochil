@@ -8,6 +8,9 @@ require (
 	golang.org/x/text v0.41.0
 )
 
-require github.com/evanw/esbuild v0.25.9
+require (
+	github.com/evanw/esbuild v0.25.9
+	github.com/yuin/goldmark v1.8.7
+)
 
 require golang.org/x/sys v0.47.0 // indirect
