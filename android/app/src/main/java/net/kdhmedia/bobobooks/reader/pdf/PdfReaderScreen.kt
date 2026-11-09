@@ -26,6 +26,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -191,6 +192,10 @@ private fun PdfPage(document: PdfDocument, page: Int) {
                     .transformable(state = transformState, canPan = { scale > 1f }),
             )
         }
-            ?: CircularProgressIndicator(color = Color(0xFFF09A72))
+            ?: if (LocalReduceMotion.current) {
+                CircularProgressIndicator(progress = { 1f }, color = Color(0xFFF09A72))
+            } else {
+                CircularProgressIndicator(color = Color(0xFFF09A72))
+            }
     }
 }

@@ -1,6 +1,7 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.activity.compose.BackHandler
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -143,7 +144,13 @@ private fun WikiTree(state: WikiState, bindings: WikiBindings, modifier: Modifie
             }
         }
         when {
-            state.loading && state.entries.isEmpty() -> Box(Modifier.fillMaxSize()) { CircularProgressIndicator(Modifier.align(Alignment.Center)) }
+            state.loading && state.entries.isEmpty() -> Box(Modifier.fillMaxSize()) {
+                if (LocalReduceMotion.current) {
+                    CircularProgressIndicator(progress = { 1f }, modifier = Modifier.align(Alignment.Center))
+                } else {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+            }
             state.error != null && state.entries.isEmpty() -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(state.error, color = MaterialTheme.colorScheme.error)
                 Button(onClick = { bindings.open(state.libraryId) }) { Text("Try again") }
@@ -291,7 +298,11 @@ private fun WikiPagePane(state: WikiState, bindings: WikiBindings, showBack: Boo
             modifier = Modifier.padding(vertical = 6.dp),
         )
         when {
-            state.loading && page == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(32.dp))
+            state.loading && page == null -> if (LocalReduceMotion.current) {
+                CircularProgressIndicator(progress = { 1f }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(32.dp))
+            } else {
+                CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(32.dp))
+            }
             page == null -> Text("Select a page from the vault.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
             state.editing -> WikiEditor(page.id, state.draft, bindings.draft)
             document == null -> AccessibleLoadingIndicator("Formatting Wiki page", Modifier.fillMaxSize())

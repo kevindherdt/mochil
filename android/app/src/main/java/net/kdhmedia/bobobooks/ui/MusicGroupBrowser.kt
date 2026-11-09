@@ -1,6 +1,7 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.clickable
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -165,7 +166,17 @@ private fun GroupActionMenu(state: MusicState, tracks: List<AudioTrack>, onDownl
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (downloading) Text("${state.batchDownloadCompleted}/${state.batchDownloadTotal}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box {
-            IconButton(onClick = { expanded = true }, enabled = !downloading) { if (downloading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) else Icon(Icons.Default.MoreVert, contentDescription = "Group options") }
+            IconButton(onClick = { expanded = true }, enabled = !downloading) {
+                if (downloading) {
+                    if (LocalReduceMotion.current) {
+                        CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    } else {
+                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    }
+                } else {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Group options")
+                }
+            }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(text = { Text("Play next") }, onClick = { expanded = false; onQueueGroup(tracks, true) })
                 DropdownMenuItem(text = { Text("Add to queue") }, onClick = { expanded = false; onQueueGroup(tracks, false) })

@@ -1,6 +1,7 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.clickable
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -68,7 +69,13 @@ internal fun MusicExpandableGroupList(
                 }
             }
             if (expanded && state.loading) item(key = "group-loading:$groupKey") {
-                Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
+                Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+                    if (LocalReduceMotion.current) {
+                        CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    } else {
+                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    }
+                }
             }
             if (expanded && state.error != null) item(key = "group-error:$groupKey") { PagingError(state.error, onRetry) }
             if (expanded && !state.loading && state.error == null) itemsIndexed(state.tracks, key = { _, track -> "track:${track.libraryId}:${track.id}" }) { index, track ->
@@ -87,7 +94,13 @@ internal fun MusicExpandableGroupList(
         if (state.selectedGroup == null && state.error != null) item(key = "groups-error") { PagingError(state.error, onRetry) }
         else if (state.selectedGroup == null && state.nextOffset != null) item(key = "groups-next") {
             LaunchedEffect(state.nextOffset) { onLoadMore() }
-            Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(26.dp)) }
+            Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
+                if (LocalReduceMotion.current) {
+                    CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(26.dp))
+                } else {
+                    CircularProgressIndicator(Modifier.size(26.dp))
+                }
+            }
         }
     }
 }

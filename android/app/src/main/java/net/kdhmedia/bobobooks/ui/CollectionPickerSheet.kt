@@ -1,6 +1,7 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.clickable
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -81,7 +82,9 @@ internal fun CollectionPickerSheet(
                 Text("Collections", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
             }
             when {
-                state.loading -> Row(Modifier.fillMaxWidth().padding(28.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
+                state.loading -> Row(Modifier.fillMaxWidth().padding(28.dp), horizontalArrangement = Arrangement.Center) {
+                    if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }) else CircularProgressIndicator()
+                }
                 !state.collectionsEnabled -> Text("Collections are available when this device is connected to a BoboBooks server.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
                 state.collections.isEmpty() -> Text("No collections yet. Create one below.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp))
                 else -> LazyColumn {
@@ -102,7 +105,9 @@ internal fun CollectionPickerSheet(
                                 Text(collection.name, style = MaterialTheme.typography.titleSmall)
                                 Text("${collection.count} ${if (collection.count == 1) "item" else "items"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (state.busyId == collection.id) CircularProgressIndicator(Modifier.size(22.dp))
+                            if (state.busyId == collection.id) {
+                                if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(22.dp)) else CircularProgressIndicator(Modifier.size(22.dp))
+                            }
                             else if (selected) Text("Remove", color = MaterialTheme.colorScheme.primary)
                             else if (viaSeries) Text("Via series", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             else if (automatic) Text("Automatic", color = MaterialTheme.colorScheme.onSurfaceVariant)

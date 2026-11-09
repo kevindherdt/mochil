@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -197,7 +198,9 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlay
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
                 when {
-                    state.loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    state.loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }) else CircularProgressIndicator()
+                    }
                     !state.available -> Box(Modifier.weight(1f).fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                         Text("The chat is only for administrators, and has to be switched on in the server's modules.", style = MaterialTheme.typography.bodyLarge)
                     }
@@ -451,7 +454,11 @@ private fun MemorySheet(state: HermesChatState, onRefresh: () -> Unit, onDismiss
             }
             when {
                 state.memoriesError != null -> Text(state.memoriesError, color = MaterialTheme.colorScheme.error)
-                state.memories == null -> CircularProgressIndicator(Modifier.padding(16.dp))
+                state.memories == null -> if (LocalReduceMotion.current) {
+                    CircularProgressIndicator(progress = { 1f }, modifier = Modifier.padding(16.dp))
+                } else {
+                    CircularProgressIndicator(Modifier.padding(16.dp))
+                }
                 state.memories.isEmpty() -> Text("${state.name} has not remembered anything yet. Talk for a while, or use the heart on a message.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> {
                     Text("${state.memories.size} thing${if (state.memories.size == 1) "" else "s"} picked up from your chats. She keeps them herself; this list is only for looking.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

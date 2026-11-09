@@ -1,6 +1,7 @@
 package net.kdhmedia.bobobooks.ui
 
 import androidx.activity.compose.BackHandler
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -55,7 +56,9 @@ internal fun MusicPlaylistLibrary(bindings: MusicPlaylistBindings, artworkUrl: (
     val selected = state.selectedPlaylist
     if (state.selectedName == null) {
         when {
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }) else CircularProgressIndicator()
+            }
             state.playlists.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { Text("No playlists yet. Add a track from its menu to create one.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(state.playlists, key = { it.name.lowercase() }) { playlist ->
@@ -78,7 +81,9 @@ internal fun MusicPlaylistLibrary(bindings: MusicPlaylistBindings, artworkUrl: (
     if (selected == null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { bindings.select(null) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to playlists") }
-            if (state.detailLoading) CircularProgressIndicator(Modifier.size(24.dp))
+            if (state.detailLoading) {
+                if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(24.dp)) else CircularProgressIndicator(Modifier.size(24.dp))
+            }
             else TextButton(onClick = { bindings.select(state.selectedName) }) { Text("Retry") }
         }
         return
@@ -115,7 +120,13 @@ private fun PlaylistDetail(name: String, tracks: List<AudioTrack>, saving: Boole
                 Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(playlistOfflineSummary(tracks, offline), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (saving) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            if (saving) {
+                if (LocalReduceMotion.current) {
+                    CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                } else {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                }
+            }
             if (bindings.offline.total > 0) Text("${bindings.offline.completed}/${bindings.offline.total}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             IconButton(onClick = { tracks.firstOrNull()?.let { bindings.play(tracks, it) } }, enabled = tracks.isNotEmpty()) { Icon(Icons.Default.PlayArrow, contentDescription = "Play playlist") }
             Box {

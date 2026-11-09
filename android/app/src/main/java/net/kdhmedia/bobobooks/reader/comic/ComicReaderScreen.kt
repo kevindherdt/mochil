@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import net.kdhmedia.bobobooks.ui.MotionVisibility
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -272,7 +273,9 @@ private fun ComicPage(archive: ComicPageSource, cacheKeyPrefix: String, page: In
     }
     val bytes = result?.getOrNull()
     if (result == null) {
-        Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Box(modifier, contentAlignment = Alignment.Center) {
+            if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }) else CircularProgressIndicator()
+        }
     } else if (bytes == null) {
         Box(modifier, contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

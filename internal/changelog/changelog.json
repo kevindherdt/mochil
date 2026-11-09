@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.101",
+      "date": "2026-11-09",
+      "fixed": [
+        "The loading spinners on the PDF, comic, chat, wiki, music and collections screens no longer spin continuously when e-ink's reduce-animations setting is on; they show a static ring instead, matching the fix already applied to the main loading indicator"
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.100",
       "date": "2026-11-09",
       "fixed": [
