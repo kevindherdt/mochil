@@ -261,7 +261,7 @@ preload("socket.http", {request = function(req)
     H.requests[#H.requests + 1] = {url = req.url, method = req.method, at = os.time(), body = req.source and req.source() or nil, headers = req.headers}
     local code, body = H.respond(req)
     if code == nil then return nil, body end -- LuaSocket's way of saying it could not connect: nil and the reason
-    if body then req.sink(body) end
+    if body then H.sink_result, H.sink_error = req.sink(body) end
     req.sink(nil)
     return 1, code
 end})
@@ -316,7 +316,7 @@ function H.reset()
     H.hooked_reset = true
     H.datadir = os.tmpname(); os.remove(H.datadir); os.execute("mkdir -p " .. H.datadir)
     require("bobobooks_config").server_url = "https://books.test"
-    H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events, H.closed = {}, {}, {}, {}, {}, {}, {}
+    H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events, H.closed, H.sink_result, H.sink_error = {}, {}, {}, {}, {}, {}, {}, nil, nil
     H.opened = {}
     H.respond = function() return 200, "{}" end
 end

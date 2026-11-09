@@ -129,6 +129,15 @@ func TestPluginBrowseNeedsAPairedDeviceAndOnlyReads(t *testing.T) {
 	}
 }
 
+func TestPluginBrowseHugeGroupOffsetReturnsEmptyPage(t *testing.T) {
+	server, token := browseTestServer(t)
+	offset := int(^uint(0) >> 1)
+	got := browseRequest(t, server, token, fmt.Sprintf("kind=series&offset=%d", offset))
+	if got.Total != 1 || len(got.Groups) != 0 {
+		t.Fatalf("huge offset returned %+v; want total 1 and no groups", got)
+	}
+}
+
 func TestPluginBrowseListsBooksSeriesAndAuthors(t *testing.T) {
 	server, token := browseTestServer(t)
 	books := browseRequest(t, server, token, "kind=books")

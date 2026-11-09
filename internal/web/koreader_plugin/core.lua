@@ -20,7 +20,8 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.8.11"
+BoboBooks.release = "1.8.12"
+local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
 function BoboBooks.newDeviceId()
@@ -64,7 +65,7 @@ function BoboBooks:digest()
 end
 
 -- Background pushes (suspend, close, auto-push) must never hold the UI for long.
-function BoboBooks:request(method, body, status_only, resource, quick)
+function BoboBooks:request(method, body, status_only, resource, quick, since)
     -- A status check needs no book (the file manager has none), so only look one up for book requests.
     local digest
     if not status_only then
@@ -78,6 +79,7 @@ function BoboBooks:request(method, body, status_only, resource, quick)
         payload = value
     end
     local path = status_only and ("/api/koreader/v1/" .. (resource or "status")) or ("/api/koreader/v1/" .. (resource or "progress") .. "/" .. digest)
+    if since ~= nil then path = path .. "?since=" .. tostring(math.max(0, math.floor(tonumber(since) or 0))) end
     local req = {url=config.server_url .. path, method=method, sink=ltn12.sink.table(sink), headers={Authorization="Bearer " .. config.token, Accept="application/json"}}
     if payload then req.source=ltn12.source.string(payload); req.headers["Content-Type"]="application/json"; req.headers["Content-Length"]=#payload end
     if quick then
@@ -407,14 +409,16 @@ end
 function BoboBooks:syncAnnotations(interactive)
     if not self.ui or not self.ui.document then return end
     local revision = self.ui.doc_settings:readSetting("bobobooks_annotation_revision") or 0
+    if self.ui.doc_settings:readSetting("bobobooks_annotation_revision_cursor_version") ~= ANNOTATION_REVISION_CURSOR_VERSION then revision = 0 end
     local snapshot = self.ui.doc_settings:readSetting("bobobooks_annotation_snapshot") or {}
+    local pulled_revision = tonumber(revision) or 0
     local remote_revisions = {}
-    local pulled, pull_err = self:request("GET", nil, false, "annotations", not interactive)
+    local pulled, pull_err = self:request("GET", nil, false, "annotations", not interactive, revision)
     if not pulled then
         if interactive then UIManager:show(InfoMessage:new{text=_("BoboBooks highlight sync failed."), timeout=4}) end
         return
     end
-    revision = math.max(revision, tonumber(pulled.revision) or 0)
+    pulled_revision = tonumber(pulled.revision) or pulled_revision
     -- Never import over a local edit that has not been acknowledged by the server.
     -- Keep its old base revision so the server can report a real conflict.
     local before, dirty, safe_remotes = self:localAnnotations(), {}, {}
@@ -442,6 +446,24 @@ function BoboBooks:syncAnnotations(interactive)
         local local_item = type(remote.id)=="string" and current[remote.id] or nil
         if local_item and not remote.deleted and self.annotation_imported_ids[remote.id] then
             snapshot[remote.id] = {revision=tonumber(remote.revision) or 0, signature=local_item._signature}
+        end
+    end
+    -- Keep the cursor behind any remote change that was not durably reflected in
+    -- local annotations/snapshot. This lets a later sync retry unresolved locators
+    -- and conflicts instead of permanently skipping them.
+    local cursor_safe = true
+    for _, remote in ipairs(pulled.applied or {}) do
+        local id = remote.id
+        if type(id) ~= "string" or id == "" then
+            cursor_safe = false
+        elseif dirty[id] then
+            cursor_safe = false
+        elseif remote.deleted then
+            if current[id] then cursor_safe = false end
+        elseif not id:match("^koreader:") then
+            local saved = snapshot[id]
+            local saved_revision = type(saved) == "table" and (tonumber(saved.revision) or 0) or 0
+            if not current[id] or saved_revision < (tonumber(remote.revision) or 0) then cursor_safe = false end
         end
     end
     for identifier, annotation in pairs(current) do
@@ -479,17 +501,20 @@ function BoboBooks:syncAnnotations(interactive)
             if interactive then UIManager:show(InfoMessage:new{text=_("BoboBooks highlight sync failed."), timeout=4}) end
             return
         end
-        revision = math.max(revision, tonumber(applied.revision) or 0)
+        pulled_revision = math.max(pulled_revision, tonumber(applied.revision) or 0)
         for _, saved in ipairs(applied.applied or {}) do
             if saved.deleted then snapshot[saved.id] = nil
             else snapshot[saved.id] = {revision=tonumber(saved.revision) or 0, signature=signatures[saved.id]} end
         end
         if #(applied.conflicts or {}) > 0 then
+            cursor_safe = false
             UIManager:show(InfoMessage:new{text=_("Some highlights changed elsewhere and were kept for review."), timeout=6})
         end
     end
+    if cursor_safe then revision = math.max(tonumber(revision) or 0, pulled_revision) end
     self.ui.doc_settings:saveSetting("bobobooks_annotation_revision", revision)
     self.ui.doc_settings:saveSetting("bobobooks_annotation_snapshot", snapshot)
+    self.ui.doc_settings:saveSetting("bobobooks_annotation_revision_cursor_version", ANNOTATION_REVISION_CURSOR_VERSION)
     if interactive then UIManager:show(InfoMessage:new{text=_("Highlights synchronized."), timeout=4}) end
 end
 
@@ -698,8 +723,19 @@ function BoboBooks.updatesAllowed(url)
 end
 
 function BoboBooks:fetchRaw(path, maximum, quick)
-    local sink = {}
-    local req = {url=config.server_url .. path, method="GET", redirect=false, sink=ltn12.sink.table(sink), headers={Authorization="Bearer " .. config.token}}
+    local sink, received, too_large = {}, 0, false
+    maximum = math.max(0, tonumber(maximum) or 0)
+    local function bounded_sink(chunk)
+        if chunk == nil then return 1 end
+        if too_large or #chunk > maximum - received then
+            too_large = true
+            return nil, "too_large"
+        end
+        received = received + #chunk
+        sink[#sink + 1] = chunk
+        return 1
+    end
+    local req = {url=config.server_url .. path, method="GET", redirect=false, sink=bounded_sink, headers={Authorization="Bearer " .. config.token}}
     local block, total = 10, 30
     if quick then
         block, total = 4, 8
@@ -713,6 +749,7 @@ function BoboBooks:fetchRaw(path, maximum, quick)
     local called, _reply, code = pcall(http.request, req)
     socketutil:reset_timeout()
     if not called then return nil, "network" end
+    if too_large then return nil, "too_large" end
     code = tonumber(code)
     if code ~= 200 then return nil, code == 401 and "expired" or ("http_" .. tostring(code or "network")) end
     local raw = table.concat(sink)

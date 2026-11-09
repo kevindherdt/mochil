@@ -104,6 +104,15 @@ func koReaderPage(r *http.Request) (offset, limit int) {
 	return offset, limit
 }
 
+// koReaderPageBounds returns a safe slice window even when the requested offset
+// is near MaxInt; adding the limit before clamping can overflow.
+func koReaderPageBounds(offset, limit, total int) (start, end int) {
+	total = max(total, 0)
+	start = min(max(offset, 0), total)
+	end = start + min(max(limit, 0), total-start)
+	return start, end
+}
+
 // koReaderBrowseView answers one browse request. Series and author lists keep their natural order (series by volume).
 func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koReaderBrowse, bool) {
 	query := r.URL.Query()
@@ -123,7 +132,8 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 	case kind == "libraries":
 		groups := m.koReaderLibraries(account, search)
 		out.Total = len(groups)
-		out.Groups = groups[min(offset, len(groups)):min(offset+limit, len(groups))]
+		start, end := koReaderPageBounds(offset, limit, len(groups))
+		out.Groups = groups[start:end]
 		return out, true
 	case collection != "":
 		for _, saved := range m.collections.list(account) {
@@ -144,7 +154,8 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 				resolved = filtered
 			}
 			out.Kind, out.Total = "books", len(resolved)
-			for _, entry := range resolved[min(offset, len(resolved)):min(offset+limit, len(resolved))] {
+			start, end := koReaderPageBounds(offset, limit, len(resolved))
+			for _, entry := range resolved[start:end] {
 				out.Books = append(out.Books, m.koReaderBookOf(account, entry.library.ID, entry.book))
 			}
 			return out, true
@@ -165,7 +176,8 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 	case (kind == "series" && !selectedSeries) || (kind == "authors" && !selectedAuthor):
 		groups := m.koReaderGroups(kind, search, libraryFilter)
 		out.Total = len(groups)
-		out.Groups = groups[min(offset, len(groups)):min(offset+limit, len(groups))]
+		start, end := koReaderPageBounds(offset, limit, len(groups))
+		out.Groups = groups[start:end]
 		return out, true
 	}
 	request := catalogquery.BooksRequest{LibraryID: query.Get("library"), Query: search, Limit: limit, Offset: offset}

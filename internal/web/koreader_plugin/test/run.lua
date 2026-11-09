@@ -75,6 +75,8 @@ test("a remote edit cannot overwrite an unsent local note", function()
     ui.annotation.annotations = {item}
     local original = plugin:localAnnotations().r1._signature
     settings.bobobooks_annotation_snapshot = {r1={revision=1, signature=original}}
+    settings.bobobooks_annotation_revision = 1
+    settings.bobobooks_annotation_revision_cursor_version = 1
     item.note = "local edit"
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote edit", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
@@ -85,6 +87,7 @@ test("a remote edit cannot overwrite an unsent local note", function()
     local sent = H.decode(H.requests[2].body).changes[1]
     eq(sent.annotation.note, "local edit")
     eq(sent.base_revision, 1, "conflict must use the last synchronized revision")
+    eq(settings.bobobooks_annotation_revision, 1, "the revision cursor must not skip a conflicted remote edit")
 end)
 
 test("a remote match with a different id cannot overwrite an unsent local note", function()
@@ -195,6 +198,38 @@ test("closing a book stops asking once its time budget is spent", function()
     for _, t in ipairs(H.timeouts) do assert(t.total <= 6, "a wait longer than the budget was allowed") end
 end)
 
+test("annotation sync requests only changes after the saved server revision", function()
+    local plugin, _, settings = H.newPlugin()
+    settings.bobobooks_annotation_revision = 7
+    settings.bobobooks_annotation_revision_cursor_version = 1
+    plugin:syncAnnotations(false)
+    eq(H.requests[1].url:find("?since=7", 1, true) ~= nil, true, "the saved revision was not sent to the server")
+end)
+
+test("legacy saved revisions trigger one full annotation sync before using the cursor", function()
+    local plugin, _, settings = H.newPlugin()
+    settings.bobobooks_annotation_revision = 7
+    H.respond = function() return 200, H.encode{revision=7, applied={}} end
+    plugin:syncAnnotations(false)
+    eq(H.requests[1].url:find("?since=0", 1, true) ~= nil, true, "legacy revision must not hide annotations from the first cursor-based sync")
+    eq(settings.bobobooks_annotation_revision, 7)
+    eq(settings.bobobooks_annotation_revision_cursor_version, 1)
+end)
+
+test("an unresolved remote annotation does not advance the saved revision cursor", function()
+    local plugin, _, settings = H.newPlugin()
+    settings.bobobooks_annotation_revision = 7
+    settings.bobobooks_annotation_revision_cursor_version = 1
+    H.respond = function(req)
+        if req.method == "GET" then
+            return 200, H.encode{revision=8, applied={{id="remote1", revision=8, quote="not present here", locators={koreader="invalid-json"}}}}
+        end
+        return 200, H.encode{revision=8, applied={}, conflicts={}}
+    end
+    plugin:syncAnnotations(false)
+    eq(settings.bobobooks_annotation_revision, 7, "an annotation the reader could not import must remain eligible for retry")
+end)
+
 test("going to sleep only sends the position", function()
     local plugin = H.newPlugin()
     plugin:onSuspend()
@@ -258,6 +293,15 @@ test("the pairing file is never touched by an update", function()
     offer("9.9.9")
     plugin:checkForUpdate(true); accept(plugin)
     eq(H.read(H.dir .. "bobobooks_config.lua"), "return { token = 'keep-me' }")
+end)
+
+test("an oversized updater response is refused by the response sink", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, "oversized" end
+    local response, err = plugin:fetchRaw("/api/koreader/v1/plugin/core.lua", 4)
+    eq(response, nil)
+    eq(err, "too_large")
+    eq(H.sink_error, "too_large", "the receiver must stop accepting bytes at the size limit")
 end)
 
 test("a download that does not match the checksum is refused", function()

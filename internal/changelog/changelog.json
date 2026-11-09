@@ -10,6 +10,17 @@
     },
     {
       "component": "web",
+      "version": "2026.11.50",
+      "date": "2026-11-09",
+      "performance": [
+        "After a one-time full sync on upgrade, the KOReader plugin uses a safely applied annotation revision cursor to fetch only newer changes; unresolved highlights and conflicts remain eligible for retry"
+      ],
+      "fixed": [
+        "KOReader browse pagination now handles extremely large offsets without integer overflow or a request-time panic"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.49",
       "date": "2026-11-09",
       "performance": [
