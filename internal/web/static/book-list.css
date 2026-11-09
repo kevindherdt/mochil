@@ -64,7 +64,7 @@
 .reading-meter-label{color:var(--kind-book);font-size:var(--fs-11);font-weight:650;font-variant-numeric:tabular-nums}
 .reading-meter-bar{position:relative;height:6px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--text) 14%,transparent);overflow:hidden}
 .reading-meter-bar::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--progress);border-radius:inherit;background:var(--kind-book)}
-@media (hover:hover) and (pointer:fine){.reading-card:hover{border-color:var(--kind-book);box-shadow:0 14px 28px -14px #000a,0 0 22px 1px color-mix(in srgb,var(--kind-book) 20%,transparent)}.reading-card:hover strong{color:var(--kind-book)}}
+@media (hover:hover) and (pointer:fine){.reading-card:hover{border-color:var(--kind-book)}.reading-card:hover strong{color:var(--kind-book)}:root:not([data-palette=eink]) .reading-card:hover{box-shadow:0 14px 28px -14px #000a,0 0 22px 1px color-mix(in srgb,var(--kind-book) 20%,transparent)}}
 @media (max-width:760px){.reading-strip{margin-bottom:18px}.reading-track{display:flex;overflow-x:auto;gap:12px;scroll-snap-type:x proximity;padding-bottom:6px}.reading-card{flex:0 0 min(84%,300px);scroll-snap-align:start}}
 @media (prefers-reduced-motion:reduce){.reading-card{transition:none}}
 /* Header row, row numbers (turning into an open icon on hover) and the sort control. */

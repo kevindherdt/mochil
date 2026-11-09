@@ -1,6 +1,22 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.100",
+      "date": "2026-11-09",
+      "fixed": [
+        "The loading spinner shown while content loads across the app no longer spins continuously when e-ink's reduce-animations setting is on; it shows a static ring instead"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.45",
+      "date": "2026-11-09",
+      "fixed": [
+        "The Continue reading card's hover glow no longer renders on the e-ink palette, matching every other hover effect in the app"
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.44",
       "date": "2026-11-09",

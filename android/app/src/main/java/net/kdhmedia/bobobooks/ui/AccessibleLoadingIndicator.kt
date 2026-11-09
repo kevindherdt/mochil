@@ -14,14 +14,23 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
-/** Quiet visually, but names indefinite network work for TalkBack and switch access. */
+/**
+ * Quiet visually, but names indefinite network work for TalkBack and switch access.
+ *
+ * The default indeterminate [CircularProgressIndicator] spins forever via its own internal
+ * infinite transition. On e-ink that is a continuous full-panel repaint for as long as a screen
+ * is loading, so with "Reduce animations" on we show a static full ring instead (same still-vs-
+ * animated switch as `.shimmer()` in Shimmer.kt).
+ */
 @Composable
 internal fun AccessibleLoadingIndicator(
     label: String,
     modifier: Modifier = Modifier,
     size: Dp = 32.dp,
 ) {
+    val reduceMotion = LocalReduceMotion.current
     Box(
         modifier.clearAndSetSemantics {
             contentDescription = label
@@ -30,6 +39,11 @@ internal fun AccessibleLoadingIndicator(
         },
         contentAlignment = Alignment.Center,
     ) {
-        CircularProgressIndicator(Modifier.size(size), strokeWidth = if (size < 30.dp) 2.dp else 4.dp)
+        val strokeWidth = if (size < 30.dp) 2.dp else 4.dp
+        if (reduceMotion) {
+            CircularProgressIndicator(progress = { 1f }, modifier = Modifier.size(size), strokeWidth = strokeWidth)
+        } else {
+            CircularProgressIndicator(Modifier.size(size), strokeWidth = strokeWidth)
+        }
     }
 }
