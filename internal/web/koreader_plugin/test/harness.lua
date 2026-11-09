@@ -289,7 +289,15 @@ function H.installMenus() for module, tabs in pairs(H.menuTabs) do package.prelo
 H.installMenus()
 preload("datastorage", {getDataDir = function() return H.datadir end})
 preload("libs/libkoreader-lfs", {
-    attributes = function(path, what) local ran = os.execute("test -d '" .. path .. "'"); if ran == true or ran == 0 then return what == "mode" and "directory" or {mode = "directory"} end end,
+    attributes = function(path, what)
+        local ran = os.execute("test -d '" .. path .. "'")
+        if ran == true or ran == 0 then return what == "mode" and "directory" or {mode = "directory"} end
+        local f = io.open(path, "rb")
+        if not f then return nil end
+        local size = f:seek("end")
+        f:close()
+        return what == "size" and size or {mode = "file", size = size}
+    end,
     mkdir = function(path) return os.execute("mkdir '" .. path .. "' 2>/dev/null") end,
     rmdir = function(path) return os.execute("rmdir '" .. path .. "' 2>/dev/null") end,
 })

@@ -1544,6 +1544,28 @@ test("a failed page fetch falls back to the placeholder image instead of crashin
     assert(page and page._rendered_from_file, "a failed fetch should render the placeholder file")
 end)
 
+test("a failed page fetch notifies the reader instead of failing silently", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 404, "" end
+    plugin:streamBook(streamableComic)
+    local viewer = H.shown[#H.shown]
+    local shownBefore = #H.shown
+    local _ = viewer.image[1]
+    local notice = H.shown[#H.shown]
+    assert(#H.shown > shownBefore and notice.text and notice.text:find("failed", 1, true), "a failed page fetch must surface a visible notice")
+end)
+
+test("a failed page fetch only notifies once per page, not on every repeated access", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 404, "" end
+    plugin:streamBook(streamableComic)
+    local viewer = H.shown[#H.shown]
+    local _ = viewer.image[1]
+    local shownAfterFirst = #H.shown
+    local _ = viewer.image[1]
+    eq(#H.shown, shownAfterFirst, "repeated access to the same failed page must not spam notices")
+end)
+
 test("streaming resumes at the book's last-read page when known, otherwise opens at page 1", function()
     local plugin = H.newPlugin()
     H.respond = function() return 200, "PAGE-BYTES" end
@@ -1679,6 +1701,20 @@ test("an unowned partial file is never overwritten", function()
     plugin:downloadBook(neuromancer)
     H.scheduled[#H.scheduled].fn()
     eq(H.read(part), "UNOWNED PART")
+end)
+
+test("an empty 200 response is rejected instead of being saved and owned as a book", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, "" end
+    plugin:downloadBook(neuromancer)
+    H.scheduled[#H.scheduled].fn()
+    eq(H.read(root .. "/William Gibson/Neuromancer.epub"), nil, "an empty body must never be saved as a book")
+    local owners = G_reader_settings:readSetting("bobobooks_download_owners") or {}
+    local owned = false
+    for _, owner in pairs(owners) do if owner == "books\0neuromancer" then owned = true end end
+    eq(owned, false, "an empty body must never be recorded as an owned download")
+    assert(H.shown[#H.shown].text:find("empty", 1, true) or H.shown[#H.shown].text:find("no data", 1, true), "the failure must say the download was empty")
 end)
 
 test("a failed download leaves no file behind and says what happened", function()

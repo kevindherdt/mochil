@@ -1506,6 +1506,8 @@ function BoboBooks:downloadBook(book, done)
                 if code == 401 then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.")
                 elseif code == 404 then failure = _("The server no longer has this book.")
                 else failure = BoboBooks.describeFailure(code and ("http " .. code) or answer) end
+            elseif (lfs.attributes(part, "size") or 0) == 0 then
+                failure = _("The server sent an empty file; the book was not saved.")
             elseif util.pathExists(path) then
                 failure = _("Could not save the book because the destination already exists.")
             elseif not os.rename(part, path) then
@@ -1578,7 +1580,8 @@ function BoboBooks:streamBook(book)
     local base = config.server_url .. "/api/koreader/v1/pages/" .. url_encode(book.library) .. "/" .. url_encode(book.id) .. "/"
     local count = tonumber(book.page_count) or 0
     local page_table = {image_disposable = true}
-    setmetatable(page_table, {__index = function(_, key)
+    local notified_failures = {}
+    setmetatable(page_table, {__index = function(self_table, key)
         if type(key) ~= "number" then
             return RenderImage:renderImageFile("resources/koreader.png", false)
         end
@@ -1595,9 +1598,14 @@ function BoboBooks:streamBook(book)
         local code = tonumber(answer)
         if called and code == 200 then
             local data = table.concat(page_data)
-            return RenderImage:renderImageData(data, #data, false) or RenderImage:renderImageFile("resources/koreader.png", false)
+            local rendered = RenderImage:renderImageData(data, #data, false)
+            if rendered then return rendered end
         end
         logger.dbg("BoboBooks:streamBook: page request failed:", called and answer or reply)
+        if not notified_failures[key] then
+            notified_failures[key] = true
+            UIManager:show(InfoMessage:new{text=_("Page failed to load. Swipe to retry."), timeout=2})
+        end
         return RenderImage:renderImageFile("resources/koreader.png", false)
     end})
     local ImageViewer = require("ui/widget/imageviewer")
