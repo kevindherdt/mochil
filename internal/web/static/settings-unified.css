@@ -117,7 +117,8 @@
 #settings-view .nv-more{position:relative}
 #settings-view .nv-more summary{list-style:none;min-height:44px;min-width:44px;display:grid;place-items:center;cursor:pointer;font-size:var(--fs-22);color:var(--muted)}
 #settings-view .nv-more summary::-webkit-details-marker{display:none}
-#settings-view .nv-more .nv-actions{position:absolute;right:0;top:100%;z-index:2;display:grid;gap:4px;padding:8px;min-width:170px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-12);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#settings-view .nv-more .nv-actions{position:absolute;right:0;top:100%;z-index:2;display:grid;gap:4px;padding:8px;min-width:170px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-12)}
+:root:not([data-palette=eink]) #settings-view .nv-more .nv-actions{box-shadow:0 8px 24px rgba(0,0,0,.18)}
 #settings-view .nv-actions button{min-height:44px;text-align:left;padding:0 12px;border-radius:var(--r-8);border:0;background:transparent;color:var(--text);font:inherit;font-size:var(--fs-14);cursor:pointer}
 #settings-view .nv-actions button[data-action="delete"]{color:#c0392b}
 #settings-view .nv-note{margin:12px 0 0}

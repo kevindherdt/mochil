@@ -65,7 +65,8 @@
   .book-grid, .series-cover-grid { grid-template-columns: repeat(auto-fit, minmax(196px, 240px)); gap: clamp(26px, 2.2vw, 40px); }
 }
 /* A small format badge on the corner of a book cover. */
-.cover-tag{position:absolute;top:8px;left:8px;z-index:2;padding:3px 8px;border-radius:var(--r-6);background:var(--kind-book);color:var(--kind-book-ink);font-size:var(--fs-11,11px);font-weight:700;letter-spacing:.04em;box-shadow:0 2px 8px #0006;pointer-events:none}
+.cover-tag{position:absolute;top:8px;left:8px;z-index:2;padding:3px 8px;border-radius:var(--r-6);background:var(--kind-book);color:var(--kind-book-ink);font-size:var(--fs-11,11px);font-weight:700;letter-spacing:.04em;pointer-events:none}
+:root:not([data-palette=eink]) .cover-tag{box-shadow:0 2px 8px #0006}
 /* On hover a cover darkens and a round button shows what a click does: open (book), layers (series), play (music).
    The same idea as the Gemini samples, drawn with one pseudo-element so each card module stays untouched. */
 @media (hover:hover) and (pointer:fine){

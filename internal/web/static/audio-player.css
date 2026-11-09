@@ -2,7 +2,8 @@
    expanded layout; overrides are by selector, never forced. Sizes come from design-tokens.css. */
 
 /* ── Shell ─────────────────────────────────────────────────────────────────────────────────────── */
-.audio-player{position:fixed;z-index:35;right:0;bottom:0;left:0;display:grid;grid-template-columns:48px minmax(0,1fr) auto minmax(0,1fr) auto 40px;align-items:center;gap:var(--sp-8) var(--sp-8);min-height:64px;padding:8px max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:color-mix(in srgb,var(--surface) 88%,transparent);box-shadow:0 -12px 32px #0003;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.audio-player{position:fixed;z-index:35;right:0;bottom:0;left:0;display:grid;grid-template-columns:48px minmax(0,1fr) auto minmax(0,1fr) auto 40px;align-items:center;gap:var(--sp-8) var(--sp-8);min-height:64px;padding:8px max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+:root:not([data-palette=eink]) .audio-player{box-shadow:0 -12px 32px #0003}
 .audio-player[hidden]{display:none}
 .audio-player audio{display:none}
 .audio-expanded{overflow:hidden}
@@ -86,11 +87,13 @@
 }
 
 /* ── Expanded sheet: one centred column — cover, title with heart and menu, seek, transport ───────── */
-.audio-player.expanded{z-index:70;left:50%;right:auto;bottom:max(12px,env(safe-area-inset-bottom));width:min(480px,calc(100% - 24px));height:min(780px,calc(100dvh - 24px));grid-template-columns:minmax(0,1fr) 48px 48px;grid-template-rows:auto minmax(0,1fr) auto auto auto auto;align-items:stretch;gap:0 4px;padding:10px 24px 22px;transform:translateX(-50%);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:var(--r-28);background:linear-gradient(180deg,color-mix(in srgb,var(--art-tint,var(--accent)) 26%,var(--surface)),var(--surface) 62%);box-shadow:0 30px 90px #000a}
+.audio-player.expanded{z-index:70;left:50%;right:auto;bottom:max(12px,env(safe-area-inset-bottom));width:min(480px,calc(100% - 24px));height:min(780px,calc(100dvh - 24px));grid-template-columns:minmax(0,1fr) 48px 48px;grid-template-rows:auto minmax(0,1fr) auto auto auto auto;align-items:stretch;gap:0 4px;padding:10px 24px 22px;transform:translateX(-50%);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:var(--r-28);background:linear-gradient(180deg,color-mix(in srgb,var(--art-tint,var(--accent)) 26%,var(--surface)),var(--surface) 62%)}
+:root:not([data-palette=eink]) .audio-player.expanded{box-shadow:0 30px 90px #000a}
 .audio-player.expanded .audio-bar-skip{display:none}
 
 .audio-player.expanded .audio-player-collapse{grid-column:3;grid-row:1;justify-self:end;display:grid;place-items:center;width:44px;height:44px;margin-right:-10px}
-.audio-player.expanded .audio-art-play{grid-column:1/-1;grid-row:2;align-self:center;justify-self:center;width:clamp(140px,calc(100dvh - 370px),100%);height:auto;min-width:0;aspect-ratio:1;margin-block:6px 18px;border-radius:var(--r-24);box-shadow:0 18px 44px #0006}
+.audio-player.expanded .audio-art-play{grid-column:1/-1;grid-row:2;align-self:center;justify-self:center;width:clamp(140px,calc(100dvh - 370px),100%);height:auto;min-width:0;aspect-ratio:1;margin-block:6px 18px;border-radius:var(--r-24)}
+:root:not([data-palette=eink]) .audio-player.expanded .audio-art-play{box-shadow:0 18px 44px #0006}
 .audio-player.expanded #audio-player-art{border-radius:var(--r-24)}
 
 .audio-player.expanded .audio-player-copy{grid-column:1;grid-row:3;align-self:center;height:auto;min-height:0;grid-template-rows:repeat(3,min-content);align-content:center;gap:var(--sp-4);padding:0 8px 0 0;background:transparent;box-shadow:none;-webkit-tap-highlight-color:transparent}
@@ -123,7 +126,8 @@
 .audio-player.expanded .audio-expanded-transport #audio-player-shuffle-large.active{color:var(--accent)}
 /* Kept in place but unseen (podcasts have no queue), so the play button stays in the middle. */
 .audio-player.expanded .audio-expanded-transport #audio-queue-toggle[hidden]{display:grid;visibility:hidden;pointer-events:none}
-.audio-player.expanded .audio-expanded-transport #audio-play-large{width:68px;height:68px;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 40%,transparent)}
+.audio-player.expanded .audio-expanded-transport #audio-play-large{width:68px;height:68px;background:var(--accent);color:var(--accent-ink)}
+:root:not([data-palette=eink]) .audio-player.expanded .audio-expanded-transport #audio-play-large{box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 40%,transparent)}
 .audio-player.expanded .audio-expanded-transport #audio-play-large svg{width:28px;height:28px;fill:currentColor;stroke:none}
 .audio-player.expanded .audio-expanded-transport #audio-play-large:hover{background:var(--accent);filter:brightness(1.06)}
 .audio-player.expanded .audio-player-favorite.active{color:var(--accent)}
@@ -184,7 +188,8 @@
   .audio-player:not(.expanded) .audio-art-play{grid-row:1/3;border-radius:var(--r-12)}
   .audio-player:not(.expanded) .audio-player-copy{grid-row:1/3}
   .audio-player:not(.expanded) .audio-bar-skip{grid-column:3/6;grid-row:1;justify-self:center}
-  .audio-player:not(.expanded) .audio-bar-skip .audio-bar-play{width:46px;min-width:46px;height:46px;box-shadow:0 0 20px color-mix(in srgb,var(--accent) 42%,transparent)}
+  .audio-player:not(.expanded) .audio-bar-skip .audio-bar-play{width:46px;min-width:46px;height:46px}
+  :root:not([data-palette=eink]) .audio-player:not(.expanded) .audio-bar-skip .audio-bar-play{box-shadow:0 0 20px color-mix(in srgb,var(--accent) 42%,transparent)}
   .audio-player:not(.expanded) .audio-time{display:contents}
   .audio-player:not(.expanded) .audio-time i{display:none}
   .audio-player:not(.expanded) #audio-elapsed{grid-column:3;grid-row:2;justify-self:end;padding-right:6px}

@@ -7,7 +7,8 @@
 .book-meta{min-height:0}
 
 /* Selection: a ring and a tick on the cover; the menu steps aside. */
-.book-check{position:absolute;z-index:6;top:8px;left:8px;width:26px;height:26px;display:none;place-items:center;border:2px solid #fff;border-radius:50%;background:rgb(20 16 12 / .45);color:transparent;box-shadow:0 1px 4px #0006}
+.book-check{position:absolute;z-index:6;top:8px;left:8px;width:26px;height:26px;display:none;place-items:center;border:2px solid #fff;border-radius:50%;background:rgb(20 16 12 / .45);color:transparent}
+:root:not([data-palette=eink]) .book-check{box-shadow:0 1px 4px #0006}
 .book-check svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 body[data-selecting] .book-check{display:grid}
 body[data-selecting] .book .book-more{display:none}

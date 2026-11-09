@@ -27,7 +27,8 @@ a{text-underline-offset:.2em}
 
 /* Status messages: announced always, shown briefly as a toast. */
 #status.catalog-status{position:fixed;left:-9999px;bottom:20px;margin:0}
-#status.catalog-status.toast-visible{left:50%;z-index:80;max-width:min(92vw,520px);padding:11px 18px;border:1px solid var(--line);border-radius:var(--r-12);background:var(--surface);color:var(--text);font-size:var(--fs-14);line-height:1.35;text-align:center;box-shadow:0 12px 32px #0005;transform:translateX(-50%);animation:status-in .2s ease-out}
+#status.catalog-status.toast-visible{left:50%;z-index:80;max-width:min(92vw,520px);padding:11px 18px;border:1px solid var(--line);border-radius:var(--r-12);background:var(--surface);color:var(--text);font-size:var(--fs-14);line-height:1.35;text-align:center;transform:translateX(-50%);animation:status-in .2s ease-out}
+:root:not([data-palette=eink]) #status.catalog-status.toast-visible{box-shadow:0 12px 32px #0005}
 @keyframes status-in{from{opacity:0;transform:translate(-50%,8px)}}
 @media (prefers-reduced-motion:reduce){#status.catalog-status.toast-visible{animation:none}}
 

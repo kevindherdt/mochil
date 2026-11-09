@@ -176,8 +176,11 @@
   transform: translateX(-50%);
   border-radius: var(--r-8);
   background: #0b0a09;
-  box-shadow: 0 10px 30px #000b;
   pointer-events: none;
+}
+
+:root:not([data-palette=eink]) .video-preview {
+  box-shadow: 0 10px 30px #000b;
 }
 
 .video-preview > span {

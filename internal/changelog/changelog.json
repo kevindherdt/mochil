@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.46",
+      "date": "2026-11-09",
+      "fixed": [
+        "Decorative drop shadows on cards, dialogs, menus and panels across the app no longer render on the e-ink palette, where they only showed up as a muddy gray smear; shadows that carry real meaning (focus rings, drag indicators) are unchanged"
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.101",
       "date": "2026-11-09",

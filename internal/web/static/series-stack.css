@@ -5,6 +5,7 @@
 .series-cover-grid .series-card.is-stack>button:first-child::after{transform:translate(6px,-2px) rotate(3deg) scale(.95);filter:brightness(.7) saturate(.85)}
 .series-cover-grid .series-card.is-stack:is(:hover,:focus-within)>button:first-child::before{transform:translate(-9px,-4px) rotate(-5deg) scale(.96)}
 .series-cover-grid .series-card.is-stack:is(:hover,:focus-within)>button:first-child::after{transform:translate(9px,-3px) rotate(5deg) scale(.96)}
-.series-cover-grid .series-card.is-stack .cover-frame{position:relative;z-index:1;box-shadow:0 6px 16px #0006}
+.series-cover-grid .series-card.is-stack .cover-frame{position:relative;z-index:1}
+:root:not([data-palette=eink]) .series-cover-grid .series-card.is-stack .cover-frame{box-shadow:0 6px 16px #0006}
 @media (prefers-reduced-motion:reduce){.series-cover-grid .series-card.is-stack>button:first-child::before,.series-cover-grid .series-card.is-stack>button:first-child::after{transition:none}}
 :root[data-palette=eink] .series-cover-grid .series-card.is-stack>button:first-child::before,:root[data-palette=eink] .series-cover-grid .series-card.is-stack>button:first-child::after{filter:none;background:var(--raised)}

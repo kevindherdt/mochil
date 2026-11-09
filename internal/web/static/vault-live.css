@@ -44,7 +44,8 @@
 @media (prefers-reduced-motion:no-preference){.vault-live-pane .vault-edit-state{transition:color .15s}}
 
 .vault-live-host .cm-line.cm-md-blank{height:.6em;line-height:.6em;overflow:hidden}
-.cm-tooltip.cm-tooltip-autocomplete{overflow:hidden;border:1px solid var(--line);border-radius:var(--r-10);background:var(--bg);box-shadow:0 10px 30px rgb(20 16 12/.22)}
+.cm-tooltip.cm-tooltip-autocomplete{overflow:hidden;border:1px solid var(--line);border-radius:var(--r-10);background:var(--bg)}
+:root:not([data-palette=eink]) .cm-tooltip.cm-tooltip-autocomplete{box-shadow:0 10px 30px rgb(20 16 12/.22)}
 .cm-tooltip-autocomplete>ul{max-height:15rem;font:inherit;font-size:.95rem}
 .cm-tooltip-autocomplete>ul>li{display:flex;justify-content:space-between;gap:14px;padding:7px 12px;color:var(--text)}
 .cm-tooltip-autocomplete>ul>li[aria-selected]{background:var(--surface);color:var(--text)}

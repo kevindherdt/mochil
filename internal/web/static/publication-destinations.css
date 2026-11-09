@@ -12,7 +12,8 @@
 .layout-toggle{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r-10);background:var(--surface)}
 .layout-toggle button{width:38px;height:36px;display:grid;place-items:center;border:0;border-radius:var(--r-8);background:transparent;color:var(--muted);cursor:pointer}
 .layout-toggle button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.layout-toggle button[aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:0 1px 3px #0003}
+.layout-toggle button[aria-pressed=true]{background:var(--raised);color:var(--text)}
+:root:not([data-palette=eink]) .layout-toggle button[aria-pressed=true]{box-shadow:0 1px 3px #0003}
 .layout-toggle{justify-self:end}
 .layout-toggle[hidden]{display:none}
 /* One icon for the two layouts: it shows the layout a click switches to, and the pressed one steps aside. */

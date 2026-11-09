@@ -5,10 +5,12 @@
 .video-stage{position:absolute;inset:0;height:auto}
 .video-player.is-idle header,.video-player.is-idle .video-controls{opacity:0;pointer-events:none}
 .video-player.is-idle,.video-player.is-idle video{cursor:none}
-.video-controls{position:absolute;z-index:4;left:50%;bottom:max(22px,env(safe-area-inset-bottom));width:min(1040px,calc(100% - 32px));transform:translateX(-50%);padding:10px 22px 12px;border:1px solid #fff2;border-radius:var(--r-24);background:#0b0a0999;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);box-shadow:0 20px 50px #000a;transition:opacity .25s ease}
+.video-controls{position:absolute;z-index:4;left:50%;bottom:max(22px,env(safe-area-inset-bottom));width:min(1040px,calc(100% - 32px));transform:translateX(-50%);padding:10px 22px 12px;border:1px solid #fff2;border-radius:var(--r-24);background:#0b0a0999;-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);transition:opacity .25s ease}
+:root:not([data-palette=eink]) .video-controls{box-shadow:0 20px 50px #000a}
 .video-seek{display:block;width:100%;height:24px;margin:0 0 4px;appearance:none;background:0 0;cursor:pointer}
 .video-seek::-webkit-slider-runnable-track{height:6px;border-radius:var(--r-pill);background:linear-gradient(to right,var(--accent) var(--seek,0%),#fff3 var(--seek,0%))}
-.video-seek::-webkit-slider-thumb{width:0;height:0;margin-top:-5px;appearance:none;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0008}
+.video-seek::-webkit-slider-thumb{width:0;height:0;margin-top:-5px;appearance:none;border:0;border-radius:50%;background:#fff}
+:root:not([data-palette=eink]) .video-seek::-webkit-slider-thumb{box-shadow:0 2px 8px #0008}
 .video-seek:hover::-webkit-slider-thumb,.video-seek:focus-visible::-webkit-slider-thumb{width:16px;height:16px}
 .video-seek::-moz-range-track{height:6px;border-radius:var(--r-pill);background:#fff3}
 .video-seek::-moz-range-progress{height:6px;border-radius:var(--r-pill);background:var(--accent)}
@@ -18,7 +20,8 @@
 .video-controls button:hover{background:#fff2}
 .video-controls svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .video-controls svg text{fill:currentColor;stroke:none;font:700 7px "Source Sans",sans-serif}
-#video-play{width:52px;height:52px;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 24px color-mix(in srgb,var(--accent) 45%,transparent)}
+#video-play{width:52px;height:52px;background:var(--accent);color:var(--accent-ink)}
+:root:not([data-palette=eink]) #video-play{box-shadow:0 0 24px color-mix(in srgb,var(--accent) 45%,transparent)}
 #video-play:hover{background:var(--accent);filter:brightness(1.07)}
 #video-play svg{fill:currentColor;stroke:none;width:22px;height:22px}
 #video-play .v-pause{display:block}
@@ -36,7 +39,8 @@
 .video-volume input::-moz-range-thumb{width:0;height:0;border:0}
 .video-volume .slash,.video-volume button.muted .wave{display:none}
 .video-volume button.muted .slash{display:inline}
-.video-centre-play{position:absolute;z-index:3;top:50%;left:50%;display:none;place-items:center;width:96px;height:96px;transform:translate(-50%,-50%);padding:0;border:1px solid #fff3;border-radius:50%;background:#0b0a0988;color:#fff;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 0 40px color-mix(in srgb,var(--accent) 35%,transparent);cursor:pointer;transition:transform .2s ease,background-color .2s ease}
+.video-centre-play{position:absolute;z-index:3;top:50%;left:50%;display:none;place-items:center;width:96px;height:96px;transform:translate(-50%,-50%);padding:0;border:1px solid #fff3;border-radius:50%;background:#0b0a0988;color:#fff;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);cursor:pointer;transition:transform .2s ease,background-color .2s ease}
+:root:not([data-palette=eink]) .video-centre-play{box-shadow:0 0 40px color-mix(in srgb,var(--accent) 35%,transparent)}
 .video-centre-play svg{width:40px;height:40px;margin-left:5px;fill:currentColor}
 .video-centre-play:hover{background:var(--accent);color:var(--accent-ink);transform:translate(-50%,-50%) scale(1.06)}
 .video-player.is-paused .video-centre-play{display:grid}

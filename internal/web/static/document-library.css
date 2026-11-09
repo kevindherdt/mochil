@@ -3,13 +3,15 @@
 .document-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:25px clamp(12px,1.7vw,24px);align-items:start}
 .document-card{position:relative;min-width:0}
 .document-card .document-open{display:block;color:var(--text);text-decoration:none}
-.document-paper{position:relative;width:100%;aspect-ratio:3/4;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;padding:18px;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-8);background:var(--surface);box-shadow:0 9px 22px #0003;transition:transform .18s,box-shadow .18s}
+.document-paper{position:relative;width:100%;aspect-ratio:3/4;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;padding:18px;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-8);background:var(--surface);transition:transform .18s,box-shadow .18s}
+:root:not([data-palette=eink]) .document-paper{box-shadow:0 9px 22px #0003}
 .document-paper::after{content:"";position:absolute;right:-1px;top:-1px;width:28%;aspect-ratio:1;border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg);clip-path:polygon(100% 0,100% 100%,0 0)}
 .document-paper b{position:absolute;left:16px;top:16px;color:var(--accent);font:750 12px/1 "Source Sans","Segoe UI",sans-serif;text-transform:uppercase}
 .document-paper i{display:block;width:100%;height:2px;background:var(--line)}
 .document-paper i:nth-of-type(2){width:84%}
 .document-paper i:nth-of-type(3){width:62%}
-.document-open:hover .document-paper{transform:translateY(-3px);box-shadow:0 14px 28px #0005}
+.document-open:hover .document-paper{transform:translateY(-3px)}
+:root:not([data-palette=eink]) .document-open:hover .document-paper{box-shadow:0 14px 28px #0005}
 .document-card .document-open>strong{display:-webkit-box;min-height:2.44em;margin-top:8px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font:600 14px/1.22 "Source Sans","Segoe UI",sans-serif}
 .document-card .document-open>small{display:block;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--fs-12)}
 .document-more{position:absolute;z-index:5;right:0;bottom:2.55em}

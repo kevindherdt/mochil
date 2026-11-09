@@ -85,11 +85,13 @@ th[aria-sort=ascending] .ed-arrow::after{content:"▲";opacity:1}
 th[aria-sort=descending] .ed-arrow::after{content:"▼";opacity:1}
 /* Editable cells say so on hover; the chosen cell is unmistakable. */
 .ed-grid td[data-field]{position:relative;border-right:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
-.ed-grid td[data-field]:hover{background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--accent) 55%,transparent)}
+.ed-grid td[data-field]:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+:root:not([data-palette=eink]) .ed-grid td[data-field]:hover{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--accent) 55%,transparent)}
 .ed-grid td[data-focus=true]{outline:3px solid var(--accent);outline-offset:-3px;background:color-mix(in srgb,var(--accent) 24%,var(--surface));font-weight:600}
 .ed-grid td[data-focus=true]::after{content:"✎";position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--accent);font-weight:400}
 .ed-grid td[data-focus=true][data-changed=true]{background:color-mix(in srgb,var(--accent) 34%,var(--surface))}
-dialog{background:var(--raised);border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line));box-shadow:0 28px 90px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.04)}
+dialog{background:var(--raised);border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line))}
+:root:not([data-palette=eink]) dialog{box-shadow:0 28px 90px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.04)}
 dialog::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(3px)}
 dialog h2{font-size:var(--fs-18)}
 dialog input[type=text],dialog input[type=number],dialog select{background:var(--bg);border:1px solid color-mix(in srgb,var(--text) 35%,var(--line))}
@@ -106,7 +108,8 @@ dialog p{color:var(--muted)}
 .ed-columns summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:var(--r-8);padding:6px 12px;background:var(--surface)}
 .ed-columns summary::-webkit-details-marker{display:none}
 .ed-columns[open] summary{border-color:var(--accent)}
-.ed-columns-list{position:absolute;right:0;top:calc(100% + 6px);z-index:9;min-width:210px;max-height:70vh;overflow:auto;background:var(--raised);border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line));border-radius:var(--r-12);padding:8px;box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.ed-columns-list{position:absolute;right:0;top:calc(100% + 6px);z-index:9;min-width:210px;max-height:70vh;overflow:auto;background:var(--raised);border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line));border-radius:var(--r-12);padding:8px}
+:root:not([data-palette=eink]) .ed-columns-list{box-shadow:0 20px 60px rgba(0,0,0,.55)}
 .ed-columns-list label{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:var(--r-6);cursor:pointer}
 .ed-columns-list label:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 
