@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.47",
+      "date": "2026-11-09",
+      "fixed": [
+        "The Library Editor now has one, permanent appearance (removed the fuzzier \"Modern\" look and its toggle button, which used blur and low-contrast transparent borders)",
+        "Data-quality status badges (the colored labels showing a book's issues) now pass accessibility contrast standards in every theme; the most critical \"bad\" status was as hard to read as 2.21:1 contrast in some themes, now at least 4.6:1 everywhere"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.46",
       "date": "2026-11-09",
       "fixed": [

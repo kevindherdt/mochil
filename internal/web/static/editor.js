@@ -6,7 +6,6 @@ import { mountTools, resumeJobs } from "./editor-tools.js?v=13";
 import { keepInView } from "./menu-in-view.js?v=2";
 import { fitHeight } from "./fit-height.js?v=2";
 import { bindResize, gridWidth, readWidths, widthOf } from "./column-widths.js?v=8";
-import { mountLook } from "./editor-look.js?v=1";
 import { rowHTML, spacerHTML } from "./editor-rows.js?v=9";
 import { applyOrder, mountColumnDrag } from "./editor-column-order.js?v=2";
 import { collectionsDialog, fillCollectionFilter } from "./editor-collections.js?v=9";
@@ -414,7 +413,6 @@ $("#ed-library").addEventListener("change", (event) => {
   remember("bobobooks-editor-library", state.library);
   loadRows();
 });
-mountLook($("#ed-look"));
 document.querySelectorAll("[data-density]").forEach((button) => button.addEventListener("click", () => {
   state.density = button.dataset.density;
   remember("bobobooks-editor-density", state.density);
