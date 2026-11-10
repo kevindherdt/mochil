@@ -1881,6 +1881,34 @@ test("a failed Notes export says what happened", function()
     assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
 end)
 
+test("the notes & wiki menu offers an enable toggle, and hides the read action until turned on", function()
+    local plugin = H.newPlugin()
+    G_reader_settings:saveSetting("bobobooks_wiki_enabled", nil)
+    local function wikiMenu(entries)
+        for _, entry in ipairs(entries) do if entry.text == "Notes & wiki" then return entry end end
+    end
+    local function findItem(subItems, fragment)
+        for _, item in ipairs(subItems) do if item.text and item.text:find(fragment, 1, true) then return item end end
+    end
+    local notes = wikiMenu(plugin:menuEntries())
+    assert(notes, "a Notes & wiki menu entry must exist")
+    local toggle = findItem(notes.sub_item_table, "Enable")
+    assert(toggle, "an enable toggle must exist")
+    assert(not toggle.checked_func(), "must start disabled")
+    assert(not findItem(notes.sub_item_table, "Read my notes"), "the read action must not appear until enabled")
+
+    toggle.callback()
+    assert(toggle.checked_func(), "toggling must turn it on")
+    notes = wikiMenu(plugin:menuEntries())
+    assert(findItem(notes.sub_item_table, "Read my notes"), "the read action must appear once enabled")
+
+    toggle.callback()
+    assert(not toggle.checked_func(), "toggling again must turn it off")
+    notes = wikiMenu(plugin:menuEntries())
+    assert(not findItem(notes.sub_item_table, "Read my notes"), "the read action must disappear once disabled again")
+    G_reader_settings:saveSetting("bobobooks_wiki_enabled", nil)
+end)
+
 test("Read my notes on this device downloads and opens the rendered HTML", function()
     local root = downloadFolder()
     local plugin = H.newPlugin()
@@ -1900,6 +1928,47 @@ test("a failed notes read says what happened and opens nothing", function()
     plugin:readWikiOnDevice()
     eq(#H.opened, 0)
     assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
+end)
+
+test("reading a vault downloads its rendered HTML directly when only one vault exists", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function(req)
+        if req.url:find("/home", 1, true) then return 200, H.encode{vaults = {{id = "wiki", name = "My notes"}}} end
+        if req.url:find("/vault/wiki.html", 1, true) then return 200, "<html>VAULT NOTES</html>" end
+        return 404, ""
+    end
+    plugin:readVaultOnDevice()
+    assert(#H.opened == 1, "the rendered vault must be opened on-device")
+    local path = H.opened[1]
+    assert(path:find("%.html$"), path)
+    eq(H.read(path), "<html>VAULT NOTES</html>")
+end)
+
+test("reading a vault offers a picker when several vaults exist", function()
+    downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function(req)
+        if req.url:find("/home", 1, true) then
+            return 200, H.encode{vaults = {{id = "wiki", name = "Notes"}, {id = "journal", name = "Journal"}}}
+        end
+        if req.url:find("/vault/journal.html", 1, true) then return 200, "<html>JOURNAL</html>" end
+        return 404, ""
+    end
+    plugin:readVaultOnDevice()
+    local picker = H.shown[#H.shown]
+    assert(H.findButton(picker.buttons, "Journal"), "both vaults should be offered: " .. pageText(picker))
+    H.findButton(picker.buttons, "Journal").callback()
+    eq(H.read(H.opened[1]), "<html>JOURNAL</html>")
+end)
+
+test("reading a vault with none configured says so and opens nothing", function()
+    downloadFolder()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{} end
+    plugin:readVaultOnDevice()
+    eq(#H.opened, 0)
+    assert(H.shown[#H.shown].text:find("o vault", 1, true), H.shown[#H.shown].text)
 end)
 
 test("a failed download leaves no file behind and says what happened", function()

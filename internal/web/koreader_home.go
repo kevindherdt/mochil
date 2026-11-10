@@ -16,6 +16,13 @@ type koReaderHomeBook struct {
 	Book *koReaderBook `json:"book,omitempty"`
 }
 
+// koReaderVault is one vault-kind library (a live Obsidian-style folder of Markdown notes, separate
+// from the account's own "Notes & wiki" pages) a device can bundle into readable HTML.
+type koReaderVault struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // koReaderHome is everything the plugin's home page shows: text and counts only, so it stays small on a slow link.
 type koReaderHome struct {
 	Account     string             `json:"account"`
@@ -26,6 +33,9 @@ type koReaderHome struct {
 	Series      int                `json:"series"`
 	Authors     int                `json:"authors"`
 	Collections int                `json:"collections"`
+	// Vaults lists vault-kind libraries, kept apart from Libraries/Books: a vault is a folder of Markdown
+	// notes (see koReaderVaultHTML), not something publicationKind's browse/shelf pipeline understands.
+	Vaults []koReaderVault `json:"vaults,omitempty"`
 }
 
 func (m *multiServer) koReaderHomeView(account, server string) koReaderHome {
@@ -49,6 +59,11 @@ func (m *multiServer) koReaderHomeView(account, server string) koReaderHome {
 	}
 	if m.collections != nil {
 		home.Collections = len(m.collections.list(account))
+	}
+	for _, library := range m.libraries {
+		if library.Kind == "vault" && library.Documents != nil {
+			home.Vaults = append(home.Vaults, koReaderVault{ID: library.ID, Name: library.Name})
+		}
 	}
 	return home
 }

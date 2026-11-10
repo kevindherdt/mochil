@@ -2,6 +2,17 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.55",
+      "date": "2026-11-10",
+      "new": [
+        "KOReader plugin 1.13.0: your existing Obsidian 'vault' library (the real, live, server-scanned folder you already had configured) can now be read directly on a paired device, rendered server-side into one self-contained HTML file per vault",
+        "New Bearer-gated KOReader endpoint: GET /api/koreader/v1/vault/{library}.html",
+        "KOReader's home response now lists vault-kind libraries so the plugin can offer them without a separate fetch per menu open",
+        "Reading a vault is gated behind the same 'enable notes & wiki reading' device toggle added for the account's own Notes pages"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.54",
       "date": "2026-11-09",
       "new": [

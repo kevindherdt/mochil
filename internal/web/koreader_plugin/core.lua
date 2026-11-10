@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.12.0"
+BoboBooks.release = "1.13.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -164,6 +164,11 @@ end
 
 function BoboBooks:syncPolicy()
     return G_reader_settings:readSetting("bobobooks_sync_policy") or "close"
+end
+
+-- Off by default: see the comment on the "Notes & wiki" menu entry.
+function BoboBooks.wikiEnabled()
+    return G_reader_settings:readSetting("bobobooks_wiki_enabled") == true
 end
 
 function BoboBooks:setSyncPolicy(policy)
@@ -1038,7 +1043,21 @@ function BoboBooks:menuEntries()
         {text=_("Sync highlights"),enabled_func=has_book,callback=function() self:syncAnnotations(true) end},
         {text=_("Export this book's highlights to Notes"),enabled_func=has_book,callback=function() self:exportHighlightsToNotes(true) end},
         {text=_("Back up all my highlights"),callback=function() self:backupHighlights() end},
-        {text=_("Read my notes & wiki on this device"),callback=function() self:readWikiOnDevice() end},
+        {text=_("Notes & wiki"),sub_item_table=(function()
+            local items = {
+                -- Off by default: a device that never opens notes should never see the action at all, not
+                -- just a greyed-out one. Does not gate whether the SERVER has notes/wiki at all (m.wiki
+                -- nil -> 501, handled by readWikiOnDevice itself); this is a per-device opt-in on top.
+                {text=_("Enable reading notes & wiki on this device"),checked_func=function() return BoboBooks.wikiEnabled() end,callback=function()
+                    G_reader_settings:saveSetting("bobobooks_wiki_enabled", not BoboBooks.wikiEnabled())
+                end},
+            }
+            if BoboBooks.wikiEnabled() then
+                items[#items + 1] = {text=_("Read my notes & wiki on this device"),callback=function() self:readWikiOnDevice() end}
+                items[#items + 1] = {text=_("Read a vault library on this device"),callback=function() self:readVaultOnDevice() end}
+            end
+            return items
+        end)()},
         {text_func=function()
             local installed = G_reader_settings:readSetting("bobobooks_installed_version")
             if installed and BoboBooks.isNewerVersion(installed, BoboBooks.release) then
@@ -1656,6 +1675,62 @@ function BoboBooks:setBookFinished(book, finished)
     return true
 end
 
+-- Vault libraries (see koReaderVault in koreader_home.go) are live Obsidian-style Markdown folders the
+-- server already scans on its own -- unlike the account's own Notes & wiki, there is nothing for this
+-- plugin to sync or cache, only one to pick and render. Fetches /home first since the plugin keeps no
+-- cached list of vaults between menu opens.
+function BoboBooks:readVaultOnDevice()
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local home, err = BoboBooks.whileLoading(_("Looking for vault libraries…"), function()
+        return self:request("GET", nil, true, "home", true)
+    end)
+    local vaults = type(home) == "table" and home.vaults
+    if not vaults or #vaults == 0 then
+        UIManager:show(InfoMessage:new{text=_("No vault libraries are configured on the server.") .. (err and (" " .. BoboBooks.describeFailure(err)) or ""), timeout=5})
+        return
+    end
+    if #vaults == 1 then
+        self:downloadAndOpenVault(vaults[1])
+        return
+    end
+    local dialog
+    local buttons = {}
+    for _, vault in ipairs(vaults) do
+        buttons[#buttons + 1] = {{text=vault.name, callback=function()
+            UIManager:close(dialog)
+            self:downloadAndOpenVault(vault)
+        end}}
+    end
+    buttons[#buttons + 1] = {{text=_("Close"), callback=function() UIManager:close(dialog) end}}
+    dialog = ButtonDialog:new{title=_("Choose a vault"), buttons=buttons}
+    UIManager:show(dialog)
+end
+
+function BoboBooks:downloadAndOpenVault(vault)
+    local raw, err = self:fetchRaw("/api/koreader/v1/vault/" .. url_encode(vault.id) .. ".html", 16 * 1024 * 1024)
+    if not raw then
+        UIManager:show(InfoMessage:new{text=_("Could not read the vault: ") .. BoboBooks.describeFailure(err), timeout=5})
+        return
+    end
+    local root = BoboBooks.downloadRoot()
+    if not util.pathExists(root) then util.makePath(root) end
+    local path = root .. "/" .. vault.id .. ".html"
+    local staged = path .. ".part"
+    local file = io.open(staged, "wb")
+    if not file then
+        UIManager:show(InfoMessage:new{text=_("Could not write the vault file."), timeout=5})
+        return
+    end
+    local wrote = file:write(raw)
+    file:close()
+    if not wrote or not os.rename(staged, path) then
+        os.remove(staged)
+        UIManager:show(InfoMessage:new{text=_("Could not write the vault file."), timeout=5})
+        return
+    end
+    self:openDownloaded(path)
+end
+
 -- One book: what it is, and the one thing to do with it.
 function BoboBooks:showBook(book)
     local ButtonDialog = require("ui/widget/buttondialog")
@@ -1987,7 +2062,7 @@ local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
-        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished"} do
+        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "readVaultOnDevice", "downloadAndOpenVault"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))
