@@ -2,6 +2,16 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.107",
+      "date": "2026-11-10",
+      "fixed": [
+        "Podcasts/Music: resolving a downloaded track's offline playback URL (a disk/Binder-backed check) no longer runs on the UI thread when playing, queuing next, or adding to the queue; local-device and WebDAV playback (which need no such lookup) are unaffected",
+        "A rapid double-tap on play/play-next/add-to-queue could, after the above fix made that work asynchronous, apply out of the order it was triggered; queue-mutating actions on the same player now serialize in call order",
+        "Podcasts: the device download-policy dialog's settings were re-read from disk on every unrelated recomposition of the podcast screen while the dialog was open, instead of once when it opened"
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.106",
       "date": "2026-11-10",
       "fixed": [

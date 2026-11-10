@@ -13,6 +13,8 @@ import androidx.media3.session.SessionToken
 import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -119,6 +121,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, PLAYBACK_SHARING, mutableState.value.toPlayerState())
 
     private var positionTicker: Job? = null
+    // Each queue-mutating action below resolves its stream URL(s) on a coroutine before touching
+    // controller/queueByKey; this mutex keeps a rapid double-tap (play/playNext/addToQueue fired in
+    // quick succession) applying in the order the user triggered it, instead of two independently
+    // suspended coroutines racing to mutate the same player/queue state out of order.
+    private val queueMutationMutex = Mutex()
 
     init {
         future.addListener({
@@ -132,24 +139,28 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }, ContextCompat.getMainExecutor(application))
     }
 
-    fun play(tracks: List<AudioTrack>, selected: AudioTrack, streamUrl: (AudioTrack) -> String, requestedStartPositionMs: Long = 0) {
+    fun play(tracks: List<AudioTrack>, selected: AudioTrack, streamUrl: suspend (AudioTrack) -> String, requestedStartPositionMs: Long = 0) {
         val player = controller ?: return
         val startPositionMs = playbackStartPositionMs(selected, requestedStartPositionMs)
         val boundedTracks = playbackQueueForSelection(tracks, selected)
         val selectedIndex = boundedTracks.indexOfFirst { it.playbackKey() == selected.playbackKey() }.coerceAtLeast(0)
         val automaticToken = if (startPositionMs > 0) UUID.randomUUID().toString() else ""
-        val items = boundedTracks.mapIndexed { index, track ->
-            track.toPlaybackMediaItem(
-                streamUrl(track),
-                automaticStartPositionMs = startPositionMs.takeIf { index == selectedIndex && it > 0 },
-                automaticSeekToken = automaticToken,
-            )
+        viewModelScope.launch {
+            queueMutationMutex.withLock {
+                val items = boundedTracks.mapIndexed { index, track ->
+                    track.toPlaybackMediaItem(
+                        streamUrl(track),
+                        automaticStartPositionMs = startPositionMs.takeIf { index == selectedIndex && it > 0 },
+                        automaticSeekToken = automaticToken,
+                    )
+                }
+                queueByKey = boundedTracks.associateBy(AudioTrack::playbackKey)
+                player.setMediaItems(items, selectedIndex, startPositionMs.coerceAtLeast(0))
+                publishQueue(player)
+                player.prepare()
+                player.play()
+            }
         }
-        queueByKey = boundedTracks.associateBy(AudioTrack::playbackKey)
-        player.setMediaItems(items, selectedIndex, startPositionMs.coerceAtLeast(0))
-        publishQueue(player)
-        player.prepare()
-        player.play()
     }
 
     fun toggle() {
@@ -169,39 +180,51 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         mutableState.value = PlaybackState(connected = controller != null)
     }
 
-    fun playNext(track: AudioTrack, streamUrl: (AudioTrack) -> String) {
+    fun playNext(track: AudioTrack, streamUrl: suspend (AudioTrack) -> String) {
         val player = controller ?: return
-        val item = track.toPlaybackMediaItem(streamUrl(track))
-        removeQueuedCopy(player, track)
-        queueByKey = queueByKey + (track.playbackKey() to track)
-        val target = if (player.currentMediaItemIndex >= 0) player.currentMediaItemIndex + 1 else 0
-        player.addMediaItem(target.coerceAtMost(player.mediaItemCount), item)
-        publishQueue(player)
+        viewModelScope.launch {
+            queueMutationMutex.withLock {
+                val item = track.toPlaybackMediaItem(streamUrl(track))
+                removeQueuedCopy(player, track)
+                queueByKey = queueByKey + (track.playbackKey() to track)
+                val target = if (player.currentMediaItemIndex >= 0) player.currentMediaItemIndex + 1 else 0
+                player.addMediaItem(target.coerceAtMost(player.mediaItemCount), item)
+                publishQueue(player)
+            }
+        }
     }
 
-    fun addToQueue(track: AudioTrack, streamUrl: (AudioTrack) -> String) {
+    fun addToQueue(track: AudioTrack, streamUrl: suspend (AudioTrack) -> String) {
         val player = controller ?: return
-        val item = track.toPlaybackMediaItem(streamUrl(track))
-        removeQueuedCopy(player, track)
-        queueByKey = queueByKey + (track.playbackKey() to track)
-        player.addMediaItem(item)
-        publishQueue(player)
+        viewModelScope.launch {
+            queueMutationMutex.withLock {
+                val item = track.toPlaybackMediaItem(streamUrl(track))
+                removeQueuedCopy(player, track)
+                queueByKey = queueByKey + (track.playbackKey() to track)
+                player.addMediaItem(item)
+                publishQueue(player)
+            }
+        }
     }
 
-    fun playNext(tracks: List<AudioTrack>, streamUrl: (AudioTrack) -> String) = insertTracks(tracks, true, streamUrl)
-    fun addToQueue(tracks: List<AudioTrack>, streamUrl: (AudioTrack) -> String) = insertTracks(tracks, false, streamUrl)
+    fun playNext(tracks: List<AudioTrack>, streamUrl: suspend (AudioTrack) -> String) = insertTracks(tracks, true, streamUrl)
+    fun addToQueue(tracks: List<AudioTrack>, streamUrl: suspend (AudioTrack) -> String) = insertTracks(tracks, false, streamUrl)
 
-    private fun insertTracks(tracks: List<AudioTrack>, next: Boolean, streamUrl: (AudioTrack) -> String) {
+    private fun insertTracks(tracks: List<AudioTrack>, next: Boolean, streamUrl: suspend (AudioTrack) -> String) {
         val player = controller ?: return
         val distinct = tracks.distinctBy(AudioTrack::playbackKey).take(PlaybackSnapshotStore.MAX_ITEMS)
         if (distinct.isEmpty()) return
-        // Resolve every item before touching the current queue; preparation may fail.
-        val items = distinct.map { it.toPlaybackMediaItem(streamUrl(it)) }
-        removeQueuedCopies(player, distinct.mapTo(mutableSetOf(), AudioTrack::playbackKey))
-        queueByKey = queueByKey + distinct.associateBy(AudioTrack::playbackKey)
-        val target = if (next && player.currentMediaItemIndex >= 0) player.currentMediaItemIndex + 1 else player.mediaItemCount
-        player.addMediaItems(target.coerceAtMost(player.mediaItemCount), items)
-        publishQueue(player)
+        viewModelScope.launch {
+            queueMutationMutex.withLock {
+                // Resolve every item before touching the current queue; preparation may fail.
+                val items = distinct.map { it.toPlaybackMediaItem(streamUrl(it)) }
+                removeQueuedCopies(player, distinct.mapTo(mutableSetOf(), AudioTrack::playbackKey))
+                queueByKey = queueByKey + distinct.associateBy(AudioTrack::playbackKey)
+                val target = if (next && player.currentMediaItemIndex >= 0) player.currentMediaItemIndex + 1 else player.mediaItemCount
+                player.addMediaItems(target.coerceAtMost(player.mediaItemCount), items)
+                publishQueue(player)
+            }
+        }
     }
 
     fun playQueueItem(index: Int) {

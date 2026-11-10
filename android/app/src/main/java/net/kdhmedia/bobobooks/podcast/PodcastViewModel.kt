@@ -282,7 +282,10 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         if (mutableState.value.selectedShow?.id == show.id && mutableState.value.episodes.isNotEmpty()) reconcileDeviceDownloads(show, mutableState.value.episodes)
     }
 
-    fun playbackUrl(episode: AudioTrack): String = downloads.playbackUrl(episode) ?: credential?.let { client.streamUrl(it, episode) }.orEmpty()
+    // downloads.playbackUrl() checks disk and, for externally-stored episodes, makes a real Binder
+    // IPC via DownloadLocationStore to the storage provider -- never call it off Dispatchers.IO.
+    suspend fun playbackUrl(episode: AudioTrack): String =
+        withContext(Dispatchers.IO) { downloads.playbackUrl(episode) } ?: credential?.let { client.streamUrl(it, episode) }.orEmpty()
     fun artworkUrl(episode: AudioTrack): String = credential?.let { client.episodeArtworkUrl(it, episode) }.orEmpty()
     fun artworkUrl(show: PodcastShow): String = credential?.let { client.showArtworkUrl(it, show) }.orEmpty()
     fun artworkUrl(result: PodcastDiscoveryResult): String = credential?.let { client.discoveryArtworkUrl(it, result) }.orEmpty()

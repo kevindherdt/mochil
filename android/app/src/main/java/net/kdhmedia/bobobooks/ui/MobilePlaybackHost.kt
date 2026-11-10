@@ -29,7 +29,7 @@ internal fun MobileExpandedPlayerRoute(
     playbackViewModel: PlaybackViewModel,
     queueViewModel: MusicQueueViewModel,
     playlistViewModel: MusicPlaylistViewModel,
-    playbackUrl: (AudioTrack) -> String,
+    playbackUrl: suspend (AudioTrack) -> String,
     artworkUrl: (AudioTrack) -> String,
     authorizationHeader: String?,
     onPanel: (String) -> Unit,

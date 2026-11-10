@@ -132,7 +132,7 @@ private fun openLocalMedia(item: LocalMediaItem, allItems: List<LocalMediaItem>,
         LocalMediaKind.Audio -> {
             val queue = allItems.filter { it.kind == LocalMediaKind.Audio }.map(LocalMediaItem::asAudioTrack)
             val selected = queue.firstOrNull { it.id == item.documentUri } ?: return
-            playback.play(queue, selected, AudioTrack::id)
+            playback.play(queue, selected, { it.id })
         }
     }
 }

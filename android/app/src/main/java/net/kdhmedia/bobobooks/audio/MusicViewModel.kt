@@ -181,7 +181,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun streamUrl(track: AudioTrack) = credential?.let { client.streamUrl(it, track) }.orEmpty()
-    fun playbackUrl(track: AudioTrack) = downloadCoordinator.playbackUrl(track) ?: credential?.let { client.playbackUrl(it, track, playbackQuality.effective()) }.orEmpty()
+    // downloadCoordinator.playbackUrl() checks disk and, for externally-stored tracks, makes a real
+    // Binder IPC via DownloadLocationStore to the storage provider -- never call it off Dispatchers.IO.
+    suspend fun playbackUrl(track: AudioTrack): String =
+        withContext(Dispatchers.IO) { downloadCoordinator.playbackUrl(track) } ?: credential?.let { client.playbackUrl(it, track, playbackQuality.effective()) }.orEmpty()
     fun artworkUrl(track: AudioTrack) = credential?.let { client.artworkUrl(it, track) }.orEmpty()
     fun artworkUrl(group: AudioGroup) = credential?.let { client.artworkUrl(it, group) }.orEmpty()
 

@@ -89,7 +89,10 @@ fun PodcastScreen(
     var removeShow by remember { mutableStateOf<PodcastShow?>(null) }
     var policyShow by remember { mutableStateOf<PodcastShow?>(null) }
     if (subscribeOpen) PodcastSubscribeDialog(state, authorizationHeader, discoveryArtworkUrl, { subscribeOpen = false; onClearDiscovery() }, onDiscover) { onSubscribe(it); subscribeOpen = false; onClearDiscovery() }
-    policyShow?.let { show -> PodcastPolicyDialog(show, devicePolicy(show), state.subscriptionBusy, { policyShow = null }) { server, device -> onUpdatePolicy(show, server); onUpdateDevicePolicy(show, device); policyShow = null } }
+    policyShow?.let { show ->
+        val device = remember(show.id) { devicePolicy(show) }
+        PodcastPolicyDialog(show, device, state.subscriptionBusy, { policyShow = null }) { server, deviceUpdate -> onUpdatePolicy(show, server); onUpdateDevicePolicy(show, deviceUpdate); policyShow = null }
+    }
     removeShow?.let { show ->
         AlertDialog(onDismissRequest = { if (!state.subscriptionBusy) removeShow = null }, title = { Text("Unsubscribe?") },
             text = { Text("Remove ${show.title} and its server-downloaded episodes? Your listening progress is unaffected.") },

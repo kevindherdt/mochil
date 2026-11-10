@@ -4,6 +4,7 @@ import android.os.Looper
 import java.io.File
 import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
+import net.kdhmedia.bobobooks.audio.identityKey
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,5 +75,29 @@ class PodcastViewModelDownloadedIdsDispatchTest {
         )
         waitForIds()
         assertEquals(setOf("seeded-episode"), vm.state.value.downloadedIds)
+    }
+
+    // playbackUrl() is now a suspend fun so it can withContext(Dispatchers.IO) the same disk/Binder
+    // lookup that ids() does; this proves the IO-wrap didn't break the actual resolved value.
+    @Test fun playbackUrlResolvesASeededOfflineEpisode() = kotlinx.coroutines.runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        val track = net.kdhmedia.bobobooks.audio.AudioTrack(
+            id = "ep1", libraryId = "podcasts-lib", title = "Episode 1", artist = "", album = "",
+            durationSeconds = 120.0, libraryKind = "podcasts", feedId = "feed1",
+        )
+        val dir = File(app.filesDir, "music").apply { mkdirs() }
+        val file = File(dir, "ep1.mp3").apply { writeText("fake audio bytes") }
+        val entry = org.json.JSONObject()
+            .put("key", track.identityKey)
+            .put("path", file.absolutePath)
+            .put("track", net.kdhmedia.bobobooks.audio.AudioDownloadMetadata.encode(track))
+        app.getSharedPreferences("music_downloads", Context.MODE_PRIVATE).edit()
+            .putString("items", org.json.JSONArray().put(entry).toString())
+            .commit()
+
+        val vm = PodcastViewModel(app)
+        val url = vm.playbackUrl(track)
+        assertTrue("expected a file:// URL for the seeded local download, got: $url", url.startsWith("file:"))
+        assertTrue(url.endsWith("ep1.mp3"))
     }
 }

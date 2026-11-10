@@ -62,7 +62,7 @@ fun WebDavScreen(onBack: () -> Unit, model: WebDavViewModel = viewModel(), playb
     var removalId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(state.readyAudio?.id) {
-        state.readyAudio?.let { track -> playback.play(listOf(track), track, AudioTrack::id); model.consumeReadyAudio() }
+        state.readyAudio?.let { track -> playback.play(listOf(track), track, { it.id }); model.consumeReadyAudio() }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
