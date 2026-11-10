@@ -55,6 +55,8 @@ class ReadAlongController(
         private set
     private var controller: MediaController? = null
     private var connecting = false
+    private var connectingFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+    private var released = false
     private val waiting = mutableListOf<(MediaController) -> Unit>()
     private var sleepChoice: NarrationSleep = NarrationSleep.Off
     private var clip = -1
@@ -72,6 +74,7 @@ class ReadAlongController(
     }
 
     private fun withController(action: (MediaController) -> Unit) {
+        if (released) return
         controller?.let { action(it); return }
         waiting += action
         if (connecting) return
@@ -80,10 +83,17 @@ class ReadAlongController(
             MediaController.Builder(context, SessionToken(context, ComponentName(context, NarrationService::class.java))).buildAsync()
         }.getOrNull()
         if (future == null) { connecting = false; waiting.clear(); return }
+        connectingFuture = future
         future.addListener({
             connecting = false
+            connectingFuture = null
             val connected = runCatching { future.get() }.getOrNull()
             if (connected == null) { waiting.clear(); return@addListener }
+            // The controller this call is waiting for may finish connecting after release() already ran
+            // (release() cannot cancel a buildAsync() future already past its binder handshake). Accepting
+            // it here would revive a live MediaController/service connection and restart the repeating
+            // `tick` Handler loop forever, with nothing left to ever call release() a second time.
+            if (released) { connected.release(); waiting.clear(); return@addListener }
             controller = connected
             connected.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) { refresh() }
@@ -219,7 +229,11 @@ class ReadAlongController(
     override fun currentPlace() { clip = -1; follow() }
 
     override fun release() {
+        released = true
         handler.removeCallbacks(tick)
+        connectingFuture?.cancel(false)
+        connectingFuture = null
+        waiting.clear()
         controller?.release()
         controller = null
     }

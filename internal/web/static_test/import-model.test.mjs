@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { destinationOf, groupByDestination, tally, STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, nextSort, sortRows, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
+import { destinationOf, groupByDestination, tally, readyRows, STATUS_FILTERS, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, nextSort, sortRows, statusesFor, rangeBetween, targetOf, validateEdit, view, withoutRepeatedTargets } from "../static/import-model.js";
 
 const row = { source_path: "S/S - Volume 01.epub", suggested_target: "S/S - Vol 01.epub", proposal: { title: "T", authors: ["A"], series: "S", series_index: 1, identifiers: { isbn: "9" } } };
 
@@ -39,6 +39,24 @@ test("each book goes to its own library, or the page default, and a stale choice
 test("chunking keeps order and sizes", () => {
   assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
   assert.deepEqual(chunk([], 100), []);
+});
+
+test("readyRows picks which chosen rows the server confirmed ready, by source_path", () => {
+  const chosen = [{ source_path: "a" }, { source_path: "b" }, { source_path: "c" }];
+  const ready = [{ source_path: "c", target_path: "C" }, { source_path: "a", target_path: "A" }];
+  assert.deepEqual(readyRows(chosen, ready), [{ source_path: "a" }, { source_path: "c" }], "order follows chosen, not ready");
+  assert.deepEqual(readyRows(chosen, []), []);
+  assert.deepEqual(readyRows([], ready), []);
+});
+
+test("readyRows scales linearly, not quadratically, for a large batch", () => {
+  const big = Array.from({ length: 4000 }, (_, i) => ({ source_path: `f${i}.epub` }));
+  const halfReady = big.slice(0, 2000).map((row) => ({ source_path: row.source_path, target_path: row.source_path }));
+  const start = performance.now();
+  const picked = readyRows(big, halfReady);
+  const elapsed = performance.now() - start;
+  assert.equal(picked.length, 2000);
+  assert.ok(elapsed < 50, `readyRows took ${elapsed}ms for 4000x2000 -- an O(n*m) scan would be far slower`);
 });
 
 test("a preview splits into ready and blocked with plain reasons", () => {

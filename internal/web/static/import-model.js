@@ -69,6 +69,14 @@ export function tally(rows, destinationFor, nameOf) {
   return [...counts].map(([name, count]) => ({ name, count }));
 }
 
+// readyRows picks which chosen rows the server confirmed are ready to copy, by source_path. A Set lookup
+// keeps this linear even for a large batch (hundreds-to-thousands of files from a drop-folder scan),
+// instead of re-scanning the whole `ready` array for every row in `chosen`.
+export function readyRows(chosen, ready) {
+  const readyPaths = new Set(ready.map((entry) => entry.source_path));
+  return chosen.filter((row) => readyPaths.has(row.source_path));
+}
+
 const ISSUE_TEXT = {
   target_exists: "A file is already saved there",
   duplicate_target: "Another book in this batch would be saved there",

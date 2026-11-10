@@ -23,14 +23,18 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private val mutableState = MutableStateFlow(PodcastState(
         layout = runCatching { PodcastLayout.valueOf(preferences.getString("layout", PodcastLayout.Covers.name)!!) }.getOrDefault(PodcastLayout.Covers),
         episodeSort = runCatching { PodcastEpisodeSort.valueOf(preferences.getString("episode_sort", PodcastEpisodeSort.Newest.name)!!) }.getOrDefault(PodcastEpisodeSort.Newest),
-        downloadedIds = downloads.ids(),
     ))
     val state: StateFlow<PodcastState> = mutableState.asStateFlow()
+
+    init {
+        refreshDownloadedIds()
+    }
 
     fun open(libraryId: String) {
         if (libraryId == mutableState.value.libraryId) return
         cancelPlaybackResolution()
-        mutableState.value = PodcastState(libraryId = libraryId, layout = mutableState.value.layout, episodeSort = mutableState.value.episodeSort, loading = true, downloadedIds = downloads.ids())
+        mutableState.value = PodcastState(libraryId = libraryId, layout = mutableState.value.layout, episodeSort = mutableState.value.episodeSort, loading = true)
+        refreshDownloadedIds()
         loadShows(0)
     }
 
@@ -41,10 +45,15 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
 
     fun refreshOfflineDownloads() {
         val current = mutableState.value
-        downloads.reconcileFeeds(current.libraryId, current.shows)
-        mutableState.value = current.copy(downloadedIds = downloadedIds(current.episodes))
-        if (current.playedFilter == PodcastPlayedFilter.Downloaded) {
-            current.selectedShow?.let(::loadDownloadedEpisodes)
+        viewModelScope.launch {
+            val ids = withContext(Dispatchers.IO) {
+                downloads.reconcileFeeds(current.libraryId, current.shows)
+                downloadedIds(current.episodes)
+            }
+            mutableState.value = mutableState.value.copy(downloadedIds = ids)
+            if (current.playedFilter == PodcastPlayedFilter.Downloaded) {
+                current.selectedShow?.let(::loadDownloadedEpisodes)
+            }
         }
     }
 
@@ -114,8 +123,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         if (mutableState.value.downloadingId != null) return
         mutableState.value = mutableState.value.copy(downloadingId = key, message = null, messageIsError = false)
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { downloads.toggle(episode) }
-            val ids = downloadedIds(mutableState.value.episodes)
+            val (result, ids) = withContext(Dispatchers.IO) { downloads.toggle(episode) to downloadedIds(mutableState.value.episodes) }
             val current = mutableState.value
             mutableState.value = current.copy(
                 downloadingId = null, downloadedIds = ids, message = result.exceptionOrNull()?.message, messageIsError = result.isFailure,
@@ -351,11 +359,22 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         val libraryId = mutableState.value.libraryId
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { downloads.applyAutomaticPolicy(libraryId, show, newest) } ?: return@launch
+            val ids = withContext(Dispatchers.IO) { downloads.ids() }
             mutableState.value = mutableState.value.copy(
-                downloadedIds = downloads.ids(),
+                downloadedIds = ids,
                 message = result.exceptionOrNull()?.let { "Automatic episode download could not finish." },
                 messageIsError = result.isFailure,
             )
+        }
+    }
+
+    // downloads.ids() ultimately touches disk (file stats, and for externally-stored episodes a real
+    // Binder IPC to the storage provider via DownloadLocationStore) -- never call it off Dispatchers.IO,
+    // even indirectly through the MutableStateFlow initializer or a synchronous PodcastState rebuild.
+    private fun refreshDownloadedIds() {
+        viewModelScope.launch {
+            val ids = withContext(Dispatchers.IO) { downloads.ids() }
+            mutableState.value = mutableState.value.copy(downloadedIds = ids)
         }
     }
 

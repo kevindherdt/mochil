@@ -1,6 +1,23 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.106",
+      "date": "2026-11-10",
+      "fixed": [
+        "Podcasts: downloaded-episode lookup (a disk/Binder-backed check) no longer runs on the UI thread when opening Podcasts, toggling a download, or after an automatic download finishes; it is fetched off-thread and the screen updates once it resolves",
+        "Read-along/narration: backing out of a book while its playback service was still connecting could, once the connection completed late, revive a released player and (for read-along) restart its repeating position-tracking loop forever, leaking the connection and the reader screen behind it"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.57",
+      "date": "2026-11-10",
+      "performance": [
+        "Bulk-import review step no longer re-scans the whole list of server-confirmed-ready files for every chosen row (twice); a one-time lookup set keeps this linear even for a batch of thousands of files"
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.56",
       "date": "2026-11-10",

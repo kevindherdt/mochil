@@ -68,6 +68,8 @@ class NarrationController(
 
     private var sleepChoice: NarrationSleep = NarrationSleep.Off
     private var connecting = false
+    private var connectingFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+    private var released = false
     private val waiting = mutableListOf<(MediaController) -> Unit>()
 
     /**
@@ -86,6 +88,7 @@ class NarrationController(
 
     /** Runs [action] once the player is reachable, reaching it first if need be. If it cannot be reached, nothing happens. */
     private fun withController(action: (MediaController) -> Unit) {
+        if (released) return
         controller?.let { action(it); return }
         waiting += action
         if (connecting) return
@@ -95,10 +98,16 @@ class NarrationController(
             MediaController.Builder(context, SessionToken(context, ComponentName(context, NarrationService::class.java))).buildAsync()
         }.getOrNull()
         if (future == null) { connecting = false; waiting.clear(); return }
+        connectingFuture = future
         future.addListener({
             connecting = false
+            connectingFuture = null
             val connected = runCatching { future.get() }.getOrNull()
             if (connected == null) { waiting.clear(); return@addListener }
+            // The controller this call is waiting for may finish connecting after release() already ran
+            // (release() cannot cancel a buildAsync() future already past its binder handshake). Accepting
+            // it here would revive a live MediaController/service connection with nothing left to release it.
+            if (released) { connected.release(); waiting.clear(); return@addListener }
             controller = connected
             connected.addListener(object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { follow(mediaItem) }
@@ -201,6 +210,10 @@ class NarrationController(
     override fun currentPlace() { controller?.let { follow(it.currentMediaItem) } }
 
     override fun release() {
+        released = true
+        connectingFuture?.cancel(false)
+        connectingFuture = null
+        waiting.clear()
         controller?.release()
         controller = null
     }

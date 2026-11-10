@@ -1,4 +1,4 @@
-import { destinationOf, groupByDestination, tally, STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, nextSort, rangeBetween, sortRows, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=5";
+import { destinationOf, groupByDestination, tally, readyRows, STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, nextSort, rangeBetween, sortRows, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=6";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -251,10 +251,12 @@ async function review() {
       }
     }
   } catch (error) { status(`Could not check the books: ${error.message}`); return; }
-  const inLibrary = chosen.filter((row) => row.status === "in_library" && ready.some((entry) => entry.source_path === row.source_path)).length;
+  const readyChosen = readyRows(chosen, ready);
+  const readyPaths = new Set(readyChosen.map((row) => row.source_path));
+  const inLibrary = chosen.filter((row) => row.status === "in_library" && readyPaths.has(row.source_path)).length;
   const sidecar = $("#im-sidecar").checked;
   const body = `<p><strong>${ready.length}</strong> ${ready.length === 1 ? "book is" : "books are"} ready to copy${sidecar ? ", each with a metadata.opf beside it" : ""}${$("#im-embed").checked ? ", and the details written into each EPUB" : ""}.</p>` +
-    `<ul>${tally(chosen.filter((row) => ready.some((entry) => entry.source_path === row.source_path)), destinationId, destinationName).map((t) => `<li>${t.count} to <strong>${escapeHTML(t.name)}</strong></li>`).join("")}</ul>` +
+    `<ul>${tally(readyChosen, destinationId, destinationName).map((t) => `<li>${t.count} to <strong>${escapeHTML(t.name)}</strong></li>`).join("")}</ul>` +
     (inLibrary ? `<p class="ed-error">${inLibrary} of them look like books you already have. They will be copied again.</p>` : "") +
     (blocked.length ? `<p>${blocked.length} will be skipped:</p>${list(blocked, (b) => `${escapeHTML(b.source_path)}<span class="im-note">${escapeHTML(b.reasons.join("; "))}</span>`)}` : "") +
     (unnamed.length ? `<p>${unnamed.length} have no title yet, so they cannot be named. Give them one and try again:</p>${list(unnamed, (p) => escapeHTML(p))}` : "") +
