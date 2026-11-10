@@ -71,15 +71,22 @@ func (s *Store) Put(library, book string, size int64, modified time.Time, stats 
 	s.data.Books[library][book] = entry{Stats: stats, Size: size, Modified: modified}
 }
 
+// saveTestHook lets tests observe Save() while it still holds the lock, mid-write -- nil and free in
+// production. It exists to prove the lock covers the entire write, not just the marshal.
+var saveTestHook func()
+
 func (s *Store) Save() error {
 	if s.path == "" {
 		return nil
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	raw, err := json.Marshal(s.data)
-	s.mu.Unlock()
 	if err != nil {
 		return err
+	}
+	if saveTestHook != nil {
+		saveTestHook()
 	}
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
 		return err

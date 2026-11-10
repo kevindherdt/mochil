@@ -128,6 +128,10 @@ let installed = false
 export function installMusicNames() {
   if (installed || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return
   installed = true
-  new MutationObserver(addButtons).observe(document.body, { childList: true, subtree: true })
+  // Scoped to #audio-items (the music/audio view's own item container, see audio-library-template.js) so
+  // this doesn't re-scan the whole document on every app-wide DOM mutation (catalogue re-renders, toasts,
+  // progress updates...) for the rest of the session -- only mutations inside the music view matter here.
+  // Falls back to document.body only in the unlikely case this module runs before that container exists.
+  new MutationObserver(addButtons).observe(document.getElementById('audio-items') || document.body, { childList: true, subtree: true })
   addButtons()
 }

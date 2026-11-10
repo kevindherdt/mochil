@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.56",
+      "date": "2026-11-10",
+      "fixed": [
+        "bookstats/bookcheck/filefacts stores: Save() released its lock before writing to disk, so two concurrent saves (e.g. counting/quality-check/ISBN jobs for two different libraries) could finish their writes out of order and silently revert the persisted file to older data, even though the newer data was still correct in memory",
+        "Music 'File names' button: its DOM-mutation watcher was scoped to the whole document and ran forever after the first visit to the music view, re-scanning on every unrelated app-wide DOM change for the rest of the session; now scoped to the music view's own item container"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.55",
       "date": "2026-11-10",
       "new": [
