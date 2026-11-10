@@ -234,6 +234,27 @@ func (m *multiServer) koReaderGroups(kind, search, libraryID string) []koReaderG
 	return groups
 }
 
+// koReaderGroupCount is koReaderGroups' count-only sibling: the library picker only needs how many series or
+// authors a library has, not their names, so this skips building a koReaderGroup per entry.
+func (m *multiServer) koReaderGroupCount(kind, libraryID string) int {
+	request := catalogquery.SeriesRequest{LibraryID: libraryID}
+	count := 0
+	if kind == "series" {
+		for _, item := range m.query.Series(request).Items {
+			if !item.Unsorted {
+				count++
+			}
+		}
+	} else {
+		for _, item := range m.query.Authors(request).Items {
+			if !item.Unknown {
+				count++
+			}
+		}
+	}
+	return count
+}
+
 // koReaderLibraries lists the libraries that hold books, with what is inside each, so the plugin can offer
 // "choose a library, then browse it" instead of one pile of everything.
 func (m *multiServer) koReaderLibraries(account, search string) []koReaderGroup {
@@ -245,7 +266,7 @@ func (m *multiServer) koReaderLibraries(account, search string) []koReaderGroup 
 		group := koReaderGroup{
 			Name: library.Name, Library: library.ID, ID: library.ID,
 			Count:  m.query.Books(catalogquery.BooksRequest{LibraryID: library.ID, Limit: 1}).Total,
-			Series: len(m.koReaderGroups("series", "", library.ID)), Authors: len(m.koReaderGroups("authors", "", library.ID)),
+			Series: m.koReaderGroupCount("series", library.ID), Authors: m.koReaderGroupCount("authors", library.ID),
 		}
 		if m.collections != nil {
 			for _, saved := range m.collections.list(account) {

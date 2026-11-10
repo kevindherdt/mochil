@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.59",
+      "date": "2026-11-10",
+      "performance": [
+        "KOReader plugin: the library picker's series/author counts no longer build and discard a full list of series or author names per library just to take its length"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.58",
       "date": "2026-11-10",
       "performance": [
