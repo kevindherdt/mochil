@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.58",
+      "date": "2026-11-10",
+      "performance": [
+        "KOReader plugin: browsing a library's series or author list (and, for a search with over 500 matching groups, every page of search results) no longer re-scans the library once per 500-group chunk just to assemble one list before paging it; it now asks for the whole list in a single pass"
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.107",
       "date": "2026-11-10",

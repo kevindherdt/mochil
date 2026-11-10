@@ -209,32 +209,29 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 
 // koReaderGroups lists the series or authors the plugin can open. "Standalone books" and "Unknown author" are
 // catch-alls rather than real groups, so they are left out, and the home page counts the same list.
+//
+// Fetches everything in one unlimited (Limit<=0) call instead of paging through MaxPageSize chunks: the query
+// layer already treats Limit<=0 as "return every item" (paginateSeries/paginateAuthors and the per-library
+// seriesPage/authorPage fast paths in internal/query all honor this), so one call does the same work the old
+// chunked loop did across several -- except a search query re-scans the library per call, so the old loop paid
+// for that rescan once per MaxPageSize-sized chunk of matching groups instead of once.
 func (m *multiServer) koReaderGroups(kind, search, libraryID string) []koReaderGroup {
+	request := catalogquery.SeriesRequest{LibraryID: libraryID, Query: search}
 	var groups []koReaderGroup
-	for start := 0; ; start += catalogquery.MaxPageSize {
-		request := catalogquery.SeriesRequest{LibraryID: libraryID, Query: search, Limit: catalogquery.MaxPageSize, Offset: start}
-		more := false
-		if kind == "series" {
-			page := m.query.Series(request)
-			more = page.HasMore && len(page.Items) > 0
-			for _, item := range page.Items {
-				if !item.Unsorted {
-					groups = append(groups, koReaderGroup{Name: item.Name, Library: item.LibraryID, Count: item.Count})
-				}
-			}
-		} else {
-			page := m.query.Authors(request)
-			more = page.HasMore && len(page.Items) > 0
-			for _, item := range page.Items {
-				if !item.Unknown {
-					groups = append(groups, koReaderGroup{Name: item.Name, Library: item.LibraryID, Count: item.Count})
-				}
+	if kind == "series" {
+		for _, item := range m.query.Series(request).Items {
+			if !item.Unsorted {
+				groups = append(groups, koReaderGroup{Name: item.Name, Library: item.LibraryID, Count: item.Count})
 			}
 		}
-		if !more {
-			return groups
+	} else {
+		for _, item := range m.query.Authors(request).Items {
+			if !item.Unknown {
+				groups = append(groups, koReaderGroup{Name: item.Name, Library: item.LibraryID, Count: item.Count})
+			}
 		}
 	}
+	return groups
 }
 
 // koReaderLibraries lists the libraries that hold books, with what is inside each, so the plugin can offer

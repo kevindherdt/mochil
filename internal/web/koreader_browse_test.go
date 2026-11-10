@@ -204,6 +204,29 @@ func TestPluginBrowseLargeSeriesPagesInVolumeOrder(t *testing.T) {
 	}
 }
 
+// A series/authors group LIST (kind=series or kind=authors with no series/author selected) must return
+// every matching group, not just the first MaxPageSize of them, now that koReaderGroups asks the query
+// layer for the whole set in one unlimited call instead of paging through it in MaxPageSize chunks.
+func TestPluginBrowseSeriesGroupListExceedsMaxPageSizeWithoutTruncation(t *testing.T) {
+	server, token := browseTestServer(t)
+	const seriesCount = 600
+	books := make([]catalog.Book, seriesCount)
+	for i := range books {
+		volume := 1.0
+		books[i] = catalog.Book{ID: fmt.Sprintf("book-%03d", i), Title: fmt.Sprintf("Title %03d", i), Series: fmt.Sprintf("Series %03d", i), SeriesIndex: &volume}
+	}
+	backend := staticBackend{books: books}
+	server.query = catalogquery.New([]catalogquery.Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}})
+	first := browseRequest(t, server, token, "kind=series&library=books&limit=50&offset=0")
+	if first.Total != seriesCount || len(first.Groups) != 50 {
+		t.Fatalf("first page: total=%d groups=%d, want total=%d groups=50", first.Total, len(first.Groups), seriesCount)
+	}
+	last := browseRequest(t, server, token, fmt.Sprintf("kind=series&library=books&limit=50&offset=%d", seriesCount-10))
+	if last.Total != seriesCount || len(last.Groups) != 10 {
+		t.Fatalf("last page: total=%d groups=%d, want total=%d groups=10", last.Total, len(last.Groups), seriesCount)
+	}
+}
+
 func TestPluginBrowseSeriesSortsAcrossLibrariesAndMissingVolumes(t *testing.T) {
 	server, token := browseTestServer(t)
 	a := staticBackend{books: []catalog.Book{
