@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.110",
+      "date": "2026-11-10",
+      "fixed": [
+        "PDF/comic reader: the saved page position is now written atomically (temp file + rename, fsync'd before replacing the previous version) instead of via SharedPreferences.commit(), so an app kill, crash, or power loss mid-save can no longer leave a truncated progress file that broke all further saves for that reader; a corrupt or missing file now just reopens at the start of the book"
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.109",
       "date": "2026-11-10",
       "fixed": [
