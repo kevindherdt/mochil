@@ -54,10 +54,10 @@ internal fun SubtitleAppearanceSettings(television: Boolean = false) {
     }
     Text(preferences.preset.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("Text size ${(preferences.textScale * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
-    Slider(preferences.textScale, { update(preferences.copy(textScale = it)) }, valueRange = .75f..1.5f, steps = 5, modifier = Modifier.fillMaxWidth())
+    Slider(preferences.textScale, { update(preferences.copy(textScale = it)) }, valueRange = .75f..1.5f, steps = 5, modifier = Modifier.fillMaxWidth().tvFocusBorder())
     if (preferences.preset == SubtitlePreset.Cinema || preferences.preset == SubtitlePreset.HighContrast) {
         Text("Background ${(preferences.backgroundOpacity * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
-        Slider(preferences.backgroundOpacity, { update(preferences.copy(backgroundOpacity = it)) }, valueRange = 0f..1f, steps = 9, modifier = Modifier.fillMaxWidth())
+        Slider(preferences.backgroundOpacity, { update(preferences.copy(backgroundOpacity = it)) }, valueRange = 0f..1f, steps = 9, modifier = Modifier.fillMaxWidth().tvFocusBorder())
     }
     val previewBackground = when (preferences.preset) {
         SubtitlePreset.HighContrast -> Color.Black.copy(alpha = preferences.backgroundOpacity)

@@ -54,7 +54,7 @@ fun TvPairingScreen(state: LoginState, onServerChange: (String) -> Unit, onStart
                 OutlinedTextField(
                     value = state.serverUrl, onValueChange = onServerChange, label = { Text("Server address") },
                     placeholder = { Text("https://books.example.com") }, singleLine = true, enabled = !state.loading,
-                    modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(top = 28.dp).focusRequester(initialFocus),
+                    modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(top = 28.dp).focusRequester(initialFocus).tvFocusBorder(),
                 )
                 Button(onClick = onStart, enabled = !state.loading, modifier = Modifier.padding(top = 18.dp).tvFocusBorder()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

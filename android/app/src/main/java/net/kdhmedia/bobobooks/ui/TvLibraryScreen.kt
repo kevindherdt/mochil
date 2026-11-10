@@ -214,7 +214,7 @@ internal fun TvLibraryScreen(
                 OutlinedTextField(
                     value = searchDraft,
                     onValueChange = { searchDraft = it.take(160) },
-                    modifier = Modifier.width(430.dp).focusRequester(searchFocus),
+                    modifier = Modifier.width(430.dp).focusRequester(searchFocus).tvFocusBorder(),
                     placeholder = { Text("Search this library") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.109",
+      "date": "2026-11-10",
+      "fixed": [
+        "TV: the subtitle-appearance text-size and background-opacity sliders, the library search box, and the TV pairing screen's server-address field now show the same focus ring every other TV control uses, instead of Material's faint default outline at 10-foot viewing distance",
+        "Music/Audiobooks browse-mode button (the sort icon above the list) now shows which mode is active (Albums, Tracks, Favorites, etc.) as on-screen text, not only in a screen-reader-only description"
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.108",
       "date": "2026-11-10",
       "changes": [
