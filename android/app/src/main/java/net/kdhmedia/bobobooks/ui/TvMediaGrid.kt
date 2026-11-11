@@ -52,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -62,7 +61,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Width over height of the artwork a card shows; cards fill their grid cell and keep the artwork's own shape. */
@@ -235,7 +233,6 @@ internal fun TvWideMediaCard(
         modifier = Modifier.fillMaxWidth().height(70.dp)
             .then(if (isRemembered && rememberedCardFocus != null) Modifier.focusRequester(rememberedCardFocus) else if (rememberedCardFocus == null && focusIdentity != null) Modifier.focusRequester(standaloneFocus) else Modifier)
             .tvRemoteLongPress(onLongClick != null) { onLongClick?.invoke() }
-            .then(if (focused) Modifier.scale(TV_CARD_FOCUS_SCALE).zIndex(1f) else Modifier)
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) {
@@ -244,7 +241,9 @@ internal fun TvWideMediaCard(
                     onFocused()
                 }
             }
-            .then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier),
+            // Same grow-and-settle + border as every other card (TvMediaCard); previously a raw,
+            // unanimated .scale() that ignored reduce-motion and popped instead of easing in.
+            .tvFocusVisual(focused, shape),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = when {
             focused -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = .62f)
