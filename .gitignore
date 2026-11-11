@@ -26,3 +26,5 @@
 /avatar/
 /hindsight/data/
 tools/local-llm/models/
+hindsight/claude-creds/
+hindsight/codex-creds/

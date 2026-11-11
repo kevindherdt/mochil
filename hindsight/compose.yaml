@@ -2,6 +2,27 @@
 #   docker compose -f hindsight/compose.yaml up -d        (or: podman compose -f hindsight/compose.yaml up -d)
 # Memories live in ./data next to this file, so they survive restarts, updates and recreating the container.
 # Back that folder up with the rest of the app. Hermes talks to it at http://localhost:8888 (mode local_external); the app, on its private network, at http://hindsight:8888.
+#
+# LLM provider setup: fully agnostic, multi-tier, all via ./.env (git-ignored — never commit real keys there).
+#   - Tier 0 (HINDSIGHT_API_LLM_*) is primary; tier 1+ (HINDSIGHT_API_LLM_<N>_*) are fallbacks tried in order
+#     (HINDSIGHT_API_LLM_STRATEGY: failover). Hindsight supports 25+ providers this way: openai, anthropic,
+#     gemini, chatgpt, claude-code (drives a logged-in CLI/subscription instead of a metered API key), groq,
+#     deepseek, ollama, lmstudio, llamacpp, bedrock, vertexai, openrouter, and any OpenAI-compatible endpoint.
+#   - Leave a tier's BASE_URL unset for a hosted provider (openai, anthropic, ...) — Hindsight uses that
+#     provider's own default endpoint. Only set BASE_URL for a self-hosted OpenAI-compatible server
+#     (lmstudio, ollama, llamacpp, vllm, ...).
+#   - To add/replace a tier, set the matching HINDSIGHT_LLM_<N>_PROVIDER / _MODEL / _KEY / _BASE_URL in
+#     ./.env — no file edit needed.
+#   - Current order (failover), LAN-only, no cloud/subscription tier — deliberate choice (2026-11-09) to
+#     avoid any ToS exposure from driving a personal Claude/ChatGPT subscription as an automated backend:
+#     tier 0 = mac-mini (LM Studio, LAN) — always on, fast, thinking disabled; preferred. Tier 1 = gaming-pc
+#     (LM Studio, LAN) — 2nd choice; rarely on, and its model has been intermittently generating reasoning
+#     tokens (500-900s/call) even when "thinking" was meant to be off (swapped 2026-11-10 because a
+#     successful-but-slow Tier 0 never triggers failover — only outright errors do). If BOTH are down at once,
+#     retain/consolidation tasks stay durably queued
+#     in Hindsight's own Postgres (./data) — nothing is lost, they just wait and drain (serially,
+#     HINDSIGHT_API_LLM_MAX_CONCURRENT=1) once either machine is reachable again. A claude-code/openai-codex
+#     cloud tier was tried and works (see references/hindsight-memory.md) but was intentionally removed.
 services:
   hindsight:
     image: ghcr.io/vectorize-io/hindsight:latest
@@ -14,12 +35,26 @@ services:
       - "127.0.0.1:8888:8888"     # API (Hermes)
       - "127.0.0.1:9999:9999"     # Control Plane (web UI, optional)
     environment:
-      # The LLM that extracts memories: your LM Studio. Change the address or model here.
-      HINDSIGHT_API_LLM_PROVIDER: openai
-      HINDSIGHT_API_LLM_BASE_URL: ${HINDSIGHT_LLM_URL:-http://192.168.50.20:1234/v1}
-      HINDSIGHT_API_LLM_MODEL: ${HINDSIGHT_LLM_MODEL:-gemma-4-mochi}
-      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_LLM_KEY:-lm-studio}
+      HINDSIGHT_API_LLM_STRATEGY: '${HINDSIGHT_LLM_STRATEGY:-{"mode": "failover"}}'
       HINDSIGHT_API_WORKER_ID: hindsight-home
+
+      # --- Tier 0 (primary, always on, fast): mac-mini / LM Studio, LAN ---
+      HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_LLM_PROVIDER:-openai}
+      HINDSIGHT_API_LLM_MODEL: ${HINDSIGHT_LLM_MODEL:-gemma-4-mochi}
+      HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_LLM_KEY:-ollama}
+      HINDSIGHT_API_LLM_BASE_URL: ${HINDSIGHT_LLM_BASE_URL:-http://192.168.50.249:1234/v1}
+
+      # --- Tier 1 (fallback, LAN, rarely on): gaming-pc / LM Studio ---
+      HINDSIGHT_API_LLM_1_PROVIDER: ${HINDSIGHT_LLM_1_PROVIDER:-openai}
+      HINDSIGHT_API_LLM_1_MODEL: ${HINDSIGHT_LLM_1_MODEL:-gemma-4-mochi}
+      HINDSIGHT_API_LLM_1_API_KEY: ${HINDSIGHT_LLM_1_KEY:-lm-studio}
+      HINDSIGHT_API_LLM_1_BASE_URL: ${HINDSIGHT_LLM_1_BASE_URL:-http://192.168.50.20:1234/v1}
+      # Qwen3 (gaming-pc's model) defaults to thinking-on via its Jinja chat template when
+      # launched directly with llama-server --jinja (bypasses LM Studio's UI toggle entirely).
+      # This forces thinking off per-request without touching the user's launch script, so
+      # Hindsight stays fast while coding sessions on the same server can still think if wanted.
+      HINDSIGHT_API_LLM_1_EXTRA_BODY: '{"chat_template_kwargs": {"enable_thinking": false}}'
+
       # Keep a long chat from keeping the model busy for minutes: one call at a time, and a ceiling on how much it may write.
       # Normal runs write 400-1200 tokens (extraction; the cap must stay above Hindsight's 3000-token chunk size) and up to about 3000 (consolidation).
       HINDSIGHT_API_LLM_MAX_CONCURRENT: "1"
