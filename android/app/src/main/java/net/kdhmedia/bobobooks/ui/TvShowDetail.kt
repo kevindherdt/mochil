@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -48,6 +50,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -116,13 +119,13 @@ internal fun TvShowDetail(
                     label = if (next.resumeSeconds > 0) "Resume · S${next.season}E${next.episode}" else if (state.items.any { it.finished }) "Next · S${next.season}E${next.episode}" else "Play",
                     onClick = { onPlay(next) },
                     modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
+                    compact = true,
                 )
             }
             if (show.seasons.size > 1) show.seasons.forEach { season ->
-                TvPill("Season $season", selected = state.selectedSeason == season, onClick = { onSeason(season) })
+                TvPill("Season $season", selected = state.selectedSeason == season, onClick = { onSeason(season) }, compact = true)
             }
         }
-        VideoCastRow(details, artwork, auth)
         LazyRow(
             Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focusedEpisodeId = null }.focusRestorer().focusGroup(),
             state = railState,
@@ -148,11 +151,16 @@ internal fun TvShowDetail(
                 }
             }
         }
+        VideoCastRow(details, artwork, auth)
     }
 }
 
 @Composable
-internal fun TvPlayPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TvPlayPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+    if (compact) {
+        TvCompactPill(label, onClick, modifier, play = true)
+        return
+    }
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier.height(48.dp)
@@ -171,7 +179,11 @@ internal fun TvPlayPill(label: String, onClick: () -> Unit, modifier: Modifier =
 
 /** A choice chip: filled when it is the current one, outlined by the focus ring when the remote is on it. */
 @Composable
-internal fun TvPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TvPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+    if (compact) {
+        TvCompactPill(label, onClick, modifier, selected = selected)
+        return
+    }
     var focused by remember { mutableStateOf(false) }
     val shape = CircleShape
     Box(
@@ -184,6 +196,29 @@ internal fun TvPill(label: String, selected: Boolean, onClick: () -> Unit, modif
         contentAlignment = Alignment.Center,
     ) {
         Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+@Composable
+private fun TvCompactPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, play: Boolean = false, selected: Boolean = false) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).onFocusChanged { focused = it.isFocused }
+            .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = if (play) Role.Button else Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.testTag("compact-$label").tvFocusVisual(focused, CircleShape, focusedScale = 1.05f)
+                .background(if (play) MaterialTheme.colorScheme.primary else if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, CircleShape)
+                .heightIn(min = 36.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (play) Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary)
+            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                color = if (play) MaterialTheme.colorScheme.onPrimary else if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1)
+        }
     }
 }
 

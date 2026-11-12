@@ -32,14 +32,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w800dp-h450dp")
 class TvCompactDetailBehaviorTest {
     @get:Rule val compose = createComposeRule()
-    @Test fun compactShowNavigatesFromCastToEpisode() {
+    @Test fun compactShowNavigatesFromEpisodeToCastAndBack() {
         val show = net.kdhmedia.bobobooks.video.VideoShow("Show", "Show", "show", 1, listOf(1), "", overview = "Story ".repeat(30))
         val episode = VideoItem("ep", "tv", "Episode One", "Show", 1, 1, 100.0, "", "stream", "", 0.0, emptyList())
         val state = net.kdhmedia.bobobooks.video.VideoState(libraryId = "tv", libraryKind = "tv", items = listOf(episode), details = mapOf("show:Show" to VideoTitleDetails(cast = listOf(VideoCastMember("Actor One", "Hero")))))
         compose.setContent { MaterialTheme { Box(Modifier.size(800.dp, 450.dp)) {
             TvShowDetail(show, state, null, { it }, {}, {}, { _, _ -> }, {}, {})
         } } }
-        compose.onNodeWithText("Actor One").performSemanticsAction(SemanticsActions.RequestFocus).performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Play").performSemanticsAction(SemanticsActions.RequestFocus).performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Episode One").assertIsFocused().assertIsDisplayed().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Actor One").assertIsFocused().assertIsDisplayed().performKeyInput { pressKey(Key.DirectionUp) }
         compose.onNodeWithText("Episode One").assertIsFocused().assertIsDisplayed()
     }
 

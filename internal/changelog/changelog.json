@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.113",
+      "date": "2026-11-12",
+      "changes": [
+        "TV show details place episodes above cast and use more compact Play, Next and season controls"
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.112",
       "date": "2026-11-12",
       "new": [
