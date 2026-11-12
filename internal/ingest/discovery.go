@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -36,7 +37,7 @@ type discoveredFile struct {
 // that is more than discoveryCacheTTL stale.
 type discoveryCache struct {
 	builtAt   time.Time
-	files     []discoveredFile // in the same order filepath.WalkDir visited them, which DiscoverNamed's cursor comparisons depend on
+	files     []discoveredFile // sorted by relative path: DiscoverNamed's cursor is a lexicographic comparison, which WalkDir's own visit order does not always match
 	truncated bool
 }
 
@@ -89,6 +90,10 @@ func (e *Executor) discoveryListing(ctx context.Context) (*discoveryCache, error
 	if err != nil {
 		return nil, err
 	}
+	// WalkDir visits a directory's contents before a sibling file such as "A!.mp3"
+	// (a byte below '/' after the directory name), so its order is not the string
+	// order the page cursor compares against; without this a later page skips it.
+	sort.Slice(cache.files, func(i, j int) bool { return cache.files[i].relative < cache.files[j].relative })
 	e.discoveryCache = cache
 	return cache, nil
 }

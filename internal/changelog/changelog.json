@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.60",
+      "date": "2026-11-12",
+      "fixed": [
+        "Managed ingest discovery: paging through a source folder could silently skip a file whose name sorts just before a sibling folder's contents (for example \"Album!.mp3\" next to an \"Album\" folder), so it never appeared on any page; the listing is now ordered the same way the page cursor compares names"
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.110",
       "date": "2026-11-10",

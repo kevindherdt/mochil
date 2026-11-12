@@ -253,3 +253,44 @@ func TestAReleaseTagInAFilenameIsNotPartOfTheTitle(t *testing.T) {
 		t.Fatalf("a leading bracket belongs to the title: %q", got.Title)
 	}
 }
+
+// TestDiscoverPaginationNeverDropsASiblingThatSortsBeforeASubdirectory guards
+// the cursor contract: DiscoverNamed resumes with a lexicographic comparison on
+// the slash-joined relative path, but filepath.WalkDir visits a directory's
+// contents before a sibling file whose name is that directory plus a byte below
+// '/' (space, '!', '(' ...). Walk order and string order disagree there, so a
+// cursor taken from "A/x.mp3" used to skip "A!.mp3" on every later page.
+func TestDiscoverPaginationNeverDropsASiblingThatSortsBeforeASubdirectory(t *testing.T) {
+	executor, incoming, _, _ := newTestExecutor(t, 1<<20)
+	if err := os.MkdirAll(filepath.Join(incoming, "A"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"A!.mp3", "A (live).mp3", "A/x.mp3", "A/y.mp3", "B.mp3"}
+	for _, name := range want {
+		if err := os.WriteFile(filepath.Join(incoming, filepath.FromSlash(name)), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, limit := range []int{1, 2, 3} {
+		seen := map[string]int{}
+		after := ""
+		for page := 0; page < 20; page++ {
+			result, err := executor.Discover(context.Background(), "", after, limit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, item := range result.Items {
+				seen[item.SourcePath]++
+			}
+			if result.NextCursor == "" {
+				break
+			}
+			after = result.NextCursor
+		}
+		for _, name := range want {
+			if seen[name] != 1 {
+				t.Fatalf("limit %d: %q returned %d times across pages, want exactly once (seen %v)", limit, name, seen[name], seen)
+			}
+		}
+	}
+}
