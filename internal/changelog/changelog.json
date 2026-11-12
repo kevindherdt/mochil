@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.62",
+      "date": "2026-11-12",
+      "fixed": [
+        "Music and audiobook streaming (compatibility mode): seeking far ahead in a long track could fail with \"Compatibility stream is not ready\" after a 20 second wait, because the server never started preparing the part of the track you jumped to; it now starts encoding at the point you seek to, so long tracks, audiobooks and podcast episodes can be scrubbed to any position"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.61",
       "date": "2026-11-12",
       "fixed": [

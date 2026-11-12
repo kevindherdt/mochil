@@ -6,11 +6,17 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
 	"opdshelf/internal/audio"
 )
+
+// audioHLSSegment matches the fragmented-MP4 segment names the audio playlist lists
+// (seg00012.m4s). The video player lists MPEG-TS names (seg00012.ts) and has its own
+// pattern; using that one here made on-demand segment preparation unreachable for audio.
+var audioHLSSegment = regexp.MustCompile(`^seg([0-9]{5})\.m4s$`)
 
 func (m *multiServer) audioHLSHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet || m.audioHLS == nil {
@@ -67,7 +73,7 @@ func (m *multiServer) audioHLSHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key = m.audioHLS.Key(item, quality)
-	if matches := videoHLSSegment.FindStringSubmatch(resource); len(matches) == 2 {
+	if matches := audioHLSSegment.FindStringSubmatch(resource); len(matches) == 2 {
 		segment, _ := strconv.Atoi(matches[1])
 		file, opened, err := library.Audio.Open(itemID)
 		if err != nil || m.audioHLS.EnsureSegment(file, opened, quality, segment) != nil {
