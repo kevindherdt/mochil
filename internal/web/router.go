@@ -66,6 +66,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.podcastMedia(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/podcast-artwork/"):
 		m.podcastArtwork(w, r)
+	case r.URL.Path == "/api/tmdb-portrait":
+		m.tmdbPortrait(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/video-subtitles/"):
 		m.videoSubtitle(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/video-hls/"):

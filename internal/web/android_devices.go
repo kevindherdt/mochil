@@ -218,6 +218,8 @@ func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {
 		m.androidDeviceAPI(w, r)
 	case r.URL.Path == "/api/android/v1/app":
 		m.androidAppInfo(w, r)
+	case r.URL.Path == "/api/android/v1/tmdb-portrait":
+		m.tmdbPortrait(w, r)
 	case r.URL.Path == "/api/android/v1/changelog":
 		m.apiChangelog(w, r)
 	case r.URL.Path == "/api/android/v1/app.apk":

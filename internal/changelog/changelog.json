@@ -1,6 +1,23 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.112",
+      "date": "2026-11-12",
+      "new": [
+        "TV and mobile: matched movies and shows can display TMDB cast portraits, names and roles, with a fallback when no portrait is available",
+        "Mobile movies open a details screen with a synopsis, cast and playback controls"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.64",
+      "date": "2026-11-12",
+      "new": [
+        "Video libraries can show cast portraits and roles for matched movies and shows, and episode synopses when available"
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.63",
       "date": "2026-11-12",

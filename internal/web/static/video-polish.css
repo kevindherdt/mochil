@@ -86,3 +86,17 @@ body:has(#video-index:not([hidden])) .browse-controls::before{display:none}
 #video-index .video-metadata-actions :is(button,a):is(:hover,:focus-visible){border-color:var(--card-hover-border)}
 #video-index .video-metadata-actions .remove{color:var(--error)}
 #video-index .video-cover-grid>.video-show .video-seasons{margin-top:6px}
+
+/* Title details stay separate from the play button and scroll on narrow cards. */
+#video-index .video-title-details{min-width:0;max-width:100%;color:var(--muted)}
+#video-index .video-title-details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:var(--fs-14)}
+#video-index .video-title-details>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#video-index .video-seasons>.video-title-details{grid-column:1/-1}
+#video-index .video-cast h3{margin:8px 0;font-size:var(--fs-14);color:var(--text)}
+#video-index .video-cast ul{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-inline:contain;list-style:none;padding:0 0 10px;margin:0}
+#video-index .video-cast li{flex:0 0 104px;min-width:0;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere;font-size:var(--fs-12)}
+#video-index .video-cast li strong{color:var(--text)}
+#video-index .video-cast li small{color:var(--muted)}
+#video-index .video-cast-portrait{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:2/3;overflow:hidden;border-radius:var(--r-12);background:var(--card-bg);color:var(--muted);font-size:36px}
+#video-index .video-cast-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#video-index .video-episode-synopsis{display:block;white-space:normal;line-height:1.4;color:var(--muted);font-size:var(--fs-12)}

@@ -171,7 +171,7 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
     openMovie?.let { selected ->
         val movie = state.items.firstOrNull { it.id == selected.id } ?: selected
         androidx.activity.compose.BackHandler { openMovie = null }
-        TvMovieDetail(movie, auth, artwork(movie.artworkPath), movie.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty(), { onVideo(movie) }, { onSetWatched(movie, it) }, details = state.details["item:${movie.id}"], onDetails = { onDetails(null, movie) })
+        TvMovieDetail(movie, auth, artwork(movie.artworkPath), movie.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty(), { onVideo(movie) }, { onSetWatched(movie, it) }, details = state.details["item:${movie.id}"], onDetails = { onDetails(null, movie) }, artwork = artwork)
         return
     }
     var spotlight by remember(positionKey) { mutableStateOf<TvSpotlight?>(null) }

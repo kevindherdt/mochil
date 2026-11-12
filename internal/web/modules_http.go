@@ -40,7 +40,7 @@ func moduleForPath(path string) string {
 	path = sharedPath(path)
 	switch {
 	case strings.HasPrefix(path, "/videos/"), strings.HasPrefix(path, "/api/video"),
-		path == "/api/metadata/video-quality":
+		path == "/api/metadata/video-quality", path == "/api/tmdb-portrait":
 		return "video"
 	case strings.HasPrefix(path, "/audio/"), strings.HasPrefix(path, "/api/audio"),
 		strings.HasPrefix(path, "/podcast-media/"), strings.HasPrefix(path, "/api/podcast"),

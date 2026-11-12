@@ -26,8 +26,9 @@ type TitleDetails struct {
 }
 
 type CastMember struct {
-	Name      string `json:"name"`
-	Character string `json:"character,omitempty"`
+	Name        string `json:"name"`
+	Character   string `json:"character,omitempty"`
+	ProfilePath string `json:"profile_path,omitempty"`
 }
 
 type storedDetails struct {
@@ -85,8 +86,9 @@ func (t *TMDB) Details(ctx context.Context, mediaType, id string) (TitleDetails,
 			VoteAverage    float64                 `json:"vote_average"`
 			Credits        struct {
 				Cast []struct {
-					Name      string `json:"name"`
-					Character string `json:"character"`
+					Name        string `json:"name"`
+					Character   string `json:"character"`
+					ProfilePath string `json:"profile_path"`
 				} `json:"cast"`
 			} `json:"credits"`
 			ContentRatings struct {
@@ -114,7 +116,11 @@ func (t *TMDB) Details(ctx context.Context, mediaType, id string) (TitleDetails,
 		}
 		for _, member := range payload.Credits.Cast {
 			if name := strings.TrimSpace(member.Name); name != "" && len(details.Cast) < 10 {
-				details.Cast = append(details.Cast, CastMember{Name: boundedText(name, 100), Character: boundedText(strings.TrimSpace(member.Character), 100)})
+				profile := member.ProfilePath
+				if !ValidTMDBProfilePath(profile) {
+					profile = ""
+				}
+				details.Cast = append(details.Cast, CastMember{Name: boundedText(name, 100), Character: boundedText(strings.TrimSpace(member.Character), 100), ProfilePath: profile})
 			}
 		}
 		details.RuntimeMinutes = payload.Runtime
@@ -151,7 +157,7 @@ func (t *TMDB) Details(ctx context.Context, mediaType, id string) (TitleDetails,
 	if len(t.details) >= 2000 {
 		t.details = map[string]storedDetails{}
 	}
-	t.details[key] = storedDetails{Created: t.now(), Details: details, Version: 1}
+	t.details[key] = storedDetails{Created: t.now(), Details: details, Version: 2}
 	t.saveDetailsLocked()
 	t.mu.Unlock()
 	return details, nil
@@ -218,7 +224,7 @@ func (t *TMDB) cachedDetails(key string) (TitleDetails, bool) {
 		delete(t.details, key)
 		return TitleDetails{}, false
 	}
-	if entry.Version != 1 {
+	if entry.Version != 2 {
 		return TitleDetails{}, false
 	}
 	return entry.Details, true
@@ -233,7 +239,7 @@ func (t *TMDB) detailsRefreshError(ctx context.Context, key string, err error) (
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	entry, ok := t.details[key]
-	if ok && entry.Version == 0 && t.now().Sub(entry.Created) < detailsCacheLife {
+	if ok && entry.Version >= 0 && entry.Version < 2 && t.now().Sub(entry.Created) < detailsCacheLife {
 		return entry.Details, nil
 	}
 	return TitleDetails{}, err

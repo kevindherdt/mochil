@@ -6,6 +6,7 @@ import { createVideoPlayer } from "./video-player.js?v=13";
 import { mountVideoLibrary } from "./video-library-template.js?v=2";
 import { bindVideoShowPreferences } from "./video-show-preferences.js?v=2";
 import { cleanVideoTitle } from "./video-format.js?v=2";
+import { bindTitleDetails, episodeSynopsisHTML, titleDetailsSummaryHTML } from "./video-details-presentation.js?v=1";
 import {
   applySeasonItems,
   isCurrentVideoSeasonView,
@@ -130,8 +131,8 @@ export function createVideoLibrary({
     const playable = item.stream_url || item.hls_url;
     return `<article class="video-item">${playable ? `<button class="video-open" data-item="${escapeHTML(item.id)}" data-title="${escapeHTML(displayTitle)}">` : '<span class="video-open video-open--disabled">'}
       ${artworkMarkup(item.artwork_url)}
-      <span class="video-copy"><strong>${escapeHTML(displayTitle)}</strong><small>${escapeHTML([episodeCode, resume, item.container?.toUpperCase(), sizeLabel(item.size), item.direct_play ? "Direct play" : "Compatibility playback", item.metadata_override ? "TMDB details" : ""].filter(Boolean).join(" · "))}</small>${fraction > 0 ? `<i class="video-progress" style="--progress:${fraction}%"></i>` : ""}</span>
-      ${playable ? "</button>" : "</span>"}${activeMetadataProvider === "tmdb" && activeKind === "movies" ? `<details class="video-more"><summary aria-label="More options for ${escapeHTML(displayTitle)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></summary><div><button type="button" class="video-metadata-open" data-metadata-item="${escapeHTML(item.id)}">${item.metadata_override ? "Manage details" : "Find details"}</button></div></details><div class="video-metadata-results" data-metadata-results="${escapeHTML(item.id)}" role="status" hidden></div>` : ""}</article>`;
+      <span class="video-copy"><strong>${escapeHTML(displayTitle)}</strong><small>${escapeHTML([episodeCode, resume, item.container?.toUpperCase(), sizeLabel(item.size), item.direct_play ? "Direct play" : "Compatibility playback", item.metadata_override ? "TMDB details" : ""].filter(Boolean).join(" · "))}</small>${episodeSynopsisHTML(item, escapeHTML)}${fraction > 0 ? `<i class="video-progress" style="--progress:${fraction}%"></i>` : ""}</span>
+      ${playable ? "</button>" : "</span>"}${activeKind === "movies" && activeMetadataProvider === "tmdb" ? `<details class="video-title-details" data-title-details data-item-id="${escapeHTML(item.id)}">${titleDetailsSummaryHTML(displayTitle, escapeHTML)}<div data-title-details-content></div></details>` : ""}${activeMetadataProvider === "tmdb" && activeKind === "movies" ? `<details class="video-more"><summary aria-label="More options for ${escapeHTML(displayTitle)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></summary><div><button type="button" class="video-metadata-open" data-metadata-item="${escapeHTML(item.id)}">${item.metadata_override ? "Manage details" : "Find details"}</button></div></details><div class="video-metadata-results" data-metadata-results="${escapeHTML(item.id)}" role="status" hidden></div>` : ""}</article>`;
   };
 
   const bindVideos = (target) =>
@@ -156,6 +157,14 @@ export function createVideoLibrary({
           previous: item.metadata_override,
         });
     });
+
+  const bindDetails = (target, libraryID) => {
+    target.querySelectorAll('[data-title-details]').forEach(panel => {
+      if (panel.dataset.detailsBound) return;
+      panel.dataset.detailsBound = 'true';
+      bindTitleDetails(panel, { libraryID, itemID: panel.dataset.itemId, show: panel.dataset.showName, requestJSON, escapeHTML });
+    });
+  };
 
   const render = (newItems, mode = "replace") => {
     $("#status").textContent = "";
@@ -183,6 +192,7 @@ export function createVideoLibrary({
     $("#video-load-more").textContent = "Load more videos";
     bindVideos($("#videos"));
     bindMetadata($("#videos"));
+    bindDetails($("#videos"), activeLibrary);
     setNavigation(
       [...$("#videos").children].map((element) => ({
         element,
@@ -244,7 +254,7 @@ export function createVideoLibrary({
         result.data
           .map(
             (show) =>
-              `<details class="video-show"><summary><span class="video-show-art" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5V7Z"/></svg></span><span class="video-show-copy"><strong>${escapeHTML(show.name)}</strong><small>${show.count} ${show.count === 1 ? "episode" : "episodes"}${show.other ? "" : ` · ${show.seasons.length} ${show.seasons.length === 1 ? "season" : "seasons"}${show.year ? ` · ${show.year}` : ""}${show.metadata_override ? " · TMDB details" : ""}`}</small>${show.overview ? `<p class="video-show-overview">${escapeHTML(show.overview)}</p>` : ""}</span><svg class="video-disclosure" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary><div class="video-seasons">${show.other ? "" : `<div class="video-show-metadata"><button type="button" class="video-metadata-open" data-show-metadata>${show.metadata_override ? "Manage show details" : "Find show details"}</button><div class="video-metadata-results" data-metadata-results role="status" hidden></div></div><details class="show-playback" data-show="${escapeHTML(show.source_name)}"><summary>Playback for this show</summary><div><label>Audio<select data-show-audio><option value="">Use default</option></select></label><label>Subtitles<select data-show-subtitles><option value="">Use default</option><option value="off">Off</option></select></label><button type="button">Save</button><small role="status"></small></div></details>`}${show.seasons.map((season) => `<details class="video-season" data-show="${show.other ? "" : escapeHTML(show.source_name)}" data-other="${show.other ? "1" : ""}" data-season="${season.number}"><summary><span class="video-season-art" aria-hidden="true"></span><span>${show.other ? "Unmatched files" : season.number === 0 ? "Specials" : `Season ${season.number}`}</span><small>${season.count} ${season.count === 1 ? "episode" : "episodes"}</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary><div class="video-season-episodes"></div></details>`).join("")}</div></details>`,
+              `<details class="video-show"><summary><span class="video-show-art" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5V7Z"/></svg></span><span class="video-show-copy"><strong>${escapeHTML(show.name)}</strong><small>${show.count} ${show.count === 1 ? "episode" : "episodes"}${show.other ? "" : ` · ${show.seasons.length} ${show.seasons.length === 1 ? "season" : "seasons"}${show.year ? ` · ${show.year}` : ""}${show.metadata_override ? " · TMDB details" : ""}`}</small>${show.overview ? `<p class="video-show-overview">${escapeHTML(show.overview)}</p>` : ""}</span><svg class="video-disclosure" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary><div class="video-seasons">${show.other ? "" : `${activeMetadataProvider === "tmdb" ? `<details class="video-title-details" data-title-details data-show-name="${escapeHTML(show.source_name)}">${titleDetailsSummaryHTML(show.name, escapeHTML)}<div data-title-details-content></div></details>` : ""}<div class="video-show-metadata"><button type="button" class="video-metadata-open" data-show-metadata>${show.metadata_override ? "Manage show details" : "Find show details"}</button><div class="video-metadata-results" data-metadata-results role="status" hidden></div></div><details class="show-playback" data-show="${escapeHTML(show.source_name)}"><summary>Playback for this show</summary><div><label>Audio<select data-show-audio><option value="">Use default</option></select></label><label>Subtitles<select data-show-subtitles><option value="">Use default</option><option value="off">Off</option></select></label><button type="button">Save</button><small role="status"></small></div></details>`}${show.seasons.map((season) => `<details class="video-season" data-show="${show.other ? "" : escapeHTML(show.source_name)}" data-other="${show.other ? "1" : ""}" data-season="${season.number}"><summary><span class="video-season-art" aria-hidden="true"></span><span>${show.other ? "Unmatched files" : season.number === 0 ? "Specials" : `Season ${season.number}`}</span><small>${season.count} ${season.count === 1 ? "episode" : "episodes"}</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary><div class="video-season-episodes"></div></details>`).join("")}</div></details>`,
           )
           .join("") || '<p class="empty-state">No shows found.</p>';
       $("#videos")
@@ -306,6 +316,7 @@ export function createVideoLibrary({
         .forEach((summary) =>
           summary.addEventListener("click", (event) => event.stopPropagation()),
         );
+      bindDetails($("#videos"), libraryID);
       bindVideoShowPreferences({
         root: $("#videos"),
         libraryID,

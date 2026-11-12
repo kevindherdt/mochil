@@ -53,7 +53,7 @@ data class VideoShow(
 }
 
 /** What TMDB adds about a whole show or movie: genres, minutes per episode or film, age rating and score. */
-data class VideoCastMember(val name: String, val character: String = "")
+data class VideoCastMember(val name: String, val character: String = "", val portraitPath: String = "")
 data class VideoTitleDetails(val genres: List<String> = emptyList(), val runtimeMinutes: Int = 0, val rating: Double = 0.0, val certification: String = "", val cast: List<VideoCastMember> = emptyList())
 
 data class VideoState(

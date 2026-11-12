@@ -32,6 +32,26 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w800dp-h450dp")
 class TvCompactDetailBehaviorTest {
     @get:Rule val compose = createComposeRule()
+    @Test fun compactShowNavigatesFromCastToEpisode() {
+        val show = net.kdhmedia.bobobooks.video.VideoShow("Show", "Show", "show", 1, listOf(1), "", overview = "Story ".repeat(30))
+        val episode = VideoItem("ep", "tv", "Episode One", "Show", 1, 1, 100.0, "", "stream", "", 0.0, emptyList())
+        val state = net.kdhmedia.bobobooks.video.VideoState(libraryId = "tv", libraryKind = "tv", items = listOf(episode), details = mapOf("show:Show" to VideoTitleDetails(cast = listOf(VideoCastMember("Actor One", "Hero")))))
+        compose.setContent { MaterialTheme { Box(Modifier.size(800.dp, 450.dp)) {
+            TvShowDetail(show, state, null, { it }, {}, {}, { _, _ -> }, {}, {})
+        } } }
+        compose.onNodeWithText("Actor One").performSemanticsAction(SemanticsActions.RequestFocus).performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Episode One").assertIsFocused().assertIsDisplayed()
+    }
+
+    @Test fun compactMovieCanReachCastFromPlay() {
+        val movie = VideoItem("id", "movies", "Movie", "", 0, 0, 0.0, "", "", "", 0.0, emptyList(), overview = "Story ".repeat(100))
+        val details = VideoTitleDetails(cast = listOf(VideoCastMember("Actor One", "Hero")))
+        compose.setContent { MaterialTheme { Box(Modifier.size(800.dp, 450.dp)) {
+            TvMovieDetail(movie, null, "", "", {}, {}, details = details)
+        } } }
+        compose.onNodeWithText("Play").performSemanticsAction(SemanticsActions.RequestFocus).performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Actor One").assertIsFocused().assertIsDisplayed()
+    }
     @Test fun longMovieDetailsKeepControlsVisibleOnCompactLargeFontScreen() {
         val movie = VideoItem(id = "1", libraryId = "movies", title = "An extremely long movie title ".repeat(5), show = "", season = 0, episode = 0, durationSeconds = 7000.0, resumeSeconds = 0.0, artworkPath = "", streamPath = "", hlsPath = "", subtitles = emptyList(), overview = "Long story ".repeat(100))
         val details = VideoTitleDetails(cast = List(10) { VideoCastMember("A lengthy performer name $it", "A lengthy character name") })

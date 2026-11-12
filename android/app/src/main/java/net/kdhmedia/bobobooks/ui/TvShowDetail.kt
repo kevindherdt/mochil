@@ -3,6 +3,8 @@ package net.kdhmedia.bobobooks.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,14 +102,13 @@ internal fun TvShowDetail(
             .distinctUntilChanged()
             .collect { (total, last) -> if (last >= total - 3) onMore() }
     }
-    Column(modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 64.dp, bottom = 96.dp).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 64.dp, bottom = 96.dp).verticalScroll(rememberScrollState()).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(show.year, details), details)
             else Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val overview = focusedEpisode?.overview?.takeIf(String::isNotBlank) ?: show.overview
             if (overview.isNotBlank()) Text(overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            TvCast(details)
         }
         Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             target?.let { next ->
@@ -121,7 +122,7 @@ internal fun TvShowDetail(
                 TvPill("Season $season", selected = state.selectedSeason == season, onClick = { onSeason(season) })
             }
         }
-        Box(Modifier.weight(1f))
+        VideoCastRow(details, artwork, auth)
         LazyRow(
             Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focusedEpisodeId = null }.focusRestorer().focusGroup(),
             state = railState,
@@ -207,6 +208,7 @@ internal fun TvMovieDetail(
     modifier: Modifier = Modifier,
     details: VideoTitleDetails? = null,
     onDetails: () -> Unit = {},
+    artwork: (String) -> String = { it },
 ) {
     LaunchedEffect(item.id) { onDetails() }
     TvBackdropEffect(backdrop.ifBlank { art })
@@ -224,8 +226,7 @@ internal fun TvMovieDetail(
                     if (details != null && tvFactsLine(item.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(item.year, details), details)
                     else tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
-                    TvCast(details)
-                    if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(280.dp), 5.dp)
+                            if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(280.dp), 5.dp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvPlayPill(
@@ -240,24 +241,9 @@ internal fun TvMovieDetail(
                         onClick = { onSetWatched(!item.finished) },
                     )
                 }
+                VideoCastRow(details, artwork, auth)
             }
         }
-    }
-}
-
-@Composable
-private fun TvCast(details: VideoTitleDetails?) {
-    val cast = details?.cast.orEmpty()
-    if (cast.isNotEmpty()) {
-        Text(
-            "Cast: " + cast.joinToString(" · ") { member ->
-                member.name + member.character.takeIf(String::isNotBlank)?.let { " as $it" }.orEmpty()
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

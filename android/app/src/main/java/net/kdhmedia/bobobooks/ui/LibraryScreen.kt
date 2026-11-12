@@ -62,6 +62,7 @@ data class VideoBindings(
     val loadMoreShows: () -> Unit,
     val loadMoreItems: () -> Unit,
     val retry: () -> Unit,
+    val loadMovieDetails: (VideoItem) -> Unit = {},
 )
 
 @Composable
@@ -165,7 +166,7 @@ fun LibraryScreen(
                     LaunchedEffect(selected.id) { videos.open(selected.id, selected.kind.lowercase()) }
                     VideoScreen(
                         videos.state, videos.artworkUrl, videos.authorizationHeader, videos.openShow, videos.closeShow,
-                        videos.selectSeason, videos.setLayout, videos.setSearchOpen, videos.search, videos.play, videos.dismissContinueWatching, videos.setWatched, videos.loadMoreShows, videos.loadMoreItems, videos.retry,
+                        videos.selectSeason, videos.setLayout, videos.setSearchOpen, videos.search, videos.play, videos.dismissContinueWatching, videos.setWatched, videos.loadMoreShows, videos.loadMoreItems, videos.retry, videos.loadMovieDetails,
                     )
                 }
                 state.selected?.kind?.lowercase() == "vault" -> {

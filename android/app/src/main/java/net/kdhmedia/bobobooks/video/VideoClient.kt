@@ -40,7 +40,9 @@ class VideoClient {
                     (0 until minOf(list.length(), 10)).mapNotNull { index ->
                         list.optJSONObject(index)?.let { member ->
                             member.optString("name", "").trim().takeIf(String::isNotEmpty)?.let { name ->
-                                VideoCastMember(name, member.optString("character", "").trim())
+                                val portrait = member.optString("profile_path", "").trim().takeIf(String::isNotEmpty)
+                                    ?.let { "/api/android/v1/tmdb-portrait?path=${encode(it)}" }.orEmpty()
+                                VideoCastMember(name, member.optString("character", "").trim(), portrait)
                             }
                         }
                     }
