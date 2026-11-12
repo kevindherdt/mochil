@@ -36,6 +36,15 @@ class VideoClient {
             VideoTitleDetails(
                 genres = value.optJSONArray("genres")?.let { list -> (0 until minOf(list.length(), 4)).map { list.optString(it) }.filter(String::isNotBlank) }.orEmpty(),
                 runtimeMinutes = value.optInt("runtime_minutes"), rating = value.optDouble("rating", 0.0), certification = value.optString("certification"),
+                cast = value.optJSONArray("cast")?.let { list ->
+                    (0 until minOf(list.length(), 10)).mapNotNull { index ->
+                        list.optJSONObject(index)?.let { member ->
+                            member.optString("name", "").trim().takeIf(String::isNotEmpty)?.let { name ->
+                                VideoCastMember(name, member.optString("character", "").trim())
+                            }
+                        }
+                    }
+                }.orEmpty(),
             )
         } finally { connection.disconnect() }
     }
@@ -63,7 +72,7 @@ class VideoClient {
         } finally { connection.disconnect() }
     }
 
-    fun absolute(credential: DeviceCredential, path: String): String = credential.serverUrl + when {
+    fun absolute(credential: DeviceCredential, path: String): String = if (path.isBlank()) "" else credential.serverUrl + when {
         path.startsWith("/api/video-artwork/") -> appendQuery(path.replaceFirst("/api/video-artwork/", "/api/android/v1/video-artwork/"), "client_artwork", "2")
         path.startsWith("/api/video-metadata-artwork/") -> path.replaceFirst("/api/video-metadata-artwork/", "/api/android/v1/video-metadata-artwork/")
         path.startsWith("/api/video-show-metadata-artwork/") -> path.replaceFirst("/api/video-show-metadata-artwork/", "/api/android/v1/video-show-metadata-artwork/")

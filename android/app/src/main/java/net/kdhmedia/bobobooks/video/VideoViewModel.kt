@@ -27,11 +27,13 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     private val contentRequests = VideoRequestGeneration()
     private val searchDebounce = VideoSearchDebounce(viewModelScope, contentRequests)
     private var pageGeneration = 0L
+    private var detailsLibraryGeneration = 0L
     private val mutableState = MutableStateFlow(VideoState())
     val state = mutableState.asStateFlow()
 
     fun open(libraryId: String, kind: String) {
         if (mutableState.value.libraryId == libraryId && mutableState.value.libraryKind == kind) return
+        detailsLibraryGeneration++
         mutableState.value = VideoState(libraryId = libraryId, libraryKind = kind, layout = preferences.layout(kind), loading = true)
         loadRoot()
     }
@@ -149,9 +151,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         val libraryId = mutableState.value.libraryId
         val key = if (show != null) "show:${show.sourceName}" else "item:${item?.id.orEmpty()}"
         if (libraryId.isBlank() || key in mutableState.value.details || (show == null && item == null)) return
+        val generation = detailsLibraryGeneration
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.details(saved, libraryId, show?.sourceName, item?.id) } }.onSuccess { found ->
-                mutableState.value = mutableState.value.copy(details = mutableState.value.details + (key to found))
+                if (generation == detailsLibraryGeneration) mutableState.value = mutableState.value.copy(details = mutableState.value.details + (key to found))
             }
         }
     }

@@ -2,6 +2,25 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.63",
+      "date": "2026-11-12",
+      "changes": [
+        "Library settings clarify that opening matched video titles can fetch TMDB details, cast and episode information"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "2026.11.111",
+      "date": "2026-11-12",
+      "new": [
+        "TV: show and movie details can display cast from a matched TMDB title, and focusing an episode shows its description when available"
+      ],
+      "changes": [
+        "TV movie details now place the poster alongside a larger title, synopsis and playback controls on wide screens"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.62",
       "date": "2026-11-12",
       "fixed": [

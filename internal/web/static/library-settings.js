@@ -1,4 +1,4 @@
-import { mountLibraryFormTemplate } from "./library-form-template.js?v=6";
+import { mountLibraryFormTemplate } from "./library-form-template.js?v=7";
 import { attachFolderBrowse } from "./folder-picker.js?v=1";
 import { iconForKind } from "./settings-icons.js?v=1";
 

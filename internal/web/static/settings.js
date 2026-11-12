@@ -7,7 +7,7 @@ import { offerRestart } from "./restart-prompt.js?v=1";
 import { createNarrationVoices } from "./narration-voices-settings.js?v=22";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=4";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
-import { createLibrarySettings } from "./library-settings.js?v=21";
+import { createLibrarySettings } from "./library-settings.js?v=22";
 import { createPlaybackSettings } from "./playback-settings.js?v=13";
 import { createLoginLookSettings } from "./login-look-settings.js?v=11";
 import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=11";
@@ -32,7 +32,7 @@ export function firstInvalidGlobalSetting(inputs) {
   );
 }
 
-export { defaultPreferredFormats } from "./library-settings.js?v=21";
+export { defaultPreferredFormats } from "./library-settings.js?v=22";
 
 export function createSettings({
   document,

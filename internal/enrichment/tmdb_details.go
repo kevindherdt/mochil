@@ -18,15 +18,22 @@ const detailsCacheLife = 14 * 24 * time.Hour
 
 // TitleDetails is what TMDB knows about a whole show or movie that the files do not: genres, how long it runs, its age rating and its score.
 type TitleDetails struct {
-	Genres         []string `json:"genres,omitempty"`
-	RuntimeMinutes int      `json:"runtime_minutes,omitempty"`
-	Rating         float64  `json:"rating,omitempty"`
-	Certification  string   `json:"certification,omitempty"`
+	Genres         []string     `json:"genres,omitempty"`
+	RuntimeMinutes int          `json:"runtime_minutes,omitempty"`
+	Rating         float64      `json:"rating,omitempty"`
+	Certification  string       `json:"certification,omitempty"`
+	Cast           []CastMember `json:"cast,omitempty"`
+}
+
+type CastMember struct {
+	Name      string `json:"name"`
+	Character string `json:"character,omitempty"`
 }
 
 type storedDetails struct {
 	Created time.Time    `json:"created"`
 	Details TitleDetails `json:"details"`
+	Version int          `json:"version"`
 }
 
 // Details returns the genres, runtime, age rating and score of one TMDB show or movie. Results are kept for two weeks, on disk too.
@@ -57,7 +64,7 @@ func (t *TMDB) Details(ctx context.Context, mediaType, id string) (TitleDetails,
 	if mediaType == "movie" {
 		extra = "release_dates"
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.themoviedb.org/3/"+mediaType+"/"+id+"?language=en-US&append_to_response="+extra, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.themoviedb.org/3/"+mediaType+"/"+id+"?language=en-US&append_to_response="+extra+",credits", nil)
 	if err != nil {
 		return TitleDetails{}, err
 	}
@@ -65,7 +72,7 @@ func (t *TMDB) Details(ctx context.Context, mediaType, id string) (TitleDetails,
 	request.Header.Set("Authorization", "Bearer "+t.token)
 	response, err := t.client.Do(request)
 	if err != nil {
-		return TitleDetails{}, fmt.Errorf("TMDB request failed: %w", err)
+		return t.detailsRefreshError(ctx, key, fmt.Errorf("TMDB request failed: %w", err))
 	}
 	defer response.Body.Close()
 	var details TitleDetails
@@ -76,6 +83,12 @@ func (t *TMDB) Details(ctx context.Context, mediaType, id string) (TitleDetails,
 			Runtime        int                     `json:"runtime"`
 			EpisodeRuntime []int                   `json:"episode_run_time"`
 			VoteAverage    float64                 `json:"vote_average"`
+			Credits        struct {
+				Cast []struct {
+					Name      string `json:"name"`
+					Character string `json:"character"`
+				} `json:"cast"`
+			} `json:"credits"`
 			ContentRatings struct {
 				Results []struct {
 					Country string `json:"iso_3166_1"`
@@ -92,11 +105,16 @@ func (t *TMDB) Details(ctx context.Context, mediaType, id string) (TitleDetails,
 			} `json:"release_dates"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(nil, response.Body, 2<<20)).Decode(&payload); err != nil {
-			return TitleDetails{}, fmt.Errorf("decode TMDB details: %w", err)
+			return t.detailsRefreshError(ctx, key, fmt.Errorf("decode TMDB details: %w", err))
 		}
 		for _, genre := range payload.Genres {
 			if name := strings.TrimSpace(genre.Name); name != "" && len(details.Genres) < 4 {
 				details.Genres = append(details.Genres, boundedText(name, 40))
+			}
+		}
+		for _, member := range payload.Credits.Cast {
+			if name := strings.TrimSpace(member.Name); name != "" && len(details.Cast) < 10 {
+				details.Cast = append(details.Cast, CastMember{Name: boundedText(name, 100), Character: boundedText(strings.TrimSpace(member.Character), 100)})
 			}
 		}
 		details.RuntimeMinutes = payload.Runtime
@@ -124,7 +142,7 @@ func (t *TMDB) Details(ctx context.Context, mediaType, id string) (TitleDetails,
 	case http.StatusNotFound:
 		// TMDB has no such title; remember that so the page does not ask again.
 	default:
-		return TitleDetails{}, fmt.Errorf("TMDB returned HTTP %d", response.StatusCode)
+		return t.detailsRefreshError(ctx, key, fmt.Errorf("TMDB returned HTTP %d", response.StatusCode))
 	}
 	t.mu.Lock()
 	if t.details == nil {
@@ -133,7 +151,7 @@ func (t *TMDB) Details(ctx context.Context, mediaType, id string) (TitleDetails,
 	if len(t.details) >= 2000 {
 		t.details = map[string]storedDetails{}
 	}
-	t.details[key] = storedDetails{Created: t.now(), Details: details}
+	t.details[key] = storedDetails{Created: t.now(), Details: details, Version: 1}
 	t.saveDetailsLocked()
 	t.mu.Unlock()
 	return details, nil
@@ -200,5 +218,23 @@ func (t *TMDB) cachedDetails(key string) (TitleDetails, bool) {
 		delete(t.details, key)
 		return TitleDetails{}, false
 	}
+	if entry.Version != 1 {
+		return TitleDetails{}, false
+	}
 	return entry.Details, true
+}
+
+// A legacy entry remains usable until its original expiry, but must be retried
+// on the next request rather than being recorded as a successful upgrade.
+func (t *TMDB) detailsRefreshError(ctx context.Context, key string, err error) (TitleDetails, error) {
+	if ctx.Err() != nil {
+		return TitleDetails{}, err
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	entry, ok := t.details[key]
+	if ok && entry.Version == 0 && t.now().Sub(entry.Created) < detailsCacheLife {
+		return entry.Details, nil
+	}
+	return TitleDetails{}, err
 }

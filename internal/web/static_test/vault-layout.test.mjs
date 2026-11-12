@@ -54,8 +54,8 @@ test("leaving a vault for video or audio restores normal page scrolling", () => 
 test("settings and metadata remain outside the Home dependency graph", () => {
   assert.doesNotMatch(app, /^import .*settings\.js/m);
   assert.doesNotMatch(app, /^import .*metadata-review\.js/m);
-  assert.match(deferredRoutes, /import\("\.\/settings\.js\?v=90"\)/);
-  assert.match(deferredRoutes, /import\("\.\/metadata-review\.js\?v=18"\)/);
+  assert.match(deferredRoutes, /import\("\.\/settings\.js\?v=\d+"\)/);
+  assert.match(deferredRoutes, /import\("\.\/metadata-review\.js\?v=\d+"\)/);
   assert.match(deferredRoutes, /view\.inert = true/);
   assert.match(deferredRoutes, /view\.removeAttribute\("aria-busy"\)/);
 });

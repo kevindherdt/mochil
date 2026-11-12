@@ -6,6 +6,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -88,6 +89,8 @@ internal fun TvShowDetail(
 ) {
     LaunchedEffect(show.sourceName) { onDetails(show, null) }
     val details = state.details["show:${show.sourceName}"]
+    var focusedEpisodeId by remember(show.sourceName, state.selectedSeason) { mutableStateOf<String?>(null) }
+    val focusedEpisode = state.items.firstOrNull { it.id == focusedEpisodeId }
     val railState = rememberLazyListState()
     val target = tvShowPlayTarget(state.items)
     TvBackdropEffect(show.backdropPath.takeIf(String::isNotBlank)?.let(artwork) ?: artwork(show.artworkPath))
@@ -102,7 +105,9 @@ internal fun TvShowDetail(
             Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(show.year, details), details)
             else Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (show.overview.isNotBlank()) Text(show.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            val overview = focusedEpisode?.overview?.takeIf(String::isNotBlank) ?: show.overview
+            if (overview.isNotBlank()) Text(overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            TvCast(details)
         }
         Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             target?.let { next ->
@@ -118,7 +123,7 @@ internal fun TvShowDetail(
         }
         Box(Modifier.weight(1f))
         LazyRow(
-            Modifier.fillMaxWidth().focusRestorer().focusGroup(),
+            Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focusedEpisodeId = null }.focusRestorer().focusGroup(),
             state = railState,
             contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -131,7 +136,7 @@ internal fun TvShowDetail(
                         { onPlay(episode) },
                         progress = episode.progressFraction, completed = episode.finished,
                         onLongClick = { menu = true },
-                    ) { onFocus(TvFocusDetail(episode.displayTitle, tvEpisodeLabel(episode))) }
+                    ) { focusedEpisodeId = episode.id; onFocus(TvFocusDetail(episode.displayTitle, tvEpisodeLabel(episode))) }
                     TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
                             text = { Text(if (episode.finished) "Mark as unwatched" else "Mark as watched") },
@@ -205,27 +210,54 @@ internal fun TvMovieDetail(
 ) {
     LaunchedEffect(item.id) { onDetails() }
     TvBackdropEffect(backdrop.ifBlank { art })
-    Column(modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.fillMaxWidth(.5f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (details != null && tvFactsLine(item.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(item.year, details), details)
-            else tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
-            if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(280.dp), 5.dp)
+    BoxWithConstraints(modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 96.dp)) {
+        val wide = maxWidth >= 700.dp
+        val showPoster = wide && maxHeight >= 300.dp && art.isNotBlank()
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
+            // Keep the hero readable on compact windows; the backdrop still supplies artwork there.
+            if (showPoster) {
+                AuthenticatedArtwork(art, auth, tvCleanTitle(item.displayTitle), Modifier.width(170.dp).aspectRatio(2f / 3f), cornerRadius = 10.dp)
+            }
+            Column(Modifier.fillMaxWidth(if (wide) .65f else 1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (details != null && tvFactsLine(item.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(item.year, details), details)
+                    else tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    TvCast(details)
+                    if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(280.dp), 5.dp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvPlayPill(
+                        label = if (item.resumeSeconds > 0 && !item.finished) "Resume" else "Play",
+                        onClick = onPlay,
+                        modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
+                    )
+                    TvRoundButton(
+                        icon = if (item.finished) Icons.Default.CheckCircle else Icons.Outlined.CheckCircle,
+                        label = if (item.finished) "Mark unwatched" else "Mark watched",
+                        active = item.finished,
+                        onClick = { onSetWatched(!item.finished) },
+                    )
+                }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TvPlayPill(
-                label = if (item.resumeSeconds > 0 && !item.finished) "Resume" else "Play",
-                onClick = onPlay,
-                modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
-            )
-            TvRoundButton(
-                icon = if (item.finished) Icons.Default.CheckCircle else Icons.Outlined.CheckCircle,
-                label = if (item.finished) "Mark unwatched" else "Mark watched",
-                active = item.finished,
-                onClick = { onSetWatched(!item.finished) },
-            )
-        }
+    }
+}
+
+@Composable
+private fun TvCast(details: VideoTitleDetails?) {
+    val cast = details?.cast.orEmpty()
+    if (cast.isNotEmpty()) {
+        Text(
+            "Cast: " + cast.joinToString(" · ") { member ->
+                member.name + member.character.takeIf(String::isNotBlank)?.let { " as $it" }.orEmpty()
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
