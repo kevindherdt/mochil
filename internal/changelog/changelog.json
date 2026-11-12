@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.61",
+      "date": "2026-11-12",
+      "fixed": [
+        "Video streaming cache: when two transcodes finished at the same moment, the cache size counter could be reduced twice for the same cleaned-up session, so it under-counted real disk use and the cache could grow past its size limit before old sessions were cleaned up"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.60",
       "date": "2026-11-12",
       "fixed": [

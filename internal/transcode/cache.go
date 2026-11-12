@@ -70,8 +70,12 @@ func (e *Engine) evict(keepKey string) {
 			delete(e.sessions, c.key)
 			e.mu.Unlock()
 			e.statsMu.Lock()
-			delete(e.statsEntries, c.key)
-			e.statsTotal -= c.size
+			// Another evict may have removed this session since our snapshot (RemoveAll
+			// succeeds on a missing directory); subtract only if the entry is still ours.
+			if _, present := e.statsEntries[c.key]; present {
+				delete(e.statsEntries, c.key)
+				e.statsTotal -= c.size
+			}
 			e.statsMu.Unlock()
 		}
 	}
