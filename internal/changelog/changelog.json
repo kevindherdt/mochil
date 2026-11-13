@@ -2,6 +2,16 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.72",
+      "date": "2026-11-13",
+      "fixed": [
+        "An EPUB table-of-contents label keeps text that follows inline markup, so \"Chapter One continued\" is no longer shortened to \"Chapter One\".",
+        "Table-of-contents links that point inside the navigation document itself (#section) are kept instead of vanishing from the list.",
+        "RTF text keeps emoji and other supplementary characters instead of replacing each half of them with a replacement glyph."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.71",
       "date": "2026-11-13",
       "fixed": [

@@ -189,9 +189,9 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 	}
 	switch {
 	case navPath != "":
-		manifest.TOC = navigationTOC(files[navPath], path.Dir(navPath), files)
+		manifest.TOC = navigationTOC(files[navPath], navPath, files)
 	case ncxPath != "":
-		manifest.TOC = ncxTOC(files[ncxPath], path.Dir(ncxPath), files)
+		manifest.TOC = ncxTOC(files[ncxPath], ncxPath, files)
 	}
 	if len(split) > 0 {
 		manifest.TOC = remap(manifest.TOC, split)
