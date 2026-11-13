@@ -79,6 +79,28 @@ func frontmatterTags(front string) []string {
 	return tags
 }
 
+// fenceStart reports the fence marker a line opens with, when it opens one.
+func fenceStart(line string) (byte, int) {
+	if line == "" || (line[0] != '`' && line[0] != '~') {
+		return 0, 0
+	}
+	run, _ := fenceRun(line, line[0])
+	if run < 3 {
+		return 0, 0
+	}
+	return line[0], run
+}
+
+// fenceRun counts leading marker characters of one kind and returns the rest.
+// A backtick fence's info string may not itself contain a backtick.
+func fenceRun(line string, char byte) (int, string) {
+	run := 0
+	for run < len(line) && line[run] == char {
+		run++
+	}
+	return run, line[run:]
+}
+
 // pageTags returns the distinct, lowercased tags of one Markdown page.
 func pageTags(content string) []string {
 	front, body := splitFrontmatter(content)
@@ -95,14 +117,18 @@ func pageTags(content string) []string {
 	for _, tag := range frontmatterTags(front) {
 		add(tag)
 	}
-	fenced := false
+	fenceChar, fenceLen := byte(0), 0
 	for _, line := range strings.Split(body, "\n") {
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
-			fenced = !fenced
+		if fenceChar != 0 {
+			// Only the fence's own marker closes it, and only when nothing else follows.
+			if run, rest := fenceRun(trimmed, fenceChar); run >= fenceLen && strings.TrimSpace(rest) == "" {
+				fenceChar, fenceLen = 0, 0
+			}
 			continue
 		}
-		if fenced {
+		if char, run := fenceStart(trimmed); run >= 3 {
+			fenceChar, fenceLen = char, run
 			continue
 		}
 		if strings.IndexByte(line, '#') < 0 {

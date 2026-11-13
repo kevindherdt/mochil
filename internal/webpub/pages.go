@@ -22,14 +22,20 @@ const (
 )
 
 var (
-	imageSource = regexp.MustCompile(`(?is)<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']`)
-	markup      = regexp.MustCompile(`(?s)<[^>]*>`)
-	headBlock   = regexp.MustCompile(`(?is)<head\b.*?</head>`)
+	imageSource  = regexp.MustCompile(`(?is)<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']`)
+	markup       = regexp.MustCompile(`(?s)<[^>]*>`)
+	headBlock    = regexp.MustCompile(`(?is)<head\b.*?</head>`)
+	commentBlock = regexp.MustCompile(`(?s)<!--.*?-->`)
 )
+
+// maximumVirtualPages bounds how many pages one archive may generate in total,
+// so a spine that repeats an image-heavy document cannot multiply the work.
+const maximumVirtualPages = 5000
 
 // imageOnlyPages returns the image paths of an image-only document, in order.
 func imageOnlyPages(body []byte, base string, files map[string]bool) []string {
-	source := string(body)
+	// Comments never render, so an <img> inside one must not become a page.
+	source := commentBlock.ReplaceAllString(string(body), "")
 	matches := imageSource.FindAllStringSubmatch(source, -1)
 	if len(matches) < minimumImages {
 		return nil

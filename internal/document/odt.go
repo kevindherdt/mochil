@@ -4,8 +4,12 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"strconv"
 	"strings"
 )
+
+// maximumODTSpaces bounds one text:s repeat so a crafted count cannot balloon the output.
+const maximumODTSpaces = 1024
 
 func extractODT(reader io.ReaderAt, size, maxBytes int64) ([]byte, error) {
 	return extractOfficeXML(reader, size, maxBytes, "content.xml", decodeOpenDocumentText)
@@ -49,7 +53,16 @@ func decodeOpenDocumentText(reader io.Reader, maxBytes int64) ([]byte, error) {
 				}
 			case "s":
 				if textDepth > 0 {
-					if err := appendText(" "); err != nil {
+					// Text:s carries how many spaces it stands for; the default is one.
+					count := 1
+					for _, attr := range value.Attr {
+						if attr.Name.Local == "c" {
+							if parsed, err := strconv.Atoi(attr.Value); err == nil && parsed > 0 && parsed <= maximumODTSpaces {
+								count = parsed
+							}
+						}
+					}
+					if err := appendText(strings.Repeat(" ", count)); err != nil {
 						return nil, err
 					}
 				}

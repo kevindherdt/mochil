@@ -109,7 +109,7 @@ func (s *Store) Tags() ([]TagGroup, error) {
 	for _, group := range groups {
 		ids := make([]string, 0, len(group.IDs))
 		for _, id := range group.IDs {
-			if item, ok := s.byID[id]; ok && item.Format == "md" {
+			if item, ok := s.byID[id]; ok && markdownFormat(item.Format) {
 				ids = append(ids, id)
 			}
 		}
@@ -309,7 +309,7 @@ func (s *Store) publish(items []Item) {
 	for index, item := range items {
 		byID[item.ID] = item
 		titlePositions[item.ID] = index
-		if item.Format == "md" {
+		if markdownFormat(item.Format) {
 			markdownTitleCounts[strings.ToLower(item.Title)]++
 		}
 	}
@@ -383,7 +383,7 @@ func (s *Store) Properties() ([]PropertyGroup, error) {
 	for _, group := range groups {
 		ids := make([]string, 0, len(group.IDs))
 		for _, id := range group.IDs {
-			if item, ok := s.byID[id]; ok && item.Format == "md" {
+			if item, ok := s.byID[id]; ok && markdownFormat(item.Format) {
 				ids = append(ids, id)
 			}
 		}

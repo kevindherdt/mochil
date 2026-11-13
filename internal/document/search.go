@@ -163,9 +163,18 @@ func (i *TextIndex) Search(query string) (map[string]string, TextCoverage, error
 	matches := make(map[string]string)
 	if needle != "" {
 		for id, entry := range i.entries {
-			if position := strings.Index(strings.ToLower(entry.Content), needle); position >= 0 {
-				matches[id] = textSnippet(entry.Content, position, len(needle))
+			folded := strings.ToLower(entry.Content)
+			position := strings.Index(folded, needle)
+			if position < 0 {
+				continue
 			}
+			// Case folding can change the byte length ("\u1E9E" is three bytes,
+			// its lower-case form two), so the folded offset is not an offset
+			// into the original text.
+			if len(folded) != len(entry.Content) {
+				position = originalOffset(entry.Content, position)
+			}
+			matches[id] = textSnippet(entry.Content, position, len(needle))
 		}
 	}
 	return matches, i.cover, nil
@@ -272,6 +281,18 @@ func (i *TextIndex) ensure() error {
 	i.entries, i.cover, i.version = entries, coverage, version
 	i.mu.Unlock()
 	return nil
+}
+
+// originalOffset maps a byte offset in strings.ToLower(content) back to content.
+func originalOffset(content string, foldedPosition int) int {
+	folded := 0
+	for index, value := range content {
+		if folded >= foldedPosition {
+			return index
+		}
+		folded += len(strings.ToLower(string(value)))
+	}
+	return len(content)
 }
 
 func textSnippet(content string, bytePosition, needleBytes int) string {

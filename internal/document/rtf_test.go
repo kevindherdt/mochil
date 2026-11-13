@@ -68,3 +68,17 @@ func TestRTFContentIsIncludedInSearch(t *testing.T) {
 		t.Fatalf("identify RTF = %#v, %v", item, ok)
 	}
 }
+
+func TestDecodeRTFEmitsPunctuationControlWords(t *testing.T) {
+	got, err := decodeRTF([]byte(`{\rtf1 a\emdash b\endash c \bullet d\lquote e\rquote f \ldblquote g\rdblquote h}`), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "a—b–c •d‘e’f “g”h" {
+		t.Fatalf("punctuation = %q", got)
+	}
+	plain, err := decodeRTF([]byte(`{\rtf1 a\emdash b \bullet c}`), 1024)
+	if err != nil || string(plain) != "a—b •c" {
+		t.Fatalf("dash and bullet = %q, %v", plain, err)
+	}
+}

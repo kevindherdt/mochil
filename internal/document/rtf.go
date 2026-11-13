@@ -146,6 +146,38 @@ func decodeRTF(input []byte, maxBytes int64) ([]byte, error) {
 				if value, err := strconv.Atoi(numberText); err == nil && value >= 0 && value <= 16 {
 					state.uc = value
 				}
+			case "emdash":
+				if err := appendRune('—'); err != nil {
+					return nil, err
+				}
+			case "endash":
+				if err := appendRune('–'); err != nil {
+					return nil, err
+				}
+			case "bullet":
+				if err := appendRune('•'); err != nil {
+					return nil, err
+				}
+			case "lquote":
+				if err := appendRune('‘'); err != nil {
+					return nil, err
+				}
+			case "rquote":
+				if err := appendRune('’'); err != nil {
+					return nil, err
+				}
+			case "ldblquote":
+				if err := appendRune('“'); err != nil {
+					return nil, err
+				}
+			case "rdblquote":
+				if err := appendRune('”'); err != nil {
+					return nil, err
+				}
+			case "emspace", "enspace", "qmspace":
+				if err := appendRune(' '); err != nil {
+					return nil, err
+				}
 			case "u":
 				value, err := strconv.Atoi(numberText)
 				if err != nil {

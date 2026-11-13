@@ -79,6 +79,9 @@ func TextReadable(format string) bool {
 	return plainTextReadable(format) || format == "rtf" || officeTextReadable(format)
 }
 
+// markdownFormat reports whether a format is Markdown; both extensions are indexed.
+func markdownFormat(format string) bool { return format == "md" || format == "markdown" }
+
 func plainTextReadable(format string) bool {
 	switch format {
 	case "md", "markdown", "txt", "log", "csv", "tsv", "json", "jsonl", "yaml", "yml", "toml", "tex":

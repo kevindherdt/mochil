@@ -2,6 +2,20 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.70",
+      "date": "2026-11-13",
+      "fixed": [
+        "Vault tags no longer drop .markdown notes; every Markdown extension is indexed.",
+        "A code fence is closed only by its own marker, so a ~~~ line inside a backtick block cannot hide later tags.",
+        "ODT text:s keeps its declared space count instead of collapsing to one space.",
+        "RTF em dashes, en dashes, bullets and curly quotes are converted instead of dropped.",
+        "Document search snippets keep the matched word when lower-casing changes the text's byte length."
+      ],
+      "performance": ["An image-only chapter that appears twice in a spine is split once, and generated pages are capped per archive."],
+      "changes": ["Images inside an HTML comment no longer become phantom pages in image-only EPUBs."]
+    },
+    {
+      "component": "web",
       "version": "2026.11.69",
       "date": "2026-11-13",
       "fixed": [

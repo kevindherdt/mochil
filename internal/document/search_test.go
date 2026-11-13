@@ -92,3 +92,29 @@ func TestVaultBacklinksUseExactWikiTargetsAndRefreshWithTheStore(t *testing.T) {
 		t.Fatalf("refreshed backlinks = %#v, %v", backlinks, err)
 	}
 }
+
+func TestSearchSnippetSurvivesCaseFoldingThatChangesLength(t *testing.T) {
+	root := t.TempDir()
+	// "ẞ" (3 bytes) lowercases to "ß" (2 bytes), so a lowercased offset no
+	// longer points at the same character in the original text.
+	body := strings.Repeat("ẞ", 1000) + " needle " + strings.Repeat("z", 320)
+	if err := os.WriteFile(filepath.Join(root, "sharp.md"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := NewStore("notes", root, "")
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	matches, _, err := store.SearchText("needle")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 1 {
+		t.Fatalf("matches = %#v", matches)
+	}
+	for _, snippet := range matches {
+		if !strings.Contains(snippet, "needle") {
+			t.Fatalf("snippet = %q, want the matched word", snippet)
+		}
+	}
+}

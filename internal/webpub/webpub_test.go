@@ -189,3 +189,58 @@ func TestPositionsRefuseDeclaredSizesBeyondTheBudget(t *testing.T) {
 		t.Fatalf("a bogus negative size still gives one position: %d %v", list.Total, err)
 	}
 }
+
+func TestCommentedImagesAreNotPages(t *testing.T) {
+	body, files := "<html><head><title>x</title></head><body>", map[string]string{
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf":      `<package><metadata><title>C</title></metadata><manifest><item id="i" href="index.html" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="i"/></spine></package>`,
+	}
+	for n := 0; n < 8; n++ {
+		name := string(rune('a' + n))
+		body += `<p><img src="i` + name + `.jpg"/></p>`
+		files["OEBPS/i"+name+".jpg"] = "x"
+	}
+	body += `<!-- <img src="ghost.jpg"/> --></body></html>`
+	files["OEBPS/ghost.jpg"] = "x"
+	files["OEBPS/index.html"] = body
+	data := buildEPUB(t, files)
+	manifest, err := Build(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.ReadingOrder) != 8 {
+		t.Fatalf("pages = %d, want 8 (a commented-out image is not a page)", len(manifest.ReadingOrder))
+	}
+}
+
+func TestRepeatedSpineItemsReuseOneSplit(t *testing.T) {
+	body, files := "<html><body>", map[string]string{
+		"META-INF/container.xml": container,
+	}
+	for n := 0; n < 8; n++ {
+		name := string(rune('a' + n))
+		body += `<img src="p` + name + `.jpg"/>`
+		files["OEBPS/p"+name+".jpg"] = "x"
+	}
+	files["OEBPS/index.html"] = body + "</body></html>"
+	spine := ""
+	for n := 0; n < 4; n++ {
+		spine += `<itemref idref="i"/>`
+	}
+	files["OEBPS/content.opf"] = `<package><metadata><title>R</title></metadata><manifest><item id="i" href="index.html" media-type="application/xhtml+xml"/></manifest><spine>` + spine + `</spine></package>`
+	data := buildEPUB(t, files)
+	manifest, err := Build(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.ReadingOrder) != 8 {
+		t.Fatalf("pages = %d, want 8 (a repeated spine item must not be split again)", len(manifest.ReadingOrder))
+	}
+	seen := map[string]bool{}
+	for _, link := range manifest.ReadingOrder {
+		if seen[link.Href] && IsVirtual(link.Href) {
+			t.Fatalf("generated page %q appears twice; the split must be reused", link.Href)
+		}
+		seen[link.Href] = true
+	}
+}

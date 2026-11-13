@@ -67,3 +67,16 @@ func writeTestODT(t *testing.T, path, contentXML string) {
 		t.Fatal(err)
 	}
 }
+
+func TestReadODTPreservesRepeatedSpaces(t *testing.T) {
+	root := t.TempDir()
+	writeTestODT(t, filepath.Join(root, "Spaces.odt"), `<office:document-content xmlns:office="urn:office" xmlns:text="urn:text"><office:body><office:text><text:p>a<text:s text:c="4"/>b<text:s/>c</text:p></office:text></office:body></office:document-content>`)
+	store := NewStore("notes", root, "")
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	content, _, err := store.ReadText(store.Items()[0].ID, 1024)
+	if err != nil || string(content) != "a    b c" {
+		t.Fatalf("ODT spaces = %q, %v", content, err)
+	}
+}

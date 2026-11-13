@@ -139,6 +139,7 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 	}
 	inSpine := map[string]bool{}
 	split := map[string]string{}
+	generated := map[string]bool{}
 	names := nameSet(files)
 	for _, ref := range pkg.Spine.Items {
 		i, ok := byID[ref.IDRef]
@@ -156,10 +157,17 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 			link.Properties = map[string]any{"linear": "no"}
 		}
 		inSpine[href] = true
-		if pages := splitImageDocument(files[href], href, len(manifest.ReadingOrder), names, manifest); len(pages) > 0 {
-			split[href] = pages[0].Href
-			manifest.ReadingOrder = append(manifest.ReadingOrder, pages...)
+		if generated[href] {
+			// A malformed spine can repeat an item; its pages already exist.
 			continue
+		}
+		if len(manifest.ReadingOrder) < maximumVirtualPages {
+			if pages := splitImageDocument(files[href], href, len(manifest.ReadingOrder), names, manifest); len(pages) > 0 && len(manifest.ReadingOrder)+len(pages) <= maximumVirtualPages {
+				generated[href] = true
+				split[href] = pages[0].Href
+				manifest.ReadingOrder = append(manifest.ReadingOrder, pages...)
+				continue
+			}
 		}
 		manifest.ReadingOrder = append(manifest.ReadingOrder, link)
 	}
