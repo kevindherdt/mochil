@@ -108,14 +108,12 @@ internal fun TvShowDetail(
     val focusedEpisode = state.items.firstOrNull { it.id == focusedEpisodeId }
     val railState = rememberLazyListState()
     val pageScroll = rememberScrollState()
-    var railOffset by remember { mutableStateOf(0) }
-    // The cast row sits below the rail, so focusing it scrolls the page down; coming back up would
-    // leave the title and story above the fold, and the focused episode's synopsis with them. Track
-    // where the page settled while an episode was focused and put it back when focus returns.
-    LaunchedEffect(focusedEpisodeId, pageScroll) {
-        if (focusedEpisodeId == null) return@LaunchedEffect
-        if (railOffset > 0) pageScroll.animateScrollTo(railOffset)
-        snapshotFlow { pageScroll.value }.collect { railOffset = it }
+    // The cast row sits below the rail, so focusing it scrolls the page down; coming back up left the
+    // title and story above the fold, and the focused episode's synopsis with them. The offset is read
+    // when focus LEAVES the rail, before that scroll starts, and restored on the way back in.
+    var railOffset by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(focusedEpisodeId) {
+        if (focusedEpisodeId != null) railOffset?.let { pageScroll.animateScrollTo(it) }
     }
     val target = tvShowPlayTarget(state.items)
     TvBackdropEffect(show.backdropPath.takeIf(String::isNotBlank)?.let(artwork) ?: artwork(show.artworkPath))
@@ -127,7 +125,11 @@ internal fun TvShowDetail(
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val storyLines = tvShowStoryLines(maxHeight, LocalDensity.current.fontScale)
-        Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 64.dp, bottom = 96.dp).verticalScroll(pageScroll).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // The bottom inset is 20dp, not the 96dp the movie page still carries: nothing is drawn under
+        // this screen, and the old inset was what pushed the title and story under the top bar once
+        // the rail took focus. With it the header, story, pills and rail all fit, so focusing an
+        // episode no longer scrolls them away and the cast row simply sits below the fold.
+        Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 64.dp, bottom = 20.dp).verticalScroll(pageScroll).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(show.year, details), details)
@@ -150,7 +152,14 @@ internal fun TvShowDetail(
             // The rail owns the full width. The focused episode's synopsis lives above, beside the
             // title, instead of in a second column that repeated it and ran off the right edge.
             LazyRow(
-                Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focusedEpisodeId = null }.focusRestorer().focusGroup(),
+                Modifier.fillMaxWidth().onFocusChanged {
+                    if (!it.hasFocus) {
+                        // Read before the cast row's reveal scroll starts, so the restore lands on the
+                        // position the header and rail were laid out at.
+                        if (focusedEpisodeId != null) railOffset = pageScroll.value
+                        focusedEpisodeId = null
+                    }
+                }.focusRestorer().focusGroup(),
                 state = railState,
                 contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -174,6 +183,10 @@ internal fun TvShowDetail(
                     }
                 }
             }
+            // The cast row is a second section, not a tail on the rail. On a compact TV the gap puts
+            // it just past the bottom edge - no sliver of the heading - so the header and rail own the
+            // screen and Down brings the cast up.
+            Box(Modifier.height(26.dp))
             VideoCastRow(details, artwork, auth)
         }
     }

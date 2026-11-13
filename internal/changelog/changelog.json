@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.123",
+      "date": "2026-11-13",
+      "fixed": [
+        "Browsing episodes no longer scrolls the show's title, year line and synopsis off the top of the screen: the page kept 96dp of empty space at the bottom for a bar that is not there, which is what forced the scroll. The header and the episode rail now fit, so they stay put.",
+        "The cast row sits below the fold instead of crowding the episode cards, and stepping back up into the episodes puts the page back exactly where it was."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.122",
       "date": "2026-11-13",
       "fixed": [

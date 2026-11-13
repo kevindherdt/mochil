@@ -66,13 +66,17 @@ class TvCompactDetailBehaviorTest {
             compose.onNodeWithText("Play").performSemanticsAction(SemanticsActions.RequestFocus)
             compose.onNodeWithText("Play").performKeyInput { pressKey(Key.DirectionDown) }
             compose.onNodeWithText("Episode One").assertIsFocused()
+            // Reported from the real set: browsing episodes scrolled the title and story out of
+            // sight. Both now stay put, and the cast row is what sits below the fold.
+            val heroTitle = compose.onNodeWithText("Show").getUnclippedBoundsInRoot()
+            assertTrue("hero title scrolled away: $heroTitle", heroTitle.top >= 64.dp && heroTitle.bottom <= 430.dp)
             val focused = compose.onNodeWithText("Episode story ".repeat(30)).getUnclippedBoundsInRoot()
-            assertTrue("focused story clipped: $focused", focused.top >= 64.dp && focused.bottom <= 354.dp)
+            assertTrue("focused story clipped: $focused", focused.top >= 64.dp && focused.bottom <= 430.dp)
             val firstTop = compose.onNodeWithText("Episode One").getUnclippedBoundsInRoot().top
             compose.onNodeWithText("Episode One").performKeyInput { pressKey(Key.DirectionRight) }
             compose.onNodeWithText("Episode Two").assertIsFocused()
             val brief = compose.onNodeWithText("Brief").getUnclippedBoundsInRoot()
-            assertTrue("brief story clipped: $brief", brief.top >= 64.dp && brief.bottom <= 354.dp)
+            assertTrue("brief story clipped: $brief", brief.top >= 64.dp && brief.bottom <= 430.dp)
             val secondTop = compose.onNodeWithText("Episode Two").getUnclippedBoundsInRoot().top
             assertTrue("rail moved: $firstTop $secondTop", kotlin.math.abs((firstTop - secondTop).value) <= 4f)
             compose.onNodeWithText("Episode Two").performKeyInput { pressKey(Key.DirectionRight) }
@@ -91,13 +95,13 @@ class TvCompactDetailBehaviorTest {
                 }
             }
             val returnedStory = compose.onNodeWithText(storyFor(landedOn)).getUnclippedBoundsInRoot()
-            assertTrue("returned story clipped: $returnedStory", returnedStory.top >= 64.dp && returnedStory.bottom <= 354.dp)
+            assertTrue("returned story clipped: $returnedStory", returnedStory.top >= 64.dp && returnedStory.bottom <= 430.dp)
             val returnedTop = compose.onNodeWithText(landedOn).getUnclippedBoundsInRoot().top
             assertTrue("rail jumped on return: $firstTop $returnedTop", kotlin.math.abs((firstTop - returnedTop).value) <= 4f)
             compose.onNodeWithText(landedOn).performKeyInput { pressKey(Key.DirectionRight) }
             val afterReturn = focusedText()
             val nextStory = compose.onNodeWithText(storyFor(afterReturn)).getUnclippedBoundsInRoot()
-            assertTrue("story after return clipped: $afterReturn $nextStory", nextStory.top >= 64.dp && nextStory.bottom <= 354.dp)
+            assertTrue("story after return clipped: $afterReturn $nextStory", nextStory.top >= 64.dp && nextStory.bottom <= 430.dp)
         }
     }
 
