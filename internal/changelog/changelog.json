@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.76",
+      "date": "2026-11-13",
+      "performance": [
+        "Video timeline previews generate about three times faster: a first preview took 2.4s on a 1080p episode and now takes about 0.8s, so scrubbing a timeline no longer stalls.",
+        "Previews decode only the keyframe at the requested position and skip audio and subtitle streams, instead of buffering a hundred frames to choose one."
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.117",
       "date": "2026-11-13",

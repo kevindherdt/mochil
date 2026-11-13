@@ -58,9 +58,14 @@ func (s *PreviewStore) Frame(file *os.File, item Item, requested int) (string, i
 		_ = file.Close()
 		return "", 0, err
 	}
+	// Only the keyframe at the seek point is decoded: "thumbnail" buffered up to a
+	// hundred frames to pick a representative one, which cost ~2.4s per frame here
+	// against ~0.8s for a single keyframe, and these frames are fetched in bursts
+	// while a timeline is scrubbed. Audio and subtitle streams are skipped too.
 	path, err := s.generator.Image(file, previewKey(item, position),
+		"-skip_frame", "nokey",
 		"-ss", strconv.Itoa(position), "-i", "/proc/self/fd/3",
-		"-frames:v", "1", "-vf", "thumbnail,scale=320:-2", "-q:v", "5")
+		"-frames:v", "1", "-vf", "scale=320:-2", "-an", "-sn", "-q:v", "5")
 	return path, position, err
 }
 
