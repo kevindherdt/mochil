@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.119",
+      "date": "2026-11-13",
+      "fixed": [
+        "The TV backdrop no longer washes the screen in Material's default pink: every palette now contributes its own tint, so the glow behind the artwork belongs to the theme you picked.",
+        "Keyboard focus on TV is easier to find from the sofa: the focus ring gained a soft halo so it stays visible against busy artwork."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.118",
       "date": "2026-11-13",
       "changes": [

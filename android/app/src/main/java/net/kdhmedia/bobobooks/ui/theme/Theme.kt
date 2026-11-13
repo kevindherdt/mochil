@@ -117,8 +117,12 @@ private fun ColorScheme.asCinema(accentOverride: Color? = null): ColorScheme {
     val base = Color(0xFF0C0D12)
     val card = Color(0xFF171921)
     val raised = Color(0xFF232632)
+    // Every palette needs its own tertiary: leaving it unset made all ten fall back to
+    // Material's baseline pink (#EFB8C8), which is what the backdrop wash was painting.
+    val wash = accentOverride ?: primary.copy(alpha = .55f).compositeOver(base)
     return copy(
         background = base, surface = card, surfaceVariant = raised, secondaryContainer = raised,
+        tertiary = wash, onTertiary = base,
         primaryContainer = primary.copy(alpha = .22f).compositeOver(raised),
         onBackground = Color(0xFFF3F4F8), onSurface = Color(0xFFF3F4F8), onPrimaryContainer = Color(0xFFFFFFFF),
         onSurfaceVariant = Color(0xFFADB1C2), outline = Color(0xFFADB1C2),

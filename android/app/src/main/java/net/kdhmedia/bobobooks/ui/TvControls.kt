@@ -60,7 +60,11 @@ internal fun Modifier.tvFocusVisual(
     .then(if (scale != 1f) Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.zIndex(if (focused) 1f else .5f) else Modifier)
     .then(
         when {
-            focused -> Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape)
+            // A faint outer halo before the solid ring: at three metres a 3dp line alone is easy
+            // to lose against busy artwork. Static, so it survives reduce-motion.
+            focused -> Modifier
+                .border(8.dp, MaterialTheme.colorScheme.primary.copy(alpha = .22f), shape)
+                .border(3.dp, MaterialTheme.colorScheme.primary, shape)
             selected -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
             else -> Modifier
         },

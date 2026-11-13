@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "2026.11.118"
-	androidAppVersionCode = 401
+	androidAppVersion     = "2026.11.119"
+	androidAppVersionCode = 402
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
