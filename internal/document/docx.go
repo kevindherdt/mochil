@@ -58,6 +58,10 @@ func decodeWordprocessingML(reader io.Reader, maxBytes int64) ([]byte, error) {
 		output.WriteString(value)
 		return nil
 	}
+	// Word writes a text box or drawing twice: once for a modern renderer inside
+	// mc:Choice and once for a legacy one inside mc:Fallback. Both copies carry the
+	// same text, so the fallback subtree is skipped rather than read twice.
+	skipDepth := 0
 	for {
 		token, err := decoder.Token()
 		if errors.Is(err, io.EOF) {
@@ -68,6 +72,14 @@ func decodeWordprocessingML(reader io.Reader, maxBytes int64) ([]byte, error) {
 		}
 		switch value := token.(type) {
 		case xml.StartElement:
+			if skipDepth > 0 {
+				skipDepth++
+				continue
+			}
+			if value.Name.Local == "Fallback" {
+				skipDepth = 1
+				continue
+			}
 			switch value.Name.Local {
 			case "t":
 				inText = true
@@ -87,6 +99,10 @@ func decodeWordprocessingML(reader io.Reader, maxBytes int64) ([]byte, error) {
 				}
 			}
 		case xml.EndElement:
+			if skipDepth > 0 {
+				skipDepth--
+				continue
+			}
 			switch value.Name.Local {
 			case "t":
 				inText = false

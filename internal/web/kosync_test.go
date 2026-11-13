@@ -55,7 +55,7 @@ func TestKoSyncStoreRollsBackFailedWrites(t *testing.T) {
 	}
 	store.path = filepath.Join(blocked, "kosync.json")
 	document := "0123456789abcdef0123456789abcdef"
-	if err := store.setProgress("reader", koSyncProgress{Document: document, Progress: "/body", Timestamp: 1}); err == nil {
+	if _, err := store.setProgress("reader", koSyncProgress{Document: document, Progress: "/body", Timestamp: 1}); err == nil {
 		t.Fatal("progress save unexpectedly succeeded")
 	}
 	if _, exists := store.progress("reader", document); exists {

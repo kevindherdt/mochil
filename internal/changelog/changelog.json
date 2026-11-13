@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.80",
+      "date": "2026-11-13",
+      "fixed": [
+        "A reading position saved twice in the same second, or while the server clock stepped backwards, is now kept: the newest save always wins instead of being dropped behind a success reply while the device believed it had synced.",
+        "Text inside a Word text box is no longer doubled when a document's text is extracted: Word stores the same text twice, once for modern renderers and once for legacy ones, and only the first copy is read now."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.79",
       "date": "2026-11-13",
       "changes": [

@@ -440,7 +440,7 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		// The sync store is keyed by user name; an account's id is a random string. Without a sync user the mirror
 		// for stock KOReader clients is skipped, the position itself is recorded below either way.
 		if syncAccount := m.koSyncUserFor(account); syncAccount != "" {
-			if err := m.kosync.setProgress(syncAccount, koSyncProgress{Document: document, Progress: request.Progress, Percentage: request.Percentage, Device: request.Device, DeviceID: request.DeviceID, Timestamp: request.Timestamp}); err != nil {
+			if _, err := m.kosync.setProgress(syncAccount, koSyncProgress{Document: document, Progress: request.Progress, Percentage: request.Percentage, Device: request.Device, DeviceID: request.DeviceID, Timestamp: request.Timestamp}); err != nil {
 				http.Error(w, "KoSync account is unavailable", http.StatusConflict)
 				return
 			}

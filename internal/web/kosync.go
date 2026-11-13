@@ -117,15 +117,19 @@ func (s *koSyncStore) koSyncAttempt(address, username string, failed, check bool
 	return false
 }
 
-func (s *koSyncStore) setProgress(username string, progress koSyncProgress) error {
+func (s *koSyncStore) setProgress(username string, progress koSyncProgress) (koSyncProgress, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	user := s.data.Users[username]
 	if user == nil {
-		return errors.New("KoSync user does not exist")
+		return progress, errors.New("KoSync user does not exist")
 	}
-	if current, ok := user.Progress[progress.Document]; ok && current.Timestamp > progress.Timestamp {
-		return nil
+	// Every save is stamped by the server, so the stamp only ever describes arrival
+	// order. A repeated second or a clock stepping backwards must not make the newer
+	// save look older than the stored one - that dropped the save while still
+	// answering 200, and the device believed it had synced.
+	if current, ok := user.Progress[progress.Document]; ok && current.Timestamp >= progress.Timestamp {
+		progress.Timestamp = current.Timestamp + 1
 	}
 	previous, existed := user.Progress[progress.Document]
 	user.Progress[progress.Document] = progress
@@ -135,9 +139,9 @@ func (s *koSyncStore) setProgress(username string, progress koSyncProgress) erro
 		} else {
 			delete(user.Progress, progress.Document)
 		}
-		return err
+		return previous, err
 	}
-	return nil
+	return progress, nil
 }
 
 func isKoSyncPath(path string) bool {
@@ -355,15 +359,15 @@ func (s *koSyncStore) putProgress(w http.ResponseWriter, r *http.Request) {
 	}
 	progress.Document = strings.ToLower(progress.Document)
 	progress.Timestamp = time.Now().Unix()
-	err := s.setProgress(username, progress)
+	stored, err := s.setProgress(username, progress)
 	if err != nil {
 		koSyncJSON(w, http.StatusInternalServerError, map[string]string{"message": "Could not save progress"})
 		return
 	}
 	if s.onProgress != nil {
-		s.onProgress(username, progress)
+		s.onProgress(username, stored)
 	}
-	koSyncJSON(w, http.StatusOK, map[string]any{"document": progress.Document, "timestamp": progress.Timestamp})
+	koSyncJSON(w, http.StatusOK, map[string]any{"document": stored.Document, "timestamp": stored.Timestamp})
 }
 
 func (s *koSyncStore) getProgress(w http.ResponseWriter, r *http.Request) {
