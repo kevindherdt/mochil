@@ -68,6 +68,10 @@ type cachedLinks struct {
 	targets  []string
 }
 
+// backlinkBuildHook runs between the snapshot and the publish. It is nil in
+// production; a test sets it to publish a new index mid-build and prove the retry.
+var backlinkBuildHook func()
+
 // Backlinks returns indexed Markdown documents linking to any normalized
 // Obsidian target. The reverse index is built once per published store version
 // and remains bounded by the existing 64 MiB text-index budget.
@@ -77,49 +81,90 @@ func (i *TextIndex) Backlinks(targets ...string) ([]string, error) {
 	}
 	i.backlinkMu.Lock()
 	defer i.backlinkMu.Unlock()
-	i.mu.RLock()
-	if i.backlinks == nil || i.backlinkVersion != i.version {
-		reverse := make(map[string][]string)
-		links := make(map[string]cachedLinks, len(i.entries))
-		for id, entry := range i.entries {
-			known, ok := i.linkCache[id]
-			if !ok || known.revision != entry.Revision {
-				known = cachedLinks{revision: entry.Revision}
-				seen := make(map[string]struct{})
-				for _, target := range wikiLinkTargets(entry.Content) {
-					if _, exists := seen[target]; !exists {
-						seen[target] = struct{}{}
-						known.targets = append(known.targets, target)
-					}
-				}
-			}
-			links[id] = known
-			for _, target := range known.targets {
-				reverse[target] = append(reverse[target], id)
-			}
+	// A build that finishes after the index moved on describes a version nobody
+	// reads any more: publishing it is refused, and answering from the old map
+	// would return a backlink list that is missing whatever was just added. So
+	// rebuild against the newer snapshot instead of serving the stale one.
+	for attempt := 0; attempt < 4; attempt++ {
+		if reverse, ok := i.publishedBacklinks(); ok {
+			return collectBacklinks(reverse, targets), nil
 		}
-		i.linkCache = links
-		version := i.version
-		i.mu.RUnlock()
+		reverse, links, version := i.buildBacklinks()
 		i.mu.Lock()
 		if i.version == version {
-			i.backlinks, i.backlinkVersion = reverse, version
+			i.linkCache, i.backlinks, i.backlinkVersion = links, reverse, version
+			i.mu.Unlock()
+			return collectBacklinks(reverse, targets), nil
 		}
 		i.mu.Unlock()
-		i.mu.RLock()
 	}
+	// The index kept moving under us; answer from whatever is published rather
+	// than failing the request.
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return collectBacklinks(i.backlinks, targets), nil
+}
+
+// publishedBacklinks returns the reverse index when it matches the current
+// version, which is the common case once one build has happened.
+func (i *TextIndex) publishedBacklinks() (map[string][]string, bool) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.backlinks == nil || i.backlinkVersion != i.version {
+		return nil, false
+	}
+	return i.backlinks, true
+}
+
+// buildBacklinks snapshots the entries and builds the reverse index without
+// holding the index lock, so a slow build never blocks a reader or a writer.
+func (i *TextIndex) buildBacklinks() (map[string][]string, map[string]cachedLinks, uint64) {
+	i.mu.RLock()
+	entries := make(map[string]textEntry, len(i.entries))
+	for id, entry := range i.entries {
+		entries[id] = entry
+	}
+	cached := i.linkCache
+	version := i.version
+	i.mu.RUnlock()
+	if backlinkBuildHook != nil {
+		backlinkBuildHook()
+	}
+	reverse := make(map[string][]string)
+	links := make(map[string]cachedLinks, len(entries))
+	for id, entry := range entries {
+		known, ok := cached[id]
+		if !ok || known.revision != entry.Revision {
+			known = cachedLinks{revision: entry.Revision}
+			seen := make(map[string]struct{})
+			for _, target := range wikiLinkTargets(entry.Content) {
+				if _, exists := seen[target]; !exists {
+					seen[target] = struct{}{}
+					known.targets = append(known.targets, target)
+				}
+			}
+		}
+		links[id] = known
+		for _, target := range known.targets {
+			reverse[target] = append(reverse[target], id)
+		}
+	}
+	return reverse, links, version
+}
+
+// collectBacklinks resolves the requested targets against a reverse index.
+func collectBacklinks(reverse map[string][]string, targets []string) []string {
 	ids := make(map[string]struct{})
 	for _, target := range targets {
-		for _, id := range i.backlinks[normalizeWikiLinkTarget(target)] {
+		for _, id := range reverse[normalizeWikiLinkTarget(target)] {
 			ids[id] = struct{}{}
 		}
 	}
-	i.mu.RUnlock()
 	out := make([]string, 0, len(ids))
 	for id := range ids {
 		out = append(out, id)
 	}
-	return out, nil
+	return out
 }
 
 func wikiLinkTargets(content string) []string {

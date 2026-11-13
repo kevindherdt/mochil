@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.81",
+      "date": "2026-11-13",
+      "fixed": [
+        "A note's backlink list no longer comes back a version behind: when another note is indexed while the list is being rebuilt, the rebuild now repeats instead of answering from the previous index and hiding the newly linked notes."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.80",
       "date": "2026-11-13",
       "fixed": [
