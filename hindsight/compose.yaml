@@ -45,15 +45,15 @@ services:
       HINDSIGHT_API_LLM_BASE_URL: ${HINDSIGHT_LLM_BASE_URL:-http://192.168.50.249:1234/v1}
 
       # --- Tier 1 (fallback, LAN, rarely on): gaming-pc / LM Studio ---
-      HINDSIGHT_API_LLM_1_PROVIDER: ${HINDSIGHT_LLM_1_PROVIDER:-openai}
-      HINDSIGHT_API_LLM_1_MODEL: ${HINDSIGHT_LLM_1_MODEL:-gemma-4-mochi}
-      HINDSIGHT_API_LLM_1_API_KEY: ${HINDSIGHT_LLM_1_KEY:-lm-studio}
-      HINDSIGHT_API_LLM_1_BASE_URL: ${HINDSIGHT_LLM_1_BASE_URL:-http://192.168.50.20:1234/v1}
+#      HINDSIGHT_API_LLM_1_PROVIDER: ${HINDSIGHT_LLM_1_PROVIDER:-openai}
+#      HINDSIGHT_API_LLM_1_MODEL: ${HINDSIGHT_LLM_1_MODEL:-gemma-4-mochi}
+#      HINDSIGHT_API_LLM_1_API_KEY: ${HINDSIGHT_LLM_1_KEY:-lm-studio}
+#      HINDSIGHT_API_LLM_1_BASE_URL: ${HINDSIGHT_LLM_1_BASE_URL:-http://192.168.50.20:1234/v1}
       # Qwen3 (gaming-pc's model) defaults to thinking-on via its Jinja chat template when
       # launched directly with llama-server --jinja (bypasses LM Studio's UI toggle entirely).
       # This forces thinking off per-request without touching the user's launch script, so
       # Hindsight stays fast while coding sessions on the same server can still think if wanted.
-      HINDSIGHT_API_LLM_1_EXTRA_BODY: '{"chat_template_kwargs": {"enable_thinking": false}}'
+#      HINDSIGHT_API_LLM_1_EXTRA_BODY: '{"chat_template_kwargs": {"enable_thinking": false}}'
 
       # Keep a long chat from keeping the model busy for minutes: one call at a time, and a ceiling on how much it may write.
       # Normal runs write 400-1200 tokens (extraction; the cap must stay above Hindsight's 3000-token chunk size) and up to about 3000 (consolidation).
