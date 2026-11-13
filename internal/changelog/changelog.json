@@ -2,6 +2,21 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.83",
+      "date": "2026-11-13",
+      "fixed": [
+        "One unreadable or just-deleted file no longer empties the whole note library: the scan skips it and keeps the pages it did read, instead of failing the refresh that followed a save.",
+        "A page saved as .markdown now appears in the backlinks of the pages it links to, like .md notes already did.",
+        "Switching the graph from everything to a single page no longer freezes it on the old picture or throws when the pointer is still over a node.",
+        "Opening a tag while a note is loading no longer replaces the note you just opened, and a tag list that fails says so instead of doing nothing.",
+        "On a phone, opening a note now closes the sidebar properly, so the menu button stops announcing the wrong state and the drawer no longer springs open again on the next refresh.",
+        "A season that failed to load can be reopened instead of staying broken until the page is reloaded.",
+        "Finding a book's reading position on a KOReader device can no longer offer a position from a different book, and the offer is looked up for the signed-in reader.",
+        "Editing a book's identifiers now counts as an ISBN change, so Calibre-owned ISBNs are refused like the rest of Calibre's metadata and cached matches are re-queried."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.82",
       "date": "2026-11-13",
       "fixed": [

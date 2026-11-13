@@ -10,7 +10,7 @@ const calibreOwnsMetadataMessage = "This library's metadata is managed by Calibr
 // written here would disagree with Calibre's own database and be overwritten by it.
 func calibreOwnsMetadata(lib Library) bool { return lib.SourceType == "calibre" }
 
-var editorMatchInputs = map[string]bool{"title": true, "authors": true, "series": true, "isbn": true}
+var editorMatchInputs = map[string]bool{"title": true, "authors": true, "series": true, "isbn": true, "identifiers": true}
 
 func touchesMatchInputs(fields []string) bool {
 	for _, field := range fields {

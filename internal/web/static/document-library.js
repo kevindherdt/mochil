@@ -212,7 +212,7 @@ export function createDocumentLibrary({
       pageButton?.classList.add("active");
       pageButton?.setAttribute("aria-current", "page");
       if (matchMedia("(max-width: 760px)").matches)
-        $("#documents .vault-workspace").dataset.sidebar = "closed";
+        setVaultSidebar($("#documents .vault-workspace"), false, false);
     } else {
       $("#documents").className = "document-reader";
       $("#documents").innerHTML =

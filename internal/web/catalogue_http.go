@@ -339,11 +339,17 @@ func (m *multiServer) apiBookSync(w http.ResponseWriter, r *http.Request) {
 		response["remote"] = progress
 		response["matched_by"] = matchedBy
 	} else if m.kosync != nil {
-		username := m.cfg.KoSyncUsername
+		// The offer belongs to the signed-in reader, and only a position in THIS
+		// book's own documents may be offered: linking another book's document
+		// would bind the wrong hash to this one.
+		username := m.koSyncUserFor(m.readingAccount(r))
+		if username == "" {
+			username = m.cfg.KoSyncUsername
+		}
 		if username == "" {
 			username = m.cfg.Username
 		}
-		if candidate, ok := m.kosync.latestProgress(username); ok && reading.ShouldOfferCandidate(readingPosition, readingProgress(candidate), time.Now(), 15*time.Minute) {
+		if candidate, ok := m.kosync.latestProgressAmong(username, documents); ok && reading.ShouldOfferCandidate(readingPosition, readingProgress(candidate), time.Now(), 15*time.Minute) {
 			response["candidate"] = candidate
 		}
 	}

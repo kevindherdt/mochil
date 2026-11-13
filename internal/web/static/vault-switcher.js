@@ -1,6 +1,6 @@
 // Quick switcher: jump to any page by typing part of its name, or create one.
 import { rankPages, pageName, newPagePath, hasPageNamed } from './vault-find.js?v=1'
-import { rankTags } from './vault-tags.js?v=4'
+import { rankTags } from './vault-tags.js?v=5'
 
 export function mountVaultSwitcher({ document, escapeHTML, source, onOpen, onCreate, onTag }) {
   let overlay = null

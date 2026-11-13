@@ -84,7 +84,7 @@ func (s *Store) Backlinks(item Item) ([]Item, error) {
 		if id == item.ID {
 			continue
 		}
-		if linked, ok := s.byID[id]; ok && linked.Format == "md" {
+		if linked, ok := s.byID[id]; ok && markdownFormat(linked.Format) {
 			items = append(items, linked)
 		}
 	}
@@ -217,7 +217,9 @@ func (s *Store) Scan() (Stats, error) {
 	stats := Stats{}
 	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			return walkErr
+			// One unreadable directory says nothing about the rest of the vault.
+			stats.Errors++
+			return nil
 		}
 		if path != root && entry.Type()&os.ModeSymlink != 0 {
 			if entry.IsDir() {
@@ -243,7 +245,11 @@ func (s *Store) Scan() (Stats, error) {
 		}
 		fileInfo, infoErr := entry.Info()
 		if infoErr != nil {
-			return infoErr
+			// Deleted or renamed between ReadDir and this lstat, which a synced
+			// vault does constantly. Dropping the whole walk for that would leave
+			// the library empty and fail the save that triggered the refresh.
+			stats.Errors++
+			return nil
 		}
 		relative, relErr := filepath.Rel(root, path)
 		if relErr != nil {

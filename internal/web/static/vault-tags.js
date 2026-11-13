@@ -16,12 +16,23 @@ export function tagPageHTML({ tag, pages, libraryName, escapeHTML, heading = `#$
 
 export async function openTagPage({ pane, tag, library, libraryName, items, requestJSON, escapeHTML }) {
   const wanted = tag.toLowerCase()
-  const groups = await loadTags(library, requestJSON)
+  // Own the view before the request, so a slow tag list cannot land on top of a
+  // note the reader opened in the meantime.
+  pane.className = 'vault-pane document-reader vault-document'
+  pane.innerHTML = tagPageHTML({ tag: wanted, pages: [], libraryName, escapeHTML })
+  pane.scrollTop = 0
+  let groups
+  try {
+    groups = await loadTags(library, requestJSON)
+  } catch (error) {
+    if (!pane.querySelector('.vault-tag-pages')) return
+    pane.innerHTML = `<p class="vault-empty" role="alert">Could not load tags: ${escapeHTML(error.message)}</p>`
+    return
+  }
+  if (!pane.querySelector('.vault-tag-pages')) return
   const ids = new Set(groups.find(group => group.tag === wanted)?.ids || [])
   const pages = items.filter(item => ids.has(item.id)).sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }))
-  pane.className = 'vault-pane document-reader vault-document'
   pane.innerHTML = tagPageHTML({ tag: wanted, pages, libraryName, escapeHTML })
-  pane.scrollTop = 0
 }
 
 /** Tags matching what was typed after "#", most used first. */

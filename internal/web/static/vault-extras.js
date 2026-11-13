@@ -2,7 +2,7 @@
 // drag-to-move. The library owns the data; this only connects the pieces.
 import { mountVaultSwitcher } from './vault-switcher.js?v=4'
 import { mountVaultDrag } from './vault-dnd.js?v=1'
-import { openTagPage, loadTags } from './vault-tags.js?v=4'
+import { openTagPage, loadTags } from './vault-tags.js?v=5'
 import { openPropertyPage, parsePropertyHref } from './vault-properties.js?v=3'
 import { editableRows, openPropertiesDialog, withProperties } from './vault-properties-edit.js?v=3'
 import { newPagePath } from './vault-find.js?v=1'
@@ -225,7 +225,7 @@ export function mountVaultExtras({ document, $, escapeHTML, requestJSON, library
   async function openGraph() {
     const target = pane()
     if (!target) return
-    const { openGraph: draw } = await import('./vault-graph.js?v=4')
+    const { openGraph: draw } = await import('./vault-graph.js?v=5')
     tabs.use(library())
     await draw({
       pane: target, library: library(), libraryName: items()[0]?.library_name, activeId: active(), requestJSON, escapeHTML,

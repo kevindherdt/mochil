@@ -83,6 +83,10 @@ export async function openGraph({ pane, library, libraryName, activeId, requestJ
     neighbours = shown.nodes.map(() => [])
     for (const [a, b] of shown.edges) { neighbours[a].push(b); neighbours[b].push(a) }
     Object.assign(view, { scale: 1, x: 0, y: 0 })
+    // The hovered index belonged to the previous graph; keeping it would spread an
+    // undefined neighbour list and paint a node that is not there.
+    hover = -1
+    drag = null
     empty.hidden = shown.nodes.length > 0
     empty.textContent = 'No pages link to each other yet. Type [[ in a page to link it to another.'
     note.textContent = shown.nodes.length ? `${shown.nodes.length.toLocaleString()} pages${shown.hidden ? ` · ${shown.hidden.toLocaleString()} not shown` : ''}` : ''

@@ -228,6 +228,8 @@ export function createVideoLibrary({
       bindMetadata(target);
     } catch (error) {
       if (!isCurrentVideoSeasonView(view, request, items, itemIDs)) return;
+      // Clearing the guard lets the same season be reopened instead of staying broken.
+      delete details.dataset.loaded;
       target.innerHTML = `<p class="empty-state" role="alert">Could not load this season: ${escapeHTML(error.message)}</p>`;
     }
   }

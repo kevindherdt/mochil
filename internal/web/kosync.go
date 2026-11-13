@@ -408,6 +408,27 @@ func (s *koSyncStore) progress(username, document string) (koSyncProgress, bool)
 	return progress, ok
 }
 
+// latestProgressAmong returns the newest progress the user has for one of the
+// given documents. Offering a "continue on your device" position from another
+// book's document would let the reader link the wrong hash to this book.
+func (s *koSyncStore) latestProgressAmong(username string, documents []string) (koSyncProgress, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	user := s.data.Users[username]
+	if user == nil {
+		return koSyncProgress{}, false
+	}
+	var latest koSyncProgress
+	found := false
+	for _, document := range documents {
+		progress, ok := user.Progress[document]
+		if ok && (!found || progress.Timestamp > latest.Timestamp) {
+			latest, found = progress, true
+		}
+	}
+	return latest, found
+}
+
 func (s *koSyncStore) latestProgress(username string) (koSyncProgress, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
