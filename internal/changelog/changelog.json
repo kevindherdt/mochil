@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.78",
+      "date": "2026-11-13",
+      "fixed": [
+        "A chapter whose file name contains a hash - stored percent-encoded in the EPUB package file - no longer disappears from the reading order.",
+        "Progress from a book that was deleted or moved stops matching its old content hash, so KOReader progress goes to the book that is actually there instead of a leftover entry."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.77",
       "date": "2026-11-13",
       "fixed": [

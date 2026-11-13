@@ -89,18 +89,30 @@ func (m *multiServer) refreshKoSyncDigests() {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	// A book that is no longer in any library must stop matching its old hash,
+	// otherwise a deleted book keeps attracting progress and a moved copy makes a
+	// formerly unique hash ambiguous. Only a complete pass may prune: an
+	// interrupted scan, an unreachable library or a book that could not be read
+	// says nothing about the books it did not reach.
+	seen := make(map[string]struct{}, 512)
+	complete := true
+	prunable := true
 	for _, library := range m.libraries {
 		if library.Store == nil {
+			prunable = false
 			continue
 		}
 		for _, book := range library.Store.Books() {
 			if ctx.Err() != nil {
-				return
+				complete = false
+				break
 			}
 			if !isEPUB(book) && book.Format != "pdf" && book.Format != "cbz" {
 				continue
 			}
 			key := library.ID + "/" + book.ID
+			// Reached, so its entry stays valid even if the hash cannot be refreshed.
+			seen[key] = struct{}{}
 			d.mu.Lock()
 			known, ok := d.byBook[key]
 			d.mu.Unlock()
@@ -123,6 +135,18 @@ func (m *multiServer) refreshKoSyncDigests() {
 			}
 			_ = acquired.Reader.Close()
 		}
+		if !complete {
+			break
+		}
+	}
+	if complete && prunable {
+		d.mu.Lock()
+		for key := range d.byBook {
+			if _, ok := seen[key]; !ok {
+				delete(d.byBook, key)
+			}
+		}
+		d.mu.Unlock()
 	}
 }
 
