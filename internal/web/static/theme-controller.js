@@ -1,5 +1,5 @@
 import { mountBackdrop } from "./backdrop-controller.js?v=3";
-import { mountThemeSettings } from "./theme-settings-template.js?v=7";
+import { mountThemeSettings } from "./theme-settings-template.js?v=8";
 import { mountThemeSwatches } from "./theme-swatches.js?v=1";
 import { mountVaultSettings } from "./vault-settings-template.js?v=1";
 import { mountReaderEngine } from "./reader-engine.js?v=2";
@@ -8,16 +8,24 @@ import { motionReduced } from "./motion-preference.js?v=1";
 
 const palettes = new Set([
   "bobobooks",
+  "kiln",
+  "nocturne",
+  "paper",
   "eink",
-  "manjaro",
-  "ubuntu",
-  "material",
-  "dusk",
-  "twilight",
-  "tide",
-  "rosewood",
-  "ember",
 ]);
+// Ids saved by older builds. They wear the nearest of the five rather than being dropped.
+const legacyPalettes = {
+  dusk: "kiln",
+  twilight: "kiln",
+  tide: "kiln",
+  manjaro: "kiln",
+  material: "kiln",
+  ember: "bobobooks",
+  rosewood: "bobobooks",
+  ubuntu: "bobobooks",
+};
+const canonicalPalette = (value) =>
+  palettes.has(value) ? value : legacyPalettes[value] || "bobobooks";
 const modes = new Set(["system", "light", "dark"]);
 const vaultWidths = new Set(["centered", "wide"]);
 
@@ -43,13 +51,18 @@ export function createThemeController({
     vaultWidthSelect ??= document.querySelector("#vault-width");
     motionToggle ??= document.querySelector("#reduce-motion");
   }
-  let palette = storage.getItem("bobobooks-palette") || "twilight";
+  let palette = canonicalPalette(storage.getItem("bobobooks-palette"));
   let mode =
     storage.getItem("bobobooks-theme-mode") ||
     storage.getItem("bobobooks-theme") ||
     storage.getItem("opdshelf-theme") ||
     "system";
-  if (!palettes.has(palette)) palette = "twilight";
+  // A build that dropped a palette keeps its settings instead of resetting to the default.
+  try {
+    if (storage.getItem("bobobooks-palette") !== palette) storage.setItem("bobobooks-palette", palette);
+  } catch {
+    /* private windows can refuse writes; the palette still applies for this visit */
+  }
   if (!modes.has(mode)) mode = "system";
   let vaultWidth = storage.getItem("bobobooks-vault-width") || "centered";
   if (!vaultWidths.has(vaultWidth)) vaultWidth = "centered";
@@ -86,7 +99,7 @@ export function createThemeController({
     };
   if (paletteSelect)
     paletteSelect.onchange = (event) => {
-      palette = event.target.value;
+      palette = canonicalPalette(event.target.value);
       save();
     };
   if (modeSelect)

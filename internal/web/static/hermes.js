@@ -14,7 +14,7 @@ const root = document.documentElement;
 const read = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* the server still has the chat */ } };
 const mode = read("bobobooks-theme-mode") || read("bobobooks-theme") || "system";
-root.dataset.palette = read("bobobooks-palette") || "twilight";
+root.dataset.palette = read("bobobooks-palette") || "bobobooks";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
 const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

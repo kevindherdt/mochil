@@ -123,7 +123,7 @@ mounts are replaceable inputs rather than boot dependencies.
 - Nix flake, hardened NixOS module, and scratch container image
 - Home with "Jump back in", collections and smart collections (saved searches by author, series, text, or series with missing volumes)
 - Music, audiobooks, podcasts and video with queue, playlists, favourites, chapters, resume and a full-screen player that takes its colour from the cover
-- Appearance settings: palettes (including Ember), light/dark, seven optional page backgrounds, and a choice of sign-in background
+- Appearance settings: five themes (Espresso, Kiln, Nocturne, Paper, e-ink), light/dark, seven optional page backgrounds, and a choice of sign-in background
 - Sign-in with "Remember me" (30 days) and browser password filling
 - KOReader sync (progress) plus a KOReader plugin that browses and downloads from the library
 - Android app (pairing, background playback, TV), distributed from the server

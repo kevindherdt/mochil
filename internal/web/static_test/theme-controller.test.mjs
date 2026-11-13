@@ -42,9 +42,27 @@ test("theme controller validates stored values and follows the device", () => {
     { "bobobooks-palette": "invalid", "bobobooks-theme-mode": "system" },
     false,
   );
-  assert.equal(state.root.dataset.palette, "twilight");
+  assert.equal(state.root.dataset.palette, "bobobooks");
   assert.equal(state.root.dataset.theme, "light");
   assert.equal(state.toggle["aria-label"], "Use dark theme");
+  assert.equal(state.saved["bobobooks-palette"], "bobobooks");
+});
+
+test("palettes dropped from the picker keep their settings by moving to the nearest theme", () => {
+  for (const [saved, expected] of [
+    ["dusk", "kiln"],
+    ["twilight", "kiln"],
+    ["tide", "kiln"],
+    ["manjaro", "kiln"],
+    ["material", "kiln"],
+    ["ember", "bobobooks"],
+    ["rosewood", "bobobooks"],
+    ["ubuntu", "bobobooks"],
+  ]) {
+    const state = fixture({ "bobobooks-palette": saved });
+    assert.equal(state.root.dataset.palette, expected, `${saved} should wear ${expected}`);
+    assert.equal(state.saved["bobobooks-palette"], expected, `${saved} should be re-saved as ${expected}`);
+  }
 });
 
 test("theme controls persist palette and explicit brightness", () => {

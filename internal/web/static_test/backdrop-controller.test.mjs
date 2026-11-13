@@ -2,13 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BACKDROPS, resolveBackdrop } from '../static/backdrop-controller.js'
 
-test('automatic gives Ember its glow and everything else a flat background', () => {
+test('automatic gives the warm themes their glow and everything else a flat background', () => {
+  assert.equal(resolveBackdrop('', 'bobobooks'), 'glow')
+  assert.equal(resolveBackdrop('', 'kiln'), 'glow')
+  assert.equal(resolveBackdrop('', 'nocturne'), 'none')
+  assert.equal(resolveBackdrop('', 'paper'), 'none')
+  // ids saved by older builds still resolve while the page loads
   assert.equal(resolveBackdrop('', 'ember'), 'glow')
   assert.equal(resolveBackdrop('', 'twilight'), 'glow')
-  assert.equal(resolveBackdrop('', 'dusk'), 'none')
   assert.equal(resolveBackdrop('aurora', 'ember'), 'aurora')
   assert.equal(resolveBackdrop('none', 'ember'), 'none')
-  assert.equal(resolveBackdrop('<script>', 'bobobooks'), 'none')
+  assert.equal(resolveBackdrop('<script>', 'nocturne'), 'none')
 })
 
 test('every offered background has a stylesheet rule, so none is a dead choice', async () => {

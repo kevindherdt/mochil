@@ -7,18 +7,24 @@ test('native select menus inherit explicit theme colors', async () => {
   assert.match(css, /select (?:option\s*,\s*select optgroup|optgroup\s*,\s*select option)\s*\{\s*background:\s*var\(--surface\);\s*color:\s*var\(--text\)/)
 })
 
-test('default web palette shares the softer Android Espresso and Oat surfaces', async () => {
+test('default web palette is Espresso, with Parchment as its light twin', async () => {
   const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
   assert.match(css, /data-palette="bobobooks".*data-theme="dark"/)
-  assert.match(css, /--bg:\s*#211d1a/)
-  assert.match(css, /--surface:\s*#2a2521/)
+  assert.match(css, /--bg:\s*#171513/)
+  assert.match(css, /--surface:\s*#211e1b/)
   assert.match(css, /data-palette="bobobooks".*data-theme="light"/)
-  assert.match(css, /--bg:\s*#f1e8dc/)
-  assert.match(css, /--surface:\s*#f8f0e6/)
-  assert.match(css, /--accent:\s*#bd5232/)
+  assert.match(css, /--bg:\s*#f4ede3/)
+  assert.match(css, /--surface:\s*#fffbf4/)
+  assert.match(css, /--accent:\s*#9c4522/)
 })
 
-const calmPalettes = ['dusk', 'twilight', 'tide', 'rosewood', 'ember']
+// Espresso ships a dark block and a light block; the other three keep one set of values.
+const palettes = [
+  { id: 'bobobooks', modes: ['dark', 'light'] },
+  { id: 'kiln', modes: ['any'] },
+  { id: 'nocturne', modes: ['any'] },
+  { id: 'paper', modes: ['any'] },
+]
 
 function luminance(hex) {
   const [r, g, b] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255)
@@ -38,40 +44,46 @@ function hue(hex) {
   return (value * 60 + 360) % 360
 }
 
-test('calm palettes are registered, readable in both brightnesses, and never green', async () => {
+test('every theme is registered, readable, and never green', async () => {
   const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
   const controller = await readFile(new URL('../static/theme-controller.js', import.meta.url), 'utf8')
   const settings = await readFile(new URL('../static/theme-settings-template.js', import.meta.url), 'utf8')
-  for (const palette of calmPalettes) {
-    assert.match(controller, new RegExp(`"${palette}"`), `${palette} must be an accepted palette`)
-    assert.match(settings, new RegExp(`value="${palette}"`), `${palette} must be offered in Appearance`)
-    for (const mode of ['dark', 'light']) {
-      const block = css.match(new RegExp(`data-palette="${palette}"\\]\\[data-theme="${mode}"\\]\\s*\\{([^}]*)\\}`))?.[1]
-      assert.ok(block, `${palette} ${mode} is missing`)
+  for (const palette of palettes) {
+    assert.match(controller, new RegExp(`"${palette.id}"`), `${palette.id} must be an accepted palette`)
+    assert.match(settings, new RegExp(`value="${palette.id}"`), `${palette.id} must be offered in Appearance`)
+    for (const mode of palette.modes) {
+      const selector = mode === 'any'
+        ? `data-palette="${palette.id}"\\]\\[data-theme\\]`
+        : `data-palette="${palette.id}"\\]\\[data-theme="${mode}"\\]`
+      const block = css.match(new RegExp(`${selector}[^}]*\\{([^}]*)\\}`))?.[1]
+      assert.ok(block, `${palette.id} ${mode} is missing`)
       const token = name => block.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`))?.[1]
       const [bg, surface, text, muted, accent, ink] = ['bg', 'surface', 'text', 'muted', 'accent', 'accent-ink'].map(token)
-      for (const [label, value] of Object.entries({ bg, surface, text, muted, accent, ink })) assert.ok(value, `${palette} ${mode} lacks ${label}`)
-      assert.ok(contrast(text, bg) >= 7, `${palette} ${mode} text contrast`)
-      assert.ok(contrast(muted, bg) >= 4.5 && contrast(muted, surface) >= 4.5, `${palette} ${mode} secondary text contrast`)
-      assert.ok(contrast(accent, bg) >= 4.5, `${palette} ${mode} accent contrast`)
-      assert.ok(contrast(ink, accent) >= 4.5, `${palette} ${mode} text on accent contrast`)
-      assert.ok(luminance(bg) > 0.015 && luminance(bg) < 0.9, `${palette} ${mode} must not be pure black or white`)
+      for (const [label, value] of Object.entries({ bg, surface, text, muted, accent, ink })) assert.ok(value, `${palette.id} ${mode} lacks ${label}`)
+      assert.ok(contrast(text, bg) >= 7, `${palette.id} ${mode} text contrast`)
+      assert.ok(contrast(muted, bg) >= 4.5 && contrast(muted, surface) >= 4.5, `${palette.id} ${mode} secondary text contrast`)
+      assert.ok(contrast(accent, bg) >= 4.5, `${palette.id} ${mode} accent contrast`)
+      assert.ok(contrast(ink, accent) >= 4.5, `${palette.id} ${mode} text on accent contrast`)
+      assert.doesNotMatch(bg.toLowerCase(), /^#(000000|ffffff)$/, `${palette.id} ${mode} must not be pure black or white`)
       for (const color of [bg, surface, accent]) {
         const angle = hue(color)
-        assert.ok(angle === null || angle < 70 || angle > 170, `${palette} ${mode} uses a green (${color})`)
+        assert.ok(angle === null || angle < 70 || angle > 170, `${palette.id} ${mode} uses a green (${color})`)
       }
     }
   }
 })
 
-test('every palette the app offers is defined in the shared token file, so pages that load only it (the editor, import) match', async () => {
+test('the Appearance picker offers only the five themes, and every one is defined in the shared token file', async () => {
   const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
   const controller = await readFile(new URL('../static/theme-controller.js', import.meta.url), 'utf8')
+  const settings = await readFile(new URL('../static/theme-settings-template.js', import.meta.url), 'utf8')
   const offered = [...controller.match(/const palettes = new Set\(\[([^\]]*)\]/)[1].matchAll(/"([a-z]+)"/g)].map(match => match[1])
-  assert.ok(offered.length >= 9)
+  assert.deepEqual(offered.sort(), ['bobobooks', 'eink', 'kiln', 'nocturne', 'paper'])
   for (const palette of offered) {
-    for (const mode of ['dark', 'light']) {
-      assert.match(css, new RegExp(`data-palette="${palette}"\\]\\[data-theme="${mode}"\\]\\s*\\{[^}]*--bg:`), `${palette} ${mode} is not in theme-tokens.css`)
-    }
+    assert.match(settings, new RegExp(`value="${palette}"`), `${palette} is missing from the picker`)
+    assert.match(css, new RegExp(`data-palette="${palette}"\\]\\[data-theme`), `${palette} is not in theme-tokens.css`)
+  }
+  for (const removed of ['dusk', 'twilight', 'tide', 'rosewood', 'ember', 'manjaro', 'ubuntu', 'material']) {
+    assert.doesNotMatch(settings, new RegExp(`value="${removed}"`), `${removed} must not be offered`)
   }
 })

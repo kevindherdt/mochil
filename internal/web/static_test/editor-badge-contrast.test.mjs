@@ -29,10 +29,10 @@ function colorMix(hexA, pctA, hexB) {
 
 async function loadPaletteThemeTokens() {
   const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
-  const blocks = [...css.matchAll(/data-palette="(\w+)"\]\[data-theme="(\w+)"\],\n\[data-swatch\][^{]*\{([^}]*)\}/g)]
+  const blocks = [...css.matchAll(/data-palette="(\w+)"\]\[data-theme(?:="(\w+)")?\][^{]*\{([^}]*)\}/g)]
   return blocks.map(([, palette, theme, body]) => {
     const token = name => body.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{3,6})`))?.[1]
-    return { palette, theme, surface: hex6(token('surface')), text: hex6(token('text')) }
+    return { palette, theme: theme || 'any', surface: hex6(token('surface')), text: hex6(token('text')) }
   })
 }
 

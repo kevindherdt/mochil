@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.89",
+      "date": "2026-11-13",
+      "changes": [
+        "Themes are now BoboBooks' own instead of named after operating systems: Espresso (default, with a warm light twin), Kiln, Nocturne, Paper and the e-ink device palette. Kiln, Nocturne and Paper look the same in light and dark mode because they define one look; Espresso keeps a daytime twin for anyone who wants the device switch to matter.",
+        "A theme saved by an older version is not lost: it wears the nearest of the five (Dusk, Twilight, Tide, Manjaro and Material become Kiln; Ember, Rosewood and Ubuntu become Espresso) instead of falling back to a blank look."
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.120",
       "date": "2026-11-13",

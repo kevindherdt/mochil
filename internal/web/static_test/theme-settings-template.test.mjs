@@ -11,15 +11,17 @@ test("appearance template retains palette, brightness, and settings contracts", 
   assert.match(themeSettingsHTML, /id="theme-mode"/);
   for (const value of [
     "bobobooks",
+    "kiln",
+    "nocturne",
+    "paper",
     "eink",
-    "manjaro",
-    "ubuntu",
-    "material",
     "system",
     "light",
     "dark",
   ])
     assert.match(themeSettingsHTML, new RegExp(`value="${value}"`));
+  for (const gone of ["dusk", "twilight", "tide", "rosewood", "ember", "manjaro", "ubuntu", "material"])
+    assert.doesNotMatch(themeSettingsHTML, new RegExp(`value="${gone}"`));
   assert.match(themeSettingsHTML, /E-ink removes shadows/);
 });
 
