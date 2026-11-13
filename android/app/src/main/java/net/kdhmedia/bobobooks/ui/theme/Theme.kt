@@ -69,18 +69,16 @@ private fun light(primary: Long, background: Long, surface: Long, raised: Long, 
     )
 }
 
-private val TwilightDark = dark(0xFFB9A6FF, 0xFF2C2A40, 0xFF353350, 0xFF413E60, 0xFFEFEDF8, 0xFFBAB7D4)
-private val TwilightLight = light(0xFF5A47C2, 0xFFE8E6F2, 0xFFF2F0F9, 0xFFDAD7EC, 0xFF26233B, 0xFF5D5A7B)
+// BoboBooks' own five. Espresso is the default and keeps a light twin (Oat) so the device
+// light/dark switch still means something; Kiln, Nocturne and Paper deliberately have ONE scheme
+// each, so they look the same whatever the device reports. Hexes match theme-tokens.css on the web.
 private val Espresso = dark(0xFFF09A72, 0xFF211D1A, 0xFF2A2521, 0xFF352F2A, muted = 0xFFC0B3A6)
 private val Oat = light(0xFFBD5232, 0xFFF1E8DC, 0xFFF8F0E6, 0xFFE6DACB)
+private val Kiln = dark(0xFFE0A458, 0xFF26262B, 0xFF303037, 0xFF3A3A43, 0xFFEDE7DE, 0xFFB0A79B)
+private val Nocturne = dark(0xFFA99BFF, 0xFF14161D, 0xFF1C1F28, 0xFF252934, 0xFFE9ECF5, 0xFFA6AEC2)
+private val Paper = light(0xFF1A1A18, 0xFFF7F7F5, 0xFFFFFFFF, 0xFFEDEDE9, 0xFF1A1A18, 0xFF5D5D57)
 private val EInkDark = dark(0xFFFFFFFF, 0xFF000000, 0xFF000000, 0xFF171717, 0xFFFFFFFF, 0xFFC9C9C9)
 private val EInkLight = light(0xFF111111, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFEEEEEE, 0xFF111111, 0xFF4A4A4A)
-private val ManjaroDark = dark(0xFF35BF85, 0xFF20242B, 0xFF292E35, 0xFF343A42, muted = 0xFFB3BEB9)
-private val ManjaroLight = light(0xFF16865B, 0xFFF1F5F3, 0xFFFFFFFF, 0xFFE2EBE7, muted = 0xFF586B62)
-private val UbuntuDark = dark(0xFFE95420, 0xFF24151E, 0xFF321D29, 0xFF432637, muted = 0xFFCFB5BF)
-private val UbuntuLight = light(0xFFC64114, 0xFFF8F2F0, 0xFFFFFFFF, 0xFFEFE1DC, muted = 0xFF765B64)
-private val MaterialDark = dark(0xFFADC6FF, 0xFF111318, 0xFF191C22, 0xFF252932, 0xFFE4E6EE, 0xFFC2C6D0)
-private val MaterialLight = light(0xFF3F5F90, 0xFFF9F9FF, 0xFFFFFFFF, 0xFFE8EAF2, 0xFF1A1B20, 0xFF5F636C)
 
 /** Whether animations are switched off (the default on e-ink screens). Screens use [MotionVisibility] and [scrollTo] instead of animating directly. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
@@ -92,21 +90,20 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, c
     val chosen = selection ?: remember(context) { AppThemePreferences(context).load() }
     val isDark = when (chosen.mode) { AppThemeMode.System -> isSystemInDarkTheme(); AppThemeMode.Dark -> true; AppThemeMode.Light -> false }
     val picked: ColorScheme = when (chosen.palette) {
-        AppPalette.Twilight -> if (isDark || cinema) TwilightDark else TwilightLight
-        AppPalette.BoboBooks -> if (isDark || cinema) Espresso else Oat
+        AppPalette.Espresso -> if (isDark || cinema) Espresso else Oat
+        AppPalette.Kiln -> Kiln
+        AppPalette.Nocturne -> Nocturne
+        AppPalette.Paper -> Paper
         AppPalette.EInk -> if (isDark || cinema) EInkDark else EInkLight
-        AppPalette.Manjaro -> if (isDark || cinema) ManjaroDark else ManjaroLight
-        AppPalette.Ubuntu -> if (isDark || cinema) UbuntuDark else UbuntuLight
-        AppPalette.Material -> when { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDark -> dynamicDarkColorScheme(context); Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(context); isDark -> MaterialDark; else -> MaterialLight }
     }
-    val colors = if (cinema) picked.asCinema(if (chosen.palette == AppPalette.Twilight) Color(0xFFF0A35A) else null) else picked
+    val colors = if (cinema) picked.asCinema(if (chosen.palette == AppPalette.Kiln) Color(0xFFF0A35A) else null) else picked
     CompositionLocalProvider(
         LocalReduceMotion provides chosen.reduceMotion,
         LocalEInkPalette provides (chosen.palette == AppPalette.EInk),
     ) {
         MaterialTheme(colorScheme = colors, typography = if (cinema) TvTypography else Typography()) {
-            // Every theme but e-ink wears a faint glow of its own accent, like the web (Twilight adds amber); it sits over the screen and never takes touches.
-            if (glow && chosen.palette != AppPalette.EInk) Box(Modifier.fillMaxSize()) { content(); ThemeGlow(isDark, if (chosen.palette == AppPalette.Twilight) Color(0xFFF0A35A) else null) } else content()
+            // Every theme but e-ink wears a faint glow of its own accent, like the web (Kiln adds amber); it sits over the screen and never takes touches.
+            if (glow && chosen.palette != AppPalette.EInk) Box(Modifier.fillMaxSize()) { content(); ThemeGlow(isDark, if (chosen.palette == AppPalette.Kiln) Color(0xFFF0A35A) else null) } else content()
         }
     }
 }
@@ -144,12 +141,11 @@ private fun ThemeGlow(dark: Boolean, secondary: Color?) {
 
 /** The colour a theme family is known by, for the little dot beside its name in Settings. */
 fun AppPalette.swatch(dark: Boolean): Color = when (this) {
-    AppPalette.Twilight -> if (dark) TwilightDark else TwilightLight
-    AppPalette.BoboBooks -> if (dark) Espresso else Oat
+    AppPalette.Espresso -> if (dark) Espresso else Oat
+    AppPalette.Kiln -> Kiln
+    AppPalette.Nocturne -> Nocturne
+    AppPalette.Paper -> Paper
     AppPalette.EInk -> if (dark) EInkDark else EInkLight
-    AppPalette.Manjaro -> if (dark) ManjaroDark else ManjaroLight
-    AppPalette.Ubuntu -> if (dark) UbuntuDark else UbuntuLight
-    AppPalette.Material -> if (dark) MaterialDark else MaterialLight
 }.primary
 
 /**

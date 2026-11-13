@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.120",
+      "date": "2026-11-13",
+      "changes": [
+        "The app now ships BoboBooks' own themes instead of ones named after operating systems: Espresso (the default, warm and dark, with a warm light twin for daytime), Kiln (a mid-tone that looks the same in any device mode), Nocturne (cool ink with violet) and Paper (flat and high contrast). E-ink keeps its own device palette."
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.88",
       "date": "2026-11-13",

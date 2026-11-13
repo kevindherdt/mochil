@@ -4,15 +4,15 @@ import android.content.Context
 import net.kdhmedia.bobobooks.catalogue.ClientDeviceClass
 import net.kdhmedia.bobobooks.catalogue.detectClientDeviceClass
 
-enum class AppPalette(val label: String) { Twilight("Twilight"), BoboBooks("BoboBooks"), EInk("E-ink"), Manjaro("Manjaro-inspired"), Ubuntu("Ubuntu-inspired"), Material("Material-inspired") }
+enum class AppPalette(val label: String) { Espresso("Espresso"), Kiln("Kiln"), Nocturne("Nocturne"), Paper("Paper"), EInk("E-ink") }
 enum class AppThemeMode(val label: String) { System("Device"), Light("Light"), Dark("Dark") }
-data class AppThemeSelection(val palette: AppPalette = AppPalette.Twilight, val mode: AppThemeMode = AppThemeMode.System, val reduceMotion: Boolean = false)
+data class AppThemeSelection(val palette: AppPalette = AppPalette.Espresso, val mode: AppThemeMode = AppThemeMode.System, val reduceMotion: Boolean = false)
 
 class AppThemePreferences(private val context: Context) {
     private val preferences = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
     /** Animations are off by default on an e-ink screen, where they only smear; elsewhere they stay on until switched off. */
     fun load() = AppThemeSelection(
-        enumValueOrDefault(preferences.getString("palette", null), AppPalette.Twilight),
+        enumValueOrDefault(preferences.getString("palette", null), AppPalette.Espresso),
         enumValueOrDefault(preferences.getString("mode", null), AppThemeMode.System),
         if (preferences.contains("reduce_motion")) preferences.getBoolean("reduce_motion", false) else detectClientDeviceClass(context) == ClientDeviceClass.EInk,
     )
