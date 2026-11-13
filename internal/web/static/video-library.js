@@ -6,7 +6,7 @@ import { createVideoPlayer } from "./video-player.js?v=16";
 import { mountVideoLibrary } from "./video-library-template.js?v=2";
 import { bindVideoShowPreferences } from "./video-show-preferences.js?v=2";
 import { cleanVideoTitle } from "./video-format.js?v=2";
-import { bindEpisodeOverview } from "./video-episode-overview.js?v=1";
+import { bindEpisodeOverview } from "./video-episode-overview.js?v=2";
 import { bindTitleDetails, episodeSynopsisHTML, titleDetailsSummaryHTML } from "./video-details-presentation.js?v=1";
 import {
   applySeasonItems,
@@ -130,7 +130,7 @@ export function createVideoLibrary({
         : "";
     const displayTitle = item.episode_title || cleanVideoTitle(item.title);
     const playable = item.stream_url || item.hls_url;
-    if (episodeIndex !== null) return `<article class="video-item video-episode-card"><button type="button" class="video-episode-select" data-episode-index="${episodeIndex}" aria-label="Select ${escapeHTML(displayTitle)} for description" aria-pressed="false">${artworkMarkup(item.artwork_url)}<span class="video-copy"><strong>${escapeHTML(displayTitle)}</strong><small>${escapeHTML([episodeCode, resume].filter(Boolean).join(" · "))}</small>${episodeSynopsisHTML(item, escapeHTML)}${fraction > 0 ? `<i class="video-progress" style="--progress:${fraction}%"></i>` : ""}</span></button>${playable ? `<button type="button" class="video-episode-play video-open" data-item="${escapeHTML(item.id)}" data-title="${escapeHTML(displayTitle)}" aria-label="Play ${escapeHTML(displayTitle)}">Play</button>` : '<span class="video-episode-unavailable">Unavailable</span>'}</article>`;
+    if (episodeIndex !== null) return `<article class="video-item video-episode-card"><button type="button" class="video-episode-select${playable ? ' video-open' : ''}" data-episode-index="${episodeIndex}" ${playable ? `data-item="${escapeHTML(item.id)}" data-title="${escapeHTML(displayTitle)}"` : 'disabled'} aria-label="${playable ? 'Play' : 'Unavailable'} ${escapeHTML(displayTitle)}">${artworkMarkup(item.artwork_url)}<span class="video-copy"><strong>${escapeHTML(displayTitle)}</strong><small>${escapeHTML([episodeCode, resume].filter(Boolean).join(" · "))}</small>${fraction > 0 ? `<i class="video-progress" style="--progress:${fraction}%"></i>` : ""}</span></button><button type="button" class="video-episode-preview" aria-label="Preview description for ${escapeHTML(displayTitle)}">Preview description</button></article>`;
     return `<article class="video-item">${playable ? `<button class="video-open" data-item="${escapeHTML(item.id)}" data-title="${escapeHTML(displayTitle)}">` : '<span class="video-open video-open--disabled">'}
       ${artworkMarkup(item.artwork_url)}
       <span class="video-copy"><strong>${escapeHTML(displayTitle)}</strong><small>${escapeHTML([episodeCode, resume, item.container?.toUpperCase(), sizeLabel(item.size), item.direct_play ? "Direct play" : "Compatibility playback", item.metadata_override ? "TMDB details" : ""].filter(Boolean).join(" · "))}</small>${episodeSynopsisHTML(item, escapeHTML)}${fraction > 0 ? `<i class="video-progress" style="--progress:${fraction}%"></i>` : ""}</span>
@@ -220,7 +220,7 @@ export function createVideoLibrary({
       const result = await requestJSON(`/api/videos?${query}`);
       if (!applySeasonItems(view, request, items, itemIDs, result.data)) return;
       target.innerHTML = result.data.length
-        ? `<section class="video-episode-overview" aria-label="Episode preview"><span>Episode preview</span><h3 data-episode-title></h3><p data-episode-description></p></section><div class="sr-only" role="status" aria-atomic="true" data-episode-announcement></div>${result.data.map((item, index) => videoMarkup(item, index)).join("")}`
+        ? `<section class="video-episode-overview" aria-label="Episode preview"><span>Episode preview</span><h3 data-episode-title></h3><p data-episode-description></p><button type="button" data-episode-toggle aria-expanded="false">Show full description</button></section>${result.data.map((item, index) => videoMarkup(item, index)).join("")}`
         : '<p class="empty-state">No episodes found.</p>';
       if (result.data.length) bindEpisodeOverview(target, result.data.map(item => ({...item, displayTitle: item.episode_title || cleanVideoTitle(item.title)})));
       target.classList.toggle("video-cover-grid", layout === "covers");

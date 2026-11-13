@@ -17,11 +17,11 @@ try {
     await page.evaluate(async()=>{
       const {createVideoLibrary}=await import('/static/video-library.js');
       window.calls=[];
-      const episodes={1:[{id:'one',title:'First',episode_title:'A first episode with a long title',season:1,episode:1,overview:'A long readable description. '.repeat(25)+'End of description.',stream_url:'/one'}, {id:'two',title:'Second',season:1,episode:2,overview:'',stream_url:'/two'}],2:[{id:'three',title:'Third',season:2,episode:1,overview:'Season two description',stream_url:'/three'}]};
-      const requestJSON=async (url,options={})=>{window.calls.push({url,method:options.method||'GET'});if(url.startsWith('/api/video-shows')) return {data:[{name:'Show',source_name:'Show',count:3,seasons:[{number:1,count:2},{number:2,count:1}]}]}; if(url.startsWith('/api/videos?')) return {data:episodes[new URL(url,location.href).searchParams.get('season')]};return {data:{effective:{}}};};
-      const controller=createVideoLibrary({document,$:s=>document.querySelector(s),escapeHTML:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),requestJSON});
+      const episodes={1:[{id:'one',title:'First',episode_title:'A first episode with a long title',season:1,episode:1,overview:'A long readable description. '.repeat(25)+'End of description.',progress:{position_seconds:30,duration_seconds:100},stream_url:'/one'}, {id:'two',title:'Second',season:1,episode:2,overview:'',stream_url:'/two'}],2:[{id:'three',title:'Third',season:2,episode:1,overview:'Season two description',stream_url:'/three'}]};
+      const requestJSON=async (url,options={})=>{window.calls.push({url,method:options.method||'GET'});if(url.startsWith('/api/video-shows')) return {data:[{name:'Show',source_name:'Show',count:3,seasons:[{number:1,count:2},{number:2,count:1}]}]}; if(url.startsWith('/api/videos?')) return {data:episodes[new URL(url,location.href).searchParams.get('season') || 1],response:{headers:new Headers()}};return {data:{effective:{}}};};
+      window.controller=createVideoLibrary({document,$:s=>document.querySelector(s),escapeHTML:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),requestJSON});
       document.querySelector('#video-index').hidden=false;
-      await controller.load('fixture','',true,'tv');
+      await window.controller.load('fixture','',true,'tv');
     });
     await page.locator('.video-show>summary').click();
     await page.locator('.video-season>summary').first().click();
@@ -29,50 +29,40 @@ try {
     await first.locator('[data-episode-index="1"]').waitFor();
     const cards=first.locator('.video-episode-card');
     const boxes=await cards.evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,bottom:r.bottom,right:r.right}}));
-    if(width===390){
-      assert.ok(boxes[1].y>=boxes[0].bottom, 'mobile episode rows stack vertically');
-      assert.ok(boxes.every(r=>r.x>=0&&r.right<=width), 'mobile rows fit viewport');
-      assert.equal(await cards.first().locator('.video-episode-synopsis').isVisible(),true);
-      assert.match(await cards.first().locator('.video-episode-synopsis').textContent(),/long readable/);
-      assert.match(await cards.first().locator('.video-episode-synopsis').textContent(),/End of description/);
-      assert.equal(await cards.first().locator('.video-episode-synopsis').evaluate(e=>e.clientHeight===e.scrollHeight && getComputedStyle(e).webkitLineClamp==='none'),true);
-      assert.equal(await cards.first().locator('.video-episode-select').evaluate(e=>getComputedStyle(e).flexDirection),'row');
-      assert.equal(await first.locator('.video-episode-overview').isVisible(),false);
-    }else{
-      assert.equal(await first.locator('.video-episode-overview').isVisible(),true);
-      assert.equal(await cards.first().locator('.video-episode-synopsis').isVisible(),false);
-    }
-    assert.match(await first.locator('[data-episode-description]').textContent(),/long readable/);
-    assert.equal(await first.locator('[data-episode-announcement]').textContent(),'');
-    if(width===390) await first.locator('[data-episode-index="1"]').tap(); else await first.locator('[data-episode-index="1"]').hover();
-    assert.match(await first.locator('[data-episode-description]').textContent(),/No description available/);
-    if(width===1440) {
-      assert.equal(await first.locator('[data-episode-index="1"]').getAttribute('aria-pressed'),'false');
-      assert.equal(await first.locator('[data-episode-announcement]').textContent(),'');
-      await first.locator('[data-episode-index="1"]').click();
-    }
-    assert.match(await first.locator('[data-episode-announcement]').textContent(),/Second.*No description available/);
-    await first.locator('[data-episode-index="0"]').focus();
-    assert.match(await first.locator('[data-episode-description]').textContent(),/long readable/);
-    assert.equal(await first.locator('[data-episode-index="1"]').getAttribute('aria-pressed'),'true');
-    await first.locator('.video-episode-play').nth(1).focus();
-    assert.match(await first.locator('[data-episode-description]').textContent(),/No description available/);
-    await first.locator('[data-episode-index="0"]').focus();
-    await page.keyboard.press('Enter');
+    const overview=first.locator('.video-episode-overview');
+    assert.equal(await overview.isVisible(),true);
+    const before=await cards.first().evaluate(e=>e.getBoundingClientRect().top+scrollY);
+    if(width===390) await cards.nth(1).getByRole('button',{name:/Preview description/}).tap(); else await first.locator('[data-episode-index="1"]').hover();
+    const after=await cards.first().evaluate(e=>e.getBoundingClientRect().top+scrollY);
+    console.log(`${width}px first card y: long=${before}, short=${after}`);
+    assert.ok(Math.abs(before-after)<1, 'collapsed preview must not shift episode cards');
+    await page.mouse.move(0,0);
+    await first.locator('[data-episode-index="0"]').evaluate(e=>e.focus({preventScroll:true}));
+    const toggle=overview.locator('[data-episode-toggle]');
+    assert.equal(await toggle.textContent(),'Show full description');
+    if(width===390) await toggle.tap(); else {await toggle.evaluate(e=>e.focus({preventScroll:true})); await page.keyboard.press('Enter');}
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    assert.equal(await overview.locator('[data-episode-description]').evaluate(e=>e.clientHeight===e.scrollHeight),true);
+    if(width===390) await toggle.tap(); else await page.keyboard.press('Space');
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
     assert.equal(await page.locator('#video-player').evaluate(e=>e.open),false);
-    await page.locator('.video-season>summary').nth(1).click();
-    const second=page.locator('.video-season').nth(1);
-    await second.locator('[data-episode-index]').waitFor();
-    assert.match(await second.locator('[data-episode-description]').textContent(),/Season two/);
-    assert.equal(await first.locator('[data-episode-index="0"]').getAttribute('aria-pressed'),'true');
-    await page.selectOption('#video-layout','list');
-    await second.locator('[data-episode-index]').click();
+    assert.match(await overview.locator('[data-episode-description]').textContent(),/long readable/);
+    assert.equal(await page.locator('.video-episode-play').count(),0);
+    assert.equal(await cards.first().locator('.video-progress').count(),1);
+    assert.equal(await cards.first().getByRole('button',{name:/Play/}).count(),1);
     assert.equal(await page.locator('#video-player').evaluate(e=>e.open),false);
+    if(width===390) await first.locator('[data-episode-index="1"]').tap();
+    else { await first.locator('[data-episode-index="1"]').focus(); await page.keyboard.press('Enter'); }
+    assert.equal(await page.locator('#video-player').evaluate(e=>e.open),true);
     assert.equal(await page.evaluate(()=>window.calls.some(c=>c.method!=='GET')),false);
-    await second.locator('.video-episode-play').click();
+    await page.evaluate(async()=>{document.querySelector('#video-player').close(); await window.controller.load('fixture','',true,'movies');});
+    const generic=page.locator('#videos>.video-item').first();
+    assert.equal(await generic.locator('button').count(),1);
+    assert.equal(await generic.locator('.video-progress').count(),1);
+    if(width===390) await generic.locator('button').tap(); else await generic.locator('button').click();
     assert.equal(await page.locator('#video-player').evaluate(e=>e.open),true);
     assert.deepEqual(errors,[]);
-    console.log(`Episode selection, seasons, empty description and list layout passed at ${width}px`);
+    console.log(`Episode preview, expansion and direct playback passed at ${width}px`);
     await page.close();
   }
 } finally {await browser.close()}
