@@ -5,7 +5,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import net.kdhmedia.bobobooks.video.*
 import org.junit.Assert.assertEquals
@@ -89,14 +88,14 @@ class MobileMovieDetailTest {
         assertEquals("Open Movie", action.label)
     }
 
-    @Test fun continueWatchingStillPlaysImmediately() {
+    @Test fun libraryDoesNotRepeatContinueWatching() {
         val movie = VideoItem("id", "lib", "Movie", "", 0, 0, 100.0, "", "stream", "", 20.0, emptyList())
-        var plays = 0
         compose.setContent { MaterialTheme {
             VideoScreen(VideoState(libraryId = "lib", libraryKind = "movies", items = listOf(movie), continueWatching = listOf(movie)), { it }, null,
-                {}, {}, {}, {}, {}, {}, { plays++ }, {}, { _, _ -> }, {}, {}, {})
+                {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {})
         } }
-        compose.onAllNodesWithText("Movie")[0].performClick()
-        assertEquals(1, plays)
+        compose.onNodeWithText("Continue watching").assertDoesNotExist()
+        compose.onNodeWithText("Movie").performClick()
+        compose.onNodeWithText("Resume").assertIsDisplayed()
     }
 }

@@ -1,6 +1,22 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.115",
+      "date": "2026-11-13",
+      "changes": [
+        "Phone video show details feature a poster-led header and readable episode rows; Continue Watching remains on Home instead of repeating in video libraries"
+      ]
+    },
+    {
+      "component": "web",
+      "version": "2026.11.66",
+      "date": "2026-11-13",
+      "changes": [
+        "Video episodes use clearer descriptions and mobile-friendly rows with separate preview and play actions"
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.65",
       "date": "2026-11-13",

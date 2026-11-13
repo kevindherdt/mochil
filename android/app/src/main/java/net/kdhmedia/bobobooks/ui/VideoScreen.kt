@@ -111,6 +111,10 @@ fun VideoScreen(
     val openOrPlay: (VideoItem) -> Unit = { item ->
         if (state.libraryKind == "movies" && state.selectedShow == null) selectedMovie = item else onPlay(item)
     }
+    val openShowWithoutHiddenSearch: (VideoShow) -> Unit = { show ->
+        if (state.query.isNotBlank()) onSearch("")
+        onOpenShow(show)
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (usesMediaTwoPane(maxWidth.value.toInt(), state.selectedShow != null)) {
             BackHandler(onBack = onCloseShow)
@@ -122,13 +126,13 @@ fun VideoScreen(
                             Icon(if (state.layout == VideoLayout.Covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (state.layout == VideoLayout.Covers) "Use list view" else "Use cover view")
                         }
                     }
-                    VideoRoot(state.copy(selectedShow = null, selectedSeason = null, items = emptyList(), continueWatching = emptyList(), loading = false, error = null), artworkUrl, authorizationHeader, onOpenShow, onPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems)
+                    VideoRoot(state.copy(selectedShow = null, selectedSeason = null, items = emptyList(), continueWatching = emptyList(), loading = false, error = null), artworkUrl, authorizationHeader, openShowWithoutHiddenSearch, onPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems)
                 }
                 VerticalDivider()
                 Box(Modifier.weight(.57f)) { VideoSinglePane(state, artworkUrl, authorizationHeader, onOpenShow, onCloseShow, onSeason, onLayout, onSearchOpen, onSearch, onPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems, onRetry) }
             }
         } else {
-            VideoSinglePane(state, artworkUrl, authorizationHeader, onOpenShow, onCloseShow, onSeason, onLayout, onSearchOpen, onSearch, openOrPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems, onRetry, onPlay)
+            VideoSinglePane(state, artworkUrl, authorizationHeader, openShowWithoutHiddenSearch, onCloseShow, onSeason, onLayout, onSearchOpen, onSearch, openOrPlay, onDismissContinueWatching, onSetWatched, onLoadMoreShows, onLoadMoreItems, onRetry, onPlay)
         }
     }
 }
@@ -152,18 +156,13 @@ private fun VideoSinglePane(
     onRetry: () -> Unit,
     onContinuePlay: (VideoItem) -> Unit = onPlay,
 ) {
+    state.selectedShow?.let { show ->
+        BackHandler(onBack = onCloseShow)
+        MobileShowDetail(show, state, artworkUrl, authorizationHeader, onCloseShow, onSeason, onPlay, onSetWatched, onLoadMoreItems, onRetry)
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         VideoToolbar(state, onLayout, onSearchOpen, onSearch)
-        state.selectedShow?.let { show ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onCloseShow) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to shows") }
-                Text(show.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            VideoCastRow(state.details["show:${show.sourceName}"], artworkUrl, authorizationHeader, television = false)
-            if (show.seasons.size > 1) LazyRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowItems(show.seasons) { season -> FilterChip(selected = state.selectedSeason == season, onClick = { onSeason(season) }, label = { Text(if (season == 0) "Specials" else "Season $season") }) }
-            }
-        }
         when {
             state.loading -> AccessibleLoadingIndicator("Loading videos", Modifier.fillMaxSize())
             state.error != null -> Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
@@ -175,6 +174,68 @@ private fun VideoSinglePane(
                 Text("No videos found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> VideoItems(state, artworkUrl, authorizationHeader, onPlay, onSetWatched, onLoadMoreItems, onLoadMoreItems)
+        }
+    }
+}
+
+@Composable
+private fun MobileShowDetail(
+    show: VideoShow, state: VideoState, artworkUrl: (String) -> String, auth: String?,
+    onBack: () -> Unit, onSeason: (Int) -> Unit, onPlay: (VideoItem) -> Unit,
+    onSetWatched: (VideoItem, Boolean) -> Unit, onMore: () -> Unit, onRetry: () -> Unit,
+) {
+    val details = state.details["show:${show.sourceName}"]
+
+    LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "show-header") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to shows") }
+                    Text("Shows", style = MaterialTheme.typography.titleMedium)
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    AuthenticatedArtwork(show.artworkPath.takeIf(String::isNotBlank)?.let(artworkUrl).orEmpty(), auth, show.name, Modifier.width(110.dp).aspectRatio(2f / 3f))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(show.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        details?.let { value ->
+                            val facts = tvFactsLine(0, value)
+                            if (facts.isNotBlank()) Text(facts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            value.certification.takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                        }
+
+                    }
+                }
+                if (show.overview.isNotBlank()) Text(show.overview, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
+                VideoCastRow(details, artworkUrl, auth, television = false)
+                if (show.seasons.size > 1) LazyRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowItems(show.seasons) { season -> FilterChip(selected = state.selectedSeason == season, onClick = { onSeason(season) }, label = { Text(if (season == 0) "Specials" else "Season $season") }) }
+                }
+                Text(state.selectedSeason?.let { if (it == 0) "Specials" else "Season $it" } ?: "Episodes", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        when {
+            state.loading -> item { AccessibleLoadingIndicator("Loading videos", Modifier.fillMaxWidth().height(100.dp)) }
+            state.error != null -> item { VideoPagingError(state.error, onRetry) }
+            state.items.isEmpty() -> item { Text("No videos found.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else -> {
+                rowItems(state.items, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { episode ->
+                    VideoItemActionSurface(episode, onPlay, onSetWatched, openDetails = false) { actionModifier ->
+                        Row(actionModifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.width(128.dp).aspectRatio(16f / 9f)) {
+                                AuthenticatedArtwork(artworkUrl(episode.artworkPath), auth, episode.displayTitle, Modifier.fillMaxSize())
+                                episode.caption().fraction?.let { ThinProgress({ it }, Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomCenter)) }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(episode.displayTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(listOf(tvEpisodeLabel(episode), episode.caption().text.takeIf { episode.finished || episode.resumeSeconds > 0 || !episode.playable }.orEmpty()).filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (episode.overview.isNotBlank()) Text(episode.overview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                videoPaging(state, onMore, onMore)
+            }
         }
     }
 }
@@ -199,53 +260,11 @@ private fun VideoToolbar(state: VideoState, onLayout: (VideoLayout) -> Unit, onS
 @Composable
 private fun VideoRoot(state: VideoState, artworkUrl: (String) -> String, authorizationHeader: String?, onOpen: (VideoShow) -> Unit, onPlay: (VideoItem) -> Unit, onDismissContinueWatching: (VideoItem) -> Unit, onSetWatched: (VideoItem, Boolean) -> Unit, onLoadMoreShows: () -> Unit, onLoadMoreItems: () -> Unit, onContinuePlay: (VideoItem) -> Unit = onPlay) {
     Column(Modifier.fillMaxSize()) {
-        if (state.continueWatching.isNotEmpty() && state.query.isBlank()) ContinueWatching(state.continueWatching, artworkUrl, authorizationHeader, onContinuePlay, onDismissContinueWatching)
         if (state.shows.isNotEmpty()) {
             if (state.layout == VideoLayout.Covers) VideoShowGrid(state, artworkUrl, authorizationHeader, onOpen, onLoadMoreShows, onLoadMoreShows, Modifier.weight(1f))
             else VideoShowList(state, artworkUrl, authorizationHeader, onOpen, onLoadMoreShows, onLoadMoreShows, Modifier.weight(1f))
         } else {
             VideoItems(state, artworkUrl, authorizationHeader, onPlay, onSetWatched, onLoadMoreItems, onLoadMoreItems, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun ContinueWatching(items: List<VideoItem>, artworkUrl: (String) -> String, authorizationHeader: String?, onPlay: (VideoItem) -> Unit, onDismiss: (VideoItem) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Continue watching", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)) {
-            rowItems(items, key = { "continue:${it.libraryId}:${it.id}" }) { item ->
-                var menuExpanded by remember(item.libraryId, item.id) { mutableStateOf(false) }
-                Box {
-                    Column(
-                        Modifier.width(168.dp)
-                            .combinedClickable(
-                                onClickLabel = "Play ${item.displayTitle}",
-                                onLongClickLabel = "More options",
-                                role = Role.Button,
-                                onClick = { onPlay(item) },
-                                onLongClick = { menuExpanded = true },
-                            )
-                            .semantics {
-                                customActions = listOf(CustomAccessibilityAction("Remove from Home") {
-                                    onDismiss(item)
-                                    true
-                                })
-                            },
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                        ThinProgress({ item.progressFraction }, Modifier.fillMaxWidth().height(2.dp))
-                        Text(item.displayTitle, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("Remove from Home") }, onClick = {
-                            menuExpanded = false
-                            onDismiss(item)
-                        })
-                    }
-                }
-            }
         }
     }
 }

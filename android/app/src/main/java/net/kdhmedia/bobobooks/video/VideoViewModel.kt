@@ -50,7 +50,15 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         else if (mutableState.value.selectedShow == null) loadRoot()
         else loadItems(mutableState.value.selectedShow, mutableState.value.selectedSeason)
     }
-    fun refreshAfterPlayback() { if (mutableState.value.libraryId.isNotBlank() && mutableState.value.selectedShow == null) loadRoot() }
+    fun refreshAfterPlayback() {
+        val current = mutableState.value
+        if (current.libraryId.isBlank()) return
+        if (current.selectedShow == null) loadRoot()
+        else {
+            mutableState.value = current.copy(loading = true, error = null)
+            loadItems(current.selectedShow, current.selectedSeason)
+        }
+    }
 
     fun setLayout(layout: VideoLayout) {
         val current = mutableState.value
