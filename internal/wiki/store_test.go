@@ -169,3 +169,30 @@ func TestEmptyFoldersPersistAndDeduplicate(t *testing.T) {
 		t.Fatalf("reopened: %#v", got)
 	}
 }
+
+func TestStoreRefusesToSavePastItsOwnReadLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "wiki.json")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Create("acct", "First", "body"); err != nil {
+		t.Fatal(err)
+	}
+	original := maxStateBytes
+	maxStateBytes = 64
+	if _, err := store.Create("acct", "Second", "a body that no longer fits"); err == nil {
+		t.Fatal("a write that exceeds the read limit must be refused, not saved")
+	}
+	if pages := store.List("acct", false); len(pages) != 1 {
+		t.Fatalf("pages = %d, want 1 (a refused page must not stay in memory)", len(pages))
+	}
+	maxStateBytes = original
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatalf("a stored file must always be readable again: %v", err)
+	}
+	if pages := reopened.List("acct", false); len(pages) != 1 {
+		t.Fatalf("reopened pages = %d, want 1", len(pages))
+	}
+}

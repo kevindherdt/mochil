@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.71",
+      "date": "2026-11-13",
+      "fixed": [
+        "Notes refuse to save a state file larger than the store can read back, so a restart no longer opens an empty notes store after a large save.",
+        "Undoing a Library Editor batch keeps its token when the undo fails, so retrying works instead of reporting the change as no longer undoable."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.70",
       "date": "2026-11-13",
       "fixed": [

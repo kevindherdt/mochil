@@ -22,8 +22,11 @@ const (
 	maxFolders      = 10000
 	maxContentBytes = 2 << 20
 	maxHistory      = 50
-	maxStateBytes   = 128 << 20
 )
+
+// maxStateBytes is the largest state file the store will read. Writes enforce the
+// same limit, so a successful save can never produce a file Open would refuse.
+var maxStateBytes int64 = 128 << 20
 
 var (
 	ErrNotFound  = errors.New("wiki page not found")
@@ -397,6 +400,9 @@ func (s *Store) saveLocked() error {
 	b, err := json.MarshalIndent(s.data, "", "  ")
 	if err != nil {
 		return err
+	}
+	if int64(len(b)) > maxStateBytes {
+		return fmt.Errorf("wiki state would exceed its %d byte limit", maxStateBytes)
 	}
 	f, err := os.CreateTemp(filepath.Dir(s.path), "wiki-*.tmp")
 	if err != nil {

@@ -1,65 +1,22 @@
 package web
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"opdshelf/internal/catalog"
 	"opdshelf/internal/customcolumns"
 )
 
 const (
-	editorMaximumBody   = 1 << 20
-	editorMaximumPage   = 1000
-	editorMaximumEdits  = 2000
-	editorUndoRemembers = 20
+	editorMaximumBody  = 1 << 20
+	editorMaximumPage  = 1000
+	editorMaximumEdits = 2000
 )
-
-// editorUndo keeps the last few batches so a bulk edit can be taken back. It lives in memory: after a restart the
-// batch can no longer be undone, but each book can still be reset to its files.
-type editorUndo struct {
-	mu    sync.Mutex
-	order []string
-	undo  map[string]func() error
-}
-
-func (u *editorUndo) remember(undo func() error) string {
-	raw := make([]byte, 8)
-	_, _ = rand.Read(raw)
-	token := hex.EncodeToString(raw)
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	if u.undo == nil {
-		u.undo = map[string]func() error{}
-	}
-	u.undo[token] = undo
-	u.order = append(u.order, token)
-	for len(u.order) > editorUndoRemembers {
-		delete(u.undo, u.order[0])
-		u.order = u.order[1:]
-	}
-	return token
-}
-
-func (u *editorUndo) take(token string) (func() error, bool) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	// An undo restores the state as it was before its batch, so only the newest batch can be taken back safely.
-	if len(u.order) == 0 || u.order[len(u.order)-1] != token {
-		return nil, false
-	}
-	undo := u.undo[token]
-	delete(u.undo, token)
-	u.order = u.order[:len(u.order)-1]
-	return undo, true
-}
 
 type editorRow struct {
 	ID          string   `json:"id"`
@@ -535,16 +492,19 @@ func (m *multiServer) editorUndoRequest(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "The request could not be read.", http.StatusBadRequest)
 		return
 	}
-	undo, ok := m.editorUndo.take(req.Token)
+	// The token is only consumed once the undo actually applied, so a transient
+	// storage failure leaves the batch retryable instead of answering 410.
+	m.metadataApplyMu.Lock()
+	defer m.metadataApplyMu.Unlock()
+	undo, ok := m.editorUndo.peek(req.Token)
 	if !ok {
 		http.Error(w, "That change can no longer be undone.", http.StatusGone)
 		return
 	}
-	m.metadataApplyMu.Lock()
-	defer m.metadataApplyMu.Unlock()
 	if err := undo(); err != nil {
 		http.Error(w, "The change could not be undone.", http.StatusInternalServerError)
 		return
 	}
+	m.editorUndo.drop(req.Token)
 	writeJSON(w, http.StatusOK, map[string]bool{"undone": true})
 }
