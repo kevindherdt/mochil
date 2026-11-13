@@ -382,6 +382,10 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "That field cannot be edited.", http.StatusBadRequest)
 				return
 			}
+			if calibreOwnsMetadata(lib) && editorMatchInputs[field] {
+				http.Error(w, calibreOwnsMetadataMessage, http.StatusConflict)
+				return
+			}
 			value = strings.TrimSpace(value)
 			if field == "series_index" && value != "" {
 				if number, err := strconv.ParseFloat(value, 64); err != nil || number <= 0 {
@@ -409,6 +413,10 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, id := range req.Reset {
+		if calibreOwnsMetadata(lib) {
+			http.Error(w, calibreOwnsMetadataMessage, http.StatusConflict)
+			return
+		}
 		book, found := lib.Store.Book(id)
 		if !found {
 			http.Error(w, "A book in the request is not in this library.", http.StatusBadRequest)
@@ -462,6 +470,7 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 		}
 		undos = append(undos, undo)
 	}
+	m.forgetEditorMatches(lib, apply, resets, req.Reset)
 	rated := ratedBooks(apply, resets, req.Reset)
 	account := m.readingAccount(r)
 	token := m.editorUndo.remember(func() error {

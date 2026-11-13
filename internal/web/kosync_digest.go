@@ -22,6 +22,10 @@ type koSyncDigests struct {
 	waiting   map[string]waitingKoSync
 }
 
+// waitingKoSyncKey scopes a pending update to one user: two readers syncing the
+// same document must both be replayed, so the document alone is not a key.
+func waitingKoSyncKey(username, document string) string { return username + "\x00" + document }
+
 // waitingKoSync is the newest update for a document that matched no book yet.
 type waitingKoSync struct {
 	username string
@@ -132,8 +136,9 @@ func (m *multiServer) noteUnmatchedKoSync(username string, progress koSyncProgre
 	if d.waiting == nil {
 		d.waiting = make(map[string]waitingKoSync)
 	}
-	if _, known := d.waiting[progress.Document]; known || len(d.waiting) < maximumWaitingKoSync {
-		d.waiting[progress.Document] = waitingKoSync{username: username, progress: progress}
+	key := waitingKoSyncKey(username, progress.Document)
+	if _, known := d.waiting[key]; known || len(d.waiting) < maximumWaitingKoSync {
+		d.waiting[key] = waitingKoSync{username: username, progress: progress}
 	}
 	if d.told == nil {
 		d.told = make(map[string]time.Time)

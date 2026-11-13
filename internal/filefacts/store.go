@@ -71,6 +71,22 @@ func (s *Store[T]) Put(library, book string, size int64, modified time.Time, val
 	s.data.Books[library][book] = entry[T]{Value: value, Size: size, Modified: modified}
 }
 
+// Remove forgets what was learned about one book, so the next lookup redoes it.
+// The rest of the cache is untouched.
+func (s *Store[T]) Remove(library, book string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	books, ok := s.data.Books[library]
+	if !ok {
+		return false
+	}
+	if _, ok := books[book]; !ok {
+		return false
+	}
+	delete(books, book)
+	return true
+}
+
 // saveTestHook lets tests observe Save() while it still holds the lock, mid-write -- nil and free in
 // production. It exists to prove the lock covers the entire write, not just the marshal.
 var saveTestHook func()

@@ -102,3 +102,25 @@ func TestSaveHoldsTheLockForTheWholeWriteNotJustTheMarshal(t *testing.T) {
 		t.Fatal("the second Save's data must survive on disk, not be lost to an out-of-order write")
 	}
 }
+
+func TestRemoveForgetsOneBookWithoutTouchingTheRest(t *testing.T) {
+	store, err := Open[int](filepath.Join(t.TempDir(), "facts.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	modified := time.Unix(1700000000, 0)
+	store.Put("lib", "one", 10, modified, 1)
+	store.Put("lib", "two", 20, modified, 2)
+	if !store.Remove("lib", "one") {
+		t.Fatal("Remove must report the entry it dropped")
+	}
+	if _, ok := store.Get("lib", "one", 10, modified); ok {
+		t.Fatal("a removed entry must not be returned")
+	}
+	if value, ok := store.Get("lib", "two", 20, modified); !ok || value != 2 {
+		t.Fatalf("other entries must survive: %v %v", value, ok)
+	}
+	if store.Remove("lib", "missing") {
+		t.Fatal("removing an unknown book must report false")
+	}
+}

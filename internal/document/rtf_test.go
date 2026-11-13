@@ -102,3 +102,26 @@ func TestDecodeRTFCombinesSurrogatePairs(t *testing.T) {
 		t.Fatalf("lone high surrogate = %q", lone)
 	}
 }
+
+func TestDecodeRTFSkipsBinaryPayloads(t *testing.T) {
+	// \bin4 covers "ab}c": the brace inside the payload must not close the group.
+	got, err := decodeRTF([]byte(`{\rtf1{\pict\bin4 ab}c}tail}`), 1024)
+	if err != nil || string(got) != "tail" {
+		t.Fatalf("binary payload = %q, %v", got, err)
+	}
+	if _, err := decodeRTF([]byte(`{\rtf1{\pict\bin9999 short}`), 1024); !errors.Is(err, ErrTextMalformed) {
+		t.Fatalf("a truncated binary payload must be refused, got %v", err)
+	}
+}
+
+func TestDecodeRTFHonoursTheDeclaredCodePage(t *testing.T) {
+	// "Привет" in Windows-1251, the code page the document declares.
+	got, err := decodeRTF([]byte(`{\rtf1\ansi\ansicpg1251 \'cf\'f0\'e8\'e2\'e5\'f2}`), 1024)
+	if err != nil || string(got) != "Привет" {
+		t.Fatalf("cp1251 = %q, %v", got, err)
+	}
+	// Without a declaration the historical Windows-1252 reading must not change.
+	if plain, err := decodeRTF([]byte(`{\rtf1 Caf\'e9}`), 1024); err != nil || string(plain) != "Café" {
+		t.Fatalf("default code page = %q, %v", plain, err)
+	}
+}

@@ -2,6 +2,20 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.73",
+      "date": "2026-11-13",
+      "fixed": [
+        "RTF documents are read in the code page they declare, so Cyrillic and other non-Western text no longer comes out as Windows-1252 mojibake.",
+        "RTF binary picture payloads are skipped instead of being parsed as document structure, so a readable document no longer fails to open because it contains an image.",
+        "KOReader progress waiting for a book to be indexed is queued per reader, so two people syncing the same document both reach the dashboard.",
+        "The Library Editor forgets a cached Hardcover lookup when a title, author, series or ISBN changes, so a corrected book is looked up again instead of reusing the old candidate."
+      ],
+      "changes": [
+        "The Library Editor no longer writes metadata that Calibre owns. Title, authors, series, ISBN and whole-book resets are refused for a Calibre library with an explanation, while other fields and libraries are unchanged."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.72",
       "date": "2026-11-13",
       "fixed": [
