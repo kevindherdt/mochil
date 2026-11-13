@@ -37,7 +37,8 @@ test("vault collapse always leaves an external reopen control", () => {
 
 test("leaving a vault for video or audio restores normal page scrolling", () => {
   assert.doesNotMatch(app, /^import .*document-library\.js/m);
-  assert.match(deferredRoutes, /import\("\.\/document-library\.js\?v=82"\)/);
+  // Any asset version: pinning one here turns every cache-bust into a test failure.
+  assert.match(deferredRoutes, /import\("\.\/document-library\.js\?v=\d+"\)/);
   assert.match(deferredRoutes, /mountDocumentLibrary\(document\)/);
   const videoBranch = router.slice(
     router.indexOf("if (isVideoLibrary())"),

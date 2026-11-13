@@ -73,3 +73,8 @@
    track, so the bar takes that track and lets its column (above) centre on the text. */
 .vault-workspace .vault-pane.vault-document>header.vault-notebar{grid-column:1;width:auto;margin-inline:0}
 
+/* The bar no longer lays out its own contents: .vault-notebar-column carries the grid, so the
+   bar only spans the pane. Without this the live pane's grid rules above still apply to the bar
+   and squeeze that column into one auto track. */
+.vault-workspace .vault-pane.vault-live-pane>header.vault-notebar{display:block;grid-template-columns:none;grid-template-rows:none;min-height:auto;padding:0}
+

@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.86",
+      "date": "2026-11-13",
+      "fixed": [
+        "The note bar's alignment is limited to the reading view: opening a note for editing brings its formatting toolbar back to full width instead of squeezing fourteen buttons into a 148px strip."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.85",
       "date": "2026-11-13",
       "fixed": [

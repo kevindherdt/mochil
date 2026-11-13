@@ -68,5 +68,8 @@ body.vault-reading #document-index{padding-inline:0}
    horizontal padding sits outside the 46rem column, so a narrow window keeps its edge air
    while a wide one lines the contents up with the text. */
 .vault-workspace .vault-pane>header.vault-notebar{display:block;width:auto;min-height:0;padding:0}
-.vault-workspace .vault-pane>header.vault-notebar>.vault-notebar-column{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:0 12px;box-sizing:border-box;width:min(46rem,calc(100% - 28px));min-height:46px;margin-inline:auto;padding-inline:0}
+.vault-workspace .vault-pane>header.vault-notebar>.vault-notebar-column{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:0 12px;box-sizing:border-box;width:100%;min-height:46px;margin-inline:0;padding-inline:20px}
+/* Only the reading view has a text column for the bar to line up with; the editor and the
+   tag/graph views keep the bar full width, which is what their toolbars need. */
+.vault-workspace .vault-pane.vault-document>header.vault-notebar>.vault-notebar-column{width:min(46rem,calc(100% - 28px));padding-inline:0;margin-inline:auto}
 
