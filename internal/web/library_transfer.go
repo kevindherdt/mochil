@@ -27,7 +27,8 @@ type transferRow struct {
 
 // editorTransfer moves or copies books from one folder library to another. The book keeps its path, so its place in
 // the other library is predictable; edits, custom columns and (for a move) everyone's reading place go with it. With
-// preview it only says what would happen. Otherwise it does it, and the answer carries a token to undo it.
+// preview it only says what would happen. Otherwise it records the transfer, applies it step by step, and answers a
+// token to undo it; a step that fails leaves the record open and the answer is 409, never a quiet success.
 func (m *multiServer) editorTransfer(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
@@ -64,6 +65,7 @@ func (m *multiServer) editorTransfer(w http.ResponseWriter, r *http.Request) {
 	entries := make([]transfer.Entry, 0, len(input.IDs))
 	rows := make([]transferRow, 0, len(input.IDs))
 	ids := make(map[string]string, len(input.IDs))
+	paths := make([]string, 0, len(input.IDs))
 	for _, id := range input.IDs {
 		book, exists := byID[id]
 		if !exists {
@@ -73,6 +75,7 @@ func (m *multiServer) editorTransfer(w http.ResponseWriter, r *http.Request) {
 		entries = append(entries, transfer.Entry{Source: book.Path, Target: book.Path})
 		rows = append(rows, transferRow{ID: id, Title: book.Title, Path: book.Path})
 		ids[id] = catalog.BookID(book.Path)
+		paths = append(paths, book.Path)
 	}
 	blocked := 0
 	for i, problem := range mover.Check(entries) {
@@ -88,53 +91,62 @@ func (m *multiServer) editorTransfer(w http.ResponseWriter, r *http.Request) {
 	m.metadataApplyMu.Lock()
 	defer m.metadataApplyMu.Unlock()
 	move := input.Mode == "move"
-	done, err := mover.Run(entries, move)
+	// Record the intent before the first write. An entry that stays open names
+	// the steps still missing, and reconcile finishes them later; without it a
+	// failure would leave files in one library and their bookkeeping in another.
+	journal, err := m.transfers()
 	if err != nil {
-		_ = mover.Undo(done, move)
-		http.Error(w, "Nothing was changed: "+err.Error(), http.StatusConflict)
+		http.Error(w, "Nothing was changed: the transfer could not be recorded. "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	undos := []func() error{func() error { return mover.Undo(done, move) }}
-	if undo, err := m.metadataOverrides.Transfer(from.ID, to.ID, ids, move); err == nil {
+	entry, err := journal.begin(transferJournalEntry{
+		From:    from.ID,
+		To:      to.ID,
+		Mode:    input.Mode,
+		Books:   ids,
+		Paths:   paths,
+		Skipped: transferSkippedSteps(input.Mode),
+	})
+	if err != nil {
+		http.Error(w, "Nothing was changed: the transfer could not be recorded. "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	undos := make([]func() error, 0, len(transferStepsInOrder))
+	for _, step := range m.transferSteps(from, to, ids, paths, move) {
+		undo, applyErr := step.apply()
+		if applyErr == nil {
+			applyErr = journal.markDone(entry.ID, step.name)
+		}
+		if applyErr != nil {
+			// The entry stays open on purpose: reconcile replays the steps that
+			// are not recorded as done, and every step is written to be replayed.
+			_ = journal.fail(entry.ID, step.name, applyErr)
+			writeTransferIncomplete(w, step.name, applyErr)
+			return
+		}
 		undos = append(undos, undo)
 	}
-	if m.customColumns != nil {
-		carried, cleared := map[string]map[string]string{}, map[string]map[string]string{}
-		for oldID, values := range m.customColumns.Library(from.ID) {
-			if newID, moving := ids[oldID]; moving {
-				carried[newID] = values
-				cleared[oldID] = map[string]string{}
-				for column := range values {
-					cleared[oldID][column] = ""
-				}
-			}
-		}
-		if len(carried) > 0 {
-			if undo, err := m.customColumns.Set(to.ID, carried); err == nil {
-				undos = append(undos, undo)
-			}
-			if move {
-				if undo, err := m.customColumns.Set(from.ID, cleared); err == nil {
-					undos = append(undos, undo)
-				}
-			}
-		}
+	if err := journal.finish(entry.ID); err != nil {
+		// Every step is in place, but the journal still lists the transfer, so
+		// no undo token is handed out. Reconcile will replay it (a no-op now)
+		// and clear the entry.
+		writeTransferIncomplete(w, "journal", err)
+		return
 	}
-	if move && m.reading != nil {
-		if undo, err := m.reading.Transfer(from.ID, to.ID, ids); err == nil {
-			undos = append(undos, undo)
-		}
-	}
-	token := m.editorUndo.remember(func() error {
-		var first error
-		for i := len(undos) - 1; i >= 0; i-- {
-			if err := undos[i](); err != nil && first == nil {
-				first = err
-			}
-		}
-		return first
-	})
+	token := m.editorUndo.remember(reverseTransferUndos(undos))
 	writeJSON(w, http.StatusOK, map[string]any{"done": len(entries), "mode": input.Mode, "to": to.Name, "token": token, "rescan": []string{from.ID, to.ID}})
+}
+
+// writeTransferIncomplete answers a transfer whose steps did not all finish.
+// The status is 409, not 200: the caller must know that the move is recorded
+// rather than complete, and that the server will finish it by itself.
+func writeTransferIncomplete(w http.ResponseWriter, step string, err error) {
+	writeJSON(w, http.StatusConflict, map[string]any{
+		"failed":   step,
+		"error":    err.Error(),
+		"recorded": true,
+		"message":  "The transfer is recorded and will be completed automatically.",
+	})
 }
 
 // transferTargets lists the libraries books from this one can be moved or copied to: other ordinary folders of books.

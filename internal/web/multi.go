@@ -125,6 +125,9 @@ type MultiConfig struct {
 	AndroidDiagnosticsState      string
 	ManagedIngest                *ingest.Executor
 	AccountsState                string
+	// TransferJournalState is the file that records transfers whose bookkeeping
+	// steps have not all finished, so they can be completed after a restart.
+	TransferJournalState string
 }
 
 type SettingsApplyResult = settingssvc.ApplyResult
@@ -212,16 +215,28 @@ type multiServer struct {
 	backgroundJobs         *jobs.Pool
 	runtimeJobs            *jobs.Pool
 	scanLibrary            func(string) (string, error)
+	transferJournalOnce    sync.Once
+	transferJournal        *transferJournal
+	transferJournalErr     error
 }
 
 type managedHandler struct {
 	http.Handler
-	close func()
+	close     func()
+	reconcile func()
 }
 
 func (h *managedHandler) Close() {
 	if h.close != nil {
 		h.close()
+	}
+}
+
+// ReconcileTransfers lets the process's scan scheduler finish interrupted
+// library transfers on the same schedule as the catalogue rescan.
+func (h *managedHandler) ReconcileTransfers() {
+	if h.reconcile != nil {
+		h.reconcile()
 	}
 }
 
@@ -299,6 +314,12 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 	if err := m.configureLibraries(cfg, logger); err != nil {
 		return nil, err
 	}
+	// Open the transfer journal before serving and finish anything a previous
+	// run left behind: the stores are open and the libraries are known now.
+	if _, err := m.transfers(); err != nil {
+		return nil, err
+	}
+	m.reconcileTransfers()
 	var handler http.Handler = m
 	if cfg.Username != "" {
 		sessions := cfg.Sessions
@@ -329,7 +350,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		})
 	}
 	built = true
-	return &managedHandler{Handler: handler, close: m.close}, nil
+	return &managedHandler{Handler: handler, close: m.close, reconcile: m.reconcileTransfers}, nil
 }
 
 func (m *multiServer) close() {

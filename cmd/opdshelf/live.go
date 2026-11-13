@@ -40,6 +40,10 @@ type liveApplication struct {
 	scans    scanScheduler
 	scanJobs *jobs.Pool
 	sessions *web.SessionContinuity
+	// reconcile finishes library transfers that were recorded but not completed.
+	// It rides on the catalogue rescan so a repaired transfer is scanned and
+	// published by the same tick.
+	reconcile func()
 }
 
 func (a *liveApplication) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -163,6 +167,7 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		TMDBToken:                    runtime.tmdbToken,
 		HardcoverToken:               runtime.hardcoverToken,
 		ManagedIngest:                managedIngest,
+		TransferJournalState:         filepath.Join(runtime.cacheDirectory, "library-transfers.json"),
 		SubtitleExtractor:            subtitles,
 		HLS:                          hls,
 		VideoArtwork:                 videoArtwork,
@@ -197,6 +202,9 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 			audioAnalysis.Close()
 		}
 		return nil, err
+	}
+	if reconciler, ok := handler.(interface{ ReconcileTransfers() }); ok {
+		a.reconcile = reconciler.ReconcileTransfers
 	}
 	return handler, nil
 }
@@ -390,9 +398,15 @@ func (a *liveApplication) resetScans(runtime runtimeConfig) {
 		byInterval[every] = append(byInterval[every], library)
 	}
 	plans := make([]scanPlan, 0, len(byInterval))
+	reconcile := a.reconcile
 	for interval, libraries := range byInterval {
 		libraries := libraries
 		plans = append(plans, scanPlan{interval, func() {
+			// Finish recorded transfers before scanning, so files this tick moves
+			// are picked up by the scans it schedules.
+			if reconcile != nil {
+				reconcile()
+			}
 			for _, library := range libraries {
 				a.scheduleLibraryScan(library, runtime.libraryFingerprints[library.ID])
 			}

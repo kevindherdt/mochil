@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.87",
+      "date": "2026-11-13",
+      "fixed": [
+        "Moving books between libraries can no longer leave a half-finished transfer that reports success: the move is written down before anything changes, every step is recorded as it lands, and a step that fails answers with which step stopped instead of claiming the whole thing worked.",
+        "An interrupted transfer finishes itself: the recorded move is replayed at startup and with the ten-minute rescan, so reading positions, metadata and custom columns end up with the books that moved rather than staying behind in the old library."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.86",
       "date": "2026-11-13",
       "fixed": [
