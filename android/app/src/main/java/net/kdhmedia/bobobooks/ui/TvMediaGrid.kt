@@ -230,7 +230,7 @@ internal fun TvWideMediaCard(
     val shape = RoundedCornerShape(14.dp)
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(70.dp)
+        modifier = Modifier.fillMaxWidth().height(88.dp)
             .then(if (isRemembered && rememberedCardFocus != null) Modifier.focusRequester(rememberedCardFocus) else if (rememberedCardFocus == null && focusIdentity != null) Modifier.focusRequester(standaloneFocus) else Modifier)
             .tvRemoteLongPress(onLongClick != null) { onLongClick?.invoke() }
             .onFocusChanged {

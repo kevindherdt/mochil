@@ -10,6 +10,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,6 +21,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 
@@ -100,7 +104,7 @@ fun BoboBooksTheme(selection: AppThemeSelection? = null, glow: Boolean = true, c
         LocalReduceMotion provides chosen.reduceMotion,
         LocalEInkPalette provides (chosen.palette == AppPalette.EInk),
     ) {
-        MaterialTheme(colorScheme = colors) {
+        MaterialTheme(colorScheme = colors, typography = if (cinema) TvTypography else Typography()) {
             // Every theme but e-ink wears a faint glow of its own accent, like the web (Twilight adds amber); it sits over the screen and never takes touches.
             if (glow && chosen.palette != AppPalette.EInk) Box(Modifier.fillMaxSize()) { content(); ThemeGlow(isDark, if (chosen.palette == AppPalette.Twilight) Color(0xFFF0A35A) else null) } else content()
         }
@@ -143,3 +147,23 @@ fun AppPalette.swatch(dark: Boolean): Color = when (this) {
     AppPalette.Ubuntu -> if (dark) UbuntuDark else UbuntuLight
     AppPalette.Material -> if (dark) MaterialDark else MaterialLight
 }.primary
+
+/**
+ * The 10-foot type scale. Material's defaults are sized for a phone held at arm's length: at three
+ * metres a 14sp caption is roughly 3.4mm of cap height, which is below the readable floor. Every TV
+ * screen inherits this through MaterialTheme, so the ramp lives here rather than per screen.
+ */
+private val TvTypography = Typography(
+    displaySmall = TextStyle(fontSize = 44.sp, lineHeight = 46.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
+    headlineMedium = TextStyle(fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold),
+    headlineSmall = TextStyle(fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold),
+    titleLarge = TextStyle(fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Medium),
+    titleMedium = TextStyle(fontSize = 21.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium),
+    titleSmall = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
+    bodyLarge = TextStyle(fontSize = 20.sp, lineHeight = 28.sp),
+    bodyMedium = TextStyle(fontSize = 18.sp, lineHeight = 26.sp),
+    bodySmall = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    labelLarge = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+    labelMedium = TextStyle(fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp),
+    labelSmall = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
+)

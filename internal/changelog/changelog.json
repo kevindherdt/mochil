@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.118",
+      "date": "2026-11-13",
+      "changes": [
+        "The TV app has a type scale built for a sofa rather than a phone: synopsis text and captions are noticeably larger and the title-to-body steps are a real ramp, so nothing on screen is unreadable from three metres. The list rows grew to match."
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.87",
       "date": "2026-11-13",
