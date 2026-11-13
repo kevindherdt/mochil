@@ -324,7 +324,10 @@ internal fun TvMediaCard(
         colors = CardDefaults.cardColors(containerColor = if (overlay) MaterialTheme.colorScheme.surface else if (focused) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface),
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().aspectRatio(ratio.aspect)) {
+            // A hairline: the card fill sits about 1.1:1 above the page, so without an edge a
+            // poster wall reads as captions floating on black.
+            Box(Modifier.fillMaxWidth().aspectRatio(ratio.aspect)
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .30f), shape)) {
                 TvWideArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize())
                 if (overlay) {
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .85f)))))

@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.121",
+      "date": "2026-11-13",
+      "changes": [
+        "TV posters now carry a hairline edge. The tile fill sits barely above the page colour, so without it a shelf read as captions floating on black rather than as objects."
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.90",
       "date": "2026-11-13",
