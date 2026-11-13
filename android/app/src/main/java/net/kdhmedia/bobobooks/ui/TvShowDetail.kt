@@ -51,6 +51,9 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,12 +83,39 @@ internal fun tvEpisodeLabel(item: VideoItem): String = listOfNotNull(
 ).joinToString(" · ")
 
 /**
- * Lines the story slot gets. Three reads best at normal size on a tall screen; two is what keeps
- * the episode rail above the bottom bar when the type is scaled up or the window is short, since
- * otherwise the scroll that reveals the focused episode pushes the story under the top bar.
+ * What the header can afford on the window it actually has, measured rather than guessed: the show
+ * title is measured with the real type scale, the story slot takes the largest line count that still
+ * leaves the pills and the episode rail inside the band, and the year line is the first thing dropped
+ * when even one line of story will not fit. A TV can report anything from 400dp to 720dp and the
+ * viewer can raise the system font scale, so a fixed rule cannot hold: get this wrong and Compose
+ * scrolls the header under the top bar the moment an episode takes focus, which is exactly what the
+ * real set showed twice.
  */
-internal fun tvShowStoryLines(windowHeight: Dp, fontScale: Float): Int =
-    if (fontScale > 1.3f || windowHeight < 520.dp) 2 else 3
+internal data class TvShowHeaderLayout(val storyLines: Int, val factsVisible: Boolean)
+
+internal fun tvShowHeaderLayout(
+    windowWidth: Dp,
+    windowHeight: Dp,
+    titleHeight: Dp,
+    factsHeight: Dp,
+    storyLineHeight: Dp,
+    pillsHeight: Dp,
+    railHeight: Dp,
+): TvShowHeaderLayout {
+    val band = windowHeight - TvPageTopInset - TvPageBottomInset - 4.dp
+    val fixed = titleHeight + factsHeight + storyLineHeight * 0f + TvPageGap * 3 + 6.dp * 2 + pillsHeight + railHeight
+    val storyLines = ((band - fixed) / storyLineHeight).toInt().coerceIn(1, 3)
+    val fits = fixed + storyLineHeight * storyLines <= band
+    return TvShowHeaderLayout(storyLines, factsVisible = fits)
+}
+
+private val TvPageTopInset = 64.dp
+private val TvPageBottomInset = 20.dp
+private val TvPageGap = 10.dp
+private val TvPillsHeight = 48.dp
+
+/** Landscape episode card at 16:9, the tallest block the header has to leave room for. */
+private val TvEpisodeRailHeight = 230.dp * 9 / 16
 
 /** A show opened on TV: its backdrop behind a compact title, story and Play button, the seasons, then a rail of episodes. */
 @Composable
@@ -124,17 +154,45 @@ internal fun TvShowDetail(
             .collect { (total, last) -> if (last >= total - 3) onMore() }
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val storyLines = tvShowStoryLines(maxHeight, LocalDensity.current.fontScale)
+        val density = LocalDensity.current
+        val headerStyle = MaterialTheme.typography.headlineSmall
+        val bodyStyle = MaterialTheme.typography.bodyMedium
+        val measurer = rememberTextMeasurer()
+        val headerTitle = tvCleanTitle(show.name)
+        // Measure what this window can afford instead of assuming one: the title wraps differently at
+        // every width, and a raised system font scale changes every block the header shares the band with.
+        val headerLayout = remember(headerTitle, maxWidth, maxHeight, headerStyle, bodyStyle, density) {
+            val titleHeight = with(density) {
+                measurer.measure(
+                    AnnotatedString(headerTitle), headerStyle, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = (((maxWidth - 56.dp) * 0.5f) - 8.dp).roundToPx()),
+                ).size.height.toDp()
+            }
+            with(density) {
+                tvShowHeaderLayout(
+                    windowWidth = maxWidth,
+                    windowHeight = maxHeight,
+                    titleHeight = titleHeight,
+                    factsHeight = bodyStyle.lineHeight.toDp() + 9.dp,
+                    storyLineHeight = bodyStyle.lineHeight.toDp(),
+                    pillsHeight = TvPillsHeight * density.fontScale,
+                    railHeight = TvEpisodeRailHeight,
+                )
+            }
+        }
         // The bottom inset is 20dp, not the 96dp the movie page still carries: nothing is drawn under
         // this screen, and the old inset was what pushed the title and story under the top bar once
         // the rail took focus. With it the header, story, pills and rail all fit, so focusing an
         // episode no longer scrolls them away and the cast row simply sits below the fold.
         Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 64.dp, bottom = 20.dp).verticalScroll(pageScroll).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(show.year, details), details)
-                else Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(focusedEpisode?.overview?.takeIf(String::isNotBlank) ?: show.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = storyLines, maxLines = storyLines, overflow = TextOverflow.Ellipsis)
+                Text(headerTitle, style = headerStyle, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val facts = details?.let { tvFactsLine(show.year, it) }.orEmpty().ifBlank { tvShowMeta(show) }
+                if (headerLayout.factsVisible && facts.isNotBlank()) {
+                    if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(facts, details)
+                    else Text(facts, style = bodyStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(focusedEpisode?.overview?.takeIf(String::isNotBlank) ?: show.overview, style = bodyStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = headerLayout.storyLines, maxLines = headerLayout.storyLines, overflow = TextOverflow.Ellipsis)
             }
             Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 target?.let { next ->
@@ -183,10 +241,10 @@ internal fun TvShowDetail(
                     }
                 }
             }
-            // The cast row is a second section, not a tail on the rail. On a compact TV the gap puts
-            // it just past the bottom edge - no sliver of the heading - so the header and rail own the
-            // screen and Down brings the cast up.
-            Box(Modifier.height(26.dp))
+            // The cast row is a second section, not a tail on the rail. The gap puts it clearly past
+            // the bottom edge - no sliver of the heading - so the header and rail own the screen and
+            // Down brings the cast up.
+            Box(Modifier.height(40.dp))
             VideoCastRow(details, artwork, auth)
         }
     }
@@ -284,10 +342,13 @@ internal fun TvMovieDetail(
 ) {
     LaunchedEffect(item.id) { onDetails() }
     TvBackdropEffect(backdrop.ifBlank { art })
-    BoxWithConstraints(modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 96.dp)) {
+    // Same dead inset as the show page had, and no way to reach the cast row once it spilled past the
+    // bottom edge; the page scrolls now, so a focused control or actor is always brought into view.
+    BoxWithConstraints(modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 20.dp)) {
         val wide = maxWidth >= 700.dp
         val showPoster = wide && maxHeight >= 300.dp && art.isNotBlank()
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
+        val overviewLines = if (maxHeight < 520.dp || LocalDensity.current.fontScale > 1.3f) 3 else 5
+        Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
             // Keep the hero readable on compact windows; the backdrop still supplies artwork there.
             if (showPoster) {
                 AuthenticatedArtwork(art, auth, tvCleanTitle(item.displayTitle), Modifier.width(170.dp).aspectRatio(2f / 3f), cornerRadius = 10.dp)
@@ -297,7 +358,7 @@ internal fun TvMovieDetail(
                     Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (details != null && tvFactsLine(item.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(item.year, details), details)
                     else tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = overviewLines, overflow = TextOverflow.Ellipsis)
                             if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(280.dp), 5.dp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -313,6 +374,7 @@ internal fun TvMovieDetail(
                         onClick = { onSetWatched(!item.finished) },
                     )
                 }
+                Box(Modifier.height(40.dp))
                 VideoCastRow(details, artwork, auth)
             }
         }

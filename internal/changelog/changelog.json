@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.124",
+      "date": "2026-11-13",
+      "fixed": [
+        "A show's title is no longer cut off at the top once you start browsing episodes: the page now measures the window and the text size it is actually running at, and shortens the episode synopsis - or gives up the year line - rather than scrolling the title out of sight.",
+        "The movie page had the same dead space and the same problem: the cast row could spill past the bottom edge with no way to reach it. It scrolls now, and both pages put the cast row clearly below the episode cards."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.123",
       "date": "2026-11-13",
       "fixed": [
