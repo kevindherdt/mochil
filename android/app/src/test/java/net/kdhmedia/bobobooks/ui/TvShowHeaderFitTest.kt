@@ -70,4 +70,21 @@ class TvShowHeaderFitTest {
     @Test fun normalType() = check(1f)
     @Test fun raisedType() = check(1.3f)
     @Test fun largeType() = check(1.5f)
+    @Test @Config(sdk = [35], qualifiers = "w960dp-h540dp") fun tallerWindow() = check(1f)
+
+    /** The movie page had the same dead inset and a title that scrolled away with it. */
+    @Test fun movieKeepsTitleAndControls() {
+        val movie = VideoItem("m", "movies", "The Witch: Part 1. The Subversion", "", 2018, 0, 7560.0, "", "s", "", 0.35, emptyList(), overview = "Ja-yoon is a high school student who struggles with memory loss after she endured some unknown trauma during her childhood. ".repeat(2))
+        val details = VideoTitleDetails(cast = List(4) { VideoCastMember("Actor $it", "Role $it") })
+        compose.setContent {
+            BoboBooksTheme(selection = AppThemeSelection(AppPalette.Espresso, AppThemeMode.Dark), glow = false, cinema = true) {
+                Box(Modifier.fillMaxSize()) { TvMovieDetail(movie, null, "poster", "backdrop", {}, {}, details = details) }
+            }
+        }
+        compose.onNodeWithText("Resume").performSemanticsAction(SemanticsActions.RequestFocus)
+        val title = compose.onNodeWithText("The Witch", substring = true).getUnclippedBoundsInRoot()
+        assertTrue("movie title cut: $title", title.top >= 64.dp && title.bottom <= 430.dp)
+        val watched = compose.onNodeWithText("Mark watched").getUnclippedBoundsInRoot()
+        assertTrue("movie controls pushed under the edge: $watched", watched.bottom <= 430.dp)
+    }
 }

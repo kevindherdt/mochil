@@ -52,6 +52,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import net.kdhmedia.bobobooks.video.VideoItem
 import net.kdhmedia.bobobooks.video.VideoShow
@@ -103,7 +105,7 @@ internal fun tvShowHeaderLayout(
     railHeight: Dp,
 ): TvShowHeaderLayout {
     val band = windowHeight - TvPageTopInset - TvPageBottomInset - 4.dp
-    val fixed = titleHeight + factsHeight + storyLineHeight * 0f + TvPageGap * 3 + 6.dp * 2 + pillsHeight + railHeight
+    val fixed = titleHeight + factsHeight + TvPageGap * 3 + 6.dp * 2 + pillsHeight + railHeight * TvEpisodeRailFocusGrowth + 6.dp
     val storyLines = ((band - fixed) / storyLineHeight).toInt().coerceIn(1, 3)
     val fits = fixed + storyLineHeight * storyLines <= band
     return TvShowHeaderLayout(storyLines, factsVisible = fits)
@@ -116,6 +118,12 @@ private val TvPillsHeight = 48.dp
 
 /** Landscape episode card at 16:9, the tallest block the header has to leave room for. */
 private val TvEpisodeRailHeight = 230.dp * 9 / 16
+
+/** A focused card grows by 6% and carries a halo; the reveal scroll must fit that, not the flat card. */
+private val TvEpisodeRailFocusGrowth = 1.07f
+
+/** The synopsis is supporting text: a step under bodyMedium, which is sized for a book page. */
+internal fun tvDetailStoryStyle(base: TextStyle) = base.copy(fontSize = 16.sp, lineHeight = 21.sp)
 
 /** A show opened on TV: its backdrop behind a compact title, story and Play button, the seasons, then a rail of episodes. */
 @Composable
@@ -156,7 +164,8 @@ internal fun TvShowDetail(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val headerStyle = MaterialTheme.typography.headlineSmall
-        val bodyStyle = MaterialTheme.typography.bodyMedium
+        val bodyStyle = tvDetailStoryStyle(MaterialTheme.typography.bodyMedium)
+        val factsStyle = MaterialTheme.typography.bodyMedium
         val measurer = rememberTextMeasurer()
         val headerTitle = tvCleanTitle(show.name)
         // Measure what this window can afford instead of assuming one: the title wraps differently at
@@ -173,7 +182,7 @@ internal fun TvShowDetail(
                     windowWidth = maxWidth,
                     windowHeight = maxHeight,
                     titleHeight = titleHeight,
-                    factsHeight = bodyStyle.lineHeight.toDp() + 9.dp,
+                    factsHeight = factsStyle.lineHeight.toDp() + 9.dp,
                     storyLineHeight = bodyStyle.lineHeight.toDp(),
                     pillsHeight = TvPillsHeight * density.fontScale,
                     railHeight = TvEpisodeRailHeight,
@@ -190,7 +199,7 @@ internal fun TvShowDetail(
                 val facts = details?.let { tvFactsLine(show.year, it) }.orEmpty().ifBlank { tvShowMeta(show) }
                 if (headerLayout.factsVisible && facts.isNotBlank()) {
                     if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(facts, details)
-                    else Text(facts, style = bodyStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else Text(facts, style = factsStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(focusedEpisode?.overview?.takeIf(String::isNotBlank) ?: show.overview, style = bodyStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = headerLayout.storyLines, maxLines = headerLayout.storyLines, overflow = TextOverflow.Ellipsis)
             }
@@ -244,7 +253,7 @@ internal fun TvShowDetail(
             // The cast row is a second section, not a tail on the rail. The gap puts it clearly past
             // the bottom edge - no sliver of the heading - so the header and rail own the screen and
             // Down brings the cast up.
-            Box(Modifier.height(40.dp))
+            Box(Modifier.height(56.dp))
             VideoCastRow(details, artwork, auth)
         }
     }
@@ -298,6 +307,7 @@ internal fun TvPill(label: String, selected: Boolean, onClick: () -> Unit, modif
 private fun TvCompactPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, play: Boolean = false, selected: Boolean = false) {
     var focused by remember { mutableStateOf(false) }
     Box(
+        // 48dp stays the remote target; only the visible pill inside it shrinks.
         modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).onFocusChanged { focused = it.isFocused }
             .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = if (play) Role.Button else Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -305,12 +315,12 @@ private fun TvCompactPill(label: String, onClick: () -> Unit, modifier: Modifier
         Row(
             Modifier.testTag("compact-$label").tvFocusVisual(focused, CircleShape, focusedScale = 1.05f)
                 .background(if (play) MaterialTheme.colorScheme.primary else if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, CircleShape)
-                .heightIn(min = 36.dp).padding(horizontal = 14.dp),
+                .heightIn(min = 32.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            if (play) Icon(Icons.Default.PlayArrow, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary)
-            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+            if (play) Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+            Text(label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp), fontWeight = FontWeight.SemiBold,
                 color = if (play) MaterialTheme.colorScheme.onPrimary else if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1)
         }
@@ -347,7 +357,29 @@ internal fun TvMovieDetail(
     BoxWithConstraints(modifier.fillMaxSize().padding(start = 20.dp, end = 44.dp, top = 64.dp, bottom = 20.dp)) {
         val wide = maxWidth >= 700.dp
         val showPoster = wide && maxHeight >= 300.dp && art.isNotBlank()
-        val overviewLines = if (maxHeight < 520.dp || LocalDensity.current.fontScale > 1.3f) 3 else 5
+        val density = LocalDensity.current
+        val titleStyle = MaterialTheme.typography.headlineMedium
+        val storyStyle = tvDetailStoryStyle(MaterialTheme.typography.bodyMedium)
+        val factsStyle = MaterialTheme.typography.bodyMedium
+        val measurer = rememberTextMeasurer()
+        val columnWidth = if (wide) (maxWidth - 56.dp) * .65f else maxWidth - 64.dp
+        // Same rule as the show page: the title, the story and the buttons have to share the band, so
+        // measure the title and give the story what is left instead of a fixed five lines.
+        val overviewLines = remember(item.id, maxHeight, columnWidth, titleStyle, storyStyle, density) {
+            val titleHeight = with(density) {
+                measurer.measure(
+                    AnnotatedString(tvCleanTitle(item.displayTitle)), titleStyle, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = columnWidth.roundToPx()),
+                ).size.height.toDp()
+            }
+            val line = with(density) { storyStyle.lineHeight.toDp() }
+            val facts = with(density) { factsStyle.lineHeight.toDp() } + 8.dp
+            val progress = if (item.progressFraction > 0f && !item.finished) 13.dp else 0.dp
+            val controls = 96.dp
+            val available = maxHeight - TvPageTopInset - TvPageBottomInset - titleHeight - facts - progress - 8.dp * 3 - 16.dp - controls
+            (available / line).toInt().coerceIn(1, 4)
+        }
         Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
             // Keep the hero readable on compact windows; the backdrop still supplies artwork there.
             if (showPoster) {
@@ -355,10 +387,10 @@ internal fun TvMovieDetail(
             }
             Column(Modifier.fillMaxWidth(if (wide) .65f else 1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tvCleanTitle(item.displayTitle), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(tvCleanTitle(item.displayTitle), style = titleStyle, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (details != null && tvFactsLine(item.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(item.year, details), details)
-                    else tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    if (item.overview.isNotBlank()) Text(item.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = overviewLines, overflow = TextOverflow.Ellipsis)
+                    else tvMovieMeta(item).takeIf(String::isNotBlank)?.let { Text(it, style = factsStyle, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (item.overview.isNotBlank()) Text(item.overview, style = storyStyle, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = overviewLines, overflow = TextOverflow.Ellipsis)
                             if (item.progressFraction > 0f && !item.finished) TvProgressBar(item.progressFraction, Modifier.width(280.dp), 5.dp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -2,6 +2,16 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.125",
+      "date": "2026-11-13",
+      "fixed": [
+        "A highlighted episode card grows slightly and wears a halo, and that growth was not part of the space the page reserved - so the page still shifted by a few millimetres and clipped the title. It is counted now, at every text size.",
+        "The synopsis is a step smaller, the Play/Resume and season buttons are smaller, and the cast row sits lower, which gives the episodes the room they need without pushing the title off the top.",
+        "The movie page follows the same rules: its title and its Play/Mark watched buttons stay inside the screen instead of relying on a scroll nobody asked for."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.124",
       "date": "2026-11-13",
       "fixed": [
