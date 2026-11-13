@@ -2,8 +2,16 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.69",
+      "date": "2026-11-13",
+      "fixed": [
+        "Opening a show now always moves its hero to the top of the grid, instead of leaving it in its original position beside or below closed cards"
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.68",
-      "date": "2026.11.13",
+      "date": "2026-11-13",
       "changes": [
         "Episode preview cards no longer show a 'Preview description' button; the description is revealed inline by selecting the card",
         "The expand/collapse control is a compact icon shown only when the episode description overflows its box"
@@ -12,7 +20,7 @@
     {
       "component": "web",
       "version": "2026.11.67",
-      "date": "2026.11.13",
+      "date": "2026-11-13",
       "fixed": [
         "Episode previews stay stable while browsing and can be expanded for the full description"
       ],
