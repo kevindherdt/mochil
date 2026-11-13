@@ -22,3 +22,17 @@
 :root[data-palette][data-theme][data-section=podcast]{--accent:var(--accent-podcast)}
 :root[data-palette][data-theme][data-section=comics]{--accent:var(--accent-comics)}
 :root[data-palette=eink][data-theme][data-section]{--accent:var(--text)}
+/* A card needs an edge. Surface sits only ~1.1:1 above the page in every theme - intentionally
+   calm - so a fill alone cannot define a card: without a hairline a poster wall reads as a
+   spreadsheet of captions floating on the background. The ring is on the frame, not the artwork,
+   so it disappears when a cover has no image and nothing looks double-bordered. */
+.cover-frame,.video-art,.video-show-art,.podcast-card-art,.podcast-list-art,.audiobook-book-art,
+.audiobook-series-art,.book-list-cover,.collection-card .cover-frame{
+  border:1px solid color-mix(in srgb,var(--line) 85%,transparent)}
+:root[data-palette=eink] :is(.cover-frame,.video-art,.video-show-art,.podcast-card-art,.podcast-list-art,.audiobook-book-art,.audiobook-series-art,.book-list-cover){
+  border-color:var(--text)}
+/* One value step in place of a shadow: a shadow is what smears on e-ink and costs nothing anywhere. */
+.book:hover .cover-frame,.series-card:hover .cover-frame,.video-item:hover .video-art,
+.podcast-card:hover .podcast-card-art,.audiobook-series-card:hover .audiobook-series-art{
+  box-shadow:none;filter:brightness(1.06)}
+

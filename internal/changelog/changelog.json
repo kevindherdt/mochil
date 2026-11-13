@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.90",
+      "date": "2026-11-13",
+      "changes": [
+        "Covers and tiles now carry a hairline edge and lift slightly on hover instead of relying on their fill, so a shelf reads as objects rather than captions floating on the page. On e-ink the edge is drawn in the text colour, and the hover lift is a plain brightness step rather than a shadow."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.89",
       "date": "2026-11-13",
       "changes": [
