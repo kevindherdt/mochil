@@ -2,6 +2,17 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.122",
+      "date": "2026-11-13",
+      "fixed": [
+        "A show's page showed two long synopses at once - the show's on the left and the focused episode's on the right - so they read as one paragraph printed twice, and the right-hand one ran off the screen. There is now one synopsis, in one place: focusing an episode swaps it for that episode's.",
+        "Wide list rows - an episode in Continue watching, a season's entries - no longer cut off their own titles: the row grows with its text instead of clipping at a fixed height.",
+        "The screen stopped wobbling while moving around, because the text that used to appear and disappear beside the rail was changing the row's height.",
+        "On a short window, or with large text, the story now takes two lines instead of three so the episode rail still fits above the bottom bar, and stepping back up from the cast row returns the page to the story instead of leaving it scrolled out of sight."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.121",
       "date": "2026-11-13",
       "changes": [

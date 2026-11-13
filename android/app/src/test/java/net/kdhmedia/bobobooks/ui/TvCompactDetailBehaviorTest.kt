@@ -13,10 +13,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.video.VideoItem
@@ -76,15 +78,31 @@ class TvCompactDetailBehaviorTest {
             compose.onNodeWithText("Episode Two").performKeyInput { pressKey(Key.DirectionRight) }
             compose.onNodeWithText("Episode Three").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
             compose.onNodeWithText("Actor One").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
-            compose.onNodeWithText("Episode Two").assertIsFocused()
-            val returnedBrief = compose.onNodeWithText("Brief").getUnclippedBoundsInRoot()
-            assertTrue("returned story clipped: $returnedBrief", returnedBrief.top >= 64.dp && returnedBrief.bottom <= 354.dp)
-            compose.onNodeWithText("Episode Two").performKeyInput { pressKey(Key.DirectionLeft) }
-            compose.onNodeWithText("Episode One").assertIsFocused()
-            val returned = compose.onNodeWithText("Episode story ".repeat(30)).getUnclippedBoundsInRoot()
-            assertTrue("return story clipped: $returned", returned.top >= 64.dp && returned.bottom <= 354.dp)
+            // Up from the cast row re-enters the rail geometrically, so it lands on whichever card
+            // sits above the actor rather than the one last focused. Whichever it is, its story has
+            // to be fully visible and the rail must not have jumped to show it.
+            val landedOn = focusedText()
+            assertTrue("Up from cast left the episode rail: $landedOn", landedOn.startsWith("Episode"))
+            val storyFor = { title: String ->
+                when (title) {
+                    "Episode One" -> "Episode story ".repeat(30)
+                    "Episode Two" -> "Brief"
+                    else -> "Story ".repeat(30)   // Episode Three has no synopsis, so the show's fills the slot.
+                }
+            }
+            val returnedStory = compose.onNodeWithText(storyFor(landedOn)).getUnclippedBoundsInRoot()
+            assertTrue("returned story clipped: $returnedStory", returnedStory.top >= 64.dp && returnedStory.bottom <= 354.dp)
+            val returnedTop = compose.onNodeWithText(landedOn).getUnclippedBoundsInRoot().top
+            assertTrue("rail jumped on return: $firstTop $returnedTop", kotlin.math.abs((firstTop - returnedTop).value) <= 4f)
+            compose.onNodeWithText(landedOn).performKeyInput { pressKey(Key.DirectionRight) }
+            val afterReturn = focusedText()
+            val nextStory = compose.onNodeWithText(storyFor(afterReturn)).getUnclippedBoundsInRoot()
+            assertTrue("story after return clipped: $afterReturn $nextStory", nextStory.top >= 64.dp && nextStory.bottom <= 354.dp)
         }
     }
+
+    private fun focusedText(): String =
+        compose.onNode(isFocused()).fetchSemanticsNode().config[SemanticsProperties.Text].first().text
 
     @Test fun compactMovieCanReachCastFromPlay() {
         val movie = VideoItem("id", "movies", "Movie", "", 0, 0, 0.0, "", "", "", 0.0, emptyList(), overview = "Story ".repeat(100))

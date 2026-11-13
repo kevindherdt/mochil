@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -230,7 +231,9 @@ internal fun TvWideMediaCard(
     val shape = RoundedCornerShape(14.dp)
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(88.dp)
+        // Height follows the text: a fixed box clipped two-line titles once the 10-foot type scale
+        // landed. min() keeps short cards from shrinking into the artwork.
+        modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp)
             .then(if (isRemembered && rememberedCardFocus != null) Modifier.focusRequester(rememberedCardFocus) else if (rememberedCardFocus == null && focusIdentity != null) Modifier.focusRequester(standaloneFocus) else Modifier)
             .tvRemoteLongPress(onLongClick != null) { onLongClick?.invoke() }
             .onFocusChanged {

@@ -51,8 +51,10 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import net.kdhmedia.bobobooks.video.VideoItem
@@ -77,6 +79,14 @@ internal fun tvEpisodeLabel(item: VideoItem): String = listOfNotNull(
     item.durationSeconds.takeIf { it > 0 }?.let { "${(it / 60).toInt().coerceAtLeast(1)} min" },
 ).joinToString(" · ")
 
+/**
+ * Lines the story slot gets. Three reads best at normal size on a tall screen; two is what keeps
+ * the episode rail above the bottom bar when the type is scaled up or the window is short, since
+ * otherwise the scroll that reveals the focused episode pushes the story under the top bar.
+ */
+internal fun tvShowStoryLines(windowHeight: Dp, fontScale: Float): Int =
+    if (fontScale > 1.3f || windowHeight < 520.dp) 2 else 3
+
 /** A show opened on TV: its backdrop behind a compact title, story and Play button, the seasons, then a rail of episodes. */
 @Composable
 internal fun TvShowDetail(
@@ -97,6 +107,16 @@ internal fun TvShowDetail(
     var focusedEpisodeId by remember(show.sourceName, state.selectedSeason) { mutableStateOf<String?>(null) }
     val focusedEpisode = state.items.firstOrNull { it.id == focusedEpisodeId }
     val railState = rememberLazyListState()
+    val pageScroll = rememberScrollState()
+    var railOffset by remember { mutableStateOf(0) }
+    // The cast row sits below the rail, so focusing it scrolls the page down; coming back up would
+    // leave the title and story above the fold, and the focused episode's synopsis with them. Track
+    // where the page settled while an episode was focused and put it back when focus returns.
+    LaunchedEffect(focusedEpisodeId, pageScroll) {
+        if (focusedEpisodeId == null) return@LaunchedEffect
+        if (railOffset > 0) pageScroll.animateScrollTo(railOffset)
+        snapshotFlow { pageScroll.value }.collect { railOffset = it }
+    }
     val target = tvShowPlayTarget(state.items)
     TvBackdropEffect(show.backdropPath.takeIf(String::isNotBlank)?.let(artwork) ?: artwork(show.artworkPath))
     LaunchedEffect(railState, state.nextOffset, state.loadingMore) {
@@ -105,30 +125,32 @@ internal fun TvShowDetail(
             .distinctUntilChanged()
             .collect { (total, last) -> if (last >= total - 3) onMore() }
     }
-    Column(modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 64.dp, bottom = 96.dp).verticalScroll(rememberScrollState()).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(show.year, details), details)
-            else Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(show.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        }
-        Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            target?.let { next ->
-                TvPlayPill(
-                    label = if (next.resumeSeconds > 0) "Resume · S${next.season}E${next.episode}" else if (state.items.any { it.finished }) "Next · S${next.season}E${next.episode}" else "Play",
-                    onClick = { onPlay(next) },
-                    modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
-                    compact = true,
-                )
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val storyLines = tvShowStoryLines(maxHeight, LocalDensity.current.fontScale)
+        Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp, top = 64.dp, bottom = 96.dp).verticalScroll(pageScroll).focusRestorer().focusGroup(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.fillMaxWidth(.5f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(show.year, details), details)
+                else Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(focusedEpisode?.overview?.takeIf(String::isNotBlank) ?: show.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = storyLines, maxLines = storyLines, overflow = TextOverflow.Ellipsis)
             }
-            if (show.seasons.size > 1) show.seasons.forEach { season ->
-                TvPill("Season $season", selected = state.selectedSeason == season, onClick = { onSeason(season) }, compact = true)
+            Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                target?.let { next ->
+                    TvPlayPill(
+                        label = if (next.resumeSeconds > 0) "Resume · S${next.season}E${next.episode}" else if (state.items.any { it.finished }) "Next · S${next.season}E${next.episode}" else "Play",
+                        onClick = { onPlay(next) },
+                        modifier = Modifier.then(LocalTvContentFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier),
+                        compact = true,
+                    )
+                }
+                if (show.seasons.size > 1) show.seasons.forEach { season ->
+                    TvPill("Season $season", selected = state.selectedSeason == season, onClick = { onSeason(season) }, compact = true)
+                }
             }
-        }
-        // Keep the focused synopsis alongside the rail so both scroll together.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // The rail owns the full width. The focused episode's synopsis lives above, beside the
+            // title, instead of in a second column that repeated it and ran off the right edge.
             LazyRow(
-                Modifier.weight(1f).onFocusChanged { if (!it.hasFocus) focusedEpisodeId = null }.focusRestorer().focusGroup(),
+                Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focusedEpisodeId = null }.focusRestorer().focusGroup(),
                 state = railState,
                 contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -152,14 +174,8 @@ internal fun TvShowDetail(
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth(.42f).padding(top = 6.dp)) {
-                focusedEpisode?.overview?.takeIf(String::isNotBlank)?.let { overview ->
-                    Text(overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-            }
+            VideoCastRow(details, artwork, auth)
         }
-        VideoCastRow(details, artwork, auth)
     }
 }
 
