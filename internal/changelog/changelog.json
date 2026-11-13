@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.116",
+      "date": "2026-11-13",
+      "fixed": [
+        "Library kind icons are readable on light themes: each kind now has a darker twin used when the surface behind it is light, instead of a pastel that measured about 1.2:1 against a near-white background.",
+        "The phone header now shows the library name next to its icon, so two libraries of the same kind no longer look identical.",
+        "An album or audiobook header keeps its title: play, shuffle and the action menu moved to a second row, so the name is no longer ellipsized away on a 320-360dp phone.",
+        "Music and audiobooks explain an empty Discover shelf instead of showing blank space."
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.74",
       "date": "2026-11-13",

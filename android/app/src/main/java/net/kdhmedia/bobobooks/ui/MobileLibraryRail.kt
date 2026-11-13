@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -75,8 +76,8 @@ internal fun MobileLibraryRail(
             mediaKindStyle(
                 it.kind,
                 monochromeColor = if (LocalEInkPalette.current) MaterialTheme.colorScheme.onSurface else null,
-            )
-        }?.let { Triple(it.icon, it.color, selectedLibrary.name) }
+            ).let { style -> Triple(style.icon, style.tint(MaterialTheme.colorScheme.background), selectedLibrary.name) }
+        }
         MobileShellDestination.Collections -> Triple(Icons.Outlined.FolderOpen, muted, "Collections")
         MobileShellDestination.Sources -> Triple(Icons.Outlined.Cloud, muted, "Sources")
         MobileShellDestination.Settings -> Triple(Icons.Default.Settings, muted, "Settings")
@@ -92,8 +93,18 @@ internal fun MobileLibraryRail(
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(current.first, null, Modifier.size(26.dp), tint = current.second)
-            Icon(Icons.Default.KeyboardArrowDown, null, Modifier.padding(start = 8.dp).size(20.dp), tint = muted)
+            Icon(current.first, null, Modifier.size(22.dp), tint = current.second)
+            // Two libraries of one kind share an icon and colour, so the name has to be visible.
+            Text(
+                current.third,
+                Modifier.padding(start = 8.dp).widthIn(max = 160.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(Icons.Default.KeyboardArrowDown, null, Modifier.padding(start = 6.dp).size(20.dp), tint = muted)
         }
         DropdownMenu(open, { open = false }) {
             @Composable
@@ -111,7 +122,7 @@ internal fun MobileLibraryRail(
                     library.kind,
                     monochromeColor = if (LocalEInkPalette.current) MaterialTheme.colorScheme.onSurface else null,
                 )
-                entry(style.icon, style.color, library.name, library.count.takeIf { it > 0 }, isRailLibrarySelected(destination, selectedLibrary?.id, library.id)) { onSelectLibrary(library) }
+                entry(style.icon, style.tint(MaterialTheme.colorScheme.surface), library.name, library.count.takeIf { it > 0 }, isRailLibrarySelected(destination, selectedLibrary?.id, library.id)) { onSelectLibrary(library) }
             }
             if (showCollections) entry(Icons.Outlined.FolderOpen, muted, "Collections", null, destination == MobileShellDestination.Collections, onOpenCollections)
             if (showSources) entry(Icons.Outlined.Cloud, muted, "Sources", null, destination == MobileShellDestination.Sources, onOpenSources)

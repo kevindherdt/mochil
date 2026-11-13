@@ -146,8 +146,9 @@ private fun MediaTypeBadge(kind: String) {
         kind,
         monochromeColor = if (LocalEInkPalette.current) MaterialTheme.colorScheme.onSurface else null,
     )
-    Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(style.color.copy(alpha = .20f)), contentAlignment = Alignment.Center) {
-        Icon(style.icon, contentDescription = style.label, modifier = Modifier.size(20.dp), tint = style.color)
+    val tint = style.tint(MaterialTheme.colorScheme.background)
+    Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(tint.copy(alpha = .20f)), contentAlignment = Alignment.Center) {
+        Icon(style.icon, contentDescription = style.label, modifier = Modifier.size(20.dp), tint = tint)
     }
 }
 

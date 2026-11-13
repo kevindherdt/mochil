@@ -39,11 +39,23 @@ internal fun MusicDiscovery(
     val downloads = remember(state.offlineTracks, state.libraryId) {
         state.offlineTracks.asSequence().filter { it.libraryId == state.libraryId }.take(DISCOVERY_VISIBLE_TRACKS).toList()
     }
+    val empty = state.discoveryPlayed.isEmpty() && state.discoveryRecent.isEmpty() &&
+        favorites.isEmpty() && state.discoveryAlbums.isEmpty() && state.discoveryArtists.isEmpty() && downloads.isEmpty()
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
+        if (empty) item {
+            // Discover is the default grouping, so an empty shelf must explain itself instead of showing blank space.
+            CenteredMusicStatus {
+                Text(
+                    if (state.libraryKind == "audiobooks") "Nothing here yet. Play an audiobook, or open All to browse the shelf."
+                    else "Nothing here yet. Play something, or open All tracks to browse.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (state.discoveryPlayed.isNotEmpty()) item {
             DiscoveryTrackSection("Recently played", state.discoveryPlayed, trackArtworkUrl, authorizationHeader, onPlay) { onSeeAll(MusicGrouping.RecentlyPlayed) }
         }

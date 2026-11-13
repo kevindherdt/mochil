@@ -98,16 +98,22 @@ internal fun GroupList(state: MusicState, artworkUrl: (AudioGroup) -> String, he
 internal fun GroupTracks(state: MusicState, artworkUrl: (AudioGroup) -> String, header: String?, onPlay: (AudioTrack) -> Unit, onBack: () -> Unit, onRetry: () -> Unit, onDownloadedOnly: (Boolean) -> Unit, onFavoritesOnly: (Boolean) -> Unit, onShowAllTracks: () -> Unit, onToggleDownload: (AudioTrack) -> Unit, onToggleFavorite: (AudioTrack) -> Unit, onPlayNext: (AudioTrack) -> Unit, onAddToQueue: (AudioTrack) -> Unit, playlists: MusicPlaylistBindings, onDownloadGroup: () -> Unit, onQueueGroup: (List<AudioTrack>, Boolean) -> Unit, onPlayGroup: (List<AudioTrack>, Boolean) -> Unit) {
     val visibleTracks = rememberVisibleTracks(state)
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to audio groups") }
-            state.selectedGroup?.let { AuthenticatedArtwork(artworkUrl(it), header, it.name, Modifier.size(76.dp)) }
-            Column(Modifier.weight(1f)) {
-                Text(state.selectedGroup?.name.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                state.selectedGroup?.let { Text(groupCaption(it, state.libraryKind), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // Two rows: the title keeps a usable width on a 320-360dp phone, where the artwork plus
+        // four 48dp controls used to leave it ~12dp and ellipsize the album name away.
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to audio groups") }
+                state.selectedGroup?.let { AuthenticatedArtwork(artworkUrl(it), header, it.name, Modifier.size(56.dp)) }
+                Column(Modifier.weight(1f)) {
+                    Text(state.selectedGroup?.name.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    state.selectedGroup?.let { Text(groupCaption(it, state.libraryKind), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                GroupActionMenu(state, visibleTracks, onDownloadedOnly, onFavoritesOnly, onShowAllTracks, onDownloadGroup, onQueueGroup)
             }
-            GroupActionMenu(state, visibleTracks, onDownloadedOnly, onFavoritesOnly, onShowAllTracks, onDownloadGroup, onQueueGroup)
-            IconButton(onClick = { onPlayGroup(visibleTracks, false) }, enabled = visibleTracks.isNotEmpty()) { Icon(Icons.Default.PlayArrow, contentDescription = "Play group") }
-            IconButton(onClick = { onPlayGroup(visibleTracks, true) }, enabled = visibleTracks.size > 1) { Icon(Icons.Default.Shuffle, contentDescription = "Shuffle group") }
+            Row(Modifier.fillMaxWidth().padding(start = 56.dp, end = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(onClick = { onPlayGroup(visibleTracks, false) }, enabled = visibleTracks.isNotEmpty()) { Icon(Icons.Default.PlayArrow, contentDescription = "Play group") }
+                IconButton(onClick = { onPlayGroup(visibleTracks, true) }, enabled = visibleTracks.size > 1) { Icon(Icons.Default.Shuffle, contentDescription = "Shuffle group") }
+            }
         }
         state.downloadMessage?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("Downloaded") || it.contains("already")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
         state.actionMessage?.let { MusicActionNotice(it) }
