@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.75",
+      "date": "2026-11-13",
+      "fixed": [
+        "The play button in the music playback bar now sits on the bar's centre line. Its close button used to be the sixth control in the transport group, which pushed play 21px left of centre and made the bar look off."
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.116",
       "date": "2026-11-13",
