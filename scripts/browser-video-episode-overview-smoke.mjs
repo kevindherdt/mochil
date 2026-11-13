@@ -32,14 +32,14 @@ try {
     const overview=first.locator('.video-episode-overview');
     assert.equal(await overview.isVisible(),true);
     const before=await cards.first().evaluate(e=>e.getBoundingClientRect().top+scrollY);
-    if(width===390) await cards.nth(1).getByRole('button',{name:/Preview description/}).tap(); else await first.locator('[data-episode-index="1"]').hover();
+    if(width===390) await cards.nth(1).evaluate(e=>e.focus({preventScroll:true})); else await first.locator('[data-episode-index="1"]').hover();
     const after=await cards.first().evaluate(e=>e.getBoundingClientRect().top+scrollY);
     console.log(`${width}px first card y: long=${before}, short=${after}`);
     assert.ok(Math.abs(before-after)<1, 'collapsed preview must not shift episode cards');
     await page.mouse.move(0,0);
     await first.locator('[data-episode-index="0"]').evaluate(e=>e.focus({preventScroll:true}));
     const toggle=overview.locator('[data-episode-toggle]');
-    assert.equal(await toggle.textContent(),'Show full description');
+    assert.equal(await toggle.getAttribute('aria-label'),'Show full description');
     if(width===390) await toggle.tap(); else {await toggle.evaluate(e=>e.focus({preventScroll:true})); await page.keyboard.press('Enter');}
     assert.equal(await toggle.getAttribute('aria-expanded'),'true');
     assert.equal(await overview.locator('[data-episode-description]').evaluate(e=>e.clientHeight===e.scrollHeight),true);

@@ -107,8 +107,11 @@ body:has(#video-index:not([hidden])) .browse-controls::before{display:none}
 #video-index .video-episode-overview h3{height:2.4em;margin:4px 0;font:650 21px/1.2 Newsreader,Georgia,serif;overflow:hidden;overflow-wrap:anywhere}
 #video-index .video-episode-overview p{max-width:75ch;margin:8px 0 0;color:var(--muted);font-size:var(--fs-14);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;height:4.65em;overflow:hidden}
 #video-index .video-episode-overview.is-expanded p{height:auto;overflow:visible}
-#video-index .video-episode-overview button,#video-index .video-episode-preview{min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--accent);text-align:left;cursor:pointer}
-#video-index :is(.video-episode-select,.video-episode-preview,[data-episode-toggle]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#video-index .video-episode-overview [data-episode-toggle]{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;padding:0;border:0;background:transparent;color:var(--accent);cursor:pointer;border-radius:var(--r-8)}
+#video-index .video-episode-overview [data-episode-toggle] svg{width:20px;height:20px}
+#video-index .video-episode-overview.is-expanded [data-episode-toggle] svg{transform:rotate(180deg)}
+#video-index .video-episode-overview [data-episode-toggle].is-hidden{visibility:hidden}
+#video-index :is(.video-episode-select,[data-episode-toggle]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #video-index .video-season-episodes .video-episode-card{content-visibility:visible;min-width:0;display:flex;flex-direction:column;padding:8px;border:1px solid var(--card-border);border-radius:var(--r-12);background:var(--card-bg)}
 #video-index .video-episode-select{width:100%;flex:1;display:flex;flex-direction:column;gap:8px;padding:0;border:0;background:transparent;color:var(--text);text-align:left;cursor:pointer}
 #video-index .video-episode-select[aria-pressed=true]{color:var(--accent)}
