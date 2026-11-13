@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.84",
+      "date": "2026-11-13",
+      "fixed": [
+        "A Word document saved as RTF opens in the web reader even when it contains a picture: the size check now measures the text it produces instead of the uncompressed file, so a two-line note with an embedded photo is no longer refused or left out of search.",
+        "A book with thousands of large chapters can no longer make the reader spend gigabytes of memory: letting a scroll through image-only pages stops after a fixed amount of probing, so the pages it does not reach simply read normally."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.83",
       "date": "2026-11-13",
       "fixed": [

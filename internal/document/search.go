@@ -272,7 +272,9 @@ func (i *TextIndex) ensure() error {
 		if officeTextReadable(item.Format) {
 			reservation = DefaultTextLimit
 		}
-		if item.Size <= DefaultTextLimit || officeTextReadable(item.Format) {
+		// RTF carries uncompressed bytes, so its encoded size says nothing about its
+		// text length; the decoder budget bounds what is indexed.
+		if manageableTextSize(item) {
 			if reserved+reservation > maximumIndexedText {
 				continue
 			}

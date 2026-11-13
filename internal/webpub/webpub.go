@@ -140,6 +140,8 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 			ncxPath = href
 		}
 	}
+	// Bounded work for the image-page probe across the whole spine.
+	probeBudget := int64(maximumSpineProbe)
 	inSpine := map[string]bool{}
 	split := map[string]string{}
 	generated := map[string]bool{}
@@ -165,7 +167,7 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 			continue
 		}
 		if len(manifest.ReadingOrder) < maximumVirtualPages {
-			if pages := splitImageDocument(files[href], href, len(manifest.ReadingOrder), names, manifest); len(pages) > 0 && len(manifest.ReadingOrder)+len(pages) <= maximumVirtualPages {
+			if pages := splitImageDocument(files[href], href, len(manifest.ReadingOrder), names, manifest, &probeBudget); len(pages) > 0 && len(manifest.ReadingOrder)+len(pages) <= maximumVirtualPages {
 				generated[href] = true
 				split[href] = pages[0].Href
 				manifest.ReadingOrder = append(manifest.ReadingOrder, pages...)
@@ -227,11 +229,16 @@ func nameSet(files map[string]*zip.File) map[string]bool {
 
 // splitImageDocument returns one generated link per image when the document is
 // a long run of page images, and nil otherwise.
-func splitImageDocument(file *zip.File, href string, specIndex int, names map[string]bool, manifest *Manifest) []Link {
-	if file == nil || file.UncompressedSize64 > maximumPageBody || !strings.HasSuffix(strings.ToLower(href), "html") {
+func splitImageDocument(file *zip.File, href string, specIndex int, names map[string]bool, manifest *Manifest, budget *int64) []Link {
+	if file == nil || *budget <= 0 || file.UncompressedSize64 > maximumPageBody || !strings.HasSuffix(strings.ToLower(href), "html") {
 		return nil
 	}
 	body, err := readZipBytes(file)
+	// Every spine item is inflated to find out whether it is an image-only page, so
+	// the total has to be bounded: a crafted book with thousands of chapters would
+	// otherwise cost gigabytes per manifest build, and the manifest is built per
+	// page request.
+	*budget -= int64(len(body))
 	if err != nil {
 		return nil
 	}

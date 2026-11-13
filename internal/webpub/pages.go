@@ -19,6 +19,8 @@ const (
 	minimumImages   = 8
 	maximumLoose    = 160 // visible characters allowed besides the images
 	maximumPageBody = 2 << 20
+	// Total bytes one manifest build may inflate while looking for image-only pages.
+	maximumSpineProbe = 16 << 20
 )
 
 var (

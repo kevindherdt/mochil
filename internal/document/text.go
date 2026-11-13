@@ -31,7 +31,11 @@ func (s *Store) ReadText(id string, maxBytes int64) ([]byte, Item, error) {
 	if maxBytes <= 0 {
 		maxBytes = DefaultTextLimit
 	}
-	if !officeTextReadable(item.Format) && item.Size > maxBytes {
+	// RTF is uncompressed, so one embedded photo pushes a document whose text is a
+	// few lines past any byte limit meant for compressed containers. Its decoder
+	// enforces the limit on the TEXT it produces, so the encoded size is not the
+	// thing to measure; the container cap below keeps the read bounded.
+	if item.Format != "rtf" && !officeTextReadable(item.Format) && item.Size > maxBytes {
 		return nil, item, ErrTextTooLarge
 	}
 	file, item, err := s.Open(id)
@@ -47,11 +51,15 @@ func (s *Store) ReadText(id string, maxBytes int64) ([]byte, Item, error) {
 		content, extractErr := extractODT(file, item.Size, maxBytes)
 		return content, item, extractErr
 	}
-	content, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
+	limit := maxBytes + 1
+	if item.Format == "rtf" {
+		limit = maximumOfficeContainer
+	}
+	content, err := io.ReadAll(io.LimitReader(file, limit))
 	if err != nil {
 		return nil, item, err
 	}
-	if int64(len(content)) > maxBytes {
+	if item.Format != "rtf" && int64(len(content)) > maxBytes {
 		return nil, item, ErrTextTooLarge
 	}
 	// Editable vault revisions must describe the exact bytes the writer checks.
@@ -92,3 +100,9 @@ func plainTextReadable(format string) bool {
 }
 
 func officeTextReadable(format string) bool { return format == "docx" || format == "odt" }
+
+// manageableTextSize reports whether reading this item stays bounded by its own
+// format's limits rather than by the encoded file size.
+func manageableTextSize(item Item) bool {
+	return item.Size <= DefaultTextLimit || officeTextReadable(item.Format) || item.Format == "rtf"
+}
