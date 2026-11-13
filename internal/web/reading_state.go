@@ -41,6 +41,12 @@ type readingView struct {
 // A precision-plugin link is authoritative; filename matching is accepted only
 // when it identifies exactly one publication across all configured shelves.
 func (m *multiServer) recordKoSyncProgress(username string, progress koSyncProgress) {
+	m.recordKoSyncProgressAt(username, progress, 0)
+}
+
+// recordKoSyncProgressAt mirrors an update that a digest pass just replayed,
+// remembering which table generation it was tried against.
+func (m *multiServer) recordKoSyncProgressAt(username string, progress koSyncProgress, attempted uint64) {
 	if m.reading == nil {
 		return
 	}
@@ -50,7 +56,7 @@ func (m *multiServer) recordKoSyncProgress(username string, progress koSyncProgr
 	}
 	libraryID, bookID, ok := m.koSyncBook(account, progress.Document)
 	if !ok {
-		m.noteUnmatchedKoSync(username, progress)
+		m.noteUnmatchedKoSyncAt(username, progress, attempted)
 		return
 	}
 	_, _ = m.readingSync.Record(account, libraryID, bookID, readingProgress(progress), m.anchorForKoReader(libraryID, bookID, progress.Progress))

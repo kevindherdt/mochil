@@ -20,7 +20,17 @@ type koSyncDigests struct {
 	refreshed time.Time
 	told      map[string]time.Time
 	waiting   map[string]waitingKoSync
+	// generation counts published digest tables. A queued update remembers the
+	// generation it was last replayed against, which is what tells "this book
+	// turned up while the pass was finishing" apart from "this device holds a
+	// different copy of the book and no retry will ever help".
+	generation uint64
 }
+
+// koSyncReplayHook runs after a pass has drained its queue and before the queued
+// updates are replayed. It is nil in production; a test uses it to enqueue an
+// update in exactly that window.
+var koSyncReplayHook func()
 
 // waitingKoSyncKey scopes a pending update to one user: two readers syncing the
 // same document must both be replayed, so the document alone is not a key.
@@ -28,8 +38,9 @@ func waitingKoSyncKey(username, document string) string { return username + "\x0
 
 // waitingKoSync is the newest update for a document that matched no book yet.
 type waitingKoSync struct {
-	username string
-	progress koSyncProgress
+	username  string
+	progress  koSyncProgress
+	attempted uint64 // digest generation this update was replayed against, 0 = never
 }
 
 const maximumWaitingKoSync = 64
@@ -79,13 +90,31 @@ func (m *multiServer) refreshKoSyncDigests() {
 		d.mu.Lock()
 		d.running = false
 		d.refreshed = time.Now()
+		d.generation++
+		generation := d.generation
 		waiting := d.waiting
 		d.waiting = nil
 		d.mu.Unlock()
+		if koSyncReplayHook != nil {
+			koSyncReplayHook()
+		}
 		// Updates that arrived before their book was indexed can be placed now.
 		for _, update := range waiting {
-			m.recordKoSyncProgress(update.username, update.progress)
+			m.recordKoSyncProgressAt(update.username, update.progress, generation)
 		}
+		// An update queued while this pass was finishing was never replayed against
+		// the table it is now looking at. Ask for another pass soon instead of
+		// leaving it for a minute; an update that WAS replayed and still matched
+		// nothing carries this generation and will not ask again until the library
+		// actually changes.
+		d.mu.Lock()
+		for _, update := range d.waiting {
+			if update.attempted < generation {
+				d.refreshed = time.Time{}
+				break
+			}
+		}
+		d.mu.Unlock()
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
@@ -154,6 +183,10 @@ func (m *multiServer) refreshKoSyncDigests() {
 // web reader: the document id belongs to no file the server has, which happens
 // when the device holds a different copy of the book than the library does.
 func (m *multiServer) noteUnmatchedKoSync(username string, progress koSyncProgress) {
+	m.noteUnmatchedKoSyncAt(username, progress, 0)
+}
+
+func (m *multiServer) noteUnmatchedKoSyncAt(username string, progress koSyncProgress, attempted uint64) {
 	d := &m.koSyncContent
 	d.mu.Lock()
 	// The book may simply not be indexed yet: keep the latest update and try again when it is.
@@ -162,7 +195,7 @@ func (m *multiServer) noteUnmatchedKoSync(username string, progress koSyncProgre
 	}
 	key := waitingKoSyncKey(username, progress.Document)
 	if _, known := d.waiting[key]; known || len(d.waiting) < maximumWaitingKoSync {
-		d.waiting[key] = waitingKoSync{username: username, progress: progress}
+		d.waiting[key] = waitingKoSync{username: username, progress: progress, attempted: attempted}
 	}
 	if d.told == nil {
 		d.told = make(map[string]time.Time)

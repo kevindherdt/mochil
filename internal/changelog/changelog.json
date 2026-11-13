@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.82",
+      "date": "2026-11-13",
+      "fixed": [
+        "A KOReader position that arrives while the book index is finishing no longer waits a full minute to appear in the reader: the pass that missed it asks for another pass straight away, and an update that genuinely belongs to a different copy of a book is still retried only when the library changes."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.81",
       "date": "2026-11-13",
       "fixed": [
