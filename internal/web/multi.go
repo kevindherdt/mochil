@@ -156,6 +156,7 @@ type multiServer struct {
 	metadataArtwork        *enrichment.ArtworkCache
 	subtitles              video.SubtitleExtractor
 	hls                    *video.HLSStore
+	videoViewers           videoViewers
 	videoArtwork           *video.ArtworkStore
 	videoPreviews          *video.PreviewStore
 	audioArtwork           *audio.ArtworkStore

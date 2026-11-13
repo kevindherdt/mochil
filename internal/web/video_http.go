@@ -214,6 +214,15 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if isStop {
+		key := m.hls.Key(item, audioIndex, quality)
+		// One encoder serves everyone watching the same episode, so a player closing
+		// must not cancel an encode someone else is still streaming. With no other
+		// viewer the stop is honoured immediately; otherwise the passive idle timeout
+		// finishes the job instead.
+		if m.videoViewers.remembered(key, m.readingAccount(r)) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		// The client closing the player (or navigating away, via
 		// sendBeacon — which can only POST, never DELETE) tells the server
 		// to stop encoding right away, instead of relying on the passive
@@ -222,9 +231,12 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 		// never started, is a harmless no-op either way: the client may
 		// race a close against an encoder that is already done, so this
 		// always reports success.
-		m.hls.Stop(m.hls.Key(item, audioIndex, quality))
+		m.hls.Stop(key)
 		w.WriteHeader(http.StatusNoContent)
 		return
+	}
+	if resource == "index.m3u8" || strings.HasSuffix(resource, ".ts") || strings.HasSuffix(resource, ".m4s") {
+		m.videoViewers.observe(m.hls.Key(item, audioIndex, quality), m.readingAccount(r))
 	}
 	key := ""
 	if resource == "index.m3u8" {

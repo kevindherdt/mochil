@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.85",
+      "date": "2026-11-13",
+      "fixed": [
+        "Closing your player no longer stops the stream somebody else is watching: one encoder serves everyone viewing the same episode, so a stop request now only cancels it when no other account has fetched it in the last half minute."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.84",
       "date": "2026-11-13",
       "fixed": [
