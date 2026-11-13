@@ -9,7 +9,10 @@ import (
 	"strings"
 )
 
-func tocHref(base, href string, files map[string]*zip.File) string {
+// tocHref resolves a navigation link against the document that wrote it. A
+// fragment-only href ("#part1") points inside that same document, so it must
+// resolve to the navigation document itself, not to its folder.
+func tocHref(document, href string, files map[string]*zip.File) string {
 	if href == "" {
 		return ""
 	}
@@ -20,7 +23,10 @@ func tocHref(base, href string, files map[string]*zip.File) string {
 	if unescaped, err := url.PathUnescape(href); err == nil {
 		href = unescaped
 	}
-	resolved := path.Clean(path.Join(base, href))
+	resolved := document
+	if href != "" {
+		resolved = path.Clean(path.Join(path.Dir(document), href))
+	}
 	if _, ok := files[resolved]; !ok {
 		return ""
 	}
@@ -28,7 +34,7 @@ func tocHref(base, href string, files map[string]*zip.File) string {
 }
 
 // ncxTOC reads an EPUB 2 navMap.
-func ncxTOC(file *zip.File, base string, files map[string]*zip.File) []Link {
+func ncxTOC(file *zip.File, document string, files map[string]*zip.File) []Link {
 	type point struct {
 		Label struct {
 			Text string `xml:"text"`
@@ -48,7 +54,7 @@ func ncxTOC(file *zip.File, base string, files map[string]*zip.File) []Link {
 	convert = func(points []point) []Link {
 		var out []Link
 		for _, p := range points {
-			link := Link{Title: strings.TrimSpace(p.Label.Text), Href: tocHref(base, p.Content.Src, files), Children: convert(p.Children)}
+			link := Link{Title: strings.TrimSpace(p.Label.Text), Href: tocHref(document, p.Content.Src, files), Children: convert(p.Children)}
 			if link.Href != "" || len(link.Children) > 0 {
 				out = append(out, link)
 			}
@@ -60,7 +66,7 @@ func ncxTOC(file *zip.File, base string, files map[string]*zip.File) []Link {
 
 // navigationTOC reads the <nav epub:type="toc"> list of an EPUB 3 navigation
 // document by walking its tokens, since the markup is XHTML and nests freely.
-func navigationTOC(file *zip.File, base string, files map[string]*zip.File) []Link {
+func navigationTOC(file *zip.File, document string, files map[string]*zip.File) []Link {
 	if file == nil || file.UncompressedSize64 > maximumDocumentBytes {
 		return nil
 	}
@@ -81,7 +87,10 @@ func navigationTOC(file *zip.File, base string, files map[string]*zip.File) []Li
 	inTOC, depthInTOC := false, 0
 	var label strings.Builder
 	var href string
-	collecting := false
+	// depth counts elements inside the nav; collectAt is the depth of the element
+	// whose label is being read. Tracking the anchor instead of a boolean keeps
+	// inline markup (<span>, <em>) inside a label instead of ending it early.
+	depth, collectAt := 0, 0
 	for {
 		token, err := decoder.Token()
 		if err != nil {
@@ -101,6 +110,7 @@ func navigationTOC(file *zip.File, base string, files map[string]*zip.File) []Li
 			if !inTOC {
 				continue
 			}
+			depth++
 			switch name {
 			case "ol":
 				depthInTOC++
@@ -112,8 +122,8 @@ func navigationTOC(file *zip.File, base string, files map[string]*zip.File) []Li
 				list := *stack[len(stack)-1]
 				current = &list[len(list)-1]
 			case "a", "span":
-				if current != nil && !collecting {
-					collecting = true
+				if current != nil && collectAt == 0 {
+					collectAt = depth
 					label.Reset()
 					href = ""
 					for _, attr := range t.Attr {
@@ -124,40 +134,42 @@ func navigationTOC(file *zip.File, base string, files map[string]*zip.File) []Li
 				}
 			}
 		case xml.CharData:
-			if collecting {
+			if collectAt != 0 {
 				label.Write(t)
 			}
 		case xml.EndElement:
-			switch t.Name.Local {
-			case "nav":
-				if inTOC {
-					return prune(root, base, files)
+			name := t.Name.Local
+			if !inTOC {
+				continue
+			}
+			if name == "nav" {
+				return prune(root, document, files)
+			}
+			if collectAt != 0 && depth == collectAt && current != nil {
+				current.Title = strings.Join(strings.Fields(label.String()), " ")
+				current.Href = href
+				collectAt = 0
+			}
+			if name == "ol" {
+				if depthInTOC > 1 && len(stack) > 1 {
+					stack = stack[:len(stack)-1]
 				}
-			case "a", "span":
-				if collecting && current != nil {
-					current.Title = strings.Join(strings.Fields(label.String()), " ")
-					current.Href = href
-					collecting = false
-				}
-			case "ol":
-				if inTOC {
-					if depthInTOC > 1 && len(stack) > 1 {
-						stack = stack[:len(stack)-1]
-					}
-					depthInTOC--
-				}
+				depthInTOC--
+			}
+			if depth > 0 {
+				depth--
 			}
 		}
 	}
-	return prune(root, base, files)
+	return prune(root, document, files)
 }
 
 // prune resolves hrefs and drops entries with neither a target nor children.
-func prune(links []Link, base string, files map[string]*zip.File) []Link {
+func prune(links []Link, document string, files map[string]*zip.File) []Link {
 	var out []Link
 	for _, link := range links {
-		link.Href = tocHref(base, link.Href, files)
-		link.Children = prune(link.Children, base, files)
+		link.Href = tocHref(document, link.Href, files)
+		link.Children = prune(link.Children, document, files)
 		if link.Href != "" || len(link.Children) > 0 {
 			out = append(out, link)
 		}

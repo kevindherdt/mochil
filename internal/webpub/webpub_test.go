@@ -244,3 +244,45 @@ func TestRepeatedSpineItemsReuseOneSplit(t *testing.T) {
 		seen[link.Href] = true
 	}
 }
+
+func TestBuildKeepsInlineMarkupInsideATOCLabel(t *testing.T) {
+	data := buildEPUB(t, map[string]string{
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf": `<package><metadata><title>T</title></metadata><manifest>` +
+			`<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>` +
+			`<item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>` +
+			`<spine><itemref idref="c1"/></spine></package>`,
+		"OEBPS/nav.xhtml": `<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>` +
+			`<li><a href="c1.xhtml">Chapter <span>One</span> continued</a></li></ol></nav></body></html>`,
+		"OEBPS/c1.xhtml": "<html/>",
+	})
+	manifest, err := Build(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.TOC) != 1 {
+		t.Fatalf("toc: %+v", manifest.TOC)
+	}
+	if got := manifest.TOC[0].Title; got != "Chapter One continued" {
+		t.Fatalf("a label's text after nested markup was dropped: title = %q", got)
+	}
+}
+
+func TestBuildKeepsFragmentOnlyTOCLinks(t *testing.T) {
+	data := buildEPUB(t, map[string]string{
+		"META-INF/container.xml": container,
+		"OEBPS/content.opf": `<package><metadata><title>T</title></metadata><manifest>` +
+			`<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>` +
+			`<item id="c1" href="nav.xhtml" media-type="application/xhtml+xml"/></manifest>` +
+			`<spine><itemref idref="c1"/></spine></package>`,
+		"OEBPS/nav.xhtml": `<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>` +
+			`<li><a href="#part1">Part One</a></li></ol></nav></body></html>`,
+	})
+	manifest, err := Build(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.TOC) != 1 || manifest.TOC[0].Href != "OEBPS/nav.xhtml#part1" {
+		t.Fatalf("a fragment-only link points inside the navigating document and must survive: toc: %+v", manifest.TOC)
+	}
+}

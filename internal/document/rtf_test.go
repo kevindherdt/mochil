@@ -82,3 +82,23 @@ func TestDecodeRTFEmitsPunctuationControlWords(t *testing.T) {
 		t.Fatalf("dash and bullet = %q, %v", plain, err)
 	}
 }
+
+func TestDecodeRTFCombinesSurrogatePairs(t *testing.T) {
+	// \u-10179 and \u-8704 are the UTF-16 pair for U+1F600, written the way Word
+	// stores a supplementary character: two \u units that only mean something together.
+	got, err := decodeRTF([]byte(`{\rtf1 \u-10179?\u-8704?}`), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "\U0001F600" {
+		t.Fatalf("surrogate pair = %q, want %q", got, "\U0001F600")
+	}
+	// An unpaired high surrogate must not swallow the text after it.
+	lone, err := decodeRTF([]byte(`{\rtf1 \u-10179?x}`), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(lone) != "\uFFFDx" {
+		t.Fatalf("lone high surrogate = %q", lone)
+	}
+}

@@ -28,12 +28,37 @@ func decodeRTF(input []byte, maxBytes int64) ([]byte, error) {
 	}
 	states := []rtfState{{uc: 1}}
 	var output strings.Builder
-	appendRune := func(value rune) error {
+	writeRune := func(value rune) error {
 		if int64(output.Len()+utf8.RuneLen(value)) > maxBytes {
 			return ErrTextTooLarge
 		}
 		output.WriteRune(value)
 		return nil
+	}
+	// RTF has no code point above U+FFFF, so a supplementary character arrives as a
+	// UTF-16 surrogate pair in two \u words. Writing either half alone is invalid, so
+	// hold a high surrogate until its partner (or the next unit) shows whether they pair.
+	pendingHigh := rune(-1)
+	appendRune := func(value rune) error {
+		if pendingHigh >= 0 {
+			high, rest := pendingHigh, value
+			pendingHigh = -1
+			if rest >= 0xDC00 && rest <= 0xDFFF {
+				return writeRune(0x10000 + (high-0xD800)<<10 + (rest - 0xDC00))
+			}
+			if err := writeRune(utf8.RuneError); err != nil {
+				return err
+			}
+			value = rest
+		}
+		if value >= 0xD800 && value <= 0xDBFF {
+			pendingHigh = value
+			return nil
+		}
+		if value >= 0xDC00 && value <= 0xDFFF {
+			return writeRune(utf8.RuneError)
+		}
+		return writeRune(value)
 	}
 	for index := 0; index < len(input); {
 		state := &states[len(states)-1]
@@ -210,6 +235,12 @@ func decodeRTF(input []byte, maxBytes int64) ([]byte, error) {
 	}
 	if len(states) != 1 {
 		return nil, ErrTextMalformed
+	}
+	if pendingHigh >= 0 {
+		// A document ending on a high surrogate has no partner left to pair with.
+		if err := writeRune(utf8.RuneError); err != nil {
+			return nil, err
+		}
 	}
 	return []byte(strings.TrimSpace(output.String())), nil
 }
