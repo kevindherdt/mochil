@@ -4,7 +4,7 @@ import { mountVaultEditor } from "./vault-editor.js?v=51";
 
 export async function launchVaultEditor({ libraryName, onDone, ...editing }) {
   try {
-    const { mountLiveEditor } = await import("./vault-live-editor.js?v=58");
+    const { mountLiveEditor } = await import("./vault-live-editor.js?v=59");
     mountLiveEditor({ ...editing, libraryName, onClose: onDone });
   } catch (error) {
     console.error("Live editor failed to load", error);

@@ -62,7 +62,7 @@ export function mountLiveEditor({ pane, item, content, revision, libraryName, es
   const folders = String(item.path || '').split('/').filter(Boolean).slice(0, -1)
   const crumbs = [libraryName || 'Vault', ...folders].map(part => `<span>${escapeHTML(part)}</span>`).join('<i aria-hidden="true">/</i>')
   pane.classList.add('vault-live-pane')
-  pane.innerHTML = `<header class="vault-notebar"><nav class="vault-crumbs" aria-label="Location">${crumbs}</nav><div class="vault-format" role="toolbar" aria-label="Formatting">${toolbarHTML(formatTools.filter(tool => tool.action !== 'template' || pickTemplate?.available?.()))}</div><div class="vault-page-actions"><span class="vault-edit-state" role="status" aria-live="polite">Saved</span><button type="button" data-vault-done class="vault-done">Done</button></div></header>
+  pane.innerHTML = `<header class="vault-notebar"><div class="vault-notebar-column"><nav class="vault-crumbs" aria-label="Location">${crumbs}</nav><div class="vault-format" role="toolbar" aria-label="Formatting">${toolbarHTML(formatTools.filter(tool => tool.action !== 'template' || pickTemplate?.available?.()))}</div><div class="vault-page-actions"><span class="vault-edit-state" role="status" aria-live="polite">Saved</span><button type="button" data-vault-done class="vault-done">Done</button></div></div></header>
     <h1 class="vault-title">${escapeHTML(item.title)}</h1>
     <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden data-vault-image-input>
     <div class="vault-live-host"></div>`

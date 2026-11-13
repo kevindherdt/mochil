@@ -8,7 +8,7 @@ export function vaultNoteHTML({ item, libraryName, content, canEdit, escapeHTML 
   const trail = [libraryName || 'Vault', ...folders]
   const crumbs = trail.map(part => `<span>${escapeHTML(part)}</span>`).join('<i aria-hidden="true">/</i>')
   const actions = `${canEdit ? `<button type="button" data-vault-edit>${edit}<span>Edit</span></button>` : ''}<a href="${escapeHTML(item.download_url)}" download aria-label="Download ${escapeHTML(item.title)}" title="Download">${download}</a>`
-  return `<header class="vault-notebar"><nav class="vault-crumbs" aria-label="Location">${crumbs}</nav><div class="vault-page-actions">${actions}</div></header><h1 class="vault-title">${escapeHTML(item.title)}</h1><article>${content}</article>`
+  return `<header class="vault-notebar"><div class="vault-notebar-column"><nav class="vault-crumbs" aria-label="Location">${crumbs}</nav><div class="vault-page-actions">${actions}</div></div></header><h1 class="vault-title">${escapeHTML(item.title)}</h1><article>${content}</article>`
 }
 
 /** Adds an "On this page" list when the note has enough structure to be worth navigating. */

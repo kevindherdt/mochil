@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.79",
+      "date": "2026-11-13",
+      "changes": [
+        "The bar above a note now lines up with the note: the breadcrumb sits over the title it names and the actions end where the text ends, instead of drifting to the window edges. On a narrow window the same bar keeps a small margin at the edge."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.78",
       "date": "2026-11-13",
       "fixed": [

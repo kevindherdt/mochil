@@ -1,5 +1,5 @@
 // Pages sharing one property value ("status: draft"): the page a property in a note's table links to.
-import { tagPageHTML } from './vault-tags.js?v=3'
+import { tagPageHTML } from './vault-tags.js?v=4'
 
 export async function openPropertyPage({ pane, key, value, library, libraryName, items, requestJSON, escapeHTML }) {
   const { data } = await requestJSON(`/api/documents/${encodeURIComponent(library)}/properties`)
