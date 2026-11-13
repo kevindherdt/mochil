@@ -17,7 +17,11 @@ internal data class VideoPlaybackEntry(
     val finished: Boolean = false,
 )
 
-internal data class VideoPlaybackQueue(val entries: List<VideoPlaybackEntry>, val currentIndex: Int)
+internal data class VideoPlaybackQueue(val entries: List<VideoPlaybackEntry>, val currentIndex: Int, val startOverrideMs: Long? = null)
+
+internal fun VideoPlaybackQueue.startPositionMs(): Long = startOverrideMs ?: entries[currentIndex].let {
+    if (it.finished) 0L else it.positionMs
+}
 
 internal fun videoPlaybackIdentityKey(libraryId: String, itemId: String): String =
     "${libraryId.length}:$libraryId${itemId.length}:$itemId"

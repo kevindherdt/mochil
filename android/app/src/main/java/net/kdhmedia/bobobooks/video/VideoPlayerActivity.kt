@@ -81,10 +81,12 @@ class VideoPlayerActivity : ComponentActivity() {
         val fallbackUrl = intent.getStringExtra(EXTRA_FALLBACK_URL).orEmpty()
         val legacyEntry = VideoPlaybackEntry(
             libraryId = intent.getStringExtra(EXTRA_LIBRARY_ID).orEmpty(), itemId = intent.getStringExtra(EXTRA_ITEM_ID).orEmpty(),
-            title = intent.getStringExtra(EXTRA_TITLE).orEmpty(), revision = "", url = url, fallbackUrl = fallbackUrl,
+            title = intent.getStringExtra(EXTRA_TITLE).orEmpty(), revision = intent.getStringExtra(EXTRA_REVISION).orEmpty(), url = url, fallbackUrl = fallbackUrl,
             positionMs = intent.getLongExtra(EXTRA_POSITION_MS, 0L).coerceAtLeast(0L),
             durationSeconds = intent.getDoubleExtra(EXTRA_DURATION_SECONDS, 0.0).takeIf(Double::isFinite)?.coerceAtLeast(0.0) ?: 0.0,
             subtitles = intent.getStringExtra(EXTRA_SUBTITLES).orEmpty(),
+            progressRevision = intent.getLongExtra(EXTRA_PROGRESS_REVISION, 0L).coerceAtLeast(0L),
+            finished = intent.getBooleanExtra(EXTRA_FINISHED, false),
         )
         val requestedQueue = decodeVideoPlaybackQueue(intent.getStringExtra(EXTRA_QUEUE).orEmpty())
             ?: VideoPlaybackQueue(listOf(legacyEntry), 0)
@@ -105,7 +107,7 @@ class VideoPlayerActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (!playerOverlay.dismissMenu()) closePlayer() }
         })
-        exoPlayer.setMediaItems(playbackEntries.map { it.toVideoMediaItem(credential) }, activeIndex, playbackEntries[activeIndex].positionMs)
+        exoPlayer.setMediaItems(playbackEntries.map { it.toVideoMediaItem(credential) }, activeIndex, queue.startPositionMs())
         exoPlayer.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 val failure = classifyVideoPlaybackFailure(error.errorCode)
@@ -454,6 +456,9 @@ class VideoPlayerActivity : ComponentActivity() {
         const val EXTRA_POSITION_MS = "position_ms"
         const val EXTRA_DURATION_SECONDS = "duration_seconds"
         const val EXTRA_SUBTITLES = "subtitles"
+        const val EXTRA_REVISION = "revision"
+        const val EXTRA_PROGRESS_REVISION = "progress_revision"
+        const val EXTRA_FINISHED = "finished"
         const val EXTRA_QUEUE = "playback_queue"
         const val EXTRA_LOCAL = "local_playback"
     }

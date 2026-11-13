@@ -34,15 +34,56 @@ class TvCompactDetailBehaviorTest {
     @get:Rule val compose = createComposeRule()
     @Test fun compactShowNavigatesFromEpisodeToCastAndBack() {
         val show = net.kdhmedia.bobobooks.video.VideoShow("Show", "Show", "show", 1, listOf(1), "", overview = "Story ".repeat(30))
-        val episode = VideoItem("ep", "tv", "Episode One", "Show", 1, 1, 100.0, "", "stream", "", 0.0, emptyList())
+        val episode = VideoItem("ep", "tv", "Episode One", "Show", 1, 1, 100.0, "", "stream", "", 0.0, emptyList(), overview = "Episode story ".repeat(30))
         val state = net.kdhmedia.bobobooks.video.VideoState(libraryId = "tv", libraryKind = "tv", items = listOf(episode), details = mapOf("show:Show" to VideoTitleDetails(cast = listOf(VideoCastMember("Actor One", "Hero")))))
         compose.setContent { MaterialTheme { Box(Modifier.size(800.dp, 450.dp)) {
             TvShowDetail(show, state, null, { it }, {}, {}, { _, _ -> }, {}, {})
         } } }
         compose.onNodeWithText("Play").performSemanticsAction(SemanticsActions.RequestFocus).performKeyInput { pressKey(Key.DirectionDown) }
-        compose.onNodeWithText("Episode One").assertIsFocused().assertIsDisplayed().performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Episode One").assertIsFocused().assertIsDisplayed()
+        val story = compose.onNodeWithText("Episode story ".repeat(30)).getUnclippedBoundsInRoot()
+        assertTrue("Overview clipped after episode focus: $story", story.top >= 64.dp)
+        compose.onNodeWithText("Episode One").performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithText("Actor One").assertIsFocused().assertIsDisplayed().performKeyInput { pressKey(Key.DirectionUp) }
         compose.onNodeWithText("Episode One").assertIsFocused().assertIsDisplayed()
+    }
+
+    @Test fun episodeDescriptionVisibleAfterCastReturnNormalFont() = probeBounds(1f)
+    @Test fun episodeDescriptionVisibleAfterCastReturnLargeFont() = probeBounds(1.6f)
+    private fun probeBounds(font: Float) {
+        val show = net.kdhmedia.bobobooks.video.VideoShow("Show", "Show", "show", 1, listOf(1), "", overview = "Story ".repeat(30))
+        val episode = VideoItem("ep", "tv", "Episode One", "Show", 1, 1, 100.0, "", "stream", "", 0.0, emptyList(), overview = "Episode story ".repeat(30))
+        val short = episode.copy(id = "ep2", title = "Episode Two", overview = "Brief")
+        val empty = episode.copy(id = "ep3", title = "Episode Three", overview = "")
+        val state = net.kdhmedia.bobobooks.video.VideoState(libraryId = "tv", libraryKind = "tv", items = listOf(episode, short, empty), details = mapOf("show:Show" to VideoTitleDetails(cast = listOf(VideoCastMember("Actor One", "Hero")))))
+        val scale = font
+        compose.setContent { CompositionLocalProvider(LocalDensity provides Density(1f, scale)) { MaterialTheme { Box(Modifier.size(800.dp, 450.dp)) {
+            TvShowDetail(show, state, null, { it }, {}, {}, { _, _ -> }, {}, {})
+        } } } }
+        run {
+            compose.onNodeWithText("Play").performSemanticsAction(SemanticsActions.RequestFocus)
+            compose.onNodeWithText("Play").performKeyInput { pressKey(Key.DirectionDown) }
+            compose.onNodeWithText("Episode One").assertIsFocused()
+            val focused = compose.onNodeWithText("Episode story ".repeat(30)).getUnclippedBoundsInRoot()
+            assertTrue("focused story clipped: $focused", focused.top >= 64.dp && focused.bottom <= 354.dp)
+            val firstTop = compose.onNodeWithText("Episode One").getUnclippedBoundsInRoot().top
+            compose.onNodeWithText("Episode One").performKeyInput { pressKey(Key.DirectionRight) }
+            compose.onNodeWithText("Episode Two").assertIsFocused()
+            val brief = compose.onNodeWithText("Brief").getUnclippedBoundsInRoot()
+            assertTrue("brief story clipped: $brief", brief.top >= 64.dp && brief.bottom <= 354.dp)
+            val secondTop = compose.onNodeWithText("Episode Two").getUnclippedBoundsInRoot().top
+            assertTrue("rail moved: $firstTop $secondTop", kotlin.math.abs((firstTop - secondTop).value) <= 4f)
+            compose.onNodeWithText("Episode Two").performKeyInput { pressKey(Key.DirectionRight) }
+            compose.onNodeWithText("Episode Three").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+            compose.onNodeWithText("Actor One").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
+            compose.onNodeWithText("Episode Two").assertIsFocused()
+            val returnedBrief = compose.onNodeWithText("Brief").getUnclippedBoundsInRoot()
+            assertTrue("returned story clipped: $returnedBrief", returnedBrief.top >= 64.dp && returnedBrief.bottom <= 354.dp)
+            compose.onNodeWithText("Episode Two").performKeyInput { pressKey(Key.DirectionLeft) }
+            compose.onNodeWithText("Episode One").assertIsFocused()
+            val returned = compose.onNodeWithText("Episode story ".repeat(30)).getUnclippedBoundsInRoot()
+            assertTrue("return story clipped: $returned", returned.top >= 64.dp && returned.bottom <= 354.dp)
+        }
     }
 
     @Test fun compactMovieCanReachCastFromPlay() {

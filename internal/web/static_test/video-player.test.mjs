@@ -21,6 +21,18 @@ test("video resume positions reject the end boundary and invalid values", () => 
   assert.equal(videoResumePosition(3600, Number.NaN), 0);
 });
 
+test("HLS resumes unfinished video when the catalogue duration is missing", () => {
+  assert.equal(videoResumePosition(undefined, 125.5, false), 125.5);
+  // attachHLS converts the missing value to NaN before applying the guard again.
+  assert.equal(videoResumePosition(Number.NaN, 125.5, false), 125.5);
+  assert.equal(videoResumePosition(undefined, 125.5, true), 0);
+});
+
+test("finished video starts over even when marked complete at 95 percent", () => {
+  assert.equal(videoResumePosition(3600, 3420, true), 0);
+  assert.equal(videoResumePosition(3600, 3420, false), 3420);
+});
+
 test("closing video relinquishes the active item before pause can save again", async () => {
   const source = await readFile(new URL("../static/video-player.js", import.meta.url), "utf8");
   const closeBody = source.match(/function closePlayer\(\) \{([\s\S]*?)\n  \}/)?.[1] || "";

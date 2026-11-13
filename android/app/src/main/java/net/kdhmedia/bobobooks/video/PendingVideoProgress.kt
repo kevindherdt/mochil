@@ -19,6 +19,8 @@ internal data class PendingVideoProgress(
     val finished: Boolean,
     val explicitSeekAtEpochMs: Long = 0,
     val mediaRevision: String = "",
+    val replayFinished: Boolean = false,
+    val rebasedFromRevision: Long? = null,
 ) {
     fun valid(): Boolean = owner.matches(VIDEO_PROGRESS_OWNER) &&
         libraryId.isNotBlank() && libraryId.length <= 160 &&
@@ -38,9 +40,11 @@ internal fun mergePendingVideoProgress(current: List<PendingVideoProgress>, valu
     require(value.valid())
     val same: (PendingVideoProgress) -> Boolean = { it.owner == value.owner && it.libraryId == value.libraryId && it.itemId == value.itemId }
     val prior = current.lastOrNull { same(it) && it.mediaRevision == value.mediaRevision }
-    val merged = if (value.explicitSeekAtEpochMs == 0L && prior != null) {
-        value.copy(explicitSeekAtEpochMs = prior.explicitSeekAtEpochMs)
-    } else value
+    val rebased = if (prior != null && prior.rebasedFromRevision == value.revision &&
+        prior.replayFinished == value.replayFinished) value.copy(revision = prior.revision, rebasedFromRevision = prior.rebasedFromRevision) else value
+    val merged = if (rebased.explicitSeekAtEpochMs == 0L && prior != null) {
+        rebased.copy(explicitSeekAtEpochMs = prior.explicitSeekAtEpochMs)
+    } else rebased
     return (current.filter { it.valid() && !same(it) } + merged).takeLast(MAX_PENDING_VIDEO_PROGRESS)
 }
 
@@ -51,7 +55,8 @@ internal fun encodePendingVideoProgress(values: List<PendingVideoProgress>): Byt
             .put("owner", value.owner).put("library", value.libraryId).put("item", value.itemId)
             .put("position", value.positionSeconds).put("duration", value.durationSeconds)
             .put("revision", value.revision).put("finished", value.finished)
-            .put("seek_at", value.explicitSeekAtEpochMs).put("media_revision", value.mediaRevision)) }
+            .put("seek_at", value.explicitSeekAtEpochMs).put("media_revision", value.mediaRevision).put("replay_finished", value.replayFinished)
+            .apply { value.rebasedFromRevision?.let { put("rebased_from_revision", it) } }) }
     }.toString().encodeToByteArray()
     require(encoded.size <= MAX_VIDEO_PROGRESS_JOURNAL_BYTES)
     return encoded
@@ -65,7 +70,8 @@ internal fun decodePendingVideoProgressStrict(bytes: ByteArray): List<PendingVid
     return List(values.length()) { index -> values.getJSONObject(index).let { value ->
         PendingVideoProgress(value.getString("owner"), value.getString("library"), value.getString("item"),
             value.getDouble("position"), value.getDouble("duration"), value.getLong("revision"),
-            value.getBoolean("finished"), value.optLong("seek_at", 0), value.optString("media_revision")).also { require(it.valid()) }
+            value.getBoolean("finished"), value.optLong("seek_at", 0), value.optString("media_revision"), value.optBoolean("replay_finished"),
+            if (value.has("rebased_from_revision")) value.getLong("rebased_from_revision") else null).also { require(it.valid()) }
     } }
 }
 

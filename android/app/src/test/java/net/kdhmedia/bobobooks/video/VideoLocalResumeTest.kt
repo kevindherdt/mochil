@@ -11,7 +11,8 @@ class VideoLocalResumeTest {
     @Test fun `restores selected position without altering URLs metadata or other queue entries`() {
         val queue = VideoPlaybackQueue(listOf(entry.copy(itemId = "other"), entry), 1)
         val restored = restorePendingVideoPosition(queue, listOf(pending), owner, 2000)
-        assertEquals(queue.copy(entries = listOf(queue.entries[0], entry.copy(positionMs = 20_000))), restored)
+        assertEquals(queue.entries, restored.entries)
+        assertEquals(20_000L, restored.startPositionMs())
     }
 
     @Test fun `foreign and changed media checkpoints cannot affect resume`() {
@@ -26,7 +27,7 @@ class VideoLocalResumeTest {
         val queue = VideoPlaybackQueue(listOf(entry.copy(positionMs = 30_000)), 0)
         assertSame(queue, restorePendingVideoPosition(queue, listOf(pending), owner, 2000))
         val seek = pending.copy(explicitSeekAtEpochMs = 1000)
-        assertEquals(20_000L, restorePendingVideoPosition(queue, listOf(seek), owner, 2000).entries.single().positionMs)
+        assertEquals(20_000L, restorePendingVideoPosition(queue, listOf(seek), owner, 2000).startPositionMs())
         assertSame(queue, restorePendingVideoPosition(queue, listOf(seek), owner, 601_001))
         val finished = queue.copy(entries = listOf(entry.copy(finished = true)))
         assertSame(finished, restorePendingVideoPosition(finished, listOf(pending), owner, 2000))
@@ -34,7 +35,7 @@ class VideoLocalResumeTest {
 
     @Test fun `recovered position respects known duration and invalid selection is unchanged`() {
         val queue = VideoPlaybackQueue(listOf(entry.copy(durationSeconds = 15.0)), 0)
-        assertEquals(15_000L, restorePendingVideoPosition(queue, listOf(pending), owner, 2000).entries.single().positionMs)
+        assertEquals(15_000L, restorePendingVideoPosition(queue, listOf(pending), owner, 2000).startPositionMs())
         val invalid = queue.copy(currentIndex = 4)
         assertSame(invalid, restorePendingVideoPosition(invalid, listOf(pending), owner, 2000))
     }

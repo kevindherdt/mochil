@@ -13,7 +13,7 @@ export function createDeferredVideoController({ document, $, escapeHTML, request
   const ensure = lazyOnce(() =>
     Promise.all([
       loadFeatureStyles(document, ["/assets/video-player.css?v=5", "/assets/video-controls.css?v=2"]),
-      import("./video-library.js?v=59"),
+      import("./video-library.js?v=62"),
     ]).then(([, { createVideoLibrary }]) => {
       controller = createVideoLibrary({ document, $, escapeHTML, requestJSON, isLibraryVisible, setNavigation });
       return controller;
@@ -37,7 +37,10 @@ export function createDeferredVideoController({ document, $, escapeHTML, request
     requestJSON,
     escapeHTML,
     isLibraryVisible,
-    playerController: { open: (item, title) => { void ensure().then(value => value.open(item, title)).catch(failed); } },
+    playerController: { open: (item, title) => {
+      const requestedGeneration = generation;
+      void ensure().then(value => { if (requestedGeneration === generation) value.open(item, title); }).catch(failed);
+    } },
     addArtwork,
   });
 

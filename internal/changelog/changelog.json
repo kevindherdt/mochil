@@ -1,6 +1,23 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.65",
+      "date": "2026-11-13",
+      "fixed": [
+        "Replaying a finished video starts at the beginning and saves the new position without overwriting newer playback progress"
+      ]
+    },
+    {
+      "component": "android",
+      "version": "2026.11.114",
+      "date": "2026-11-13",
+      "fixed": [
+        "Selecting a finished episode starts it from the beginning instead of potentially skipping straight to the next episode",
+        "TV show descriptions retain a stable height when navigating episodes, and cast focus outlines fit their portraits"
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.113",
       "date": "2026-11-12",

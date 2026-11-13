@@ -3,6 +3,9 @@ package net.kdhmedia.bobobooks.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -22,6 +25,32 @@ import org.junit.Assert.assertTrue
 class TvShowEpisodeBehaviorTest {
     @get:Rule val compose = createComposeRule()
     private fun episode(id: String, description: String) = VideoItem(id, "tv", id, "Show", 1, 1, 0.0, "", "", "", 0.0, emptyList(), overview = description)
+
+    @Test fun standardNormalFontDescriptionRemainsVisible() = checkStandardDescription(1f)
+    @Test fun standardLargeFontDescriptionRemainsVisible() = checkStandardDescription(1.6f)
+
+    private fun checkStandardDescription(font: Float) {
+        val show = VideoShow("Show", "Show", "id", 3, listOf(1), "", overview = "Show story")
+        val long = "A long episode story ".repeat(30)
+        val state = VideoState(items = listOf(episode("Episode One", long), episode("Episode Two", "Brief"), episode("Episode Three", "")), details = mapOf("show:Show" to VideoTitleDetails(cast = listOf(VideoCastMember("Actor One", "Hero")))))
+        compose.setContent { CompositionLocalProvider(LocalDensity provides Density(1f, font)) { MaterialTheme { Box(Modifier.size(1280.dp, 720.dp)) {
+            TvShowDetail(show, state, null, { "" }, {}, {}, { _, _ -> }, {}, {})
+        } } } }
+        compose.onNodeWithText("Play").performSemanticsAction(SemanticsActions.RequestFocus).performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Episode One").assertIsFocused()
+        fun visible(text: String) { val b = compose.onNodeWithText(text).getUnclippedBoundsInRoot(); assertTrue("description clipped $font: $b", b.top >= 64.dp && b.bottom <= 624.dp) }
+        visible(long)
+        val initial = compose.onNodeWithText("Episode One").getUnclippedBoundsInRoot().top
+        compose.onNodeWithText("Episode One").performKeyInput { pressKey(Key.DirectionRight) }
+        compose.onNodeWithText("Episode Two").assertIsFocused(); visible("Brief")
+        val next = compose.onNodeWithText("Episode Two").getUnclippedBoundsInRoot().top
+        assertTrue("rail moved on description change: $initial $next", kotlin.math.abs((initial - next).value) < 1f)
+        compose.onNodeWithText("Episode Two").performKeyInput { pressKey(Key.DirectionRight) }
+        compose.onNodeWithText("Episode Three").assertIsFocused()
+        compose.onNodeWithText("Episode Three").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithText("Actor One").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
+        compose.onNodeWithText("Episode One").assertIsFocused(); visible(long)
+    }
 
     @Test fun episodesAreVisibleBeforeCastOnInitialViewport() {
         val show = VideoShow("Show", "Show", "id", 2, listOf(1), "", overview = "Show story")
@@ -72,6 +101,25 @@ class TvShowEpisodeBehaviorTest {
         compose.onNodeWithText("Episode One").assertIsFocused().assertIsDisplayed().performKeyInput { pressKey(Key.DirectionRight) }
         compose.onNodeWithText("Episode Two").assertIsFocused()
         compose.onNodeWithText("Second story").assertIsDisplayed()
+    }
+
+    @Test fun changingOverviewLengthKeepsEpisodeRailInPlace() {
+        val show = VideoShow("Show", "Show", "id", 2, listOf(1), "", overview = "Short story")
+        val state = VideoState(items = listOf(episode("Episode One", "First line\nSecond line\nThird line"), episode("Episode Two", "Brief")))
+        compose.setContent { MaterialTheme { Box(Modifier.size(1280.dp, 720.dp)) {
+            TvShowDetail(show, state, null, { "" }, {}, {}, { _, _ -> }, {}, {})
+        } } }
+        val initial = compose.onNodeWithTag("compact-Play", useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        compose.onNodeWithText("Episode One").performSemanticsAction(SemanticsActions.RequestFocus)
+        val long = compose.onNodeWithTag("compact-Play", useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        val description = compose.onNodeWithText("First line\nSecond line\nThird line").getUnclippedBoundsInRoot()
+        assertTrue("Episode description clipped: $description", description.top >= 64.dp && description.bottom <= 624.dp)
+        compose.onNodeWithText("Episode One").performKeyInput { pressKey(Key.DirectionRight) }
+        val shortDescription = compose.onNodeWithText("Brief").getUnclippedBoundsInRoot()
+        assertTrue("Description height changed: $description / $shortDescription", description.bottom - description.top == shortDescription.bottom - shortDescription.top)
+        val short = compose.onNodeWithTag("compact-Play", useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        assertTrue("Episode rail moved as description changed: $initial / $long / $short", initial == long && long == short)
+        compose.onNodeWithText("Brief").assertIsDisplayed()
     }
 
     @Test fun dpadEpisodeFocusShowsDescriptionAndRestoresShowOnExit() {

@@ -1,4 +1,4 @@
-import { createVideoProgress } from "./video-progress.js?v=1";
+import { createVideoProgress } from "./video-progress.js?v=4";
 import { loadHLSClient } from "./hls-client.js?v=1";
 import { mountVideoPlayer } from "./video-player-template.js?v=2";
 import { effectivePlaybackQuality, qualityHLSURL } from "./playback-quality.js?v=2";
@@ -14,14 +14,80 @@ export function videoHLSURL(item, audioIndex, quality = 'high') {
   return `${qualityHLSURL(`/api/video-hls/${encodeURIComponent(item.library_id)}/${encodeURIComponent(item.id)}/${encodeURIComponent(audioIndex)}/index.m3u8`, quality)}?v=${encodeURIComponent(item.revision || "current")}-7`;
 }
 
-export function videoResumePosition(duration, requested) {
+export function videoResumePosition(duration, requested, finished = false) {
   const knownDuration = Number(duration);
   const position = Number(requested);
-  return Number.isFinite(position) &&
+  return !finished && Number.isFinite(position) &&
     position > 0 &&
-    position < knownDuration - 5
+    (Number.isNaN(knownDuration) || position < knownDuration - 5)
     ? position
     : 0;
+}
+
+// Catalogue objects are snapshots; drain local writes before refreshing one.
+export function createVideoOpenProgress(requestJSON, { timeoutMs = 8000 } = {}) {
+  const pending = new Map(), failures = new Map();
+  let controller, serial = 0;
+  const key = item => JSON.stringify([item.library_id, item.id]);
+  const cancel = () => { controller?.abort(); controller = null; };
+  const wait = (promise, signal, deadline) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish(reject, new Error('Video progress request timed out. Please try again.')), Math.max(0, deadline - Date.now()));
+    const abort = () => finish(resolve, null);
+    function finish(done, value) {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
+      done(value);
+    }
+    signal.addEventListener('abort', abort, { once: true });
+    Promise.resolve(promise).then(value => finish(resolve, value), error => finish(reject, error));
+    if (signal.aborted) abort();
+  });
+  return {
+    track(item, promise) {
+      if (!item) return promise;
+      const id = key(item), set = pending.get(id) || new Set(), sequence = ++serial;
+      pending.set(id, set);
+      set.add(promise);
+      const remove = () => {
+        set.delete(promise);
+        if (!set.size && pending.get(id) === set) pending.delete(id);
+      };
+      Promise.resolve(promise).then(saved => {
+        if (saved === true && failures.get(id)?.sequence < sequence) failures.delete(id);
+        remove();
+      }, error => {
+        if (!failures.has(id) || failures.get(id).sequence < sequence) failures.set(id, { sequence, error });
+        remove();
+      });
+      return promise;
+    },
+    cancel,
+    async open(item) {
+      cancel();
+      const current = new AbortController();
+      controller = current;
+      const { signal } = current, id = key(item), deadline = Date.now() + timeoutMs;
+      try {
+        while (pending.has(id) && !signal.aborted) await wait(Promise.allSettled([...pending.get(id)]), signal, deadline);
+        if (signal.aborted) return null;
+        if (failures.has(id)) throw new Error('Previous video progress could not be saved. Reload to use the server checkpoint.');
+        let progress = item.progress;
+        try {
+          const result = await wait(requestJSON(`/api/video-progress/${encodeURIComponent(item.library_id)}/${encodeURIComponent(item.id)}`, { cache: 'no-store', signal }), signal, deadline);
+          if (signal.aborted) return null;
+          progress = result.data;
+        } catch (error) {
+          if (signal.aborted) return null;
+          if (error.message.includes('timed out')) throw error;
+          // Offline: retain the catalogue snapshot, protected by revision checks.
+        }
+        return signal.aborted ? null : { ...item, progress };
+      } finally {
+        if (controller === current) controller = null;
+        current.abort();
+      }
+    },
+  };
 }
 
 export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
@@ -35,6 +101,7 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
   const audioSelect = $("#audio-track");
   const subtitleSelect = $("#subtitle-track");
   let hlsPlayer;
+  let hlsGeneration = 0;
   let activeItem;
   let activeHLSSource;
   const seekOrigin = createMediaSeekOrigin();
@@ -172,6 +239,7 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
   }
 
   function destroyHLS() {
+    hlsGeneration++;
     hlsPlayer?.destroy();
     hlsPlayer = undefined;
     stopServerTranscode();
@@ -191,6 +259,7 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
   async function attachHLS(item, audioIndex, resumeAt = 0, quality = effectivePlaybackQuality()) {
     $("#video-playback-mode").textContent = ` · Transcoding · ${quality[0].toUpperCase()}${quality.slice(1)}`;
     destroyHLS();
+    const generation = hlsGeneration;
     video.removeAttribute("src");
     video.load();
     const source = videoHLSURL(item, audioIndex, quality === 'maximum' ? 'high' : quality);
@@ -206,8 +275,10 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     try {
       Hls = await loadHLSClient();
     } catch (error) {
+      if (generation !== hlsGeneration) return false;
       if (!video.canPlayType("application/vnd.apple.mpegurl")) throw error;
     }
+    if (generation !== hlsGeneration) return false;
     if (Hls?.isSupported()) {
       hlsPlayer = new Hls({
         maxBufferLength: 30,
@@ -246,7 +317,7 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
       hlsPlayer.on(Hls.Events.FRAG_LOADED, () => {
         if ($("#video-message").textContent === "Reconnecting…") $("#video-message").textContent = "";
       });
-      return;
+      return true;
     }
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = source;
@@ -257,7 +328,7 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
         }
         begin();
       };
-      return;
+      return true;
     }
     throw new Error("Compatibility playback is not supported by this browser");
   }
@@ -272,8 +343,8 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     const position = Number.isFinite(video.currentTime) ? video.currentTime : 0;
     $("#video-message").textContent = "Switching audio…";
     attachHLS(activeItem, Number(audioSelect.value), position)
-      .then(() => {
-        $("#video-message").textContent = "";
+      .then((attached) => {
+        if (attached) $("#video-message").textContent = "";
       })
       .catch((error) => {
         $("#video-message").textContent = error.message;
@@ -289,10 +360,12 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     `${Date.now()}-${Math.random()}`;
   localStorage.setItem("bobobooks-video-device", deviceID);
   const progress = createVideoProgress({ requestJSON, getActive: () => activeItem, getVideo: () => video, deviceID });
+  const openProgress = createVideoOpenProgress(requestJSON);
   function saveProgress(force = false) {
-    return progress.save(force);
+    return openProgress.track(activeItem, progress.save(force));
   }
   function closePlayer() {
+    openProgress.cancel();
     hidePreview();
     saveProgress(true);
     // Relinquish item ownership before pause dispatches. The pause listener
@@ -308,6 +381,15 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     if (player.open) player.close();
   }
   async function openPlayer(item, title) {
+    if (!item) return;
+    if (activeItem) closePlayer();
+    try {
+      item = await openProgress.open(item);
+    } catch (error) {
+      window.alert(error.message);
+      return;
+    }
+    if (!item) return;
     activeItem = item;
     seekOrigin.clear();
     progress.reset(item);
@@ -325,11 +407,12 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     } catch (_) {
       item.playback_preferences = {};
     }
+    if (activeItem !== item) return;
     prepareTrackMenu(item);
     player.showModal();
     const beginDirect = () => {
-      const position = Number(item.progress?.position_seconds || 0);
-      if (position > 0 && position < video.duration - 5) {
+      const position = videoResumePosition(video.duration, item.progress?.position_seconds, item.progress?.finished);
+      if (position) {
         seekOrigin.expectAutomatic(position);
         video.currentTime = position;
       }
@@ -355,11 +438,11 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
       attachHLS(
         item,
         audio?.index,
-        Number(item.progress?.position_seconds || 0),
+        videoResumePosition(item.duration_seconds, item.progress?.position_seconds, item.progress?.finished),
         quality,
       )
-        .then(() => {
-          $("#video-message").textContent = "";
+        .then((attached) => {
+          if (attached) $("#video-message").textContent = "";
         })
         .catch((error) => {
           $("#video-message").textContent = error.message;
@@ -400,5 +483,8 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     if (activeHLSSource) navigator.sendBeacon?.(activeHLSSource);
   });
 
-  return { open: openPlayer };
+  return { open: openPlayer, abort: () => {
+    openProgress.cancel();
+    if (activeItem && !player.open) closePlayer();
+  } };
 }

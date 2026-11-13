@@ -2,7 +2,7 @@ import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
 import { createVideoMetadataReview } from "./video-metadata-review.js?v=3";
 import { mountVideoMetadataMatch } from "./video-metadata-match.js?v=2";
-import { createVideoPlayer } from "./video-player.js?v=13";
+import { createVideoPlayer } from "./video-player.js?v=16";
 import { mountVideoLibrary } from "./video-library-template.js?v=2";
 import { bindVideoShowPreferences } from "./video-show-preferences.js?v=2";
 import { cleanVideoTitle } from "./video-format.js?v=2";
@@ -460,5 +460,5 @@ export function createVideoLibrary({
       startOffset > 0,
     load: loadPrevious,
   });
-  return { load, open: playerController.open, abort: () => request?.abort() };
+  return { load, open: playerController.open, abort: () => { request?.abort(); playerController.abort(); } };
 }

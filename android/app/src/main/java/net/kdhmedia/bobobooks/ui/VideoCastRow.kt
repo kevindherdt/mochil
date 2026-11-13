@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,7 @@ internal fun VideoCastRow(details: VideoTitleDetails?, artwork: (String) -> Stri
             items(cast) { member ->
                 var focused by remember { mutableStateOf(false) }
                 Column(
-                    Modifier.width(100.dp).then(if (television) Modifier.onFocusChanged { focused = it.isFocused }.tvFocusVisual(focused, CircleShape, focusedScale = 1.03f).semantics(mergeDescendants = true) {}.focusable() else Modifier),
+                    Modifier.width(100.dp).then(if (television) Modifier.onFocusChanged { focused = it.isFocused }.semantics(mergeDescendants = true) {}.focusable() else Modifier),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val url = member.portraitPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty()
@@ -47,9 +48,11 @@ internal fun VideoCastRow(details: VideoTitleDetails?, artwork: (String) -> Stri
                         val headers = NetworkHeaders.Builder().apply { if (auth != null) set("Authorization", auth) }.build()
                         ImageRequest.Builder(context).data(url).httpHeaders(headers).build()
                     }
-                    Box(Modifier.size(68.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Person, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (url.isNotBlank()) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.size(68.dp).then(if (television) Modifier.tvFocusVisual(focused, CircleShape, focusedScale = 1.03f) else Modifier).testTag("cast-focus-${member.name}")) {
+                        Box(Modifier.fillMaxSize().testTag("cast-portrait-${member.name}").clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Person, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (url.isNotBlank()) AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
                     }
                     Text(member.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (member.character.isNotBlank()) Text(member.character, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

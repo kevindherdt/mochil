@@ -18,6 +18,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VideoProgressReporterTest {
+    @Test fun `untouched replay close preserves offline checkpoint while explicit seek is captured`() = runBlocking {
+        val job = SupervisorJob()
+        val scope = CoroutineScope(job + Dispatchers.Default)
+        scope.cancel(); job.join()
+        val credential = DeviceCredential("http://127.0.0.1:1", "tv", "fixture")
+        var stored: ByteArray? = null
+        val journal = VideoProgressJournal(videoProgressOwner(credential), { stored }, { stored = it; true })
+        val reporter = VideoProgressReporter(scope, now = { 100 }, epochNow = { 1000 }, journal = journal)
+        val entry = VideoPlaybackEntry("anime", "one", "Episode", "unused", "", 600_000, 600.0, "", progressRevision = 7, finished = true)
+        reporter.submit(credential, entry, 10_000, 600_000, false, false)
+        reporter.submit(credential, entry, 0, 600_000, false, false)
+        assertEquals(10.0, journal.entries().single().positionSeconds, 0.0)
+        reporter.submit(credential, entry, 0, 600_000, false, true)
+        assertEquals(0.0, journal.entries().single().positionSeconds, 0.0)
+        assertEquals(1000L, journal.entries().single().explicitSeekAtEpochMs)
+    }
     @Test fun `slow request coalesces a burst and preserves the queued seek`() = runBlocking {
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)

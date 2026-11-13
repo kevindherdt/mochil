@@ -110,8 +110,7 @@ internal fun TvShowDetail(
             Text(tvCleanTitle(show.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (details != null && tvFactsLine(show.year, details).isNotBlank()) TvTitleFacts(tvFactsLine(show.year, details), details)
             else Text(tvShowMeta(show), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val overview = focusedEpisode?.overview?.takeIf(String::isNotBlank) ?: show.overview
-            if (overview.isNotBlank()) Text(overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(show.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             target?.let { next ->
@@ -126,28 +125,37 @@ internal fun TvShowDetail(
                 TvPill("Season $season", selected = state.selectedSeason == season, onClick = { onSeason(season) }, compact = true)
             }
         }
-        LazyRow(
-            Modifier.fillMaxWidth().onFocusChanged { if (!it.hasFocus) focusedEpisodeId = null }.focusRestorer().focusGroup(),
-            state = railState,
-            contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            items(state.items, key = VideoItem::id, contentType = { "tv-episode" }) { episode ->
-                var menu by remember(episode.id) { mutableStateOf(false) }
-                Box(Modifier.width(230.dp)) {
-                    TvMediaCard(
-                        tvCleanTitle(episode.displayTitle), tvEpisodeLabel(episode), artwork(episode.artworkPath), auth, TvArtworkRatio.Landscape,
-                        { onPlay(episode) },
-                        progress = episode.progressFraction, completed = episode.finished,
-                        onLongClick = { menu = true },
-                    ) { focusedEpisodeId = episode.id; onFocus(TvFocusDetail(episode.displayTitle, tvEpisodeLabel(episode))) }
-                    TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(if (episode.finished) "Mark as unwatched" else "Mark as watched") },
-                            onClick = { menu = false; onSetWatched(episode, !episode.finished) },
-                            modifier = Modifier.tvFocusBorder(),
-                        )
+        // Keep the focused synopsis alongside the rail so both scroll together.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            LazyRow(
+                Modifier.weight(1f).onFocusChanged { if (!it.hasFocus) focusedEpisodeId = null }.focusRestorer().focusGroup(),
+                state = railState,
+                contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(state.items, key = VideoItem::id, contentType = { "tv-episode" }) { episode ->
+                    var menu by remember(episode.id) { mutableStateOf(false) }
+                    Box(Modifier.width(230.dp)) {
+                        TvMediaCard(
+                            tvCleanTitle(episode.displayTitle), tvEpisodeLabel(episode), artwork(episode.artworkPath), auth, TvArtworkRatio.Landscape,
+                            { onPlay(episode) },
+                            progress = episode.progressFraction, completed = episode.finished,
+                            onLongClick = { menu = true },
+                        ) { focusedEpisodeId = episode.id; onFocus(TvFocusDetail(episode.displayTitle, tvEpisodeLabel(episode))) }
+                        TvContextDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (episode.finished) "Mark as unwatched" else "Mark as watched") },
+                                onClick = { menu = false; onSetWatched(episode, !episode.finished) },
+                                modifier = Modifier.tvFocusBorder(),
+                            )
+                        }
                     }
+                }
+            }
+            Box(Modifier.fillMaxWidth(.42f).padding(top = 6.dp)) {
+                focusedEpisode?.overview?.takeIf(String::isNotBlank)?.let { overview ->
+                    Text(overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

@@ -18,22 +18,46 @@ internal class VideoProgressClient {
     }
 
     @Synchronized
-    fun save(credential: DeviceCredential, entry: VideoPlaybackEntry, positionSeconds: Double, durationSeconds: Double, finished: Boolean, explicitSeek: Boolean = false, maySend: () -> Boolean = { true }): Boolean {
+    fun save(credential: DeviceCredential, entry: VideoPlaybackEntry, positionSeconds: Double, durationSeconds: Double, finished: Boolean, explicitSeek: Boolean = false, initialRevision: Long = entry.progressRevision, onSaved: (Long, Long) -> Unit = { _, _ -> }, maySend: () -> Boolean = { true }): Boolean {
         if (!maySend()) return false
         if (entry.libraryId.isBlank() || entry.itemId.isBlank() || !positionSeconds.isFinite() || !durationSeconds.isFinite() || durationSeconds <= 0.0) return false
+        if (untouchedFinishedReplay(entry, positionSeconds, finished, explicitSeek)) return true
         val key = videoProgressCacheKey(credential, entry.libraryId, entry.itemId)
         val path = "/api/android/v1/video-progress/${encode(entry.libraryId)}/${encode(entry.itemId)}"
-        var remote = known[key] ?: VideoProgressSnapshot(entry.progressRevision, entry.positionMs / 1_000.0, entry.finished).also { known[key] = it }
-        if (!shouldUploadVideoProgress(remote.positionSeconds, remote.finished, positionSeconds, durationSeconds, finished, explicitSeek)) return true
-        when (val result = put(credential, path, positionSeconds, durationSeconds, finished, remote.revision, explicitSeek, entry.revision)) {
-            is VideoProgressSaveResult.Saved -> known[key] = result.progress
+        // A rebased revision identifies our last successful replay save, not its position.
+        // Fetch the actual state before comparing passive progress so we cannot rewind it.
+        var remote = known[key] ?: if (entry.finished && initialRevision != entry.progressRevision) {
+            val current = get(credential, path) ?: return false
+            if (!maySend()) return false
+            current.copy(replayOwnerRevision = if (current.revision == initialRevision) entry.progressRevision else null).also { known[key] = it }
+        } else {
+            VideoProgressSnapshot(initialRevision, entry.positionMs / 1_000.0, entry.finished).also { known[key] = it }
+        }
+        if (!explicitSeek && entry.finished && remote.rejectedReplayRevision == entry.progressRevision) return true
+        if (!explicitSeek && entry.finished && remote.revision != entry.progressRevision && remote.replayOwnerRevision != entry.progressRevision) return true
+        // Replaying a known finished snapshot is a conditional restart, not a seek
+        // that may be retried against a newer revision from another device.
+        val restart = entry.finished && remote.finished && remote.revision == entry.progressRevision && !finished
+        if (!restart && !shouldUploadVideoProgress(remote.positionSeconds, remote.finished, positionSeconds, durationSeconds, finished, explicitSeek)) return true
+        when (val result = put(credential, path, positionSeconds, durationSeconds, finished, remote.revision, explicitSeek || restart, entry.revision)) {
+            is VideoProgressSaveResult.Saved -> {
+                known[key] = result.progress.copy(replayOwnerRevision = if (entry.finished) entry.progressRevision else null)
+                onSaved(remote.revision, result.progress.revision)
+            }
             VideoProgressSaveResult.Conflict -> {
                 if (!maySend()) return false
                 remote = get(credential, path)?.also { known[key] = it } ?: return false
+                if (entry.finished && !explicitSeek) {
+                    known[key] = remote.copy(rejectedReplayRevision = entry.progressRevision)
+                    return maySend()
+                }
                 if (!maySend()) return false
                 if (!shouldUploadVideoProgress(remote.positionSeconds, remote.finished, positionSeconds, durationSeconds, finished, explicitSeek)) return true
                 when (val retry = put(credential, path, positionSeconds, durationSeconds, finished, remote.revision, explicitSeek, entry.revision)) {
-                    is VideoProgressSaveResult.Saved -> known[key] = retry.progress
+                    is VideoProgressSaveResult.Saved -> {
+                        known[key] = retry.progress.copy(replayOwnerRevision = if (entry.finished) entry.progressRevision else null)
+                        onSaved(remote.revision, retry.progress.revision)
+                    }
                     VideoProgressSaveResult.Conflict -> { known.remove(key); return false }
                 }
             }
@@ -97,7 +121,10 @@ internal class VideoProgressClient {
 internal fun videoProgressCacheKey(credential: DeviceCredential, libraryId: String, itemId: String): String =
     "${credential.serverUrl}\u0000${credential.deviceId}\u0000$libraryId\u0000$itemId"
 
-private data class VideoProgressSnapshot(val revision: Long, val positionSeconds: Double, val finished: Boolean)
+internal fun untouchedFinishedReplay(entry: VideoPlaybackEntry, position: Double, finished: Boolean, explicitSeek: Boolean): Boolean =
+    entry.finished && position <= 0.0 && !finished && !explicitSeek
+
+private data class VideoProgressSnapshot(val revision: Long, val positionSeconds: Double, val finished: Boolean, val rejectedReplayRevision: Long? = null, val replayOwnerRevision: Long? = null)
 private sealed interface VideoProgressSaveResult {
     data class Saved(val progress: VideoProgressSnapshot) : VideoProgressSaveResult
     data object Conflict : VideoProgressSaveResult

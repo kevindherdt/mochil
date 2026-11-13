@@ -32,6 +32,15 @@ class TvCastBehaviorTest {
         compose.onNodeWithText("Actor One").performKeyInput { pressKey(Key.DirectionRight) }
         compose.onNodeWithText("Actor Two").assertIsFocused()
     }
+    @Test fun castFocusRingMatchesPortraitBounds() {
+        compose.setContent { MaterialTheme { VideoCastRow(details, { "" }, null) } }
+        compose.onNodeWithText("Actor One").performSemanticsAction(SemanticsActions.RequestFocus).assertIsFocused()
+        val ring = compose.onNodeWithTag("cast-focus-Actor One", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val portrait = compose.onNodeWithTag("cast-portrait-Actor One", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        org.junit.Assert.assertEquals(portrait, ring)
+        org.junit.Assert.assertTrue(ring.right - ring.left in 68.dp..71.dp)
+        org.junit.Assert.assertTrue(ring.bottom - ring.top in 68.dp..71.dp)
+    }
     @Test fun showDisplaysSeparateCastNamesAndRoles() {
         val show = VideoShow("Show", "Show", "id", 0, emptyList(), "")
         compose.setContent { MaterialTheme { Box(Modifier.size(1280.dp, 720.dp)) {

@@ -13,6 +13,15 @@ class VideoPlaybackQueueTest {
         assertEquals(items[34].id, window.first().id)
     }
 
+    @Test fun `replaying a finished episode starts it instead of advancing to the next`() {
+        val fourth = VideoPlaybackEntry("anime", "episode-4", "Episode 4", "url-4", "", 1_421_097, 1421.097, "", finished = true)
+        val fifth = fourth.copy(itemId = "episode-5", url = "url-5", positionMs = 13_618, finished = false)
+        val queue = VideoPlaybackQueue(listOf(fourth, fifth), 0)
+        assertEquals(0L, queue.startPositionMs())
+        assertEquals(1_421_097L, queue.entries[0].positionMs) // preserve the server progress snapshot
+        assertEquals(13_618L, queue.copy(currentIndex = 1).startPositionMs())
+    }
+
     @Test fun `movies do not unexpectedly autoplay the catalogue`() {
         val movie = episode(1).copy(show = "")
         val (window, index) = videoPlaybackWindow(listOf(movie, episode(2).copy(show = "")), movie)
