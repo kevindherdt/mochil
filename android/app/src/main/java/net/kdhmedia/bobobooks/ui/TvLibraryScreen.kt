@@ -262,10 +262,15 @@ internal fun TvLibraryScreen(
 
 @Composable
 private fun TvLibraryHeader(libraryName: String, browseContext: String, focusedDetail: TvFocusDetailState, modifier: Modifier = Modifier) {
+    // Every grid publishes the focused card's title and metadata; without this the header only ever
+    // named the library, so a viewer had to read a truncated one-line caption under each cover.
+    val detail = focusedDetail.value
+    val headline = detail?.title?.takeIf { it.isNotBlank() } ?: libraryName
+    val supporting = detail?.metadata?.takeIf { it.isNotBlank() } ?: browseContext
     Row(modifier.height(62.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(libraryName, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (browseContext.isNotBlank()) Text(browseContext, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (supporting.isNotBlank()) Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

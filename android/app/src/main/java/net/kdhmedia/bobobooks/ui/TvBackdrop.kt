@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 /** The art behind the whole screen, set by whichever screen has something focused; null outside the TV shell. */
 internal val LocalTvBackdrop = staticCompositionLocalOf<MutableState<String>?> { null }
@@ -40,7 +41,9 @@ internal fun TvBackdropEffect(art: String) {
 internal fun TvBackdropLayer(art: State<String>, authorizationHeader: String?) {
     val background = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxSize()) {
-        Crossfade(art.value, animationSpec = tween(400), label = "tvBackdrop") { url ->
+        // A 400ms full-screen dissolve restarted on every D-pad step never settles (and smears on
+        // e-ink), so reduced motion swaps the artwork instantly.
+        val label: @Composable (String) -> Unit = { url ->
             when {
                 url.isBlank() -> TvAmbientGlow()
                 tvIsPosterArtwork(url) -> Box(Modifier.fillMaxSize()) {
@@ -52,6 +55,7 @@ internal fun TvBackdropLayer(art: State<String>, authorizationHeader: String?) {
                 else -> AuthenticatedArtwork(url, authorizationHeader, "", Modifier.fillMaxSize().blur(56.dp), cornerRadius = 0.dp)
             }
         }
+        if (LocalReduceMotion.current) label(art.value) else Crossfade(art.value, animationSpec = tween(400), label = "tvBackdrop") { url -> label(url) }
         // Posters and covers still get the full-screen scrim; wide art carries its own fades (see TvWideArtBlock).
         if (art.value.isNotBlank() && !tvIsWideArtwork(art.value)) {
             Box(Modifier.fillMaxSize().background(background.copy(alpha = .3f)))

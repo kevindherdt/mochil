@@ -127,7 +127,7 @@ internal fun TvMediaGrid(paging: TvPagingState? = null, minColumnWidth: Dp = 120
                 }
             } else runCatching { rememberedCardFocus.requestFocus() }
         } }.focusRestorer().focusGroup(),
-        contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 130.dp),
+        contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 8.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

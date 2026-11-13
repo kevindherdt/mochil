@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.117",
+      "date": "2026-11-13",
+      "fixed": [
+        "On TV, the focused cover's title and metadata now show in the header. Every grid already reported them, but the header never read them, so a viewer only saw a truncated caption under each cover.",
+        "The TV grid no longer reserves 130dp of empty space at the bottom; the shell already makes room for the playback dock only while it is visible, so a shelf shows a full second row again.",
+        "TV screens keep a shared 24dp clear margin from the panel edge, so the navigation rail, dock and content survive a TV that overscans.",
+        "The TV backdrop dissolves instantly when reduced motion is on, instead of restarting a 400ms full-screen crossfade on every D-pad step."
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.75",
       "date": "2026-11-13",

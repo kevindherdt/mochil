@@ -35,6 +35,9 @@ import net.kdhmedia.bobobooks.video.VideoItem
 import net.kdhmedia.bobobooks.video.VideoViewModel
 import net.kdhmedia.bobobooks.ui.theme.AppThemeSelection
 
+/** Margin kept clear of the panel edge, so the rail and dock survive a TV that overscans. */
+internal val TvScreenInset = 24.dp
+
 private enum class TvRoute { Home, Library, NowPlaying, Settings }
 
 internal enum class TvResumeRefresh { Libraries, Dashboard, VideoProgress }
@@ -108,7 +111,7 @@ internal fun TvConnectedApp(
     val showRail = route != TvRoute.NowPlaying
     // Back from the top of any screen lands on the navigation rail; Back from the rail goes Home.
     val leaveToRail = { railFocus.requestFocus(); Unit }
-    Box(Modifier.fillMaxSize().padding(start = if (showRail) TvNavRailWidth else 0.dp, bottom = if (showRail && playbackDockVisible) 88.dp else 0.dp)) { when (route) {
+    Box(Modifier.fillMaxSize().padding(start = if (showRail) TvNavRailWidth + TvScreenInset else TvScreenInset, bottom = if (showRail && playbackDockVisible) 88.dp else TvScreenInset)) { when (route) {
         TvRoute.Settings -> TvSettingsRoute(loginViewModel, libraryViewModel, appUpdateViewModel, themeSelection, onThemeSelection, leaveToRail)
         TvRoute.NowPlaying -> TvNowPlayingScreen(
             playbackViewModel = playbackViewModel,
@@ -153,7 +156,7 @@ internal fun TvConnectedApp(
         onSettings = { route = TvRoute.Settings },
         onBack = { if (route == TvRoute.Home) activity?.finish() else route = TvRoute.Home },
         entry = railFocus,
-        modifier = Modifier.align(Alignment.CenterStart),
+        modifier = Modifier.align(Alignment.CenterStart).padding(start = TvScreenInset),
     )
     if (route != TvRoute.NowPlaying) TvPlaybackDock(
         playbackViewModel = playbackViewModel,
