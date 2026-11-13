@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.77",
+      "date": "2026-11-13",
+      "fixed": [
+        "Previews near the end of a video still render: the keyframe-only decode is used only where a keyframe can follow the seek, and the last buckets keep the slower full decode so scrubbing to the very end does not lose its preview."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.76",
       "date": "2026-11-13",
       "performance": [

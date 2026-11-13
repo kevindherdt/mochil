@@ -62,10 +62,16 @@ func (s *PreviewStore) Frame(file *os.File, item Item, requested int) (string, i
 	// hundred frames to pick a representative one, which cost ~2.4s per frame here
 	// against ~0.8s for a single keyframe, and these frames are fetched in bursts
 	// while a timeline is scrubbed. Audio and subtitle streams are skipped too.
-	path, err := s.generator.Image(file, previewKey(item, position),
-		"-skip_frame", "nokey",
+	// Near the end of a file no keyframe may be left after the seek, so the last
+	// buckets keep the old full-decode path rather than returning nothing.
+	arguments := make([]string, 0, 14)
+	if int(item.Duration)-position > 2*PreviewIntervalSeconds {
+		arguments = append(arguments, "-skip_frame", "nokey")
+	}
+	arguments = append(arguments,
 		"-ss", strconv.Itoa(position), "-i", "/proc/self/fd/3",
 		"-frames:v", "1", "-vf", "scale=320:-2", "-an", "-sn", "-q:v", "5")
+	path, err := s.generator.Image(file, previewKey(item, position), arguments...)
 	return path, position, err
 }
 
