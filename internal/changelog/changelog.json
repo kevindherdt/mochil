@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.74",
+      "date": "2026-11-13",
+      "fixed": [
+        "The music and audiobook sorting panel now opens inside the window: it aligns to its button instead of running 79px past the right edge on a desktop width."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.73",
       "date": "2026-11-13",
       "fixed": [
