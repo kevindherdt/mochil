@@ -8,6 +8,10 @@
   --line: #4a423a;
   --accent: #f09a72;
   --accent-ink: #211d1a;
+  --accent-video: #b470f0;
+  --accent-music: #70f0b8;
+  --accent-podcast: #f070a5;
+  --accent-comics: #f0e770;
 }
 
 :root[data-palette="bobobooks"][data-theme="light"],
@@ -20,6 +24,10 @@
   --line: #d2c3b2;
   --accent: #bd5232;
   --accent-ink: #fff8f2;
+  --accent-video: #7c32be;
+  --accent-music: #1f756e;
+  --accent-podcast: #ba317e;
+  --accent-comics: #716b1e;
 }
 
 /* Calm palettes: soft mid-tones rather than black or white, none of them green. */
@@ -33,6 +41,10 @@
   --line: #5d6682;
   --accent: #f2b36d;
   --accent-ink: #2a2012;
+  --accent-video: #b8abf7;
+  --accent-music: #6ef2dc;
+  --accent-podcast: #f698db;
+  --accent-comics: #f2e06e;
   --error: #ff9a94;
   --shadow: 0 14px 35px #14182899;
 }
@@ -46,6 +58,10 @@
   --line: #b8bfd1;
   --accent: #9a4f0c;
   --accent-ink: #fff8ee;
+  --accent-video: #240c9c;
+  --accent-music: #097260;
+  --accent-podcast: #9c0c7b;
+  --accent-comics: #766809;
   --error: #a73535;
   --shadow: 0 14px 35px #2a345a22;
 }
@@ -59,6 +75,10 @@
   --line: #575480;
   --accent: #b9a6ff;
   --accent-ink: #1e1a38;
+  --accent-video: #a8d4ff;
+  --accent-music: #a8fff1;
+  --accent-podcast: #ffa8d1;
+  --accent-comics: #ffe2a8;
   --error: #ff9aa8;
   --shadow: 0 14px 35px #12102899;
 }
@@ -72,6 +92,10 @@
   --line: #c6c2de;
   --accent: #5a47c2;
   --accent-ink: #ffffff;
+  --accent-video: #396dac;
+  --accent-music: #27776a;
+  --accent-podcast: #b03a89;
+  --accent-comics: #82652b;
   --error: #a73545;
   --shadow: 0 14px 35px #2d2a5c1f;
 }
@@ -85,6 +109,10 @@
   --line: #465569;
   --accent: #7fb8f5;
   --accent-ink: #0f2236;
+  --accent-video: #b98df6;
+  --accent-music: #7ff5e1;
+  --accent-podcast: #f57fb6;
+  --accent-comics: #f5ce7f;
   --error: #ff9a94;
   --shadow: 0 14px 35px #0c142099;
 }
@@ -98,6 +126,10 @@
   --line: #c4d2df;
   --accent: #255f9e;
   --accent-ink: #ffffff;
+  --accent-video: #69259d;
+  --accent-music: #1c7869;
+  --accent-podcast: #9d255d;
+  --accent-comics: #886620;
   --error: #a73535;
   --shadow: 0 14px 35px #1e3a5a1f;
 }
@@ -111,6 +143,10 @@
   --line: #5a4850;
   --accent: #f29aab;
   --accent-ink: #33121a;
+  --accent-video: #ca9cf2;
+  --accent-music: #9cf2cd;
+  --accent-podcast: #f29cd5;
+  --accent-comics: #f2db9c;
   --error: #ffb0a8;
   --shadow: 0 14px 35px #1a0e1299;
 }
@@ -124,6 +160,10 @@
   --line: #dbc4c9;
   --accent: #a93a52;
   --accent-ink: #ffffff;
+  --accent-video: #763bab;
+  --accent-music: #2a7a57;
+  --accent-podcast: #ab3b85;
+  --accent-comics: #816a2c;
   --error: #a73535;
   --shadow: 0 14px 35px #5a243020;
 }
@@ -140,6 +180,10 @@
   --line: #3a342e;
   --accent: #f09a72;
   --accent-ink: #2a1510;
+  --accent-video: #b979f1;
+  --accent-music: #70f0b8;
+  --accent-podcast: #f070a5;
+  --accent-comics: #f0e770;
   --error: #f28b7b;
   --shadow: 0 14px 35px #0009;
 }
@@ -153,6 +197,10 @@
   --line: #d9cabc;
   --accent: #a64a28;
   --accent-ink: #ffffff;
+  --accent-video: #6a28a4;
+  --accent-music: #1e7b61;
+  --accent-podcast: #a4286e;
+  --accent-comics: #736d1c;
   --error: #a73535;
   --shadow: 0 14px 35px #5a2a1a20;
 }
@@ -166,6 +214,10 @@
   --line:#555;
   --accent:#fff;
   --accent-ink:#000;
+  --accent-video:#fff;
+  --accent-music:#fff;
+  --accent-podcast:#fff;
+  --accent-comics:#fff;
   --error:#fff;
   --shadow:none;
 }
@@ -180,6 +232,10 @@
   --line:#aaa;
   --accent:#111;
   --accent-ink:#fff;
+  --accent-video:#111;
+  --accent-music:#111;
+  --accent-podcast:#111;
+  --accent-comics:#111;
   --error:#111;
   --shadow:none;
 }
@@ -194,6 +250,10 @@
   --line:#465049;
   --accent:#35bf85;
   --accent-ink:#10251c;
+  --accent-video:#9d8fe0;
+  --accent-music:#35b4c0;
+  --accent-podcast:#da7ba8;
+  --accent-comics:#c09135;
   --error:#ff8b82;
   --shadow:0 16px 38px #10141899;
 }
@@ -208,6 +268,10 @@
   --line:#cad8d1;
   --accent:#16865b;
   --accent-ink:#fff;
+  --accent-video:#291688;
+  --accent-music:#167388;
+  --accent-podcast:#88166d;
+  --accent-comics:#886216;
   --error:#a73535;
   --shadow:0 14px 35px #244b381c;
 }
@@ -222,6 +286,10 @@
   --line:#5b3549;
   --accent:#e95420;
   --accent-ink:#1f0d06;
+  --accent-video:#917df2;
+  --accent-music:#20e9c8;
+  --accent-podcast:#ee539b;
+  --accent-comics:#e9ba20;
   --error:#ff8b82;
   --shadow:0 16px 38px #14080f99;
 }
@@ -236,6 +304,10 @@
   --line:#ddcbc6;
   --accent:#c64114;
   --accent-ink:#fff;
+  --accent-video:#3214c7;
+  --accent-music:#0d826e;
+  --accent-podcast:#c7149d;
+  --accent-comics:#82720d;
   --error:#a43131;
   --shadow:0 14px 35px #5e2d331c;
 }
@@ -250,6 +322,10 @@
   --line:#44474f;
   --accent:#adc6ff;
   --accent-ink:#002e69;
+  --accent-video:#ddadff;
+  --accent-music:#adfff1;
+  --accent-podcast:#ffadd3;
+  --accent-comics:#ffe4ad;
   --error:#ffb4ab;
   --shadow:0 16px 38px #0008;
 }
@@ -264,6 +340,10 @@
   --line:#c4c6d0;
   --accent:#3f5f90;
   --accent-ink:#fff;
+  --accent-video:#6c3a98;
+  --accent-music:#307e71;
+  --accent-podcast:#983a65;
+  --accent-comics:#8d6f35;
   --error:#ba1a1a;
   --shadow:0 14px 35px #263b601c;
 }

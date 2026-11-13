@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.88",
+      "date": "2026-11-13",
+      "new": [
+        "Each area of the app now carries its own accent colour inside whichever theme you picked: video leans violet, music teal, podcasts rose and comics gold, while books keep the theme's own accent. Every value was contrast-checked against its theme's surface, and the e-ink theme keeps everything at the text colour."
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.119",
       "date": "2026-11-13",
