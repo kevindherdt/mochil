@@ -2,6 +2,30 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.94",
+      "date": "2026-11-14",
+      "fixed": [
+        "A rescan now publishes metadata that changed only in a sidecar file: tags, publisher, rating, identifiers, title sort and read-along were left out of the comparison, so a Calibre tag or rating edit showed nothing until the server restarted.",
+        "Taking back a library transfer restores only the corrections it moved, instead of the whole override store, so corrections made in between are no longer discarded.",
+        "A disabled account's KOReader device token now stops working. Chat ownership in the Hermes screen no longer comes from a string prefix, so one account can no longer open another's conversations.",
+        "Pausing a movie or audio conversion no longer leaves the session stuck: a queued job cancelled before it started used to make every later attempt answer \"still stopping\", and its source file was never closed.",
+        "Book files are now flushed to disk before the library move unlinks the original, and an interrupted cross-device move finishes instead of being refused for ever.",
+        "Hardcover now receives the last pages of a session; the throttled progress it held back was never sent because the same rule was applied twice.",
+        "Read-aloud now produces sentences for Chinese, Japanese, Korean, Thai and Cyrillic books instead of an empty chapter, and a replaced EPUB no longer plays the previous recording's audio.",
+        "Opening a publication from the cache no longer re-sends the whole file on every open, and album downloads now fail visibly instead of delivering a truncated archive.",
+        "Smaller fixes: epub series-index and title repair, ComicInfo.xml handling, ISBN-10 check digits, the import screen's filter selection, the theme flash on first paint, the Continue reading page length, and the Android device diagnostics upload."
+      ]
+    },
+    {
+      "component": "android",
+      "version": "2026.11.127",
+      "date": "2026-11-14",
+      "fixed": [
+        "On Android TV the navigation panel no longer opens by itself when a movie's page opens or when you go back to the shelf. Opening a film now puts focus on its Play or Resume button, and going back returns to the poster you left."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.93",
       "date": "2026-11-14",
       "fixed": [
@@ -324,8 +348,12 @@
         "RTF em dashes, en dashes, bullets and curly quotes are converted instead of dropped.",
         "Document search snippets keep the matched word when lower-casing changes the text's byte length."
       ],
-      "performance": ["An image-only chapter that appears twice in a spine is split once, and generated pages are capped per archive."],
-      "changes": ["Images inside an HTML comment no longer become phantom pages in image-only EPUBs."]
+      "performance": [
+        "An image-only chapter that appears twice in a spine is split once, and generated pages are capped per archive."
+      ],
+      "changes": [
+        "Images inside an HTML comment no longer become phantom pages in image-only EPUBs."
+      ]
     },
     {
       "component": "web",
@@ -723,38 +751,52 @@
       "component": "android",
       "version": "2026.11.98",
       "date": "2026-11-08",
-      "changes": ["Made the collapsed TV rail smaller, streamlined TV Settings, clarified metered and unmetered streaming quality, and separated player audio/subtitles from other options"]
+      "changes": [
+        "Made the collapsed TV rail smaller, streamlined TV Settings, clarified metered and unmetered streaming quality, and separated player audio/subtitles from other options"
+      ]
     },
     {
       "component": "android",
       "version": "2026.11.97",
       "date": "2026-11-08",
-      "changes": ["Made the Android TV rail smaller and centered, with more compact icons and labels"],
-      "fixed": ["The selected TV library is prepared for focus even after changing or reordering libraries"]
+      "changes": [
+        "Made the Android TV rail smaller and centered, with more compact icons and labels"
+      ],
+      "fixed": [
+        "The selected TV library is prepared for focus even after changing or reordering libraries"
+      ]
     },
     {
       "component": "android",
       "version": "2026.11.96",
       "date": "2026-11-08",
-      "changes": ["Android TV navigation now uses a more compact translucent rail that expands over the content"]
+      "changes": [
+        "Android TV navigation now uses a more compact translucent rail that expands over the content"
+      ]
     },
     {
       "component": "web",
       "version": "2026.11.42",
       "date": "2026-11-08",
-      "fixed": ["Cleaned up mobile settings spacing, removed an empty Editor card, and clarified the separate avatar save action"]
+      "fixed": [
+        "Cleaned up mobile settings spacing, removed an empty Editor card, and clarified the separate avatar save action"
+      ]
     },
     {
       "component": "web",
       "version": "2026.11.41",
       "date": "2026-11-08",
-      "fixed": ["Changing EPUB page margins now visibly adjusts the text width on wide screens"]
+      "fixed": [
+        "Changing EPUB page margins now visibly adjusts the text width on wide screens"
+      ]
     },
     {
       "component": "android",
       "version": "2026.11.95",
       "date": "2026-11-08",
-      "fixed": ["The reader settings panel is now organized into Layout, Text, Appearance and Display tabs instead of one crowded row of buttons"]
+      "fixed": [
+        "The reader settings panel is now organized into Layout, Text, Appearance and Display tabs instead of one crowded row of buttons"
+      ]
     },
     {
       "component": "web",
@@ -799,43 +841,60 @@
       "component": "android",
       "version": "2026.11.94",
       "date": "2026-11-08",
-      "fixed": ["Android TV restores the previously focused library item even when it is off-screen"]
+      "fixed": [
+        "Android TV restores the previously focused library item even when it is off-screen"
+      ]
     },
     {
       "component": "web",
       "version": "2026.11.36",
       "date": "2026-11-08",
-      "fixed": ["Reader contents, settings and search dialogs now have accessible names"]
+      "fixed": [
+        "Reader contents, settings and search dialogs now have accessible names"
+      ]
     },
     {
       "component": "android",
       "version": "2026.11.93",
       "date": "2026-11-08",
-      "fixed": ["Reader settings button has a clear accessible label for screen readers"]
+      "fixed": [
+        "Reader settings button has a clear accessible label for screen readers"
+      ]
     },
     {
       "component": "android",
       "version": "2026.11.92",
       "date": "2026-11-08",
-      "fixed": ["Android TV library cards no longer steal focus from Search as they load", "TV video menu actions now show which option is focused"]
+      "fixed": [
+        "Android TV library cards no longer steal focus from Search as they load",
+        "TV video menu actions now show which option is focused"
+      ]
     },
     {
       "component": "android",
       "version": "2026.11.91",
       "date": "2026-11-08",
-      "fixed": ["Home displays available results while refreshing instead of remaining on a loading screen", "Library offline mode now shows a safer explanation and retries requests more reliably"]
+      "fixed": [
+        "Home displays available results while refreshing instead of remaining on a loading screen",
+        "Library offline mode now shows a safer explanation and retries requests more reliably"
+      ]
     },
     {
       "component": "android",
       "version": "2026.11.90",
       "date": "2026-11-08",
-      "fixed": ["Home and library screens recover more reliably after temporary connection failures", "Settings no longer claims the server is connected without checking"]
+      "fixed": [
+        "Home and library screens recover more reliably after temporary connection failures",
+        "Settings no longer claims the server is connected without checking"
+      ]
     },
     {
       "component": "web",
       "version": "2026.11.35",
       "date": "2026-11-08",
-      "fixed": ["Library loading retries after a temporary server outage and preserves navigation"]
+      "fixed": [
+        "Library loading retries after a temporary server outage and preserves navigation"
+      ]
     },
     {
       "component": "web",
@@ -859,8 +918,13 @@
       "component": "web",
       "version": "2026.11.33",
       "date": "2026-11-08",
-      "new": ["Readium: import custom fonts and adjust a warm reading tint on this browser"],
-      "fixed": ["Reader settings and navigation fit better on small screens", "Reader search excerpts keep spaces around highlighted words and between paragraphs"]
+      "new": [
+        "Readium: import custom fonts and adjust a warm reading tint on this browser"
+      ],
+      "fixed": [
+        "Reader settings and navigation fit better on small screens",
+        "Reader search excerpts keep spaces around highlighted words and between paragraphs"
+      ]
     },
     {
       "component": "android",
@@ -1346,7 +1410,7 @@
       "date": "2026-11-03",
       "new": [
         "Hermes chat (optional module): talk to your Hermes Agent from the website at /hermes, with streaming replies, stop, and a list of conversations. Hermes keeps the memory; BoboBooks only relays the chat and keeps the Hermes key on the server",
-        "Switch it on in Settings \u2192 Modules after adding hermes.url and hermes.key to the config",
+        "Switch it on in Settings → Modules after adding hermes.url and hermes.key to the config",
         "Only administrators can use the Hermes chat, and it talks to a separate Hermes profile (its own memory, no terminal or file tools) so your main Hermes is unaffected",
         "Settings has a Hermes tab: address, key (write-only), model, the assistant's name, and a persona you can start from a template and edit, with a Test connection button",
         "Chats are saved on the server (as Hermes sessions): start a chat on one device and open it on another; rename or delete from the list. A reply that finishes after you close the tab is still saved",
@@ -1620,7 +1684,7 @@
       "version": "0.18.64",
       "date": "2026-11-02",
       "changes": [
-        "Browse views (Continue, Series, Authors\u2026) are tabs in the header instead of a hidden menu"
+        "Browse views (Continue, Series, Authors…) are tabs in the header instead of a hidden menu"
       ],
       "tv": true
     },
