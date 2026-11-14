@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.128",
+      "date": "2026-11-14",
+      "new": [
+        "On Android TV a show or anime description that does not fit can now be read in full: the description is one focus stop with a Read more label, and pressing Enter opens the whole synopsis over the page with Back returning to it. Movies get the same when their synopsis is cut off."
+      ],
+      "fixed": [
+        "TV show and anime pages no longer lose the cast below the screen: title, description, Play and the seasons, the episode rail and the cast are laid out in one measured band, the way the film page already was. When a window is too short for all of it the cast steps below the first screen as one whole section instead of showing a heading with half its portraits cut off.",
+        "Episode cards on a show page are now sized from the window they are drawn in: a taller screen gets bigger episode stills, and a short one keeps a whole card on screen instead of a cropped row. The description keeps its line count when you move along the rail, so the episode row no longer jumps as each episode's synopsis loads."
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.94",
       "date": "2026-11-14",

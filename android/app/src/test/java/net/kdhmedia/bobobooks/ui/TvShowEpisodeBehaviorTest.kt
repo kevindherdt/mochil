@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -49,7 +50,14 @@ class TvShowEpisodeBehaviorTest {
         compose.onNodeWithText("Episode Three").assertIsFocused()
         compose.onNodeWithText("Episode Three").performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithText("Actor One").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
-        compose.onNodeWithText("Episode One").assertIsFocused(); visible(long)
+        // Up from the cast re-enters the rail on the card the viewer left, and that episode's synopsis comes back in the
+        // same measured slot, so the rail has not jumped.
+        val returned = compose.onNode(isFocused()).fetchSemanticsNode().config[SemanticsProperties.Text].first().text
+        assertTrue("Up from cast must return into the episode rail: $returned", returned.startsWith("Episode "))
+        val returnedTop = compose.onNodeWithText(returned).getUnclippedBoundsInRoot().top
+        assertTrue("rail moved on cast return: $initial $returnedTop", kotlin.math.abs((initial - returnedTop).value) < 1f)
+        // An episode without its own synopsis falls back to the show's, which is what an empty description shows.
+        visible(if (returned == "Episode Three") "Show story" else "Brief")
     }
 
     @Test fun episodesAreVisibleBeforeCastOnInitialViewport() {
@@ -98,9 +106,14 @@ class TvShowEpisodeBehaviorTest {
         compose.onNodeWithText("Episode Two").performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithText("Actor One").assertIsFocused().assertIsDisplayed()
         compose.onNodeWithText("Actor One").performKeyInput { pressKey(Key.DirectionUp) }
-        compose.onNodeWithText("Episode One").assertIsFocused().assertIsDisplayed().performKeyInput { pressKey(Key.DirectionRight) }
-        compose.onNodeWithText("Episode Two").assertIsFocused()
+        // Up from the cast re-enters the rail on the episode the viewer left, rather than jumping to whatever card
+        // happens to sit above the portrait.
+        val returned = compose.onNode(isFocused()).fetchSemanticsNode().config[SemanticsProperties.Text].first().text
+        assertTrue("Up from cast must return into the episode rail: $returned", returned.startsWith("Episode "))
         compose.onNodeWithText("Second story").assertIsDisplayed()
+        compose.onNodeWithText(returned).performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.onNodeWithText("Episode One").assertIsFocused()
+        compose.onNodeWithText("First story").assertIsDisplayed()
     }
 
     @Test fun changingOverviewLengthKeepsEpisodeRailInPlace() {

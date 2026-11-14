@@ -136,7 +136,14 @@ class TvDetailShellRenderTest {
         assertTrue("Episode not fully visible: $card", card.top >= 64.dp && card.bottom <= safeBottom)
         val cast = compose.onNodeWithText("Cast").getUnclippedBoundsInRoot()
         val initialPortrait = compose.onNodeWithTag("cast-portrait-Actor One", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("Stranded Cast heading: $cast / $initialPortrait", cast.top >= safeBottom || initialPortrait.bottom <= safeBottom)
+        // Cast is atomic at the fold, like the film page: when the band has room the heading and the portraits are both
+        // inside it; when it has not, the whole section starts after the first viewport and the reveal scroll brings it
+        // in as one block. A heading whose portraits are cut by the bottom of the screen is the defect.
+        val castInBand = initialPortrait.bottom <= safeBottom
+        assertTrue(
+            "Stranded Cast heading: $cast / $initialPortrait",
+            if (castInBand) cast.top >= 64.dp else cast.top >= safeBottom,
+        )
         compose.onNodeWithText("Episode One").performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithText("Actor One").assertIsFocused()
         shot("show-$name-cast")
