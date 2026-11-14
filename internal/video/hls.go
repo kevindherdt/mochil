@@ -142,10 +142,13 @@ func (h *hlsSession) waitChannel() chan struct{} {
 // This replaces N concurrent Open() callers each sleeping on their own fixed
 // interval with one lightweight watcher per active session.
 func watchHLSSegments(stop <-chan struct{}, session *hlsSession) {
-	ticker := time.NewTicker(10 * time.Millisecond)
+	// ffmpeg publishes each segment only when it is complete (temp_file + rename),
+	// so a new name is the change worth waking for. Counting names keeps the tick
+	// cheap: a feature-length title leaves thousands of segments in the directory,
+	// and stat-ing every one of them ten times a second cost a full core per stream.
+	ticker := time.NewTicker(25 * time.Millisecond)
 	defer ticker.Stop()
 	var lastCount int
-	var lastSize int64
 	for {
 		select {
 		case <-stop:
@@ -156,14 +159,14 @@ func watchHLSSegments(stop <-chan struct{}, session *hlsSession) {
 		if err != nil {
 			continue
 		}
-		var size int64
+		count := 0
 		for _, entry := range entries {
-			if info, infoErr := entry.Info(); infoErr == nil {
-				size += info.Size()
+			if hlsSegmentName.MatchString(entry.Name()) {
+				count++
 			}
 		}
-		if len(entries) != lastCount || size != lastSize {
-			lastCount, lastSize = len(entries), size
+		if count != lastCount {
+			lastCount = count
 			session.wake()
 		}
 	}
@@ -325,7 +328,12 @@ func (s *HLSStore) start(file *os.File, item Item, audioIndex int, quality HLSQu
 	jobKey := fmt.Sprintf("hls:%s:%d:%d", key, startSegment, s.sequence.Add(1))
 	session.process, session.jobKey, session.failed, session.done, session.start = nil, jobKey, nil, false, startSegment
 	session.mu.Unlock()
-	if err := s.pool.Submit(jobKey, func(ctx context.Context) error { return s.run(ctx, session, jobKey, source, args) }); err != nil {
+	if err := s.pool.SubmitWithCleanup(jobKey, func(ctx context.Context) error { return s.run(ctx, session, jobKey, source, args) }, func() {
+		// Cancelled while still queued, so run() never starts: without this the
+		// session keeps jobKey and every later start short-circuits on it.
+		s.finish(session, jobKey, nil, context.Canceled)
+		session.wake()
+	}); err != nil {
 		session.mu.Lock()
 		if session.jobKey == jobKey {
 			session.jobKey = ""
@@ -472,7 +480,6 @@ func (s *HLSStore) stopWhenIdle(session *hlsSession, jobKey string) {
 func (s *HLSStore) Jobs() []jobs.State { return s.pool.Snapshot() }
 
 func (s *HLSStore) Close() { s.pool.Close() }
-
 
 func (s *HLSStore) Open(key, name string) (*os.File, string, error) {
 	if len(key) != 32 || (name != "index.m3u8" && name != "init.mp4" && !hlsSegmentName.MatchString(name)) {

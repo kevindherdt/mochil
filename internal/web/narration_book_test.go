@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -87,7 +88,10 @@ func TestABookIsReadAloudChapterBySentenceWithAheadWorkDone(t *testing.T) {
 		t.Fatalf("audio: %d %q", audio.Code, audio.Header().Get("Content-Type"))
 	}
 	// The sentence after it is made without being asked for.
-	key := func(i string) string { return base2(book.ID) + "\x00" + "0" + "\x00" + i + "\x00" + "cosette" }
+	revision := strconv.FormatInt(book.Size, 10) + "\x00" + strconv.FormatInt(book.Modified.UnixNano(), 10)
+	key := func(i string) string {
+		return base2(book.ID) + "\x00" + revision + "\x00" + "0" + "\x00" + i + "\x00" + "cosette"
+	}
 	deadline := time.Now().Add(5 * time.Second)
 	for !narrationClipCache.has(key("1")) && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)

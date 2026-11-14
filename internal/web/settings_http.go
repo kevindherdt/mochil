@@ -19,7 +19,12 @@ func (m *multiServer) settings(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		data, err := m.settingsService.Read()
 		if err != nil {
-			http.Error(w, err.Error(), 500)
+			// Read() opens the config file, so the error carries a server path and
+			// permission detail. Log it; do not hand it to the browser.
+			if m.root != nil && m.root.log != nil {
+				m.root.log.Error("read managed settings", "error", err)
+			}
+			http.Error(w, "Settings could not be read", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")

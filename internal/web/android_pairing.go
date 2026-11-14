@@ -60,7 +60,17 @@ func (s *androidPairingStore) create(deviceName string) (id, code string, expire
 	defer s.mu.Unlock()
 	s.pruneLocked(now)
 	if len(s.pending) >= androidPairingMaximum {
-		return "", "", time.Time{}, false
+		// Drop the oldest request instead of refusing: the endpoint is open to
+		// unpaired devices, so refusing would let one client fill the store and
+		// lock every real television out.
+		var oldestKey [32]byte
+		var oldest time.Time
+		for key, pairing := range s.pending {
+			if oldest.IsZero() || pairing.CreatedAt.Before(oldest) {
+				oldestKey, oldest = key, pairing.CreatedAt
+			}
+		}
+		delete(s.pending, oldestKey)
 	}
 	s.pending[sha256.Sum256([]byte(id))] = androidPairing{DeviceName: deviceName, Code: code, CreatedAt: now}
 	return id, code, now.Add(androidPairingLifetime), true

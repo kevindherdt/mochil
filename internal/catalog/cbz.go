@@ -85,10 +85,16 @@ func readCBZ(path, rel string, info os.FileInfo) (Book, error) {
 	}
 	r, err := metadata.Open()
 	if err != nil {
-		return Book{}, err
+		// ComicInfo.xml is optional decoration for a readable archive: falling back
+		// to the page-derived book beats dropping the comic from the catalogue.
+		return book, nil
 	}
 	defer r.Close()
-	return applyComicInfo(book, r)
+	comicBook, err := applyComicInfo(book, r)
+	if err != nil {
+		return book, nil
+	}
+	return comicBook, nil
 }
 
 func isPageImage(name string) bool {

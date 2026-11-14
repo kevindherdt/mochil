@@ -32,6 +32,7 @@ type task struct {
 	key        string
 	run        func(context.Context) error
 	completion *completion
+	onSkip     func()
 }
 type completion struct {
 	done  chan struct{}
@@ -92,7 +93,20 @@ func newPool(workers, queue int, persistPath string) (*Pool, error) {
 	}
 	return p, nil
 }
+
+// SubmitWithCleanup is Submit with a callback that runs when the task is
+// cancelled while still queued and therefore never starts. A caller that hands
+// resources to the closure (an open file, a session marker) needs it: without
+// it those resources outlive a job that will never run its body.
+func (p *Pool) SubmitWithCleanup(key string, run func(context.Context) error, onSkip func()) error {
+	return p.submit(key, run, onSkip)
+}
+
 func (p *Pool) Submit(key string, run func(context.Context) error) error {
+	return p.submit(key, run, nil)
+}
+
+func (p *Pool) submit(key string, run func(context.Context) error, onSkip func()) error {
 	if key == "" || run == nil {
 		return errors.New("invalid job")
 	}
@@ -124,7 +138,7 @@ func (p *Pool) Submit(key string, run func(context.Context) error) error {
 		return err
 	}
 	select {
-	case p.queue <- task{key: key, run: run, completion: completion}:
+	case p.queue <- task{key: key, run: run, completion: completion, onSkip: onSkip}:
 		p.mu.Unlock()
 		return nil
 	default:
@@ -260,6 +274,10 @@ func (p *Pool) execute(job task) {
 		p.pruneLocked()
 		p.persistOrLog("skipped canceled job")
 		p.mu.Unlock()
+		// The body never runs, so anything it was given has to be released here.
+		if job.onSkip != nil {
+			job.onSkip()
+		}
 		return
 	}
 	ctx, cancel := context.WithCancel(p.ctx)
@@ -290,10 +308,7 @@ func (p *Pool) execute(job task) {
 	state.FinishedAt = &done
 	if err != nil {
 		state.Status = "failed"
-		state.Error = err.Error()
-		if len(state.Error) > 4096 {
-			state.Error = state.Error[:4096]
-		}
+		state.Error = truncateUTF8(err.Error(), maximumStateErrorBytes)
 	} else {
 		state.Status = "ready"
 	}

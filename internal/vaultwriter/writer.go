@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -146,7 +147,9 @@ func (w *Writer) UpdatePage(relative, expectedRevision string, content []byte) (
 		return "", fmt.Errorf("replace vault page: %w", err)
 	}
 	if err = syncDirectory(filepath.Dir(path)); err != nil {
-		return "", err
+		// The page is already replaced, so reporting failure would make the editor's
+		// retry a permanent conflict against its own save. Durability is best effort.
+		slog.Warn("vault page synced without a directory flush", "path", path, "error", err)
 	}
 	return Revision(content), nil
 }

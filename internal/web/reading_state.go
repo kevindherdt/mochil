@@ -139,17 +139,29 @@ func (m *multiServer) apiReading(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *multiServer) readingViews(account string, finished bool, libraryID string, limit int) []readingView {
-	positions := m.reading.ListLibraryLimit(account, finished, libraryID, limit)
-	out := make([]readingView, 0, min(limit, len(positions)))
-	for _, position := range positions {
-		if view, ok := m.readingView(position); ok {
-			out = append(out, view)
+	// Positions whose book is no longer in the catalogue are dropped below, so a
+	// fixed window can come back short (or empty) while readable rows wait further
+	// down the history. Grow the window until the page is full or the history ends.
+	fetch := limit
+	for {
+		positions := m.reading.ListLibraryLimit(account, finished, libraryID, fetch)
+		out := make([]readingView, 0, min(limit, len(positions)))
+		for _, position := range positions {
+			if view, ok := m.readingView(position); ok {
+				out = append(out, view)
+			}
+			if len(out) == limit {
+				return out
+			}
 		}
-		if len(out) == limit {
-			break
+		if fetch <= 0 || len(positions) < fetch {
+			return out
+		}
+		fetch *= 2
+		if fetch > 4096 {
+			fetch = 0 // unbounded: take the rest in one pass
 		}
 	}
-	return out
 }
 
 func (m *multiServer) apiReadingBook(w http.ResponseWriter, r *http.Request) {

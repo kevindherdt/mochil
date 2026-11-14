@@ -108,6 +108,11 @@ func New(cfg Config) *Engine {
 	if cfg.IdleSecs <= 0 {
 		cfg.IdleSecs = 600
 	}
+	if cfg.IdleSecs > 86400 {
+		// A whole-day-or-longer idle value would overflow the Duration conversion and
+		// fire immediately (killing the worker after every request).
+		cfg.IdleSecs = 86400
+	}
 	return &Engine{cfg: cfg}
 }
 
@@ -336,11 +341,18 @@ func (e *Engine) armIdleLocked() {
 	if e.proc == nil || e.closed {
 		return
 	}
-	e.idle = time.AfterFunc(time.Duration(e.cfg.IdleSecs)*time.Second, func() {
+	var timer *time.Timer
+	timer = time.AfterFunc(time.Duration(e.cfg.IdleSecs)*time.Second, func() {
 		e.mu.Lock()
 		defer e.mu.Unlock()
+		// A timer that already fired can be blocked on e.mu while a request warms a
+		// new worker and re-arms the idle timer; only the current timer may stop it.
+		if e.idle != timer {
+			return
+		}
 		e.stopLocked()
 	})
+	e.idle = timer
 }
 
 func (e *Engine) stopLocked() {

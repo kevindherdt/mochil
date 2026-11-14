@@ -79,6 +79,7 @@ func parseProbeOutput(output []byte) (Metadata, error) {
 			Codec       string `json:"codec_name"`
 			SampleRate  string `json:"sample_rate"`
 			BitDepth    string `json:"bits_per_raw_sample"`
+			Duration    string `json:"duration"`
 			Disposition struct {
 				AttachedPicture int `json:"attached_pic"`
 			} `json:"disposition"`
@@ -92,6 +93,19 @@ func parseProbeOutput(output []byte) (Metadata, error) {
 		tags[strings.ToLower(key)] = strings.TrimSpace(value)
 	}
 	duration, _ := strconv.ParseFloat(payload.Format.Duration, 64)
+	if duration <= 0 {
+		// ffprobe leaves format.duration out for unfinalised containers while still
+		// reporting the stream length. Without the fallback the item was published
+		// with a zero duration, and the playlist offered a single two-second segment.
+		for _, stream := range payload.Streams {
+			if stream.CodecType != "audio" {
+				continue
+			}
+			if value, err := strconv.ParseFloat(stream.Duration, 64); err == nil && value > duration {
+				duration = value
+			}
+		}
+	}
 	result := Metadata{Title: tags["title"], Artist: firstTag(tags, "artist", "author"), AlbumArtist: firstTag(tags, "album_artist", "albumartist"), Album: tags["album"], Series: firstTag(tags, "series", "grouping"), Genre: tags["genre"], Track: parseNumber(tags["track"]), Disc: parseNumber(tags["disc"]), Duration: duration}
 	result.Year = parseAudioYear(firstTag(tags, "date", "year", "originaldate"))
 	result.Bitrate = parseAudioBitrate(payload.Format.Bitrate)

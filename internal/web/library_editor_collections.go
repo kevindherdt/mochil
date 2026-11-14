@@ -135,6 +135,25 @@ func (m *multiServer) editorCollections(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	// Only books that exist in this library may become members: a stale or
+	// cross-library id would otherwise be stored as a member that resolves to
+	// nothing and still counts as a change.
+	ids := make([]string, 0, len(in.IDs))
+	for _, bookID := range in.IDs {
+		if bookID == "" {
+			continue
+		}
+		if _, exists := lib.Store.Book(bookID); !exists {
+			http.Error(w, "One of those books is no longer in this library.", http.StatusBadRequest)
+			return
+		}
+		ids = append(ids, bookID)
+	}
+	if len(ids) == 0 {
+		http.Error(w, "Pick some books first.", http.StatusBadRequest)
+		return
+	}
+	in.IDs = ids
 	id := in.Collection
 	if id == "" {
 		name := strings.TrimSpace(in.Name)

@@ -11,8 +11,11 @@ func administratorOnly(path, method string) bool {
 	if path == "/api/settings" || path == "/api/folders" || path == "/api/library-scan" || path == "/api/metadata/provider-connection" || path == "/api/video-preferences" || path == "/api/source-connection" {
 		return true
 	}
+	// The website's /api/diagnostics is the administrator's read-only overview, while
+	// the Android route of the same shared name is a device posting its own telemetry.
+	// Only the read side is administrative.
 	if path == "/api/diagnostics" {
-		return true
+		return method != http.MethodPost
 	}
 	if path == "/api/narration/default-voice" || path == "/api/narration/transcribe" {
 		return true

@@ -4,6 +4,7 @@
 package transfer
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -184,6 +185,13 @@ func put(from, to string, move bool) (int64, error) {
 		// A hard link fails if the target exists, so nothing can be overwritten, and on one disk it copies no data.
 		err := os.Link(from, to)
 		if err == nil {
+			// Flush the new directory entry before dropping the source. The link and the
+			// unlink live in different directories, so a crash between them can
+			// otherwise lose the book from both libraries.
+			if err := syncDirectory(filepath.Dir(to)); err != nil {
+				_ = os.Remove(to)
+				return 0, err
+			}
 			if err := os.Remove(from); err != nil {
 				_ = os.Remove(to)
 				return 0, err
@@ -205,12 +213,62 @@ func put(from, to string, move bool) (int64, error) {
 		return 0, err
 	}
 	if move {
+		if err := syncDirectory(filepath.Dir(to)); err != nil {
+			_ = os.Remove(to)
+			return 0, err
+		}
 		if err := os.Remove(from); err != nil {
 			_ = os.Remove(to)
 			return 0, err
 		}
 	}
 	return info.Size(), nil
+}
+
+// Same reports whether two files hold identical bytes. A move across filesystems
+// copies first and unlinks the source afterwards, so a restart can find both; only
+// identical content makes that state safe to finish rather than refuse.
+func Same(left, right string) bool {
+	leftInfo, err := os.Stat(left)
+	if err != nil || !leftInfo.Mode().IsRegular() {
+		return false
+	}
+	rightInfo, err := os.Stat(right)
+	if err != nil || !rightInfo.Mode().IsRegular() || leftInfo.Size() != rightInfo.Size() {
+		return false
+	}
+	leftSum, err := fileHash(left)
+	if err != nil {
+		return false
+	}
+	rightSum, err := fileHash(right)
+	if err != nil {
+		return false
+	}
+	return bytes.Equal(leftSum, rightSum)
+}
+
+func fileHash(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return nil, err
+	}
+	return hash.Sum(nil), nil
+}
+
+// syncDirectory flushes a directory entry, so a rename or link survives a crash.
+func syncDirectory(path string) error {
+	directory, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer directory.Close()
+	return directory.Sync()
 }
 
 // copyChecked copies to a temporary file beside the target, verifies it byte for byte, and links it into place.

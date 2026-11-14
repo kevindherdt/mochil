@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +34,7 @@ func TestHermesChatRelaysTheStreamWithTheKeyAndNamespacedSession(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"po"`) || !strings.Contains(w.Body.String(), "[DONE]") {
 		t.Fatalf("relay: %d %q", w.Code, w.Body.String())
 	}
-	if gotAuth != "Bearer secret" || gotSession != "opds-kev-c1234567890abcdef" {
+	if gotAuth != "Bearer secret" || gotSession != m.hermesSessionPrefix(httptest.NewRequest(http.MethodPost, "/api/hermes/chat", nil))+"c1234567890abcdef" {
 		t.Fatalf("headers: %q %q", gotAuth, gotSession)
 	}
 	if !strings.Contains(gotBody, `"stream":true`) || !strings.Contains(gotBody, `"content":"ping"`) || strings.Contains(gotBody, "secret") {
@@ -82,15 +83,17 @@ func TestHermesIsAdministratorOnly(t *testing.T) {
 
 func TestHermesChatsAreListedOpenedRenamedAndDeletedPerAccount(t *testing.T) {
 	var renamed, deleted, system string
+	prefix := (&multiServer{cfg: MultiConfig{Username: "Kev"}}).hermesSessionPrefix(httptest.NewRequest(http.MethodGet, "/", nil))
+	other := (&multiServer{cfg: MultiConfig{Username: "Other"}}).hermesSessionPrefix(httptest.NewRequest(http.MethodGet, "/", nil))
 	hermes := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/api/sessions" && r.Method == http.MethodGet:
-			_, _ = io.WriteString(w, `{"data":[
-				{"id":"opds-kev-c1234567890abcdef","title":"Good morning","message_count":4,"last_active":10},
-				{"id":"opds-kev-c2234567890abcdef","title":"","preview":"What should I read","message_count":2,"last_active":20},
-				{"id":"opds-kev-cempty0000000000","title":"Empty","message_count":0,"last_active":30},
-				{"id":"opds-other-c1234567890abcdef","title":"Someone else","message_count":3,"last_active":40},
-				{"id":"20261103_discord","title":"Discord","message_count":3,"last_active":50}],"has_more":false}`)
+			_, _ = fmt.Fprintf(w, `{"data":[
+				{"id":"%sc1234567890abcdef","title":"Good morning","message_count":4,"last_active":10},
+				{"id":"%sc2234567890abcdef","title":"","preview":"What should I read","message_count":2,"last_active":20},
+				{"id":"%scempty0000000000","title":"Empty","message_count":0,"last_active":30},
+				{"id":"%sc1234567890abcdef","title":"Someone else","message_count":3,"last_active":40},
+				{"id":"20261103_discord","title":"Discord","message_count":3,"last_active":50}],"has_more":false}`, prefix, prefix, prefix, other)
 		case strings.HasSuffix(r.URL.Path, "/messages"):
 			_, _ = io.WriteString(w, `{"data":[{"role":"user","content":"hi"},{"role":"assistant","content":"","tool_calls":[{}]},{"role":"tool","content":"x"},{"role":"assistant","content":"hello"}]}`)
 		case r.Method == http.MethodPatch:
@@ -134,7 +137,7 @@ func TestHermesChatsAreListedOpenedRenamedAndDeletedPerAccount(t *testing.T) {
 	m.apiHermes(rename, httptest.NewRequest(http.MethodPatch, "/api/hermes/chats/c1234567890abcdef", strings.NewReader(`{"title":"Plans"}`)))
 	del := httptest.NewRecorder()
 	m.apiHermes(del, httptest.NewRequest(http.MethodDelete, "/api/hermes/chats/c1234567890abcdef", nil))
-	if !strings.Contains(renamed, "opds-kev-c1234567890abcdef") || !strings.Contains(renamed, `"title":"Plans"`) || deleted != "/api/sessions/opds-kev-c1234567890abcdef" {
+	if !strings.Contains(renamed, prefix+"c1234567890abcdef") || !strings.Contains(renamed, `"title":"Plans"`) || deleted != "/api/sessions/"+prefix+"c1234567890abcdef" {
 		t.Fatalf("rename %q delete %q", renamed, deleted)
 	}
 	bad := httptest.NewRecorder()

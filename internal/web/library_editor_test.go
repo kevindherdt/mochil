@@ -333,7 +333,7 @@ func TestEditorImportNamesFollowTheLayoutAndRefuseNamelessBooks(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &out); err != nil || len(out.Items) != 2 {
 		t.Fatalf("%d %s", response.Code, response.Body.String())
 	}
-	if !strings.EqualFold(out.Items[0].Target, "Dune/Dune - Vol 03.epub") && !strings.EqualFold(out.Items[0].Target, "Dune/Dune - Vol 03.epub") || out.Items[1].Target != "" {
+	if !strings.EqualFold(out.Items[0].Target, "Dune/Dune - Vol 03.epub") || out.Items[1].Target != "" {
 		t.Fatalf("%+v", out.Items)
 	}
 	for name, bad := range map[string]string{"layout": `{"naming":"../x","items":[{"source_path":"a.epub","title":"T"}]}`, "empty": `{"naming":"kavita","items":[]}`, "unknown field": `{"naming":"kavita","items":[{"source_path":"a.epub","title":"T"}],"x":1}`} {

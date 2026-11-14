@@ -50,7 +50,7 @@ var isbnJob = editorJob{
 	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, recount bool) (string, error) {
 		store := m.isbnFound
 		total := int64(len(books))
-		var searched, clear, unsure, none, unreadable, hadISBN, before int
+		var searched, clear, unsure, none, unreadable, unsupported, hadISBN, before int
 		for index, book := range books {
 			if ctx.Err() != nil {
 				break
@@ -65,7 +65,13 @@ var isbnJob = editorJob{
 				continue
 			}
 			result, err := findBookISBN(ctx, lib, book)
-			if err != nil && err != isbn.ErrUnsupported {
+			if errors.Is(err, isbn.ErrUnsupported) {
+				// A format this search cannot open is not "no ISBN printed": storing a
+				// zero result would report that falsehood forever.
+				unsupported++
+				continue
+			}
+			if err != nil {
 				unreadable++
 				continue
 			}
@@ -90,7 +96,10 @@ var isbnJob = editorJob{
 		if unreadable > 0 {
 			message += "; " + strconv.Itoa(unreadable) + " could not be read"
 		}
-		if searched == 0 && unreadable == 0 {
+		if unsupported > 0 {
+			message += "; " + strconv.Itoa(unsupported) + " are in a format this search cannot open"
+		}
+		if searched == 0 && unreadable == 0 && unsupported == 0 {
 			message = "Nothing new to search: " + strconv.Itoa(hadISBN) + " already have an ISBN and " + strconv.Itoa(before) + " were searched before (their findings are kept)."
 		}
 		return message, nil

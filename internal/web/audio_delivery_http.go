@@ -50,14 +50,13 @@ func (m *multiServer) audioHLSHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	key := ""
 	if resource == "index.m3u8" {
 		file, opened, err := library.Audio.Open(itemID)
 		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
-		key, err = m.audioHLS.Start(file, opened, quality)
+		_, err = m.audioHLS.Start(file, opened, quality)
 		if err != nil {
 			http.Error(w, "This track cannot be prepared", http.StatusServiceUnavailable)
 			return
@@ -72,7 +71,7 @@ func (m *multiServer) audioHLSHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(audio.RewriteHLSPlaylist(m.audioHLS.Playlist(opened), base))
 		return
 	}
-	key = m.audioHLS.Key(item, quality)
+	key := m.audioHLS.Key(item, quality)
 	if matches := audioHLSSegment.FindStringSubmatch(resource); len(matches) == 2 {
 		segment, _ := strconv.Atoi(matches[1])
 		file, opened, err := library.Audio.Open(itemID)

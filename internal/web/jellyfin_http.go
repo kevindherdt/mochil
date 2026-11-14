@@ -292,7 +292,8 @@ func (m *multiServer) jellyfinProgress(w http.ResponseWriter, r *http.Request) {
 			if position < 0 {
 				position = 0
 			}
-			if position > audioItem.Duration {
+			// A zero duration means the probe did not learn one; it is not a ceiling.
+			if audioItem.Duration > 0 && position > audioItem.Duration {
 				position = audioItem.Duration
 			}
 			_ = m.audioProgress.Put(m.readingAccount(r), audio.Progress{LibraryID: audioLibrary.ID, ItemID: audioItem.ID, Position: position, Duration: audioItem.Duration, PlaybackRate: 1})
@@ -305,7 +306,7 @@ func (m *multiServer) jellyfinProgress(w http.ResponseWriter, r *http.Request) {
 		if position < 0 {
 			position = 0
 		}
-		if position > item.Duration {
+		if item.Duration > 0 && position > item.Duration {
 			position = item.Duration
 		}
 		_ = m.videoProgress.Put(m.readingAccount(r), video.Progress{LibraryID: library.ID, ItemID: item.ID, Position: position, Duration: item.Duration, DeviceID: "jellyfin"})

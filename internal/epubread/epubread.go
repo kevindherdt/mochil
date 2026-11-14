@@ -7,6 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"net/url"
 	"path"
 	"strings"
 	"sync"
@@ -186,11 +187,17 @@ func (p *Package) Text(document Document, limit int64) (Text, error) {
 	return Text{Body: body.String(), Types: types}, nil
 }
 
+// unescapeHref resolves the percent-escapes a package document may use in an href.
+// A hand-written list of six escapes silently dropped every spine item whose name
+// used another one (%23, %3A, %C3%A9, ...), and its text went unread.
 func unescapeHref(href string) string {
 	if i := strings.IndexAny(href, "#?"); i >= 0 {
 		href = href[:i]
 	}
-	return strings.NewReplacer("%20", " ", "%28", "(", "%29", ")", "%27", "'", "%2C", ",", "%26", "&").Replace(href)
+	if decoded, err := url.PathUnescape(href); err == nil {
+		return decoded
+	}
+	return href
 }
 
 func decode(entry *zip.File, into any) error {

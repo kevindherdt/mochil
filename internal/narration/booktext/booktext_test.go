@@ -169,3 +169,16 @@ func TestAChapterThatStopsEarlyIsReadAsFarAsItGoes(t *testing.T) {
 		t.Fatalf("got %q", texts(got))
 	}
 }
+
+// Go's \w is ASCII only, so a word filter written as a regexp dropped every
+// Chinese, Japanese, Korean, Thai or Cyrillic sentence and read-along produced
+// an empty chapter.
+func TestNonLatinSentencesSurviveTheWordFilter(t *testing.T) {
+	got := cut("今天天气很好。我们一起去公园散步吧。你昨天做了什么？")
+	if len(got) != 3 {
+		t.Fatalf("CJK sentences were dropped: %q", got)
+	}
+	if sentences := chapter("<p>今天天气很好。我们一起去公园散步吧。</p>"); len(sentences) != 2 {
+		t.Fatalf("CJK chapter produced %d sentences: %q", len(sentences), texts(sentences))
+	}
+}

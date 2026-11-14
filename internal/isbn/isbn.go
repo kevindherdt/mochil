@@ -5,7 +5,7 @@ package isbn
 
 import "strings"
 
-// Clean keeps the digits (and a final X) of something that looks like an ISBN.
+// Clean keeps the digits (and an ISBN-10's X check digit) of something that looks like an ISBN.
 func Clean(text string) string {
 	var out []byte
 	for i := 0; i < len(text); i++ {
@@ -13,7 +13,9 @@ func Clean(text string) string {
 		switch {
 		case c >= '0' && c <= '9':
 			out = append(out, c)
-		case (c == 'X' || c == 'x') && i == len(text)-1:
+		case (c == 'X' || c == 'x') && len(out) == 9:
+			// X is the check digit of an ISBN-10, so it follows exactly nine digits.
+			// Requiring it to be the last byte dropped every "…-X (pbk.)" imprint line.
 			out = append(out, 'X')
 		}
 	}

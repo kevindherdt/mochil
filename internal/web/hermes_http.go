@@ -3,6 +3,8 @@ package web
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,7 +22,7 @@ import (
 // The Hermes module is a thin, administrator-only pass-through to a Hermes Agent API server. The key lives in the
 // server config and never reaches a browser or an app. Conversations are Hermes sessions: Hermes stores them, and
 // BoboBooks lists, opens, renames and deletes the ones that belong to the signed-in account. A chat is a Hermes
-// session whose id is "opds-<account>-<chat id>", so one account cannot open another's chat.
+// session whose id is "opds-<account>-<hash>.<chat id>", so one account cannot open another's chat.
 
 const maximumHermesRequestBytes = 256 << 10
 
@@ -86,12 +88,20 @@ func hermesPersona(settings appconfig.Hermes) string {
 }
 
 // hermesSessionPrefix names the Hermes sessions of one account.
+//
+// The account part is a sanitised name plus a short hash of the exact account ID,
+// ended by '.', which no account name (alphanumeric only) and no chat id
+// ([a-z0-9-]) can contain. A plain "-" separator made "opds-sam-" a prefix of
+// "opds-samuel-<chat>", so one account could read another's chats; the truncation
+// collision between long names is covered by the hash too.
 func (m *multiServer) hermesSessionPrefix(r *http.Request) string {
-	account := hermesNotAlnum.ReplaceAllString(strings.ToLower(m.readingAccount(r)), "")
-	if len(account) > 16 {
-		account = account[:16]
+	account := strings.ToLower(m.readingAccount(r))
+	name := hermesNotAlnum.ReplaceAllString(account, "")
+	if len(name) > 12 {
+		name = name[:12]
 	}
-	return "opds-" + account + "-"
+	sum := sha256.Sum256([]byte(account))
+	return "opds-" + name + "-" + hex.EncodeToString(sum[:4]) + "."
 }
 
 func (m *multiServer) apiHermes(w http.ResponseWriter, r *http.Request) {

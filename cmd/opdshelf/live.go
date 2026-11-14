@@ -115,6 +115,14 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 			return nil, fmt.Errorf("managed ingest: %w", ingestErr)
 		}
 	}
+	// A flag-only run has no config file: leaving these set made the settings API
+	// believe it was managed and answer 500 with a raw OS error instead of 501.
+	var configJSON func() ([]byte, error)
+	var saveConfigJSON func([]byte) error
+	if a.configPath != "" {
+		configJSON = func() ([]byte, error) { return os.ReadFile(a.configPath) }
+		saveConfigJSON = func(data []byte) error { return saveConfig(a.configPath, data) }
+	}
 	handler, err := web.NewMulti(web.MultiConfig{
 		PublicURL:                    runtime.publicURL,
 		Modules:                      runtime.modules,
@@ -127,8 +135,8 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		Username:                     runtime.username,
 		Password:                     runtime.password,
 		Sessions:                     a.sessions,
-		ConfigJSON:                   func() ([]byte, error) { return os.ReadFile(a.configPath) },
-		SaveConfig:                   func(data []byte) error { return saveConfig(a.configPath, data) },
+		ConfigJSON:                   configJSON,
+		SaveConfig:                   saveConfigJSON,
 		ApplyConfig:                  a.apply,
 		ScanLibrary:                  a.requestLibraryScan,
 		Restart:                      func() { _ = terminateForRestart() },

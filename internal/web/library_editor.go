@@ -3,6 +3,7 @@ package web
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -243,7 +244,9 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	if limit < 1 || limit > editorMaximumPage {
 		limit = 100
 	}
-	if offset < 0 || offset > len(rows) {
+	if offset < 0 {
+		offset = 0
+	} else if offset > len(rows) {
 		offset = len(rows)
 	}
 	end := offset + limit
@@ -388,7 +391,7 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 			}
 			value = strings.TrimSpace(value)
 			if field == "series_index" && value != "" {
-				if number, err := strconv.ParseFloat(value, 64); err != nil || number <= 0 {
+				if number, err := strconv.ParseFloat(value, 64); err != nil || number <= 0 || math.IsNaN(number) {
 					http.Error(w, "A volume number must be a positive number.", http.StatusBadRequest)
 					return
 				}

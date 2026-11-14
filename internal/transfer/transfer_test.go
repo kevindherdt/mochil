@@ -174,3 +174,23 @@ func TestMoveAcrossDisksCopiesThenRemoves(t *testing.T) {
 		t.Fatal("the book should have arrived intact and left the source")
 	}
 }
+
+// A move across filesystems copies and then unlinks; a restart between the two
+// finds both files, and only identical content makes finishing that move safe.
+func TestSameComparesContent(t *testing.T) {
+	base := t.TempDir()
+	left, right := filepath.Join(base, "left.epub"), filepath.Join(base, "right.epub")
+	write(t, base, "left.epub", "same bytes")
+	write(t, base, "right.epub", "same bytes")
+	if !Same(left, right) {
+		t.Fatal("identical files compared different")
+	}
+	write(t, base, "right.epub", "other bytes")
+	if Same(left, right) {
+		t.Fatal("different files compared equal")
+	}
+	write(t, base, "right.epub", "same bytes!")
+	if Same(left, right) {
+		t.Fatal("a size difference compared equal")
+	}
+}

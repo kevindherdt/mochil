@@ -173,7 +173,25 @@ func bootstrapConfig(path, template string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0o600)
+	return writeFileDurable(path, data, 0o600)
+}
+
+// writeFileDurable writes a file through a temporary in the same directory and
+// flushes it before publishing, so a crash cannot leave a truncated file.
+func writeFileDurable(path string, data []byte, mode os.FileMode) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(data); err != nil {
+		file.Close()
+		return err
+	}
+	if err := file.Sync(); err != nil {
+		file.Close()
+		return err
+	}
+	return file.Close()
 }
 
 func saveConfig(path string, data []byte) error {
@@ -184,13 +202,15 @@ func saveConfig(path string, data []byte) error {
 		return err
 	}
 	temporary := path + ".tmp"
-	if err := os.WriteFile(temporary, append(data, '\n'), 0o600); err != nil {
+	// The config is the only copy of the libraries, tokens and sync credentials: an
+	// unflushed rename could leave it empty after a crash.
+	if err := writeFileDurable(temporary, append(data, '\n'), 0o600); err != nil {
 		return err
 	}
 	current, readErr := os.ReadFile(path)
 	if readErr == nil {
 		backupTemporary := path + ".previous.tmp"
-		if err := os.WriteFile(backupTemporary, current, 0o600); err != nil {
+		if err := writeFileDurable(backupTemporary, current, 0o600); err != nil {
 			_ = os.Remove(temporary)
 			return fmt.Errorf("back up current configuration: %w", err)
 		}

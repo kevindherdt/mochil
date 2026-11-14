@@ -88,8 +88,12 @@ func (s *HLSStore) evict(keepKey string) {
 			delete(s.sessions, candidate.key)
 			s.mu.Unlock()
 			s.statsMu.Lock()
-			delete(s.statsEntries, candidate.key)
-			s.statsTotal -= candidate.size
+			// Another evict may have removed this session since our snapshot (RemoveAll
+			// succeeds on a missing directory); subtract only if the entry is still ours.
+			if _, present := s.statsEntries[candidate.key]; present {
+				delete(s.statsEntries, candidate.key)
+				s.statsTotal -= candidate.size
+			}
 			s.statsMu.Unlock()
 		}
 	}

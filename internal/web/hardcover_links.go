@@ -103,6 +103,11 @@ func writeJSONFile(path string, value any, tempPattern string) error {
 	if _, err = temp.Write(data); err == nil {
 		err = temp.Chmod(0o600)
 	}
+	// Renaming an unflushed file is how a crash turns a good state file into an
+	// empty one, and these files are read at startup.
+	if err == nil {
+		err = temp.Sync()
+	}
 	if closeErr := temp.Close(); err == nil {
 		err = closeErr
 	}

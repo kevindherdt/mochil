@@ -420,34 +420,6 @@ func (s *OverrideStore) saveLocked() error {
 	return os.Rename(name, s.path)
 }
 
-func cloneOverrideLibraries(source map[string]map[string]MetadataOverride) map[string]map[string]MetadataOverride {
-	clone := make(map[string]map[string]MetadataOverride, len(source))
-	for libraryID, books := range source {
-		clone[libraryID] = make(map[string]MetadataOverride, len(books))
-		for bookID, value := range books {
-			value.Authors = append([]string(nil), value.Authors...)
-			value.Tags = append([]string(nil), value.Tags...)
-			if value.Rating != nil {
-				rating := *value.Rating
-				value.Rating = &rating
-			}
-			if value.Identifiers != nil {
-				copied := make(map[string]string, len(value.Identifiers))
-				for scheme, id := range value.Identifiers {
-					copied[scheme] = id
-				}
-				value.Identifiers = copied
-			}
-			if value.SeriesIndex != nil {
-				number := *value.SeriesIndex
-				value.SeriesIndex = &number
-			}
-			clone[libraryID][bookID] = value
-		}
-	}
-	return clone
-}
-
 type OverrideBackend struct {
 	libraryID string
 	backend   Backend

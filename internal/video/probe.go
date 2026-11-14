@@ -75,6 +75,7 @@ func (p *FFProber) Probe(path string) (ProbeResult, error) {
 			Width       int               `json:"width"`
 			Height      int               `json:"height"`
 			Channels    int               `json:"channels"`
+			Duration    string            `json:"duration"`
 			Tags        map[string]string `json:"tags"`
 			Disposition map[string]int    `json:"disposition"`
 		} `json:"streams"`
@@ -85,6 +86,18 @@ func (p *FFProber) Probe(path string) (ProbeResult, error) {
 	}
 	result := ProbeResult{}
 	result.Duration, _ = strconv.ParseFloat(payload.Format.Duration, 64)
+	if result.Duration <= 0 {
+		// Some containers report no format duration while still reporting stream
+		// lengths; a zero here becomes a one-segment, two-second playlist.
+		for _, stream := range payload.Streams {
+			if stream.CodecType != "video" && stream.CodecType != "audio" {
+				continue
+			}
+			if value, err := strconv.ParseFloat(stream.Duration, 64); err == nil && value > result.Duration {
+				result.Duration = value
+			}
+		}
+	}
 	for _, stream := range payload.Streams {
 		language, title := stream.Tags["language"], stream.Tags["title"]
 		switch stream.CodecType {

@@ -114,7 +114,13 @@ func (m *multiServer) dropOldPolishJobs() {
 }
 
 func (m *multiServer) startPolish(w http.ResponseWriter, settings appconfig.Hermes, input hermesPolishRequest, key string, existing *polishJob) {
-	if existing != nil && existing.status == "running" {
+	running := false
+	if existing != nil {
+		m.polishMu.Lock()
+		running = existing.status == "running"
+		m.polishMu.Unlock()
+	}
+	if running {
 		m.polishMu.Lock()
 		state := polishState(existing)
 		m.polishMu.Unlock()

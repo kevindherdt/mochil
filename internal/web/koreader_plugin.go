@@ -262,6 +262,15 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_device_token"})
 		return
 	}
+	// A token outlives a disabled account otherwise: unlike the Android routes this
+	// one never asked the account store, so disabling a reader did not lock its
+	// KOReader out of browsing, downloading or writing progress.
+	if m.accounts != nil {
+		if _, exists := m.accounts.IdentityByID(account); !exists {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "The device account is disabled or unavailable"})
+			return
+		}
+	}
 	if updateRequest {
 		// Only a paired device may fetch the plugin, and only to replace itself.
 		if r.Method != http.MethodGet {

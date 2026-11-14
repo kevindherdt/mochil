@@ -119,7 +119,7 @@ func Sentences(chapter io.Reader) []Sentence {
 				end--
 			}
 			text := strings.TrimSpace(runsOfSpace.ReplaceAllString(string(g.text[start:end]), " "))
-			if !hasWord.MatchString(text) || !WorthReading(text) {
+			if !hasWord(text) || !WorthReading(text) {
 				continue
 			}
 			sentence := Sentence{Text: text}

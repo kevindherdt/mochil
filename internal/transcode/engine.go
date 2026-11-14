@@ -87,10 +87,12 @@ func (s *session) waitChannel() chan struct{} {
 // This replaces N concurrent Open() callers each sleeping on their own fixed
 // interval with one lightweight watcher per active session.
 func watchSegments(ctx context.Context, current *session) {
-	ticker := time.NewTicker(10 * time.Millisecond)
+	// Segments appear complete (ffmpeg's temp_file + rename), so counting names is
+	// enough to notice progress. Stat-ing every entry ten times a second made a
+	// long recording cost a full core for the whole encode.
+	ticker := time.NewTicker(25 * time.Millisecond)
 	defer ticker.Stop()
 	var lastCount int
-	var lastSize int64
 	for {
 		select {
 		case <-ctx.Done():
@@ -101,14 +103,14 @@ func watchSegments(ctx context.Context, current *session) {
 		if err != nil {
 			continue
 		}
-		var size int64
+		count := 0
 		for _, entry := range entries {
-			if info, infoErr := entry.Info(); infoErr == nil {
-				size += info.Size()
+			if SegmentName.MatchString(entry.Name()) {
+				count++
 			}
 		}
-		if len(entries) != lastCount || size != lastSize {
-			lastCount, lastSize = len(entries), size
+		if count != lastCount {
+			lastCount = count
 			current.wake()
 		}
 	}
@@ -237,7 +239,12 @@ func (e *Engine) start(file *os.File, request Request, start int, force bool) (s
 	current.jobKey, current.failed, current.start = jobKey, nil, start
 	current.mu.Unlock()
 	args := request.Arguments(start, directory)
-	if err := e.pool.Submit(jobKey, func(ctx context.Context) error { return e.run(ctx, current, jobKey, file, args) }); err != nil {
+	if err := e.pool.SubmitWithCleanup(jobKey, func(ctx context.Context) error { return e.run(ctx, current, jobKey, file, args) }, func() {
+		// Cancelled while still queued, so run() never starts: release the source
+		// file and clear the session marker exactly as run() would have.
+		_ = file.Close()
+		e.finish(current, jobKey, context.Canceled)
+	}); err != nil {
 		closeFile(file)
 		current.mu.Lock()
 		if current.jobKey == jobKey {

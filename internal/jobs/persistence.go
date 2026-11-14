@@ -48,7 +48,7 @@ func (p *Pool) loadPersistent() error {
 	start := max(0, len(stored.States)-p.history)
 	seen := make(map[string]bool, len(stored.States)-start)
 	for _, state := range stored.States[start:] {
-		if state.Key == "" || len(state.Key) > 512 || state.QueuedAt.IsZero() || state.ProgressCurrent < 0 || state.ProgressTotal < 0 || state.ProgressTotal > 0 && state.ProgressCurrent > state.ProgressTotal || len(state.ProgressMessage) > 120 || len(state.Error) > 4096 || seen[state.Key] {
+		if state.Key == "" || len(state.Key) > 512 || state.QueuedAt.IsZero() || state.ProgressCurrent < 0 || state.ProgressTotal < 0 || state.ProgressTotal > 0 && state.ProgressCurrent > state.ProgressTotal || len(state.ProgressMessage) > maximumProgressMessageBytes || len(state.Error) > maximumStateErrorBytes || seen[state.Key] {
 			return errors.New("job state contains an invalid entry")
 		}
 		seen[state.Key] = true

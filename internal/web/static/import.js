@@ -332,7 +332,11 @@ async function copyAll(ready, blocked) {
 // ---- controls -------------------------------------------------------------------------------------------------
 $("#im-filters").addEventListener("click", (event) => {
   const filter = event.target.closest("[data-filter]")?.dataset.filter;
-  if (filter && filter !== state.filter) { state.filter = filter; state.rows = []; state.cursor = ""; load(); }
+  if (filter && filter !== state.filter) {
+    // The rows are replaced, so a selection made under the old filter can no longer
+    // be seen or copied; keeping it made the bar promise books review() could not find.
+    state.filter = filter; state.rows = []; state.cursor = ""; state.selected = new Set(); state.anchor = ""; load();
+  }
 });
 $("#im-more").addEventListener("click", () => load(true));
 $("#im-everything").addEventListener("click", async () => {

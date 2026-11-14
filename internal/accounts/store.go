@@ -100,6 +100,14 @@ func Open(path, bootstrapUsername, bootstrapPassword string) (*Store, error) {
 			if bootstrapUsername == "" || bootstrapPassword == "" {
 				return nil, errors.New("initial administrator credentials are required")
 			}
+			// The bootstrap password is not exempt from the policy the rest of the
+			// store enforces; >72 bytes would otherwise abort startup inside bcrypt.
+			if !validUsername(bootstrapUsername) {
+				return nil, errors.New("the initial administrator username is not valid")
+			}
+			if !validNewPassword(bootstrapPassword) {
+				return nil, fmt.Errorf("the initial administrator password must be between %d and %d bytes", 10, maximumPasswordBytes)
+			}
 			hash, hashErr := bcrypt.GenerateFromPassword([]byte(bootstrapPassword), bcrypt.DefaultCost)
 			if hashErr != nil {
 				return nil, fmt.Errorf("hash initial administrator password: %w", hashErr)
@@ -142,7 +150,10 @@ func (s *Store) Authenticate(username, password string) (Identity, error) {
 	}
 	value := s.data.Accounts[index]
 	s.mu.RUnlock()
-	if value.Disabled || comparePassword([]byte(value.PasswordHash), []byte(password)) != nil {
+	// Compare even when the account is disabled: skipping bcrypt for it answered in
+	// microseconds and told an unauthenticated caller which accounts exist and are off.
+	bad := comparePassword([]byte(value.PasswordHash), []byte(password)) != nil
+	if value.Disabled || bad {
 		return Identity{}, ErrInvalidCredentials
 	}
 	return Identity{ID: value.ID, Username: value.Username, Role: value.Role}, nil
@@ -152,7 +163,7 @@ func (s *Store) InitialAdministrator() (Identity, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	for _, value := range s.data.Accounts {
-		if value.Role == RoleAdministrator {
+		if value.Role == RoleAdministrator && !value.Disabled {
 			return Identity{ID: value.ID, Username: value.Username, Role: value.Role}, true
 		}
 	}
@@ -198,12 +209,21 @@ func (s *Store) RecoveryEnabled() bool {
 }
 
 func (s *Store) ConfirmRecovery(id, password string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	// bcrypt takes tens of milliseconds; running it under the store's write lock
+	// would stall every authenticated request for that long.
+	s.mu.RLock()
 	index := s.indexByIDLocked(id)
-	if index < 0 || s.data.Accounts[index].Disabled || s.data.Accounts[index].Role != RoleAdministrator || comparePassword([]byte(s.data.Accounts[index].PasswordHash), []byte(password)) != nil {
+	invalid := index < 0 || s.data.Accounts[index].Disabled || s.data.Accounts[index].Role != RoleAdministrator
+	hash := ""
+	if !invalid {
+		hash = s.data.Accounts[index].PasswordHash
+	}
+	s.mu.RUnlock()
+	if invalid || comparePassword([]byte(hash), []byte(password)) != nil {
 		return ErrInvalidCredentials
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if !s.data.RecoveryEnabled {
 		return nil
 	}

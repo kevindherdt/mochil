@@ -1,6 +1,7 @@
 package web
 
 import (
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -255,7 +256,7 @@ func editorFieldProblem(field, value string) string {
 		if value == "" {
 			return ""
 		}
-		if stars, err := strconv.ParseFloat(value, 64); err != nil || stars < 0 || stars > 5 {
+		if stars, err := strconv.ParseFloat(value, 64); err != nil || stars < 0 || stars > 5 || math.IsNaN(stars) {
 			return "A rating is between 0 and 5 stars."
 		}
 	case "identifiers":

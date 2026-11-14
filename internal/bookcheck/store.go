@@ -101,6 +101,11 @@ func (s *Store) Save() error {
 		temporary.Close()
 		return err
 	}
+	// Flush before the rename so a crash cannot leave an empty file the loader rejects.
+	if err := temporary.Sync(); err != nil {
+		temporary.Close()
+		return err
+	}
 	if err := temporary.Close(); err != nil {
 		return err
 	}

@@ -9,14 +9,13 @@ import (
 // request from one player cannot cancel an encode another account is watching.
 // One encoder serves every viewer of the same episode, and the passive idle
 // timeout already finishes a job nobody is fetching.
+//
+// Every account that fetched recently is remembered, not just the last one: a
+// player that closes has by definition just been fetching segments, so keeping
+// only the most recent viewer made its own stop look unshared.
 type videoViewers struct {
 	mu   sync.Mutex
-	last map[string]videoViewerSeen
-}
-
-type videoViewerSeen struct {
-	viewer string
-	at     time.Time
+	last map[string]map[string]time.Time
 }
 
 // videoViewerWindow is how recently another viewer must have fetched for the
@@ -30,9 +29,23 @@ func (v *videoViewers) observe(key, viewer string) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.last == nil {
-		v.last = make(map[string]videoViewerSeen)
+		v.last = make(map[string]map[string]time.Time)
 	}
-	v.last[key] = videoViewerSeen{viewer: viewer, at: time.Now()}
+	seen := v.last[key]
+	if seen == nil {
+		seen = make(map[string]time.Time)
+		v.last[key] = seen
+	}
+	now := time.Now()
+	seen[viewer] = now
+	for other, at := range seen {
+		if now.Sub(at) > videoViewerWindow {
+			delete(seen, other)
+		}
+	}
+	if len(seen) == 0 {
+		delete(v.last, key)
+	}
 }
 
 // remembered reports whether a viewer other than this one fetched the key
@@ -40,12 +53,11 @@ func (v *videoViewers) observe(key, viewer string) {
 func (v *videoViewers) remembered(key, viewer string) bool {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	seen, ok := v.last[key]
-	if !ok {
-		return false
+	now := time.Now()
+	for other, at := range v.last[key] {
+		if other != viewer && now.Sub(at) <= videoViewerWindow {
+			return true
+		}
 	}
-	if time.Since(seen.at) > videoViewerWindow {
-		return false
-	}
-	return seen.viewer != viewer
+	return false
 }

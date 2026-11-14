@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestPersistentPoolRestoresTerminalProgress(t *testing.T) {
@@ -165,5 +166,28 @@ func TestFailedStateSaveIsReportedNotDropped(t *testing.T) {
 	pool.mu.Unlock()
 	if !strings.Contains(logged.String(), "job state could not be saved") || !strings.Contains(logged.String(), "finished") {
 		t.Fatalf("a failed save left no trace: %q", logged.String())
+	}
+}
+
+// The state loader rejects a message over its byte limit, and a truncation inside
+// a multi-byte character re-encodes wider than the limit: the pool then refused to
+// load the file it had just written, dropping every queued job with it.
+func TestTruncationNeverSplitsARune(t *testing.T) {
+	text := strings.Repeat("吾輩は猫である", 20)
+	cut := truncateUTF8(text, maximumProgressMessageBytes)
+	if len(cut) > maximumProgressMessageBytes || !utf8.ValidString(cut) {
+		t.Fatalf("truncated message is not a valid %d-byte string: %q (%d bytes)", maximumProgressMessageBytes, cut, len(cut))
+	}
+	state := State{Key: "scan", Status: "ready", QueuedAt: time.Now().UTC(), ProgressCurrent: 1, ProgressTotal: 2, ProgressMessage: cut}
+	raw, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded State
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.ProgressMessage) > maximumProgressMessageBytes {
+		t.Fatalf("the stored message grew to %d bytes, which the loader rejects", len(decoded.ProgressMessage))
 	}
 }

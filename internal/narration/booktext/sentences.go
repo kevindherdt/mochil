@@ -13,10 +13,39 @@ const space = `[\s\x{0b}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\
 var (
 	abbreviation = regexp.MustCompile(`(?i)\b(?:Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|etc|e\.g|i\.e|dhr|mevr)$`)
 	initials     = regexp.MustCompile(`(?:\b[A-Za-z]\.)+[A-Za-z]$`)
-	sentenceEnd  = regexp.MustCompile(`[.!?…]["'”’»)\]]*(?:` + space + `+|$)`)
-	hasWord      = regexp.MustCompile(`\w`)
-	runsOfSpace  = regexp.MustCompile(space + `+`)
+	// The terminators include the fullwidth CJK forms, which do not need trailing
+	// whitespace: a Chinese or Japanese paragraph would otherwise be hard-cut at
+	// maxChars instead of split at its own full stops.
+	sentenceEnd = regexp.MustCompile(`[.!?…]["'”’»)\]）]*(?:` + space + `+|$)|[。！？]["'”’»)\]）]*`)
+	runsOfSpace = regexp.MustCompile(space + `+`)
 )
+
+// hasWord reports whether text carries something word-like. Go's \w is ASCII
+// only, so a regexp here dropped every Chinese, Japanese, Korean, Thai or
+// Cyrillic sentence and left read-along chapters with no text at all.
+func hasWord(text string) bool {
+	for _, r := range text {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// clippedFragment reports a piece too short to hear on its own. Space-separated
+// languages are judged by words; scripts written without spaces are judged by
+// runes, because every CJK sentence counts as one "word" and would otherwise be
+// merged into the rest of the chapter.
+func clippedFragment(text string) bool {
+	trimmed := strings.TrimSpace(text)
+	if strings.IndexFunc(trimmed, unicode.IsSpace) >= 0 || strings.IndexFunc(trimmed, func(r rune) bool { return unicode.Is(unicode.Latin, r) }) >= 0 {
+		return len(strings.Fields(trimmed)) < minWords
+	}
+	if strings.IndexFunc(trimmed, unicode.IsLetter) < 0 {
+		return false
+	}
+	return len([]rune(trimmed)) < 6
+}
 
 const (
 	minWords = 3
@@ -61,7 +90,7 @@ func spans(runes []rune) []span {
 	// A greeting or an exclamation alone sounds clipped; read it with what follows.
 	var merged []span
 	for _, s := range cut {
-		if n := len(merged); n > 0 && len(strings.Fields(string(runes[merged[n-1].from:merged[n-1].to]))) < minWords {
+		if n := len(merged); n > 0 && clippedFragment(string(runes[merged[n-1].from:merged[n-1].to])) {
 			merged[n-1].to = s.to
 		} else {
 			merged = append(merged, s)
@@ -89,7 +118,7 @@ func spans(runes []rune) []span {
 	}
 	var out []span
 	for _, p := range parts {
-		if hasWord.MatchString(string(runes[p.from:p.to])) {
+		if hasWord(string(runes[p.from:p.to])) {
 			out = append(out, p)
 		}
 	}

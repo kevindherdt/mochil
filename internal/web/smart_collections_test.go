@@ -75,13 +75,19 @@ func TestSmartCollectionShowsInThePluginToo(t *testing.T) {
 	server, _ := browseTestServer(t)
 	smartCollectionRequest(server, http.MethodPost, "/api/collections", `{"name":"Dune books","library_id":"books","rule":{"series":"Dune"}}`)
 	reader := server.readingAccount(httptest.NewRequest(http.MethodGet, "/", nil))
+	seen := false
 	for _, c := range server.collections.list(reader) {
+		if c.Name != "Dune books" {
+			continue
+		}
+		seen = true
 		if got := len(server.resolveCollection(reader, c)); got != 2 {
 			t.Fatalf("resolved %d books", got)
 		}
-		return
 	}
-	t.Fatal("collection was saved under another account")
+	if !seen {
+		t.Fatal("collection was saved under another account")
+	}
 }
 
 func TestSmartCollectionRulesFilterByReadingStateFormatTagAndAge(t *testing.T) {

@@ -54,7 +54,13 @@ func (m *multiServer) videoArtworkHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if file, extension, found := library.Video.OpenSidecarFor(itemID, scope); found {
 		defer file.Close()
-		serveVideoArtwork(w, r, file, extension, item.Modified)
+		// The sidecar is its own entity: validating it with the video's mtime kept
+		// clients on a replaced poster until the video file itself changed.
+		modified := item.Modified
+		if info, statErr := file.Stat(); statErr == nil {
+			modified = info.ModTime()
+		}
+		serveVideoArtwork(w, r, file, extension, modified)
 		return
 	}
 	if m.videoArtwork == nil {
@@ -247,7 +253,10 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 		}
 		key, err = m.hls.Start(file, opened, audioIndex, quality)
 		if err != nil {
-			http.Error(w, "This audio track cannot be prepared", http.StatusBadRequest)
+			// Start also fails for transient conditions (a retry window, the previous
+			// encoder still stopping, a full job queue), which the client should retry
+			// rather than treat as a bad request.
+			http.Error(w, "This audio track cannot be prepared", http.StatusServiceUnavailable)
 			return
 		}
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")

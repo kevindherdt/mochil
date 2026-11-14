@@ -443,7 +443,8 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, errNotSmartCollection), errors.Is(err, errInvalidRule):
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		case err != nil:
-			http.NotFound(w, r)
+			// A failed write is a server fault, not a missing collection.
+			writeCollectionError(w, r, err)
 		default:
 			writeJSON(w, 200, c)
 		}

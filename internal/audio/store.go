@@ -187,10 +187,12 @@ func (s *Store) Scan() (Stats, error) {
 	}
 	sort.Slice(items, func(i, j int) bool {
 		left, right := items[i], items[j]
-		if strings.ToLower(left.AlbumArtist) != strings.ToLower(right.AlbumArtist) {
+		// EqualFold, not ToLower: case folding is Unicode-aware and comparing the
+		// folded forms keeps sort and grouping agreeing on the same strings.
+		if !strings.EqualFold(left.AlbumArtist, right.AlbumArtist) {
 			return strings.ToLower(left.AlbumArtist) < strings.ToLower(right.AlbumArtist)
 		}
-		if strings.ToLower(left.Album) != strings.ToLower(right.Album) {
+		if !strings.EqualFold(left.Album, right.Album) {
 			return strings.ToLower(left.Album) < strings.ToLower(right.Album)
 		}
 		if left.Disc != right.Disc {

@@ -428,19 +428,3 @@ func (s *koSyncStore) latestProgressAmong(username string, documents []string) (
 	}
 	return latest, found
 }
-
-func (s *koSyncStore) latestProgress(username string) (koSyncProgress, bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	user := s.data.Users[username]
-	if user == nil {
-		return koSyncProgress{}, false
-	}
-	var latest koSyncProgress
-	for _, progress := range user.Progress {
-		if progress.Timestamp > latest.Timestamp {
-			latest = progress
-		}
-	}
-	return latest, latest.Document != ""
-}

@@ -70,9 +70,14 @@ func ApplyEPUBBatch(targets []EPUBTarget) (func() error, error) {
 const maximumPackageBytes = 8 << 20
 
 var (
-	titleElement    = regexp.MustCompile(`(?is)(<dc:title(?:\s[^>]*)?>)(.*?)(</dc:title>)`)
-	creatorElement  = regexp.MustCompile(`(?is)(<dc:creator(?:\s[^>]*)?>)(.*?)(</dc:creator>)`)
-	seriesIndexMeta = regexp.MustCompile(`(?is)(<meta\s+[^>]*name=["']calibre:series_index["'][^>]*content=["'])(.*?)(["'][^>]*/?>)`)
+	titleElement   = regexp.MustCompile(`(?is)(<dc:title(?:\s[^>]*)?>)(.*?)(</dc:title>)`)
+	creatorElement = regexp.MustCompile(`(?is)(<dc:creator(?:\s[^>]*)?>)(.*?)(</dc:creator>)`)
+	// The tag is matched on its own and the content attribute is rewritten inside it,
+	// so both attribute orders count. Matching name-before-content missed the
+	// `<meta content="2" name="calibre:series_index"/>` order and appended a second,
+	// contradicting index instead of correcting the existing one.
+	seriesIndexTag     = regexp.MustCompile(`(?is)<meta\s+[^>]*name=["']calibre:series_index["'][^>]*?/?>`)
+	seriesIndexContent = regexp.MustCompile(`(?is)(content=["'])(.*?)(["'])`)
 )
 
 // ApplyEPUB rewrites a single ordinary-folder EPUB using an adjacent temporary
@@ -273,6 +278,11 @@ func updatePackage(opf string, changes map[string]string) (string, error) {
 			if !titleElement.MatchString(opf) {
 				return "", errors.New("package metadata has no dc:title")
 			}
+			// EPUB 3 allows a main title plus a refined subtitle. Rewriting every
+			// dc:title would overwrite the subtitle and leave two identical titles.
+			if len(titleElement.FindAllStringIndex(opf, -1)) != 1 {
+				return "", errors.New("title repair requires exactly one title record")
+			}
 			opf = replaceElement(titleElement, opf, html.EscapeString(value))
 		case "authors":
 			if !creatorElement.MatchString(opf) {
@@ -285,9 +295,18 @@ func updatePackage(opf string, changes map[string]string) (string, error) {
 			}
 			opf = replaceElement(creatorElement, opf, html.EscapeString(value))
 		case "series_index":
-			if seriesIndexMeta.MatchString(opf) {
-				opf = replaceElement(seriesIndexMeta, opf, html.EscapeString(value))
-			} else {
+			replaced := false
+			opf = seriesIndexTag.ReplaceAllStringFunc(opf, func(tag string) string {
+				replaced = true
+				if !seriesIndexContent.MatchString(tag) {
+					return strings.TrimSuffix(tag, "/>") + ` content="` + html.EscapeString(value) + `"/>`
+				}
+				return seriesIndexContent.ReplaceAllStringFunc(tag, func(match string) string {
+					parts := seriesIndexContent.FindStringSubmatch(match)
+					return parts[1] + html.EscapeString(value) + parts[3]
+				})
+			})
+			if !replaced {
 				index := strings.Index(strings.ToLower(opf), "</metadata>")
 				if index < 0 {
 					return "", errors.New("package metadata has no metadata element")

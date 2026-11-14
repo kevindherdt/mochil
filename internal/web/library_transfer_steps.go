@@ -84,8 +84,9 @@ func applyTransferFiles(from, to Library, paths []string, move bool) (func() err
 		switch {
 		case targetErr == nil && sourceErr != nil:
 			continue // already transferred
-		case targetErr == nil && sourceErr == nil && move && os.SameFile(sourceInfo, targetInfo):
-			// The move linked the file and stopped before unlinking the source.
+		case targetErr == nil && sourceErr == nil && move && (os.SameFile(sourceInfo, targetInfo) || transfer.Same(source, target)):
+			// The move placed the new copy (a hard link, or a cross-device copy) and
+			// stopped before unlinking the source: the only thing left is the unlink.
 			if err := os.Remove(source); err != nil {
 				return nil, fmt.Errorf("%s: %w", relative, err)
 			}

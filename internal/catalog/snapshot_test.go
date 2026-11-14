@@ -31,3 +31,30 @@ func TestCatalogueSnapshotsDoNotExposeNestedBookStorage(t *testing.T) {
 		})
 	}
 }
+
+// A Calibre sidecar edit changes only tags, publisher, rating or identifiers: the
+// book file keeps its size and mtime, so an equality test that skips those fields
+// made the rescan a no-op and the new metadata never reached the catalogue.
+func TestBookEqualSeesEveryPublishedField(t *testing.T) {
+	base := Book{ID: "one", Path: "one.epub", Title: "One", Authors: []string{"A"}, Tags: []string{"alpha"}, Publisher: "P", Rating: 6, TitleSort: "One, The", Identifiers: map[string]string{"isbn": "9780000000001"}}
+	equal := base
+	if !bookEqual(base, equal) {
+		t.Fatal("identical books compared unequal")
+	}
+	changes := map[string]func(*Book){
+		"tags":        func(b *Book) { b.Tags = []string{"beta"} },
+		"publisher":   func(b *Book) { b.Publisher = "Q" },
+		"published":   func(b *Book) { b.Published = "1999" },
+		"rating":      func(b *Book) { b.Rating = 8 },
+		"identifiers": func(b *Book) { b.Identifiers = map[string]string{"isbn": "9780000000002"} },
+		"title sort":  func(b *Book) { b.TitleSort = "One" },
+		"read along":  func(b *Book) { b.ReadAlong = true },
+	}
+	for name, change := range changes {
+		other := base
+		change(&other)
+		if bookEqual(base, other) {
+			t.Errorf("a %s-only change compared equal, so the scan would discard it", name)
+		}
+	}
+}
