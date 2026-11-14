@@ -2431,6 +2431,102 @@ test("searching all libraries sends a query with no library chosen", function()
     assert(not browse:find("library=", 1, true), "a library was chosen, so it is not a search of everything: " .. browse)
 end)
 
+-- A bookmark is a page, not a text range: KOReader keeps it in the same annotation list without a drawer, so it used
+-- to be dropped on the way out and invisible everywhere else.
+test("a bookmark made here is uploaded as a bookmark", function()
+    local plugin, ui = H.newPlugin()
+    ui.annotation.annotations = {{page = 7, chapter = "Chapter", text = "in Chapter"}}
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision = 1, applied = {}} end
+        return 200, H.encode{revision = 2, applied = {{id = "koreader:bm", revision = 2}}}
+    end
+    plugin:syncAnnotations(false)
+    local sent
+    for _, request in ipairs(H.requests) do if request.method == "PUT" then sent = H.decode(request.body).changes[1].annotation end end
+    assert(sent, "the bookmark never left the device")
+    eq(sent.kind, "bookmark", "a page bookmark must be sent as a bookmark")
+    eq(sent.quote, "", "a bookmark has no quote")
+    eq(H.decode(sent.locators.koreader).page, 7, "the bookmark's page was not sent")
+end)
+
+test("a bookmark made on another reader appears on this one", function()
+    local plugin, ui = H.newPlugin()
+    local native = H.encode{page = "/body/DocFragment[7]/p[1]"}
+    H.respond = function(req)
+        if req.method == "GET" then
+            return 200, H.encode{revision = 1, applied = {{id = "koreader:bm", revision = 1, kind = "bookmark", locators = {koreader = native}}}}
+        end
+        return 200, H.encode{revision = 1, applied = {}}
+    end
+    plugin:syncAnnotations(false)
+    eq(#ui.annotation.annotations, 1, "the remote bookmark was not added")
+    eq(ui.annotation.annotations[1].page, 7, "the bookmark was added on the wrong page")
+    eq(ui.annotation.annotations[1].bobobooks_id, "koreader:bm", "the imported bookmark was not tagged, so it would be uploaded again")
+end)
+
+test("a bookmark deleted elsewhere is removed here", function()
+    local plugin, ui = H.newPlugin()
+    ui.annotation.annotations = {{page = 7, chapter = "Chapter", text = "in Chapter"}}
+    H.respond = function(req)
+        if req.method == "GET" then
+            return 200, H.encode{revision = 2, applied = {{id = "koreader:bm", deleted = true, revision = 2, kind = "bookmark",
+                locators = {koreader = H.encode{page = 7}}}}}
+        end
+        return 200, H.encode{revision = 2, applied = {}}
+    end
+    plugin:syncAnnotations(true)
+    eq(#ui.annotation.annotations, 0, "the deleted bookmark was left on the page")
+end)
+
+-- The direction matters: toggling a page that is already bookmarked deletes it, so an unchanged bookmark must never
+-- be toggled at all.
+test("a bookmark that is already on the page is left alone", function()
+    local plugin, ui = H.newPlugin()
+    local items = {{page = 7, chapter = "Chapter", text = "in Chapter", bobobooks_id = "koreader:bm", bobobooks_revision = 1}}
+    ui.annotation.annotations = items
+    H.respond = function(req)
+        if req.method == "GET" then
+            return 200, H.encode{revision = 1, applied = {{id = "koreader:bm", revision = 1, kind = "bookmark", locators = {koreader = H.encode{page = 7}}}}}
+        end
+        return 200, H.encode{revision = 1, applied = {}}
+    end
+    plugin:syncAnnotations(false)
+    eq(ui.bookmark.toggles, 0, "an unchanged bookmark was toggled, which deletes it")
+    eq(#ui.annotation.annotations, 1, "the bookmark disappeared")
+end)
+
+-- A deletion has to say which page it removes, or the other device has nothing to un-bookmark: the page IS the
+-- bookmark's identity, and the tombstone used to be sent as a plain highlight with no locator at all.
+test("deleting a bookmark tells the other device which page it was on", function()
+    local plugin, ui, settings = H.newPlugin()
+    ui.annotation.annotations = {}
+    local before = plugin:localAnnotations()
+    settings.bobobooks_annotation_snapshot = {}
+    -- One saved bookmark, then the reader removes it and a sync notices.
+    ui.annotation.annotations = {{page = 7, chapter = "Chapter", text = "in Chapter"}}
+    local id, bookmark = next(plugin:localAnnotations())
+    settings.bobobooks_annotation_snapshot = {[id] = {revision = 3, signature = bookmark._signature, kind = "bookmark", locators = bookmark.locators}}
+    ui.annotation.annotations = {}
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision = 4, applied = {}} end
+        return 200, H.encode{revision = 5, applied = {{id = id, deleted = true}}}
+    end
+    -- Two syncs: the first notices the gap, the second sends the deletion.
+    plugin:syncAnnotations(false)
+    plugin:syncAnnotations(false)
+    local tombstone
+    for _, request in ipairs(H.requests) do
+        if request.method == "PUT" then
+            for _, change in ipairs(H.decode(request.body).changes) do
+                if change.annotation.deleted then tombstone = change.annotation end
+            end
+        end
+    end
+    assert(tombstone, "no deletion was sent")
+    eq(tombstone.kind, "bookmark", "the deletion lost the bookmark kind")
+    assert(tombstone.locators and H.decode(tombstone.locators.koreader).page == 7, "the deletion did not say which page")
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

@@ -353,12 +353,21 @@ _G.G_reader_settings = {
     saveSetting = function(_, key, value) store[key] = value end,
 }
 
+-- The page a bookmark item or an xpointer lands on, the way ReaderBookmark:n getDogearBookmarkIndex compares them.
+function H.pageOf(document, value)
+    if type(value) == "number" then return value end
+    if type(value) ~= "string" then return nil end
+    local ok, page = pcall(document.getPageFromXPointer, document, value)
+    return ok and tonumber(page) or nil
+end
+
 -- A reader with a reflowable book open. Pass overrides to break parts of it.
 function H.newPlugin(overrides)
     local settings = {}
     local ui = {
         document = {file = "/books/a.epub", info = {has_pages = false}, getXPointer = function() return "/body/DocFragment[1]/p[1]" end,
-            getTextFromXPointers = function() return "some words" end, isXPointerInDocument = function() return true end},
+            getTextFromXPointers = function() return "some words" end, isXPointerInDocument = function() return true end,
+            getPageFromXPointer = function(_, xpointer) return tonumber(tostring(xpointer):match("DocFragment%[(%d+)%]")) or 1 end},
         doc_settings = {readSetting = function(_, k) return settings[k] end, saveSetting = function(_, k, v) settings[k] = v end},
         doc_props = {display_title = "A Book", authors = "An Author"},
         rolling = {getLastProgress = function() return "/body/DocFragment[3]/p[2]" end, getLastPercent = function() return 0.25 end},
@@ -367,6 +376,29 @@ function H.newPlugin(overrides)
         menu = {registerToMainMenu = function() end},
         highlight = {addToHighlightDialog = function(self, id, fn) H.highlight_dialog_buttons[id] = fn end},
         handleEvent = function(_, event) H.events[#H.events + 1] = event end,
+    }
+    -- Behaves like ReaderBookmark: toggling a page adds the bookmark when it is missing and removes it when it is
+    -- there, and the item it creates has a page, a chapter and no drawer. Built after the reader table, because a
+    -- constructor cannot see the local it is being assigned to.
+    ui.bookmark = {
+        toggles = 0,
+        toggleBookmark = function(self, page)
+            self.toggles = self.toggles + 1
+            local annotations = ui.annotation.annotations
+            for index, item in ipairs(annotations) do
+                if not item.drawer and item.page ~= nil and H.pageOf(ui.document, item.page) == page then
+                    table.remove(annotations, index)
+                    return
+                end
+            end
+            annotations[#annotations + 1] = {page = page, chapter = "Chapter", text = "in Chapter"}
+        end,
+        isPageBookmarked = function(self, page)
+            for _, item in ipairs(ui.annotation.annotations) do
+                if not item.drawer and item.page ~= nil and H.pageOf(ui.document, item.page) == H.pageOf(ui.document, page) then return true end
+            end
+            return false
+        end,
     }
     for key, value in pairs(overrides or {}) do ui[key] = value end
     local here = arg[0]:gsub("[^/]*$", "")

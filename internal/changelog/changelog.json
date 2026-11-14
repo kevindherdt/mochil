@@ -2,6 +2,20 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.97",
+      "date": "2026-11-14",
+      "new": [
+        "KOReader: page bookmarks now sync. A bookmark is a page rather than a highlighted range, so it never appeared on another device or on the web; it is now uploaded and downloaded alongside highlights, and deleting one tells the other devices which page to un-bookmark."
+      ],
+      "fixed": [
+        "KOReader: a deletion no longer loses what the annotation was. The tombstone used to be sent as a plain highlight with no locator, so a bookmark's page - its whole identity - was unrecoverable on the receiving device."
+      ],
+      "changes": [
+        "KOReader plugin 1.15.0. Bookmarks made on any device appear on the others; an unchanged bookmark is never toggled, because toggling a bookmarked page removes it."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.96",
       "date": "2026-11-14",
       "new": [

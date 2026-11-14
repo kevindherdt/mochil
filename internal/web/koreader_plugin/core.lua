@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.14.0"
+BoboBooks.release = "1.15.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -261,6 +261,37 @@ local function annotation_time(value)
     return os.time{year=tonumber(year), month=tonumber(month), day=tonumber(day), hour=tonumber(hour), min=tonumber(minute), sec=tonumber(second)} * 1000
 end
 
+-- A bookmark is a page, not a text range: KOReader records it as an xpointer in a reflowable book and as a page
+-- number in a PDF. Everything below compares bookmarks by the page they land on, so both shapes work.
+local function bookmarkTarget(document, value)
+    if type(value) == "number" then return value end
+    if type(value) ~= "string" or value == "" then return nil end
+    if document and type(document.getPageFromXPointer) == "function" then
+        local ok, page = pcall(document.getPageFromXPointer, document, value)
+        if ok and tonumber(page) then return tonumber(page) end
+    end
+    return nil
+end
+
+-- The id this plugin uploads an item under. A highlight keeps the plain key hash it has always used, so highlights
+-- already on the server are not duplicated; bookmarks are namespaced, because a bookmark and a highlight can share
+-- a page and must not share an id.
+local function annotation_id(item)
+    local key = annotation_key(item)
+    if not key then return nil end
+    if item.drawer then return "koreader:" .. sha2.md5(key) end
+    return "koreader:" .. sha2.md5("bookmark\0" .. key)
+end
+
+local function bookmarkedPage(annotations, document, page)
+    local wanted = bookmarkTarget(document, page)
+    if wanted == nil then return false end
+    for _, item in ipairs(annotations or {}) do
+        if not item.drawer and item.page ~= nil and bookmarkTarget(document, item.page) == wanted then return true end
+    end
+    return false
+end
+
 function BoboBooks:annotationAnchor(item)
     if type(item.pos0) ~= "string" or type(item.pos1) ~= "string" then return nil end
     local document = self.ui and self.ui.document
@@ -325,6 +356,35 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
         -- highlight a second reader had uploaded: they never appeared, silently and permanently. Echoes are
         -- already prevented by the snapshot/dirty comparison below, not by the shape of the id.
         if type(remote.id)=="string" and remote.id ~= "" then
+            if remote.kind == "bookmark" then
+                -- A page bookmark has no text range to resolve, only a page, and it must be toggled only in the
+                -- direction that is missing: a blind toggle would delete the bookmark that is already there.
+                local encoded = remote.locators and remote.locators.koreader
+                local decoded, native = false, nil
+                if type(encoded) == "string" and encoded ~= "" then decoded, native = pcall(rapidjson.decode, encoded) end
+                local page = decoded and type(native) == "table" and native.page or nil
+                local document = self.ui and self.ui.document
+                local number = bookmarkTarget(document, page)
+                local bookmark = self.ui and self.ui.bookmark
+                if number and type(bookmark) == "table" and type(bookmark.toggleBookmark) == "function" then
+                    local present = bookmarkedPage(annotations, document, page)
+                    if remote.deleted then
+                        if present then pcall(bookmark.toggleBookmark, bookmark, number); changed = changed + 1 end
+                    elseif not present then
+                        pcall(bookmark.toggleBookmark, bookmark, number)
+                        changed = changed + 1
+                    end
+                    if not remote.deleted and bookmarkedPage(annotations, document, page) then
+                        for _, item in ipairs(annotations) do
+                            if not item.drawer and item.page ~= nil and bookmarkTarget(document, item.page) == number then
+                                item.bobobooks_id, item.bobobooks_revision = remote.id, tonumber(remote.revision) or 0
+                                break
+                            end
+                        end
+                        self.annotation_imported_ids[remote.id] = true
+                    end
+                end
+            else
             local index
             for candidate, item in ipairs(annotations) do
                 if item.bobobooks_id == remote.id then index = candidate; break end
@@ -333,8 +393,7 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
                 -- A highlight made here has no bobobooks_id until it comes back from the server, so a deletion
                 -- made elsewhere has to be matched by the id this plugin uploads it under.
                 for candidate, item in ipairs(annotations) do
-                    local key = annotation_key(item)
-                    if key and ("koreader:" .. sha2.md5(key)) == remote.id then index = candidate; break end
+                    if annotation_id(item) == remote.id then index = candidate; break end
                 end
             end
             if remote.deleted then
@@ -393,6 +452,7 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
                     end
                 end
             end
+            end
         end
     end
     if changed > 0 then
@@ -407,28 +467,38 @@ function BoboBooks:localAnnotations()
     local result = {}
     local annotations = self.ui and self.ui.annotation and self.ui.annotation.annotations or {}
     for _, item in ipairs(annotations) do
-        if item.drawer and clean_text(item.text) ~= "" then
+        -- A highlight is a text range with a drawer; a page bookmark is not. Both live in the same list, and both
+        -- belong on the server: a bookmark made on the e-reader used to be invisible everywhere else.
+        local is_bookmark = not item.drawer and item.page ~= nil
+        if (item.drawer and clean_text(item.text) ~= "") or is_bookmark then
             local key = annotation_key(item)
-            local locator_ok, native_locator = pcall(rapidjson.encode, {page=item.page, pos0=item.pos0, pos1=item.pos1})
+            local locator_ok, native_locator
+            if is_bookmark then
+                locator_ok, native_locator = pcall(rapidjson.encode, {page=item.page})
+            else
+                locator_ok, native_locator = pcall(rapidjson.encode, {page=item.page, pos0=item.pos0, pos1=item.pos1})
+            end
             if key and locator_ok then
-                local identifier = item.bobobooks_id or ("koreader:" .. sha2.md5(key))
-                if not item.bobobooks_anchor and not item.bobobooks_local_anchor then
+                local identifier = item.bobobooks_id or annotation_id(item)
+                if not is_bookmark and not item.bobobooks_anchor and not item.bobobooks_local_anchor then
                     item.bobobooks_local_anchor = self:annotationAnchor(item)
                 end
                 local locators = type(item.bobobooks_locators)=="table" and util.tableDeepCopy(item.bobobooks_locators) or {}
                 locators.koreader = native_locator
                 local annotation = {
-                    id=identifier, kind="highlight", quote=bound_utf8(item.text, 8192),
-                    note=bound_utf8(item.note, 16384), color=bound_utf8(tostring(item.color or item.drawer or ""), 32),
+                    id=identifier, kind=is_bookmark and "bookmark" or "highlight",
+                    quote=is_bookmark and "" or bound_utf8(item.text, 8192),
+                    note=bound_utf8(item.note, 16384),
+                    color=is_bookmark and "" or bound_utf8(tostring(item.color or item.drawer or ""), 32),
                     chapter=bound_utf8(item.chapter, 1024), created_at=annotation_time(item.datetime),
                     updated_at=annotation_time(item.datetime_updated or item.datetime), deleted=false, device_id=self.device_id,
                     locators=locators,
-                    anchor=item.bobobooks_anchor or item.bobobooks_local_anchor,
+                    anchor=is_bookmark and nil or (item.bobobooks_anchor or item.bobobooks_local_anchor),
                 }
                 annotation._signature = sha2.md5(key .. "\0" .. annotation.quote .. "\0" .. annotation.note .. "\0" .. annotation.color .. "\0" .. annotation.chapter)
                 result[identifier] = annotation
             else
-                logger.warn("BoboBooks: skipped a highlight whose locator could not be encoded")
+                logger.warn("BoboBooks: skipped an annotation whose locator could not be encoded")
             end
         end
     end
@@ -475,7 +545,8 @@ function BoboBooks:syncAnnotations(interactive)
                 -- still here made the item look unsent, and the next upload re-created it on every device.
                 if not current[remote.id] then snapshot[remote.id] = nil end
             elseif existing then
-                snapshot[remote.id] = {revision=remote_revisions[remote.id], signature=type(existing)=="table" and existing.signature or nil}
+                snapshot[remote.id] = {revision=remote_revisions[remote.id], signature=type(existing)=="table" and existing.signature or nil,
+                    kind=remote.kind, locators=remote.locators}
             end
         end
     end
@@ -519,9 +590,15 @@ function BoboBooks:syncAnnotations(interactive)
             local base = type(saved)=="table" and (tonumber(saved.revision) or 0) or (tonumber(saved) or 0)
             local missing = type(saved)=="table" and (tonumber(saved.missing) or 0) + 1 or 1
             if missing >= 2 then
-                changes[#changes + 1] = {base_revision=base, annotation={id=identifier, kind="highlight", deleted=true, updated_at=os.time()*1000, device_id=self.device_id}}
+                changes[#changes + 1] = {base_revision=base, annotation={id=identifier,
+                    kind=(type(saved)=="table" and saved.kind) or "highlight",
+                    locators=(type(saved)=="table" and saved.locators) or nil,
+                    deleted=true, updated_at=os.time()*1000, device_id=self.device_id}}
             else
-                snapshot[identifier] = {revision=base, signature=type(saved)=="table" and saved.signature or nil, missing=missing}
+                -- Subtract nothing when the wait is repeated: keep what the entry knows about the annotation itself,
+                -- or the reminder would forget it was a bookmark and which page it was on.
+                snapshot[identifier] = {revision=base, signature=type(saved)=="table" and saved.signature or nil, missing=missing,
+                    kind=type(saved)=="table" and saved.kind or nil, locators=type(saved)=="table" and saved.locators or nil}
                 UIManager:unschedule(self.annotation_sync_callback)
                 UIManager:scheduleIn(3, self.annotation_sync_callback)
             end
@@ -532,7 +609,12 @@ function BoboBooks:syncAnnotations(interactive)
         return
     end
     if #changes > 0 then
-        local signatures = {}; for _, change in ipairs(changes) do signatures[change.annotation.id] = change._signature; change._signature = nil end
+        local signatures, submitted_by_id = {}, {}
+        for _, change in ipairs(changes) do
+            signatures[change.annotation.id] = change._signature
+            submitted_by_id[change.annotation.id] = change.annotation
+            change._signature = nil
+        end
         local applied, apply_err = self:request("PUT", {changes=changes}, false, "annotations", not interactive)
         if not applied then
             if interactive then UIManager:show(InfoMessage:new{text=_("BoboBooks highlight sync failed."), timeout=4}) end
@@ -541,7 +623,11 @@ function BoboBooks:syncAnnotations(interactive)
         pulled_revision = math.max(pulled_revision, tonumber(applied.revision) or 0)
         for _, saved in ipairs(applied.applied or {}) do
             if saved.deleted then snapshot[saved.id] = nil
-            else snapshot[saved.id] = {revision=tonumber(saved.revision) or 0, signature=signatures[saved.id]} end
+            else
+                local sent = submitted_by_id[saved.id]
+                snapshot[saved.id] = {revision=tonumber(saved.revision) or 0, signature=signatures[saved.id],
+                    kind=sent and sent.kind or nil, locators=sent and sent.locators or nil}
+            end
         end
         if #(applied.conflicts or {}) > 0 then
             -- A conflict used to have no terminal state: the identical change was re-sent, and the same message shown,
@@ -556,7 +642,7 @@ function BoboBooks:syncAnnotations(interactive)
                     local base = tonumber(winner.revision) or 0
                     if not winner.deleted and (tonumber(submitted.updated_at) or 0) >= (tonumber(winner.updated_at) or 0) then
                         resend[#resend + 1] = {base_revision = base, annotation = submitted}
-                        snapshot[id] = {revision = base, signature = signatures[id]}
+                        snapshot[id] = {revision = base, signature = signatures[id], kind = submitted.kind, locators = submitted.locators}
                     else
                         take[#take + 1] = winner
                     end
@@ -571,7 +657,8 @@ function BoboBooks:syncAnnotations(interactive)
                         if remote.deleted and not settled then
                             snapshot[remote.id] = nil
                         else
-                            snapshot[remote.id] = {revision = tonumber(remote.revision) or 0, signature = settled and settled._signature or nil}
+                            snapshot[remote.id] = {revision = tonumber(remote.revision) or 0, signature = settled and settled._signature or nil,
+                                kind = remote.kind, locators = remote.locators}
                         end
                     end
                 end
