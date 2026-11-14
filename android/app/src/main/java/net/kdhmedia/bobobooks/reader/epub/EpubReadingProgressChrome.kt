@@ -67,10 +67,15 @@ internal fun persistentReadingLabels(statistics: ReadingStatistics, showChapter:
 }
 
 @Composable
-internal fun ReaderProgressLabel(progression: Double, statistics: ReadingStatistics) {
+internal fun ReaderProgressLabel(progression: Double, statistics: ReadingStatistics, showChapter: Boolean = false) {
+    val chapter = if (showChapter) readingDurationLabel(statistics.chapterRemainingMillis) else null
     val remaining = readingDurationLabel(statistics.bookRemainingMillis)
     Text(
-        listOfNotNull("${(progression * 100).toInt().coerceIn(0, 100)}%", remaining?.let { "$it left" }).joinToString(" · "),
+        listOfNotNull(
+            "${(progression * 100).toInt().coerceIn(0, 100)}%",
+            chapter?.let { "$it left in chapter" },
+            remaining?.let { "$it left" },
+        ).joinToString(" · "),
         modifier = Modifier.navigationBarsPadding().padding(bottom = 10.dp).background(Color.Black.copy(alpha = 0.78f), MaterialTheme.shapes.large).padding(horizontal = 14.dp, vertical = 7.dp),
         color = Color.White,
         style = MaterialTheme.typography.labelLarge,
@@ -85,8 +90,14 @@ internal fun ReadingStatisticsPanel(statistics: ReadingStatistics) {
         StatisticLine("Left in this book", readingDurationLabel(statistics.bookRemainingMillis) ?: "Learning your pace…")
         StatisticLine("Read today", readingDurationLabel(statistics.todayReadingMillis) ?: "Less than a minute")
         StatisticLine("Total reading time", readingDurationLabel(statistics.totalReadingMillis) ?: "Less than a minute")
+        StatisticLine("Reading speed", readingSpeedLabel(statistics.averagePositionMillis) ?: "Learning your pace…")
         StatisticLine("Average page/position", positionDurationLabel(statistics.averagePositionMillis) ?: "Learning your pace…")
-        Text("Idle periods longer than two minutes are excluded.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "The estimate follows your usual pace: a burst of fast page turns, a jump through the book and any pause " +
+                "over two minutes are left out, so skimming never makes you look faster than you read.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

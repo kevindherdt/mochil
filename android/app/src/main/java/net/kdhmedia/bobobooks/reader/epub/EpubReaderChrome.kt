@@ -262,7 +262,7 @@ internal fun EpubReaderChrome(
             }
         }
         MotionVisibility(visible && progression != null && !preferences.showProgressBar, modifier = Modifier.align(Alignment.BottomCenter)) {
-            ReaderProgressLabel(progression ?: 0.0, readingStatistics)
+            ReaderProgressLabel(progression ?: 0.0, readingStatistics, preferences.showChapterTimeRemaining)
         }
     }
     if (fontsExpanded) {

@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.15.0"
+BoboBooks.release = "1.16.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -2217,13 +2217,108 @@ function BoboBooks:chooseDownloadFolder()
     })
 end
 
--- The plugin's own settings, as a page of the same kind.
+-- Labels for the values a setting currently has, so the screen says how the plugin is set up instead of making the
+-- reader open every sub-menu to find out.
+local function syncPolicyLabel(policy)
+    if policy == "chapter" then return _("After changing chapter") end
+    if policy == "page" then return _("After every page") end
+    if policy == "manual" then return _("Manual only") end
+    return _("When a book is closed")
+end
+
+local function downloadLayoutLabel(layout)
+    if layout == "author" then return _("Authors only") end
+    if layout == "flat" then return _("One folder") end
+    return _("Series, then authors")
+end
+
+-- The settings screen: a heading per group and one row per decision, with the value it currently has on the right.
+-- The flat list of menu entries stays as the fallback and for the tools menu, but this is what the reader opens.
+function BoboBooks:settingsItems(refresh)
+    local items = {}
+    local function heading(text) items[#items + 1] = {text = text, bold = true, select_enabled = false} end
+    local function has_book() return self.ui and self.ui.document ~= nil end
+    local function setSyncPolicy(policy) return function() self:setSyncPolicy(policy) end end
+    local server = tostring(config.server_url):gsub("^https?://", "")
+
+    heading(_("Syncing"))
+    local function policyChoice(value, label)
+        return {text = label, radio = true, keep_menu_open = true,
+            checked_func = function() return self:syncPolicy() == value end,
+            -- KOReader draws the tick from mandatory_func; keep it explicit so the row reads as a choice.
+            mandatory_func = function() return self:syncPolicy() == value and "\226\156\147" or "" end,
+            callback = setSyncPolicy(value)}
+    end
+    items[#items + 1] = {text = _("Automatic push"), sub_item_table = {
+        policyChoice("close", _("When a book is closed")),
+        policyChoice("chapter", _("After changing chapter")),
+        policyChoice("page", _("After every page")),
+        policyChoice("manual", _("Manual only")),
+    }, mandatory_func = function() return syncPolicyLabel(self:syncPolicy()) end}
+    items[#items + 1] = {text = _("Send this book's position now"), enabled_func = has_book, callback = function() self:push(true) end}
+    items[#items + 1] = {text = _("Get the newest position"), enabled_func = has_book, callback = function() self:pull(true) end}
+    items[#items + 1] = {text = _("Sync highlights now"), enabled_func = has_book, callback = function() self:syncAnnotations(true) end}
+
+    heading(_("Library"))
+    items[#items + 1] = {text = _("Search all libraries"), callback = function() self:searchEverything() end}
+    items[#items + 1] = {text = _("Reading statistics"), callback = function() self:readingStats() end}
+    items[#items + 1] = {text = _("Notes and wiki on this device"), keep_menu_open = true,
+        mandatory_func = function() return BoboBooks.wikiEnabled() and _("On") or _("Off") end,
+        callback = function()
+            G_reader_settings:saveSetting("bobobooks_wiki_enabled", not BoboBooks.wikiEnabled())
+        end}
+
+    heading(_("This device"))
+    items[#items + 1] = {text = _("Download folder"), mandatory = tostring(BoboBooks.downloadRoot()):match("([^/]+)/*$") or BoboBooks.downloadRoot(),
+        callback = function() self:chooseDownloadFolder() end}
+    local function layoutChoice(value, label)
+        return {text = label, radio = true, keep_menu_open = true,
+            checked_func = function() return BoboBooks.downloadLayout() == value end,
+            mandatory_func = function() return BoboBooks.downloadLayout() == value and "\226\156\147" or "" end,
+            callback = function() G_reader_settings:saveSetting("bobobooks_download_layout", value) end}
+    end
+    items[#items + 1] = {text = _("Download layout"), sub_item_table = {
+        layoutChoice("series", _("Series, then authors")),
+        layoutChoice("author", _("Authors only")),
+        layoutChoice("flat", _("One folder")),
+    }, mandatory_func = function() return downloadLayoutLabel(BoboBooks.downloadLayout()) end}
+    items[#items + 1] = {text = _("Designed home page"), keep_menu_open = true,
+        mandatory_func = function() return G_reader_settings:readSetting("bobobooks_designed_page") == true and _("On") or _("Off") end,
+        callback = function()
+            local on = G_reader_settings:readSetting("bobobooks_designed_page") == true
+            G_reader_settings:saveSetting("bobobooks_designed_page", not on)
+            if not on then G_reader_settings:saveSetting("bobobooks_designed_page_crashed", false); self.home_safe_mode = false end
+            if G_reader_settings.flush then G_reader_settings:flush() end
+        end}
+    items[#items + 1] = {text = _("Files on this device"), callback = function() self:showFiles() end}
+
+    heading(_("Plugin"))
+    items[#items + 1] = {text = _("Version"), mandatory = BoboBooks.release, callback = function() self:showInstallDetails() end}
+    items[#items + 1] = {text = _("Server: ") .. server, select_enabled_func = function() return false end}
+    items[#items + 1] = {text = _("Check for updates"), mandatory = G_reader_settings:readSetting("bobobooks_update_available"),
+        callback = function() self:checkForUpdate(true) end}
+    items[#items + 1] = {text = _("Check for updates automatically"), mandatory = G_reader_settings:readSetting("bobobooks_auto_update_check") ~= false and _("On") or _("Off"),
+        callback = function()
+            local on = G_reader_settings:readSetting("bobobooks_auto_update_check") ~= false
+            G_reader_settings:saveSetting("bobobooks_auto_update_check", not on)
+            if refresh then refresh() end
+        end}
+    return items
+end
+
+-- The plugin's own settings, as a page of the same kind: sections, current values on the right, one tap to change.
 function BoboBooks:showSettingsPage()
     local Menu = require("ui/widget/menu")
     local Screen = require("device").screen
     local widget
+    local function reopen() pcall(function() UIManager:close(widget) end); self:showSettingsPage() end
+    local built, items = pcall(self.settingsItems, self, reopen)
+    if not built then
+        logger.err("BoboBooks: settings page could not be built, using the plain list: " .. tostring(items))
+        items = BoboBooks.pageItems(self:menuEntries())
+    end
     widget = Menu:new{
-        title=_("BoboBooks settings"), item_table=BoboBooks.pageItems(self:menuEntries()), is_borderless=true, is_popout=false, covers_fullscreen=true,
+        title=_("BoboBooks settings"), item_table=items, is_borderless=true, is_popout=false, covers_fullscreen=true,
         width=Screen:getWidth(), height=Screen:getHeight(), close_callback=function() UIManager:close(widget) end,
     }
     BoboBooks.keepOpen(widget, Menu)
@@ -2313,7 +2408,7 @@ local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
-        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "readVaultOnDevice", "downloadAndOpenVault", "readingStats", "localReadingStats", "searchEverything"} do
+        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "readVaultOnDevice", "downloadAndOpenVault", "readingStats", "localReadingStats", "searchEverything", "showSettingsPage", "settingsItems"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))

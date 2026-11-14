@@ -2,6 +2,32 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.98",
+      "date": "2026-11-14",
+      "new": [
+        "KOReader: the plugin's settings are now one grouped page instead of a growing flat list - Syncing, Library, This device and Plugin, with every row showing the value it currently has (sync timing, download layout, download folder, designed home, notes and wiki, update checks), so you can read the setup without opening each entry."
+      ],
+      "changes": [
+        "KOReader plugin 1.16.0: a switch flips in place and a group of choices opens inside the page, so the settings screen stays open while you change several things.",
+        "KOReader: the row that shows the server address is a label now, not something you can tap."
+      ]
+    },
+    {
+      "component": "android",
+      "version": "2026.11.132",
+      "date": "2026-11-14",
+      "new": [
+        "Reader: reading speed in the Stats panel - about how many pages a minute you read, next to the average time a page takes. Turn on Chapter time or Book time in the reader menu and the floating progress label also shows how long is left in this chapter and in the book."
+      ],
+      "fixed": [
+        "Reader: the time-left estimate no longer collapses when you skim. Flicking through ten pages in a few seconds used to make half a book look like four minutes of reading, because every turn was folded into a running average. The estimate is now the middle of your recent turns, and a turn far faster or slower than your usual pace, a jump to the table of contents, or a pause over two minutes is left out of it entirely."
+      ],
+      "changes": [
+        "Reader: a pace that was already learnt on a device is kept after this update rather than relearnt from scratch."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.97",
       "date": "2026-11-14",
       "new": [

@@ -208,7 +208,8 @@ function Menu:onMenuSelect(item)
         if item.select_enabled == false then return true end
         if item.select_enabled_func and not item.select_enabled_func() then return true end
         self:onMenuChoice(item)
-        if self.close_callback then self.close_callback() end
+        -- Real KOReader honours keep_menu_open: the row acts in place and the page stays up.
+        if not item.keep_menu_open and self.close_callback then self.close_callback() end
     else
         self.item_table_stack = self.item_table_stack or {}
         table.insert(self.item_table_stack, self.item_table)

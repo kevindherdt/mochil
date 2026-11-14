@@ -51,8 +51,8 @@ android {
         applicationId = "net.kdhmedia.bobobooks"
         minSdk = 26
         targetSdk = 37
-        versionCode = 414
-        versionName = "2026.11.131"
+        versionCode = 415
+        versionName = "2026.11.132"
     }
     flavorDimensions += "distribution"
     productFlavors {
