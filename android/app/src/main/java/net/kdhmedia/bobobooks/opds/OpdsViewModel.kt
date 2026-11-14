@@ -11,6 +11,8 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.StandardCopyOption
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -37,16 +39,26 @@ data class OpdsState(
     val message: String? = null,
 )
 
-class OpdsViewModel(application: Application) : AndroidViewModel(application) {
-    private val store = OpdsConnectionStore(application)
+class OpdsViewModel(
+    application: Application,
+    // The page fetch is a seam so a test can hold one page open and prove the newest navigation still wins.
+    private val pageLoader: suspend (OpdsConnection, String?, String?) -> OpdsPage = { connection, url, query ->
+        OpdsCatalogueSource(connection).let { source -> if (query == null) source.page(url) else source.searchPage(query, url) }
+    },
+    // Read-side seam for the same reason: navigating needs the connection list, and a test can supply one without the
+    // device keystore the real store is encrypted with.
+    private val connections: () -> List<OpdsConnection> = { OpdsConnectionStore(application).list() },
+) : AndroidViewModel(application) {
+    private val store by lazy { OpdsConnectionStore(application) }
     private val opener = PublicationOpener(application)
     private val artworkRepository = OpdsArtworkRepository(application)
     private val loadingArtwork = mutableSetOf<String>()
-    private val mutableState = MutableStateFlow(OpdsState(connections = store.list()))
+    private var loadJob: Job? = null
+    private val mutableState = MutableStateFlow(OpdsState(connections = connections()))
     val state = mutableState.asStateFlow()
 
     init {
-        mutableState.value.connections.firstOrNull()?.let { select(it.id) }
+        connections().firstOrNull()?.let { select(it.id) }
     }
 
     fun add(name: String, url: String, username: String, password: String) {
@@ -135,21 +147,28 @@ class OpdsViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun load(id: String, url: String?, stack: List<String>, append: Boolean, query: String? = null) {
-        val connection = store.list().firstOrNull { it.id == id } ?: return
-        if (mutableState.value.loading) return
-        mutableState.value = mutableState.value.copy(selectedId = id, loading = true, message = null)
-        viewModelScope.launch {
-            runCatching { withContext(Dispatchers.IO) { OpdsCatalogueSource(connection).let { source -> if (query == null) source.page(url) else source.searchPage(query, url) } } }
-                .onSuccess { page -> mutableState.value = mutableState.value.copy(
-                    pageTitle = page.title, items = if (append) (mutableState.value.items + page.items).distinctBy(SourceItem::id) else page.items,
-                    currentUrl = if (append) mutableState.value.currentUrl else url ?: connection.catalogueUrl,
-                    backStack = stack, nextUrl = page.nextUrl, searchAvailable = page.searchAvailable, loading = false,
-                ) }
+        val connection = connections().firstOrNull { it.id == id } ?: return
+        // The newest navigation wins. A page still arriving used to swallow the next tap outright, so on a slow feed a
+        // folder row, the search button and the Back arrow all looked dead until the request finished (Back even
+        // reported that it had handled the press). Cancel the older load and let the newer intent own the state.
+        loadJob?.cancel()
+        // Record where this load is going as it starts, not only when it lands: Back must be able to leave a folder
+        // that is still loading instead of finding an empty stack and closing the whole OPDS screen.
+        mutableState.value = mutableState.value.copy(selectedId = id, loading = true, message = null, backStack = stack)
+        loadJob = viewModelScope.launch {
+            val result = runCatching { withContext(Dispatchers.IO) { pageLoader(connection, url, query) } }
+            // A cancelled load is not a failure: the state already belongs to whatever replaced it.
+            if (!isActive) return@launch
+            result.onSuccess { page -> mutableState.value = mutableState.value.copy(
+                pageTitle = page.title, items = if (append) (mutableState.value.items + page.items).distinctBy(SourceItem::id) else page.items,
+                currentUrl = if (append) mutableState.value.currentUrl else url ?: connection.catalogueUrl,
+                backStack = stack, nextUrl = page.nextUrl, searchAvailable = page.searchAvailable, loading = false,
+            ) }
                 .onFailure { failure -> mutableState.value = mutableState.value.copy(loading = false, message = failure.message ?: "Could not load this OPDS catalogue.") }
         }
     }
 
-    private fun selected() = mutableState.value.selectedId?.let { id -> store.list().firstOrNull { it.id == id } }
+    private fun selected() = mutableState.value.selectedId?.let { id -> connections().firstOrNull { it.id == id } }
 
     private fun download(connection: OpdsConnection, item: SourceItem, initialUrl: String): File {
         val origin = validatedHttps(connection.catalogueUrl)

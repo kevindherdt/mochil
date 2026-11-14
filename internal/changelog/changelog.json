@@ -2,6 +2,16 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.131",
+      "date": "2026-11-14",
+      "fixed": [
+        "Returning to the app no longer blanks the Video tab or a show's episode list. The progress refresh that runs on resume replaced the visible grid with a full-screen spinner - or with the error panel when the request failed - and the list came back scrolled to the top. A refresh now only takes over the screen when there is nothing on it, and a new search still shows its own loading and error state.",
+        "On a slow OPDS catalogue, a folder tap, a search or Back pressed while the first page was still loading was thrown away. Back even reported that it had handled the press, so the arrow looked dead - and with nothing on the back stack it closed the whole catalogue browser instead of leaving the folder. The newest navigation now wins, and Back records where a page load is going as it starts.",
+        "Dismissing the reader's search sheet while it was still scanning reopened it seconds later with the results of the search that had just been cancelled. A dismissed or superseded search can no longer publish its result."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.130",
       "date": "2026-11-14",
       "fixed": [

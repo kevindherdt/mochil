@@ -163,9 +163,13 @@ private fun VideoSinglePane(
     }
     Column(Modifier.fillMaxSize()) {
         VideoToolbar(state, onLayout, onSearchOpen, onSearch)
+        // Returning to the app re-reads progress behind whatever is on screen, so a refresh can arrive with the
+        // shelf already populated. Only an actually empty screen is a load in progress (or a failure worth owning
+        // the whole screen): otherwise the viewer keeps the grid they were on instead of a spinner and a reset scroll.
+        val nothingToShow = state.shows.isEmpty() && state.items.isEmpty()
         when {
-            state.loading -> AccessibleLoadingIndicator("Loading videos", Modifier.fillMaxSize())
-            state.error != null -> Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
+            state.loading && nothingToShow -> AccessibleLoadingIndicator("Loading videos", Modifier.fillMaxSize())
+            state.error != null && nothingToShow -> Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                 Text(state.error, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = onRetry) { Text("Try again") }
             }
@@ -215,8 +219,9 @@ private fun MobileShowDetail(
             }
         }
         when {
-            state.loading -> item { AccessibleLoadingIndicator("Loading videos", Modifier.fillMaxWidth().height(100.dp)) }
-            state.error != null -> item { VideoPagingError(state.error, onRetry) }
+            // Same rule as the shelf: a refresh behind an episode list that is already on screen must not replace it.
+            state.loading && state.items.isEmpty() -> item { AccessibleLoadingIndicator("Loading videos", Modifier.fillMaxWidth().height(100.dp)) }
+            state.error != null && state.items.isEmpty() -> item { VideoPagingError(state.error, onRetry) }
             state.items.isEmpty() -> item { Text("No videos found.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> {
                 rowItems(state.items, key = { catalogueItemIdentityKey(it.libraryId, it.id) }) { episode ->

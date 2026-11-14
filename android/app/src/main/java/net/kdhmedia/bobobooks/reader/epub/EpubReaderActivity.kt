@@ -51,6 +51,7 @@ class EpubReaderActivity : FragmentActivity() {
     private val readAloud = EpubReadAloudHost(this, { navigator }, { publication }, { readerPreferences.theme })
     private var chapters by mutableStateOf(emptyList<EpubChapter>())
     private var searchState by mutableStateOf(EpubSearchState())
+    private val searchGeneration = EpubSearchGeneration()
     private var bookmarks by mutableStateOf(emptyList<EpubBookmark>())
     private var currentLocator by mutableStateOf<Locator?>(null)
     private lateinit var locatorStore: EpubLocatorStore
@@ -451,16 +452,18 @@ class EpubReaderActivity : FragmentActivity() {
 
     private fun search(query: String) {
         if (query.isBlank()) {
+            // Closing the sheet abandons whatever is still scanning: its result must not reopen it a few seconds later.
+            searchGeneration.start()
             searchState = EpubSearchState()
             return
         }
         val opened = publication ?: return
-        if (searchState.searching) return
+        val token = searchGeneration.start()
         searchState = EpubSearchState(searching = true, query = query.trim())
         lifecycleScope.launch {
             runCatching { EpubSearch.find(opened, query) }
-                .onSuccess { searchState = EpubSearchState(query = query.trim(), results = it) }
-                .onFailure { searchState = EpubSearchState(query = query.trim(), error = "Search could not be completed.") }
+                .onSuccess { found -> if (searchGeneration.isCurrent(token)) searchState = EpubSearchState(query = query.trim(), results = found) }
+                .onFailure { if (searchGeneration.isCurrent(token)) searchState = EpubSearchState(query = query.trim(), error = "Search could not be completed.") }
         }
     }
 

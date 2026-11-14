@@ -76,6 +76,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         pageJob?.cancel()
         mutableState.value = mutableState.value.copy(
             query = query, loading = true, error = null,
+            // A new query replaces the list rather than filtering it in place: the previous query's rows must not sit
+            // under the new one while it loads (the screen keeps content visible during a background refresh, so the
+            // emptiness here is what makes a searched list still show its spinner and its error).
+            shows = emptyList(), items = emptyList(),
             showLoadingMore = false, showNextOffset = null, showPagingError = null,
             itemLoadingMore = false, itemNextOffset = null, itemPagingError = null,
         )
