@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.91",
+      "date": "2026-11-14",
+      "fixed": [
+        "A read-along book whose chapter or narration file name contains a \"#\" played no narration for that chapter: the overlay unescaped the href before splitting off the fragment, so \"track%232.mp3\" was looked up as \"track\", every clip in the chapter was dropped, and the chapter href no longer matched the reading order. Build, the overlay and the text-only download now share one resolver.",
+        "Notes saved as .markdown were missing from the link graph: the graph filtered pages on the bare \"md\" extension while the rest of the store treats .markdown as Markdown, so those notes never appeared as nodes and their [[links]] produced no edges."
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.126",
       "date": "2026-11-14",

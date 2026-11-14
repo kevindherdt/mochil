@@ -83,12 +83,16 @@ func BuildOverlay(reader io.ReaderAt, size int64) (*Overlay, error) {
 	return overlay, nil
 }
 
+// resolveIn resolves an EPUB href against base and drops its fragment. The
+// fragment has to be split off BEFORE unescaping: a literal "#" in a file name is
+// percent-encoded in the package document and the SMIL, so unescaping first turns
+// "chapter%231.xhtml" into "chapter#1.xhtml" and then truncates it to "chapter".
 func resolveIn(base, href string) string {
-	if unescaped, err := url.PathUnescape(href); err == nil {
-		href = unescaped
-	}
 	if i := strings.IndexByte(href, '#'); i >= 0 {
 		href = href[:i]
+	}
+	if unescaped, err := url.PathUnescape(href); err == nil {
+		href = unescaped
 	}
 	return path.Clean(path.Join(base, href))
 }
