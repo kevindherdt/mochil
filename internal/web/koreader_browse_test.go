@@ -397,3 +397,16 @@ func TestKoReaderBrowseReportsWhetherABookIsMarkedFinished(t *testing.T) {
 		t.Fatal("a1 missing from the browse list")
 	}
 }
+
+// A paging request that names an offset past the end of the list must answer an
+// empty page, not overflow the offset+limit arithmetic and panic while slicing.
+func TestKoReaderCollectionBrowseClampsHugeOffset(t *testing.T) {
+	server, token := browseTestServer(t)
+	if _, err := server.collections.create("reader", "Picks", "books", nil); err != nil {
+		t.Fatal(err)
+	}
+	got := browseRequest(t, server, token, "kind=collections&offset=9223372036854775807&limit=100")
+	if got.Total != 1 || len(got.Groups) != 0 {
+		t.Fatalf("got total %d with %d groups, want total 1 and no groups", got.Total, len(got.Groups))
+	}
+}
