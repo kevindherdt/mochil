@@ -1,5 +1,6 @@
 package net.kdhmedia.bobobooks.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
@@ -29,9 +30,13 @@ import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import android.view.KeyEvent
@@ -113,6 +118,24 @@ internal fun TvContextDropdownMenu(expanded: Boolean, onDismissRequest: () -> Un
         },
         content = content,
     )
+}
+
+/**
+ * Scroll a text panel with the remote instead of walking focus out of it: Up/Down scroll while there is somewhere to go
+ * and are passed through at either end, so the remote can still leave the panel afterwards. Apply it to a focusable node
+ * (the same one the user is meant to land on), because a preview handler only sees keys while focus is inside it.
+ */
+@Composable
+internal fun Modifier.tvScrollKeys(state: ScrollState, step: Dp = 140.dp): Modifier {
+    val pixels = with(LocalDensity.current) { step.toPx() }
+    return onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        when (tvRemoteAction(event.nativeKeyEvent.keyCode)) {
+            TvRemoteAction.Up -> if (state.value > 0f) { state.dispatchRawDelta(-pixels); true } else false
+            TvRemoteAction.Down -> if (state.value < state.maxValue) { state.dispatchRawDelta(pixels); true } else false
+            else -> false
+        }
+    }
 }
 
 @Composable

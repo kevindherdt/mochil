@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
@@ -403,20 +408,36 @@ internal fun TvSynopsis(
 
 /** The whole description over the page, so a long synopsis can always be read to the end. */
 @Composable
-private fun TvSynopsisOverlay(title: String, story: String, onDismiss: () -> Unit) {
+internal fun TvSynopsisOverlay(title: String, story: String, onDismiss: () -> Unit) {
     val closeFocus = remember { FocusRequester() }
     val storyFocus = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    val step = with(LocalDensity.current) { 140.dp.toPx() }
+    var closeFocused by remember { mutableStateOf(false) }
     // Focus the text, not Close: the key press that opened this overlay must not also dismiss it.
     LaunchedEffect(Unit) { runCatching { storyFocus.requestFocus() } }
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black.copy(alpha = 0.62f))
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onDismiss,
-            ),
+            // The overlay covers the page but lives in the same window, so its stop sits next to the page's own
+            // focusables: an arrow it did not answer walked the remote into Play or an episode underneath while the text
+            // was still open, which left Close unreachable. Every direction key is answered and consumed here.
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val action = tvRemoteAction(event.nativeKeyEvent.keyCode)
+                if (action !in listOf(TvRemoteAction.Up, TvRemoteAction.Down, TvRemoteAction.Left, TvRemoteAction.Right)) {
+                    return@onPreviewKeyEvent false
+                }
+                when (tvSynopsisMove(action!!, closeFocused, scroll.value > 0f, scroll.value < scroll.maxValue)) {
+                    TvSynopsisMove.ScrollBack -> scroll.dispatchRawDelta(-step)
+                    TvSynopsisMove.ScrollForward -> scroll.dispatchRawDelta(step)
+                    TvSynopsisMove.ToClose -> runCatching { closeFocus.requestFocus() }
+                    TvSynopsisMove.ToStory -> runCatching { storyFocus.requestFocus() }
+                    null -> Unit
+                }
+                true
+            }
+            .pointerInput(Unit) { detectTapGestures { onDismiss() } },
         contentAlignment = Alignment.Center,
     ) {
         Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
@@ -425,11 +446,19 @@ private fun TvSynopsisOverlay(title: String, story: String, onDismiss: () -> Uni
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).focusRequester(storyFocus).focusable().focusGroup()) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).focusRequester(storyFocus).focusable().focusGroup().testTag("tv-synopsis-text")) {
                     Text(story, style = tvDetailStoryStyle(MaterialTheme.typography.bodyMedium))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TvPill("Close", selected = false, onClick = onDismiss, modifier = Modifier.focusRequester(closeFocus), compact = true)
+                    TvPill(
+                        "Close",
+                        selected = false,
+                        onClick = onDismiss,
+                        modifier = Modifier.focusRequester(closeFocus)
+                            .onFocusChanged { closeFocused = it.isFocused }
+                            .testTag("tv-synopsis-close"),
+                        compact = true,
+                    )
                 }
             }
         }

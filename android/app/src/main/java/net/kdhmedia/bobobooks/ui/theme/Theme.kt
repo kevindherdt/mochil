@@ -167,3 +167,24 @@ private val TvTypography = Typography(
     labelMedium = TextStyle(fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp),
     labelSmall = TextStyle(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp),
 )
+
+/**
+ * Settings is a dense list of labels and options, not a shelf read across the room: at the shelf ramp a category list,
+ * its group headings and a changelog full of bullets read as magnified and a long release-note list filled the panel.
+ * Same family one step denser, applied by wrapping TV Settings in `MaterialTheme(typography = ...)` so every control in
+ * it — categories, chips, buttons, release notes — shrinks together instead of drifting out of proportion.
+ */
+internal val TvSettingsTypography = Typography(
+    displaySmall = TvTypography.displaySmall,
+    headlineMedium = TvTypography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 32.sp),
+    headlineSmall = TvTypography.headlineSmall.copy(fontSize = 26.sp, lineHeight = 30.sp),
+    titleLarge = TvTypography.titleLarge.copy(fontSize = 20.sp, lineHeight = 24.sp),
+    titleMedium = TvTypography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp),
+    titleSmall = TvTypography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp),
+    bodyLarge = TvTypography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
+    bodyMedium = TvTypography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 21.sp),
+    bodySmall = TvTypography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+    labelLarge = TvTypography.labelLarge.copy(fontSize = 14.sp, lineHeight = 18.sp),
+    labelMedium = TvTypography.labelMedium.copy(fontSize = 13.sp, lineHeight = 17.sp),
+    labelSmall = TvTypography.labelSmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+)

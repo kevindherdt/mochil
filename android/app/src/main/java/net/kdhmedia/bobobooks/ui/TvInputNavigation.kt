@@ -67,3 +67,34 @@ internal class TvNowPlayingFocusSession {
 internal fun navigateTvNowPlayingBack(queueVisible: Boolean, closeQueue: () -> Unit, onBack: () -> Unit) {
     if (queueVisible) closeQueue() else onBack()
 }
+
+/** What one direction press does while the whole description is open over the page. */
+internal enum class TvSynopsisMove { ScrollBack, ScrollForward, ToClose, ToStory }
+
+/**
+ * The description overlay shares its window with the page it covers, so it has to answer every arrow itself: an
+ * unanswered one is resolved by the focus system against the page underneath, which is how the remote used to end up
+ * on Play or an episode while the synopsis was still open. Returns null when the press is still consumed but does
+ * nothing (there is nowhere left to go in that direction).
+ */
+internal fun tvSynopsisMove(
+    action: TvRemoteAction,
+    closeFocused: Boolean,
+    canScrollBack: Boolean,
+    canScrollForward: Boolean,
+): TvSynopsisMove? = when (action) {
+    // Down reads the text; once there is nothing left below, the next stop in reading order is Close.
+    TvRemoteAction.Down -> when {
+        closeFocused -> null
+        canScrollForward -> TvSynopsisMove.ScrollForward
+        else -> TvSynopsisMove.ToClose
+    }
+    TvRemoteAction.Up -> when {
+        closeFocused -> TvSynopsisMove.ToStory
+        canScrollBack -> TvSynopsisMove.ScrollBack
+        else -> null
+    }
+    // Left/Right is the way between the text and the button that ends it, and never leaves the overlay.
+    TvRemoteAction.Left, TvRemoteAction.Right -> if (closeFocused) TvSynopsisMove.ToStory else TvSynopsisMove.ToClose
+    TvRemoteAction.Select, TvRemoteAction.PlayPause -> null
+}

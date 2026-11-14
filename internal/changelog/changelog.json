@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.129",
+      "date": "2026-11-14",
+      "fixed": [
+        "On a TV the full description over a show or film could not be closed: the remote's arrows were still resolved against the page underneath, so the ring jumped to Play or an episode while the text was open and Close was unreachable. The description now answers every direction itself - down reads the text, the end of the text, Left or Right moves to Close, and Enter on Close puts it away.",
+        "TV Settings no longer reads as magnified. The category list, the group headings and the update changelog keep their own denser type scale instead of the ten-foot shelf scale, and the release notes sit in a bounded panel that the remote scrolls instead of pushing Check for updates off the screen."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.128",
       "date": "2026-11-14",
       "new": [
