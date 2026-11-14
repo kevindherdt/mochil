@@ -132,11 +132,15 @@ func (m *multiServer) cover(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	select {
-	case m.coverSlots <- struct{}{}:
-		defer func() { <-m.coverSlots }()
-	case <-r.Context().Done():
-		return
+	// A nil channel blocks forever, which would hang any server (or test) that never
+	// configured a slot limit. No slots configured means no limit.
+	if m.coverSlots != nil {
+		select {
+		case m.coverSlots <- struct{}{}:
+			defer func() { <-m.coverSlots }()
+		case <-r.Context().Done():
+			return
+		}
 	}
 	// Coalesce naturally behind the bounded worker queue: another request may
 	// have filled this exact cover while this one waited for a slot.

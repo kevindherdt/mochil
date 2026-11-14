@@ -248,8 +248,10 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	annotationRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/annotations/")
 	finishedRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/finished/")
 	vaultHTMLRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/vault/") && strings.HasSuffix(r.URL.Path, ".html")
+	// The book dialog shows a cover; a device speaks Bearer, so it needs its own route rather than /covers/.
+	coverRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/cover/")
 	updateRequest := r.URL.Path == "/api/koreader/v1/plugin/manifest" || r.URL.Path == "/api/koreader/v1/plugin/core.lua"
-	if !progressRequest && !annotationRequest && !updateRequest && !finishedRequest && !vaultHTMLRequest {
+	if !progressRequest && !annotationRequest && !updateRequest && !finishedRequest && !vaultHTMLRequest && !coverRequest {
 		browsing := r.URL.Path == "/api/koreader/v1/browse" || r.URL.Path == "/api/koreader/v1/continue" || r.URL.Path == "/api/koreader/v1/stats" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/") || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/pages/")
 		if (r.URL.Path != "/api/koreader/v1/status" && r.URL.Path != "/api/koreader/v1/home" && r.URL.Path != "/api/koreader/v1/wiki.html" && !browsing) || r.Method != http.MethodGet {
 			http.NotFound(w, r)
@@ -325,6 +327,14 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	if vaultHTMLRequest {
 		libraryID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/koreader/v1/vault/"), ".html")
 		m.koReaderVaultHTML(w, r, libraryID)
+		return
+	}
+	if coverRequest {
+		// Same handler the browser uses (variants, provider artwork, disk cache); only the
+		// authentication in front of it differs.
+		inner := r.Clone(r.Context())
+		inner.URL.Path = "/covers/" + strings.TrimPrefix(r.URL.Path, "/api/koreader/v1/cover/")
+		m.cover(w, inner)
 		return
 	}
 	if finishedRequest {
