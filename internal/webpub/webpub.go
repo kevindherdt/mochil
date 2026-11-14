@@ -8,7 +8,6 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
-	"net/url"
 	"path"
 	"strings"
 )
@@ -95,18 +94,9 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 		return nil, err
 	}
 	base := path.Dir(opfPath)
-	resolve := func(href string) string {
-		// A literal "!" or "#" in a file name is percent-encoded in the OPF, so the
-		// fragment has to be split off before unescaping: otherwise
-		// "chapter%231.xhtml" becomes "chapter#1.xhtml" and is truncated to "chapter".
-		if i := strings.IndexByte(href, '#'); i >= 0 {
-			href = href[:i]
-		}
-		if unescaped, err := url.PathUnescape(href); err == nil {
-			href = unescaped
-		}
-		return path.Clean(path.Join(base, href))
-	}
+	// One resolver for the whole package: Build, the media overlays and the
+	// text-only copy must agree on what an href names.
+	resolve := func(href string) string { return resolveIn(base, href) }
 
 	manifest := &Manifest{Context: []string{"https://readium.org/webpub-manifest/context.jsonld"}, sizes: map[string]int64{}, pages: map[string]string{}}
 	manifest.Metadata.ConformsTo = "https://readium.org/webpub-manifest/profiles/epub"

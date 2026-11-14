@@ -46,7 +46,7 @@ func (s *Store) Graph() (Graph, error) {
 	s.mu.RLock()
 	pages := make([]Item, 0, len(s.byID))
 	for _, item := range s.byID {
-		if item.Format == "md" {
+		if markdownFormat(item.Format) {
 			pages = append(pages, item)
 		}
 	}

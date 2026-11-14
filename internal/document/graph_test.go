@@ -48,3 +48,41 @@ func TestGraphResolvesLinksByPathThenUniqueName(t *testing.T) {
 		t.Fatalf("edges = %v over %v (no self links, no missing pages, no duplicates)", graph.Edges, names)
 	}
 }
+
+// A note saved as .markdown is a Markdown page everywhere else in the store, so
+// the graph must carry it as a node and its [[links]] as edges.
+func TestGraphIncludesMarkdownExtensionNotes(t *testing.T) {
+	root := t.TempDir()
+	for name, body := range map[string]string{
+		"Home.md":           "Welcome.",
+		"Longform.markdown": "See [[Home]].",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	store := NewVaultStore("v", root, "")
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	graph, err := store.Graph()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, len(graph.Nodes))
+	for index, node := range graph.Nodes {
+		names[index] = node.Path
+	}
+	if len(graph.Nodes) != 2 {
+		t.Fatalf("nodes = %v, want the .markdown note as a page too", names)
+	}
+	linked := false
+	for _, pair := range graph.Edges {
+		if names[pair[0]] == "Longform.markdown" && names[pair[1]] == "Home.md" {
+			linked = true
+		}
+	}
+	if !linked {
+		t.Fatalf("edges = %v over %v, want Longform.markdown -> Home.md", graph.Edges, names)
+	}
+}
