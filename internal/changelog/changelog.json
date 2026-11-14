@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.130",
+      "date": "2026-11-14",
+      "fixed": [
+        "On a TV Home screen that is short for its text size, the remote brought only the artwork of a Continue watching or Continue listening tile into view: the title and artist underneath stayed below the fold and the focus ring lost its room, so a focused shelf looked like a picture with no name. Focusing a tile now brings the whole tile - artwork, title, artist and the slack the ring grows into - into view."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.129",
       "date": "2026-11-14",
       "fixed": [

@@ -2,6 +2,8 @@ package net.kdhmedia.bobobooks.ui
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,12 +41,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -58,6 +64,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.kdhmedia.bobobooks.audio.AudioTrack
@@ -67,6 +74,7 @@ import net.kdhmedia.bobobooks.catalogue.LibrarySummary
 import net.kdhmedia.bobobooks.catalogue.catalogueItemIdentityKey
 import net.kdhmedia.bobobooks.dashboard.ContinueListening
 import net.kdhmedia.bobobooks.dashboard.DashboardState
+import kotlinx.coroutines.launch
 import net.kdhmedia.bobobooks.video.VideoItem
 
 @Composable
@@ -177,13 +185,28 @@ private fun <T> TvSection(
         LazyRow(Modifier.focusRestorer().focusGroup(), contentPadding = PaddingValues(start = 8.dp, end = 24.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(values, key = { _, value -> itemKey(value) }) { index, value ->
                 val tileTitle = name(value)
+                // Focus scrolling asks for the focused frame only, so on a short window at a large text size the tile's
+                // title stayed below the fold and its ring lost the room it grows into. Ask for the whole tile instead.
+                val tile = remember { BringIntoViewRequester() }
+                val scope = rememberCoroutineScope()
+                var tileSize by remember { mutableStateOf(IntSize.Zero) }
+                val ring = with(LocalDensity.current) { 8.dp.toPx() }
                 // Same card as the library shelves: the art on its own, the title and detail beneath it.
-                Column(Modifier.width(if (square) 132.dp else 176.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    Modifier.width(if (square) 132.dp else 176.dp).bringIntoViewRequester(tile).onSizeChanged { tileSize = it },
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     TvResumeFrame(
                         tileTitle, { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } },
                         Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
                         RoundedCornerShape(12.dp),
-                        onFocused = { onFocused(value) },
+                        onFocused = {
+                            onFocused(value)
+                            val size = tileSize
+                            if (size != IntSize.Zero) scope.launch {
+                                tile.bringIntoView(Rect(-ring, -ring, size.width + ring, size.height + ring))
+                            }
+                        },
                     ) {
                         Box(Modifier.fillMaxSize()) {
                             AuthenticatedArtwork(art(value), authorizationHeader, tileTitle, Modifier.fillMaxSize(), cornerRadius = 0.dp)
