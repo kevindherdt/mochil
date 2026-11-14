@@ -48,15 +48,12 @@ func (m *multiServer) apiVideoMetadataMatch(w http.ResponseWriter, r *http.Reque
 	}
 	apply := r.URL.Query().Get("apply") == "1"
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	if offset < 0 {
-		offset = 0
-	}
 	targets := m.videoMatchTargets(library, libraryID)
-	end := min(len(targets), offset+maximumMatchesPerRequest)
+	start, end := pageWindow(offset, maximumMatchesPerRequest, len(targets))
 	ctx, cancel := context.WithTimeout(r.Context(), 100*time.Second)
 	defer cancel()
 	matched, uncertain := []videoMatchRow{}, []videoMatchRow{}
-	for _, target := range targets[min(offset, len(targets)):end] {
+	for _, target := range targets[start:end] {
 		title, year := video.ParseMediaName(target.name)
 		if target.saved != nil {
 			title, year = target.saved.Title, target.saved.Year

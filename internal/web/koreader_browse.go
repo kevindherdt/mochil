@@ -115,10 +115,7 @@ func koReaderPage(r *http.Request) (offset, limit int) {
 // koReaderPageBounds returns a safe slice window even when the requested offset
 // is near MaxInt; adding the limit before clamping can overflow.
 func koReaderPageBounds(offset, limit, total int) (start, end int) {
-	total = max(total, 0)
-	start = min(max(offset, 0), total)
-	end = start + min(max(limit, 0), total-start)
-	return start, end
+	return pageWindow(offset, limit, total)
 }
 
 // koReaderBrowseView answers one browse request. Series and author lists keep their natural order (series by volume).
@@ -179,7 +176,8 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 			}
 		}
 		out.Total = len(out.Groups)
-		out.Groups = out.Groups[min(offset, len(out.Groups)):min(offset+limit, len(out.Groups))]
+		start, end := koReaderPageBounds(offset, limit, len(out.Groups))
+		out.Groups = out.Groups[start:end]
 		return out, true
 	case (kind == "series" && !selectedSeries) || (kind == "authors" && !selectedAuthor):
 		groups := m.koReaderGroups(kind, search, libraryFilter)

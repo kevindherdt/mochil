@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.92",
+      "date": "2026-11-14",
+      "fixed": [
+        "A KOReader catalog page opened with an offset past the end of the list (a stale resume point, or a hand-edited link) could crash the request instead of showing an empty page: the paging math added the offset and the limit before clamping them, so a very large offset overflowed to a negative number and the slice panicked. The collections list and the TMDB matching run now share one overflow-proof window helper with the rest of the KOReader paging."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.91",
       "date": "2026-11-14",
       "fixed": [
