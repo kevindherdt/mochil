@@ -19,6 +19,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -168,6 +169,16 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
     }
     // Movies open a detail page first, like the other TV media apps; Back returns to the shelf.
     var openMovie by remember(positionKey) { mutableStateOf<VideoItem?>(null) }
+    // Opening and closing the detail removes the focused card from the composition. With nothing focused, the
+    // focus system falls back to a search that lands on the navigation rail and opens the panel over the film.
+    // Take focus deliberately in both directions: the detail's Play control carries the content requester, and
+    // entering the grid runs its own remembered-card restore.
+    val contentFocus = LocalTvContentFocus.current
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(openMovie) {
+        if (openMovie != null || wasOpen) runCatching { contentFocus?.requestFocus() }
+        wasOpen = openMovie != null
+    }
     openMovie?.let { selected ->
         val movie = state.items.firstOrNull { it.id == selected.id } ?: selected
         androidx.activity.compose.BackHandler { openMovie = null }
