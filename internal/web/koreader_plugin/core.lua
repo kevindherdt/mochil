@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.13.0"
+BoboBooks.release = "1.14.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -321,10 +321,21 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
     local annotations, changed = self.ui.annotation.annotations, 0
     self.annotation_imported_ids = {}
     for _, remote in ipairs(remotes or {}) do
-        if type(remote.id)=="string" and remote.id ~= "" and not remote.id:match("^koreader:") then
+        -- A highlight this plugin uploaded carries a koreader:<hash> id, so filtering those out dropped every
+        -- highlight a second reader had uploaded: they never appeared, silently and permanently. Echoes are
+        -- already prevented by the snapshot/dirty comparison below, not by the shape of the id.
+        if type(remote.id)=="string" and remote.id ~= "" then
             local index
             for candidate, item in ipairs(annotations) do
                 if item.bobobooks_id == remote.id then index = candidate; break end
+            end
+            if not index then
+                -- A highlight made here has no bobobooks_id until it comes back from the server, so a deletion
+                -- made elsewhere has to be matched by the id this plugin uploads it under.
+                for candidate, item in ipairs(annotations) do
+                    local key = annotation_key(item)
+                    if key and ("koreader:" .. sha2.md5(key)) == remote.id then index = candidate; break end
+                end
             end
             if remote.deleted then
                 if index then
@@ -429,6 +440,9 @@ function BoboBooks:syncAnnotations(interactive)
     local revision = self.ui.doc_settings:readSetting("bobobooks_annotation_revision") or 0
     if self.ui.doc_settings:readSetting("bobobooks_annotation_revision_cursor_version") ~= ANNOTATION_REVISION_CURSOR_VERSION then revision = 0 end
     local snapshot = self.ui.doc_settings:readSetting("bobobooks_annotation_snapshot") or {}
+    -- applyRemoteAnnotations fills this, but it returns before doing so on a fixed-layout book (PDF, CBZ), so the
+    -- lookup further down must never index nil: that aborted the whole sync and no change ever left the device.
+    self.annotation_imported_ids = {}
     local pulled_revision = tonumber(revision) or 0
     local remote_revisions = {}
     local pulled, pull_err = self:request("GET", nil, false, "annotations", not interactive, revision)
@@ -451,15 +465,20 @@ function BoboBooks:syncAnnotations(interactive)
         if not dirty[remote.id] then safe_remotes[#safe_remotes + 1] = remote end
     end
     self:applyRemoteAnnotations(safe_remotes, dirty)
+    local current, changes = self:localAnnotations(), {}
     for _, remote in ipairs(safe_remotes) do
         if type(remote.id) == "string" then
             remote_revisions[remote.id] = tonumber(remote.revision) or 0
             local existing = snapshot[remote.id]
-            if remote.deleted then snapshot[remote.id] = nil
-            elseif existing then snapshot[remote.id] = {revision=remote_revisions[remote.id], signature=type(existing)=="table" and existing.signature or nil} end
+            if remote.deleted then
+                -- Only forget a tombstone once the local highlight is really gone. Forgetting it while the item is
+                -- still here made the item look unsent, and the next upload re-created it on every device.
+                if not current[remote.id] then snapshot[remote.id] = nil end
+            elseif existing then
+                snapshot[remote.id] = {revision=remote_revisions[remote.id], signature=type(existing)=="table" and existing.signature or nil}
+            end
         end
     end
-    local current, changes = self:localAnnotations(), {}
     for _, remote in ipairs(pulled.applied or {}) do
         local local_item = type(remote.id)=="string" and current[remote.id] or nil
         if local_item and not remote.deleted and self.annotation_imported_ids[remote.id] then
@@ -478,7 +497,7 @@ function BoboBooks:syncAnnotations(interactive)
             cursor_safe = false
         elseif remote.deleted then
             if current[id] then cursor_safe = false end
-        elseif not id:match("^koreader:") then
+        else
             local saved = snapshot[id]
             local saved_revision = type(saved) == "table" and (tonumber(saved.revision) or 0) or 0
             if not current[id] or saved_revision < (tonumber(remote.revision) or 0) then cursor_safe = false end
@@ -525,8 +544,50 @@ function BoboBooks:syncAnnotations(interactive)
             else snapshot[saved.id] = {revision=tonumber(saved.revision) or 0, signature=signatures[saved.id]} end
         end
         if #(applied.conflicts or {}) > 0 then
+            -- A conflict used to have no terminal state: the identical change was re-sent, and the same message shown,
+            -- on every sync for ever. Resolve each one once, by newest edit: the later version is re-sent against the
+            -- winner's revision, and the older one is taken onto this device, so both sides agree afterwards.
             cursor_safe = false
-            local text = _("Some highlights changed elsewhere and were kept for review.")
+            local resend, take = {}, {}
+            for _, conflict in ipairs(applied.conflicts) do
+                local submitted, winner = conflict.submitted or {}, conflict.current or {}
+                local id = submitted.id
+                if type(id) == "string" then
+                    local base = tonumber(winner.revision) or 0
+                    if not winner.deleted and (tonumber(submitted.updated_at) or 0) >= (tonumber(winner.updated_at) or 0) then
+                        resend[#resend + 1] = {base_revision = base, annotation = submitted}
+                        snapshot[id] = {revision = base, signature = signatures[id]}
+                    else
+                        take[#take + 1] = winner
+                    end
+                end
+            end
+            if #take > 0 then
+                self:applyRemoteAnnotations(take, nil)
+                local after = self:localAnnotations()
+                for _, remote in ipairs(take) do
+                    if type(remote.id) == "string" then
+                        local settled = after[remote.id]
+                        if remote.deleted and not settled then
+                            snapshot[remote.id] = nil
+                        else
+                            snapshot[remote.id] = {revision = tonumber(remote.revision) or 0, signature = settled and settled._signature or nil}
+                        end
+                    end
+                end
+            end
+            if #resend > 0 then
+                local again = self:request("PUT", {changes = resend}, false, "annotations", not interactive)
+                if again then
+                    pulled_revision = math.max(pulled_revision, tonumber(again.revision) or 0)
+                    for _, saved in ipairs(again.applied or {}) do
+                        if saved.deleted then snapshot[saved.id] = nil
+                        else snapshot[saved.id] = {revision = tonumber(saved.revision) or 0, signature = signatures[saved.id]} end
+                    end
+                    cursor_safe = #(again.conflicts or {}) == 0
+                end
+            end
+            local text = _("Some highlights were changed elsewhere; the newer version is kept.")
             if interactive then
                 UIManager:show(InfoMessage:new{text=text, timeout=6})
             else
@@ -1038,6 +1099,7 @@ function BoboBooks:menuEntries()
             {text=_("Author folders only"),radio=true,checked_func=function() return BoboBooks.downloadLayout()=="author" end,callback=function() G_reader_settings:saveSetting("bobobooks_download_layout","author") end},
             {text=_("One folder"),radio=true,checked_func=function() return BoboBooks.downloadLayout()=="flat" end,callback=function() G_reader_settings:saveSetting("bobobooks_download_layout","flat") end},
         }},
+        {text=_("Search all libraries"),callback=function() self:searchEverything() end},
         {text=_("Pull reading position"),enabled_func=has_book,callback=function() self:pull(true) end},
         {text=_("Push reading position"),enabled_func=has_book,callback=function() self:push(true) end},
         {text=_("Sync highlights"),enabled_func=has_book,callback=function() self:syncAnnotations(true) end},
@@ -1058,6 +1120,7 @@ function BoboBooks:menuEntries()
             end
             return items
         end)()},
+        {text=_("Reading statistics"),callback=function() self:readingStats() end},
         {text_func=function()
             local installed = G_reader_settings:readSetting("bobobooks_installed_version")
             if installed and BoboBooks.isNewerVersion(installed, BoboBooks.release) then
@@ -1078,7 +1141,12 @@ end
 local function url_encode(text)
     return (tostring(text):gsub("[^%w%-_%.~]", function(char) return string.format("%%%02X", char:byte()) end))
 end
-local function percent(fraction) return string.format("%d%%", math.floor((tonumber(fraction) or 0) * 100 + 0.5)) end
+local function percent(fraction)
+    fraction = tonumber(fraction) or 0
+    -- A book that is open is not 0%: the bar is visibly not empty, and "0%" next to it reads as broken.
+    if fraction > 0 and fraction < 0.005 then return "<1%" end
+    return string.format("%d%%", math.floor(fraction * 100 + 0.5))
+end
 local function plural(count, one, many) return tostring(count) .. " " .. (count == 1 and one or many) end
 
 local function continueKey(entry, authors)
@@ -1109,7 +1177,7 @@ function BoboBooks:homeRows(home, failure)
         add({text=_("Could not reach BoboBooks"), mandatory="", callback=function() self:testConnection() end})
         add({text=BoboBooks.describeFailure(failure), mandatory=""})
     else
-        add({text=_("Continue reading (up to 5 from server)"), bold=true, mandatory=""})
+        add({text=_("Continue reading"), bold=true, mandatory=""})
         local list = type(home.continue) == "table" and home.continue or {}
         if #list == 0 then add({text=_("Nothing in progress yet"), mandatory="", dim=true}) end
         -- Collapse repeated identities, not distinct editions with the same title.
@@ -1147,7 +1215,7 @@ function BoboBooks:showContinue(home, library, library_name)
     local function entryRows(entries)
         local rows, result, inside = self:homeRows({continue = entries}), {}, false
         for _index, row in ipairs(rows) do
-            if row.text == _("Continue reading (up to 5 from server)") then inside = true
+            if row.text == _("Continue reading") then inside = true
             elseif row.text == _("Your library") then break
             elseif inside then result[#result + 1] = row end
         end
@@ -1620,6 +1688,22 @@ function BoboBooks:downloadBook(book, done)
         -- mkdir reserves a private staging directory without truncating unknown files.
         local lfs = require("libs/libkoreader-lfs")
         local reserved, reserve_error = lfs.mkdir(partdir)
+        if not reserved then
+            -- KOReader can die mid-download (power off, killed, card out) and leave this directory behind, and then
+            -- every later attempt for that book failed at mkdir with no way out. Clear a leftover that holds
+            -- nothing but our own partial file, and try once more; anything else is left strictly alone.
+            local only_ours = lfs.attributes(partdir, "mode") == "directory"
+            if only_ours then
+                for name in lfs.dir(partdir) do
+                    if name ~= "." and name ~= ".." and name ~= "download" then only_ours = false; break end
+                end
+            end
+            if only_ours then
+                pcall(os.remove, part)
+                pcall(lfs.rmdir, partdir)
+                reserved, reserve_error = lfs.mkdir(partdir)
+            end
+        end
         local file, why
         if reserved then file, why = io.open(part, "wb") else why = reserve_error end
         if not file then
@@ -1671,6 +1755,8 @@ function BoboBooks:setBookFinished(book, finished)
         UIManager:show(InfoMessage:new{text=_("Could not update finished status: ") .. BoboBooks.describeFailure(err), timeout=5})
         return false
     end
+    -- The dialog that offered the toggle was built from this table, so it has to agree with the server now.
+    book.finished = finished and true or nil
     UIManager:show(InfoMessage:new{text = finished and _("Marked finished.") or _("Marked unfinished."), timeout=3})
     return true
 end
@@ -1842,6 +1928,26 @@ function BoboBooks.whileLoading(text, work)
     UIManager:close(message)
     if not results[1] then error(results[2], 0) end
     return table.unpack(results, 2, results.n)
+end
+
+-- One search across every library: the Search row inside a browse list only searches the list it sits in.
+function BoboBooks:searchEverything()
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = _("Search all libraries"),
+        input_hint = _("Title, author or series"),
+        buttons = {{
+            {text = _("Cancel"), id = "close", callback = function() UIManager:close(dialog) end},
+            {text = _("Search"), is_enter_default = true, callback = function()
+                local text = tostring(dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                UIManager:close(dialog)
+                if text ~= "" then self:showBrowse{kind = "books", title = _("Search results"), search = text} end
+            end},
+        }},
+    }
+    UIManager:show(dialog)
+    if dialog.onShowKeyboard then dialog:onShowKeyboard() end
 end
 
 function BoboBooks:showBrowse(spec)
@@ -2049,6 +2155,64 @@ function BoboBooks:showInstallDetails()
     UIManager:show(InfoMessage:new{text=table.concat(lines, "\n")})
 end
 
+-- What this reader cannot know by itself: books finished on the phone, and reading spread over several devices. The
+-- numbers on this device come from KOReader's own statistics plugin, when it is running, and are added underneath.
+function BoboBooks:readingStats()
+    local waiting = InfoMessage:new{text = _("Reading statistics…")}
+    UIManager:show(waiting)
+    -- Let the message draw before the request holds the screen.
+    UIManager:nextTick(function()
+        local stats, err = self:request("GET", nil, true, "stats", true)
+        UIManager:close(waiting)
+        local lines = {}
+        if stats then
+            lines[#lines + 1] = _("On BoboBooks (all devices)")
+            lines[#lines + 1] = "  " .. _("Books in progress: ") .. tostring(stats.in_progress or 0)
+            lines[#lines + 1] = "  " .. _("Books finished: ") .. tostring(stats.finished or 0)
+            lines[#lines + 1] = "  " .. _("Finished this month: ") .. tostring(stats.finished_this_month or 0)
+            lines[#lines + 1] = "  " .. _("Pages read: ") .. tostring(stats.pages_read or 0)
+            local recent = stats.recent_finished or {}
+            if #recent > 0 then
+                lines[#lines + 1] = ""
+                lines[#lines + 1] = _("Recently finished")
+                for _, book in ipairs(recent) do
+                    local row = "  " .. tostring(book.title or "")
+                    local finished_at = tonumber(book.finished_at)
+                    if finished_at and finished_at > 0 then row = row .. " — " .. os.date("%d %B", math.floor(finished_at / 1000)) end
+                    lines[#lines + 1] = row
+                end
+            end
+        else
+            lines[#lines + 1] = _("BoboBooks could not be reached: ") .. BoboBooks.describeFailure(err)
+        end
+        for _, line in ipairs(self:localReadingStats()) do lines[#lines + 1] = line end
+        local TextViewer = require("ui/widget/textviewer")
+        UIManager:show(TextViewer:new{title = _("Reading statistics"), text = table.concat(lines, "\n"), justified = false})
+    end)
+end
+
+-- This book's numbers from KOReader's own statistics plugin. Every call is guarded: the plugin is optional, its
+-- methods have changed between releases, and a missing one must simply leave the line out.
+function BoboBooks:localReadingStats()
+    local statistics = self.ui and self.ui.statistics
+    if not statistics or type(statistics.getTodayBookStats) ~= "function" then return {} end
+    local lines = {_("On this reader")}
+    local ok, duration, pages = pcall(statistics.getTodayBookStats, statistics)
+    if ok and (tonumber(duration) or tonumber(pages)) then
+        lines[#lines + 1] = "  " .. _("Today: ") .. string.format("%d min", math.floor((tonumber(duration) or 0) / 60))
+            .. ", " .. plural(tonumber(pages) or 0, _("page"), _("pages"))
+    end
+    if ok and type(statistics.getPageTimeTotalStats) == "function" and statistics.id_curr_book then
+        local counted, total_pages, total_time = pcall(statistics.getPageTimeTotalStats, statistics, statistics.id_curr_book)
+        if counted and tonumber(total_time) then
+            lines[#lines + 1] = "  " .. _("This book: ") .. string.format("%.1f h", (tonumber(total_time) or 0) / 3600)
+                .. ", " .. plural(tonumber(total_pages) or 0, _("page"), _("pages"))
+        end
+    end
+    if #lines > 1 then return lines end
+    return {}
+end
+
 function BoboBooks:addToMainMenu(menu_items)
     local ok, err = pcall(function()
         menu_items.bobobooks_tools = {text=_("BoboBooks Sync"),sorting_hint="tools",sub_item_table=self:menuEntries()}
@@ -2062,7 +2226,7 @@ local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
-        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "readVaultOnDevice", "downloadAndOpenVault"} do
+        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "readVaultOnDevice", "downloadAndOpenVault", "readingStats", "localReadingStats", "searchEverything"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))

@@ -80,6 +80,7 @@ local function preload(name, value) package.preload[name] = function() return va
 preload("ui/widget/container/widgetcontainer", Widget)
 preload("ui/widget/confirmbox", Widget:extend{})
 preload("ui/widget/infomessage", Widget:extend{})
+preload("ui/widget/textviewer", {new = function(_, fields) return fields end})
 preload("ui/widget/buttondialog", Widget:extend{})
 preload("ui/widget/inputdialog", Widget:extend{getInputText = function(self) return self.input_text end})
 preload("ui/widget/pathchooser", Widget:extend{})
@@ -302,8 +303,18 @@ preload("libs/libkoreader-lfs", {
         f:close()
         return what == "size" and size or {mode = "file", size = size}
     end,
-    mkdir = function(path) return os.execute("mkdir '" .. path .. "' 2>/dev/null") end,
-    rmdir = function(path) return os.execute("rmdir '" .. path .. "' 2>/dev/null") end,
+    -- Real lfs answers true on success and nil plus a reason on failure; a plain os.execute number is truthy
+    -- either way, which would hide a refused mkdir from every caller that checks it.
+    mkdir = function(path) local code = os.execute("mkdir '" .. path .. "' 2>/dev/null"); if code == true or code == 0 then return true end return nil, "exists" end,
+    rmdir = function(path) local code = os.execute("rmdir '" .. path .. "' 2>/dev/null"); if code == true or code == 0 then return true end return nil, "not empty" end,
+    dir = function(path)
+        local names, handle = {}, io.popen("ls -a '" .. path .. "' 2>/dev/null")
+        if not handle then return function() return nil end end
+        for name in handle:lines() do names[#names + 1] = name end
+        handle:close()
+        local index = 0
+        return function() index = index + 1; return names[index] end
+    end,
 })
 preload("bobobooks_config", {server_url = "https://books.test", token = "t0ken"})
 

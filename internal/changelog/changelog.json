@@ -2,6 +2,25 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.96",
+      "date": "2026-11-14",
+      "new": [
+        "KOReader: a Reading statistics panel in the plugin menu - books in progress, books finished, finished this month and pages read across every device, plus the books finished most recently, with today's reading and this book's totals from KOReader's own statistics when that plugin is running. Answers GET /api/koreader/v1/stats.",
+        "KOReader: Search all libraries from the plugin menu, instead of only being able to search inside the list you are already looking at."
+      ],
+      "fixed": [
+        "KOReader: highlights made on one reader never appeared on another. Every highlight this plugin uploads is stored under a koreader:<hash> id, and the import step dropped exactly those ids, silently and for good - the cursor then advanced past them so they were never retried.",
+        "KOReader: a highlight deleted elsewhere came back. The deletion could not be matched to a highlight made on this device (which only has a derived id), so the item stayed on screen and was then re-uploaded against the deletion's own revision, re-creating it on every device.",
+        "KOReader: highlight sync died with a Lua error on PDFs and CBZs whenever a remote id also existed locally, because the bookkeeping it reads is only created for reflowable books. No highlight, note or deletion from that book ever left the device.",
+        "KOReader: a highlight edited on two devices conflicted again on every single sync, showing the same message each time. The newer edit now wins once, against the conflicting revision, so the two sides agree afterwards.",
+        "KOReader: a download interrupted by a power cut left its staging folder behind, and that book could then never be downloaded again - every retry failed at mkdir."
+      ],
+      "changes": [
+        "KOReader plugin 1.14.0. A book that is barely started now reads as <1% instead of 0%, the Continue reading row no longer describes the server's page limit, marking a book finished updates the dialog straight away, and an installed-but-not-running plugin version is described plainly."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.95",
       "date": "2026-11-14",
       "fixed": [

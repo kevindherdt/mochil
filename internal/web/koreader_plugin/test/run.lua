@@ -3,6 +3,7 @@ local H = require("harness")
 local failures, passed = {}, 0
 local function test(name, fn)
     H.reset()
+    if H.reset_fixtures then H.reset_fixtures() end
     local ok, err = xpcall(fn, debug.traceback)
     if ok then passed = passed + 1 else failures[#failures + 1] = name .. "\n" .. tostring(err) end
 end
@@ -105,32 +106,62 @@ end)
 
 test("a conflict during an interactive sync shows a blocking message", function()
     local plugin, ui = H.newPlugin()
-    local item = {drawer="lighten", text="quote", note="local edit", pos0="a", pos1="b"}
+    local item = {drawer="lighten", text="quote", note="local edit", pos0="a", pos1="b", datetime="2026-01-01 10:00:00"}
     ui.annotation.annotations = {item}
-    local original = plugin:localAnnotations().r1 and plugin:localAnnotations().r1._signature
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision=2, applied={}} end
-        return 200, H.encode{revision=2, applied={}, conflicts={{id="r1"}}}
+        local submitted = H.decode(H.requests[#H.requests].body).changes[1].annotation
+        return 200, H.encode{revision=3, applied={}, conflicts={{submitted=submitted, current={id=submitted.id, revision=3,
+            updated_at=(submitted.updated_at or 0) + 1000, deleted=false, quote="quote", note="remote",
+            locators={koreader=H.encode{pos0="/body/DocFragment[1]/p[1]", pos1="/body/DocFragment[1]/p[1]"}}}}}}
     end
     plugin:syncAnnotations(true)
     local foundConflict = false
-    for _, widget in ipairs(H.shown) do if widget.text and widget.text:find("kept for review", 1, true) then foundConflict = true end end
+    for _, widget in ipairs(H.shown) do if widget.text and widget.text:find("changed elsewhere", 1, true) then foundConflict = true end end
     assert(foundConflict, "an interactive sync should show the conflict, not stay silent")
     eq(#H.notified, 0, "an interactive sync must not use the background toast")
 end)
 
 test("a conflict during a background sync uses a non-blocking toast, not a modal", function()
     local plugin, ui = H.newPlugin()
-    local item = {drawer="lighten", text="quote", note="local edit", pos0="a", pos1="b"}
+    local item = {drawer="lighten", text="quote", note="local edit", pos0="a", pos1="b", datetime="2026-01-01 10:00:00"}
     ui.annotation.annotations = {item}
-    local shownBefore
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision=2, applied={}} end
-        return 200, H.encode{revision=2, applied={}, conflicts={{id="r1"}}}
+        local submitted = H.decode(H.requests[#H.requests].body).changes[1].annotation
+        return 200, H.encode{revision=3, applied={}, conflicts={{submitted=submitted, current={id=submitted.id, revision=3,
+            updated_at=(submitted.updated_at or 0) + 1000, deleted=false, quote="quote", note="remote",
+            locators={koreader=H.encode{pos0="/body/DocFragment[1]/p[1]", pos1="/body/DocFragment[1]/p[1]"}}}}}}
     end
     plugin:syncAnnotations(false)
     eq(#H.shown, 0, "a background sync's conflict must not pop a blocking InfoMessage")
-    assert(#H.notified == 1 and H.notified[1]:find("kept for review", 1, true), "a background sync's conflict should use a non-blocking toast")
+    assert(#H.notified == 1 and H.notified[1]:find("changed elsewhere", 1, true), "a background sync's conflict should use a non-blocking toast")
+end)
+
+-- A conflict with no terminal state was re-sent, and re-announced, on every sync for ever. The newer edit wins once.
+test("a conflict is settled once instead of being retried on every sync", function()
+    local plugin, ui = H.newPlugin()
+    local item = {drawer="lighten", text="quote", note="newer local edit", pos0="a", pos1="b", datetime="2026-06-01 10:00:00"}
+    ui.annotation.annotations = {item}
+    local puts = 0
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision=2, applied={}} end
+        puts = puts + 1
+        local changes = H.decode(H.requests[#H.requests].body).changes
+        local submitted = changes[1].annotation
+        if puts == 1 then
+            -- The server still holds an older revision of this highlight: a real conflict.
+            return 200, H.encode{revision=3, applied={}, conflicts={{submitted=submitted, current={id=submitted.id, revision=3,
+                updated_at=(submitted.updated_at or 0) - 60000, deleted=false, quote="quote", note="older remote edit"}}}}
+        end
+        eq(changes[1].base_revision, 3, "the newer edit must be re-sent against the conflicting revision")
+        return 200, H.encode{revision=4, applied={{id=submitted.id, revision=4}}}
+    end
+    plugin:syncAnnotations(false)
+    eq(puts, 2, "the newer edit was not re-sent")
+    plugin:syncAnnotations(false)
+    eq(puts, 2, "the settled conflict was uploaded again on the next sync")
+    eq(#H.notified, 1, "the settled conflict was announced again")
 end)
 
 test("a matched remote note cannot overwrite a local note after it was uploaded", function()
@@ -1589,6 +1620,11 @@ end)
 -- ===== streaming a comic page-by-page (OPDS-PSE style, no local file) =====
 local streamableComic = {id = "comic", library = "manga", title = "Comic", authors = {"Artist"}, format = "cbz", streamable = true, page_count = 5}
 
+-- Marking a book finished writes the answer back onto the book table the dialog was built from, so the shared
+-- fixtures have to start each test unmarked or the next dialog offers the opposite toggle.
+local fixtures = {dune, neuromancer, streamableComic}
+H.reset_fixtures = function() for _, book in ipairs(fixtures) do book.finished = nil end end
+
 test("the book dialog offers Stream only when the server marked the book streamable", function()
     local plugin = H.newPlugin()
     plugin:showBook(streamableComic)
@@ -2279,6 +2315,120 @@ test("a book marked finished in KOReader is pushed as finished, and only then", 
     plugin:push(false)
     eq(#H.requests, 3)
     eq(H.decode(H.requests[3].body).finished, nil, "no longer complete")
+end)
+
+-- A highlight this plugin uploads carries a koreader:<hash> id. Dropping those on import meant highlights made on one
+-- reader never appeared on another, silently and for good.
+test("a highlight uploaded from another reader is imported, not filtered out", function()
+    local plugin, ui = H.newPlugin()
+    local native = H.encode{pos0 = "/body/DocFragment[2]/p[1]", pos1 = "/body/DocFragment[2]/p[1]"}
+    H.respond = function(req)
+        if req.method == "GET" then
+            return 200, H.encode{revision = 1, applied = {{id = "koreader:h71", revision = 1, quote = "a quote", locators = {koreader = native}}}}
+        end
+        return 200, H.encode{revision = 1, applied = {}}
+    end
+    plugin:syncAnnotations(false)
+    eq(#ui.annotation.annotations, 1, "a highlight made on another reader must be imported")
+    eq(ui.annotation.annotations[1].bobobooks_id, "koreader:h71")
+end)
+
+-- A deletion made elsewhere has to reach the highlight that was created here, which only has a derived id.
+test("a highlight made here is removed when it is deleted elsewhere", function()
+    local plugin, ui, settings = H.newPlugin()
+    ui.annotation.annotations = {{drawer = "lighten", text = "x", pos0 = "/body/DocFragment[2]/p[1]", pos1 = "/body/DocFragment[2]/p[1]", datetime = "2026-01-01 10:00:00"}}
+    local before = plugin:localAnnotations()
+    local id = next(before)
+    settings.bobobooks_annotation_snapshot = {[id] = {revision = 1, signature = before[id]._signature}}
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision = 2, applied = {{id = id, deleted = true, revision = 2}}} end
+        return 200, H.encode{revision = 2, applied = {}}
+    end
+    plugin:syncAnnotations(true)
+    eq(#ui.annotation.annotations, 0, "the tombstone was not applied to the local highlight")
+    plugin:syncAnnotations(true)
+    for _, change in ipairs(H.decode(H.requests[#H.requests].body or "{}").changes or {}) do
+        assert(not (change.annotation and change.annotation.id == id and change.annotation.deleted == false),
+            "an applied tombstone was uploaded again and re-created the highlight")
+    end
+end)
+
+-- On a PDF or CBZ applyRemoteAnnotations returns before setting up its bookkeeping, which used to abort the whole
+-- sync with a Lua error the moment a remote id also existed locally.
+test("highlight sync survives a fixed-layout book that has a local edit", function()
+    local plugin, ui = H.newPlugin()
+    ui.rolling = nil
+    ui.document.info.has_pages = true
+    ui.annotation.annotations = {{drawer = "lighten", text = "x", page = 5}}
+    local before = plugin:localAnnotations()
+    local id = next(before)
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{revision = 1, applied = {{id = id, revision = 1, quote = "x"}}} end
+        return 200, H.encode{revision = 3, applied = {{id = id, revision = 3}}}
+    end
+    plugin:syncAnnotations(true)
+    local sent = false
+    for _, request in ipairs(H.requests) do if request.method == "PUT" then sent = true end end
+    assert(sent, "the local edit on a fixed-layout book never left the device")
+    eq(#H.logs, 0, "the sync reported an error")
+end)
+
+-- A staging folder left behind by an interrupted download (power off, killed reader) must not block that book for
+-- good; the reader could only have fixed it by hand.
+test("a staging folder left by an interrupted download does not block the book", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    local book = {id="one", library="books", title="Later", authors={"Writer"}, format="epub"}
+    os.execute("mkdir -p '" .. root .. "/Writer/Later.epub.part'")
+    H.write(root .. "/Writer/Later.epub.part/download", "HALF")
+    H.respond = function() return 200, "FULL" end
+    plugin:downloadBook(book)
+    H.scheduled[#H.scheduled].fn()
+    eq(H.read(root .. "/Writer/Later.epub"), "FULL", "the leftover staging folder blocked the download")
+    eq(H.read(root .. "/Writer/Later.epub.part/download"), nil)
+end)
+
+-- The device's own statistics database only sees this reader, so the server is what makes the panel cross-device.
+test("the reading statistics panel shows the server's numbers", function()
+    local plugin = H.newPlugin()
+    H.respond = function(req)
+        assert(req.url:find("/api/koreader/v1/stats", 1, true), "the stats endpoint must be requested: " .. req.url)
+        return 200, H.encode{in_progress = 4, finished = 12, finished_this_month = 2, pages_read = 1840,
+            recent_finished = {{library = "books", id = "a1", title = "Dune", finished_at = 1700000000000}}}
+    end
+    plugin:readingStats()
+    local panel = H.shown[#H.shown]
+    assert(panel.text:find("Books in progress: 4", 1, true), "missing the in-progress count: " .. tostring(panel.text))
+    assert(panel.text:find("Finished this month: 2", 1, true), "missing this month's count")
+    assert(panel.text:find("Pages read: 1840", 1, true), "missing the page total")
+    assert(panel.text:find("Dune", 1, true), "missing the recently finished books")
+end)
+
+-- The statistics plugin is optional and its method names vary by release, so a device without it still gets the panel.
+test("the reading statistics panel works without KOReader's statistics plugin", function()
+    local plugin, ui = H.newPlugin()
+    ui.statistics = {getTodayBookStats = function() error("not this release") end}
+    H.respond = function() return 200, H.encode{in_progress = 1} end
+    plugin:readingStats()
+    local panel = H.shown[#H.shown]
+    assert(panel.text:find("Books in progress: 1", 1, true), "the server's numbers must still be shown")
+    assert(not panel.text:find("On this reader", 1, true), "a failing local lookup must be left out")
+end)
+
+-- A browse list's Search row only searches that list; this one asks every library at once.
+test("searching all libraries sends a query with no library chosen", function()
+    local plugin = H.newPlugin()
+    plugin:searchEverything()
+    local dialog = H.shown[#H.shown]
+    dialog.input_text = "dune"
+    H.findButton(dialog.buttons, "Search").callback()
+    local browse
+    for _, request in ipairs(H.requests) do
+        if request.url:find("/browse?", 1, true) then browse = request.url end
+    end
+    assert(browse, "no browse request was made")
+    assert(browse:find("q=dune", 1, true), "the query was not sent: " .. browse)
+    assert(not browse:find("library=", 1, true), "a library was chosen, so it is not a search of everything: " .. browse)
 end)
 
 io.write(string.format("%d passed, %d failed\n", passed, #failures))

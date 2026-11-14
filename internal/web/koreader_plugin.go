@@ -250,7 +250,7 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	vaultHTMLRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/vault/") && strings.HasSuffix(r.URL.Path, ".html")
 	updateRequest := r.URL.Path == "/api/koreader/v1/plugin/manifest" || r.URL.Path == "/api/koreader/v1/plugin/core.lua"
 	if !progressRequest && !annotationRequest && !updateRequest && !finishedRequest && !vaultHTMLRequest {
-		browsing := r.URL.Path == "/api/koreader/v1/browse" || r.URL.Path == "/api/koreader/v1/continue" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/") || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/pages/")
+		browsing := r.URL.Path == "/api/koreader/v1/browse" || r.URL.Path == "/api/koreader/v1/continue" || r.URL.Path == "/api/koreader/v1/stats" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/") || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/pages/")
 		if (r.URL.Path != "/api/koreader/v1/status" && r.URL.Path != "/api/koreader/v1/home" && r.URL.Path != "/api/koreader/v1/wiki.html" && !browsing) || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
@@ -304,6 +304,10 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/koreader/v1/continue" {
 		m.serveKoReaderContinue(w, r, account)
+		return
+	}
+	if r.URL.Path == "/api/koreader/v1/stats" {
+		m.serveKoReaderStats(w, r, account)
 		return
 	}
 	if r.URL.Path == "/api/koreader/v1/status" {
