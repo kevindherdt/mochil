@@ -193,7 +193,7 @@ func (m *multiServer) apiDocumentText(w http.ResponseWriter, r *http.Request) {
 	}
 	if parts[2] == "backlinks" {
 		item, found := library.Documents.Item(parts[1])
-		if !found || library.Kind != "vault" || item.Format != "md" {
+		if !found || library.Kind != "vault" || !document.IsMarkdown(item.Format) {
 			http.NotFound(w, r)
 			return
 		}
@@ -224,7 +224,7 @@ func (m *multiServer) apiDocumentText(w http.ResponseWriter, r *http.Request) {
 	}
 	etag := `"` + item.Revision + `"`
 	cacheControl := "private, max-age=300"
-	if library.Kind == "vault" && item.Format == "md" {
+	if library.Kind == "vault" && document.IsMarkdown(item.Format) {
 		// Vault files can change outside BoboBooks between catalogue scans.
 		etag = `"` + item.Revision + "-" + vaultwriter.Revision(content) + "-" + strconv.FormatBool(library.VaultWriter != nil) + `"`
 		cacheControl = "no-store"
@@ -237,7 +237,7 @@ func (m *multiServer) apiDocumentText(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	response := map[string]any{"id": item.ID, "title": item.Title, "format": item.Format, "revision": item.Revision, "content": string(content)}
-	if library.Kind == "vault" && item.Format == "md" {
+	if library.Kind == "vault" && document.IsMarkdown(item.Format) {
 		response["edit_revision"] = vaultwriter.Revision(content)
 		response["writable"] = library.VaultWriter != nil && m.mayEditVaults(r)
 	}

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -65,7 +67,7 @@ func (s *Store) ReadText(id string, maxBytes int64) ([]byte, Item, error) {
 	// Editable vault revisions must describe the exact bytes the writer checks.
 	// Normalizing line endings or stripping a BOM here causes false conflicts
 	// and can rewrite unrelated text when the document is saved.
-	if s.allowVaultAssets && item.Format == "md" {
+	if s.allowVaultAssets && IsMarkdown(item.Format) {
 		if !utf8.Valid(content) {
 			return nil, item, ErrTextEncoding
 		}
@@ -87,8 +89,19 @@ func TextReadable(format string) bool {
 	return plainTextReadable(format) || format == "rtf" || officeTextReadable(format)
 }
 
-// markdownFormat reports whether a format is Markdown; both extensions are indexed.
-func markdownFormat(format string) bool { return format == "md" || format == "markdown" }
+// IsMarkdown reports whether a catalogue format is Markdown. Both extensions are Markdown
+// everywhere: indexing, tags, backlinks, the link graph and the wiki editor.
+func IsMarkdown(format string) bool { return format == "md" || format == "markdown" }
+
+// IsMarkdownPath answers the same question for a file name, using the one extension table the
+// catalogue scans with, so a writer that only knows paths cannot drift from it.
+func IsMarkdownPath(name string) bool {
+	extension := strings.ToLower(filepath.Ext(name))
+	if _, ok := formats[extension]; !ok {
+		return false
+	}
+	return IsMarkdown(strings.TrimPrefix(extension, "."))
+}
 
 func plainTextReadable(format string) bool {
 	switch format {

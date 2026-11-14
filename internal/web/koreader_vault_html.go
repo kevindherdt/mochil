@@ -40,7 +40,7 @@ func (m *multiServer) koReaderVaultHTML(w http.ResponseWriter, r *http.Request, 
 	body.WriteString("<h1>" + title + "</h1>")
 	var rendered int
 	for _, item := range items {
-		if item.Format != "md" {
+		if !document.IsMarkdown(item.Format) {
 			continue
 		}
 		content, err := readVaultItem(library.Documents, item)

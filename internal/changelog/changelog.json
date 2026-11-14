@@ -2,6 +2,16 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.93",
+      "date": "2026-11-14",
+      "fixed": [
+        "A note saved as .markdown is now editable in the wiki editor, like a .md note. It used to open read-only and refuse edits, and its text was not read byte-for-byte, so the editor could not tell a real conflict from its own normalisation.",
+        "The same notes now appear in the offline notes bundle KOReader downloads and can be polished like any other note; both checks asked for exactly \"md\" while the rest of the app has treated both extensions as Markdown for a while.",
+        "There is one definition of \"is this Markdown\" now — the catalogue's own extension table — so a read, a write and a bundle cannot disagree about it again."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.92",
       "date": "2026-11-14",
       "fixed": [

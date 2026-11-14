@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"opdshelf/internal/document"
 )
 
 var (
@@ -245,7 +247,7 @@ func (w *Writer) resolve(relative string, markdown bool) (string, error) {
 			return "", ErrInvalidPath
 		}
 	}
-	if markdown && !strings.EqualFold(filepath.Ext(clean), ".md") {
+	if markdown && !document.IsMarkdownPath(clean) {
 		return "", ErrInvalidPath
 	}
 	resolved := filepath.Join(w.root, clean)

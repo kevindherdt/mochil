@@ -84,7 +84,7 @@ func (s *Store) Backlinks(item Item) ([]Item, error) {
 		if id == item.ID {
 			continue
 		}
-		if linked, ok := s.byID[id]; ok && markdownFormat(linked.Format) {
+		if linked, ok := s.byID[id]; ok && IsMarkdown(linked.Format) {
 			items = append(items, linked)
 		}
 	}
@@ -109,7 +109,7 @@ func (s *Store) Tags() ([]TagGroup, error) {
 	for _, group := range groups {
 		ids := make([]string, 0, len(group.IDs))
 		for _, id := range group.IDs {
-			if item, ok := s.byID[id]; ok && markdownFormat(item.Format) {
+			if item, ok := s.byID[id]; ok && IsMarkdown(item.Format) {
 				ids = append(ids, id)
 			}
 		}
@@ -315,7 +315,7 @@ func (s *Store) publish(items []Item) {
 	for index, item := range items {
 		byID[item.ID] = item
 		titlePositions[item.ID] = index
-		if markdownFormat(item.Format) {
+		if IsMarkdown(item.Format) {
 			markdownTitleCounts[strings.ToLower(item.Title)]++
 		}
 	}
@@ -389,7 +389,7 @@ func (s *Store) Properties() ([]PropertyGroup, error) {
 	for _, group := range groups {
 		ids := make([]string, 0, len(group.IDs))
 		for _, id := range group.IDs {
-			if item, ok := s.byID[id]; ok && markdownFormat(item.Format) {
+			if item, ok := s.byID[id]; ok && IsMarkdown(item.Format) {
 				ids = append(ids, id)
 			}
 		}

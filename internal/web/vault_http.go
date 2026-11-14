@@ -56,7 +56,7 @@ func (m *multiServer) apiVaultMutation(w http.ResponseWriter, r *http.Request) {
 		_, err = library.VaultWriter.CreatePage(input.Path, []byte(input.Content))
 	case r.Method == http.MethodPut && len(parts) == 3 && parts[1] == "pages":
 		item, found := library.Documents.Item(parts[2])
-		if !found || item.Format != "md" {
+		if !found || !document.IsMarkdown(item.Format) {
 			http.NotFound(w, r)
 			return
 		}
@@ -64,7 +64,7 @@ func (m *multiServer) apiVaultMutation(w http.ResponseWriter, r *http.Request) {
 		revision, err = library.VaultWriter.UpdatePage(item.Path, input.Revision, []byte(input.Content))
 	case r.Method == http.MethodPatch && len(parts) == 3 && parts[1] == "pages":
 		item, found := library.Documents.Item(parts[2])
-		if !found || item.Format != "md" {
+		if !found || !document.IsMarkdown(item.Format) {
 			http.NotFound(w, r)
 			return
 		}
@@ -72,7 +72,7 @@ func (m *multiServer) apiVaultMutation(w http.ResponseWriter, r *http.Request) {
 		err = library.VaultWriter.MovePage(item.Path, input.Path, input.Revision)
 	case r.Method == http.MethodDelete && len(parts) == 3 && parts[1] == "pages":
 		item, found := library.Documents.Item(parts[2])
-		if !found || item.Format != "md" {
+		if !found || !document.IsMarkdown(item.Format) {
 			http.NotFound(w, r)
 			return
 		}

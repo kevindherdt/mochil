@@ -127,7 +127,7 @@ func (m *multiServer) startPolish(w http.ResponseWriter, settings appconfig.Herm
 		return
 	}
 	content, item, err := library.Documents.ReadText(input.Page, document.DefaultTextLimit)
-	if err != nil || item.Format != "md" {
+	if err != nil || !document.IsMarkdown(item.Format) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "That note was not found."})
 		return
 	}

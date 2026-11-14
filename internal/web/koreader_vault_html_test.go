@@ -16,6 +16,9 @@ func vaultLibrary(t *testing.T, id, name string) Library {
 	if err := os.WriteFile(filepath.Join(root, "Grocery list.md"), []byte("Milk\n\n*Eggs*"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(root, "Longform note.markdown"), []byte("A note saved with the other Markdown extension.\n\n*Still* Markdown."), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(root, "image.png"), []byte("not actually a png"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -57,6 +60,9 @@ func TestKoReaderVaultHTMLRendersMarkdownNotesButSkipsNonMarkdownFiles(t *testin
 	body := response.Body.String()
 	if !strings.Contains(body, "Grocery list") || !strings.Contains(body, "<em>Eggs</em>") {
 		t.Fatalf("expected the rendered note: %s", body)
+	}
+	if !strings.Contains(body, "Longform note") || !strings.Contains(body, "<em>Still</em>") {
+		t.Fatalf("a .markdown note is a Markdown note and belongs in the bundle: %s", body)
 	}
 	if strings.Contains(body, "image.png") {
 		t.Fatalf("a non-markdown vault file must not appear in the bundle: %s", body)

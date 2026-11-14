@@ -230,12 +230,12 @@ export function createDocumentLibrary({
         : ["docx", "odt", "rtf"].includes(item.format)
           ? officeText(result.data.content)
           : kind === "vault"
-            ? renderVaultMarkdown(result.data.content, item.path, {writable: result.data.writable === true && item.format === "md"})
+            ? renderVaultMarkdown(result.data.content, item.path, {writable: result.data.writable === true && isVaultPage(item)})
             : renderMarkdown(result.data.content);
       if (kind === "vault") {
         const pane = $("#documents .vault-pane");
         pane.className = "vault-pane document-reader vault-document";
-        const canEdit = result.data.writable === true && item.format === "md";
+        const canEdit = result.data.writable === true && isVaultPage(item);
         pane.innerHTML = vaultNoteHTML({ item, libraryName: item.library_name, content, canEdit, escapeHTML });
         dropRepeatedTitle(pane, item.title);
         mountVaultOutline(pane);

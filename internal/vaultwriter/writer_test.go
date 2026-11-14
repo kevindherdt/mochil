@@ -111,3 +111,35 @@ func TestWriterMovesDeletedPagesToRecoverableVaultTrash(t *testing.T) {
 		t.Fatalf("trashed content = %q, %v", stored, err)
 	}
 }
+
+// A note saved as .markdown is a Markdown note everywhere else in the app, so the writer must
+// accept it as a page rather than refusing it as a non-Markdown file.
+func TestWriterAcceptsBothMarkdownExtensionsForPages(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "Notes"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writer, err := New(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := []byte("# Longform\r\n\r\nA note with the other extension.\r\n")
+	if _, err = writer.CreatePage("Notes/Longform.markdown", original); err != nil {
+		t.Fatalf("create .markdown page = %v", err)
+	}
+	path := filepath.Join(root, "Notes", "Longform.markdown")
+	if stored, err := os.ReadFile(path); err != nil || string(stored) != string(original) {
+		t.Fatalf("stored = %q, %v", stored, err)
+	}
+	updated := []byte("# Longform\r\n\r\nEdited.\r\n")
+	revision, err := writer.UpdatePage("Notes/Longform.markdown", Revision(original), updated)
+	if err != nil || revision != Revision(updated) {
+		t.Fatalf("update .markdown page = %v, revision %q", err, revision)
+	}
+	if err = writer.MovePage("Notes/Longform.markdown", "Notes/Renamed.markdown", revision); err != nil {
+		t.Fatalf("move .markdown page = %v", err)
+	}
+	if err = writer.TrashPage("Notes/Renamed.markdown", revision); err != nil {
+		t.Fatalf("trash .markdown page = %v", err)
+	}
+}
