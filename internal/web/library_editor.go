@@ -385,13 +385,13 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "That field cannot be edited.", http.StatusBadRequest)
 				return
 			}
-			if calibreOwnsMetadata(lib) && editorMatchInputs[field] {
+			if calibreOwnsMetadata(lib) && calibreOwnedFields[field] {
 				http.Error(w, calibreOwnsMetadataMessage, http.StatusConflict)
 				return
 			}
 			value = strings.TrimSpace(value)
 			if field == "series_index" && value != "" {
-				if number, err := strconv.ParseFloat(value, 64); err != nil || number <= 0 || math.IsNaN(number) {
+				if number, err := strconv.ParseFloat(value, 64); err != nil || number <= 0 || math.IsNaN(number) || math.IsInf(number, 0) {
 					http.Error(w, "A volume number must be a positive number.", http.StatusBadRequest)
 					return
 				}

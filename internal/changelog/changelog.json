@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "component": "web",
+      "version": "2026.11.95",
+      "date": "2026-11-14",
+      "fixed": [
+        "On a Calibre-managed library the Library Editor refused a Series change but accepted the volume number beside it (the # cell, and the Renumber tool that sends one for every selected book), along with the title and author sort keys. Those fields are Calibre's own metadata, so the override was shadowed by Calibre's database - exactly what the guard exists to prevent. The guard now names the fields Calibre owns instead of reusing the list a Hardcover lookup is built from; rating, tags and publisher stay editable.",
+        "Creating a collection of picked books was two writes - the empty collection, then its members - so a failure in the second left an empty collection behind that the retry duplicated as a second one with the same name. It is now a single write."
+      ]
+    },
+    {
       "component": "android",
       "version": "2026.11.131",
       "date": "2026-11-14",

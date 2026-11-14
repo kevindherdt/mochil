@@ -12,6 +12,15 @@ func calibreOwnsMetadata(lib Library) bool { return lib.SourceType == "calibre" 
 
 var editorMatchInputs = map[string]bool{"title": true, "authors": true, "series": true, "isbn": true, "identifiers": true}
 
+// calibreOwnedFields is what the editor must refuse on a Calibre library. It is NOT editorMatchInputs: that map describes
+// what a Hardcover lookup is built from, and reusing it let the series keep its guard while the volume number beside it
+// (series_index) and the sort keys walked through — overrides Calibre's own database would silently overwrite. Rating,
+// tags, publisher and the rest stay editable by design.
+var calibreOwnedFields = map[string]bool{
+	"title": true, "authors": true, "series": true, "series_index": true,
+	"isbn": true, "identifiers": true, "title_sort": true, "author_sort": true,
+}
+
 func touchesMatchInputs(fields []string) bool {
 	for _, field := range fields {
 		if editorMatchInputs[field] {

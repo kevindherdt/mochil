@@ -36,3 +36,31 @@ func TestEditorStillEditsMetadataInANonCalibreLibrary(t *testing.T) {
 		t.Fatalf("plain library edit = %d, want 200: %s", edit.Code, edit.Body.String())
 	}
 }
+
+// The guard must cover the fields Calibre's own database holds, not the narrower list a Hardcover lookup is built from:
+// the series was refused while the volume number beside it (and the sort keys) walked through and shadowed Calibre.
+func TestEditorRefusesEveryCalibreOwnedFieldNotJustTheLookupInputs(t *testing.T) {
+	server := editorTestServer(t)
+	server.libraries[0].SourceType = "calibre"
+	for _, field := range []struct{ name, body string }{
+		{"series_index", `{"library":"books","changes":{"a1":{"series_index":"9"}}}`},
+		{"title_sort", `{"library":"books","changes":{"a1":{"title_sort":"Herbert, Frank"}}}`},
+		{"author_sort", `{"library":"books","changes":{"a1":{"author_sort":"Herbert, Frank"}}}`},
+	} {
+		response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", field.body)
+		if response.Code != http.StatusConflict {
+			t.Fatalf("calibre %s edit = %d, want %d: %s", field.name, response.Code, http.StatusConflict, response.Body.String())
+		}
+	}
+	// The fields the editor is meant to keep editable on a Calibre library stay editable.
+	for _, field := range []struct{ name, body string }{
+		{"rating", `{"library":"books","changes":{"a1":{"rating":"4"}}}`},
+		{"tags", `{"library":"books","changes":{"a1":{"tags":"space opera"}}}`},
+		{"publisher", `{"library":"books","changes":{"a1":{"publisher":"Ace"}}}`},
+	} {
+		response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit", field.body)
+		if response.Code != http.StatusOK {
+			t.Fatalf("calibre %s edit = %d, want 200: %s", field.name, response.Code, response.Body.String())
+		}
+	}
+}

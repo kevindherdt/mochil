@@ -161,12 +161,15 @@ func (m *multiServer) editorCollections(w http.ResponseWriter, r *http.Request) 
 			http.Error(w, "Give the new collection a name.", http.StatusBadRequest)
 			return
 		}
-		created, err := m.collections.create(account, name, lib.ID, nil)
+		// One write: creating the collection and filling it in a second save left an empty twin behind when that
+		// second save failed, while the caller was told the save had failed.
+		created, added, err := m.collections.createWithMembers(account, name, lib.ID, in.IDs)
 		if err != nil {
 			http.Error(w, "The collection could not be saved.", http.StatusInternalServerError)
 			return
 		}
-		id = created.ID
+		writeJSON(w, http.StatusOK, map[string]any{"changed": added, "collection": created.ID})
+		return
 	}
 	changed, err := m.collections.members(account, id, lib.ID, in.IDs, !in.Remove)
 	switch {

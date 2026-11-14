@@ -2,8 +2,10 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -108,5 +110,37 @@ func TestEditorShowsWhereEachBookStandsWithTheHardcoverSync(t *testing.T) {
 	server.cfg.Modules = map[string]bool{"hardcover": false}
 	if row := listEditor(t, server, "&q=dune").Items[0]; row.Hardcover != "" {
 		t.Errorf("with the Hardcover module off nothing is shown: %q", row.Hardcover)
+	}
+}
+
+// Creating a collection OF BOOKS must be one durable write. Creating the empty collection and filling it in a second save
+// left an empty twin behind whenever that second write failed, while the caller was told the save failed and the name was
+// free again, so the retry produced a duplicate.
+func TestCreatingACollectionOfBooksIsOneDurableWrite(t *testing.T) {
+	server := editorTestServer(t)
+	store, err := newCollectionStore(filepath.Join(t.TempDir(), "collections.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.collections = store
+	saves := 0
+	collectionSaveHook = func() error {
+		saves++
+		if saves == 2 {
+			return errors.New("disk full")
+		}
+		return nil
+	}
+	defer func() { collectionSaveHook = nil }()
+
+	code, reply := collectionCall(t, server, `{"library":"books","name":"Favourites","ids":["a1","a2"]}`)
+	if code != http.StatusOK || reply["changed"] != float64(2) {
+		t.Fatalf("create with books: %d %v (saves=%d)", code, reply, saves)
+	}
+	if saves != 1 {
+		t.Fatalf("creating a collection of books took %d writes, want 1", saves)
+	}
+	if got := collectionsOf(t, server, "a1"); len(got) != 1 || got[0] != "Favourites" {
+		t.Fatalf("a1 is in %v", got)
 	}
 }
