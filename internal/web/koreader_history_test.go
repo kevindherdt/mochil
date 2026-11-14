@@ -27,7 +27,7 @@ func TestKoReaderContinuePagination(t *testing.T) {
 	positions["removed\x00secret"] = reading.Position{LibraryID: "removed", BookID: "secret", UpdatedAt: 300, Fraction: .5}
 	positions["books\x00finished"] = reading.Position{LibraryID: "books", BookID: "finished", UpdatedAt: 300, Finished: true}
 	positions["books\x00dismissed"] = reading.Position{LibraryID: "books", BookID: "dismissed", UpdatedAt: 300, Dismissed: true}
-	state, err := json.Marshal(map[string]any{"version": 1, "accounts": map[string]any{"reader": positions, "other": map[string]reading.Position{"books\x00b0": {LibraryID: "books", BookID: "b0", UpdatedAt: 300}}}})
+	state, err := json.Marshal(map[string]any{"version": 1, "accounts": map[string]any{"reader": positions, "other": map[string]reading.Position{"books\x00b0": {LibraryID: "books", BookID: "b0", UpdatedAt: 300, Fraction: .5}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

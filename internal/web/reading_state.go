@@ -144,7 +144,14 @@ func (m *multiServer) readingViews(account string, finished bool, libraryID stri
 	// down the history. Grow the window until the page is full or the history ends.
 	fetch := limit
 	for {
-		positions := m.reading.ListLibraryLimit(account, finished, libraryID, fetch)
+		// The in-progress shelf uses the same rule as the device: actually read (not opened on
+		// page one), and not parked as on hold or dropped. Finished books keep the plain list.
+		var positions []reading.Position
+		if finished {
+			positions = m.reading.ListLibraryLimit(account, true, libraryID, fetch)
+		} else {
+			positions = m.reading.ListContinue(account, libraryID, fetch)
+		}
 		out := make([]readingView, 0, min(limit, len(positions)))
 		for _, position := range positions {
 			if view, ok := m.readingView(position); ok {

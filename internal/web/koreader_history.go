@@ -8,7 +8,7 @@ import "net/http"
 func (m *multiServer) serveKoReaderContinue(w http.ResponseWriter, r *http.Request, account string) {
 	offset, limit := koReaderPage(r)
 	library := r.URL.Query().Get("library")
-	positions := m.reading.ListLibraryLimit(account, false, library, 0)
+	positions := m.reading.ListContinue(account, library, 0)
 	entries := make([]koReaderHomeBook, 0, min(limit, len(positions)))
 	total := 0
 	for _, position := range positions {

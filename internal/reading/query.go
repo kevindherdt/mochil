@@ -73,6 +73,40 @@ func (s *Store) ListLimit(account string, finished bool, limit int) []Position {
 
 // ListLibraryLimit returns newest positions for one shelf without cloning or
 // sorting unrelated account history.
+// Started reports whether the reader got somewhere. Opening a book on page one to look at it
+// is not reading, and the continue shelf is only for books actually in progress.
+func (p Position) Started() bool { return p.Fraction > 0 }
+
+// Parked reports whether the reader explicitly put the book aside: on hold, or dropped.
+func (p Position) Parked() bool { return p.Status == StatusOnHold || p.Status == StatusDropped }
+
+// ListContinue returns what the reader is in the middle of: unfinished, not dismissed, not
+// deliberately parked, and actually started — newest reading position first, so the shelf
+// reads as "most recently read".
+func (s *Store) ListContinue(account string, libraryID string, limit int) []Position {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	source := s.data.Accounts[account]
+	candidates := make([]Position, 0, len(source))
+	for _, position := range source {
+		if position.Finished || position.Dismissed || position.Parked() || !position.Started() {
+			continue
+		}
+		if libraryID != "" && position.LibraryID != libraryID {
+			continue
+		}
+		candidates = append(candidates, position)
+	}
+	sort.SliceStable(candidates, func(i, j int) bool { return positionBefore(candidates[i], candidates[j]) })
+	if limit > 0 && len(candidates) > limit {
+		candidates = candidates[:limit]
+	}
+	for index := range candidates {
+		candidates[index] = clonePosition(candidates[index])
+	}
+	return candidates
+}
+
 func (s *Store) ListLibraryLimit(account string, finished bool, libraryID string, limit int) []Position {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
