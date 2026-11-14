@@ -2,6 +2,16 @@
   "entries": [
     {
       "component": "android",
+      "version": "2026.11.126",
+      "date": "2026-11-14",
+      "fixed": [
+        "TV show and movie details now measure the actual title, actions, synopsis and episode cards inside the available screen, including the playback dock, instead of estimating their heights. This fixes reproduced title clipping on constrained screens and after returning from Cast.",
+        "The Cast heading and portraits are kept together: the complete section is visible when it fits, or starts below the fold and is revealed with the remote.",
+        "Movie Play/Resume and watched controls have smaller visuals while retaining 48dp remote targets. Home uses a smaller heading and landscape Continue watching cards to leave more room for the next section."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.125",
       "date": "2026-11-13",
       "fixed": [

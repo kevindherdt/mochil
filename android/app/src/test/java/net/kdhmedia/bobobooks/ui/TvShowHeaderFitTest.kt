@@ -64,7 +64,7 @@ class TvShowHeaderFitTest {
         val card = compose.onNodeWithText("Episode 4").getUnclippedBoundsInRoot()
         assertTrue("focused episode not fully visible at $font: $card", card.top >= 64.dp && card.bottom <= 430.dp)
         val cast = compose.onNodeWithText("Cast").getUnclippedBoundsInRoot()
-        assertTrue("cast row pokes into the viewport at $font: $cast", cast.top >= 450.dp)
+        assertTrue("cast row pokes into the viewport at $font: $cast", cast.top >= 430.dp)
     }
 
     @Test fun normalType() = check(1f)

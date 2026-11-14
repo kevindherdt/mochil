@@ -38,6 +38,12 @@ import net.kdhmedia.bobobooks.ui.theme.AppThemeSelection
 /** Margin kept clear of the panel edge, so the rail and dock survive a TV that overscans. */
 internal val TvScreenInset = 24.dp
 
+/** Shared frame for every TV route, including the live playback dock's reduced viewport. */
+@Composable
+internal fun TvContentFrame(showRail: Boolean, playbackDockVisible: Boolean, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(start = if (showRail) TvNavRailWidth + TvScreenInset else TvScreenInset, bottom = if (showRail && playbackDockVisible) 88.dp else TvScreenInset)) { content() }
+}
+
 private enum class TvRoute { Home, Library, NowPlaying, Settings }
 
 internal enum class TvResumeRefresh { Libraries, Dashboard, VideoProgress }
@@ -111,7 +117,7 @@ internal fun TvConnectedApp(
     val showRail = route != TvRoute.NowPlaying
     // Back from the top of any screen lands on the navigation rail; Back from the rail goes Home.
     val leaveToRail = { railFocus.requestFocus(); Unit }
-    Box(Modifier.fillMaxSize().padding(start = if (showRail) TvNavRailWidth + TvScreenInset else TvScreenInset, bottom = if (showRail && playbackDockVisible) 88.dp else TvScreenInset)) { when (route) {
+    TvContentFrame(showRail, playbackDockVisible) { when (route) {
         TvRoute.Settings -> TvSettingsRoute(loginViewModel, libraryViewModel, appUpdateViewModel, themeSelection, onThemeSelection, leaveToRail)
         TvRoute.NowPlaying -> TvNowPlayingScreen(
             playbackViewModel = playbackViewModel,

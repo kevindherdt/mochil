@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import net.kdhmedia.bobobooks.audio.AudioTrack
 import net.kdhmedia.bobobooks.audio.identityKey
 import net.kdhmedia.bobobooks.catalogue.BookSummary
@@ -108,12 +109,11 @@ internal fun TvHomeScreen(
         // The thing under the remote becomes the screen backdrop, so Home always looks like what you are about to watch.
         TvBackdropEffect(shown?.let { it.backdrop.ifBlank { it.art } }.orEmpty())
         Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 44.dp, top = 28.dp)) {
-            Column(Modifier.fillMaxWidth(.5f).height(132.dp).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(.7f).padding(start = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (shown != null) {
-                    Text(shown.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(shown.title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 28.sp), fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% watched" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
                     if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (shown.overview.isNotBlank()) Text(shown.overview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             LazyColumn(
@@ -178,10 +178,10 @@ private fun <T> TvSection(
             itemsIndexed(values, key = { _, value -> itemKey(value) }) { index, value ->
                 val tileTitle = name(value)
                 // Same card as the library shelves: the art on its own, the title and detail beneath it.
-                Column(Modifier.width(132.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.width(if (square) 132.dp else 176.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TvResumeFrame(
                         tileTitle, { onOpen(value) }, onDismiss?.let { dismiss -> { dismiss(value) } },
-                        Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 2f / 3f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
+                        Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 16f / 9f).then(if (index == 0 && firstFocus != null) Modifier.focusRequester(firstFocus) else Modifier),
                         RoundedCornerShape(12.dp),
                         onFocused = { onFocused(value) },
                     ) {
