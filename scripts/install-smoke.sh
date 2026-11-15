@@ -106,4 +106,42 @@ case "$location" in
 	*) fail "after a restart root went to '$location', want the sign-in page" ;;
 esac
 
-echo "PASS: a fresh install asks for its first account, keeps it across a restart, and never serves the library unauthenticated"
+
+# A backup nobody has restored is a hope, not a backup. Copy the config volume the way a person would
+# (docker cp or a tar of the folder), boot a *second*, untouched container on it, and check that the
+# account and the closed door came with it.
+echo "== restoring the config volume into a fresh container"
+restored="${name}-restored"
+docker volume create "${name}-restore" >/dev/null
+docker run --rm -v "$name-config:/from:ro" -v "${name}-restore:/to" alpine:3.22 \
+	sh -c 'cp -a /from/. /to/' || fail "copying the config volume failed"
+docker run -d --name "$restored" -p "127.0.0.1:$((port + 1)):8080" \
+	-v "${name}-restore:/config" -v "$name-data:/data" -v "$name-books:/books" \
+	"$image" >/dev/null || fail "the restored container did not start"
+restoredPort=$((port + 1))
+ready=0
+i=0
+while [ "$i" -lt 60 ]; do
+	code=$(curl -s -o /dev/null -m 2 -w '%{http_code}' "http://127.0.0.1:$restoredPort/healthz" || true)
+	if [ "$code" = 200 ]; then ready=1; break; fi
+	i=$((i + 1))
+	sleep 1
+done
+[ "$ready" = 1 ] || fail "the restored container never became healthy"
+location=$(curl -s -o /dev/null -m 10 -w '%{redirect_url}' "http://127.0.0.1:$restoredPort/")
+case "$location" in
+	*"/login"*) ;;
+	*) fail "restored install went to '$location', want the sign-in page" ;;
+esac
+# And the account itself survived: sign in with the credentials created earlier.
+jar=$(mktemp)
+csrf=$(curl -s -c "$jar" "http://127.0.0.1:$restoredPort/login" | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -1)
+[ -n "$csrf" ] || fail "restored install served no sign-in form"
+code=$(curl -s -b "$jar" -c "$jar" -o /dev/null -m 20 -w '%{http_code}' -X POST "http://127.0.0.1:$restoredPort/login" \
+	--data-urlencode "csrf=$csrf" --data-urlencode "username=owner" --data-urlencode "password=a long enough password")
+rm -f "$jar"
+[ "$code" = 303 ] || fail "the restored account could not sign in ($code)"
+docker rm -f "$restored" >/dev/null 2>&1 || true
+docker volume rm -f "${name}-restore" >/dev/null 2>&1 || true
+
+echo "PASS: a fresh install asks for its first account, keeps it across a restart and a restore, and never serves the library unauthenticated"
