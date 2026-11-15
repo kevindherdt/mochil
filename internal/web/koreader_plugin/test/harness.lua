@@ -106,7 +106,8 @@ preload("device", {model = "TestReader", home_dir = "/tmp/bobobooks-test-home", 
 -- The widgets the designed page is built from: each keeps what it was given, so a test can read the page back.
 for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container/framecontainer", "ui/widget/verticalgroup",
         "ui/widget/verticalspan", "ui/widget/horizontalspan", "ui/widget/horizontalgroup", "ui/widget/linewidget",
-        "ui/widget/textwidget", "ui/widget/titlebar", "ui/widget/buttontable", "ui/widget/progresswidget", "ui/geometry", "ui/gesturerange"} do
+        "ui/widget/textwidget", "ui/widget/titlebar", "ui/widget/buttontable", "ui/widget/progresswidget", "ui/geometry", "ui/gesturerange",
+        "ui/widget/imagewidget", "ui/widget/textboxwidget"} do
     H.widgetModules = H.widgetModules or {}
     H.widgetModules[name] = function() return {new = function(_, fields) return fields or {} end} end
     if name == "ui/widget/textwidget" then
@@ -181,6 +182,34 @@ function H.widgetText(widget, seen, out)
         elseif type(value) == "table" and key ~= "show_parent" then H.widgetText(value, seen, out) end
     end
     return out
+end
+-- Bytes on disk, or 0 when the file is missing: what a cached file's existence really means.
+function H.fileSize(path)
+    local file = io.open(path, "rb")
+    if not file then return 0 end
+    local size = file:seek("end") or 0
+    file:close()
+    return size
+end
+-- Whether a widget tree holds this text anywhere.
+function H.findText(widget, needle)
+    for _, text in ipairs(H.widgetText(widget)) do
+        if text:find(needle, 1, true) then return true end
+    end
+    return false
+end
+-- The first value stored under this key anywhere in a widget tree (a cover file, say).
+function H.findValue(widget, key, seen)
+    seen = seen or {}
+    if type(widget) ~= "table" or seen[widget] then return nil end
+    seen[widget] = true
+    if widget[key] ~= nil then return widget[key] end
+    for name, value in pairs(widget) do
+        if type(value) == "table" and name ~= "show_parent" then
+            local found = H.findValue(value, key, seen)
+            if found ~= nil then return found end
+        end
+    end
 end
 -- The first button (anything with a text and a callback) with this text.
 function H.findButton(widget, text, seen)

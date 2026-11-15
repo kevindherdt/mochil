@@ -1696,6 +1696,54 @@ test("the settings page offers the parked shelf, and it asks only for parked boo
     assert(rowNamed(page, "On hold and dropped"), "the Library section should offer the parked shelf")
 end)
 
+test("the book dialog shows the cover, fetched once and cached", function()
+    local plugin = H.newPlugin()
+    local book = {id = "a1", library = "books", title = "Dune", format = "epub", authors = {"Frank Herbert"}}
+    H.respond = function() return 200, "\255\216\255\224cover-bytes" end
+    local cover = plugin:coverFile(book, true)
+    assert(cover, "the cover should be cached")
+    assert(H.fileSize(cover) > 0, "the cached cover should not be empty")
+    local before = #H.requests
+    assert(plugin:coverFile(book, true) == cover, "the cached cover should be returned")
+    assert(#H.requests == before, "a cached cover must not be fetched again")
+end)
+
+test("a cover that is really an HTML error page is not cached", function()
+    local plugin = H.newPlugin()
+    local book = {id = "html-not-a-cover", library = "books", title = "Dune", format = "epub"}
+    H.respond = function() return 200, "<html><body>login</body></html>" end
+    assert(plugin:coverFile(book, true) == nil, "an HTML body is not a cover")
+    assert(H.fileSize(plugin:coverTarget(book)) == 0, "nothing should be cached")
+end)
+
+test("a book the server has no cover for is not asked again on every open", function()
+    local plugin = H.newPlugin()
+    local book = {id = "no-artwork", library = "books", title = "Emma", format = "epub"}
+    H.respond = function() return 404, "" end
+    assert(plugin:coverFile(book, true) == nil, "no cover means no cover")
+    local asked = #H.requests
+    assert(plugin:coverFile(book, true) == nil, "still no cover")
+    assert(#H.requests == asked, "the miss should be remembered, not re-asked")
+end)
+
+test("the dialog carries the cover above the title, and falls back to plain text without one", function()
+    local plugin = H.newPlugin()
+    local book = {id = "a1", library = "books", title = "Dune", format = "epub", authors = {"Frank Herbert"}}
+    H.respond = function() return 200, "\255\216\255\224cover-bytes" end
+    plugin:showBook(book)
+    local dialog = H.shown[#H.shown]
+    assert(H.findValue(dialog, "file") == plugin:coverTarget(book), "the cover should be in the dialog")
+    assert(H.findText(dialog, "Dune"), "the title should still be there")
+    assert(H.findText(dialog, "Close"), "the buttons should still be there")
+
+    -- A book whose cover the server does not have keeps the plain dialog it always had.
+    H.shown = {}
+    H.respond = function() return 404, "" end
+    plugin:showBook({id = "a2", library = "books", title = "Emma", format = "epub"})
+    local plain = H.shown[#H.shown]
+    assert(type(plain.title) == "string" and plain.title:find("Emma", 1, true), "the plain dialog should still open")
+end)
+
 test("the parked shelf lists a held book with its status and opens it", function()
     local plugin = H.newPlugin()
     H.respond = function() return 200, H.encode{total = 1, continue = {{book = {id = "a1", library = "books", title = "Dune", status = "on_hold", authors = {"Frank Herbert"}, format = "epub"}, title = "Dune", fraction = .4}}} end

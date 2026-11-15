@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.18.0"
+BoboBooks.release = "1.19.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -1849,6 +1849,110 @@ function BoboBooks:setBookFinished(book, finished)
 end
 
 
+-- The dialog shows the cover the browser shows: one file per book, fetched once and reused. Cover
+-- fetching is best-effort by design - a server without artwork, an expired pairing or a KOReader
+-- too old for the widgets all fall back to the plain text dialog rather than a dead end.
+function BoboBooks:coverTarget(book)
+    return BoboBooks.downloadRoot() .. "/covers/" .. url_encode(book.library) .. "_" .. url_encode(book.id) .. ".cover"
+end
+
+function BoboBooks.readFilePrefix(path, count)
+    local file = io.open(path, "rb")
+    if not file then return nil end
+    local prefix = file:read(count)
+    file:close()
+    return prefix
+end
+
+function BoboBooks.fileSize(path)
+    local file = io.open(path, "rb")
+    if not file then return 0 end
+    local size = file:seek("end") or 0
+    file:close()
+    return size
+end
+
+-- A 200 carrying an HTML error page would otherwise be cached and "rendered" as a broken cover.
+function BoboBooks.looksLikeImage(path)
+    local prefix = BoboBooks.readFilePrefix(path, 12) or ""
+    return prefix:sub(1, 3) == "\255\216\255" -- JPEG
+        or prefix:sub(1, 8) == "\137PNG\13\10\26\10" -- PNG
+        or prefix:sub(1, 3) == "GIF"
+        or (prefix:sub(1, 4) == "RIFF" and prefix:sub(9, 12) == "WEBP")
+end
+
+-- A book with no artwork would otherwise be asked for again on every open; remember the miss for a
+-- month, which is long enough to matter and short enough that new artwork is picked up eventually.
+BoboBooks.COVER_MISS_SECONDS = 30 * 24 * 60 * 60
+
+function BoboBooks:coverMissed(path)
+    local marker = path .. ".none"
+    local file = io.open(marker, "r")
+    if not file then return false end
+    local stamp = tonumber(file:read("*all") or "")
+    file:close()
+    return stamp ~= nil and (os.time() - stamp) < BoboBooks.COVER_MISS_SECONDS
+end
+
+function BoboBooks:rememberCoverMiss(path)
+    local file = io.open(path .. ".none", "w")
+    if not file then return end
+    file:write(tostring(os.time()))
+    file:close()
+end
+
+function BoboBooks:coverFile(book, fetch)
+    if not book or not book.id or not book.library then return nil end
+    local path = self:coverTarget(book)
+    if BoboBooks.fileSize(path) > 0 then return path end
+    if not fetch or self:coverMissed(path) then return nil end
+    local directory = path:match("^(.*)/[^/]*$")
+    if directory and not util.pathExists(directory) then util.makePath(directory) end
+    local part = path .. ".part"
+    local file = io.open(part, "wb")
+    if not file then return nil end
+    socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT or 15, socketutil.FILE_TOTAL_TIMEOUT or 60)
+    local called, reply, answer = pcall(http.request, {
+        url = config.server_url .. "/api/koreader/v1/cover/" .. url_encode(book.library) .. "/" .. url_encode(book.id),
+        method = "GET", sink = ltn12.sink.file(file), headers = {Authorization = "Bearer " .. config.token},
+    })
+    socketutil:reset_timeout()
+    if not called or tonumber(answer) ~= 200 or not BoboBooks.looksLikeImage(part) then
+        pcall(os.remove, part)
+        if called and tonumber(answer) == 404 then self:rememberCoverMiss(path) end
+        return nil
+    end
+    if not os.rename(part, path) then pcall(os.remove, part) return nil end
+    return path
+end
+
+-- The cover above a title, its lines and the same buttons ButtonDialog would have shown. Returns nil
+-- when this KOReader cannot build it, so the caller keeps the plain dialog it has always shown.
+function BoboBooks:bookDialogWidget(lines, buttons, cover)
+    local Screen = require("device").screen
+    local width = math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.9)
+    local ok, widget = pcall(function()
+        local FrameContainer = require("ui/widget/container/framecontainer")
+        local VerticalGroup = require("ui/widget/verticalgroup")
+        local VerticalSpan = require("ui/widget/verticalspan")
+        local ImageWidget = require("ui/widget/imagewidget")
+        local TextBoxWidget = require("ui/widget/textboxwidget")
+        local ButtonTable = require("ui/widget/buttontable")
+        local image = ImageWidget:new{file = cover, width = math.floor(width * 0.6),
+            height = math.floor(Screen:getHeight() * 0.32), scale_factor = 0}
+        return FrameContainer:new{margin = Screen:scaleBySize(6), padding = Screen:scaleBySize(6), bordersize = 0,
+            VerticalGroup:new{align = "center", image, VerticalSpan:new{width = Screen:scaleBySize(6)},
+                TextBoxWidget:new{text = table.concat(lines, "\n"), width = width - 20, alignment = "center"},
+                VerticalSpan:new{width = Screen:scaleBySize(4)},
+                ButtonTable:new{buttons = buttons, width = width - 20, zero_sep = true}}}
+    end)
+    if not ok then return nil end
+    -- Same shape ButtonDialog has: the buttons and the text, so nothing else has to know which
+    -- dialog it is looking at.
+    widget.buttons, widget.title = buttons, table.concat(lines, "\n")
+    return widget
+end
+
 -- The reader's own label for a book, on top of finished/unfinished. "reading" clears a parked
 -- label, "read" marks it finished, and both on hold and dropped take it off the continue shelf.
 local STATUS_LABELS = {reading = _("Reading"), on_hold = _("On hold"), dropped = _("Dropped"), read = _("Read"), unread = _("Unread")}
@@ -2025,7 +2129,11 @@ function BoboBooks:showBook(book)
         self:showStatusChoices(book)
     end}}
     buttons[#buttons + 1] = {{text = _("Close"), callback = close}}
-    dialog = ButtonDialog:new{title = table.concat(lines, "\n"), buttons = buttons}
+    -- The cover is fetched once per book and cached beside the downloads; without one - no artwork,
+    -- expired pairing, older KOReader - the dialog is exactly what it always was.
+    local cover = self:coverFile(book, true)
+    dialog = (cover and self:bookDialogWidget(lines, buttons, cover))
+        or ButtonDialog:new{title = table.concat(lines, "\n"), buttons = buttons}
     UIManager:show(dialog)
 end
 

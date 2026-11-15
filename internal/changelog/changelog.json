@@ -2,6 +2,17 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.102",
+      "date": "2026-11-15",
+      "new": [
+        "KOReader: the book dialog now shows the cover above the title, so you can tell two editions of the same book apart before opening either. The image is fetched once and cached beside the downloads; a book the server has no artwork for is remembered for a month instead of being asked again on every open, and any failure - no artwork, an expired pairing, a KOReader too old for the widgets - falls back to the plain text dialog."
+      ],
+      "changes": [
+        "KOReader plugin 1.19.0: a cover that arrives as an HTML login page is rejected rather than cached as a broken image."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.101",
       "date": "2026-11-15",
       "new": [

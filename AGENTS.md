@@ -83,7 +83,7 @@ long before the KOReader plugin did, and the wasted round-trip came from greppin
 | Parked shelf (on hold + dropped) | via the reading lists | yes — `DashboardClient.held()` → `/api/android/v1/reading?held=true` | yes — Library → "On hold and dropped" → `/api/koreader/v1/continue?held=true` |
 | Continue shelf rule (started, not finished/dismissed/parked, newest first) | yes | yes | yes |
 | Reading statistics | server `/api/koreader/v1/stats` | reader chrome + stats panel | plugin menu "Reading statistics" |
-| Book cover in the dialog | n/a | n/a | **no** — `/api/koreader/v1/cover/<lib>/<book>` exists, the plugin does not render it yet |
+| Book cover in the dialog | n/a | n/a | yes — `coverFile()` caches under `<downloads>/covers/`, `bookDialogWidget()` draws it, `ButtonDialog` is the fallback |
 
 All three continue lists share ONE server decision — `reading.ListContinue` — so a rule change
 lands everywhere at once. Do not re-implement the filter per client.
