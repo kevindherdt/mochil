@@ -1,13 +1,17 @@
-# The install a stranger should get: pull an image, name three folders, start.
+# The install a stranger should get: one file, three folders, one command.
 #
 #   docker compose up -d
 #
-# No clone, no build, no environment variables, no config file. The server starts with an empty
-# catalogue and the settings page explains what to add. Point the three volumes at your own
-# folders — the left-hand paths are the only things you normally edit.
+# `build:` makes this work from a checkout today. `image:` names the same image so that, once a
+# release is tagged and published, `docker compose pull` fetches it instead of compiling — this file
+# does not have to change. No environment variables are required: the server starts with no account
+# and no library, asks for the first account, then sends you to settings to add a folder.
 services:
-  mochil:
-    image: ghcr.io/kdhmedia/opdshelf:latest
+  app:
+    image: ghcr.io/OWNER/REPO:latest
+    build:
+      context: .
+      dockerfile: Containerfile
     restart: unless-stopped
     ports:
       - "8099:8080"
@@ -16,8 +20,8 @@ services:
       - ./config:/config        # settings the app writes; back this up
       - ./data:/data            # caches that can be deleted and rebuilt
     environment:
-      # Leave both empty and the web UI opens without a password — fine behind your own network,
-      # not fine on the public internet. Set them and every browser, phone and reader signs in.
+      # The sign-in can be chosen here instead of on the first-run page. Both empty is fine: the
+      # server asks for the first account and keeps the library closed until it exists.
       OPDSHELF_USERNAME: "${OPDSHELF_USERNAME:-}"
       OPDSHELF_PASSWORD: "${OPDSHELF_PASSWORD:-}"
       # Run as the owner of ./books so files the app writes stay editable by you.

@@ -88,8 +88,10 @@ func updated(books []catalog.Book) string {
 			latest = book.Modified
 		}
 	}
+	// An empty catalogue is a first-run state, not a 1970 archive: readers treat an epoch-dated feed
+	// as a broken server, and anything caching by date would keep asking for it.
 	if latest.IsZero() {
-		latest = time.Unix(0, 0)
+		latest = time.Now()
 	}
 	return latest.UTC().Format(time.RFC3339)
 }

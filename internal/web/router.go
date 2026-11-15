@@ -27,6 +27,13 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case isJellyfinPath(r.URL.Path):
 		m.jellyfin(w, r)
 	case r.URL.Path == "/":
+		// A browser on an install with nothing configured gets sent to settings, where a folder can
+		// be added, instead of an empty shelf with no visible next step. OPDS clients never ask for
+		// this path — the feeds live under /opds.
+		if len(m.libraries) == 0 && strings.Contains(r.Header.Get("Accept"), "text/html") {
+			http.Redirect(w, r, "/#/settings", http.StatusSeeOther)
+			return
+		}
 		m.app(w, r)
 	case r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest":
 		m.pwaFile(w, r)

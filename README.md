@@ -27,26 +27,22 @@ and anti-monolith requirements are in
 For a native Debian container deployment, see
 [docs/DEBIAN_INCUS.md](docs/DEBIAN_INCUS.md).
 
-## Install without cloning
+## The smallest install
 
-Three folders and one file. Save this as `compose.yaml` next to your media, adjust the
-left-hand paths, and run `docker compose up -d`:
+Three folders and one file. Copy [`example/compose.yaml`](example/compose.yaml) next to your media,
+adjust the left-hand paths, and run `docker compose up -d`. It builds from the checkout today and
+pulls `ghcr.io/OWNER/REPO:latest` once releases are published, so the file never has to change.
 
-```yaml
-services:
-  mochil:
-    image: ghcr.io/kdhmedia/opdshelf:latest
-    restart: unless-stopped
-    ports: ["8099:8080"]
-    volumes:
-      - ./books:/books
-      - ./config:/config
-      - ./data:/data
-```
+**What happens on first run, and why you do not need to read any of this first:**
 
-The server starts with an empty catalogue and the settings page explains what to add. Set
-`OPDSHELF_USERNAME` and `OPDSHELF_PASSWORD` to require a sign-in — leave them unset only
-behind your own network. The same file with comments is in [`example/compose.yaml`](example/compose.yaml).
+1. The server starts with no account and no library.
+2. The browser gets one page: **Create your account**. No environment variables are required, and
+   the library is not served to anyone until that account exists.
+3. After signing in, an install with no library goes straight to **Settings**, where a folder can be
+   added. No JSON editing, no restart.
+4. Public exposure: set `OPDSHELF_USERNAME`/`OPDSHELF_PASSWORD`, or keep the port on your own
+   network. Leaving an install open on the internet is possible only by asking for it with
+   `OPDSHELF_ALLOW_OPEN=1`.
 
 `scripts/install-smoke.sh` proves this path: it boots the image against empty volumes with no
 configuration and checks that the app serves a usable catalogue, then that it comes back after a
