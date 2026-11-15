@@ -79,6 +79,13 @@ A new APK file under `artifacts/releases/` is served through a mount, so repoint
 The version the app is offered (`/api/android/v1/app`) comes from `internal/web/android_distribution.go`
 compiled into the binary, so a version bump shipped with plain `up -d` serves the new APK while still
 advertising the old versionCode, and every client correctly decides there is nothing to update.
+
+An Android release bumps **two** files, and forgetting the second is silent: `android_distribution.go`
+is what the server advertises, `android/app/build.gradle.kts` (`versionCode`/`versionName`) is what is
+*inside* the APK. Bump only the first and the freshly built APK still installs as the old version, so
+a device that checks and installs sees no change. Verify the artifact, not the build log:
+`aapt2 dump badging <apk> | head -1` must show the new code and name.
+
 Any change under `internal/` needs `up -d --build`. Verify the *binary*, not just the mount:
 `docker exec opds-opdshelf-1 grep -ac "<new version>" /opdshelf` must be non-zero.
 
