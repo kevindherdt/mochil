@@ -82,6 +82,26 @@ advertising the old versionCode, and every client correctly decides there is not
 Any change under `internal/` needs `up -d --build`. Verify the *binary*, not just the mount:
 `docker exec opds-opdshelf-1 grep -ac "<new version>" /opdshelf` must be non-zero.
 
+## First run and the open-library switch
+
+A server with no credentials in the environment has **no account store** and serves `/setup` only:
+`GET /` 303s there, and everything else follows. Posting the form creates the administrator in
+`<dir of ReadingState>/accounts.json` and the install becomes an ordinary sign-in from then on.
+`OPDSHELF_ALLOW_OPEN=1` (or `MultiConfig.AllowOpen`) restores the old behaviour — the library with no
+sign-in — for installs deliberately behind their own proxy.
+
+Two things that bit during this change, worth not repeating:
+- **Do not open an empty account store just to have one.** `m.accounts != nil` is treated as "an
+  account exists" by the device-token guard (a missing identity reads as a disabled account, 401) and
+  by administrator checks (403). A fresh install therefore keeps `accounts` nil and remembers only
+  where the file *will* go (`firstRunAccountsPath`).
+- **Tests that exercise HTTP, not the door, need `AllowOpen: true`** in their `MultiConfig`, or
+  `t.Setenv("OPDSHELF_ALLOW_OPEN", "1")` for the `cmd/opdshelf` ones. The three setup tests in
+  `setup_test.go` deliberately do not.
+
+`scripts/install-smoke.sh` is the contract this all serves: a fresh install asks for its first
+account, keeps it across a restart, and never serves the library unauthenticated.
+
 ## Clients — what each surface already has
 
 Check this before "adding" a feature to a client. Two of the three already had reading status
