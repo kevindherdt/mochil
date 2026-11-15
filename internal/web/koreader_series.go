@@ -1,6 +1,7 @@
 package web
 
 import (
+	"math"
 	"net/http"
 	"net/url"
 	"sort"
@@ -65,6 +66,11 @@ func (m *multiServer) serveKoReaderSeries(w http.ResponseWriter, r *http.Request
 // from an unordered set is worse than none.
 func seriesNeighbours(books []catalog.Book, book catalog.Book) (previous, next catalog.Book, ok bool) {
 	if book.Series == "" || book.SeriesIndex == nil {
+		return catalog.Book{}, catalog.Book{}, false
+	}
+	// A NaN index compares false against everything, so ordering would silently stop being total and
+	// this book would have no neighbours at all. Treat it as unordered instead of guessing.
+	if math.IsNaN(*book.SeriesIndex) {
 		return catalog.Book{}, catalog.Book{}, false
 	}
 	var siblings []catalog.Book

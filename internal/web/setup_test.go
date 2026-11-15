@@ -179,3 +179,37 @@ func TestSetupLocksOutAfterRepeatedFailures(t *testing.T) {
 		t.Fatalf("attempt after the lock-out = %d, want 429", code)
 	}
 }
+
+// A rejected first attempt (a password the policy refuses) must not leave the install unable to try
+// again: the store is opened but not written until an account exists.
+func TestASecondAttemptWorksAfterTheFirstIsRejected(t *testing.T) {
+	dir := t.TempDir()
+	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(dir, "reading.json")},
+		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}},
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(password string) int {
+		page := httptest.NewRecorder()
+		handler.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/setup", nil))
+		form := url.Values{"csrf": {csrfToken(t, page.Body.String())}, "username": {"owner"},
+			"password": {password}, "confirm": {password}}
+		response := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, "/setup", strings.NewReader(form.Encode()))
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		handler.ServeHTTP(response, request)
+		return response.Code
+	}
+	if code := post("short"); code != http.StatusBadRequest {
+		t.Fatalf("a password the policy refuses = %d, want 400", code)
+	}
+	if code := post("a long enough password"); code != http.StatusSeeOther {
+		t.Fatalf("the second attempt = %d, want 303", code)
+	}
+	root := httptest.NewRecorder()
+	handler.ServeHTTP(root, httptest.NewRequest(http.MethodGet, "/", nil))
+	if root.Header().Get("Location") != "/login?next=%2F" && !strings.HasPrefix(root.Header().Get("Location"), "/login") {
+		t.Fatalf("after a successful second attempt root = %q", root.Header().Get("Location"))
+	}
+}

@@ -20,16 +20,16 @@ func (m *multiServer) publicBase(r *http.Request) string {
 	if r.TLS != nil {
 		scheme = "https"
 	}
-	// A reverse proxy terminates TLS, so trust the forwarded scheme only as far as it is a choice
-	// between two values we would accept anyway.
-	switch forwarded := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto"))); forwarded {
-	case "https":
+	// A reverse proxy terminates TLS, so a forwarded "https" is believed — but never a forwarded
+	// "http": letting a client ask for cleartext would hand a device or a verification link an
+	// address that downgrades a connection the server is actually serving over TLS.
+	if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
 		scheme = "https"
-	case "http":
-		scheme = "http"
 	}
 	host := strings.TrimSpace(r.Host)
-	if host == "" {
+	// Only a bare host:port is acceptable. A Host carrying credentials, a path or whitespace would
+	// otherwise be echoed into a link a person is asked to open.
+	if host == "" || strings.ContainsAny(host, "/\\?#@ 	") {
 		return ""
 	}
 	return scheme + "://" + host
