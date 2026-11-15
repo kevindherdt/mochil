@@ -82,7 +82,7 @@ long before the KOReader plugin did, and the wasted round-trip came from greppin
 | Set reading status (reading / read / on hold / dropped / unread) | yes — `book-status.js` → `POST /api/reading/<lib>/<book>/status` | yes — `ReadingStatus.kt` | yes — book dialog "Set status…" → `PUT /api/koreader/v1/status/<lib>/<book>` |
 | Parked shelf (on hold + dropped) | via the reading lists | yes — `DashboardClient.held()` → `/api/android/v1/reading?held=true` | yes — Library → "On hold and dropped" → `/api/koreader/v1/continue?held=true` |
 | Continue shelf rule (started, not finished/dismissed/parked, newest first) | yes | yes | yes |
-| Download queue with progress | n/a | n/a | yes — `queueBook()` → one at a time, byte progress from `book.size`, failed item does not stop the queue |
+| Download queue with progress | n/a | yes — `LibraryViewModel.queueBook()` (sequential, `DownloadQueue.kt` helpers), banner via `OpeningBanner`; no separate queue screen yet | yes — `queueBook()` → one at a time, byte progress from `book.size`, failed item does not stop the queue |
 | Next volume of a series in the dialog | n/a | n/a | yes — `GET /api/koreader/v1/series/<lib>/<book>` → `seriesNeighbours()`, row shown only for books with a series |
 | Reading statistics | server `/api/koreader/v1/stats` | reader chrome + stats panel | plugin menu "Reading statistics" |
 | Book cover in the dialog | n/a | n/a | yes — `coverFile()` caches under `<downloads>/covers/`, `bookDialogWidget()` draws it, `ButtonDialog` is the fallback |

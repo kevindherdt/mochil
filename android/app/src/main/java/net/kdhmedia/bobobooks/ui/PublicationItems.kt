@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,7 +62,14 @@ import net.kdhmedia.bobobooks.catalogue.catalogueItemIdentityKey
 import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
 
 @Composable
-internal fun BookDetail(book: BookSummary, coverUrl: String?, header: String?, onBack: () -> Unit) {
+internal fun BookDetail(
+    book: BookSummary,
+    coverUrl: String?,
+    header: String?,
+    onBack: () -> Unit,
+    onQueue: (BookSummary) -> Unit,
+    queued: Boolean,
+) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to books") }
@@ -87,6 +95,11 @@ internal fun BookDetail(book: BookSummary, coverUrl: String?, header: String?, o
                 HorizontalDivider()
                 Text("About this book", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(book.description, style = MaterialTheme.typography.bodyLarge)
+            }
+            // Queuing is separate from reading on purpose: the reader may be lining up three books to
+            // fetch in the background rather than opening this one now.
+            OutlinedButton(onClick = { onQueue(book) }, enabled = !queued, modifier = Modifier.fillMaxWidth()) {
+                Text(if (queued) "In the download queue" else "Add to download queue")
             }
         }
     }

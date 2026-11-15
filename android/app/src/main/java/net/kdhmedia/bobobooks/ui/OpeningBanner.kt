@@ -14,18 +14,31 @@ import net.kdhmedia.bobobooks.catalogue.LibraryViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.catalogue.LibraryState
+import net.kdhmedia.bobobooks.catalogue.activeDownload
+import net.kdhmedia.bobobooks.catalogue.downloadQueueBannerText
 
 /** Says that a book is being fetched to open, with how far it has got, so a slow open never looks like nothing happened. */
 @Composable
 fun OpeningBanner(state: LibraryState, modifier: Modifier = Modifier) {
-    if (state.openingBookId == null) return
+    // Opening a book wins the banner: the reader is waiting on that one. The queue shows otherwise,
+    // so a background download is never silent.
+    val queueText = if (state.openingBookId == null) downloadQueueBannerText(state.downloadQueue) else null
+    if (state.openingBookId == null && queueText == null) return
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondaryContainer, tonalElevation = 3.dp) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
-            Text(openingText(state), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            if (state.openingTotal > 0) {
-                LinearProgressIndicator(progress = { (state.openingDone.toFloat() / state.openingTotal).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-            } else {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+            Text(
+                queueText ?: openingText(state),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            val active = activeDownload(state.downloadQueue)
+            when {
+                state.openingTotal > 0 ->
+                    LinearProgressIndicator(progress = { (state.openingDone.toFloat() / state.openingTotal).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                state.openingBookId != null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                active != null && active.total > 0 ->
+                    LinearProgressIndicator(progress = { (active.done.toFloat() / active.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                else -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
             }
         }
     }

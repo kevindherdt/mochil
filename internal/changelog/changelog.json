@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.133",
+      "date": "2026-11-15",
+      "new": [
+        "Books can now be lined up for download. \"Add to download queue\" on a book's details fetches it one at a time in the order you added them, so three books for a trip can be collected while you keep browsing instead of waiting through each download. The banner at the top shows which book is arriving, how much of it has arrived and how many are still queued, and keeps showing while you move around the app. A book that fails is marked with its reason and the queue carries on with the rest."
+      ],
+      "changes": [
+        "Android versionCode 416."
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.104",
       "date": "2026-11-15",

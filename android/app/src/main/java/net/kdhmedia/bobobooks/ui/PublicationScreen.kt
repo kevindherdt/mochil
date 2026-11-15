@@ -83,6 +83,8 @@ fun PublicationScreen(
     onCloseCollection: () -> Unit,
     onRetrySeries: () -> Unit,
     onReadBook: (BookSummary) -> Unit,
+    onQueueBook: (BookSummary) -> Unit,
+    queuedBook: (BookSummary) -> Boolean,
     onCloseBook: () -> Unit,
     onSearch: (String) -> Unit,
     onBucket: (String) -> Unit,
@@ -102,14 +104,17 @@ fun PublicationScreen(
                 }
                 VerticalDivider()
                 Box(Modifier.weight(.57f)) {
-                    state.selectedBook?.let { BookDetail(it, coverUrl(it), authorizationHeader, onCloseBook) }
+                    state.selectedBook?.let {
+                        BookDetail(it, coverUrl(it), authorizationHeader, onCloseBook, onQueueBook, queuedBook(it))
+                    }
                         ?: state.selectedSeries?.let { SeriesDetail(it, state, coverUrl, authorizationHeader, onCloseSeries, onRetrySeries, onLoadMore, onReadBook, collectionActions) }
                         ?: state.selectedAuthor?.let { AuthorDetail(it, state, coverUrl, authorizationHeader, onCloseAuthor, onRetrySeries, onLoadMore, onReadBook, collectionActions) }
                 }
             }
         } else if (state.selectedBook != null) {
             BackHandler(onBack = onCloseBook)
-            BookDetail(requireNotNull(state.selectedBook), coverUrl(requireNotNull(state.selectedBook)), authorizationHeader, onCloseBook)
+            val open = requireNotNull(state.selectedBook)
+            BookDetail(open, coverUrl(open), authorizationHeader, onCloseBook, onQueueBook, queuedBook(open))
         } else if (state.selectedSeries != null) {
             BackHandler(onBack = onCloseSeries)
             SeriesDetail(requireNotNull(state.selectedSeries), state, coverUrl, authorizationHeader, onCloseSeries, onRetrySeries, onLoadMore, onReadBook, collectionActions)

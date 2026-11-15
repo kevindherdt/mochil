@@ -362,6 +362,70 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Adds a book to the download queue. It is deliberately not "download and open": the reader may
+     * want three books for the train, and the first one should not hold the screen hostage.
+     */
+    fun queueBook(book: BookSummary) {
+        val credential = credential ?: return update { copy(openError = "This device is no longer connected.") }
+        val state = mutableState.value
+        if (isQueued(state.downloadQueue, book)) return
+        if (PublicationDownloadStore(getApplication()).find(book.libraryId, book.id) != null) {
+            return update { copy(openError = "${book.title} is already on this device.") }
+        }
+        update { copy(downloadQueue = downloadQueue + DownloadQueueItem(book)) }
+        pumpDownloadQueue(credential)
+    }
+
+    fun removeQueued(book: BookSummary) {
+        val key = "${book.libraryId}:${book.id}"
+        update { copy(downloadQueue = downloadQueue.filterNot { it.key == key && it.state == DownloadQueueState.Waiting }) }
+    }
+
+    fun clearFinishedDownloads() = update { copy(downloadQueue = withoutFinishedDownloads(downloadQueue)) }
+
+    /**
+     * Fetches the first waiting book and calls itself when it finishes, so exactly one transfer runs
+     * at a time and a failure never stops the books behind it.
+     */
+    private fun pumpDownloadQueue(credential: DeviceCredential) {
+        if (queueWorkerRunning) return
+        val next = nextWaitingDownload(mutableState.value.downloadQueue) ?: return
+        queueWorkerRunning = true
+        updateDownloadQueue(next.key) { it.copy(state = DownloadQueueState.Downloading, done = 0, total = 0, error = null) }
+        viewModelScope.launch {
+            var reported = 0L
+            runCatching {
+                // The opener downloads the file and records it; the Intent it returns is for "read now",
+                // which a queued book does not need yet. Reusing it keeps one download path, not two.
+                opener.prepare(credential, next.book, nextBookAfter(next.book)) { done, total ->
+                    val now = System.currentTimeMillis()
+                    if (now - reported >= 250) {
+                        reported = now
+                        updateDownloadQueue(next.key) { it.copy(done = done, total = total) }
+                    }
+                }
+            }
+                .onSuccess {
+                    updateDownloadQueue(next.key) { item -> item.copy(state = DownloadQueueState.Done, done = item.total) }
+                    updateDownloadedBooks()
+                }
+                .onFailure { failure ->
+                    val reason = failure.message ?: "Could not download this book."
+                    updateDownloadQueue(next.key) { item -> item.copy(state = DownloadQueueState.Failed, error = reason) }
+                }
+            queueWorkerRunning = false
+            // A refused book stays in the list with its reason and the queue moves on.
+            pumpDownloadQueue(credential)
+        }
+    }
+
+    private fun updateDownloadQueue(key: String, transform: (DownloadQueueItem) -> DownloadQueueItem) {
+        update { copy(downloadQueue = withDownloadUpdate(downloadQueue, key, transform)) }
+    }
+
+    private var queueWorkerRunning = false
+
     fun search(query: String) {
         val library = mutableState.value.selected ?: return
         val normalized = query.trim()
