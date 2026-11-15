@@ -14,9 +14,9 @@ import net.kdhmedia.bobobooks.auth.DeviceSessionEvents
 
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
     private val navigation = LibraryNavigationStore(application)
-    private val credential = DeviceCredentialStore(application).load()
+    internal val credential = DeviceCredentialStore(application).load()
     private val catalogue = PublicationCatalogueRepository()
-    private val opener = PublicationOpener(application)
+    internal val opener = PublicationOpener(application)
     private val downloads = PublicationDownloadStore(application)
     private val visibility = LibraryVisibilityStore(application)
     private val contentRequests = LibraryRequestGeneration()
@@ -25,7 +25,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private var offlineGrouping: PublicationGrouping? = null
     private var summaryRefreshInFlight = false
     private var summaryRetryPending = false
-    private val mutableState = MutableStateFlow(LibraryState())
+    internal val mutableState = MutableStateFlow(LibraryState())
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
 	private var lastLibraryRefreshAt = 0L
 
@@ -346,7 +346,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             var reported = 0L
             runCatching {
-                opener.prepare(saved, book, nextBookAfter(book)) { done, total ->
+                opener.prepare(saved, book, nextBookInState(mutableState.value, book)) { done, total ->
                     // A few updates a second are plenty for a progress line.
                     val now = System.currentTimeMillis()
                     if (now - reported >= 250) { reported = now; update { copy(openingDone = done, openingTotal = total) } }
@@ -362,70 +362,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /**
-     * Adds a book to the download queue. It is deliberately not "download and open": the reader may
-     * want three books for the train, and the first one should not hold the screen hostage.
-     */
-    fun queueBook(book: BookSummary) {
-        val credential = credential ?: return update { copy(openError = "This device is no longer connected.") }
-        val state = mutableState.value
-        if (isQueued(state.downloadQueue, book)) return
-        if (PublicationDownloadStore(getApplication()).find(book.libraryId, book.id) != null) {
-            return update { copy(openError = "${book.title} is already on this device.") }
-        }
-        update { copy(downloadQueue = downloadQueue + DownloadQueueItem(book)) }
-        pumpDownloadQueue(credential)
-    }
+    /** Everything about the download queue lives in its own file; these are the entry points. */
+    internal val downloadQueue = LibraryDownloads(this)
 
-    fun removeQueued(book: BookSummary) {
-        val key = "${book.libraryId}:${book.id}"
-        update { copy(downloadQueue = downloadQueue.filterNot { it.key == key && it.state == DownloadQueueState.Waiting }) }
-    }
-
-    fun clearFinishedDownloads() = update { copy(downloadQueue = withoutFinishedDownloads(downloadQueue)) }
-
-    /**
-     * Fetches the first waiting book and calls itself when it finishes, so exactly one transfer runs
-     * at a time and a failure never stops the books behind it.
-     */
-    private fun pumpDownloadQueue(credential: DeviceCredential) {
-        if (queueWorkerRunning) return
-        val next = nextWaitingDownload(mutableState.value.downloadQueue) ?: return
-        queueWorkerRunning = true
-        updateDownloadQueue(next.key) { it.copy(state = DownloadQueueState.Downloading, done = 0, total = 0, error = null) }
-        viewModelScope.launch {
-            var reported = 0L
-            runCatching {
-                // The opener downloads the file and records it; the Intent it returns is for "read now",
-                // which a queued book does not need yet. Reusing it keeps one download path, not two.
-                opener.prepare(credential, next.book, nextBookAfter(next.book)) { done, total ->
-                    val now = System.currentTimeMillis()
-                    if (now - reported >= 250) {
-                        reported = now
-                        updateDownloadQueue(next.key) { it.copy(done = done, total = total) }
-                    }
-                }
-            }
-                .onSuccess {
-                    updateDownloadQueue(next.key) { item -> item.copy(state = DownloadQueueState.Done, done = item.total) }
-                    updateDownloadedBooks()
-                }
-                .onFailure { failure ->
-                    val reason = failure.message ?: "Could not download this book."
-                    updateDownloadQueue(next.key) { item -> item.copy(state = DownloadQueueState.Failed, error = reason) }
-                }
-            queueWorkerRunning = false
-            // A refused book stays in the list with its reason and the queue moves on.
-            pumpDownloadQueue(credential)
-        }
-    }
-
-    private fun updateDownloadQueue(key: String, transform: (DownloadQueueItem) -> DownloadQueueItem) {
-        update { copy(downloadQueue = withDownloadUpdate(downloadQueue, key, transform)) }
-    }
-
-    private var queueWorkerRunning = false
-
+    fun queueBook(book: BookSummary) = downloadQueue.queueBook(book)
+    fun removeQueued(book: BookSummary) = downloadQueue.removeQueued(book)
+    fun clearFinishedDownloads() = downloadQueue.clearFinished()
     fun search(query: String) {
         val library = mutableState.value.selected ?: return
         val normalized = query.trim()
@@ -523,10 +465,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun coverUrl(book: BookSummary): String? = credential?.let { catalogue.coverUrl(it, book) }
     fun seriesCoverUrl(series: SeriesSummary): String? = credential?.let { catalogue.seriesCoverUrl(it, series) }
     fun collectionCoverUrl(collection: PublicationCollection): String? = credential?.let { catalogue.collectionCoverUrl(it, collection) }
     fun authorCoverUrl(author: AuthorSummary): String? = credential?.let { catalogue.authorCoverUrl(it, author) }
+    fun coverUrl(book: BookSummary): String? = credential?.let { catalogue.coverUrl(it, book) }
     fun authorizationHeader(): String? = credential?.let { "Bearer ${it.token}" }
 
     private fun loadFirstPage(library: LibrarySummary) {
@@ -587,17 +529,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun update(transform: LibraryState.() -> LibraryState) {
+    internal fun update(transform: LibraryState.() -> LibraryState) {
         mutableState.value = mutableState.value.transform()
     }
 
-    private fun updateDownloadedBooks() = update {
+    internal fun updateDownloadedBooks() = update {
         copy(downloadedBooks = downloads.list().map(DownloadedPublication::asBookSummary))
     }
 
-    private fun nextBookAfter(book: BookSummary): BookSummary? {
-        val current = mutableState.value
-        val candidates = current.seriesBooks.takeIf { books -> books.any { it.id == book.id } } ?: current.books
-        return nextBookInSeries(candidates, book)
-    }
 }

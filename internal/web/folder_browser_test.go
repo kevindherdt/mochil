@@ -14,7 +14,7 @@ import (
 
 func folderTestHandler(t *testing.T, roots ...string) http.Handler {
 	t.Helper()
-	handler, err := NewMulti(MultiConfig{BrowseRoots: roots}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, BrowseRoots: roots}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

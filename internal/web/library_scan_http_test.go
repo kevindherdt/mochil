@@ -11,7 +11,7 @@ import (
 
 func TestLibraryScanQueuesConfiguredLibrary(t *testing.T) {
 	var selected string
-	handler, err := NewMulti(MultiConfig{ScanLibrary: func(id string) (string, error) {
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ScanLibrary: func(id string) (string, error) {
 		selected = id
 		return "library-scan:manga:abc", nil
 	}}, []Library{{ID: "manga", Name: "Manga", Kind: "manga", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -27,7 +27,7 @@ func TestLibraryScanQueuesConfiguredLibrary(t *testing.T) {
 
 func TestLibraryScanQueuesAllConfiguredLibraries(t *testing.T) {
 	var selected []string
-	handler, err := NewMulti(MultiConfig{ScanLibrary: func(id string) (string, error) {
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ScanLibrary: func(id string) (string, error) {
 		selected = append(selected, id)
 		return "library-scan:" + id + ":abc", nil
 	}}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}, {ID: "manga", Name: "Manga", Kind: "manga", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))

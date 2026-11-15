@@ -32,7 +32,7 @@ func TestAudioAnalysisEndpointQueuesAndPersistsMissingResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	queue := audio.NewAnalysisQueue(webAnalysisStub{}, 1)
-	handler, err := NewMulti(MultiConfig{AudioAnalysis: queue}, []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, AudioAnalysis: queue}, []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -25,7 +25,7 @@ func TestAudioCursorPagesAndExpiresWithCatalogueSnapshot(t *testing.T) {
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AudioState: filepath.Join(t.TempDir(), "progress.json")}, []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, AudioState: filepath.Join(t.TempDir(), "progress.json")}, []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

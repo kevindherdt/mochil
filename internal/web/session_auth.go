@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"html/template"
 	"net"
 	"net/http"
 	"net/url"
@@ -18,6 +17,7 @@ import (
 )
 
 const (
+	loginPath          = "/login"
 	sessionCookieName  = "bobobooks_session"
 	sessionLifetime    = 12 * time.Hour
 	sessionIdleLimit   = 2 * time.Hour
@@ -42,11 +42,6 @@ func (s webSession) expired(now time.Time) bool {
 	return now.Sub(s.created) > sessionLifetime || now.Sub(s.seen) > sessionIdleLimit
 }
 
-type loginAttempts struct {
-	started time.Time
-	count   int
-}
-
 type sessionAuth struct {
 	username        string
 	password        string
@@ -66,16 +61,22 @@ type sessionAuth struct {
 	lastSaved          time.Time
 	loginTokens        map[[32]byte]time.Time
 	failures           map[string]loginAttempts
+	// setup answers "does this server still need its first account", and createFirstAccount is how
+	// the first-run page makes it. Both nil on an install that was given credentials.
+	setup              func() bool
+	createFirstAccount func(username, password string) error
 }
 
 // SessionContinuity owns browser sessions across live handler replacements.
 // Credentials changing deliberately creates a fresh boundary; ordinary settings
 // changes keep the existing authenticated browser sessions.
 type SessionContinuity struct {
-	mu       sync.Mutex
-	username string
-	password string
-	auth     *sessionAuth
+	mu                 sync.Mutex
+	setup              func() bool
+	createFirstAccount func(username, password string) error
+	username           string
+	password           string
+	auth               *sessionAuth
 	// background survives handler replacements, so a changed setting shows on the next sign-in page.
 	background func() string
 	storePath  string
@@ -98,6 +99,14 @@ func (s *SessionContinuity) revokeAccount(account string) error {
 		return nil
 	}
 	return auth.revokeAccount(account)
+}
+
+// setSetup hands the first-run hooks to the live session layer, so a handler rebuilt by a settings
+// change keeps asking for the first account until one exists.
+func (s *SessionContinuity) setSetup(required func() bool, create func(username, password string) error) {
+	s.mu.Lock()
+	s.setup, s.createFirstAccount = required, create
+	s.mu.Unlock()
 }
 
 func (s *SessionContinuity) setLoginBackground(read func() string) {
@@ -125,8 +134,9 @@ func (s *SessionContinuity) wrap(username, password string, authenticate func(st
 		}
 	}
 	auth := s.auth
-	background := s.background
+	background, setup, createFirstAccount := s.background, s.setup, s.createFirstAccount
 	s.mu.Unlock()
+	auth.setSetup(setup, createFirstAccount)
 	auth.authenticateMu.Lock()
 	auth.loginBackground = background
 	auth.authenticateMu.Unlock()
@@ -181,6 +191,18 @@ func (a *sessionAuth) wrap(next http.Handler, bypass func(*http.Request) bool) h
 		}
 		identity, sessionOK := a.validSession(r)
 		switch {
+		// A server with no account yet serves the first-run page and nothing else: an open library
+		// reachable from the network is not a safe default.
+		case a.setupRequired():
+			if r.URL.Path == setupPath {
+				a.serveSetup(w, r)
+				return
+			}
+			http.Redirect(w, r, setupPath, http.StatusSeeOther)
+			return
+		case r.URL.Path == setupPath:
+			http.Redirect(w, r, loginPath, http.StatusSeeOther)
+			return
 		case r.URL.Path == "/login" && r.Method == http.MethodGet:
 			a.loginPage(w, r, http.StatusOK, "")
 		case r.URL.Path == "/login" && r.Method == http.MethodPost:
@@ -227,17 +249,6 @@ func (a *sessionAuth) loginPage(w http.ResponseWriter, r *http.Request, status i
 	a.rememberLoginToken(csrf)
 	w.WriteHeader(status)
 	_ = loginPageTemplate.Execute(w, map[string]string{"Next": safeNext(r.URL.Query().Get("next")), "Message": message, "CSRF": csrf, "Background": a.background()})
-}
-
-// background is the sign-in backdrop the settings ask for; anything unexpected falls back to the glow.
-func (a *sessionAuth) background() string {
-	a.authenticateMu.RLock()
-	read := a.loginBackground
-	a.authenticateMu.RUnlock()
-	if read != nil && read() == "spines" {
-		return "spines"
-	}
-	return "glow"
 }
 
 func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
@@ -414,27 +425,6 @@ func (a *sessionAuth) requireBasic(w http.ResponseWriter, r *http.Request, next 
 	next.ServeHTTP(w, r.WithContext(contextWithIdentity(r.Context(), identity)))
 }
 
-func (a *sessionAuth) rateLimited(address string) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	now := a.now()
-	a.pruneLocked(now)
-	attempt := a.failures[address]
-	return attempt.count >= 10 && now.Sub(attempt.started) < 15*time.Minute
-}
-
-func (a *sessionAuth) recordFailure(address string) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	now := a.now()
-	attempt := a.failures[address]
-	if attempt.started.IsZero() || now.Sub(attempt.started) >= 15*time.Minute {
-		attempt = loginAttempts{started: now}
-	}
-	attempt.count++
-	a.failures[address] = attempt
-}
-
 func (a *sessionAuth) clearFailure(address string) {
 	a.mu.Lock()
 	delete(a.failures, address)
@@ -535,7 +525,3 @@ func setAuthSecurityHeaders(w http.ResponseWriter) {
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), browsing-topics=()")
 }
-
-var loginPageTemplate = template.Must(template.New("login").Parse(`<!doctype html>
-<html lang="en" data-theme="dark" data-login="{{.Background}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>Sign in · BoboBooks</title><link rel="stylesheet" href="/assets/design-tokens.css"><link rel="stylesheet" href="/assets/login.css?v=3"></head>
-<body><main><section aria-labelledby="login-title"><a class="wordmark" href="/login" aria-label="BoboBooks"><span>B</span> BoboBooks</a><div><h1 id="login-title">Welcome back</h1><p class="intro">Sign in to open your books and media.</p></div><form method="post" action="/login"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="next" value="{{.Next}}"><label>Username<input name="username" required maxlength="128" autocapitalize="none" autocomplete="username" spellcheck="false"></label><label>Password<input name="password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="remember"><input type="checkbox" name="remember" value="1" checked><span>Keep me signed in on this device</span></label>{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}<button type="submit">Sign in</button></form><small>Staying signed in lasts up to a month. Use a private window on shared devices; signing out ends it.</small></section></main></body></html>`))

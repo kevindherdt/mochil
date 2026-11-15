@@ -61,7 +61,7 @@ func TestStockKoSyncPositionsRoundTripThroughWebReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	book := store.Books()[0]
-	handler, err := NewMulti(MultiConfig{
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
 		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
 	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -119,7 +119,7 @@ func TestPositionWithoutAQuoteGetsOneFromItsKoReaderLocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	book := store.Books()[0]
-	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(t.TempDir(), "reading.json")},
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")},
 		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +160,7 @@ func TestChapterLevelKoSyncPositionReplacesTheWebPosition(t *testing.T) {
 		t.Fatal(err)
 	}
 	book := store.Books()[0]
-	handler, err := NewMulti(MultiConfig{
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
 		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
 	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))

@@ -48,7 +48,7 @@ func TestLibrariesReturnsMediaShelfCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	handler, err := NewMulti(MultiConfig{}, []Library{
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{
 		{ID: "movies", Name: "Movies", Kind: "movies", Video: videoStore},
 		{ID: "music", Name: "Music", Kind: "music", Audio: audioStore},
 		{ID: "notes", Name: "Notes", Kind: "documents", Documents: documentStore},

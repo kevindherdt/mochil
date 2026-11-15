@@ -33,7 +33,7 @@ func TestAudioCompatibilityHLSIsAdvertisedAndServed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AudioHLS: hls}, []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, AudioHLS: hls}, []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestAudioHLSDistantSegmentIsPreparedOnDemand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AudioHLS: hls}, []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, AudioHLS: hls}, []Library{{ID: "music", Name: "Music", Kind: "music", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

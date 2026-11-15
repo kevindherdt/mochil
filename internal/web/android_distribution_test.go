@@ -18,7 +18,7 @@ func TestAndroidAppDownloadServesConfiguredAPK(t *testing.T) {
 	if err := os.WriteFile(path, []byte("signed-apk"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AndroidAPK: path}, []Library{{ID: "books", Name: "Books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, AndroidAPK: path}, []Library{{ID: "books", Name: "Books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

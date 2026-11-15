@@ -25,7 +25,7 @@ func TestVideoProgressRejectsCheckpointForReplacedMedia(t *testing.T) {
 		t.Fatal(err)
 	}
 	item := store.Items()[0]
-	handler, err := NewMulti(MultiConfig{VideoState: filepath.Join(t.TempDir(), "progress.json")}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, VideoState: filepath.Join(t.TempDir(), "progress.json")}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

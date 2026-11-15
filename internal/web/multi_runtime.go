@@ -64,26 +64,39 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 			return fmt.Errorf("open external library store: %w", err)
 		}
 	}
-	if cfg.Username != "" {
-		var err error
-		accountsPath := cfg.AccountsState
-		if accountsPath == "" && cfg.ReadingState != "" {
-			accountsPath = filepath.Join(filepath.Dir(cfg.ReadingState), "accounts.json")
-		}
-		if accountsPath != "" {
+	// The account store is always opened. With credentials in the environment it is seeded from
+	// them, exactly as before; without them it starts empty and the first-run page creates the
+	// administrator, which is what keeps a fresh install from serving an open library.
+	var err error
+	accountsPath := cfg.AccountsState
+	if accountsPath == "" && cfg.ReadingState != "" {
+		accountsPath = filepath.Join(filepath.Dir(cfg.ReadingState), "accounts.json")
+	}
+	if accountsPath != "" {
+		switch {
+		case cfg.Username != "":
+			// Credentials in the environment seed the administrator, exactly as before.
 			m.accounts, err = accounts.Open(accountsPath, cfg.Username, cfg.Password)
-			if err != nil {
-				return fmt.Errorf("open account store: %w", err)
-			}
+		case fileExists(accountsPath):
+			// An install that already created its account signs in with it; no environment needed.
+			m.accounts, err = accounts.OpenFirstRun(accountsPath)
+		default:
+			// Nothing configured and no account yet: this install is in its first run. Keep the
+			// store closed (an empty store would make device and administrator checks behave as if
+			// an account existed and had been disabled) and remember where the account will go.
+			m.firstRunAccountsPath = accountsPath
 		}
-		jellyfinPath := ""
-		if cfg.ReadingState != "" {
-			jellyfinPath = filepath.Join(filepath.Dir(cfg.ReadingState), "jellyfin-devices.json")
-		}
-		m.jellyfinDevices, err = newAndroidDeviceStore(jellyfinPath)
 		if err != nil {
-			return fmt.Errorf("open Jellyfin device store: %w", err)
+			return fmt.Errorf("open account store: %w", err)
 		}
+	}
+	jellyfinPath := ""
+	if cfg.ReadingState != "" {
+		jellyfinPath = filepath.Join(filepath.Dir(cfg.ReadingState), "jellyfin-devices.json")
+	}
+	m.jellyfinDevices, err = newAndroidDeviceStore(jellyfinPath)
+	if err != nil {
+		return fmt.Errorf("open Jellyfin device store: %w", err)
 	}
 	if cfg.VideoState != "" {
 		var err error

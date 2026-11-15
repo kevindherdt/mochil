@@ -124,7 +124,10 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		saveConfigJSON = func(data []byte) error { return saveConfig(a.configPath, data) }
 	}
 	handler, err := web.NewMulti(web.MultiConfig{
-		PublicURL:                    runtime.publicURL,
+		PublicURL: runtime.publicURL,
+		// OPDSHELF_ALLOW_OPEN=1 serves the library with no sign-in, for installs that are deliberately
+		// behind their own proxy. Without it a fresh install asks for its first account.
+		AllowOpen:                    env("OPDSHELF_ALLOW_OPEN", "") == "1" || env("OPDSHELF_ALLOW_OPEN", "") == "true",
 		Modules:                      runtime.modules,
 		Narration:                    narration.Config{Python: runtime.narration.Python, Cache: runtime.narration.Cache, Threads: runtime.narration.Threads, Offline: runtime.narration.Offline, IdleSecs: runtime.narration.IdleSeconds, Token: runtime.narration.Token},
 		NarrationVoices:              runtime.narration.VoiceDirectory,

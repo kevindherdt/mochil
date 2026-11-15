@@ -26,7 +26,7 @@ func narrationBookServer(t *testing.T, modules map[string]bool) (*multiServer, c
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
 		Modules: modules, Narration: narration.Config{Python: fakeNarrationRuntime(t)},
 		NarrationVoices: filepath.Join(t.TempDir(), "voices"), ReadingState: filepath.Join(t.TempDir(), "reading.json"),
 	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))

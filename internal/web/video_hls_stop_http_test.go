@@ -43,7 +43,7 @@ func TestVideoHLSDeleteStopsRunningEncoderImmediately(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer hls.Close()
-	handler, err := NewMulti(MultiConfig{HLS: hls}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, HLS: hls}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestVideoHLSPostAlsoStopsForSendBeacon(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer hls.Close()
-	handler, err := NewMulti(MultiConfig{HLS: hls}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, HLS: hls}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

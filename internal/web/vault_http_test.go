@@ -29,7 +29,7 @@ func TestVaultMutationCreatesAndConflictChecksMarkdown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{}, []Library{{ID: "vault", Name: "Vault", Kind: "vault", SourceType: "filesystem", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "vault", Name: "Vault", Kind: "vault", SourceType: "filesystem", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestVaultFolderRenameAndImageUpload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{}, []Library{{ID: "vault", Name: "Vault", Kind: "vault", SourceType: "filesystem", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "vault", Name: "Vault", Kind: "vault", SourceType: "filesystem", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

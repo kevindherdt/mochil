@@ -25,7 +25,7 @@ func TestVideoQualityReportIsLibrarySpecificAndReadOnly(t *testing.T) {
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{VideoMetadataState: filepath.Join(t.TempDir(), "video-metadata.json")}, []Library{{ID: "shows", Name: "Shows", Kind: "tv", SourceType: "filesystem", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, VideoMetadataState: filepath.Join(t.TempDir(), "video-metadata.json")}, []Library{{ID: "shows", Name: "Shows", Kind: "tv", SourceType: "filesystem", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

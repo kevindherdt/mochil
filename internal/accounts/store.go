@@ -139,6 +139,36 @@ func Open(path, bootstrapUsername, bootstrapPassword string) (*Store, error) {
 	return store, nil
 }
 
+// OpenFirstRun opens the account store without seeding anything, so an install that has never had
+// an administrator starts empty and creates the first one through the first-run page. Unlike Open,
+// a missing file is not an error: nothing is written until the first account is created.
+func OpenFirstRun(path string) (*Store, error) {
+	store := &Store{path: path, data: state{Version: 2, RecoveryEnabled: true, Accounts: []account{}}, byUsername: map[string]int{}}
+	if path != "" {
+		if err := statefile.DecodeJSON(path, maximumStateBytes, &store.data); err != nil {
+			if !os.IsNotExist(err) {
+				return nil, fmt.Errorf("decode accounts: %w", err)
+			}
+			return store, nil
+		}
+		if store.data.Version == 1 {
+			store.data.Version = 2
+			store.data.RecoveryEnabled = true
+			if err := store.validateAndIndex(); err != nil {
+				return nil, err
+			}
+			if err := store.persistLocked(); err != nil {
+				return nil, fmt.Errorf("migrate account state: %w", err)
+			}
+			return store, nil
+		}
+	}
+	if err := store.validateAndIndex(); err != nil {
+		return nil, err
+	}
+	return store, nil
+}
+
 func (s *Store) Authenticate(username, password string) (Identity, error) {
 	normalized := normalizeUsername(username)
 	s.mu.RLock()

@@ -60,3 +60,10 @@ fun downloadQueueBannerText(items: List<DownloadQueueItem>): String? {
 }
 
 private fun bytes(count: Long): String = if (count < 1_048_576) "${count / 1024} KB" else "%.1f MB".format(count / 1_048_576.0)
+
+
+/** The volume after this one, taken from whichever list the reader is looking at. */
+fun nextBookInState(state: LibraryState, book: BookSummary): BookSummary? {
+    val candidates = state.seriesBooks.takeIf { books -> books.any { it.id == book.id } } ?: state.books
+    return nextBookInSeries(candidates, book)
+}

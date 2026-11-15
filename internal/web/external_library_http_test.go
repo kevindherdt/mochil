@@ -103,7 +103,7 @@ func TestExternalLibraryAPIHidesRetiredProviderState(t *testing.T) {
 }
 
 func TestAndroidExternalLibraryRequiresDeviceToken(t *testing.T) {
-	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

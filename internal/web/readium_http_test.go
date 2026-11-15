@@ -20,7 +20,7 @@ func TestReadiumEntriesAreServedInertWhenOpenedDirectly(t *testing.T) {
 		t.Fatal(err)
 	}
 	book := store.Books()[0]
-	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(t.TempDir(), "reading.json")},
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")},
 		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

@@ -25,7 +25,7 @@ func TestVideoMetadataMatchClampsHugeOffset(t *testing.T) {
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
 		TMDBToken:          "private-token",
 		VideoMetadataState: filepath.Join(t.TempDir(), "metadata.json"),
 	}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", MetadataProvider: "tmdb", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))

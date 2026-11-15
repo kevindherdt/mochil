@@ -61,7 +61,7 @@ func TestCollectionDynamicSeriesPersistenceAndNaturalOrder(t *testing.T) {
 		{ID: "2", Title: "Story Volume 2", Series: "Story"},
 	}}
 	path := filepath.Join(t.TempDir(), "collections.json")
-	handler, err := NewMulti(MultiConfig{CollectionsState: path}, []Library{{ID: "books", Name: "Books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, CollectionsState: path}, []Library{{ID: "books", Name: "Books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

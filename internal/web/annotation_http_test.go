@@ -15,7 +15,7 @@ import (
 
 func TestAnnotationAPIAppliesAndPullsIncrementalChanges(t *testing.T) {
 	book := catalog.Book{ID: "one", Title: "One", Path: "one.epub"}
-	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestAnnotationAPIAppliesAndPullsIncrementalChanges(t *testing.T) {
 
 func TestAnnotationAPIExportsAndRequiresExplicitDeletionConfirmation(t *testing.T) {
 	book := catalog.Book{ID: "one", Title: "One", Path: "one.epub"}
-	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestAnnotationAPIExportsAndRequiresExplicitDeletionConfirmation(t *testing.
 func TestAnnotationAPICreatesExplicitWikiNote(t *testing.T) {
 	index := 3.0
 	book := catalog.Book{ID: "one", Title: "One", Authors: []string{"A. Writer"}, Series: "Saga", SeriesIndex: &index, Path: "one.epub"}
-	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestAnnotationAPICreatesExplicitWikiNote(t *testing.T) {
 
 func TestAnnotationAPINotesExportRejectsEmptyAndMissingPublications(t *testing.T) {
 	book := catalog.Book{ID: "one", Title: "One", Path: "one.epub"}
-	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

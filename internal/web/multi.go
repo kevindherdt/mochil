@@ -56,9 +56,13 @@ type Library struct {
 }
 
 type MultiConfig struct {
-	PublicURL  string
-	Username   string
-	Password   string
+	PublicURL string
+	Username  string
+	Password  string
+	// AllowOpen serves the library without a sign-in. It exists for installs that sit behind their
+	// own proxy or on a machine only the owner reaches; a fresh install that leaves it off asks for
+	// its first account instead of publishing itself to whoever finds the port.
+	AllowOpen  bool
 	Sessions   *SessionContinuity
 	ConfigJSON func() ([]byte, error)
 	// Modules is the effective on/off state of each optional module. Nil means
@@ -206,18 +210,20 @@ type multiServer struct {
 	narration              *narration.Engine
 	narrationVoices        *narration.Voices
 	accounts               *accounts.Store
-	accountMutationMu      sync.Mutex
-	coverSlots             chan struct{}
-	query                  *catalogquery.Service
-	wiki                   *wiki.Store
-	settingsService        settingssvc.Service
-	health                 *health.Service
-	backgroundJobs         *jobs.Pool
-	runtimeJobs            *jobs.Pool
-	scanLibrary            func(string) (string, error)
-	transferJournalOnce    sync.Once
-	transferJournal        *transferJournal
-	transferJournalErr     error
+	// Where the first account will be written on an install that has none yet; empty once it has one.
+	firstRunAccountsPath string
+	accountMutationMu    sync.Mutex
+	coverSlots           chan struct{}
+	query                *catalogquery.Service
+	wiki                 *wiki.Store
+	settingsService      settingssvc.Service
+	health               *health.Service
+	backgroundJobs       *jobs.Pool
+	runtimeJobs          *jobs.Pool
+	scanLibrary          func(string) (string, error)
+	transferJournalOnce  sync.Once
+	transferJournal      *transferJournal
+	transferJournalErr   error
 }
 
 type managedHandler struct {
@@ -321,7 +327,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 	}
 	m.reconcileTransfers()
 	var handler http.Handler = m
-	if cfg.Username != "" {
+	if (cfg.Username != "" || m.accounts != nil || m.needsFirstAccount()) && !cfg.AllowOpen {
 		sessions := cfg.Sessions
 		if sessions == nil {
 			sessions = NewSessionContinuity()
@@ -345,6 +351,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 			}
 			return source.Appearance.LoginBackground
 		})
+		sessions.setSetup(m.needsFirstAccount, m.createFirstRunAccount)
 		handler = sessions.wrap(cfg.Username, cfg.Password, m.authenticateAccount, m.resolveAccountIdentity, handler, func(r *http.Request) bool {
 			return r.URL.Path == "/healthz" || r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest" || strings.HasPrefix(r.URL.Path, "/assets/") || (m.kosync != nil && isKoSyncPath(r.URL.Path)) || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/") || (strings.HasPrefix(r.URL.Path, "/api/android/v1/") && r.URL.Path != "/api/android/v1/login") || isJellyfinPath(r.URL.Path)
 		})

@@ -24,7 +24,7 @@ func TestVaultCreateReportsCommittedWhenIndexPersistenceFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{}, []Library{{ID: "vault", Name: "Vault", Kind: "vault", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "vault", Name: "Vault", Kind: "vault", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestVaultMutationOutcomesAcrossOperations(t *testing.T) {
 					t.Fatal(err)
 				}
 				item := store.Items()[0]
-				handler, err := NewMulti(MultiConfig{}, []Library{{ID: "vault", Name: "Vault", Kind: "vault", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+				handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "vault", Name: "Vault", Kind: "vault", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 				if err != nil {
 					t.Fatal(err)
 				}

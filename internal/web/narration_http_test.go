@@ -53,7 +53,7 @@ for line in sys.stdin:
 
 func narrationServer(t *testing.T, modules map[string]bool, config narration.Config) *multiServer {
 	t.Helper()
-	handler, err := NewMulti(MultiConfig{Modules: modules, Narration: config, NarrationVoices: filepath.Join(t.TempDir(), "voices"), ReadingState: filepath.Join(t.TempDir(), "reading.json")},
+	handler, err := NewMulti(MultiConfig{AllowOpen: true, Modules: modules, Narration: config, NarrationVoices: filepath.Join(t.TempDir(), "voices"), ReadingState: filepath.Join(t.TempDir(), "reading.json")},
 		nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
