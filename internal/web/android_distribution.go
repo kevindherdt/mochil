@@ -24,6 +24,9 @@ func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "The Android app download is not configured", http.StatusNotFound)
 		return
 	}
+	// "Is there a newer version?" must never be answered from a cache: a stale answer tells the app it
+	// is up to date long after a release, which is indistinguishable from a broken update check.
+	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"version_name":  androidAppVersion,
 		"version_code":  androidAppVersionCode,

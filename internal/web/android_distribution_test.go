@@ -43,6 +43,17 @@ func TestAndroidAppDownloadIsUnavailableWithoutConfiguredFile(t *testing.T) {
 	}
 }
 
+// A cached "you are up to date" is indistinguishable from a broken update check, so the answer must
+// never be stored by anything between the server and the phone.
+func TestAndroidAppInfoIsNeverCached(t *testing.T) {
+	server := &multiServer{cfg: MultiConfig{AndroidAPK: "/configured/app.apk"}}
+	response := httptest.NewRecorder()
+	server.androidAppInfo(response, httptest.NewRequest(http.MethodGet, "/api/android/v1/app", nil))
+	if got := response.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("Cache-Control = %q, want no-store", got)
+	}
+}
+
 func TestAndroidAppInfo(t *testing.T) {
 	server := &multiServer{cfg: MultiConfig{AndroidAPK: "/configured/app.apk"}}
 	response := httptest.NewRecorder()
