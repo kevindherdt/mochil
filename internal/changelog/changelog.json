@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.99",
+      "date": "2026-11-15",
+      "fixed": [
+        "Continue Reading (OPDS): the feed and its navigation entry only list books that are actually being read. A book opened on page one to look at it, and one you parked as on hold or dropped, no longer appear there with \"0% read\" or a stale position, and the root feed no longer offers the entry at all when nothing is in progress.",
+        "KOReader: the statistics panel's \"Books in progress\" count now uses the same rule as the continue shelf, so it no longer counts books that were only opened or that you put aside as on hold or dropped. Pages read still counts what was read in every unfinished book."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.98",
       "date": "2026-11-14",
       "new": [
