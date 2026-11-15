@@ -147,8 +147,8 @@ func (s *androidPairingStore) pruneLocked(now time.Time) {
 }
 
 func (m *multiServer) androidPairingAPI(w http.ResponseWriter, r *http.Request) {
-	if m.androidPairings == nil || m.androidDevices == nil || strings.TrimSpace(m.cfg.PublicURL) == "" {
-		http.Error(w, "TV pairing requires persistent reading state and public_url", http.StatusNotImplemented)
+	if m.androidPairings == nil || m.androidDevices == nil {
+		http.Error(w, "TV pairing requires persistent reading state", http.StatusNotImplemented)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -166,7 +166,7 @@ func (m *multiServer) androidPairingAPI(w http.ResponseWriter, r *http.Request) 
 			http.Error(w, "Could not create pairing request", http.StatusServiceUnavailable)
 			return
 		}
-		writeJSON(w, http.StatusCreated, map[string]any{"pairing_id": id, "user_code": code, "verification_uri": strings.TrimRight(m.cfg.PublicURL, "/") + "/pair?code=" + code, "expires_at": expires})
+		writeJSON(w, http.StatusCreated, map[string]any{"pairing_id": id, "user_code": code, "verification_uri": m.publicBase(r) + "/pair?code=" + code, "expires_at": expires})
 		return
 	}
 	if strings.HasPrefix(suffix, "/") && r.Method == http.MethodGet {
@@ -175,7 +175,7 @@ func (m *multiServer) androidPairingAPI(w http.ResponseWriter, r *http.Request) 
 			if err != nil {
 				return nil, err
 			}
-			return map[string]string{"device_id": deviceID, "device_token": token, "server_url": strings.TrimRight(m.cfg.PublicURL, "/")}, nil
+			return map[string]string{"device_id": deviceID, "device_token": token, "server_url": m.publicBase(r)}, nil
 		})
 		switch state {
 		case "approved":
