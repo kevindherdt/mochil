@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.16.0"
+BoboBooks.release = "1.17.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -1848,6 +1848,45 @@ function BoboBooks:setBookFinished(book, finished)
     return true
 end
 
+
+-- The reader's own label for a book, on top of finished/unfinished. "reading" clears a parked
+-- label, "read" marks it finished, and both on hold and dropped take it off the continue shelf.
+local STATUS_LABELS = {reading = _("Reading"), on_hold = _("On hold"), dropped = _("Dropped"), read = _("Read"), unread = _("Unread")}
+
+function BoboBooks:statusLabel(status)
+    return STATUS_LABELS[status or ""] or nil
+end
+
+function BoboBooks:setBookStatus(book, status)
+    local result, err = self:request("PUT", {status = status}, true, "status/" .. url_encode(book.library) .. "/" .. url_encode(book.id))
+    if not result then
+        UIManager:show(InfoMessage:new{text = _("Could not set the status: ") .. BoboBooks.describeFailure(err), timeout = 5})
+        return false
+    end
+    -- The dialog and the continue shelf are built from this table, so keep it honest.
+    book.status = (status == "reading" or status == "unread") and nil or status
+    if status == "read" then book.finished = true elseif status == "reading" or status == "unread" then book.finished = nil end
+    if status == "on_hold" or status == "dropped" then book.finished = nil end
+    UIManager:show(InfoMessage:new{text = _("Status: ") .. (self:statusLabel(status) or status), timeout = 3})
+    return true
+end
+
+function BoboBooks:showStatusChoices(book)
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local dialog
+    local buttons = {}
+    for _, status in ipairs({"reading", "on_hold", "dropped", "read", "unread"}) do
+        local value = status
+        buttons[#buttons + 1] = {{text = STATUS_LABELS[value], callback = function()
+            UIManager:close(dialog)
+            self:setBookStatus(book, value)
+        end}}
+    end
+    buttons[#buttons + 1] = {{text = _("Close"), callback = function() UIManager:close(dialog) end}}
+    dialog = ButtonDialog:new{title = _("Set status for ") .. tostring(book.title or ""), buttons = buttons}
+    UIManager:show(dialog)
+end
+
 -- Vault libraries (see koReaderVault in koreader_home.go) are live Obsidian-style Markdown folders the
 -- server already scans on its own -- unlike the account's own Notes & wiki, there is nothing for this
 -- plugin to sync or cache, only one to pick and render. Fetches /home first since the plugin keeps no
@@ -1917,6 +1956,8 @@ function BoboBooks:showBook(book)
     end
     local size = tonumber(book.size) or 0
     lines[#lines + 1] = tostring(book.format or ""):upper() .. (size > 0 and string.format("  ·  %.1f MB", size / 1048576) or "")
+    local status = self:statusLabel(book.status)
+    if status then lines[#lines + 1] = status end
     local dialog
     local function close() UIManager:close(dialog) end
     local action
@@ -1942,6 +1983,10 @@ function BoboBooks:showBook(book)
     buttons[#buttons + 1] = {{text = book.finished and _("Mark as unfinished") or _("Mark as finished"), callback = function()
         close()
         self:setBookFinished(book, not book.finished)
+    end}}
+    buttons[#buttons + 1] = {{text = _("Set status…"), callback = function()
+        close()
+        self:showStatusChoices(book)
     end}}
     buttons[#buttons + 1] = {{text = _("Close"), callback = close}}
     dialog = ButtonDialog:new{title = table.concat(lines, "\n"), buttons = buttons}
@@ -2408,7 +2453,7 @@ local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
-        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "readVaultOnDevice", "downloadAndOpenVault", "readingStats", "localReadingStats", "searchEverything", "showSettingsPage", "settingsItems"} do
+        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "setBookStatus", "showStatusChoices", "readVaultOnDevice", "downloadAndOpenVault", "readingStats", "localReadingStats", "searchEverything", "showSettingsPage", "settingsItems"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))

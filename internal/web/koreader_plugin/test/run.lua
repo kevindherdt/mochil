@@ -1665,6 +1665,37 @@ test("tapping the mark-finished toggle calls the Bearer-gated finished endpoint 
     assert(H.shown[#H.shown].text:find("inished", 1, true), H.shown[#H.shown].text)
 end)
 
+test("the book dialog offers a status chooser, because that is what parks a book", function()
+    local plugin = H.newPlugin()
+    plugin:showBook(dune)
+    local dialog = H.shown[#H.shown]
+    assert(H.findButton(dialog.buttons, "Set status…"), "the dialog should offer the status chooser")
+end)
+
+test("choosing a status PUTs to the device status endpoint and shows it afterwards", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{status = "on_hold"} end
+    local book = {id = "a1", library = "books", title = "Dune", authors = {"Frank Herbert"}, format = "epub"}
+    plugin:showStatusChoices(book)
+    local chooser = H.shown[#H.shown]
+    H.findButton(chooser.buttons, "On hold").callback()
+    local request = H.requests[#H.requests]
+    assert(request.method == "PUT" and request.url:find("/status/books/a1", 1, true), "must PUT to the status endpoint")
+    eq(H.decode(request.body).status, "on_hold")
+    eq(book.status, "on_hold")
+    -- A parked book must say so the next time its dialog is opened.
+    plugin:showBook(book)
+    local reopened = H.shown[#H.shown]
+    assert(reopened.title:find("On hold", 1, true), reopened.title)
+end)
+
+test("a status the server refuses is reported, not silently swallowed", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 400, "" end
+    plugin:setBookStatus({id = "a1", library = "books", title = "Dune"}, "on_hold")
+    assert(H.shown[#H.shown].text:find("ould not", 1, true), H.shown[#H.shown].text)
+end)
+
 test("a failed mark-finished toggle says what happened", function()
     local plugin = H.newPlugin()
     H.respond = function() return 404, "" end

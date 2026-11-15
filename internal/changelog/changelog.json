@@ -2,6 +2,17 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.100",
+      "date": "2026-11-15",
+      "new": [
+        "KOReader: the book dialog can set a book's status - Reading, On hold, Dropped, Read or Unread - and the dialog shows the status it currently has. On hold and dropped books leave the continue shelf and come back when you set them to Reading, so parking a book is now something you can do from the device instead of only from the web."
+      ],
+      "changes": [
+        "KOReader plugin 1.17.0: setting a status is a PUT to the device's own status endpoint, so it works with the paired-device token the plugin already uses."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.99",
       "date": "2026-11-15",
       "fixed": [
