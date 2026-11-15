@@ -79,6 +79,19 @@ export function jumpItemHTML(entry, escapeHTML) {
 export function createJumpBackIn({ document, $, escapeHTML, requestJSON, isLibraryVisible, releaseCovers, installCoverFallbacks }) {
   let request = 0, undoTimer
   let shown = new Map()
+  // What the home screen says when there is nothing to jump back into. On a brand-new install the
+  // honest answer is not "media will appear here" but "nothing is configured yet".
+  async function emptyMessage() {
+    const libraries = await requestJSON("/api/libraries").then(
+      (result) => (Array.isArray(result?.data) ? result.data : []),
+      () => [],
+    )
+    const items = libraries.reduce((total, library) => total + (Number(library.count) || 0), 0)
+    return items === 0
+      ? 'No books here yet. Put files in your books folder, or <a href="#/settings">add a folder in Settings</a>.'
+      : null
+  }
+
   async function load() {
     const mine = ++request
     const section = $('#jump-rail'), track = $('#jump-track')
@@ -91,7 +104,15 @@ export function createJumpBackIn({ document, $, escapeHTML, requestJSON, isLibra
     const entries = mergeJumpItems({ books, videos, audios }, isLibraryVisible)
     section.hidden = entries.length < 1
     const empty = $('#dashboard-empty')
-    if (empty) empty.hidden = !section.hidden
+    if (empty) {
+      empty.hidden = !section.hidden
+      // Only when the message is actually on screen: nothing to jump back into.
+      if (!empty.hidden) {
+        const firstRun = await emptyMessage()
+        if (firstRun) empty.innerHTML = firstRun
+        else empty.textContent = 'Media you start will wait for you here.'
+      }
+    }
     releaseCovers(track)
     track.innerHTML = section.hidden ? '' : entries.map(entry => jumpItemHTML(entry, escapeHTML)).join('')
     installCoverFallbacks(track)

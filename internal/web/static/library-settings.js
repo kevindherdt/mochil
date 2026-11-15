@@ -84,6 +84,12 @@ export function libraryIdFromName(name, taken = new Set()) {
   return id;
 }
 
+// A first install has one obvious next step, so say it in plain words instead of leaving the reader
+// to work out whether "Calibre", "Local folder" or "vault" is the thing they want.
+export function shouldShowFirstLibraryHint(libraries) {
+  return Array.isArray(libraries) && libraries.length === 0;
+}
+
 function kindLabel(kind = "books") {
   return kind.charAt(0).toUpperCase() + kind.slice(1);
 }
@@ -258,6 +264,8 @@ export function createLibrarySettings({
   function render() {
     const host = $("#library-settings");
     host.innerHTML = "";
+    const hint = $("#first-library-hint");
+    if (hint) hint.hidden = !shouldShowFirstLibraryHint(libraries);
     let migratedFormats = false;
     libraries.forEach((library, index) => {
       if (

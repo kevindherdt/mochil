@@ -6,6 +6,7 @@ import {
   libraryIdFromName,
   newLibrary,
   normalizePreferredFormats,
+  shouldShowFirstLibraryHint,
 } from "../static/library-settings.js";
 
 test("new libraries receive independent safe publication defaults", () => {
@@ -50,4 +51,11 @@ test("library ids are generated from names and stay unique", () => {
   assert.equal(libraryIdFromName("日本語"), "library");
   assert.equal(libraryIdFromName("Books", new Set(["books", "books-2"])), "books-3");
   assert.match(libraryIdFromName("x".repeat(200)), /^[a-z0-9][a-z0-9-]{0,62}$/);
+});
+
+// The first install should say what to do in plain words, and only when there is nothing yet.
+test("the first-library hint shows only while no library exists", () => {
+  assert.equal(shouldShowFirstLibraryHint([]), true);
+  assert.equal(shouldShowFirstLibraryHint([newLibrary(1)]), false);
+  assert.equal(shouldShowFirstLibraryHint(undefined), false);
 });

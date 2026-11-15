@@ -1,7 +1,7 @@
 import { createBookCards } from "./book-cards.js?v=16";
 import { createCollections } from "./collections.js?v=19";
 import { createReadingDashboard } from "./reading-dashboard.js?v=18";
-import { createJumpBackIn } from "./jump-back-in.js?v=20";
+import { createJumpBackIn } from "./jump-back-in.js?v=21";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=19";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
 import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=115";
