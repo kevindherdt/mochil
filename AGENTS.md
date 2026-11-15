@@ -72,6 +72,16 @@ Calibre-backed libraries.
    e-ink panels. Use the tokens; see the `bobobooks-eink-ui` skill for the
    conventions.
 
+## Deploy: `up -d` vs `up -d --build`
+
+A new APK file under `artifacts/releases/` is served through a mount, so repointing
+`compose.override.yaml` and running `up -d` is enough — **but only if the Go binary does not change**.
+The version the app is offered (`/api/android/v1/app`) comes from `internal/web/android_distribution.go`
+compiled into the binary, so a version bump shipped with plain `up -d` serves the new APK while still
+advertising the old versionCode, and every client correctly decides there is nothing to update.
+Any change under `internal/` needs `up -d --build`. Verify the *binary*, not just the mount:
+`docker exec opds-opdshelf-1 grep -ac "<new version>" /opdshelf` must be non-zero.
+
 ## Clients — what each surface already has
 
 Check this before "adding" a feature to a client. Two of the three already had reading status
