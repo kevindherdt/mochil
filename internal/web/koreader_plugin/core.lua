@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.20.0"
+BoboBooks.release = "1.21.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -1760,7 +1760,9 @@ function BoboBooks:openDownloaded(path)
 end
 
 -- Fetches one file from the server straight to disk. A half-written file is never left under the real name.
-function BoboBooks:downloadBook(book, done)
+-- onProgress(written, total) and onFailure(message) are for the download queue; the plain Download
+-- button passes neither, so its behaviour and its dialogs are unchanged.
+function BoboBooks:downloadBook(book, done, onProgress, onFailure)
     local path = self:downloadTarget(book)
     if util.pathExists(path) then if done then done(path) end return end
     local waiting = InfoMessage:new{text = _("Downloading ") .. tostring(book.title or "") .. "…"}
@@ -1797,9 +1799,30 @@ function BoboBooks:downloadBook(book, done)
             failure = _("Could not write to ") .. tostring(directory) .. (why and (": " .. tostring(why)) or "")
         else
             socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT or 15, socketutil.FILE_TOTAL_TIMEOUT or 300)
+            local written = 0
+            local total = tonumber(book.size) or 0
+            -- Counting sink: the catalogue already knows the size, so the queue can show real progress
+            -- without a HEAD request. Reports are throttled to a readable rate rather than per chunk.
+            local sink = ltn12.sink.file(file)
+            if onProgress then
+                local last_report = 0
+                sink = function(chunk)
+                    if chunk then
+                        written = written + #chunk
+                        local now = os.time()
+                        if now ~= last_report then
+                            last_report = now
+                            pcall(onProgress, written, total)
+                        end
+                        return file:write(chunk) and 1 or nil
+                    end
+                    file:close()
+                    return 1
+                end
+            end
             local called, reply, answer = pcall(http.request, {
                 url = config.server_url .. "/api/koreader/v1/download/" .. url_encode(book.library) .. "/" .. url_encode(book.id),
-                method = "GET", sink = ltn12.sink.file(file), headers = {Authorization = "Bearer " .. config.token},
+                method = "GET", sink = sink, headers = {Authorization = "Bearer " .. config.token},
             })
             socketutil:reset_timeout()
             -- LuaSocket answers nil plus the reason when it cannot connect, or a result plus the HTTP status.
@@ -1826,10 +1849,139 @@ function BoboBooks:downloadBook(book, done)
         if reserved then lfs.rmdir(partdir) end
         UIManager:close(waiting)
         if failure then
-            UIManager:show(InfoMessage:new{text = failure})
+            -- A queue needs to hear about a failure to move on to the next book; a lone Download
+            -- still just says what went wrong.
+            if onFailure then onFailure(failure) else UIManager:show(InfoMessage:new{text = failure}) end
         elseif done then
             done(path)
         end
+    end)
+end
+
+-- One download at a time, in the order the reader queued them. Two reasons: on a slow link parallel
+-- transfers only make each one slower to finish, and one failure must not take the other books with
+-- it. The queue survives a failed item and keeps going.
+function BoboBooks:queueList()
+    self.download_queue = self.download_queue or {}
+    return self.download_queue
+end
+
+function BoboBooks:queueBook(book)
+    local queue = self:queueList()
+    if util.pathExists(self:downloadTarget(book)) then
+        UIManager:show(InfoMessage:new{text = _("Already on this device."), timeout = 3})
+        return false
+    end
+    for _, item in ipairs(queue) do
+        if item.state ~= "done" and item.book.id == book.id and item.book.library == book.library then
+            UIManager:show(InfoMessage:new{text = _("Already in the queue."), timeout = 3})
+            return false
+        end
+    end
+    queue[#queue + 1] = {book = book, state = "waiting", written = 0, total = tonumber(book.size) or 0}
+    self:showQueue()
+    self:runQueue()
+    return true
+end
+
+-- Bytes, not percentages: with a size the reader can judge whether it is worth waiting, and with no
+-- size the reader at least sees that something is arriving.
+function BoboBooks.queueProgressText(written, total)
+    local function megabytes(bytes) return string.format("%.1f MB", bytes / 1048576) end
+    if total and total > 0 then return megabytes(written) .. " of " .. megabytes(total) end
+    return megabytes(written)
+end
+
+function BoboBooks:queueItems()
+    local items = {}
+    for index, item in ipairs(self:queueList()) do
+        local title = tostring(item.book.title or "")
+        local text
+        if item.state == "waiting" then
+            text = title .. "  ·  " .. _("waiting (tap to remove)")
+        elseif item.state == "downloading" then
+            text = title .. "  ·  " .. BoboBooks.queueProgressText(item.written, item.total)
+        elseif item.state == "done" then
+            text = title .. "  ·  " .. _("downloaded (tap to open)")
+        else
+            text = title .. "  ·  " .. _("failed") .. (item.reason and (": " .. tostring(item.reason)) or "")
+        end
+        items[#items + 1] = {text = text, callback = function() self:queueTap(index) end}
+    end
+    if #items == 0 then
+        items[1] = {text = _("Nothing queued."), select_enabled_func = function() return false end}
+    end
+    return items
+end
+
+function BoboBooks:queueTap(index)
+    local item = self:queueList()[index]
+    if not item then return end
+    if item.state == "waiting" then
+        table.remove(self:queueList(), index)
+        self:refreshQueue()
+    elseif item.state == "done" then
+        local path = self:downloadTarget(item.book)
+        if util.pathExists(path) then self:openDownloaded(path) end
+    end
+end
+
+function BoboBooks:showQueue()
+    -- Queueing a second book while the queue is already on screen must not stack a second copy.
+    if self.queue_open then
+        self:refreshQueue()
+        return self.queue_widget
+    end
+    local Menu = require("ui/widget/menu")
+    local Screen = require("device").screen
+    local widget
+    widget = Menu:new{
+        title = _("Download queue"), item_table = self:queueItems(), is_borderless = true, is_popout = false,
+        covers_fullscreen = true, width = Screen:getWidth(), height = Screen:getHeight(),
+        close_callback = function() self.queue_open = false; UIManager:close(widget) end,
+    }
+    self.queue_widget = widget
+    self.queue_open = true
+    BoboBooks.keepOpen(widget, Menu)
+    UIManager:show(widget)
+    return widget
+end
+
+-- Repainting the open queue is not worth a dialog rebuild: the list is switched in place so the
+-- progress moves while the reader watches it.
+function BoboBooks:refreshQueue()
+    local widget = self.queue_widget
+    if widget and widget.switchItemTable then
+        pcall(widget.switchItemTable, widget, _("Download queue"), self:queueItems())
+    end
+end
+
+function BoboBooks:runQueue()
+    if self.queue_running then return end
+    local current
+    for _, item in ipairs(self:queueList()) do
+        if item.state == "waiting" then current = item break end
+    end
+    if not current then return end
+    self.queue_running = true
+    current.state = "downloading"
+    self:refreshQueue()
+    self:downloadBook(current.book, function()
+        current.state = "done"
+        current.written = current.total
+        self.queue_running = false
+        self:refreshQueue()
+        self:runQueue()
+    end, function(written, total)
+        current.written, current.total = written, total
+        self:refreshQueue()
+    end, function(reason)
+        -- One bad book does not stop the queue.
+        current.state = "failed"
+        current.reason = tostring(reason or "")
+        self.queue_running = false
+        self:refreshQueue()
+        self:runQueue()
     end)
 end
 
@@ -2141,6 +2293,12 @@ function BoboBooks:showBook(book)
         close()
         self:showStatusChoices(book)
     end}}
+    if not on_device then
+        buttons[#buttons + 1] = {{text = _("Add to download queue"), callback = function()
+            close()
+            self:queueBook(book)
+        end}}
+    end
     local following = self:seriesNext(book)
     if following then
         local label = tostring(following.title or "")
@@ -2474,6 +2632,9 @@ function BoboBooks:settingsItems(refresh)
     items[#items + 1] = {text = _("Search all libraries"), callback = function() self:searchEverything() end}
     items[#items + 1] = {text = _("Reading statistics"), callback = function() self:readingStats() end}
     items[#items + 1] = {text = _("On hold and dropped"), callback = function() self:showParked() end}
+    local queued = #self:queueList()
+    items[#items + 1] = {text = _("Download queue") .. (queued > 0 and ("  ·  " .. tostring(queued)) or ""),
+        callback = function() self:showQueue() end}
     items[#items + 1] = {text = _("Notes and wiki on this device"), keep_menu_open = true,
         mandatory_func = function() return BoboBooks.wikiEnabled() and _("On") or _("Off") end,
         callback = function()

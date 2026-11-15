@@ -2,6 +2,17 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.104",
+      "date": "2026-11-15",
+      "new": [
+        "KOReader: books can be added to a download queue instead of waiting for each one to finish. The queue fetches them one at a time in the order you added them, shows how much of the current book has arrived in megabytes, lets a book that has not started yet be taken out again, and opens a finished one with a tap. A book the server refuses is marked failed and the queue carries on with the rest."
+      ],
+      "changes": [
+        "KOReader plugin 1.21.0: the download path reports progress to the queue through an optional callback and a counting sink, so the plain Download button behaves exactly as before."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.103",
       "date": "2026-11-15",
       "new": [

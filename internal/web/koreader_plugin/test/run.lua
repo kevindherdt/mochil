@@ -1886,6 +1886,87 @@ test("downloads are laid out as Series/<series>/<NN - title> and <author>/<title
     assert(#P.cleanName(string.rep("é", 200)) <= 100, "long names are cut on a character boundary")
 end)
 
+test("the download queue fetches one book at a time, in order, and keeps going past a failure", function()
+    local root = downloadFolder()
+    local plugin = H.newPlugin()
+    local messiah = {id = "a2", library = "books", title = "Dune Messiah", series = "Dune", series_index = 2, format = "epub", size = 12}
+    local downloads = function()
+        local out = {}
+        for _, request in ipairs(H.requests) do
+            if tostring(request.url):find("/koreader/v1/download/", 1, true) then out[#out + 1] = tostring(request.url) end
+        end
+        return out
+    end
+    local respond_all = function(req)
+        if req.url:find("/koreader/v1/download/", 1, true) then return 200, "EPUB BYTES" end
+        return 404, "{}"
+    end
+    H.respond = respond_all
+    assert(plugin:queueBook(dune) and plugin:queueBook(messiah))
+    eq(#downloads(), 0, "nothing is transferred until the waiting message has been drawn")
+    eq(plugin:queueList()[1].state, "downloading", "the first book is the one in flight")
+    eq(plugin:queueList()[2].state, "waiting", "the second waits its turn")
+    H.scheduled[#H.scheduled].fn()
+    eq(#downloads(), 1, "only the first book is fetched")
+    eq(plugin:queueList()[2].state, "downloading", "finishing the first starts the second")
+    H.scheduled[#H.scheduled].fn()
+    eq(#downloads(), 2)
+    assert(H.read(root .. "/Series/Dune/01 - Dune.epub") == "EPUB BYTES", "the first book is on disk")
+    assert(H.read(root .. "/Series/Dune/02 - Dune Messiah.epub") == "EPUB BYTES", "the second book is on disk")
+    eq(plugin:queueList()[1].state, "done")
+    eq(plugin:queueList()[2].state, "done")
+
+    -- A book the server refuses must not stop the ones behind it.
+    local plugin2 = H.newPlugin()
+    local broken = {id = "gone", library = "books", title = "Gone", format = "epub", size = 10}
+    -- A fresh book: the two above are already on disk, and queueing those is correctly refused.
+    local children = {id = "a3", library = "books", title = "Children of Dune", series = "Dune", series_index = 3, format = "epub", size = 12}
+    H.respond = function(req)
+        if req.url:find("/download/books/gone", 1, true) then return 404, "" end
+        if req.url:find("/koreader/v1/download/", 1, true) then return 200, "EPUB BYTES" end
+        return 404, "{}"
+    end
+    assert(plugin2:queueBook(broken) and plugin2:queueBook(children))
+    H.scheduled[#H.scheduled].fn()
+    eq(plugin2:queueList()[1].state, "failed", "the bad book is marked failed")
+    eq(plugin2:queueList()[2].state, "downloading", "and the queue moved on to the next one")
+    eq(#downloads(), 3)
+    H.scheduled[#H.scheduled].fn()
+    eq(plugin2:queueList()[2].state, "done")
+end)
+
+test("a queued book can be taken out again before it starts", function()
+    local plugin = H.newPlugin()
+    local messiah = {id = "a4", library = "books", title = "Heretics of Dune", series = "Dune", series_index = 5, format = "epub", size = 12}
+    H.respond = function(req)
+        if req.url:find("/koreader/v1/download/", 1, true) then return 200, "EPUB BYTES" end
+        return 404, "{}"
+    end
+    local firstBook = {id = "a5", library = "books", title = "Chapterhouse: Dune", series = "Dune", series_index = 6, format = "epub", size = 12}
+    assert(plugin:queueBook(firstBook) and plugin:queueBook(messiah))
+    local menus = 0
+    for _, widget in ipairs(H.shown) do
+        if widget.title == "Download queue" then menus = menus + 1 end
+    end
+    eq(menus, 1, "queueing twice must not stack two queue windows")
+    local items = plugin.queue_widget.item_table
+    assert(items[2].text:find("waiting", 1, true), items[2].text)
+    items[2].callback()
+    eq(#plugin:queueList(), 1, "tapping a waiting book removes it")
+    H.scheduled[#H.scheduled].fn()
+    local downloads = 0
+    for _, request in ipairs(H.requests) do
+        if tostring(request.url):find("/koreader/v1/download/", 1, true) then downloads = downloads + 1 end
+    end
+    eq(downloads, 1, "the removed book is never fetched")
+end)
+
+test("the queue says how much has arrived, in bytes", function()
+    local Q = getmetatable(H.newPlugin()).__index
+    eq(Q.queueProgressText(1048576, 3145728), "1.0 MB of 3.0 MB")
+    eq(Q.queueProgressText(0, 0), "0.0 MB")
+end)
+
 test("downloading saves the book where the layout says, with the device token, and offers to open it", function()
     local root = downloadFolder()
     local plugin = H.newPlugin()
