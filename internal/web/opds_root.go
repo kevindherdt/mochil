@@ -24,7 +24,9 @@ func (m *multiServer) catalog(w http.ResponseWriter, r *http.Request) {
 		allBooks = append(allBooks, books...)
 	}
 	feed := m.root.feed("BoboBooks", "urn:opdshelf:root", allBooks)
-	if m.reading != nil && m.reading.Has(m.readingAccount(r), false) {
+	// The navigation entry follows the feed: "Continue Reading" is for books actually being read,
+	// so a shelf holding only books opened on page one, or parked as on hold or dropped, offers nothing.
+	if m.reading != nil && len(m.reading.ListContinue(m.readingAccount(r), "", 1)) > 0 {
 		feed.Entries = append(feed.Entries, navEntry("Continue Reading", "Your recently opened books", m.root.href("/opds/continue"), updated(allBooks), "continue-reading"))
 	}
 	if m.collections != nil && len(m.collections.list(m.readingAccount(r))) > 0 {
@@ -50,7 +52,9 @@ func (m *multiServer) opdsContinue(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Not found", http.StatusNotFound)
 		return
 	}
-	positions := m.reading.ListLimit(m.readingAccount(r), false, 100)
+	// Same rule as the web and device shelves: only books actually being read, not ones merely
+	// opened at page one and not ones parked as on hold or dropped.
+	positions := m.reading.ListContinue(m.readingAccount(r), "", 100)
 	books := make([]catalog.Book, 0, len(positions))
 	type item struct {
 		library  Library

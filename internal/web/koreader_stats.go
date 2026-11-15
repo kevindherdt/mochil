@@ -4,6 +4,8 @@ import (
 	"math"
 	"net/http"
 	"time"
+
+	"opdshelf/internal/reading"
 )
 
 // koReaderStatsRow is one book in the device's statistics panel.
@@ -38,8 +40,7 @@ func (m *multiServer) serveKoReaderStats(w http.ResponseWriter, r *http.Request,
 		http.Error(w, "Reading statistics are not available", http.StatusServiceUnavailable)
 		return
 	}
-	rows := func(finished bool) ([]koReaderStatsRow, int) {
-		positions := m.reading.ListLibraryLimit(account, finished, "", 0)
+	rows := func(positions []reading.Position, finished bool) ([]koReaderStatsRow, int) {
 		out := make([]koReaderStatsRow, 0, len(positions))
 		pages := 0
 		for _, position := range positions {
@@ -61,8 +62,13 @@ func (m *multiServer) serveKoReaderStats(w http.ResponseWriter, r *http.Request,
 		}
 		return out, pages
 	}
-	inProgress, readPages := rows(false)
-	finished, finishedPages := rows(true)
+	// The count uses the same rule as the device's continue shelf and the web one, so this panel
+	// cannot call a book "in progress" that neither shelf lists: a book only opened on page one
+	// was never read, and one parked as on hold or dropped is not being read either. Pages read
+	// still counts every unfinished book, parked or not, because those pages were read.
+	_, readPages := rows(m.reading.ListLibraryLimit(account, false, "", 0), false)
+	inProgress := m.reading.ListContinue(account, "", 0)
+	finished, finishedPages := rows(m.reading.ListLibraryLimit(account, true, "", 0), true)
 	now := time.Now().UTC()
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).UnixMilli()
 	thisMonth := 0

@@ -1371,3 +1371,65 @@ func TestKoSyncFindsBookByContentHashWhenFilenameDiffers(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// opdsContinueHandler builds the OPDS handler for a reading state file holding the given
+// positions, with one book in the catalogue for each of them.
+func opdsContinueHandler(t *testing.T, positions map[string]reading.Position) http.Handler {
+	t.Helper()
+	statePath := filepath.Join(t.TempDir(), "reading.json")
+	state, err := json.Marshal(map[string]any{"version": 1, "accounts": map[string]any{"default": positions}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(statePath, state, 0600); err != nil {
+		t.Fatal(err)
+	}
+	books := make([]catalog.Book, 0, len(positions))
+	for _, position := range positions {
+		books = append(books, catalog.Book{ID: position.BookID, Path: position.BookID + ".epub", Title: strings.ToUpper(position.BookID[:1]) + position.BookID[1:],
+			MediaType: "application/epub+zip", Modified: time.Unix(10, 0)})
+	}
+	handler, err := NewMulti(MultiConfig{ReadingState: statePath}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: books}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return handler
+}
+
+// "Continue Reading" lists what is being read. A book only opened at page one was never read, and
+// one parked as on hold or dropped was put aside on purpose: neither belongs in the feed.
+func TestOPDSContinueReadingSkipsUnreadAndParkedBooks(t *testing.T) {
+	handler := opdsContinueHandler(t, map[string]reading.Position{
+		"books\x00reading": {LibraryID: "books", BookID: "reading", UpdatedAt: 400, Fraction: .42},
+		"books\x00opened":  {LibraryID: "books", BookID: "opened", UpdatedAt: 300},
+		"books\x00dropped": {LibraryID: "books", BookID: "dropped", UpdatedAt: 200, Fraction: .5, Status: reading.StatusDropped},
+		"books\x00onhold":  {LibraryID: "books", BookID: "onhold", UpdatedAt: 100, Fraction: .3, Status: reading.StatusOnHold},
+	})
+	feed := httptest.NewRecorder()
+	handler.ServeHTTP(feed, httptest.NewRequest(http.MethodGet, "/opds/continue", nil))
+	if feed.Code != http.StatusOK {
+		t.Fatalf("continue feed = %d: %s", feed.Code, feed.Body.String())
+	}
+	body := feed.Body.String()
+	if !strings.Contains(body, ">Reading<") || !strings.Contains(body, "42% read") {
+		t.Fatalf("the book being read is missing: %s", body)
+	}
+	for _, unwanted := range []string{">Opened<", ">Dropped<", ">Onhold<", "0% read"} {
+		if strings.Contains(body, unwanted) {
+			t.Fatalf("continue feed lists %q: %s", unwanted, body)
+		}
+	}
+}
+
+// The navigation entry follows the feed: with nothing actually being read there is nothing to list.
+func TestOPDSRootOmitsContinueNavigationWhenNothingIsBeingRead(t *testing.T) {
+	handler := opdsContinueHandler(t, map[string]reading.Position{
+		"books\x00opened":  {LibraryID: "books", BookID: "opened", UpdatedAt: 200},
+		"books\x00dropped": {LibraryID: "books", BookID: "dropped", UpdatedAt: 100, Fraction: .5, Status: reading.StatusDropped},
+	})
+	root := httptest.NewRecorder()
+	handler.ServeHTTP(root, httptest.NewRequest(http.MethodGet, "/opds", nil))
+	if strings.Contains(root.Body.String(), ">Continue Reading<") {
+		t.Fatalf("root feed offers Continue Reading with nothing in progress: %s", root.Body.String())
+	}
+}
