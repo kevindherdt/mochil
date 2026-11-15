@@ -106,8 +106,16 @@ func (a *sessionAuth) createAccount(w http.ResponseWriter, r *http.Request) {
 		a.setupPage(w, r, http.StatusBadRequest, "That page expired. Please try again.")
 		return
 	}
+	// The first-run page creates an administrator, so it deserves the same lock-out as the sign-in
+	// form: an unauthenticated visitor must not get unlimited guesses at a page that mints accounts.
+	remote := requestAddress(r)
+	if a.rateLimited(remote) {
+		a.setupPage(w, r, http.StatusTooManyRequests, "Too many attempts. Wait a few minutes and try again.")
+		return
+	}
 	username, password, confirm := r.Form.Get("username"), r.Form.Get("password"), r.Form.Get("confirm")
 	if password != confirm {
+		a.recordFailure(remote)
 		a.setupPage(w, r, http.StatusBadRequest, "The two passwords do not match.")
 		return
 	}
@@ -119,9 +127,11 @@ func (a *sessionAuth) createAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := create(username, password); err != nil {
+		a.recordFailure(remote)
 		a.setupPage(w, r, http.StatusBadRequest, setupFailureMessage(err))
 		return
 	}
+	a.clearFailure(remote)
 	http.Redirect(w, r, loginPath, http.StatusSeeOther)
 }
 

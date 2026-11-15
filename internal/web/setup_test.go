@@ -143,3 +143,39 @@ func csrfToken(t *testing.T, page string) string {
 	}
 	return match[1]
 }
+
+// The first-run page mints an administrator, so repeated failed attempts must lock out the same way
+// the sign-in form does — otherwise it is an unauthenticated endpoint with unlimited tries.
+func TestSetupLocksOutAfterRepeatedFailures(t *testing.T) {
+	dir := t.TempDir()
+	handler, err := NewMulti(MultiConfig{ReadingState: filepath.Join(dir, "reading.json")},
+		[]Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}},
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := httptest.NewRecorder()
+	handler.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/setup", nil))
+
+	attempt := func() *httptest.ResponseRecorder {
+		form := url.Values{"csrf": {csrfToken(t, page.Body.String())}, "username": {"owner"},
+			"password": {"a long enough password"}, "confirm": {"a different password"}}
+		response := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, "/setup", strings.NewReader(form.Encode()))
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		handler.ServeHTTP(response, request)
+		// Each page hands out a fresh token, and the token is consumed by the attempt.
+		page = httptest.NewRecorder()
+		handler.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/setup", nil))
+		return response
+	}
+
+	for i := 0; i < 10; i++ {
+		if code := attempt().Code; code != http.StatusBadRequest {
+			t.Fatalf("attempt %d = %d, want 400", i+1, code)
+		}
+	}
+	if code := attempt().Code; code != http.StatusTooManyRequests {
+		t.Fatalf("attempt after the lock-out = %d, want 429", code)
+	}
+}

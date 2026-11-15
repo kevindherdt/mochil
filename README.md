@@ -49,6 +49,34 @@ configuration and checks that the app serves a usable catalogue, then that it co
 restart. CI runs it on every push, and the release workflow runs it against the **published**
 image tag, because the published image is what people actually install.
 
+### What to back up, and how to upgrade
+
+- **`config/`** — everything this install knows: `config.json`, `accounts.json` (sign-ins, including
+  the administrator you created), reading state and paired devices. Small, changes rarely, and is
+  the only thing that is genuinely hard to replace.
+- **`data/`** — caches and derived indexes. Safe to delete: the catalogue rebuilds by scanning, and
+  covers and metadata are refetched. Back it up only to save a rescan.
+- **`books/`** (your media) is yours, not the app's; the app never writes there unless you point a
+  library at it for renaming or imports.
+
+Upgrade: `docker compose pull && docker compose up -d`. Settings are read from the mounted
+`config/`, so an upgrade keeps them. Nothing migrates silently — if a release ever needs it, the
+release notes say so.
+
+### Publishing a release
+
+The image and the compose file are already shaped for it, so publishing is a sequence rather than a
+project. When there is a remote and a version worth tagging:
+
+1. Push the repo, then tag `vX.Y.Z` — the release workflow verifies, builds and pushes
+   `ghcr.io/OWNER/REPO:vX.Y.Z` and `:latest`.
+2. Make that package **public** in the registry settings, or `docker compose up` for a stranger will
+   fail at pull with a permission error that looks like a typo.
+3. The workflow then boots the *published* tag against empty volumes and runs the same first-run
+   journey CI runs, so a broken image fails the release rather than the neighbour who tries it.
+4. `example/compose.yaml` already points `image:` at that tag and carries `build:` as a fallback, so
+   it needs no edit at release time.
+
 ## Easiest installation
 
 The included Compose installation starts with a safe, empty catalogue on
