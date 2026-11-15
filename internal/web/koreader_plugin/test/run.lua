@@ -1716,6 +1716,40 @@ test("a cover that is really an HTML error page is not cached", function()
     assert(H.fileSize(plugin:coverTarget(book)) == 0, "nothing should be cached")
 end)
 
+test("a book in a series offers the next volume, and tapping it opens that book", function()
+    local plugin = H.newPlugin()
+    local book = {id = "a1", library = "books", title = "Dune", series = "Dune", series_index = 1, format = "epub"}
+    H.respond = function(request)
+        if request.url and request.url:find("/series/", 1, true) then
+            return 200, H.encode{series = "Dune", index = 1, next = {id = "a2", library = "books", title = "Dune Messiah", series = "Dune", series_index = 2, format = "epub"}}
+        end
+        return 404, ""
+    end
+    plugin:showBook(book)
+    local dialog = H.shown[#H.shown]
+    local next_row = H.findButton(dialog.buttons, "Next: Dune Messiah  ·  #2")
+    assert(next_row, "the dialog should offer the next volume")
+    next_row.callback()
+    local opened = H.shown[#H.shown]
+    assert(opened.title and opened.title:find("Dune Messiah", 1, true), "tapping it should open the next book")
+    -- Twice through the same book must not ask the server twice.
+    local asked = 0
+    for _, request in ipairs(H.requests) do if tostring(request.url):find("/series/", 1, true) then asked = asked + 1 end end
+    plugin:showBook(book)
+    local after = 0
+    for _, request in ipairs(H.requests) do if tostring(request.url):find("/series/", 1, true) then after = after + 1 end end
+    assert(after == asked, "the answer should be kept on the book table")
+end)
+
+test("a book outside a series asks nothing about one", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 404, "" end
+    plugin:showBook({id = "n1", library = "books", title = "Neuromancer", format = "epub"})
+    for _, request in ipairs(H.requests) do
+        assert(not tostring(request.url):find("/series/", 1, true), "a standalone book should not ask the series route")
+    end
+end)
+
 test("a book the server has no cover for is not asked again on every open", function()
     local plugin = H.newPlugin()
     local book = {id = "no-artwork", library = "books", title = "Emma", format = "epub"}

@@ -2,6 +2,17 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.103",
+      "date": "2026-11-15",
+      "new": [
+        "KOReader: a book that belongs to a series now offers the next volume in its dialog, by title and number, so finishing one book and starting the next no longer means going back to the library to hunt for it. The order comes from the catalogue's own series metadata, the answer is remembered per book while the dialog lives, and a book outside a series asks nothing at all."
+      ],
+      "changes": [
+        "KOReader plugin 1.20.0: new device route GET /api/koreader/v1/series/<library>/<book> returning the neighbouring volumes; a book whose index is unknown is never promoted above a numbered one."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.102",
       "date": "2026-11-15",
       "new": [

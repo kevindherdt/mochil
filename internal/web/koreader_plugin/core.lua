@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.19.0"
+BoboBooks.release = "1.20.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -1849,6 +1849,19 @@ function BoboBooks:setBookFinished(book, finished)
 end
 
 
+-- The catalogue knows the volume order, so continuing a series is one tap instead of remembering a
+-- number. Asked once per book and kept on the book table, because the dialog is rebuilt on every open.
+function BoboBooks:seriesNext(book)
+    if book._seriesNext ~= nil then return book._seriesNext or nil end
+    book._seriesNext = false
+    if tostring(book.series or "") == "" then return nil end
+    local result = self:request("GET", nil, true, "series/" .. url_encode(book.library) .. "/" .. url_encode(book.id), true)
+    if type(result) == "table" and type(result.next) == "table" and tostring(result.next.id or "") ~= "" then
+        book._seriesNext = result.next
+    end
+    return book._seriesNext or nil
+end
+
 -- The dialog shows the cover the browser shows: one file per book, fetched once and reused. Cover
 -- fetching is best-effort by design - a server without artwork, an expired pairing or a KOReader
 -- too old for the widgets all fall back to the plain text dialog rather than a dead end.
@@ -2128,6 +2141,15 @@ function BoboBooks:showBook(book)
         close()
         self:showStatusChoices(book)
     end}}
+    local following = self:seriesNext(book)
+    if following then
+        local label = tostring(following.title or "")
+        if tonumber(following.series_index) then label = label .. "  ·  #" .. tostring(tonumber(following.series_index)) end
+        buttons[#buttons + 1] = {{text = _("Next: ") .. label, callback = function()
+            close()
+            self:showBook(following)
+        end}}
+    end
     buttons[#buttons + 1] = {{text = _("Close"), callback = close}}
     -- The cover is fetched once per book and cached beside the downloads; without one - no artwork,
     -- expired pairing, older KOReader - the dialog is exactly what it always was.

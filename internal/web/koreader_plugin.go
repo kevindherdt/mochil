@@ -252,9 +252,11 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	coverRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/cover/")
 	// Parking a book (on hold / dropped / read) is a device action too, not only a browser one.
 	statusSetRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/status/")
+	// The dialog offers the next volume of a series; the device asks the catalogue rather than guessing.
+	seriesRequest := strings.HasPrefix(r.URL.Path, "/api/koreader/v1/series/")
 	updateRequest := r.URL.Path == "/api/koreader/v1/plugin/manifest" || r.URL.Path == "/api/koreader/v1/plugin/core.lua"
 	if !progressRequest && !annotationRequest && !updateRequest && !finishedRequest && !vaultHTMLRequest && !coverRequest && !statusSetRequest {
-		browsing := r.URL.Path == "/api/koreader/v1/browse" || r.URL.Path == "/api/koreader/v1/continue" || r.URL.Path == "/api/koreader/v1/stats" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/") || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/pages/")
+		browsing := r.URL.Path == "/api/koreader/v1/browse" || r.URL.Path == "/api/koreader/v1/continue" || r.URL.Path == "/api/koreader/v1/stats" || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/download/") || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/pages/") || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/series/")
 		if (r.URL.Path != "/api/koreader/v1/status" && r.URL.Path != "/api/koreader/v1/home" && r.URL.Path != "/api/koreader/v1/wiki.html" && !browsing) || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
@@ -333,6 +335,10 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	}
 	if statusSetRequest {
 		m.serveKoReaderStatus(w, r, account)
+		return
+	}
+	if seriesRequest {
+		m.serveKoReaderSeries(w, r, account)
 		return
 	}
 	if coverRequest {
