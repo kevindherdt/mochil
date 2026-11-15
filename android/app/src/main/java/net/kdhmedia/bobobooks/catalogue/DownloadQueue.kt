@@ -28,14 +28,25 @@ fun isQueued(items: List<DownloadQueueItem>, book: BookSummary): Boolean {
 }
 
 /**
- * Replaces one item in place. Position matters: the list is the reader's order, and a book that
- * finished must not jump to the front while the rest are still waiting.
+ * Replaces one item in place, chosen by its key. Position matters: the list is the reader's order,
+ * and a book that finished must not jump to the front while the rest are still waiting.
+ *
+ * A book can appear twice — finished once, then queued again — so the update goes to the entry that
+ * is still in flight when there is one, and only to the last entry otherwise. Keying on the first
+ * match alone would start the *finished* row a second time and leave the new one waiting for ever.
  */
 fun withDownloadUpdate(
     items: List<DownloadQueueItem>,
     key: String,
     transform: (DownloadQueueItem) -> DownloadQueueItem,
-): List<DownloadQueueItem> = items.map { if (it.key == key) transform(it) else it }
+): List<DownloadQueueItem> {
+    val unfinished = items.indexOfFirst {
+        it.key == key && (it.state == DownloadQueueState.Waiting || it.state == DownloadQueueState.Downloading)
+    }
+    val index = if (unfinished >= 0) unfinished else items.indexOfLast { it.key == key }
+    if (index < 0) return items
+    return items.toMutableList().also { it[index] = transform(it[index]) }
+}
 
 /** Drops finished and failed entries, which is what "clear" means once the reader has seen them. */
 fun withoutFinishedDownloads(items: List<DownloadQueueItem>): List<DownloadQueueItem> =

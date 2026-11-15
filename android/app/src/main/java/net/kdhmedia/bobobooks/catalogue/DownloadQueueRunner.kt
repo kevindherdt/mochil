@@ -1,6 +1,9 @@
 package net.kdhmedia.bobobooks.catalogue
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,29 +52,45 @@ class DownloadQueueRunner(
         }
         scope.launch {
             var reported = 0L
-            fetch(next.book) { done, total ->
-                // A few updates a second are plenty for a progress line.
-                val now = System.currentTimeMillis()
-                if (now - reported >= 250) {
-                    reported = now
-                    update { list -> withDownloadUpdate(list, next.key) { it.copy(done = done, total = total) } }
+            // A fetch that throws, or a scope cancelled mid-transfer, must still clear the flag —
+            // otherwise one bad book wedges the queue for the rest of the session.
+            try {
+                fetch(next.book) { done, total ->
+                    // A few updates a second are plenty for a progress line.
+                    val now = System.currentTimeMillis()
+                    if (now - reported >= 250) {
+                        reported = now
+                        update { list -> withDownloadUpdate(list, next.key) { it.copy(done = done, total = total) } }
+                    }
                 }
+                    .onSuccess {
+                        update { list -> withDownloadUpdate(list, next.key) { item -> item.copy(state = DownloadQueueState.Done, done = item.total) } }
+                    }
+                    .onFailure { failure ->
+                        // One refused book must not take the rest of the queue with it.
+                        val reason = failure.message ?: "Could not download this book."
+                        update { list -> withDownloadUpdate(list, next.key) { item -> item.copy(state = DownloadQueueState.Failed, error = reason) } }
+                    }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Throwable) {
+                update { list ->
+                    withDownloadUpdate(list, next.key) { item ->
+                        item.copy(state = DownloadQueueState.Failed, error = failure.message ?: "Could not download this book.")
+                    }
+                }
+            } finally {
+                running = false
+                if (scope.isActive) pump()
             }
-                .onSuccess {
-                    update { list -> withDownloadUpdate(list, next.key) { item -> item.copy(state = DownloadQueueState.Done, done = item.total) } }
-                }
-                .onFailure { failure ->
-                    // One refused book must not take the rest of the queue with it.
-                    val reason = failure.message ?: "Could not download this book."
-                    update { list -> withDownloadUpdate(list, next.key) { item -> item.copy(state = DownloadQueueState.Failed, error = reason) } }
-                }
-            running = false
-            pump()
         }
     }
 
+    // Progress arrives on the download thread while enqueue/remove run on the main thread, so the
+    // read-modify-write has to be atomic: a progress tick must never resurrect an older list and
+    // drop a book queued a moment ago.
     private fun update(transform: (List<DownloadQueueItem>) -> List<DownloadQueueItem>) {
-        items.value = transform(items.value)
-        onChanged(items.value)
+        val updated = items.updateAndGet { transform(it) }
+        onChanged(updated)
     }
 }
