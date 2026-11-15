@@ -35,6 +35,6 @@ internal class LibraryDownloads(private val vm: LibraryViewModel) {
             withContext(Dispatchers.IO) {
                 vm.opener.prepare(saved, book, nextBookInState(vm.mutableState.value, book), onProgress)
             }
-        }.onSuccess { vm.updateDownloadedBooks() }.map { }
+        }.onSuccess { vm.refreshDownloadedBooks() }.map { }
     }
 }

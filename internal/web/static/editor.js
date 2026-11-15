@@ -61,6 +61,9 @@ const shown = (row) => withPending(row, state.pending);
 const status = (text, kind) => { const line = $("#ed-status"); line.textContent = text; line.classList.toggle("problem", kind === "problem"); };
 
 async function loadRows(append = false) {
+  // Every page is fetched in order, then applied. Without a ticket, a slow load started before the
+  // person switched library or changed the search lands last and quietly paints the wrong rows.
+  const generation = (state.loadGeneration = (state.loadGeneration || 0) + 1);
   const target = Infinity;
   const rows = [];
   let reply;
@@ -75,6 +78,7 @@ async function loadRows(append = false) {
     status(`Could not load books: ${error.message}`);
     return;
   }
+  if (generation !== state.loadGeneration) return; // a newer load owns the screen now
   setCustomColumns(reply?.columns || []);
   state.rows = rows;
   state.total = reply?.total ?? 0;
@@ -453,7 +457,7 @@ async function findMatches() {
   } catch (error) { status(error.message); return; }
   status("");
   if (!reply.candidates.length) { await ask("No matches", `<p>Hardcover has nothing for “${escapeHTML(row.title)}”. Try correcting the title first.</p>`, "OK", () => ""); return; }
-  const list = reply.candidates.map((c, i) => `<label class="ed-candidate"><input type="radio" name="candidate" value="${i}" ${i === 0 ? "checked" : ""}><span><strong>${escapeHTML(c.title)}</strong><br>${escapeHTML((c.authors || []).join(", "))}${c.year ? ` · ${c.year}` : ""}</span><em>${scoreText(c.score)}</em></label>`).join("");
+  const list = reply.candidates.map((c, i) => `<label class="ed-candidate"><input type="radio" name="candidate" value="${i}" ${i === 0 ? "checked" : ""}><span><strong>${escapeHTML(c.title)}</strong><br>${escapeHTML((c.authors || []).join(", "))}${c.year ? ` · ${escapeHTML(String(c.year))}` : ""}</span><em>${scoreText(c.score)}</em></label>`).join("");
   const unsure = reply.candidates.length === 1 ? "Only one match, and not a certain one. Check it is this book before taking anything." : "Several are close. Check which one is yours before taking anything.";
   const hint = reply.clear ? "" : `<p class="ed-error">${unsure}</p>`;
   const picked = await ask(`Matches for “${row.title}”`, `${hint}<div class="ed-candidates">${list}</div><p class="ed-hint">Next you choose which fields to take.</p>`, "Choose fields", (form) => (form.get("candidate") === null ? "Pick a match." : ""));

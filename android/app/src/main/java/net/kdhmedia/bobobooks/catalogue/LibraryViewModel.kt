@@ -6,7 +6,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
@@ -17,7 +19,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     internal val credential = DeviceCredentialStore(application).load()
     private val catalogue = PublicationCatalogueRepository()
     internal val opener = PublicationOpener(application)
-    private val downloads = PublicationDownloadStore(application)
+    internal val downloads = PublicationDownloadStore(application)
     private val visibility = LibraryVisibilityStore(application)
     private val contentRequests = LibraryRequestGeneration()
     // Offline fallback can temporarily force downloads; retain the user's independent choice.
@@ -30,7 +32,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 	private var lastLibraryRefreshAt = 0L
 
     init {
-        updateDownloadedBooks()
+        refreshDownloadedBooks()
         refresh()
     }
 
@@ -302,7 +304,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 if (!contentRequests.isCurrentShelf(shelfGeneration) || !mutableState.value.acceptsCollectionRefresh(libraryId)) return@onSuccess
                 if (selectedId != null && !contentRequests.isCurrentGroup(groupGeneration)) return@onSuccess
                 val selected = selectedId?.let { id -> collections.firstOrNull { it.id == id } }
-                update { copy(collections = collections, selectedCollection = selected, seriesBooks = books ?: seriesBooks, groupError = null) }
+                // This refresh owns the shelf generation now, so a first page that was still in flight
+                // will be dropped: the spinner it started has to be cleared here or it never is.
+                update { copy(collections = collections, selectedCollection = selected, seriesBooks = books ?: seriesBooks, groupError = null, initialLoading = false) }
             }.onFailure { failure ->
                 if (contentRequests.isCurrentShelf(shelfGeneration) && mutableState.value.acceptsCollectionRefresh(libraryId)) {
                     update { copy(groupError = if (selectedId != null) failure.userMessage() else groupError) }
@@ -353,7 +357,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
                 .onSuccess { intent ->
-                    updateDownloadedBooks()
+                    refreshDownloadedBooks()
                     runCatching { getApplication<Application>().startActivity(intent) }
                         .onFailure { update { copy(openError = "No compatible reading app could open this ${book.format.uppercase()} file.") } }
                     update { copy(openingBookId = null) }
@@ -386,7 +390,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun setDownloadedOnly(enabled: Boolean) {
         userDownloadedOnly = enabled
-        updateDownloadedBooks()
+        refreshDownloadedBooks()
         update {
             copy(
                 downloadedOnly = enabled,
@@ -529,12 +533,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // Progress ticks from a download arrive on the IO thread while the screen updates state on the
+    // main thread, so a plain read-then-write can drop one of them. `update` is a compare-and-set.
     internal fun update(transform: LibraryState.() -> LibraryState) {
-        mutableState.value = mutableState.value.transform()
+        mutableState.update { it.transform() }
     }
 
-    internal fun updateDownloadedBooks() = update {
-        copy(downloadedBooks = downloads.list().map(DownloadedPublication::asBookSummary))
-    }
+
 
 }

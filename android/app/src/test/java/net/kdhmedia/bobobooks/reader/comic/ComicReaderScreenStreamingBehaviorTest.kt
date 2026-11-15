@@ -3,6 +3,7 @@ package net.kdhmedia.bobobooks.reader.comic
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -71,7 +72,9 @@ class ComicReaderScreenStreamingBehaviorTest {
     @Test fun `a persistently failing streamed page shows a retry control that re-fetches on tap`() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val healthy = AtomicBoolean(false)
+        val requests = AtomicInteger(0)
         server.createContext("/stream/manga/two") { exchange ->
+            requests.incrementAndGet()
             if (healthy.get()) {
                 val body = byteArrayOf(5, 6, 7)
                 exchange.sendResponseHeaders(200, body.size.toLong())
@@ -103,12 +106,14 @@ class ComicReaderScreenStreamingBehaviorTest {
 
             healthy.set(true)
             compose.onNodeWithText("Retry").performClick()
-            compose.waitForIdle()
 
-            assertTrue(
-                "the error should clear once the retried fetch succeeds",
-                compose.onAllNodesWithTextOrEmpty("This page could not be loaded."),
-            )
+            // The retry fetches on Dispatchers.IO, which waitForIdle does not wait for: without this
+            // the assertion ran before the answer had arrived and failed every time.
+            compose.waitUntil(timeoutMillis = 10_000) {
+                compose.onAllNodesWithTextOrEmpty("This page could not be loaded.")
+            }
+
+            assertTrue("the retry must actually ask the server again", requests.get() >= 2)
         } finally {
             server.stop(0)
         }

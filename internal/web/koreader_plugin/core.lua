@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.21.0"
+BoboBooks.release = "1.22.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -1938,7 +1938,7 @@ function BoboBooks:showQueue()
     widget = Menu:new{
         title = _("Download queue"), item_table = self:queueItems(), is_borderless = true, is_popout = false,
         covers_fullscreen = true, width = Screen:getWidth(), height = Screen:getHeight(),
-        close_callback = function() self.queue_open = false; UIManager:close(widget) end,
+        close_callback = function() self.queue_open = false; self.queue_widget = nil; UIManager:close(widget) end,
     }
     self.queue_widget = widget
     self.queue_open = true
@@ -1950,6 +1950,9 @@ end
 -- Repainting the open queue is not worth a dialog rebuild: the list is switched in place so the
 -- progress moves while the reader watches it.
 function BoboBooks:refreshQueue()
+    -- Only touch the list while its window is still on screen: a progress tick that arrives after the
+    -- reader closed it must not repaint a widget that is no longer shown.
+    if not self.queue_open then return end
     local widget = self.queue_widget
     if widget and widget.switchItemTable then
         pcall(widget.switchItemTable, widget, _("Download queue"), self:queueItems())
@@ -2076,7 +2079,10 @@ function BoboBooks:coverFile(book, fetch)
     local part = path .. ".part"
     local file = io.open(part, "wb")
     if not file then return nil end
-    socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT or 15, socketutil.FILE_TOTAL_TIMEOUT or 60)
+    -- The cover is fetched while the dialog is being built, on the UI thread, so the budget has to be
+    -- short: a server that accepts the connection and then stalls would otherwise freeze the reader
+    -- for a minute before an unreadable cover is given up on.
+    socketutil:set_timeout(3, 6)
     local called, reply, answer = pcall(http.request, {
         url = config.server_url .. "/api/koreader/v1/cover/" .. url_encode(book.library) .. "/" .. url_encode(book.id),
         method = "GET", sink = ltn12.sink.file(file), headers = {Authorization = "Bearer " .. config.token},

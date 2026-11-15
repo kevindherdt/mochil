@@ -1,6 +1,34 @@
 {
  "entries": [
   {
+   "component": "koreader",
+   "version": "1.22.0",
+   "date": "2026-11-15",
+   "fixed": [
+    "Opening a book's details no longer risks freezing the reader for a minute when the server is slow to answer: the cover was being fetched with the same patience as a whole book download, on the screen that has to stay responsive. It now gives up after a few seconds.",
+    "The download queue's progress line stops updating the moment its window is closed, instead of repainting a window that is no longer there."
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.105",
+   "date": "2026-11-15",
+   "fixed": [
+    "A match suggested by the metadata lookup can no longer run code in the administrator's session: the publication year was written into the page as-is, and it now goes through the same escaping as the title.",
+    "Switching library or changing the search while a long list is still loading no longer leaves you looking at the previous library's rows when the slower answer arrives."
+   ]
+  },
+  {
+   "component": "android",
+   "version": "2026.11.135",
+   "date": "2026-11-15",
+   "fixed": [
+    "A download finishing in the background can no longer wipe out what you were doing on screen, such as a search or an open dialog: the queue used to write the whole screen state back at once from the download thread.",
+    "The library no longer keeps showing its spinner for ever if a collection is edited while the first page of books is still loading.",
+    "The app no longer does disk work on the interface thread at start-up and after every finished download, so a large downloaded library opens more smoothly."
+   ]
+  },
+  {
    "component": "android",
    "version": "2026.11.134",
    "date": "2026-11-15",
