@@ -89,6 +89,12 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository }}:${{ github.ref_name }}
             ghcr.io/${{ github.repository }}:latest
+      # The published image is the thing users install, so prove that exact tag boots from empty
+      # volumes before the release is announced — not a rebuild of the same source.
+      - name: Prove the published image installs
+        run: |
+          IMAGE="ghcr.io/${{ github.repository }}:${{ github.ref_name }}" \
+            ./scripts/install-smoke.sh --no-build
 
   publish:
     needs: [binaries, container]

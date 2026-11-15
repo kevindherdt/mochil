@@ -21,6 +21,18 @@ jobs:
       - run: ./scripts/check-module-sizes.sh
       - run: CGO_ENABLED=0 go build -trimpath ./...
 
+  install:
+    # The install contract: the image builds, boots with empty volumes and no configuration,
+    # and serves a usable app that survives a restart. Everything else in "easy to install"
+    # can be measured against this.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/install-smoke.sh
+      - name: Show container logs on failure
+        if: failure()
+        run: docker ps -a && docker volume ls
+
   frontend:
     runs-on: ubuntu-latest
     steps:

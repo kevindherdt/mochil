@@ -1,0 +1,31 @@
+# The install a stranger should get: pull an image, name three folders, start.
+#
+#   docker compose up -d
+#
+# No clone, no build, no environment variables, no config file. The server starts with an empty
+# catalogue and the settings page explains what to add. Point the three volumes at your own
+# folders — the left-hand paths are the only things you normally edit.
+services:
+  mochil:
+    image: ghcr.io/kdhmedia/opdshelf:latest
+    restart: unless-stopped
+    ports:
+      - "8099:8080"
+    volumes:
+      - ./books:/books          # your ebooks, comics and audiobooks
+      - ./config:/config        # settings the app writes; back this up
+      - ./data:/data            # caches that can be deleted and rebuilt
+    environment:
+      # Leave both empty and the web UI opens without a password — fine behind your own network,
+      # not fine on the public internet. Set them and every browser, phone and reader signs in.
+      OPDSHELF_USERNAME: "${OPDSHELF_USERNAME:-}"
+      OPDSHELF_PASSWORD: "${OPDSHELF_PASSWORD:-}"
+      # Run as the owner of ./books so files the app writes stay editable by you.
+      OPDSHELF_UID: "${OPDSHELF_UID:-1000}"
+      OPDSHELF_GID: "${OPDSHELF_GID:-1000}"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s

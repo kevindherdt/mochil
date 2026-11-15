@@ -27,6 +27,32 @@ and anti-monolith requirements are in
 For a native Debian container deployment, see
 [docs/DEBIAN_INCUS.md](docs/DEBIAN_INCUS.md).
 
+## Install without cloning
+
+Three folders and one file. Save this as `compose.yaml` next to your media, adjust the
+left-hand paths, and run `docker compose up -d`:
+
+```yaml
+services:
+  mochil:
+    image: ghcr.io/kdhmedia/opdshelf:latest
+    restart: unless-stopped
+    ports: ["8099:8080"]
+    volumes:
+      - ./books:/books
+      - ./config:/config
+      - ./data:/data
+```
+
+The server starts with an empty catalogue and the settings page explains what to add. Set
+`OPDSHELF_USERNAME` and `OPDSHELF_PASSWORD` to require a sign-in — leave them unset only
+behind your own network. The same file with comments is in [`example/compose.yaml`](example/compose.yaml).
+
+`scripts/install-smoke.sh` proves this path: it boots the image against empty volumes with no
+configuration and checks that the app serves a usable catalogue, then that it comes back after a
+restart. CI runs it on every push, and the release workflow runs it against the **published**
+image tag, because the published image is what people actually install.
+
 ## Easiest installation
 
 The included Compose installation starts with a safe, empty catalogue on
