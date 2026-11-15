@@ -72,6 +72,26 @@ Calibre-backed libraries.
    e-ink panels. Use the tokens; see the `bobobooks-eink-ui` skill for the
    conventions.
 
+## Clients — what each surface already has
+
+Check this before "adding" a feature to a client. Two of the three already had reading status
+long before the KOReader plugin did, and the wasted round-trip came from grepping only the Lua.
+
+| Capability | Web | Android | KOReader |
+|---|---|---|---|
+| Set reading status (reading / read / on hold / dropped / unread) | yes — `book-status.js` → `POST /api/reading/<lib>/<book>/status` | yes — `ReadingStatus.kt` | yes — book dialog "Set status…" → `PUT /api/koreader/v1/status/<lib>/<book>` |
+| Parked shelf (on hold + dropped) | via the reading lists | yes — `DashboardClient.held()` → `/api/android/v1/reading?held=true` | yes — Library → "On hold and dropped" → `/api/koreader/v1/continue?held=true` |
+| Continue shelf rule (started, not finished/dismissed/parked, newest first) | yes | yes | yes |
+| Reading statistics | server `/api/koreader/v1/stats` | reader chrome + stats panel | plugin menu "Reading statistics" |
+| Book cover in the dialog | n/a | n/a | **no** — `/api/koreader/v1/cover/<lib>/<book>` exists, the plugin does not render it yet |
+
+All three continue lists share ONE server decision — `reading.ListContinue` — so a rule change
+lands everywhere at once. Do not re-implement the filter per client.
+
+Reading status is not just a label: `on_hold` and `dropped` also set `Dismissed`, and `reading`
+bumps a zero fraction to 0.001 so an unopened book counts as started. A book with `Fraction == 0`
+is "opened to look", not "being read".
+
 ## Conventions
 
 - One changelog note per day under `bobobooks changelog/YYYY-MM-DD.md` in the

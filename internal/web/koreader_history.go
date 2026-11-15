@@ -1,6 +1,10 @@
 package web
 
-import "net/http"
+import (
+	"net/http"
+
+	"opdshelf/internal/reading"
+)
 
 // serveKoReaderContinue pages the account's current unfinished reading list,
 // not the revision history of individual books. Resolve entries before slicing
@@ -8,7 +12,18 @@ import "net/http"
 func (m *multiServer) serveKoReaderContinue(w http.ResponseWriter, r *http.Request, account string) {
 	offset, limit := koReaderPage(r)
 	library := r.URL.Query().Get("library")
-	positions := m.reading.ListContinue(account, library, 0)
+	// ?held=true is the shelf the web and the Android app already have: the books the reader
+	// parked as on hold or dropped, which the continue list deliberately leaves out.
+	var positions []reading.Position
+	if r.URL.Query().Get("held") == "true" {
+		for _, position := range m.reading.ListHeld(account, 0) {
+			if library == "" || position.LibraryID == library {
+				positions = append(positions, position)
+			}
+		}
+	} else {
+		positions = m.reading.ListContinue(account, library, 0)
+	}
 	entries := make([]koReaderHomeBook, 0, min(limit, len(positions)))
 	total := 0
 	for _, position := range positions {

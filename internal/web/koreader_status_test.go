@@ -88,3 +88,44 @@ func continueEntries(t *testing.T, server *multiServer, token string) []string {
 	}
 	return ids
 }
+
+// The device needs to see what it parked; the web and the Android app both have that shelf already.
+func TestKoReaderHeldShelfListsOnlyParkedBooks(t *testing.T) {
+	server, token := browseTestServer(t)
+	seedReading(t, server)
+	if _, err := server.reading.Put("reader", reading.Position{LibraryID: "books", BookID: "a2", Fraction: .3}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := statusRequest(server, http.MethodPut, "/api/koreader/v1/status/books/a2", token, `{"status":"dropped"}`); got.Code != http.StatusOK {
+		t.Fatalf("drop = %d %s", got.Code, got.Body.String())
+	}
+
+	if ids := continueEntries(t, server, token); len(ids) != 1 || ids[0] != "a1" {
+		t.Fatalf("continue = %v, want only the book still being read", ids)
+	}
+	if ids := heldEntries(t, server, token); len(ids) != 1 || ids[0] != "a2" {
+		t.Fatalf("held = %v, want only the dropped book", ids)
+	}
+}
+
+func heldEntries(t *testing.T, server *multiServer, token string) []string {
+	t.Helper()
+	response := pluginUpdateRequest(server, http.MethodGet, "/api/koreader/v1/continue?held=true", token)
+	var page struct {
+		Continue []struct {
+			Book *struct {
+				ID string `json:"id"`
+			} `json:"book"`
+		} `json:"continue"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil || response.Code != http.StatusOK {
+		t.Fatalf("held: %d %s", response.Code, response.Body.String())
+	}
+	ids := make([]string, 0, len(page.Continue))
+	for _, entry := range page.Continue {
+		if entry.Book != nil {
+			ids = append(ids, entry.Book.ID)
+		}
+	}
+	return ids
+}

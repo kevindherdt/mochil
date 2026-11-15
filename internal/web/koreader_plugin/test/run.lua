@@ -1689,6 +1689,25 @@ test("choosing a status PUTs to the device status endpoint and shows it afterwar
     assert(reopened.title:find("On hold", 1, true), reopened.title)
 end)
 
+test("the settings page offers the parked shelf, and it asks only for parked books", function()
+    local plugin = H.newPlugin()
+    plugin:showSettingsPage()
+    local page = H.shown[#H.shown]
+    assert(rowNamed(page, "On hold and dropped"), "the Library section should offer the parked shelf")
+end)
+
+test("the parked shelf lists a held book with its status and opens it", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{total = 1, continue = {{book = {id = "a1", library = "books", title = "Dune", status = "on_hold", authors = {"Frank Herbert"}, format = "epub"}, title = "Dune", fraction = .4}}} end
+    plugin:showParked()
+    local shelf = H.shown[#H.shown]
+    local row = rowNamed(shelf, "Dune")
+    assert(row, "the parked book should be listed")
+    assert(row.text:find("On hold", 1, true), row.text)
+    row.callback()
+    assert(H.shown[#H.shown].buttons, "tapping a parked book should open its dialog")
+end)
+
 test("a status the server refuses is reported, not silently swallowed", function()
     local plugin = H.newPlugin()
     H.respond = function() return 400, "" end

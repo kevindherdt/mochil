@@ -2,6 +2,17 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.101",
+      "date": "2026-11-15",
+      "new": [
+        "KOReader: Library now has an \"On hold and dropped\" shelf, so a book parked from the device stays reachable from the device. It lists what the web and the Android app already showed, with the status next to each title, and tapping one opens its dialog."
+      ],
+      "changes": [
+        "KOReader plugin 1.18.0: the device continue route takes ?held=true, using the same parked list the other two clients read."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.100",
       "date": "2026-11-15",
       "new": [
