@@ -7,6 +7,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.reader.comic.ComicReaderActivity
@@ -24,10 +26,11 @@ class PublicationOpener(
         credential: DeviceCredential,
         book: BookSummary,
         nextBook: BookSummary? = null,
+        forceDownload: Boolean = false,
         onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
     ): Intent = withContext(Dispatchers.IO) {
         val streamURL = book.pageStreamURL
-        if (book.format.equals("cbz", true) && !streamURL.isNullOrBlank()) {
+        if (!forceDownload && book.format.equals("cbz", true) && !streamURL.isNullOrBlank()) {
             // The server's page_stream_url only indicates that this book is streamable (it is the
             // same gate the web/OPDS client is bound by); it is never dereferenced directly, since
             // it points at the session/Basic-only /stream/ endpoint which rejects device tokens.
@@ -41,21 +44,25 @@ class PublicationOpener(
         val extension = book.format.lowercase().takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
         val baseName = book.title.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().take(80).ifBlank { "publication" }
         val target = File(directory, "$baseName-${book.id.hashCode().toUInt().toString(16)}.$extension")
-        val newlyDownloaded = !target.isFile || target.length() == 0L
-        if (newlyDownloaded) {
-            val textOnly = book.format.equals("epub", true)
-            download(credential, client.publicationUrl(credential, book, textOnly), target, if (textOnly) 0L else book.size, onProgress)
-        }
-        val downloadStore = PublicationDownloadStore(context)
-        val previous = downloadStore.find(book.libraryId, book.id)
-        val locationStore = DownloadLocationStore(context)
-        val externalUri = if (newlyDownloaded || locationStore.shouldMirror(previous?.externalUri)) {
-            locationStore.mirror(target, "$baseName.$extension", book.mediaType)
-        } else previous?.externalUri
-        if (externalUri != null && externalUri != previous?.externalUri) locationStore.delete(previous?.externalUri)
-        downloadStore.record(book, target, externalUri)
-        intentFor(target, book.mediaType, book.title, "${book.libraryId}:${book.id}", book.format, book.libraryId, book.id).apply {
-            if (nextBook != null && book.format.equals("cbz", true)) putExtra(ComicReaderActivity.EXTRA_NEXT_BOOK, nextBook)
+        // All opener instances share the same partial and resume files for this target.
+        // Lock before checking the cache, so the waiter reuses the completed download.
+        downloadLocks[(target.absolutePath.hashCode() and Int.MAX_VALUE) % downloadLocks.size].withLock {
+            val newlyDownloaded = !target.isFile || target.length() == 0L
+            if (newlyDownloaded) {
+                val textOnly = book.format.equals("epub", true)
+                download(credential, client.publicationUrl(credential, book, textOnly), target, if (textOnly) 0L else book.size, onProgress)
+            }
+            val downloadStore = PublicationDownloadStore(context)
+            val previous = downloadStore.find(book.libraryId, book.id)
+            val locationStore = DownloadLocationStore(context)
+            val externalUri = if (newlyDownloaded || locationStore.shouldMirror(previous?.externalUri)) {
+                locationStore.mirror(target, "$baseName.$extension", book.mediaType)
+            } else previous?.externalUri
+            if (externalUri != null && externalUri != previous?.externalUri) locationStore.delete(previous?.externalUri)
+            downloadStore.record(book, target, externalUri)
+            intentFor(target, book.mediaType, book.title, "${book.libraryId}:${book.id}", book.format, book.libraryId, book.id).apply {
+                if (nextBook != null && book.format.equals("cbz", true)) putExtra(ComicReaderActivity.EXTRA_NEXT_BOOK, nextBook)
+            }
         }
     }
 
@@ -179,5 +186,8 @@ class PublicationOpener(
         else -> 80
     }
 
-    private companion object { const val MAX_PUBLICATION_BYTES = 8L * 1024 * 1024 * 1024 }
+    private companion object {
+        const val MAX_PUBLICATION_BYTES = 8L * 1024 * 1024 * 1024
+        val downloadLocks = Array(64) { Mutex() }
+    }
 }

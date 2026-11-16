@@ -90,9 +90,13 @@ private class FakeProgressStore(
     private val synchronizedAt: Long = 0,
 ) : EpubProgressStateStore {
     private var revision = 0L
+    override fun beginSync(publicationKey: String) { pending = true }
+    override fun endSync(publicationKey: String, acknowledged: Boolean) = Unit
     override fun pending(publicationKey: String) = pending
     override fun markPending(publicationKey: String) { pending = true }
     override fun markSynchronized(publicationKey: String, locator: Locator, revision: Long, nowMillis: Long): Long { this.revision = revision; pending = false; return nowMillis }
+    override fun adoptRemote(publicationKey: String, expected: Locator?, locator: Locator, revision: Long): Boolean { this.revision = revision; pending = false; return true }
+    override fun current(publicationKey: String): Locator? = null
     override fun revision(publicationKey: String) = revision
     override fun saveRevision(publicationKey: String, revision: Long) { this.revision = revision }
     override fun lastSynchronizedAt(publicationKey: String) = synchronizedAt

@@ -122,6 +122,7 @@ internal class PlaybackSnapshotStore(private val context: Context) {
             put("id", track.id); put("library_id", track.libraryId); put("library_kind", track.libraryKind)
             put("playback_mode", track.playbackMode); put("playback_quality", track.playbackQuality)
             put("title", track.title.take(500)); put("artist", track.artist.take(500)); put("album", track.album.take(500))
+            if (track.durationSeconds.isFinite() && track.durationSeconds > 0.0) put("duration_seconds", track.durationSeconds)
             put("replay_track_db", track.replayTrackDb); put("replay_album_db", track.replayAlbumDb)
             put("replay_track_peak", track.replayTrackPeak); put("replay_album_peak", track.replayAlbumPeak)
             if (includeChapters) put("chapters", JSONArray(encodePlaybackChapters(track.chapters)))
@@ -132,7 +133,8 @@ internal class PlaybackSnapshotStore(private val context: Context) {
     private fun decodeItem(value: JSONObject, credential: DeviceCredential?): MediaItem {
         val track = AudioTrack(
             id = value.getString("id").take(200), libraryId = value.optString("library_id").take(200), title = value.optString("title").take(500),
-            artist = value.optString("artist").take(500), album = value.optString("album").take(500), durationSeconds = 0.0,
+            artist = value.optString("artist").take(500), album = value.optString("album").take(500),
+            durationSeconds = value.optionalFinite("duration_seconds")?.takeIf { it > 0.0 } ?: 0.0,
             replayTrackDb = value.optionalFinite("replay_track_db"), replayAlbumDb = value.optionalFinite("replay_album_db"),
             replayTrackPeak = value.optionalFinite("replay_track_peak"), replayAlbumPeak = value.optionalFinite("replay_album_peak"),
             libraryKind = value.optString("library_kind"), chapters = decodePlaybackChapters(value.optJSONArray("chapters")?.toString()),

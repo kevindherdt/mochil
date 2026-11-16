@@ -2,6 +2,17 @@
  "entries": [
   {
    "component": "android",
+   "version": "2026.11.137",
+   "date": "2026-11-16",
+   "fixed": [
+    "EPUB reading position no longer jumps back to an older page when a slow sync finishes after you have turned pages, and a sync that failed or was interrupted is retried instead of being forgotten.",
+    "Resuming a paused audiobook or podcast queue keeps each track's length, so progress and remaining time are right after the app restarts.",
+    "Downloading several books at once no longer drops some of them from the offline list, and a damaged offline index is kept instead of being overwritten.",
+    "Streamable comics queued for download are downloaded in full."
+   ]
+  },
+  {
+   "component": "android",
    "version": "2026.11.136",
    "date": "2026-11-16",
    "fixed": [

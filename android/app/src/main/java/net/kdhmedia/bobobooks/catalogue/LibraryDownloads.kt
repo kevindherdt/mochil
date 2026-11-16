@@ -33,7 +33,7 @@ internal class LibraryDownloads(private val vm: LibraryViewModel) {
         val saved = vm.credential ?: return Result.failure(IllegalStateException("This device is no longer connected."))
         return runCatching {
             withContext(Dispatchers.IO) {
-                vm.opener.prepare(saved, book, nextBookInState(vm.mutableState.value, book), onProgress)
+                vm.opener.prepare(saved, book, nextBookInState(vm.mutableState.value, book), forceDownload = true, onProgress = onProgress)
             }
         }.onSuccess { vm.refreshDownloadedBooks() }.map { }
     }

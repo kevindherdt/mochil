@@ -46,15 +46,17 @@ internal class EpubProgressCoordinator(
     fun activeStatus(previous: ReaderSyncStatus): ReaderSyncStatus = ReaderSyncStatus(if (canSynchronize && !blocked) ReaderSyncPhase.Syncing else ReaderSyncPhase.DeviceOnly, previous.lastSynchronizedAtMillis)
 
     suspend fun resolveInitial(publication: Publication, local: Locator?, confirmRemote: suspend (ServerReadingPosition) -> Boolean): EpubProgressUpdate {
-        val saved = credential ?: return EpubProgressUpdate(local, initialStatus())
-        if (!canSynchronize) return EpubProgressUpdate(local, initialStatus())
+        val saved = credential ?: return EpubProgressUpdate(store.current(publicationKey), initialStatus())
+        if (!canSynchronize) return EpubProgressUpdate(store.current(publicationKey), initialStatus())
         return try {
             val remote = if (externalTitleId.isNotBlank()) gateway.getExternal(saved, externalTitleId) else gateway.get(saved, libraryId, bookId)
-            if (remote == null || remote.revision <= revision) return EpubProgressUpdate(local, initialStatus())
+            val current = store.current(publicationKey)
+            if (current?.toJSON()?.toString() != local?.toJSON()?.toString()) return EpubProgressUpdate(current, initialStatus())
+            if (remote == null || remote.revision <= maxOf(revision, store.revision(publicationKey))) return EpubProgressUpdate(current, initialStatus())
             val resolved = RemotePositionResolver.resolve(publication, remote)
             if (resolved == null) {
                 blocked = true
-                EpubProgressUpdate(local, ReaderSyncStatus(ReaderSyncPhase.DeviceOnly, initialStatus().lastSynchronizedAtMillis), "A newer position from another reader needs review. Your local position was kept.")
+                EpubProgressUpdate(store.current(publicationKey), ReaderSyncStatus(ReaderSyncPhase.DeviceOnly, initialStatus().lastSynchronizedAtMillis), "A newer position from another reader needs review. Your local position was kept.")
             } else {
                 val initialDecision = decideEpubInitialPosition(
                     localPending = store.pending(publicationKey),
@@ -65,24 +67,30 @@ internal class EpubProgressCoordinator(
                     EpubInitialPositionDecision.Ask -> if (confirmRemote(remote)) EpubInitialPositionDecision.UseRemote else EpubInitialPositionDecision.KeepLocal
                     else -> initialDecision
                 }
-                revision = remote.revision
-                store.saveRevision(publicationKey, revision)
+                val remoteRevision = remote.revision
                 when (decision) {
                     EpubInitialPositionDecision.UseRemote -> {
-                        val synchronizedAt = store.markSynchronized(publicationKey, resolved, revision)
-                        EpubProgressUpdate(resolved, ReaderSyncStatus(ReaderSyncPhase.Synced, synchronizedAt))
+                        if (store.adoptRemote(publicationKey, local, resolved, remoteRevision)) {
+                            revision = maxOf(revision, remoteRevision)
+                            EpubProgressUpdate(store.current(publicationKey), initialStatus())
+                        } else {
+                            EpubProgressUpdate(store.current(publicationKey), initialStatus())
+                        }
                     }
                     EpubInitialPositionDecision.KeepLocalSynchronized -> {
                         // Equivalent positions can resolve to adjacent rendered
                         // pages on different screen sizes. Acknowledge the newer
                         // revision without moving this device or writing it back.
                         val exactLocal = local ?: resolved
-                        val synchronizedAt = store.markSynchronized(publicationKey, exactLocal, revision)
-                        EpubProgressUpdate(exactLocal, ReaderSyncStatus(ReaderSyncPhase.Synced, synchronizedAt))
+                        store.markSynchronized(publicationKey, exactLocal, remoteRevision)
+                        revision = maxOf(revision, remoteRevision)
+                        EpubProgressUpdate(store.current(publicationKey), initialStatus())
                     }
                     EpubInitialPositionDecision.KeepLocal -> {
+                        revision = maxOf(revision, remoteRevision)
+                        store.saveRevision(publicationKey, revision)
                         store.markPending(publicationKey)
-                        EpubProgressUpdate(local, ReaderSyncStatus(ReaderSyncPhase.DeviceOnly, initialStatus().lastSynchronizedAtMillis))
+                        EpubProgressUpdate(store.current(publicationKey), ReaderSyncStatus(ReaderSyncPhase.DeviceOnly, initialStatus().lastSynchronizedAtMillis))
                     }
                     EpubInitialPositionDecision.Ask -> error("The EPUB position decision was not resolved.")
                 }
@@ -90,7 +98,7 @@ internal class EpubProgressCoordinator(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            EpubProgressUpdate(local, ReaderSyncStatus(ReaderSyncPhase.DeviceOnly, initialStatus().lastSynchronizedAtMillis), progressSyncFailureMessage(error), true)
+            EpubProgressUpdate(store.current(publicationKey), ReaderSyncStatus(ReaderSyncPhase.DeviceOnly, initialStatus().lastSynchronizedAtMillis), progressSyncFailureMessage(error), true)
         }
     }
 
@@ -100,19 +108,23 @@ internal class EpubProgressCoordinator(
         if (saved == null || fraction == null || !canSynchronize || blocked) return EpubProgressUpdate(exactPage, activeStatus(initialStatus()))
         val positions = readerPositionPair(exactPage, structural.copyWithLocations(totalProgression = fraction))
         val spineIndex = spineIndexFor(positions.synchronized).coerceAtLeast(0)
-        return try {
+        store.beginSync(publicationKey)
+        var acknowledged = false
+        val update = try {
             when (val result = if (externalTitleId.isNotBlank()) gateway.putExternal(saved, externalTitleId, positions.synchronized, fraction, revision) else gateway.put(saved, libraryId, bookId, positions.synchronized, fraction, revision, spineIndex, koReaderLocator)) {
                 is ReadingSaveResult.Saved -> {
-                    revision = result.position.revision
-                    val synchronizedAt = store.markSynchronized(publicationKey, positions.local, revision)
-                    EpubProgressUpdate(exactPage, ReaderSyncStatus(ReaderSyncPhase.Synced, synchronizedAt))
+                    revision = maxOf(revision, result.position.revision)
+                    store.markSynchronized(publicationKey, positions.local, result.position.revision)
+                    acknowledged = true
+                    EpubProgressUpdate(exactPage, initialStatus())
                 }
                 is ReadingSaveResult.Conflict -> {
-                    revision = result.position.revision
-                    store.saveRevision(publicationKey, revision)
+                    revision = maxOf(revision, result.position.revision)
+                    store.saveRevision(publicationKey, result.position.revision)
                     if (readingProgressEquivalent(fraction, result.position.fraction)) {
-                        val synchronizedAt = store.markSynchronized(publicationKey, exactPage, revision)
-                        EpubProgressUpdate(exactPage, ReaderSyncStatus(ReaderSyncPhase.Synced, synchronizedAt))
+                        store.markSynchronized(publicationKey, exactPage, result.position.revision)
+                        acknowledged = true
+                        EpubProgressUpdate(exactPage, initialStatus())
                     } else {
                         // Do not let a passive reader overwrite a newer device. Keep
                         // this page locally and retry only after an actual page move.
@@ -126,7 +138,10 @@ internal class EpubProgressCoordinator(
             throw cancelled
         } catch (error: Throwable) {
             EpubProgressUpdate(exactPage, ReaderSyncStatus(ReaderSyncPhase.DeviceOnly, initialStatus().lastSynchronizedAtMillis), progressSyncFailureMessage(error), true)
+        } finally {
+            store.endSync(publicationKey, acknowledged)
         }
+        return if (acknowledged) update.copy(status = initialStatus()) else update
     }
 }
 

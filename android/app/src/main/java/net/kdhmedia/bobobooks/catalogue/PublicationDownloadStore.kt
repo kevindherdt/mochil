@@ -2,7 +2,9 @@
 package net.kdhmedia.bobobooks.catalogue
 
 import android.content.Context
+import android.content.SharedPreferences
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,19 +24,52 @@ data class DownloadedPublication(
     val externalUri: String? = null,
 )
 
-class PublicationDownloadStore(private val context: Context) {
-    private val preferences = context.getSharedPreferences("publication_downloads", Context.MODE_PRIVATE)
+/**
+ * Thrown by [PublicationDownloadStore.record]/[PublicationDownloadStore.remove] when the on-disk
+ * index cannot be parsed. The raw preference value is left exactly as it was found -- the caller
+ * must not treat this as "the index is empty", and nothing merges a new/removed entry onto a
+ * synthesised empty list, because that would silently and permanently destroy whatever was in the
+ * corrupt file. This does not make the underlying file/mirror writes transactional: a crash between
+ * the file move and this commit can still leave the file and the index disagreeing, same as before.
+ */
+class PublicationIndexCorruptException(message: String, cause: Throwable? = null) : IllegalStateException(message, cause)
 
-    @Synchronized
-    fun list(): List<DownloadedPublication> = decode().filter { File(it.path).isFile }.sortedBy { it.title.lowercase() }
+class PublicationDownloadStore(
+    private val context: Context,
+    private val preferences: SharedPreferences = context.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE),
+) {
+    // @Synchronized locks on `this`, but every call site (OpdsViewModel, PublicationOpener,
+    // LibraryViewModel) constructs a fresh PublicationDownloadStore(context) per use. Two such
+    // instances share the on-disk index but never shared a monitor, so a decode-modify-commit cycle
+    // on one instance could run entirely between another instance's decode and commit and be
+    // overwritten without a trace -- a lost update, not a crash, so it never showed up in logs.
+    // Keying the lock by the owning application Context's identity plus the preference file name
+    // makes every instance backed by the same index serialize through the same monitor, while still
+    // letting instances backed by a genuinely different context (e.g. isolated test contexts) run
+    // independently instead of contending on an unrelated lock.
+    private val lock: Any = locksByIndex.getOrPut(IndexKey(System.identityHashCode(context.applicationContext), PREFERENCE_NAME)) { Any() }
 
-    @Synchronized
-    fun find(libraryId: String, bookId: String): DownloadedPublication? = decode().firstOrNull { it.libraryId == libraryId && it.bookId == bookId }
+    fun list(): List<DownloadedPublication> = synchronized(lock) {
+        decodeOrEmpty().filter { File(it.path).isFile }.sortedBy { it.title.lowercase() }
+    }
 
-    @Synchronized
-    fun record(book: BookSummary, file: File, externalUri: String? = null) {
-        val previous = find(book.libraryId, book.id)
-        val items = decode().filterNot { it.libraryId == book.libraryId && it.bookId == book.id } + DownloadedPublication(
+    fun find(libraryId: String, bookId: String): DownloadedPublication? = synchronized(lock) {
+        decodeOrEmpty().firstOrNull { it.libraryId == libraryId && it.bookId == bookId }
+    }
+
+    /**
+     * Records [book] as downloaded to [file]. Returns false, without throwing, when the commit to
+     * disk failed -- the file is on disk either way, but a caller that checks the result can now
+     * tell a silent persistence failure from a real success, where before the `commit()` boolean
+     * was discarded and every caller believed the index write always succeeded.
+     *
+     * @throws PublicationIndexCorruptException if the existing index cannot be parsed; see the
+     * class doc for why this does not fall back to an empty index.
+     */
+    fun record(book: BookSummary, file: File, externalUri: String? = null): Boolean = synchronized(lock) {
+        val decoded = decodeOrThrow()
+        val previous = decoded.firstOrNull { it.libraryId == book.libraryId && it.bookId == book.id }
+        val items = decoded.filterNot { it.libraryId == book.libraryId && it.bookId == book.id } + DownloadedPublication(
             libraryId = book.libraryId,
             bookId = book.id,
             title = book.title,
@@ -52,35 +87,65 @@ class PublicationDownloadStore(private val context: Context) {
         save(items)
     }
 
-    @Synchronized
-    fun remove(item: DownloadedPublication): Boolean {
+    /**
+     * Deletes [item]'s file and, only if the index can be safely rewritten, drops it from the
+     * index too. Returns true only when the file is gone AND the index commit succeeded; a corrupt
+     * index or a failed commit now returns false even though the file may already be gone, so a
+     * caller cannot mistake a half-applied removal for a complete one. This still does not make the
+     * file deletion and the index update one atomic transaction -- a crash between them can still
+     * leave a dangling index entry whose file no longer exists (already handled by [list] filtering
+     * missing files), the same gap that existed before this change.
+     */
+    fun remove(item: DownloadedPublication): Boolean = synchronized(lock) {
         val file = File(item.path)
-        val removed = !file.exists() || file.delete()
-        if (removed) {
-            DownloadLocationStore(context).delete(item.externalUri)
-            save(decode().filterNot { it.libraryId == item.libraryId && it.bookId == item.bookId })
+        val fileRemoved = !file.exists() || file.delete()
+        if (!fileRemoved) return@synchronized false
+        DownloadLocationStore(context).delete(item.externalUri)
+        when (val decoded = decode()) {
+            is DecodeResult.Corrupt -> false
+            is DecodeResult.Loaded -> save(decoded.items.filterNot { it.libraryId == item.libraryId && it.bookId == item.bookId })
         }
-        return removed
     }
 
-    private fun decode(): List<DownloadedPublication> = runCatching {
-        val values = JSONArray(preferences.getString("items", "[]"))
-        List(values.length()) { index ->
-            values.getJSONObject(index).run {
-                DownloadedPublication(
-                    libraryId = getString("library_id"), bookId = getString("book_id"), title = getString("title"),
-                    authors = optString("authors"), format = optString("format"), mediaType = optString("media_type"),
-                    path = getString("path"), size = optLong("size"),
-                    series = optString("series"),
-                    seriesIndex = if (has("series_index") && !isNull("series_index")) getDouble("series_index") else null,
-                    language = optString("language"), description = optString("description"),
-                    externalUri = optString("external_uri").takeIf(String::isNotBlank),
-                )
-            }
-        }
-    }.getOrDefault(emptyList())
+    private fun decodeOrEmpty(): List<DownloadedPublication> = when (val result = decode()) {
+        is DecodeResult.Loaded -> result.items
+        is DecodeResult.Corrupt -> emptyList()
+    }
 
-    private fun save(items: List<DownloadedPublication>) {
+    private fun decodeOrThrow(): List<DownloadedPublication> = when (val result = decode()) {
+        is DecodeResult.Loaded -> result.items
+        is DecodeResult.Corrupt -> throw PublicationIndexCorruptException(
+            "The downloaded-publication index (preference '$PREFERENCE_NAME.$KEY_ITEMS') is corrupt; refusing to overwrite it.",
+            result.cause,
+        )
+    }
+
+    private sealed class DecodeResult {
+        data class Loaded(val items: List<DownloadedPublication>) : DecodeResult()
+        data class Corrupt(val cause: Throwable) : DecodeResult()
+    }
+
+    private fun decode(): DecodeResult = runCatching {
+        val values = JSONArray(preferences.getString(KEY_ITEMS, "[]"))
+        DecodeResult.Loaded(
+            List(values.length()) { index ->
+                values.getJSONObject(index).run {
+                    DownloadedPublication(
+                        libraryId = getString("library_id"), bookId = getString("book_id"), title = getString("title"),
+                        authors = optString("authors"), format = optString("format"), mediaType = optString("media_type"),
+                        path = getString("path"), size = optLong("size"),
+                        series = optString("series"),
+                        seriesIndex = if (has("series_index") && !isNull("series_index")) getDouble("series_index") else null,
+                        language = optString("language"), description = optString("description"),
+                        externalUri = optString("external_uri").takeIf(String::isNotBlank),
+                    )
+                }
+            },
+        )
+    }.getOrElse { DecodeResult.Corrupt(it) }
+
+    /** Returns whether the index commit to disk succeeded; callers must not assume it did. */
+    private fun save(items: List<DownloadedPublication>): Boolean {
         val values = JSONArray()
         items.forEach { item ->
             values.put(JSONObject().apply {
@@ -92,7 +157,14 @@ class PublicationDownloadStore(private val context: Context) {
                 put("external_uri", item.externalUri)
             })
         }
-        preferences.edit().putString("items", values.toString()).commit()
+        return preferences.edit().putString(KEY_ITEMS, values.toString()).commit()
+    }
+
+    private companion object {
+        const val PREFERENCE_NAME = "publication_downloads"
+        const val KEY_ITEMS = "items"
+        data class IndexKey(val contextIdentity: Int, val preferenceName: String)
+        val locksByIndex = ConcurrentHashMap<IndexKey, Any>()
     }
 }
 
