@@ -4,7 +4,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,7 +22,7 @@ import org.robolectric.annotation.Config
  * The Settings panel used to be a single flat FlowRow/Column stack of ~12 unlabeled toggle
  * buttons. That crowds the panel and gives controls like "A-"/"A+" no textual meaning. This test
  * pins the fixed structure: settings are split into labelled tab sections (Text, Layout,
- * Appearance, Display) mirroring the web reader's reorganized settings, with only the selected
+ * Appearance) mirroring the web reader's reorganized settings, with only the selected
  * section's controls shown at once, and the font-size controls carry descriptive labels.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -61,9 +63,38 @@ class ReaderSettingsGroupingBehaviorTest {
         compose.onNodeWithText("Appearance").performClick()
         compose.onNodeWithText("Light").assertIsDisplayed()
 
-        // Switching to Display reveals the progress bar / time remaining toggles.
-        compose.onNodeWithText("Display").performClick()
-        compose.onNodeWithText("Show progress bar").assertIsDisplayed()
+        // Reading progress and status icons live in Appearance too; there is no Display tab.
+        compose.onNodeWithText("Reading progress: none").assertIsDisplayed()
+        compose.onNodeWithText("Status icons: off").assertIsDisplayed()
+        compose.onAllNodesWithText("Display").assertCountEquals(0)
+    }
+
+    @Test fun readingProgressStepsNoneBarTimeFromTheAppearanceTab() {
+        var preferences by mutableStateOf(ReaderPreferences())
+        compose.setContent {
+            MaterialTheme {
+                EpubReaderChrome(
+                    visible = true, title = "Book", progression = null, readingStatistics = ReadingStatistics(),
+                    preferences = preferences, customFonts = emptyList(), onPreferences = { preferences = it(preferences) },
+                    chapters = emptyList(), onChapter = {}, searchState = EpubSearchState(), onSearch = {}, onSearchResult = {},
+                    bookmarks = emptyList(), annotations = emptyList(), annotationConflicts = emptyList(), currentBookmarked = false,
+                    onToggleBookmark = {}, onBookmark = {}, onAnnotation = {}, onEditAnnotationNote = { _, _ -> },
+                    onDeleteAnnotation = {}, onKeepLocalAnnotation = {}, onUseRemoteAnnotation = {},
+                    annotationNotesAvailable = false, annotationNotesExporting = false, onExportAnnotationNotes = {},
+                    readingSyncStatus = ReaderSyncStatus(), syncMessage = null, syncMessageIsError = false,
+                    onDismiss = {}, onClose = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Aa").performClick()
+        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("Reading progress: none").performClick()
+        compose.onNodeWithText("Reading progress: bar").performClick()
+        compose.onNodeWithText("Reading progress: time").performClick()
+        compose.onNodeWithText("Reading progress: none").assertIsDisplayed()
+        compose.onNodeWithText("Sharper text: off").performClick()
+        compose.onNodeWithText("Sharper text: on").assertIsDisplayed()
+        assertEquals(TextSharpness.On, preferences.sharpness)
     }
 
     @Test fun togglingAPreferenceInASectionPersistsAcrossTabSwitches() {

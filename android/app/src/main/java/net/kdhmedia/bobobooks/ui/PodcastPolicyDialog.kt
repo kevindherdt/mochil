@@ -6,7 +6,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.podcast.PodcastPolicy
 import net.kdhmedia.bobobooks.podcast.PodcastDevicePolicy
@@ -22,29 +24,36 @@ internal fun PodcastPolicyDialog(show: PodcastShow, devicePolicy: PodcastDeviceP
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(show.title, style = MaterialTheme.typography.titleSmall)
-                Text("These settings manage the server's podcast cache. Device downloads remain under your manual control.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Automatic downloads"); Text("Cache new episodes on the server", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Switch(checked = policy.autoDownload, enabled = !busy, onCheckedChange = { enabled -> policy = policy.copy(autoDownload = enabled, retainDownloads = if (enabled && policy.retainDownloads == 0) 3 else policy.retainDownloads) })
-                }
-                PolicyChoice("Keep newest", retainOptions, policy.retainDownloads, { if (it == 0) "No retention limit" else "$it downloads" }, busy) { policy = policy.copy(retainDownloads = it, autoDownload = policy.autoDownload && it > 0) }
-                PolicyChoice("Remove played", playedOptions, policy.deletePlayedAfterDays, { if (it == 0) "Never automatically" else "After $it ${if (it == 1) "day" else "days"}" }, busy) { policy = policy.copy(deletePlayedAfterDays = it) }
+                Text("On this device", style = MaterialTheme.typography.titleSmall)
+                Text(deviceSummary(device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SwitchRow("Download automatically", "Keep the newest episodes offline on this device", device.autoDownload, busy) { device = device.copy(autoDownload = it) }
+                PolicyChoice("Keep newest", deviceRetainOptions, device.retainDownloads, { "$it episodes" }, busy) { device = device.copy(retainDownloads = it) }
+                SwitchRow("Wi-Fi only", "Avoid metered mobile networks", device.unmeteredOnly, busy) { device = device.copy(unmeteredOnly = it) }
                 HorizontalDivider()
-                Text("This device", style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Automatic offline episodes"); Text("Download newest episodes to this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Switch(checked = device.autoDownload, enabled = !busy, onCheckedChange = { device = device.copy(autoDownload = it) })
-                }
-                PolicyChoice("Keep on device", deviceRetainOptions, device.retainDownloads, { "$it episodes" }, busy) { device = device.copy(retainDownloads = it) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Wi-Fi only"); Text("Avoid metered mobile networks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Switch(checked = device.unmeteredOnly, enabled = !busy, onCheckedChange = { device = device.copy(unmeteredOnly = it) })
-                }
+                Text("On the server", style = MaterialTheme.typography.titleSmall)
+                Text("The server's own podcast cache. It does not change what this device keeps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SwitchRow("Cache new episodes", "Download new episodes to the server", policy.autoDownload, busy) { enabled -> policy = policy.copy(autoDownload = enabled, retainDownloads = if (enabled && policy.retainDownloads == 0) 3 else policy.retainDownloads) }
+                PolicyChoice("Keep newest on server", retainOptions, policy.retainDownloads, { if (it == 0) "No retention limit" else "$it downloads" }, busy) { policy = policy.copy(retainDownloads = it, autoDownload = policy.autoDownload && it > 0) }
+                PolicyChoice("Remove played", playedOptions, policy.deletePlayedAfterDays, { if (it == 0) "Never automatically" else "After $it ${if (it == 1) "day" else "days"}" }, busy) { policy = policy.copy(deletePlayedAfterDays = it) }
             }
         },
         confirmButton = { TextButton(enabled = !busy, onClick = { save(policy, device) }) { Text(if (busy) "Saving…" else "Save") } },
         dismissButton = { TextButton(enabled = !busy, onClick = dismiss) { Text("Cancel") } },
     )
+}
+
+/** One sentence for the stored device fields, so the dialog never says "manual" while automatic downloads are on. */
+private fun deviceSummary(device: PodcastDevicePolicy) =
+    if (!device.autoDownload) "Nothing downloads to this device by itself. You can still download episodes by hand."
+    else "Keeps the newest ${device.retainDownloads} episodes on this device, ${if (device.unmeteredOnly) "Wi-Fi only" else "on any network"}."
+
+/** The whole row toggles, so the label is as tappable as the switch (and is announced as one switch to TalkBack). */
+@Composable
+private fun SwitchRow(title: String, detail: String, checked: Boolean, busy: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(value = checked, enabled = !busy, role = Role.Switch, onValueChange = onChange), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title); Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Switch(checked = checked, enabled = !busy, onCheckedChange = null)
+    }
 }
 
 @Composable

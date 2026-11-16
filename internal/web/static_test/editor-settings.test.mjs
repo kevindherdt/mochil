@@ -9,7 +9,7 @@ import { createEditorSettings, editorHermesFeatures } from "../static/editor-set
 // kinds, never a module object's own "enabled" field — so modules() here are passed as bare {id} and turned on/off
 // via settings.modules, exactly like a real explicit choice in Settings, Modules would be stored.
 function fakeDocument() {
-  const tabEditor = { hidden: false };
+  const tabEditor = { hidden: false }; // the Editor section inside Modules; it has no tab of its own any more // the Editor section inside Modules (there is no tab of its own any more)
   const mount = { innerHTML: "", insertAdjacentHTML(position, html) { this.innerHTML += html; } };
   let abilities = null; // created once the mount's HTML "lands"
   const switches = new Map(editorHermesFeatures.map((f) => [f.id, { checked: true, listeners: {} }]));
@@ -20,7 +20,7 @@ function fakeDocument() {
   const document = {
     querySelector(selector) {
       if (selector === "#editor-hermes-abilities-mount") return mount;
-      if (selector === '[data-settings-tab="editor"]') return tabEditor;
+      if (selector === '[data-settings-panel="editor"]') return tabEditor;
       if (selector === "#editor-hermes-abilities") {
         if (!abilities && mount.innerHTML.includes('id="editor-hermes-abilities"')) abilities = { hidden: false, listeners: {} };
         return abilities;
@@ -48,7 +48,7 @@ test("mounting the abilities section only inserts it once, into the static mount
   assert.equal(mount.innerHTML, afterOneMount);
 });
 
-test("load hides the editor tab unless the editor module is on, and the abilities section unless Hermes is on", () => {
+test("load hides the editor section unless the editor module is on, and the abilities section unless Hermes is on", () => {
   const { document, tabEditor, abilities } = fakeDocument();
   const $ = (selector) => document.querySelector(selector);
   const settingsModule = createEditorSettings({ document, $ });
@@ -62,7 +62,7 @@ test("load hides the editor tab unless the editor module is on, and the abilitie
   assert.equal(abilities().hidden, false);
 
   settingsModule.load(settingsWith({ editor: true, hermes: false }), modules());
-  assert.equal(tabEditor.hidden, false, "the editor tab itself only depends on the editor module");
+  assert.equal(tabEditor.hidden, false, "the editor section itself only depends on the editor module");
   assert.equal(abilities().hidden, true, "but its Hermes-assisted tools need Hermes specifically");
 });
 

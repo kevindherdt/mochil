@@ -30,6 +30,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     private var detailsLibraryGeneration = 0L
     private val mutableState = MutableStateFlow(VideoState())
     val state = mutableState.asStateFlow()
+    private val layoutListener = preferences.listen { layout -> mutableState.value = mutableState.value.copy(layout = layout) }
 
     fun open(libraryId: String, kind: String) {
         if (mutableState.value.libraryId == libraryId && mutableState.value.libraryKind == kind) return

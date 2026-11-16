@@ -68,9 +68,11 @@ Proposed direction: retain the opening fence character and minimum length and re
 
 Proposed direction: preserve a mapping from case-folded byte offsets to original text, or use a Unicode-aware matcher that returns original offsets; test shortening and lengthening mappings and ensure slices remain UTF-8 safe.
 
-### Malformed wiki link swallows later valid link — helper reproduction, lower confidence
+### Malformed wiki link swallows later valid link — FIXED in ad8c76f
 
 `internal/document/search.go:125-145`: `oops [[broken then [[Good]]` yields target `broken then [[good`, not `good`. A later valid link can be missed when a preceding opener remains unmatched. Probe tested the helper, not the backlinks endpoint; exact malformed-Markdown behavior should be compared against Obsidian before classifying as a compatibility defect. Consider resynchronizing at nested openers and adding a compatibility test.
+
+FIXED in ad8c76f (web 2026.11.106): the scan resumes at an inner opener and a target containing a bracket is not a link, so `oops [[broken then [[Good]]` now links to Good. `TestBacklinksResyncAtNestedOpener` failed with `backlinks = [Real.md]` before the fix. The same run also stopped counting `[[links]]` inside fenced blocks and inline code (see bughunt-2026-11-16-wikilink-prose.md).
 
 ### Other static candidates requiring independent reproduction
 

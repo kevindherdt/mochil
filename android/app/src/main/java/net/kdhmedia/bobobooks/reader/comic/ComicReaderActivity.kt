@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.catalogue.BookSummary
+import net.kdhmedia.bobobooks.catalogue.LibraryNavigationStore
 import net.kdhmedia.bobobooks.catalogue.PublicationOpener
 import net.kdhmedia.bobobooks.ui.theme.BoboBooksTheme
 import net.kdhmedia.bobobooks.reader.ReaderHardwareNavigationPreferences
@@ -78,6 +79,11 @@ class ComicReaderActivity : ComponentActivity() {
         )
         progressKey = progressIdentity?.let { fixedLayoutStorageKey(it.libraryId, it.bookId) } ?: legacyProgressKey
         localProgress.migrateLegacyKey(legacyProgressKey, progressKey)
+        // The library kind comes from the last library list the app cached, so it is also known offline. Files
+        // opened without a library id (local files, WebDAV) keep the old right-to-left default.
+        val libraryKind = intent.getStringExtra(EXTRA_LIBRARY_ID)?.takeIf { it.isNotBlank() }?.let { id ->
+            LibraryNavigationStore(this).cachedLibraries().firstOrNull { it.id == id }?.kind
+        }
         setContent {
             BoboBooksTheme {
                 val progressState by progress.state.collectAsStateWithLifecycle()
@@ -93,6 +99,7 @@ class ComicReaderActivity : ComponentActivity() {
                     onNextChapter = nextChapter,
                     pageTurns = pageTurns,
                     controlRequests = controlRequests,
+                    libraryKind = libraryKind,
                 )
                 progressState.prompt?.let { prompt ->
                     AlertDialog(

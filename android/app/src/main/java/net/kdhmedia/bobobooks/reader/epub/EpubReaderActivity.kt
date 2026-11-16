@@ -126,9 +126,7 @@ class EpubReaderActivity : FragmentActivity() {
                         theme = readerPreferences.theme,
                         eink = einkProgress,
                         statistics = readingStatistics,
-                        showProgressBar = readerPreferences.showProgressBar,
-                        showChapterTimeRemaining = readerPreferences.showChapterTimeRemaining,
-                        showBookTimeRemaining = readerPreferences.showBookTimeRemaining,
+                        progress = readerPreferences.progress,
                     )
                 }
             },

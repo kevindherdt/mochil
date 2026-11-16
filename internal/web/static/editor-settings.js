@@ -1,5 +1,5 @@
-// Settings → Editor: whether the library editor appears in the Home/library menu, and which Hermes-assisted tools
-// it may use. The tab button, panel and #editor-menu-toggle checkbox are static in index.html (not inserted by this
+// Settings → Modules → Editor: whether the library editor appears in the Home/library menu, and which Hermes-assisted tools
+// it may use. The section and its #editor-menu-toggle checkbox are static in index.html (not inserted by this
 // module) because editor-link.js wires that checkbox up eagerly at page load, before this settings module — which
 // is lazy-loaded only once the Settings view opens — would otherwise exist to insert it. Only the Hermes-assisted
 // tools section, which genuinely needs settings/module data to draw, is inserted here.
@@ -8,7 +8,7 @@
 // writes its own features into), because Hermes stays the one place that feature state is stored even though these
 // two are edited here, since they are specifically editor tools. write() must run after hermesSettings.write() so
 // its merge is not clobbered.
-import { effectiveModuleState } from "./modules-settings.js?v=16";
+import { effectiveModuleState } from "./modules-settings.js?v=17";
 
 export const editorHermesFeatures = [
   { id: "match", label: "Ask about Hardcover matches", note: "Tools, Ask Hermes about Hardcover matches: she settles books where the Hardcover title search was unsure. She can only pick one of Hardcover's own candidates." },
@@ -38,11 +38,11 @@ export function createEditorSettings({ document, $, onDirty = () => {} }) {
         onDirty();
       });
     },
-    // The tab shows only while the editor module is on; the Hermes-assisted tools section inside it shows only while
+    // The section (inside Settings, Modules) shows only while the editor module is on; the Hermes-assisted tools section inside it shows only while
     // Hermes is also on, since they can only fail without it.
     load(settings, modules = []) {
       const editorModule = modules.find((item) => item.id === "editor");
-      $('[data-settings-tab="editor"]').hidden = !(Boolean(editorModule) && effectiveModuleState(editorModule, settings));
+      $('[data-settings-panel="editor"]').hidden = !(Boolean(editorModule) && effectiveModuleState(editorModule, settings));
       const hermesModule = modules.find((item) => item.id === "hermes");
       $("#editor-hermes-abilities").hidden = !(Boolean(hermesModule) && effectiveModuleState(hermesModule, settings));
       savedFeatures = settings?.hermes?.features || {};

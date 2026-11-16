@@ -2,6 +2,30 @@
  "entries": [
   {
    "component": "android",
+   "version": "2026.11.140",
+   "date": "2026-11-16",
+   "changes": [
+    "Settings → Libraries: OPDS catalogues and WebDAV libraries are now one \"Add a source\" entry.",
+    "Covers or List is now one setting for books, music, podcasts and video. Your existing choice carries over, and changing it anywhere changes it everywhere.",
+    "Podcast download settings are clearer: one \"On this device\" section (keep the newest N, Wi-Fi only) and one \"On the server\" section. The misleading \"manual downloads\" sentence is gone, and the switch rows are fully tappable.",
+    "EPUB reader: Progress bar, Chapter time left and Book time left are now one \"Reading progress\" choice (None, Bar or Time), in the Appearance tab with Status icons; the Display tab is gone. Your old settings carry over.",
+    "Sharper text is now simply Off or On (it was Off, Light, Medium or Strong) and starts on for e-ink devices until you choose otherwise.",
+    "Comics: manga opens right to left and other comics left to right, as on the web. A direction you set is remembered for that book."
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.110",
+   "date": "2026-11-16",
+   "changes": [
+    "Settings has fewer tabs: Metadata now sits under Libraries, and the Editor options sit under Modules. Remembered or bookmarked tabs open in the new place.",
+    "Removed the duplicate Reading defaults page from Settings. Text size, font, spacing, margins, pages and theme are set in the reader's own settings panel, the same saved values as before.",
+    "A book library no longer repeats the \"Currently reading\" strip on its Discover tab; Continue reading stays on Home.",
+    "KOReader plugin 1.24.0: the Automatic push choices are back: when closing, after changing chapter, after every page, or manual only. Pushing per page or per chapter waits two seconds after the last page turn."
+   ]
+  },
+  {
+   "component": "android",
    "version": "2026.11.139",
    "date": "2026-11-16",
    "changes": [
@@ -14,14 +38,6 @@
    ]
   },
   {
-   "component": "koreader",
-   "version": "1.23.0",
-   "date": "2026-11-16",
-   "changes": [
-    "Settings are simpler: Automatic push is now \"When closing\" or \"Manual only\" (older per-page and per-chapter choices count as \"When closing\"). Update checks always run once a day and their switch is gone. \"Test connection\" now lives under Plugin. The separate Search shortcut is removed, since Search books on the home page does the same."
-   ]
-  },
-  {
    "component": "web",
    "version": "2026.11.109",
    "date": "2026-11-16",
@@ -30,7 +46,8 @@
     "Removed the Background picker. Espresso and Kiln keep the soft glow; Paper and e-ink stay flat.",
     "Removed the Sign-in background setting. The sign-in screen always shows the glow, and old config files that still mention it keep loading.",
     "Removed the duplicate tap-zone setting from Settings → Appearance. Tap zones are set in the reader, where they already were.",
-    "Hid the Book reader (Readium/Classic) setting. Readium is the default, and adding ?engine=classic to a reader address still opens the classic reader."
+    "Hid the Book reader (Readium/Classic) setting. Readium is the default, and adding ?engine=classic to a reader address still opens the classic reader.",
+    "KOReader plugin 1.23.0: the update check always runs once a day and its switch is gone, \"Test connection\" lives under Plugin, and the separate Search shortcut in settings is removed. (This version also dropped the per-page and per-chapter push choices; 1.24.0 brings them back.)"
    ]
   },
   {
@@ -91,19 +108,11 @@
    ]
   },
   {
-   "component": "koreader",
-   "version": "1.22.0",
-   "date": "2026-11-15",
-   "fixed": [
-    "Opening a book's details no longer risks freezing the reader for a minute when the server is slow to answer: the cover was being fetched with the same patience as a whole book download, on the screen that has to stay responsive. It now gives up after a few seconds.",
-    "The download queue's progress line stops updating the moment its window is closed, instead of repainting a window that is no longer there."
-   ]
-  },
-  {
    "component": "web",
    "version": "2026.11.105",
    "date": "2026-11-15",
    "fixed": [
+    "KOReader plugin 1.22.0: opening a book's details no longer risks freezing the reader when the server is slow (the cover now gives up after a few seconds), and the download queue stops repainting a closed window.",
     "A match suggested by the metadata lookup can no longer run code in the administrator's session: the publication year was written into the page as-is, and it now goes through the same escaping as the title.",
     "Switching library or changing the search while a long list is still loading no longer leaves you looking at the previous library's rows when the slower answer arrives."
    ]

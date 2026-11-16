@@ -446,7 +446,6 @@ async function verifySettingsIsolation(page) {
   await page
     .locator('[data-settings-panel="libraries"]:not([hidden])')
     .waitFor();
-  await page.locator('[data-settings-tab="metadata"]').click();
   const providers = page.locator("[data-metadata-provider-settings]");
   if (!(await providers.evaluate((element) => element.open)))
     await providers.locator(":scope > summary").click();
@@ -462,7 +461,8 @@ async function verifySettingsIsolation(page) {
 }
 
 async function verifyMetadataReview(page) {
-  await page.locator('[data-settings-tab="metadata"]').click();
+  // The metadata review now lives inside the Libraries tab.
+  await page.locator('[data-settings-tab="libraries"]').click();
   await page.locator('[data-settings-panel="metadata"]:not([hidden])').waitFor();
   const selector = page.locator("#metadata-library");
   const lightNovels = selector.locator("option").filter({ hasText: /light.?novel/i }).first();

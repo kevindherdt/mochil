@@ -49,7 +49,8 @@ test("metadata review template retains inspection and managed-ingest contracts",
     "metadata-jobs",
   ])
     assert.match(metadataReviewHTML, new RegExp(`id="${id}"`));
-  assert.match(metadataReviewHTML, /data-settings-panel="metadata" hidden/);
+  assert.match(metadataReviewHTML, /data-settings-panel="metadata">/);
+  assert.doesNotMatch(metadataReviewHTML, /data-settings-panel="metadata" hidden/, "a section of Libraries, shown with it");
   assert.match(
     metadataReviewHTML,
     /Nothing changes until you review\s+and confirm it/,
@@ -58,7 +59,7 @@ test("metadata review template retains inspection and managed-ingest contracts",
   assert.ok((metadataReviewHTML.match(/role="status"/g) || []).length >= 5);
 });
 
-test("metadata review mounts once at the end of Settings", () => {
+test("metadata review mounts once, inside the Libraries panel", () => {
   const insertions = [];
   let mounted = false;
   const settings = {
@@ -73,7 +74,9 @@ test("metadata review mounts once at the end of Settings", () => {
         ? mounted
           ? {}
           : null
-        : settings;
+        : selector === '[data-settings-panel="libraries"]'
+          ? settings
+          : null;
     },
   };
   mountMetadataReview(document);

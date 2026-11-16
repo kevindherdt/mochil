@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
+import net.kdhmedia.bobobooks.catalogue.BrowseLayoutStore
 import net.kdhmedia.bobobooks.playback.PlaybackQualityPreferences
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
@@ -26,10 +27,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val libraryVisits = MusicRequestGeneration()
     private var batchPlanning = false
     private val emptyAudiobookRetries = mutableSetOf<String>()
+    private val layouts = BrowseLayoutStore(application)
     private val mutableState = MutableStateFlow(MusicState(
         grouping = runCatching { MusicGrouping.valueOf(preferences.getString("grouping", MusicGrouping.Discover.name)!!) }.getOrDefault(MusicGrouping.Discover),
-        layout = runCatching { MusicLayout.valueOf(preferences.getString("layout", MusicLayout.Covers.name)!!) }.getOrDefault(MusicLayout.Covers),
+        layout = if (layouts.isList()) MusicLayout.List else MusicLayout.Covers,
     ))
+    private val layoutListener = layouts.listen { list -> mutableState.value = mutableState.value.copy(layout = if (list) MusicLayout.List else MusicLayout.Covers) }
     val state: StateFlow<MusicState> = mutableState.asStateFlow()
 
     private val favorites by lazy {
@@ -92,7 +95,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setLayout(layout: MusicLayout) {
-        preferences.edit().putString("layout", layout.name).apply()
+        layouts.setList(layout == MusicLayout.List)
         mutableState.value = mutableState.value.copy(layout = layout)
     }
 

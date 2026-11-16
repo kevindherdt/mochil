@@ -64,7 +64,7 @@ import java.util.Date
 
 data class EpubChapter(val title: String, val depth: Int, val link: Link)
 private enum class ReaderPanel(val label: String) { Contents("Contents"), Bookmarks("Bookmarks"), Highlights("Highlights"), Statistics("Stats") }
-private enum class SettingsSection(val label: String) { Layout("Layout"), Text("Text"), Appearance("Appearance"), Display("Display") }
+private enum class SettingsSection(val label: String) { Layout("Layout"), Text("Text"), Appearance("Appearance") }
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -228,29 +228,15 @@ internal fun EpubReaderChrome(
                                         }
                                     }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Reading progress", modifier = Modifier.weight(1f), color = chromeContent)
+                                        ReaderChromeTextButton("Reading progress: ${preferences.progress.label}", chromeContent) {
+                                            onPreferences { current -> current.copy(progress = current.progress.next()) }
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text("Status icons", modifier = Modifier.weight(1f), color = chromeContent)
                                         ReaderChromeTextButton(if (preferences.showSystemStatusBar) "Status icons: on" else "Status icons: off", chromeContent) {
                                             onPreferences { current -> current.copy(showSystemStatusBar = !current.showSystemStatusBar) }
-                                        }
-                                    }
-                                }
-                                SettingsSection.Display -> {
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Progress bar", modifier = Modifier.weight(1f), color = chromeContent)
-                                        ReaderChromeTextButton(if (preferences.showProgressBar) "Hide progress bar" else "Show progress bar", chromeContent) {
-                                            onPreferences { current -> current.copy(showProgressBar = !current.showProgressBar) }
-                                        }
-                                    }
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Chapter time remaining", modifier = Modifier.weight(1f), color = chromeContent)
-                                        ReaderChromeTextButton(if (preferences.showChapterTimeRemaining) "Chapter time: on" else "Chapter time: off", chromeContent) {
-                                            onPreferences { current -> current.copy(showChapterTimeRemaining = !current.showChapterTimeRemaining) }
-                                        }
-                                    }
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Book time remaining", modifier = Modifier.weight(1f), color = chromeContent)
-                                        ReaderChromeTextButton(if (preferences.showBookTimeRemaining) "Book time: on" else "Book time: off", chromeContent) {
-                                            onPreferences { current -> current.copy(showBookTimeRemaining = !current.showBookTimeRemaining) }
                                         }
                                     }
                                 }
@@ -261,8 +247,8 @@ internal fun EpubReaderChrome(
             }
             }
         }
-        MotionVisibility(visible && progression != null && !preferences.showProgressBar, modifier = Modifier.align(Alignment.BottomCenter)) {
-            ReaderProgressLabel(progression ?: 0.0, readingStatistics, preferences.showChapterTimeRemaining)
+        MotionVisibility(visible && progression != null && preferences.progress != ReadingProgress.Bar, modifier = Modifier.align(Alignment.BottomCenter)) {
+            ReaderProgressLabel(progression ?: 0.0, readingStatistics, preferences.progress == ReadingProgress.Time)
         }
     }
     if (fontsExpanded) {

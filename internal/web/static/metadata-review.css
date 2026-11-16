@@ -48,3 +48,7 @@
 .metadata-ingest-managed[hidden] { display: none; }
 .settings-panel[data-settings-panel="metadata"] > .metadata-ingest-managed { max-width: 760px; }
 .settings-panel[data-settings-panel="metadata"] > .hardcover-shelf { max-width: 760px; }
+
+/* Metadata and the library editor are sections of Libraries and Modules, not tabs: set them apart from what precedes. */
+#settings-view .settings-panel > .settings-panel[data-settings-panel],
+#settings-view .settings-panel > .settings-subsection { margin-top: var(--sp-32, 32px); padding-top: var(--sp-24, 24px); border-top: 1px solid var(--line); }

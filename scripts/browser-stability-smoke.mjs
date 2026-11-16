@@ -94,7 +94,7 @@ for (const layout of ['list', 'covers']) {
   await page.waitForSelector('.series-card .cover-frame')
   const labels = await page.evaluate(() => [...document.querySelectorAll('.publication-destinations button')].map(button => button.getAttribute('aria-label') || button.textContent.trim()))
   assert.deepEqual(labels, ['Discover', 'Series', 'Authors', 'All', 'Collections'])
-  assert.equal(await page.evaluate(() => { const strip = document.querySelector('#reading-strip'); return !strip || strip.hidden }), true, 'Currently reading belongs to Discover, not the Series tab')
+  assert.equal(await page.evaluate(() => !document.querySelector('#reading-strip')), true, 'a book library no longer repeats the Continue reading shelf that Home already shows')
   await page.locator('[data-publication-destination=discover]').tap()
   await page.waitForFunction(() => location.hash === '#/library/books/discover')
   await page.waitForSelector('#book-catalog:not([hidden])')

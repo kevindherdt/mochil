@@ -77,3 +77,4 @@ Mode B: no concrete runtime bug found across `internal/audio`, `internal/video`,
 | 2026-11-14 | webpub, document | bughunt-2026-11-14-webpub-overlay-graph.md | CONFIRMED (2 reproduced) + fixed in this run (web 2026.11.91): overlay encoded-# hrefs, .markdown graph pages |
 | 2026-11-14 | web (koreader, video) | bughunt-2026-11-14-paging-overflow.md | CONFIRMED (2 reproduced) + fixed in this run (web 2026.11.92): collections page and TMDB match offset+limit overflow panics |
 | 2026-11-15 | web (opds, koreader) | bughunt-2026-11-15-continue-definition-drift.md | CONFIRMED (2 reproduced) + fixed in this run (web 2026.11.99): OPDS Continue Reading feed/nav listed unread and parked books; KOReader stats counted them as in progress |
+| 2026-11-16 | web (document, vault) | bughunt-2026-11-16-wikilink-prose.md | CONFIRMED (2 reproduced) + fixed in this run (web 2026.11.106): backlinks/graph counted [[links]] inside code; an unmatched [[ swallowed the link after it |

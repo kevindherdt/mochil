@@ -48,3 +48,22 @@ test("only switches the user moved become explicit settings", () => {
   modules.write(target);
   assert.deepEqual(target.modules, { audio: true, video: false });
 });
+
+test("the Editor section inside Modules moves in once and follows the editor switch", () => {
+  const editor = { hidden: true, parent: null };
+  const panel = { appended: [], append(node) { this.appended.push(node); node.parent = this; } };
+  const view = { insertAdjacentHTML() { panel.mounted = true; } };
+  const list = { innerHTML: "", listener: null, addEventListener(_t, fn) { this.listener = fn; } };
+  const document = {
+    querySelector: (selector) => selector === '[data-settings-panel="modules"]' ? (panel.mounted ? panel : null) : selector === '[data-settings-panel="editor"]' ? editor : view,
+  };
+  const elements = new Map([["#module-list", list], ['[data-settings-panel="editor"]', editor]]);
+  const $ = (selector) => elements.get(selector) || { focus() {} };
+  const modules = createModulesSettings({ document, $, onDirty() {} });
+  assert.deepEqual(panel.appended, [editor], "editor section nested in the Modules panel");
+  modules.bind();
+  modules.load([{ id: "editor", name: "Editor", kinds: [] }, video], { modules: { editor: false } });
+  assert.equal(editor.hidden, true);
+  list.listener({ target: { closest: () => ({ dataset: { module: "editor" } }) } });
+  assert.equal(editor.hidden, false, "switching the editor on shows its section at once");
+});

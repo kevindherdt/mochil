@@ -1,5 +1,5 @@
 import { mountMetadataApplyDialog } from './metadata-apply-dialog-template.js?v=1'
-import { mountMetadataReview } from './metadata-review-template.js?v=1'
+import { mountMetadataReview } from './metadata-review-template.js?v=2'
 import { createMusicQualityReview } from './music-quality-review.js?v=2'
 import { createIngestPreview } from './ingest-preview.js?v=1'
 import { metadataApplyImpact, metadataApplyReceipt } from './metadata-apply-summary.js?v=2'

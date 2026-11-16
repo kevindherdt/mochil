@@ -97,19 +97,14 @@ fun DeviceSettingsScreen(
     var showDeletion by rememberSaveable { mutableStateOf(false) }
     var showDisconnect by rememberSaveable { mutableStateOf(false) }
     var showServerAddress by rememberSaveable { mutableStateOf(false) }
-    var showOpds by rememberSaveable { mutableStateOf(false) }
-    var showWebDav by rememberSaveable { mutableStateOf(false) }
+    var addingSource by rememberSaveable { mutableStateOf(false) }
     var confirmation by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(SettingsCategory.General) }
     val context = LocalContext.current
     val hardwarePreferences = androidx.compose.runtime.remember(context) { ReaderHardwareNavigationPreferences(context) }
     var volumePageTurn by rememberSaveable { mutableStateOf(hardwarePreferences.volumeButtonsEnabled()) }
-    if (showOpds) {
-        OpdsScreen(onBack = { showOpds = false })
-        return
-    }
-    if (showWebDav) {
-        WebDavScreen(onBack = { showWebDav = false })
+    if (addingSource) {
+        SourceHubScreen(onBack = { addingSource = false })
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -138,8 +133,7 @@ fun DeviceSettingsScreen(
                 SettingsCard("Libraries on this device") { LibraryVisibilitySettings(libraries, visibleLibraryIds, deviceClass, onLibraryVisibility, showCollections = showCollections, showSources = showSources, onDestinationVisibility = onDestinationVisibility)
                 }
                 SettingsCard("Other sources") {
-                OutlinedButton(onClick = { showOpds = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("OPDS catalogues") }
-                OutlinedButton(onClick = { showWebDav = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("WebDAV libraries") }
+                OutlinedButton(onClick = { addingSource = true }, modifier = Modifier.padding(start = 8.dp, top = 6.dp)) { Text("Add a source") }
                 }
             }
             SettingsCategory.Downloads -> DownloadSettings(downloadLocation, onChooseDownloadFolder, onUseAppStorage)

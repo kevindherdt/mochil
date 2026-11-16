@@ -29,6 +29,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private var summaryRetryPending = false
     internal val mutableState = MutableStateFlow(LibraryState())
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
+    private val layoutListener = navigation.listenLayout { layout -> mutableState.value = mutableState.value.copy(seriesLayout = layout, booksLayout = layout) }
 	private var lastLibraryRefreshAt = 0L
 
     init {
@@ -199,16 +200,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val grouping = mutableState.value.grouping
         update {
             // Collections keep the collection that is open: changing the layout must not empty what is on screen.
-            if (grouping == PublicationGrouping.Collections) copy(seriesLayout = layout)
-            else if (grouping.isGrouped()) copy(seriesLayout = layout, selectedSeries = null, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupError = null)
-            else copy(booksLayout = layout, selectedSeries = null, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupError = null)
+            if (grouping == PublicationGrouping.Collections) copy(seriesLayout = layout, booksLayout = layout)
+            else if (grouping.isGrouped()) copy(seriesLayout = layout, booksLayout = layout, selectedSeries = null, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupError = null)
+            else copy(seriesLayout = layout, booksLayout = layout, selectedSeries = null, selectedAuthor = null, expandedSeries = null, seriesBooks = emptyList(), groupError = null)
         }
         navigation.setLayout(grouping, layout)
     }
 
     /** The covers/list choice of the combined Collections place; the same one every Collections view uses. */
     fun setCollectionsLayout(layout: PublicationLayout) {
-        update { copy(seriesLayout = layout) }
+        update { copy(seriesLayout = layout, booksLayout = layout) }
         navigation.setLayout(PublicationGrouping.Collections, layout)
     }
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kdhmedia.bobobooks.audio.AudioTrack
+import net.kdhmedia.bobobooks.catalogue.BrowseLayoutStore
 import net.kdhmedia.bobobooks.audio.identityKey
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.diagnostics.PerformanceDiagnostics
@@ -20,11 +21,13 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private val downloads = PodcastDownloadCoordinator(application, client, credential)
     private val playbackResolution = PodcastPlaybackResolution()
     private val preferences = application.getSharedPreferences("podcast_view", 0)
+    private val layouts = BrowseLayoutStore(application)
     private val mutableState = MutableStateFlow(PodcastState(
-        layout = runCatching { PodcastLayout.valueOf(preferences.getString("layout", PodcastLayout.Covers.name)!!) }.getOrDefault(PodcastLayout.Covers),
+        layout = if (layouts.isList()) PodcastLayout.List else PodcastLayout.Covers,
         episodeSort = runCatching { PodcastEpisodeSort.valueOf(preferences.getString("episode_sort", PodcastEpisodeSort.Newest.name)!!) }.getOrDefault(PodcastEpisodeSort.Newest),
     ))
     val state: StateFlow<PodcastState> = mutableState.asStateFlow()
+    private val layoutListener = layouts.listen { list -> mutableState.value = mutableState.value.copy(layout = if (list) PodcastLayout.List else PodcastLayout.Covers) }
 
     init {
         refreshDownloadedIds()
@@ -39,7 +42,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setLayout(layout: PodcastLayout) {
-        preferences.edit().putString("layout", layout.name).apply()
+        layouts.setList(layout == PodcastLayout.List)
         mutableState.value = mutableState.value.copy(layout = layout)
     }
 

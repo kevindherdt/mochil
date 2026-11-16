@@ -1,17 +1,16 @@
 package net.kdhmedia.bobobooks.video
 
 import android.content.Context
+import net.kdhmedia.bobobooks.catalogue.BrowseLayoutStore
 
 enum class VideoLayout { Covers, List }
 
 internal class VideoBrowsePreferences(context: Context) {
-    private val values = context.getSharedPreferences("video_browse", Context.MODE_PRIVATE)
+    private val shared = BrowseLayoutStore(context)
 
-    fun layout(kind: String): VideoLayout = runCatching {
-        VideoLayout.valueOf(values.getString("layout_${kind.lowercase()}", null).orEmpty())
-    }.getOrDefault(VideoLayout.Covers)
+    fun layout(kind: String): VideoLayout = if (shared.isList()) VideoLayout.List else VideoLayout.Covers
 
-    fun setLayout(kind: String, layout: VideoLayout) {
-        values.edit().putString("layout_${kind.lowercase()}", layout.name).apply()
-    }
+    fun setLayout(kind: String, layout: VideoLayout) = shared.setList(layout == VideoLayout.List)
+
+    fun listen(onChange: (VideoLayout) -> Unit) = shared.listen { onChange(if (it) VideoLayout.List else VideoLayout.Covers) }
 }

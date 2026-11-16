@@ -50,7 +50,6 @@
   .book-list-meter-bar::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--progress);border-radius:inherit;background:var(--kind-book)}
 }
 /* Currently reading: cover beside the details, a progress line underneath. */
-.reading-strip{margin:4px 0 26px}
 .reading-head{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
 .reading-head h2{margin:0;font:650 var(--fs-18,18px)/1.2 "Source Sans","Segoe UI",sans-serif}
 .reading-head p{margin:0;color:var(--muted);font-size:var(--fs-13)}
@@ -68,7 +67,7 @@
 .reading-meter-bar{position:relative;height:6px;border-radius:var(--r-pill);background:color-mix(in srgb,var(--text) 14%,transparent);overflow:hidden}
 .reading-meter-bar::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--progress);border-radius:inherit;background:var(--kind-book)}
 @media (hover:hover) and (pointer:fine){.reading-card:hover{border-color:var(--kind-book)}.reading-card:hover strong{color:var(--kind-book)}:root:not([data-palette=eink]) .reading-card:hover{box-shadow:0 14px 28px -14px #000a,0 0 22px 1px color-mix(in srgb,var(--kind-book) 20%,transparent)}}
-@media (max-width:760px){.reading-strip{margin-bottom:18px}.reading-track{display:flex;overflow-x:auto;gap:12px;scroll-snap-type:x proximity;padding-bottom:6px}.reading-card{flex:0 0 min(84%,300px);scroll-snap-align:start}}
+@media (max-width:760px){.reading-track{display:flex;overflow-x:auto;gap:12px;scroll-snap-type:x proximity;padding-bottom:6px}.reading-card{flex:0 0 min(84%,300px);scroll-snap-align:start}}
 @media (prefers-reduced-motion:reduce){.reading-card{transition:none}}
 /* Header row, row numbers (turning into an open icon on hover) and the sort control. */
 .book-list-head{display:none}
@@ -90,7 +89,6 @@
 }
 .book-list .book-list-series em{font-style:normal;opacity:.45}
 /* Inside an opened series or author the books come first; "Currently reading" belongs to the shelves. */
-.reading-strip:has(+ .series-index :is(.series-hub,.series-focus-head)){display:none}
 /* Phones: a compact letter strip, air between the tabs and the selector, and a smaller save button that stays inside the card. */
 @media (max-width:600px){
   :root{--catalog-sticky-top:116px}

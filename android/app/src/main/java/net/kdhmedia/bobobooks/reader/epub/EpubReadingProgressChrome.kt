@@ -29,19 +29,18 @@ fun EpubPersistentProgress(
     eink: Boolean,
     modifier: Modifier = Modifier,
     statistics: ReadingStatistics = ReadingStatistics(),
-    showProgressBar: Boolean = true,
-    showChapterTimeRemaining: Boolean = false,
-    showBookTimeRemaining: Boolean = false,
+    progress: ReadingProgress = ReadingProgress.Bar,
 ) {
+    val showProgressBar = progress == ReadingProgress.Bar
     val bounded = progression.coerceIn(0.0, 1.0).toFloat()
     val surface = if (eink) theme.einkSurface else theme.progressSurface
     val content = if (eink) theme.einkContent else theme.progressContent
     Column(modifier.navigationBarsPadding().fillMaxWidth().background(Color.Transparent).padding(horizontal = 12.dp, vertical = if (eink) 7.dp else 5.dp)) {
-        val labels = persistentReadingLabels(statistics, showChapterTimeRemaining, showBookTimeRemaining)
-        if (showProgressBar || labels.isNotEmpty()) {
+        val labels = persistentReadingLabels(statistics, progress)
+        if (progress != ReadingProgress.None) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 if (labels.isNotEmpty()) Text(labels.joinToString(" · "), color = content, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (showProgressBar) Text("${(bounded * 100).toInt()}%", color = content, style = MaterialTheme.typography.labelSmall)
+                Text("${(bounded * 100).toInt()}%", color = content, style = MaterialTheme.typography.labelSmall)
             }
         }
         if (showProgressBar) Canvas(Modifier.fillMaxWidth().height(5.dp)) {
@@ -56,15 +55,16 @@ fun EpubPersistentProgress(
 }
 
 internal val ReaderPreferences.hasPersistentFooter: Boolean
-    get() = persistentFooterEnabled(showProgressBar, showChapterTimeRemaining, showBookTimeRemaining)
+    get() = persistentFooterEnabled(progress)
 
-internal fun persistentFooterEnabled(showProgress: Boolean, showChapter: Boolean, showBook: Boolean): Boolean =
-    showProgress || showChapter || showBook
+internal fun persistentFooterEnabled(progress: ReadingProgress): Boolean = progress != ReadingProgress.None
 
-internal fun persistentReadingLabels(statistics: ReadingStatistics, showChapter: Boolean, showBook: Boolean): List<String> = buildList {
-    if (showChapter) add("Chapter ${readingDurationLabel(statistics.chapterRemainingMillis) ?: "learning pace"}")
-    if (showBook) add("Book ${readingDurationLabel(statistics.bookRemainingMillis) ?: "learning pace"}")
-}
+/** Time is one readout: the time left in the chapter and in the book. */
+internal fun persistentReadingLabels(statistics: ReadingStatistics, progress: ReadingProgress): List<String> =
+    if (progress != ReadingProgress.Time) emptyList() else listOf(
+        "Chapter ${readingDurationLabel(statistics.chapterRemainingMillis) ?: "learning pace"}",
+        "Book ${readingDurationLabel(statistics.bookRemainingMillis) ?: "learning pace"}",
+    )
 
 @Composable
 internal fun ReaderProgressLabel(progression: Double, statistics: ReadingStatistics, showChapter: Boolean = false) {

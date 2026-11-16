@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.23.0"
+BoboBooks.release = "1.24.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -162,10 +162,12 @@ function BoboBooks:isOnline()
     return ok and connected and true or false
 end
 
--- Two choices: send when the book closes (or the reader sleeps), or never on its own. Older versions also stored
--- "chapter" and "page"; both read as "close", which still sends the final position. The stored value is left alone.
+-- Four choices: when the book closes (or the reader sleeps), after a chapter change, after every page, or never on its
+-- own. Close and suspend always send the final position unless the policy is manual. Unknown values read as "close".
+local SYNC_POLICIES = {close = true, chapter = true, page = true, manual = true}
 function BoboBooks:syncPolicy()
-    return G_reader_settings:readSetting("bobobooks_sync_policy") == "manual" and "manual" or "close"
+    local policy = G_reader_settings:readSetting("bobobooks_sync_policy")
+    return SYNC_POLICIES[policy] and policy or "close"
 end
 
 -- Off by default: see the comment on the "Notes & wiki" menu entry.
@@ -174,9 +176,28 @@ function BoboBooks.wikiEnabled()
 end
 
 function BoboBooks:setSyncPolicy(policy)
-    policy = policy == "manual" and "manual" or "close"
+    policy = SYNC_POLICIES[policy] and policy or "close"
     G_reader_settings:saveSetting("bobobooks_sync_policy", policy)
     if policy == "manual" then UIManager:unschedule(self.auto_push_callback); UIManager:unschedule(self.annotation_sync_callback) end
+end
+
+function BoboBooks:currentFragment()
+    if not self.ui or not self.ui.document or self.ui.document.info.has_pages or not self.ui.document.getXPointer then return nil end
+    local ok, xpointer = pcall(self.ui.document.getXPointer, self.ui.document)
+    return ok and xpointer and xpointer:match("^/body/DocFragment%[(%d+)%]") or nil
+end
+
+function BoboBooks:scheduleAutoPush()
+    local policy = self:syncPolicy()
+    if policy == "manual" or policy == "close" then return end
+    if policy == "chapter" then
+        local fragment = self:currentFragment()
+        if not fragment or not self.last_fragment then self.last_fragment = fragment; return end
+        if fragment == self.last_fragment then return end
+        self.last_fragment = fragment
+    end
+    UIManager:unschedule(self.auto_push_callback)
+    UIManager:scheduleIn(2, self.auto_push_callback)
 end
 
 local function clean_text(value)
@@ -899,6 +920,7 @@ function BoboBooks:pull(interactive, linked_retry)
 end
 
 function BoboBooks:onReaderReady()
+    self.last_fragment = self:currentFragment()
     self.reachable = nil
     if os.time() < (BoboBooks.unreachable_until or 0) then self.reachable = false end
     -- A quick way to push a highlight's own change right after making it, without waiting for the usual
@@ -935,6 +957,8 @@ function BoboBooks:backgroundSync(with_highlights)
     self.deadline = nil
     if not ok then logger.err("BoboBooks: background sync failed: " .. tostring(err)) end
 end
+function BoboBooks:onPageUpdate() self:scheduleAutoPush() end
+function BoboBooks:onPosUpdate() self:scheduleAutoPush() end
 function BoboBooks:onCloseDocument()
     UIManager:unschedule(self.auto_push_callback); UIManager:unschedule(self.annotation_sync_callback)
     self:backgroundSync(true)
@@ -1152,6 +1176,8 @@ function BoboBooks:menuEntries()
         {text=_("Server: ") .. config.server_url, enabled_func=function() return false end},
         {text=_("Automatic push"),sub_item_table={
             {text=_("When closing"),radio=true,checked_func=function() return self:syncPolicy()=="close" end,callback=function() self:setSyncPolicy("close") end},
+            {text=_("After changing chapter"),radio=true,checked_func=function() return self:syncPolicy()=="chapter" end,callback=function() self:setSyncPolicy("chapter") end},
+            {text=_("After every page"),radio=true,checked_func=function() return self:syncPolicy()=="page" end,callback=function() self:setSyncPolicy("page") end},
             {text=_("Manual only"),radio=true,checked_func=function() return self:syncPolicy()=="manual" end,callback=function() self:setSyncPolicy("manual") end},
         }},
         {text=_("Designed home page (experimental)"), checked_func=function() return G_reader_settings:readSetting("bobobooks_designed_page") == true end,
@@ -2574,6 +2600,8 @@ end
 -- Labels for the values a setting currently has, so the screen says how the plugin is set up instead of making the
 -- reader open every sub-menu to find out.
 local function syncPolicyLabel(policy)
+    if policy == "chapter" then return _("After changing chapter") end
+    if policy == "page" then return _("After every page") end
     if policy == "manual" then return _("Manual only") end
     return _("When closing")
 end
@@ -2603,6 +2631,8 @@ function BoboBooks:settingsItems(refresh)
     end
     items[#items + 1] = {text = _("Automatic push"), sub_item_table = {
         policyChoice("close", _("When closing")),
+        policyChoice("chapter", _("After changing chapter")),
+        policyChoice("page", _("After every page")),
         policyChoice("manual", _("Manual only")),
     }, mandatory_func = function() return syncPolicyLabel(self:syncPolicy()) end}
     items[#items + 1] = {text = _("Send this book's position now"), enabled_func = has_book, callback = function() self:push(true) end}
@@ -2753,8 +2783,8 @@ end
 -- KOReader calls these from its event loop and timers, where an uncaught error ends the reading session.
 -- Every entry point therefore catches its own failures, logs them, and (for a button the reader pressed) says so.
 local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=true}
-for _index, name in ipairs{"onReaderReady", "onCloseDocument", "onSuspend", "onAnnotationsModified",
-        "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "checkForUpdate",
+for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
+        "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
         "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "setBookStatus", "showStatusChoices", "showParked", "readVaultOnDevice", "downloadAndOpenVault", "readingStats", "localReadingStats", "searchEverything", "showSettingsPage", "settingsItems"} do
     local method = BoboBooks[name]

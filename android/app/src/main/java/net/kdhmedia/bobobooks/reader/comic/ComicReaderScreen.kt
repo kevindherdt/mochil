@@ -74,11 +74,24 @@ import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 
+private fun directionKey(progressKey: String) = "right_to_left:$progressKey"
+
+/**
+ * Manga reads right-to-left and every other comic left-to-right, as the web does. A direction the reader
+ * saved for this book wins, then the one saved before directions were per book; with no library kind
+ * (a local, offline or WebDAV file) the old right-to-left default stays.
+ */
+internal fun comicReadsRightToLeft(preferences: android.content.SharedPreferences, progressKey: String, libraryKind: String?): Boolean {
+    if (preferences.contains(directionKey(progressKey))) return preferences.getBoolean(directionKey(progressKey), true)
+    if (preferences.contains("right_to_left")) return preferences.getBoolean("right_to_left", true)
+    return libraryKind == null || libraryKind.trim().equals("manga", ignoreCase = true)
+}
+
 private enum class ComicMode { Paged, Webtoon }
 internal enum class PageFit { Fit, Width }
 
 @Composable
-fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, requestedPage: Int? = null, onRequestedPageConsumed: () -> Unit = {}, onReady: (Int, Int) -> Unit = { _, _ -> }, onPage: (Int) -> Unit = {}, onClose: () -> Unit, onNextChapter: (() -> Unit)? = null, pageTurns: Flow<ReaderPageTurn>, controlRequests: Flow<Unit> = emptyFlow()) {
+fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, requestedPage: Int? = null, onRequestedPageConsumed: () -> Unit = {}, onReady: (Int, Int) -> Unit = { _, _ -> }, onPage: (Int) -> Unit = {}, onClose: () -> Unit, onNextChapter: (() -> Unit)? = null, pageTurns: Flow<ReaderPageTurn>, controlRequests: Flow<Unit> = emptyFlow(), libraryKind: String? = null) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("comic_reader", 0) }
     val localProgress = remember { FixedLayoutLocalProgressStore(context, FixedLayoutReaderKind.Comic) }
@@ -93,7 +106,7 @@ fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, r
     DisposableEffect(archive) { onDispose(archive::close) }
     var mode by remember { mutableStateOf(runCatching { ComicMode.valueOf(preferences.getString("mode", ComicMode.Paged.name)!!) }.getOrDefault(ComicMode.Paged)) }
     var modeMenuExpanded by remember { mutableStateOf(false) }
-    var rightToLeft by remember { mutableStateOf(preferences.getBoolean("right_to_left", true)) }
+    var rightToLeft by remember(progressKey, libraryKind) { mutableStateOf(comicReadsRightToLeft(preferences, progressKey, libraryKind)) }
     var pageFit by remember { mutableStateOf(runCatching { PageFit.valueOf(preferences.getString("page_fit", PageFit.Fit.name)!!) }.getOrDefault(PageFit.Fit)) }
     var fitMenuExpanded by remember { mutableStateOf(false) }
     var chromeVisible by remember { mutableStateOf(false) }
@@ -157,7 +170,7 @@ fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, r
                 },
                 onDirection = {
                     rightToLeft = it
-                    preferences.edit().putBoolean("right_to_left", it).apply()
+                    preferences.edit().putBoolean(directionKey(progressKey), it).apply()
                 },
                 onFitMenu = { fitMenuExpanded = it },
                 onFit = {

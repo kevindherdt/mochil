@@ -1,8 +1,8 @@
 import { createAccountsSettings } from "./accounts-settings.js?v=13";
-import { createModulesSettings } from "./modules-settings.js?v=16";
-import { createHermesSettings } from "./hermes-settings.js?v=15";
-import { createEditorSettings } from "./editor-settings.js?v=1";
-import { createAvatarSettings } from "./avatar-settings.js?v=4";
+import { createModulesSettings } from "./modules-settings.js?v=17";
+import { createHermesSettings } from "./hermes-settings.js?v=16";
+import { createEditorSettings } from "./editor-settings.js?v=2";
+import { createAvatarSettings } from "./avatar-settings.js?v=5";
 import { offerRestart } from "./restart-prompt.js?v=1";
 import { createNarrationVoices } from "./narration-voices-settings.js?v=22";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=4";
@@ -12,7 +12,7 @@ import { createPlaybackSettings } from "./playback-settings.js?v=13";
 import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=11";
 import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=14";
 import { createReadingSyncSettings } from "./reading-sync-settings.js?v=12";
-import { createReadingDefaults } from "./reading-defaults-settings.js?v=1";
+import { settingsTabFor } from "./settings-tab-aliases.js?v=1";
 import { createStorageSettings } from "./storage-settings.js?v=13";
 import {
   attachFolderBrowse,
@@ -46,7 +46,6 @@ export function createSettings({
   let settings;
   let settingsDirty = false;
   let persistedLibraryIDs = new Set();
-  const readingDefaults = createReadingDefaults({ document, storage: globalThis.localStorage });
   const folderPicker = createFolderPicker({ document, requestJSON });
   const accountsSettings = createAccountsSettings({ document, $, requestJSON });
   const managedIngestUI = createManagedIngestUI({ $, requestJSON });
@@ -107,7 +106,6 @@ export function createSettings({
   }
 
   function renderSettings() {
-    readingDefaults.load();
     librarySettings.load(settings.libraries);
     storageSettings.load(settings);
     modulesSettings.load(moduleList, settings);
@@ -149,7 +147,6 @@ export function createSettings({
   }
 
   function bind() {
-    readingDefaults.bind();
     accountsSettings.bind();
     managedIngestUI.bind();
     playbackSettings.bind();
@@ -172,11 +169,11 @@ export function createSettings({
             tab.classList.toggle("active", active);
             tab.setAttribute("aria-pressed", active);
           });
-          $$("[data-settings-panel]").forEach((panel) => {
+          $$("#settings-view > [data-settings-panel]").forEach((panel) => {
             panel.hidden =
               panel.dataset.settingsPanel !== button.dataset.settingsTab;
           });
-          $(".settings-save").hidden = ["accounts", "narration", "diagnostics", "reading"].includes(
+          $(".settings-save").hidden = ["accounts", "narration", "diagnostics"].includes(
             button.dataset.settingsTab,
           );
           button.scrollIntoView({ block: "nearest", inline: "start" });
@@ -185,7 +182,7 @@ export function createSettings({
     );
     try {
       const remembered = sessionStorage.getItem("bobobooks-settings-tab");
-      if (remembered) $(`[data-settings-tab="${CSS.escape(remembered)}"]`)?.click();
+      if (remembered) $(`[data-settings-tab="${CSS.escape(settingsTabFor(remembered))}"]`)?.click();
     } catch { /* private mode */ }
     $$(".settings-accordion").forEach((section) =>
       section.addEventListener("toggle", () => {
@@ -205,7 +202,7 @@ export function createSettings({
       librarySettings.commit();
       const invalid = invalidGlobalSetting();
       if (invalid) {
-        const panel = invalid.closest("[data-settings-panel]");
+        const panel = invalid.closest("#settings-view > [data-settings-panel]");
         const tab =
           panel && $(`[data-settings-tab="${panel.dataset.settingsPanel}"]`);
         tab?.click();

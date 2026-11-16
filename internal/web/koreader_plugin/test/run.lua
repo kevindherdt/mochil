@@ -217,7 +217,9 @@ test("an error inside the plugin never reaches KOReader", function()
     -- Each of these reaches the failing call from a different entry point, the way KOReader would.
     plugin:onCloseDocument()
     plugin:onSuspend()
-    plugin:setSyncPolicy("manual")
+    plugin:setSyncPolicy("page")
+    plugin:onPageUpdate()
+    plugin:onPosUpdate()
     plugin:onReaderReady()
     for _, task in ipairs({table.unpack(H.scheduled)}) do task.fn() end
     plugin:pull(false)
@@ -1464,38 +1466,129 @@ test("a group of choices opens inside the page and marks the one in use", functi
     eq(marked, "Manual only")
 end)
 
-test("automatic push offers two choices and reads the old stored values as 'when closing'", function()
-    for _, stored in ipairs({"chapter", "page", "close", nil}) do
+local function pushes()
+    local n = 0
+    for _, request in ipairs(H.requests) do if request.method == "PUT" or request.method == "POST" then n = n + 1 end end
+    return n
+end
+local function runScheduled()
+    local tasks = {table.unpack(H.scheduled)}
+    H.scheduled = {}
+    for _, task in ipairs(tasks) do task.fn() end
+end
+
+test("automatic push offers four choices and every stored value is read as itself", function()
+    for _, stored in ipairs({"close", "chapter", "page", "manual"}) do
         G_reader_settings:saveSetting("bobobooks_sync_policy", stored)
         local plugin = H.newPlugin()
-        eq(plugin:syncPolicy(), "close", tostring(stored))
+        eq(plugin:syncPolicy(), stored)
         plugin:showSettingsPage()
         local group = rowNamed(H.shown[#H.shown], "Automatic push")
-        eq(#group.sub_item_table, 2)
-        eq(group.sub_item_table[1].text, "When closing"); eq(group.sub_item_table[2].text, "Manual only")
-        eq(group.mandatory_func(), "When closing")
-        eq(group.sub_item_table[1].checked_func(), true)
-        eq(G_reader_settings:readSetting("bobobooks_sync_policy"), stored, "reading must not rewrite the stored value")
+        eq(#group.sub_item_table, 4)
+        eq(group.sub_item_table[1].text, "When closing"); eq(group.sub_item_table[2].text, "After changing chapter")
+        eq(group.sub_item_table[3].text, "After every page"); eq(group.sub_item_table[4].text, "Manual only")
+        local checked = 0
+        for _, choice in ipairs(group.sub_item_table) do if choice.checked_func() then checked = checked + 1 end end
+        eq(checked, 1)
+        eq(G_reader_settings:readSetting("bobobooks_sync_policy"), stored)
+        local legacy = plugin:menuEntries()
+        local sub
+        for _, entry in ipairs(legacy) do if entry.text == "Automatic push" then sub = entry.sub_item_table end end
+        eq(#sub, 4, "the legacy menu offers the same four")
+        eq(sub[2].text, "After changing chapter"); eq(sub[3].text, "After every page")
     end
-    G_reader_settings:saveSetting("bobobooks_sync_policy", "manual")
-    eq(H.newPlugin():syncPolicy(), "manual")
+    G_reader_settings:saveSetting("bobobooks_sync_policy", "page")
+    eq(H.newPlugin():showSettingsPage(), nil)
+    eq(rowNamed(H.shown[#H.shown], "Automatic push").mandatory_func(), "After every page")
+    G_reader_settings:saveSetting("bobobooks_sync_policy", "nonsense")
+    eq(H.newPlugin():syncPolicy(), "close", "unknown values fall back to close")
+    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+    eq(H.newPlugin():syncPolicy(), "close")
     local plugin = H.newPlugin()
     plugin:setSyncPolicy("page")
-    eq(G_reader_settings:readSetting("bobobooks_sync_policy"), "close")
+    eq(G_reader_settings:readSetting("bobobooks_sync_policy"), "page")
+    plugin:setSyncPolicy("chapter")
+    eq(G_reader_settings:readSetting("bobobooks_sync_policy"), "chapter")
     G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
 end)
 
-test("a book closed under an old per-page or per-chapter setting still sends its final position", function()
-    for _, stored in ipairs({"chapter", "page"}) do
+test("every page: a page turn pushes once after a pause, only when online and not manual", function()
+    G_reader_settings:saveSetting("bobobooks_sync_policy", "page")
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{ok = true} end
+    H.requests, H.scheduled = {}, {}
+    plugin:onPageUpdate(); plugin:onPosUpdate(); plugin:onPageUpdate()
+    eq(#H.scheduled, 1, "turns inside the pause collapse into one scheduled push")
+    eq(H.scheduled[1].seconds, 2)
+    eq(pushes(), 0, "nothing is sent while the pages are still turning")
+    runScheduled()
+    eq(pushes(), 1)
+    -- offline: the callback does not send
+    H.requests = {}
+    package.loaded["ui/network/manager"].online = false
+    plugin:onPageUpdate(); runScheduled()
+    eq(pushes(), 0, "offline pushes nothing")
+    package.loaded["ui/network/manager"].online = true
+    -- manual: nothing is even scheduled
+    plugin:setSyncPolicy("manual")
+    H.scheduled = {}
+    plugin:onPageUpdate(); plugin:onPosUpdate()
+    eq(#H.scheduled, 0, "manual schedules nothing mid-read")
+    runScheduled()
+    eq(pushes(), 0)
+    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+end)
+
+test("every chapter: only crossing into another chapter pushes", function()
+    G_reader_settings:saveSetting("bobobooks_sync_policy", "chapter")
+    local fragment = 1
+    local plugin = H.newPlugin()
+    plugin.ui.document.getXPointer = function() return "/body/DocFragment[" .. fragment .. "]/p[1]" end
+    H.respond = function() return 200, H.encode{ok = true} end
+    plugin:onReaderReady()
+    H.requests, H.scheduled = {}, {}
+    plugin:onPageUpdate()
+    eq(#H.scheduled, 0, "same chapter: nothing scheduled")
+    fragment = 2
+    plugin:onPageUpdate(); plugin:onPosUpdate()
+    eq(#H.scheduled, 1, "a new chapter schedules one debounced push")
+    eq(H.scheduled[1].seconds, 2)
+    eq(pushes(), 0)
+    runScheduled()
+    eq(pushes(), 1)
+    plugin:onPageUpdate()
+    eq(#H.scheduled, 0, "still the same chapter")
+    plugin:setSyncPolicy("manual")
+    fragment = 3
+    plugin:onPageUpdate()
+    eq(#H.scheduled, 0, "manual schedules nothing")
+    -- fixed-layout books have no fragments: no chapter push, no error
+    plugin:setSyncPolicy("chapter")
+    plugin.ui.document.info.has_pages = true
+    plugin:onPageUpdate()
+    eq(#H.scheduled, 0)
+    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+end)
+
+test("closing the book schedules nothing mid-read and still pushes the final position", function()
+    for _, stored in ipairs({"close", "chapter", "page"}) do
         G_reader_settings:saveSetting("bobobooks_sync_policy", stored)
         local plugin = H.newPlugin()
-        H.requests = {}
         H.respond = function() return 200, H.encode{ok = true} end
+        H.requests, H.scheduled = {}, {}
+        if stored == "close" then plugin:onPageUpdate(); eq(#H.scheduled, 0, "close policy: page turns schedule nothing") end
         plugin:onCloseDocument()
-        local sent = false
-        for _, request in ipairs(H.requests) do if request.method == "PUT" or request.method == "POST" then sent = true end end
-        eq(sent, true, stored .. ": the close must push")
+        assert(pushes() >= 1, stored .. ": the close must push")
+        plugin = H.newPlugin()
+        H.requests = {}
+        plugin:onSuspend()
+        assert(pushes() >= 1, stored .. ": suspend must push")
     end
+    G_reader_settings:saveSetting("bobobooks_sync_policy", "manual")
+    local plugin = H.newPlugin()
+    H.requests = {}
+    plugin:onCloseDocument(); plugin:onSuspend()
+    eq(pushes(), 0)
     G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
 end)
 
@@ -1515,7 +1608,6 @@ test("the settings page keeps only real settings and still has the actions that 
     for _, entry in ipairs(plugin:menuEntries()) do legacy[#legacy + 1] = entry.text or "" end
     local joined = table.concat(legacy, "|")
     eq(joined:find("automatically", 1, true), nil)
-    eq(joined:find("After every page", 1, true), nil)
     assert(joined:find("Test connection", 1, true))
 end)
 

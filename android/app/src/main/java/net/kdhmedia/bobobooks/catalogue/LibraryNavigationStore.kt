@@ -12,8 +12,11 @@ internal class LibraryNavigationStore(context: Context) {
     fun grouping(): PublicationGrouping = preferences.enumValue("grouping", PublicationGrouping.Series).startingView()
     fun sort(): String = preferences.getString("sort", "")?.takeIf { it in setOf("", "author", "series", "recent") } ?: ""
     fun setSort(sort: String) { preferences.edit().putString("sort", sort).apply() }
-    fun seriesLayout(): PublicationLayout = preferences.enumValue("series_layout", PublicationLayout.Covers)
-    fun booksLayout(): PublicationLayout = preferences.enumValue("books_layout", PublicationLayout.Covers)
+    private val layouts = BrowseLayoutStore(context)
+    fun seriesLayout(): PublicationLayout = layout()
+    fun booksLayout(): PublicationLayout = layout()
+    private fun layout() = if (layouts.isList()) PublicationLayout.List else PublicationLayout.Covers
+    fun listenLayout(onChange: (PublicationLayout) -> Unit) = layouts.listen { onChange(if (it) PublicationLayout.List else PublicationLayout.Covers) }
 
     fun selected(libraries: List<LibrarySummary>): LibrarySummary? =
         libraries.firstOrNull { it.id == preferences.getString("library", null) }
@@ -29,7 +32,7 @@ internal class LibraryNavigationStore(context: Context) {
     }
 
     fun setLayout(grouping: PublicationGrouping, layout: PublicationLayout) {
-        preferences.edit().putString(if (grouping.usesGroupLayout()) "series_layout" else "books_layout", layout.name).apply()
+        layouts.setList(layout == PublicationLayout.List)
     }
 
     fun saveLibraries(libraries: List<LibrarySummary>) {

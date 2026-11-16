@@ -1,5 +1,5 @@
 export const metadataReviewHTML = `
-        <section class="settings-panel" data-settings-panel="metadata" hidden>
+        <section class="settings-panel" data-settings-panel="metadata">
           <header>
             <h2>Metadata</h2>
             <p id="metadata-intro">
@@ -197,6 +197,6 @@ export const metadataReviewHTML = `
 export function mountMetadataReview(document) {
   if (document.querySelector('[data-settings-panel="metadata"]')) return;
   document
-    .querySelector("#settings-view")
+    .querySelector('[data-settings-panel="libraries"]')
     .insertAdjacentHTML("beforeend", metadataReviewHTML);
 }

@@ -6,19 +6,47 @@ import org.readium.r2.navigator.preferences.Color
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.shared.ExperimentalReadiumApi
+import net.kdhmedia.bobobooks.catalogue.ClientDeviceClass
+import net.kdhmedia.bobobooks.catalogue.detectClientDeviceClass
 
 enum class ReaderFont(val label: String) {
     Publisher("Publisher font"), Serif("Serif"), SansSerif("Sans serif"), Monospace("Monospace"), OpenDyslexic("OpenDyslexic"), Accessible("Accessible"), Custom("Custom")
 }
 
 /**
- * Darker, heavier text for screens that show thin strokes faintly (e-ink). Anything above Off draws
- * text in pure black on pure white (or white on black) and thickens each stroke by [stroke] pixels.
+ * Darker, heavier text for screens that show thin strokes faintly (e-ink). On draws text in pure black
+ * on pure white (or white on black) and thickens each stroke by [stroke] pixels. On is the strength the
+ * old Medium had; the former Light, Medium and Strong all load as On.
  */
 enum class TextSharpness(val label: String, val stroke: Double) {
-    Off("off", 0.0), Light("light", 0.12), Medium("medium", 0.2), Strong("strong", 0.3);
+    Off("off", 0.0), On("on", 0.2);
 
     fun next(): TextSharpness = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromSaved(name: String?): TextSharpness? = when (name) {
+            null -> null
+            "Off" -> Off
+            "On", "Light", "Medium", "Strong" -> On
+            else -> Off
+        }
+    }
+}
+
+/** What stays on the page while reading: nothing, a progress bar with its percentage, or the percentage with chapter and book time left. */
+enum class ReadingProgress(val label: String) {
+    None("none"), Bar("bar"), Time("time");
+
+    fun next(): ReadingProgress = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        /** The nearest value for the three separate switches this replaced: any time readout wins, since Time keeps the percentage too. */
+        fun fromLegacy(bar: Boolean, chapterTime: Boolean, bookTime: Boolean): ReadingProgress = when {
+            chapterTime || bookTime -> Time
+            bar -> Bar
+            else -> None
+        }
+    }
 }
 
 /** Which parts of the page turn it when tapped; a tap in the middle always opens the menu. */
@@ -34,9 +62,7 @@ data class ReaderPreferences(
     val scroll: Boolean = false,
     val font: ReaderFont = ReaderFont.Publisher,
     val customFontId: String? = null,
-    val showProgressBar: Boolean = false,
-    val showChapterTimeRemaining: Boolean = false,
-    val showBookTimeRemaining: Boolean = false,
+    val progress: ReadingProgress = ReadingProgress.None,
     val showSystemStatusBar: Boolean = false,
     val sharpness: TextSharpness = TextSharpness.Off,
     val tapZones: TapZones = TapZones.Edges,
@@ -71,7 +97,9 @@ internal fun sharpTextColors(sharpness: TextSharpness, dark: Boolean, sepia: Boo
     else -> 0xFF000000.toInt() to 0xFFFFFFFF.toInt()
 }
 
-class EpubReaderPreferencesStore(context: Context) {
+/** [eInk] decides only the default of a setting nobody has saved yet; it never overrides a saved choice. */
+class EpubReaderPreferencesStore(context: Context, eInk: Boolean? = null) {
+    private val eInkDevice by lazy { eInk ?: runCatching { detectClientDeviceClass(context) == ClientDeviceClass.EInk }.getOrDefault(false) }
     private val preferences = context.getSharedPreferences("epub_reader_preferences", Context.MODE_PRIVATE)
 
     fun update(transform: (ReaderPreferences) -> ReaderPreferences): ReaderPreferences = synchronized(updateLock) {
@@ -86,11 +114,14 @@ class EpubReaderPreferencesStore(context: Context) {
         scroll = preferences.getBoolean("scroll", false),
         font = runCatching { ReaderFont.valueOf(preferences.getString("font", ReaderFont.Publisher.name)!!) }.getOrDefault(ReaderFont.Publisher),
         customFontId = preferences.getString("custom_font_id", null),
-        showProgressBar = preferences.getBoolean("show_progress_bar", false),
-        showChapterTimeRemaining = preferences.getBoolean("show_chapter_time_remaining", false),
-        showBookTimeRemaining = preferences.getBoolean("show_book_time_remaining", false),
+        progress = preferences.getString("reading_progress", null)?.let { saved -> ReadingProgress.entries.firstOrNull { it.name == saved } }
+            ?: ReadingProgress.fromLegacy(
+                preferences.getBoolean("show_progress_bar", false),
+                preferences.getBoolean("show_chapter_time_remaining", false),
+                preferences.getBoolean("show_book_time_remaining", false),
+            ),
         showSystemStatusBar = preferences.getBoolean("show_system_status_bar", false),
-        sharpness = runCatching { TextSharpness.valueOf(preferences.getString("text_sharpness", TextSharpness.Off.name)!!) }.getOrDefault(TextSharpness.Off),
+        sharpness = TextSharpness.fromSaved(preferences.getString("text_sharpness", null)) ?: if (eInkDevice) TextSharpness.On else TextSharpness.Off,
         tapZones = runCatching { TapZones.valueOf(preferences.getString("tap_zones", TapZones.Edges.name)!!) }.getOrDefault(TapZones.Edges),
     )
 
@@ -101,9 +132,8 @@ class EpubReaderPreferencesStore(context: Context) {
             .putBoolean("scroll", value.scroll)
             .putString("font", value.font.name)
             .putString("custom_font_id", value.customFontId)
-            .putBoolean("show_progress_bar", value.showProgressBar)
-            .putBoolean("show_chapter_time_remaining", value.showChapterTimeRemaining)
-            .putBoolean("show_book_time_remaining", value.showBookTimeRemaining)
+            .putString("reading_progress", value.progress.name)
+            .remove("show_progress_bar").remove("show_chapter_time_remaining").remove("show_book_time_remaining")
             .putBoolean("show_system_status_bar", value.showSystemStatusBar)
             .putString("text_sharpness", value.sharpness.name)
             .putString("tap_zones", value.tapZones.name)

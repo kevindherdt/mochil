@@ -12,7 +12,6 @@ export function createLibraryViewRouter({
     $("#video-index").hidden = true;
     $("#audio-index").hidden = true;
     $("#document-index").hidden = true;
-    catalogues.readingStrip?.hide();
     catalogues.sortBar?.hide();
     $("#alphabet").hidden = isCollectionMode() || ["continue", "recent", "discover"].includes(getBrowseMode());
     if (!libraryState.visible().length) {
@@ -88,8 +87,6 @@ export function createLibraryViewRouter({
       collections.load();
       return;
     }
-    // What is in progress belongs to Discover; the other tabs are for browsing.
-    if (getBrowseMode() === "discover") catalogues.readingStrip?.load();
     if (getBrowseMode() === "series") catalogues.series.load();
     else if (getBrowseMode() === "authors") catalogues.authors.load();
     else if (getBrowseMode() === "continue") catalogues.continuing.load();

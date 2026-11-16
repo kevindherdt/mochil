@@ -14,6 +14,10 @@ export const modulesPanelHTML = `
 export function mountModulesSettings(document) {
   if (document.querySelector('[data-settings-panel="modules"]')) return;
   document.querySelector("#settings-view").insertAdjacentHTML("beforeend", modulesPanelHTML);
+  // The library editor's options live with the module that switches it on; its section is static markup in index.html
+  // because editor-link.js wires the menu checkbox before this lazy module exists, and moving a node keeps that wiring.
+  const editor = document.querySelector('[data-settings-panel="editor"]');
+  if (editor) document.querySelector('[data-settings-panel="modules"]')?.append(editor);
 }
 
 // A module with no explicit setting follows its libraries.
@@ -54,10 +58,12 @@ export function createModulesSettings({ document, $, onDirty = () => {} }) {
         state[button.dataset.module] = !state[button.dataset.module];
         touched.add(button.dataset.module);
         // Their tabs follow the switch at once, without waiting for Save. Avatar needs Hermes.
-        for (const id of ["hermes", "avatar", "editor"]) {
+        for (const id of ["hermes", "avatar"]) {
           const tab = $(`[data-settings-tab="${id}"]`);
           if (tab) tab.hidden = !(state[id] && (id !== "avatar" || state.hermes));
         }
+        const editorSection = $('[data-settings-panel="editor"]');
+        if (editorSection) editorSection.hidden = !state.editor;
         // The editor's Hermes-assisted tools section depends on Hermes specifically, not just on the editor module.
         const abilities = $("#editor-hermes-abilities");
         if (abilities) abilities.hidden = !state.hermes;
