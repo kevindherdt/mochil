@@ -7,6 +7,10 @@ export function createRequestCache(requestJSON) {
   const inflight = new Map();
 
   function json(url, options) {
+    // Only a read can be shared: two writes to the same address are two
+    // different operations even though the URL matches.
+    if (String(options?.method || "GET").toUpperCase() !== "GET")
+      return Promise.resolve(requestJSON(url, options));
     const pending = inflight.get(url);
     if (pending) return pending;
     let request;

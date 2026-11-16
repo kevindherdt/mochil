@@ -3,22 +3,20 @@
 // progress the same screen already fetched. One in-flight request per URL turns
 // that into a single call each, and one object owns the three so the wiring does
 // not grow the app shell.
-import { createRequestCache } from "./request-cache.js?v=1";
 
 export function createHomeRails({
   document,
   $,
   $$,
   escapeHTML,
-  requestJSON,
   releaseCovers,
   installCoverFallbacks,
   isLibraryVisible,
   createReadingDashboard,
   createJumpBackIn,
   createFinishedRail,
+  requests,
 }) {
-  const requests = createRequestCache(requestJSON);
   const shared = {
     document,
     $,

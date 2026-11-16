@@ -13,7 +13,8 @@ import { configureAlphabetRail } from "./catalog-alphabet-rail.js?v=1";
 import { createMediaSectionNavigator } from "./media-section-navigator.js?v=2";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
 import { requestJSON } from "./http-json.js?v=2";
-import { createHomeRails } from "./home-rails.js?v=1";
+import { createHomeRails } from "./home-rails.js?v=2";
+import { createRequestCache } from "./request-cache.js?v=2";
 import { loadPlaybackQualityPolicy } from "./playback-quality.js?v=2";
 import { createLibraryVisibility } from "./library-visibility.js?v=4";
 import { createActivityMonitor } from "./activity-monitor.js?v=5";
@@ -93,11 +94,10 @@ const libraryVisibility = createLibraryVisibility({
 const activateLibraries = (ids) =>
   typeof libraryVisibility.show === "function" ? libraryVisibility.show(ids) : libraryLoader?.load();
 
-
-const homeRails = createHomeRails({
-  document, $, $$, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks,
-  isLibraryVisible: libraryVisibility.isVisible,
-  createReadingDashboard, createJumpBackIn, createFinishedRail,
+// Every Home shelf reads the same lists; one in-flight GET per URL is enough.
+const homeRequests = createRequestCache(requestJSON), homeRails = createHomeRails({
+  requests: homeRequests, document, $, $$, escapeHTML, releaseCovers, installCoverFallbacks,
+  isLibraryVisible: libraryVisibility.isVisible, createReadingDashboard, createJumpBackIn, createFinishedRail,
 });
 const readingDashboard = homeRails.reading;
 const jumpBackIn = homeRails.jumpBackIn;
@@ -107,7 +107,7 @@ const videoLibrary = createDeferredVideoController({
   document,
   $,
   escapeHTML,
-  requestJSON,
+  requestJSON: homeRequests.json,
   isLibraryVisible: libraryVisibility.isVisible,
   setNavigation: (...args) => {
     if (!$("#video-index").hidden) mediaNavigator.show(...args);
@@ -117,7 +117,7 @@ const audioLibrary = createDeferredAudioController({
   document,
   $,
   escapeHTML,
-  requestJSON,
+  requestJSON: homeRequests.json,
   isLibraryVisible: libraryVisibility.isVisible,
   setNavigation: (...args) => {
     if (!$("#audio-index").hidden) mediaNavigator.show(...args);
