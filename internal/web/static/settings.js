@@ -1,15 +1,15 @@
 import { createAccountsSettings } from "./accounts-settings.js?v=13";
-import { createModulesSettings } from "./modules-settings.js?v=17";
-import { createHermesSettings } from "./hermes-settings.js?v=16";
-import { createEditorSettings } from "./editor-settings.js?v=2";
-import { createAvatarSettings } from "./avatar-settings.js?v=5";
+import { createModulesSettings } from "./modules-settings.js?v=19";
+import { createHermesSettings } from "./hermes-settings.js?v=17";
+import { createEditorSettings } from "./editor-settings.js?v=3";
+import { createAvatarSettings } from "./avatar-settings.js?v=6";
 import { offerRestart } from "./restart-prompt.js?v=1";
 import { createNarrationVoices } from "./narration-voices-settings.js?v=22";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=4";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
-import { createLibrarySettings } from "./library-settings.js?v=23";
+import { createLibrarySettings } from "./library-settings.js?v=26";
 import { createPlaybackSettings } from "./playback-settings.js?v=13";
-import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=11";
+import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=13";
 import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=14";
 import { createReadingSyncSettings } from "./reading-sync-settings.js?v=12";
 import { settingsTabFor } from "./settings-tab-aliases.js?v=1";
@@ -17,7 +17,7 @@ import { createStorageSettings } from "./storage-settings.js?v=13";
 import {
   attachFolderBrowse,
   createFolderPicker,
-} from "./folder-picker.js?v=1";
+} from "./folder-picker.js?v=2";
 
 export function firstInvalidGlobalSetting(inputs) {
   return [...inputs].find(
@@ -31,7 +31,7 @@ export function firstInvalidGlobalSetting(inputs) {
   );
 }
 
-export { defaultPreferredFormats } from "./library-settings.js?v=23";
+export { defaultPreferredFormats } from "./library-settings.js?v=26";
 
 export function createSettings({
   document,
@@ -106,7 +106,7 @@ export function createSettings({
   }
 
   function renderSettings() {
-    librarySettings.load(settings.libraries);
+    librarySettings.load(settings.libraries, settings.metadata_providers);
     storageSettings.load(settings);
     modulesSettings.load(moduleList, settings);
     hermesSettings.load(settings, moduleList);
@@ -219,7 +219,6 @@ export function createSettings({
       const modulesChanged = modulesSettings.changed();
       modulesSettings.write(settings);
       hermesSettings.write(settings);
-      editorSettings.write(settings);
       playbackSettings.write(settings);
       metadataProviderSettings.write(settings);
       readingSyncSettings.write(settings);

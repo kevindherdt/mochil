@@ -11,10 +11,10 @@ test('editor menu card follows actual availability without removing its toggle',
   assert.match(css, /#editor-menu-toggle\[hidden\]\s*\{display:none\}/);
 });
 
-test('empty plugin status does not reserve space and editor switches are not nested cards', () => {
+test('empty plugin status does not reserve space and module options are not nested cards', () => {
   assert.match(css, /#plugin-status:empty\s*\{display:none\}/);
-  assert.match(css, /#editor-hermes-features\s*\{[^}]*padding:0/);
-  assert.match(css, /#editor-hermes-features \.module-row\s*\{[^}]*border:0/);
+  assert.match(css, /#settings-view \.module-row\.module-sub\s*\{[^}]*border:0/);
+  assert.match(css, /#settings-view \.module-row\.module-sub\s*\{[^}]*background:transparent/);
 });
 
 test('phone voice filters remain wrapped and compact without hiding controls', () => {

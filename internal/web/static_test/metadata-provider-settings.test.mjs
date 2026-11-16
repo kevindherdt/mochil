@@ -10,17 +10,28 @@ import {
 } from "../static/metadata-provider-settings-template.js";
 
 test("metadata provider usage names every assigned library", () => {
+  const configured = {
+    hardcover_token_configured: true,
+    tmdb_token_configured: true,
+  };
+  // "novels" and "movies" save no provider at all: the server picks one for
+  // them, so the usage line must still name them (it used to say "not assigned"
+  // for exactly the libraries the new folder flow creates).
   const libraries = [
-    { id: "books", name: "Books", metadata_provider: "hardcover" },
-    { id: "novels", metadata_provider: "hardcover" },
-    { id: "movies", name: "Movies", metadata_provider: "tmdb" },
+    { id: "books", name: "Books", kind: "books", metadata_provider: "hardcover" },
+    { id: "novels", kind: "books" },
+    { id: "movies", name: "Movies", kind: "movies" },
   ];
   assert.equal(
-    metadataProviderUsage(libraries, "hardcover"),
+    metadataProviderUsage(libraries, "hardcover", configured),
     "Used by Books, novels.",
   );
   assert.equal(
-    metadataProviderUsage(libraries, "none"),
+    metadataProviderUsage(libraries, "tmdb", configured),
+    "Used by Movies.",
+  );
+  assert.equal(
+    metadataProviderUsage(libraries, "none", configured),
     "Not assigned to a library.",
   );
 });
@@ -100,7 +111,7 @@ test("metadata provider controller tests tokens and preserves future provider fi
     },
   });
   controller.load({ hardcover_token_configured: true }, [
-    { id: "books", name: "Books", metadata_provider: "hardcover" },
+    { id: "books", name: "Books", kind: "books", metadata_provider: "hardcover" },
   ]);
   assert.equal(elements["#hardcover-token"].placeholder, "Saved token");
   assert.equal(

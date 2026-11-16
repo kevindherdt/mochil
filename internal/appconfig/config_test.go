@@ -262,3 +262,98 @@ func TestValidateRejectsBadLibraryScanIntervals(t *testing.T) {
 		}
 	}
 }
+
+// The online metadata provider is no longer a user choice: a library that does
+// not name one gets the provider its kind and tokens allow, at decode time.
+func TestDecodeDerivesLibraryMetadataProvider(t *testing.T) {
+	const tokens = `"metadata_providers":{"hardcover_token":"book-secret","tmdb_token":"video-secret"}`
+	tests := []struct {
+		name, kind, explicit string
+		providers            string
+		want                 string
+	}{
+		{name: "books with a hardcover token", kind: "books", providers: tokens, want: "hardcover"},
+		{name: "books without tokens", kind: "books", want: "openlibrary"},
+		{name: "comics with a hardcover token", kind: "comics", providers: tokens, want: "hardcover"},
+		{name: "manga with a hardcover token", kind: "manga", providers: tokens, want: "hardcover"},
+		{name: "mixed without tokens", kind: "mixed", want: "openlibrary"},
+		{name: "movies with a tmdb token", kind: "movies", providers: tokens, want: "tmdb"},
+		{name: "movies without a tmdb token", kind: "movies", providers: `"metadata_providers":{"hardcover_token":"book-secret"}`, want: ""},
+		{name: "tv with a tmdb token", kind: "tv", providers: tokens, want: "tmdb"},
+		{name: "anime without tokens", kind: "anime", want: ""},
+		{name: "vault", kind: "vault", providers: tokens, want: ""},
+		{name: "documents", kind: "documents", providers: tokens, want: ""},
+		{name: "audiobooks", kind: "audiobooks", providers: tokens, want: ""},
+		{name: "auto picks hardcover", kind: "books", explicit: `"metadata_provider":"auto"`, providers: tokens, want: "hardcover"},
+		{name: "an explicit hardcover stays", kind: "books", explicit: `"metadata_provider":"hardcover"`, providers: tokens, want: "hardcover"},
+		{name: "an explicit open library outranks the token", kind: "books", explicit: `"metadata_provider":"openlibrary"`, providers: tokens, want: "openlibrary"},
+		{name: "off means no provider", kind: "books", explicit: `"metadata_provider":"off"`, providers: tokens, want: ""},
+		{name: "disabled means no provider", kind: "movies", explicit: `"metadata_provider":"disabled"`, providers: tokens, want: ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			providers := test.providers
+			if providers != "" {
+				providers = "," + providers
+			}
+			explicit := ""
+			if test.explicit != "" {
+				explicit = "," + test.explicit
+			}
+			document := `{"libraries":[{"id":"library","kind":"` + test.kind + `"` + explicit + `,"source":{"type":"filesystem","path":"/media/library"}}]` + providers + `}`
+			cfg, err := Decode(strings.NewReader(document), "/config")
+			if err != nil {
+				t.Fatalf("a derived provider must never fail validation: %v", err)
+			}
+			if got := cfg.Libraries[0].MetadataProvider; got != test.want {
+				t.Fatalf("%s metadata_provider = %q, want %q", test.kind, got, test.want)
+			}
+		})
+	}
+}
+
+func TestDerivedMetadataProviderNeverOutrunsItsToken(t *testing.T) {
+	cfg, err := Decode(strings.NewReader(`{"libraries":[{"id":"films","kind":"movies","source":{"type":"filesystem","path":"/media/films"}}]}`), "/config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Libraries[0].MetadataProvider != "" {
+		t.Fatalf("movies without a TMDB token got %q, which the runtime cannot use", cfg.Libraries[0].MetadataProvider)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("derived configuration must always validate: %v", err)
+	}
+}
+
+// A leftover explicit provider must never be able to block a save now that the
+// settings page cannot edit it: the field fell out of the form, so a value that
+// no longer fits the library is replaced instead of failing validation.
+func TestDecodeReplacesAnExplicitProviderThatNoLongerFits(t *testing.T) {
+	const tokens = `"metadata_providers":{"hardcover_token":"book-secret","tmdb_token":"video-secret"}`
+	for _, test := range []struct {
+		name      string
+		kind      string
+		explicit  string
+		providers string
+		want      string
+	}{
+		{name: "hardcover on an audiobook library", kind: "audiobooks", explicit: `"metadata_provider":"hardcover"`, providers: tokens, want: ""},
+		{name: "tmdb on a books library", kind: "books", explicit: `"metadata_provider":"tmdb"`, providers: tokens, want: "hardcover"},
+		{name: "hardcover with no token left", kind: "books", explicit: `"metadata_provider":"hardcover"`, providers: `"metadata_providers":{}`, want: "openlibrary"},
+		{name: "tmdb with no token left", kind: "movies", explicit: `"metadata_provider":"tmdb"`, providers: `"metadata_providers":{}`, want: ""},
+		{name: "hardcover that still fits", kind: "books", explicit: `"metadata_provider":"hardcover"`, providers: tokens, want: "hardcover"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			document := `{"scan_every":"1m","libraries":[{"id":"media","name":"Media","kind":"` + test.kind + `",` +
+				test.explicit + `,"source":{"type":"filesystem","path":"/media"},"inference":{"folder_layout":"auto"}}],` +
+				test.providers + `}`
+			cfg, err := Decode(strings.NewReader(document), t.TempDir())
+			if err != nil {
+				t.Fatalf("decode: %v (a stale provider must not block a save)", err)
+			}
+			if got := cfg.Libraries[0].MetadataProvider; got != test.want {
+				t.Fatalf("metadata_provider = %q, want %q", got, test.want)
+			}
+		})
+	}
+}

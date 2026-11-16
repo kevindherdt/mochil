@@ -1,6 +1,6 @@
 // Settings → Hermes: where the chat module connects, what the assistant is called, and how she behaves.
 // The key is write-only: the server never sends it back, and leaving the field blank keeps the saved one.
-import { effectiveModuleState } from "./modules-settings.js?v=17";
+import { effectiveModuleState } from "./modules-settings.js?v=19";
 import { catalogHTML, createCatalog } from "./hermes-catalog.js?v=1";
 
 export const personaTemplates = {
@@ -23,6 +23,14 @@ Keep a friendly voice, avoid long formal answers, and ask before doing anything 
   },
 };
 
+// The library editor's Hermes-assisted tools are abilities too, so they are
+// listed and saved here rather than in the Modules panel. Their ids and their
+// settings.hermes.features keys are the ones the editor has always used.
+export const editorAbilityFeatures = [
+  { id: "match", label: "Ask about Hardcover matches", note: "Tools, Ask Hermes about Hardcover matches: she settles books where the Hardcover title search was unsure. She can only pick one of Hardcover's own candidates." },
+  { id: "isbn", label: "Ask about ISBNs", note: "Tools, Ask Hermes about ISBNs: she settles books where the ISBN search was unsure or found none. She can only pick a number that is really in the book." },
+];
+
 export const hermesFeatures = [
   { id: "library_play", label: "Play from my library", note: "Ask for a song, audiobook or podcast and a Play button appears, answered at once by the server." },
   { id: "home", label: "Home control", note: "Read sensors and control TVs through Home Assistant." },
@@ -32,6 +40,7 @@ export const hermesFeatures = [
   { id: "memory", label: "Memory", note: "Show what she remembers and save a message with Remember." },
   { id: "polish", label: "Polish notes", note: "A Polish button on Wiki notes: she tidies the formatting and you review the changes before anything is saved." },
   { id: "music", label: "Tidy music tags with the helper model", note: "In a music album's File names view, Tidy messy tags also asks the helper model to clean tags before they become file names (fixed rules already remove obvious junk). It can only remove words, never add. Tags themselves are not changed." },
+  ...editorAbilityFeatures,
 ];
 
 const tabHTML = `<button data-settings-tab="hermes" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg><span>Hermes</span></button>`;
@@ -185,8 +194,10 @@ export function createHermesSettings({ document, $, requestJSON, onDirty = () =>
         url: field("url").value.trim(), model: field("model").value.trim(), key: field("key").value.trim(),
         helper_url: field("helper-url").value.trim(), helper_model: field("helper-model").value.trim(),
       };
-      if (Object.values(value).every((item) => !item) && !saved.key_configured) { delete settings.hermes; return; }
       const off = Object.fromEntries([...document.querySelectorAll("#hermes-features [data-feature]")].filter((box) => box.getAttribute("aria-checked") !== "true").map((box) => [box.dataset.feature, false]));
+      // A switch turned off is a setting on its own: it must survive even when no
+      // connection details have been entered yet.
+      if (Object.values(value).every((item) => !item) && !saved.key_configured && !Object.keys(off).length) { delete settings.hermes; return; }
       const memory = Object.fromEntries(["memory_url", "memory_bank"].filter((name) => saved[name]).map((name) => [name, saved[name]]));
       settings.hermes = { ...Object.fromEntries(Object.entries(value).filter(([, item]) => item)), ...memory, ...(Object.keys(off).length ? { features: off } : {}) };
     },

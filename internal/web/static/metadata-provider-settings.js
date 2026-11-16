@@ -1,10 +1,20 @@
 import { mountMetadataProviderSettings } from "./metadata-provider-settings-template.js?v=1";
+import { effectiveMetadataProvider } from "./library-metadata.js?v=1";
 
 const providers = { hardcover: "Hardcover", tmdb: "TMDB" };
+const providerNames = { hardcover: "Hardcover", tmdb: "TMDB" };
 
-export function metadataProviderUsage(libraries = [], provider) {
+// Which libraries the server will actually look up through this provider. The
+// answer comes from the same derivation the card shows and the server applies;
+// reading the raw saved field would say "not assigned" for every library that
+// simply lets the provider pick itself.
+export function metadataProviderUsage(libraries = [], provider, metadataProviders = {}) {
   const names = libraries
-    .filter((library) => library.metadata_provider === provider)
+    .filter(
+      (library) =>
+        effectiveMetadataProvider(library, metadataProviders) ===
+        providerNames[provider],
+    )
     .map((library) => library.name || library.id);
   return names.length
     ? `Used by ${names.join(", ")}.`
@@ -22,7 +32,8 @@ export function createMetadataProviderSettings({
   let libraries = [];
   const field = (provider) => $(`#${provider}-token`);
   const status = (provider) => $(`#${provider}-provider-status`);
-  const usage = (provider) => metadataProviderUsage(libraries, provider);
+  const usage = (provider) =>
+    metadataProviderUsage(libraries, provider, metadataProviders);
 
   function renderStatus(provider) {
     const output = status(provider);

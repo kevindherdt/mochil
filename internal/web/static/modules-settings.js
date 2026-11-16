@@ -32,9 +32,82 @@ export function moduleLibraryCount(module, settings) {
   return (settings?.libraries || []).filter((library) => (module.kinds || []).includes(library.kind)).length;
 }
 
+function moduleUsage(module, enabled, count) {
+  if (!(module.kinds || []).length) return "";
+  return count === 0 ? "No libraries use it yet" : `${count} ${count === 1 ? "library" : "libraries"}${enabled ? "" : " hidden while off"}`;
+}
+
+function moduleSwitchHTML(module, enabled, label = module.name) {
+  return `<button type="button" class="module-switch" role="switch" aria-checked="${enabled}" aria-label="${escapeHTML(label)}" data-module="${escapeHTML(module.id)}"></button>`;
+}
+
 export function moduleRowHTML(module, enabled, count) {
-  const usage = !(module.kinds || []).length ? "" : count === 0 ? "No libraries use it yet" : `${count} ${count === 1 ? "library" : "libraries"}${enabled ? "" : " hidden while off"}`;
-  return `<div class="module-row"><i class="ico" data-icon="${iconForModule(module.id)}" aria-hidden="true"></i><div><strong>${escapeHTML(module.name)}<em class="module-pill" data-state="${enabled ? "on" : "off"}">${enabled ? "Running" : "Off"}</em></strong><span>${escapeHTML(module.description)}</span>${usage ? `<small>${usage}</small>` : ""}</div><button type="button" class="module-switch" role="switch" aria-checked="${enabled}" aria-label="${escapeHTML(module.name)}" data-module="${escapeHTML(module.id)}"></button></div>`;
+  const usage = moduleUsage(module, enabled, count);
+  return `<div class="module-row"><i class="ico" data-icon="${iconForModule(module.id)}" aria-hidden="true"></i><div><strong>${escapeHTML(module.name)}<em class="module-pill" data-state="${enabled ? "on" : "off"}">${enabled ? "Running" : "Off"}</em></strong><span>${escapeHTML(module.description)}</span>${usage ? `<small>${usage}</small>` : ""}</div>${moduleSwitchHTML(module, enabled)}</div>`;
+}
+
+// A module can be one card with options inside it. The server marks those options
+// with {group, option: true}, so the card keeps its own switch and the options
+// sit under it instead of reading as separate modules.
+export function groupedModules(modules = []) {
+  const childrenByGroup = new Map();
+  for (const module of modules)
+    if (module.option && module.group && module.group !== module.id) {
+      const children = childrenByGroup.get(module.group) || [];
+      children.push(module);
+      childrenByGroup.set(module.group, children);
+    }
+  const childIds = new Set([...childrenByGroup.values()].flat().map((module) => module.id));
+  const groups = modules
+    .filter((module) => !childIds.has(module.id))
+    .map((module) => ({ module, children: childrenByGroup.get(module.id) || [] }));
+  // An option whose parent was not sent must not vanish from Settings; it falls
+  // back to a row of its own.
+  for (const children of childrenByGroup.values())
+    for (const module of children)
+      if (!modules.some((other) => other.id === module.group))
+        groups.push({ module, children: [] });
+  return groups;
+}
+
+// "Hardcover shelf sync" reads as three modules; the card is simply Hardcover and
+// its description is what shelf sync does.
+const groupTitles = { hardcover: "Hardcover" };
+
+function groupDescription(parent) {
+  if (parent.id !== "hardcover") return parent.description;
+  const description = String(parent.description || "").trim();
+  if (/shelf/i.test(description)) return description;
+  return `Shelf sync: ${description || "mark books as currently reading or read on your Hardcover account."}`;
+}
+
+export function moduleGroupHTML(parent, children, state, count) {
+  const enabled = Boolean(state[parent.id]);
+  const usage = moduleUsage(parent, enabled, count);
+  const title = groupTitles[parent.id] || parent.name;
+  return `<div class="module-row module-group"><div class="module-group-head"><i class="ico" data-icon="${iconForModule(parent.id)}" aria-hidden="true"></i><div><strong>${escapeHTML(title)}<em class="module-pill" data-state="${enabled ? "on" : "off"}">${enabled ? "Running" : "Off"}</em></strong><span>${escapeHTML(groupDescription(parent))}</span>${usage ? `<small>${usage}</small>` : ""}</div>${moduleSwitchHTML(parent, enabled, title)}</div><div class="module-group-children">${children.map((child) => moduleOptionHTML(child, state[child.id], !enabled)).join("")}</div></div>`;
+}
+
+// Turning the card off only disables its options; their saved state stays in the
+// settings document, so turning it back on restores exactly what was chosen.
+// While it is off the switch must not announce "on": the option does nothing, so
+// aria-checked follows what actually runs and the saved choice is named in the
+// label instead.
+export function moduleOptionHTML(module, enabled, disabled = false) {
+  const label = disabled && enabled
+    ? `${module.name}, saved but off until its module is on`
+    : module.name;
+  return `<div class="module-row module-sub"${disabled ? ' data-disabled="true"' : ""}><div><strong>${escapeHTML(module.name)}</strong><span>${escapeHTML(module.description)}</span></div><button type="button" class="module-switch" role="switch" aria-checked="${enabled && !disabled}" aria-label="${escapeHTML(label)}" data-module="${escapeHTML(module.id)}" data-parent="${escapeHTML(module.group || "")}"${disabled ? " disabled" : ""}></button></div>`;
+}
+
+export function moduleRowsHTML(modules = [], state = {}, settings = {}) {
+  return groupedModules(modules)
+    .map(({ module, children }) =>
+      children.length
+        ? moduleGroupHTML(module, children, state, moduleLibraryCount(module, settings))
+        : moduleRowHTML(module, state[module.id], moduleLibraryCount(module, settings)),
+    )
+    .join("");
 }
 
 export function createModulesSettings({ document, $, onDirty = () => {} }) {
@@ -45,16 +118,15 @@ export function createModulesSettings({ document, $, onDirty = () => {} }) {
   const touched = new Set();
 
   function render() {
-    $("#module-list").innerHTML = modules
-      .map((module) => moduleRowHTML(module, state[module.id], moduleLibraryCount(module, settings)))
-      .join("");
+    $("#module-list").innerHTML = moduleRowsHTML(modules, state, settings);
   }
 
   return {
     bind() {
       $("#module-list").addEventListener("click", (event) => {
         const button = event.target.closest("[data-module]");
-        if (!button) return;
+        // A disabled option is only waiting for its card to come back on.
+        if (!button || button.disabled) return;
         state[button.dataset.module] = !state[button.dataset.module];
         touched.add(button.dataset.module);
         // Their tabs follow the switch at once, without waiting for Save. Avatar needs Hermes.
@@ -64,9 +136,6 @@ export function createModulesSettings({ document, $, onDirty = () => {} }) {
         }
         const editorSection = $('[data-settings-panel="editor"]');
         if (editorSection) editorSection.hidden = !state.editor;
-        // The editor's Hermes-assisted tools section depends on Hermes specifically, not just on the editor module.
-        const abilities = $("#editor-hermes-abilities");
-        if (abilities) abilities.hidden = !state.hermes;
         render();
         onDirty();
         $(`[data-module="${button.dataset.module}"]`)?.focus();

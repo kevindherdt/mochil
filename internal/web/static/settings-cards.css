@@ -141,6 +141,37 @@
 @media (max-width:760px){#settings-view .library-form-body>.fields{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){#settings-view .library-options-toggle::after{transition:none}}
 
+/* What the folder looked like when it was picked: one line, gone once a field moves. */
+#settings-view .library-evidence{margin:0 0 12px;font-size:var(--fs-13);line-height:1.45;color:var(--muted)}
+#settings-view .library-evidence[hidden]{display:none}
+
+/* Online lookup is derived from the library kind and the saved tokens, so the card reports it instead of asking. */
+#settings-view .library-metadata-line{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--control-r);font-size:var(--fs-13);color:var(--muted)}
+
+/* Preferred formats and folder layout are rare, so they fold one step below the rest of Options. */
+#settings-view .library-advanced-more{grid-column:1/-1;margin-top:2px;border-top:1px solid var(--line)}
+#settings-view .library-advanced-more[hidden]{display:none}
+#settings-view .library-advanced-more>summary{display:flex;align-items:center;gap:6px;min-height:44px;list-style:none;cursor:pointer;color:var(--muted);font-size:var(--fs-13);font-weight:600}
+#settings-view .library-advanced-more>summary::-webkit-details-marker{display:none}
+#settings-view .library-advanced-more>summary::after{content:"+";margin-left:auto;color:var(--accent);font:18px/1 Newsreader,Georgia,serif}
+#settings-view .library-advanced-more[open]>summary::after{content:"−"}
+#settings-view .library-advanced-more>.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 16px;margin:0;padding:0 0 4px}
+
+/* One module card can hold its own options: indented switches, one help line each. */
+#settings-view .module-row.module-group{display:block;padding:0;gap:0}
+#settings-view .module-row>.module-group-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 18px}
+#settings-view .module-group-head>div{display:grid;gap:2px;min-width:0;flex:1}
+#settings-view .module-group-head strong{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:var(--fs-16);font-weight:650}
+#settings-view .module-group-head>div>span{font-size:var(--fs-14);color:var(--muted);line-height:1.45}
+#settings-view .module-group-head small{font-size:var(--fs-13);color:var(--muted);opacity:.8}
+#settings-view .module-group-children{padding:0 18px;border-top:1px solid var(--line)}
+#settings-view .module-row.module-sub{align-items:center;gap:14px;padding:12px 0 12px 58px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+#settings-view .module-row.module-sub:last-child{border-bottom:0}
+#settings-view .module-row.module-sub strong{font-size:var(--fs-14);font-weight:600}
+#settings-view .module-row.module-sub span{font-size:var(--fs-13);line-height:1.4}
+#settings-view .module-row.module-sub[data-disabled=true]{opacity:.55}
+#settings-view .module-switch:disabled{cursor:not-allowed}
+
 /* Narration and Diagnostics have their own tabs: the section shows open and its heading row is hidden. */
 #settings-view :is(#narration-voices,#diagnostics)>summary{display:none}
 #settings-view :is(#narration-voices,#diagnostics){border:0;background:none}
@@ -162,9 +193,6 @@
 /* The menu checkbox is desktop/permission gated; its card must follow it. */
 #settings-view .editor-menu-card:not(:has(#editor-menu-toggle:not([hidden]))){display:none}
 #settings-view #editor-menu-toggle[hidden]{display:none}
-#settings-view #editor-hermes-features{padding:0}
-#settings-view #editor-hermes-features .module-row{padding:14px 0;border:0;border-radius:0;background:transparent}
-#settings-view #editor-hermes-features .module-row+.module-row{border-top:1px solid var(--line)}
 #settings-view #plugin-status:empty{display:none}
 @media (max-width:700px){
   #settings-view .nv-chips{gap:4px}

@@ -2,6 +2,11 @@
 // locations, so the dialog only ever shows folders a library could use.
 export function createFolderPicker({ document, requestJSON }) {
   let dialog;
+  // Why the last pick returned nothing: "cancel" (the reader closed it) or
+  // "empty" (the server has no browsable locations at all). A caller that adds a
+  // library needs the difference — one means "do nothing", the other must fall
+  // back to a path the reader can type.
+  let lastOutcome = "cancel";
 
   function build() {
     dialog = document.createElement("dialog");
@@ -44,6 +49,8 @@ export function createFolderPicker({ document, requestJSON }) {
       }
       if (mine !== token) return;
       current = listing.path || "";
+      if (!current && !listing.parent && !listing.directories.length)
+        lastOutcome = "empty";
       pathLabel.textContent = current || "Locations";
       choose.disabled = !current;
       status.textContent = listing.directories.length
@@ -77,20 +84,27 @@ export function createFolderPicker({ document, requestJSON }) {
       return item;
     }
 
+    lastOutcome = "cancel";
     return new Promise((resolve) => {
       const finish = (value) => {
         host.close();
         resolve(value);
       };
       host.querySelector("[data-cancel]").onclick = () => finish(null);
-      choose.onclick = () => finish(current || null);
+      choose.onclick = () => {
+        lastOutcome = "chosen";
+        finish(current || null);
+      };
       host.onclose = () => resolve(null);
       host.showModal();
       open(initialPath.trim());
     });
   }
 
-  return { pick };
+  return {
+    pick,
+    outcome: () => lastOutcome,
+  };
 }
 
 // Adds a Browse button after a path input. The input keeps its own validation.

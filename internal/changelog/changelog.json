@@ -1,6 +1,21 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "2026.11.111",
+   "date": "2026-11-16",
+   "changes": [
+    "Adding a library now starts with picking its folder. BoboBooks recognises a Calibre library by its database, works out what is inside (books, comics, video, audio or a Markdown vault) and suggests a name, so you can check one card instead of filling in five fields.",
+    "Online metadata is no longer a per-library choice: books, comics and manga use Hardcover when its token is saved and Open Library otherwise, movies, TV and anime use TMDB, and a vault or audio library gets none. Libraries you set by hand keep their choice.",
+    "Modules has one Hardcover switch instead of three, with reading progress and ratings as options inside it. The two Hardcover/ISBN questions the Library editor can ask moved to Hermes → What she can do.",
+    "Library cards are shorter: preferred formats and folder layout sit under Advanced, while the switches that let BoboBooks write to your files stay visible.",
+    "Changing a library\u2019s Content also clears an online-metadata choice that no longer fits it, so the change always saves.",
+    "The Metadata panel\u2019s \"Used by\" line now names every library that will really use that provider, including libraries that let BoboBooks choose.",
+    "With no browsable folders configured on the server, \"Add a folder…\" falls back to a card whose path you can type instead of closing with nothing.",
+    "A Hardcover option that is disabled because the main switch is off no longer announces itself as on to a screen reader."
+   ]
+  },
+  {
    "component": "android",
    "version": "2026.11.140",
    "date": "2026-11-16",

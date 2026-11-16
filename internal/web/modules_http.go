@@ -77,6 +77,10 @@ type moduleView struct {
 	Kinds       []string `json:"kinds"`
 	Enabled     bool     `json:"enabled"`
 	DefaultOn   bool     `json:"default_on"`
+	// Group and Option let the settings card show one switch per option under
+	// the module that owns the group. Both are absent for a standalone card.
+	Group  string `json:"group,omitempty"`
+	Option bool   `json:"option,omitempty"`
 }
 
 func (m *multiServer) apiModules(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +91,7 @@ func (m *multiServer) apiModules(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	out := make([]moduleView, 0, len(appconfig.Modules))
 	for _, module := range appconfig.Modules {
-		out = append(out, moduleView{ID: module.ID, Name: module.Name, Description: module.Description, Kinds: module.Kinds, Enabled: m.moduleOn(module.ID), DefaultOn: module.DefaultOn})
+		out = append(out, moduleView{ID: module.ID, Name: module.Name, Description: module.Description, Kinds: module.Kinds, Enabled: m.moduleOn(module.ID), DefaultOn: module.DefaultOn, Group: module.Group, Option: module.Option})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

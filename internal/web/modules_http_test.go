@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -65,5 +66,59 @@ func TestAndroidModuleOwnsItsRoutesAndDefaultsOn(t *testing.T) {
 		if w.Code != http.StatusNotFound {
 			t.Errorf("%s with the module off: %d", path, w.Code)
 		}
+	}
+}
+
+func TestModulesViewExposesHardcoverGroups(t *testing.T) {
+	m := &multiServer{cfg: MultiConfig{Modules: map[string]bool{}}}
+	view := httptest.NewRecorder()
+	m.apiModules(view, httptest.NewRequest(http.MethodGet, "/api/modules", nil))
+	if view.Code != http.StatusOK {
+		t.Fatalf("modules view = %d", view.Code)
+	}
+	var modules []map[string]any
+	if err := json.Unmarshal(view.Body.Bytes(), &modules); err != nil {
+		t.Fatalf("modules view is not JSON: %v", err)
+	}
+	byID := map[string]map[string]any{}
+	for _, module := range modules {
+		id, _ := module["id"].(string)
+		byID[id] = module
+	}
+	lead, ok := byID["hardcover"]
+	if !ok {
+		t.Fatal("hardcover module missing from the view")
+	}
+	if _, grouped := lead["group"]; grouped {
+		t.Fatalf("the hardcover card must not name a group of its own: %v", lead)
+	}
+	if option, _ := lead["option"].(bool); option {
+		t.Fatalf("the hardcover card is not an option on another card: %v", lead)
+	}
+	for _, id := range []string{"hardcover_progress", "hardcover_ratings"} {
+		module, ok := byID[id]
+		if !ok {
+			t.Fatalf("%s missing from the view", id)
+		}
+		if module["group"] != "hardcover" {
+			t.Fatalf("%s group = %v, want hardcover", id, module["group"])
+		}
+		if option, _ := module["option"].(bool); !option {
+			t.Fatalf("%s option = %v, want true", id, module["option"])
+		}
+		if _, enabled := module["enabled"]; !enabled {
+			t.Fatalf("%s must still report its own switch: %v", id, module)
+		}
+	}
+	for _, module := range modules {
+		if module["group"] == nil {
+			continue
+		}
+		if _, ok := byID[module["group"].(string)]; !ok {
+			t.Fatalf("module %v names a group that is not in the view", module["id"])
+		}
+	}
+	if _, grouped := byID["video"]["group"]; grouped {
+		t.Fatalf("ungrouped modules must not carry an empty group: %v", byID["video"])
 	}
 }

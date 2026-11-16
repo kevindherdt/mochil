@@ -7,6 +7,7 @@ export const libraryFormHTML = `
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg>
     </summary>
     <div class="library-form-body">
+      <p class="library-evidence" data-evidence hidden></p>
       <div class="fields">
         <label>Name<input data-field="name" required placeholder="Light Novels" /></label>
         <label>Content<select data-field="kind">
@@ -33,12 +34,6 @@ export const libraryFormHTML = `
       <details class="library-advanced">
         <summary>More options</summary>
         <div class="fields">
-          <label>Online metadata<select data-field="metadata_provider">
-            <option value="">Disabled</option>
-            <option value="openlibrary">Open Library</option>
-            <option value="hardcover">Hardcover</option>
-            <option value="tmdb">TMDB</option>
-          </select><small class="field-help">Used for requested Metadata suggestions. Matched video titles may also fetch details, cast and episode information when opened.</small></label>
           <label>Rescan<select data-field="scan_every">
             <option value="">Same as the server default</option>
             <option value="5m">Every 5 minutes</option>
@@ -48,12 +43,11 @@ export const libraryFormHTML = `
             <option value="24h">Once a day</option>
             <option value="0">Only when I scan it</option>
           </select><small class="field-help">Large or rarely changing libraries can be checked less often.</small></label>
-          <label data-publication-only>Folder layout<select data-field="inference.folder_layout">
-            <option value="auto">Automatic</option>
-            <option value="series">Folders are series</option>
-            <option value="metadata-only">Book metadata only</option>
-          </select></label>
-          <label data-publication-only>Preferred formats<input data-field="preferred_formats" placeholder="epub, pdf, mobi, azw3" /><small class="field-help">First match wins when a book exists in several formats.</small></label>
+          <p class="library-metadata-line" data-metadata-line>Metadata: Off</p>
+          <label class="check-field" data-page-streaming>
+            <input type="checkbox" data-field="page_streaming" />
+            <span><strong>OPDS page streaming</strong><small>Let compatible readers open comic pages individually.</small></span>
+          </label>
           <label class="check-field" data-source="filesystem" data-vault-only>
             <input type="checkbox" data-field="vault_writes" />
             <span><strong>Allow Wiki editing</strong><small>Off by default. Saves Markdown with revision checks.</small></span>
@@ -66,10 +60,17 @@ export const libraryFormHTML = `
             <input type="checkbox" data-field="metadata_writes" />
             <span><strong>Allow Calibre repairs</strong><small>Off by default. Uses Calibre’s own tool and keeps a restore copy.</small></span>
           </label>
-          <label class="check-field" data-page-streaming>
-            <input type="checkbox" data-field="page_streaming" />
-            <span><strong>OPDS page streaming</strong><small>Let compatible readers open comic pages individually.</small></span>
-          </label>
+          <details class="library-advanced-more">
+            <summary>Advanced</summary>
+            <div class="fields">
+              <label data-publication-only>Folder layout<select data-field="inference.folder_layout">
+                <option value="auto">Automatic</option>
+                <option value="series">Folders are series</option>
+                <option value="metadata-only">Book metadata only</option>
+              </select></label>
+              <label data-publication-only>Preferred formats<input data-field="preferred_formats" placeholder="epub, pdf, mobi, azw3" /><small class="field-help">First match wins when a book exists in several formats.</small></label>
+            </div>
+          </details>
         </div>
       </details>
       <div class="library-form-footer">

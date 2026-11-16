@@ -1,38 +1,32 @@
-import { mountLibraryFormTemplate } from "./library-form-template.js?v=7";
-import { attachFolderBrowse } from "./folder-picker.js?v=1";
+import { mountLibraryFormTemplate } from "./library-form-template.js?v=8";
+import { attachFolderBrowse } from "./folder-picker.js?v=2";
 import { iconForKind } from "./settings-icons.js?v=1";
+import {
+  defaultPreferredFormats,
+  normalizePreferredFormats,
+  pathGet,
+  pathSet,
+  sameFormats,
+} from "./library-form-model.js?v=1";
+import { metadataLineText } from "./library-metadata.js?v=1";
+import { inspectFolderLibrary } from "./library-inspect.js?v=1";
 
-export function defaultPreferredFormats(kind) {
-  return ["comics", "manga"].includes(kind)
-    ? ["cbz", "pdf", "epub"]
-    : ["epub", "pdf", "mobi", "azw3"];
-}
-
-function pathGet(object, path) {
-  return path.split(".").reduce((value, key) => value?.[key], object);
-}
-
-function pathSet(object, path, value) {
-  const keys = path.split(".");
-  let target = object;
-  keys.slice(0, -1).forEach((key) => (target = target[key] ??= {}));
-  target[keys.at(-1)] = value;
-}
-
-function sameFormats(left, right) {
-  return (
-    Array.isArray(left) &&
-    left.length === right.length &&
-    left.every((value, index) => value === right[index])
-  );
-}
-
-export function normalizePreferredFormats(value) {
-  return String(value || "")
-    .split(",")
-    .map((format) => format.trim().replace(/^\./, "").toLowerCase())
-    .filter(Boolean);
-}
+// Re-exported so the settings page and its tests keep importing one module.
+export {
+  defaultPreferredFormats,
+  normalizePreferredFormats,
+} from "./library-form-model.js?v=1";
+export {
+  derivedMetadataProvider,
+  effectiveMetadataProvider,
+  metadataLineText,
+} from "./library-metadata.js?v=1";
+export {
+  inspectionEvidence,
+  inspectFolderLibrary,
+  libraryFromInspection,
+  libraryNameFromPath,
+} from "./library-inspect.js?v=1";
 
 export function applyLibraryKind(library, kind) {
   const previousKind = library.kind;
@@ -40,6 +34,10 @@ export function applyLibraryKind(library, kind) {
   library.kind = kind;
   if (sameFormats(previousFormats, defaultPreferredFormats(previousKind)))
     library.preferred_formats = defaultPreferredFormats(kind);
+  // A content change can make a saved provider impossible. This field is no
+  // longer in the form, so a stale name would fail validation on save and there
+  // would be no control to clear it: drop it and let the server derive again.
+  delete library.metadata_provider;
   if (kind === "manga" && library.inference.folder_layout === "auto")
     library.inference.folder_layout = "series";
   if (
@@ -49,21 +47,7 @@ export function applyLibraryKind(library, kind) {
     library.source.type = "filesystem";
 }
 
-export function newLibrary(number) {
-  return {
-    id: `new-library-${number}`,
-    name: "New library",
-    kind: "books",
-    page_streaming: false,
-    metadata_provider: "",
-    preferred_formats: defaultPreferredFormats("books"),
-    source: {
-      type: "filesystem",
-      path: "",
-    },
-    inference: { folder_layout: "auto", filename_author: false },
-  };
-}
+export { newLibrary } from "./library-form-model.js?v=1";
 
 const pendingIdPrefix = "new-library-";
 
@@ -109,6 +93,18 @@ function renderSource(card, type) {
   });
 }
 
+// Preferred formats and folder layout only apply to publications, so the nested
+// Advanced section would otherwise sit open and empty for a video library.
+function renderAdvancedGroup(card) {
+  const group = card.querySelector(".library-advanced-more");
+  if (!group) return;
+  const visible = [...group.querySelectorAll("[data-publication-only]")].some(
+    (field) => !field.hidden,
+  );
+  group.hidden = !visible;
+  if (!visible) group.open = false;
+}
+
 function renderContentKind(card, kind, library) {
   const media = [
     "movies",
@@ -121,20 +117,6 @@ function renderContentKind(card, kind, library) {
     "vault",
   ].includes(kind);
   const storage = card.querySelector('[data-field="source.type"]');
-  const provider = card.querySelector('[data-field="metadata_provider"]');
-  const publication = ["books", "comics", "manga", "mixed"].includes(kind);
-  const video = ["movies", "tv", "anime"].includes(kind);
-  for (const option of provider.options)
-    option.disabled =
-      option.value &&
-      !(
-        (publication && ["openlibrary", "hardcover"].includes(option.value)) ||
-        (video && option.value === "tmdb")
-      );
-  if (provider.selectedOptions[0]?.disabled) {
-    provider.value = "";
-    library.metadata_provider = "";
-  }
   for (const option of storage.options)
     option.disabled =
       (["documents", "vault"].includes(kind) &&
@@ -160,6 +142,7 @@ function renderContentKind(card, kind, library) {
   const supportsStreaming = ["comics", "manga", "mixed"].includes(kind);
   streaming.hidden = !supportsStreaming;
   streaming.querySelector("input").disabled = !supportsStreaming;
+  renderAdvancedGroup(card);
   const note = card.querySelector(".media-support-note");
   note.hidden = !media;
   if (["movies", "tv", "anime"].includes(kind))
@@ -198,6 +181,23 @@ export function createLibrarySettings({
 }) {
   mountLibraryFormTemplate(document);
   let libraries = [];
+  let metadataProviders = {};
+  // What the detection endpoint saw, kept out of the library document itself.
+  // Keys are the card's library objects, so it follows the card, and it is
+  // dropped as soon as the reader changes a field.
+  const inspectionNotes = new WeakMap();
+
+  function clearEvidence(card) {
+    const line = card.querySelector("[data-evidence]");
+    if (!line) return;
+    line.textContent = "";
+    line.hidden = true;
+  }
+
+  function syncMetadataLine(card, library) {
+    const line = card.querySelector("[data-metadata-line]");
+    if (line) line.textContent = metadataLineText(library, metadataProviders);
+  }
 
   async function scanLibrary(card, library) {
     const button = card.querySelector(".scan-library");
@@ -306,6 +306,10 @@ export function createLibrarySettings({
       showToggle.checked = visibility.isVisible(library.id);
       showToggle.setAttribute("aria-label", `Show ${library.name || library.id} on this device`);
       showToggle.onchange = () => visibility.setVisible(library.id, showToggle.checked);
+      const evidence = inspectionNotes.get(library) || "";
+      const evidenceLine = card.querySelector("[data-evidence]");
+      evidenceLine.textContent = evidence;
+      evidenceLine.hidden = !evidence;
       card.querySelectorAll("[data-field]").forEach((input) => {
         if (input.dataset.field === "scan_every" && library.scan_every && ![...input.options].some((option) => option.value === library.scan_every))
           input.add(new Option(`Every ${library.scan_every}`, library.scan_every));
@@ -324,6 +328,10 @@ export function createLibrarySettings({
               : input.type === "checkbox"
                 ? input.checked
                 : input.value;
+          // The evidence described the folder as it was found; once a field moves
+          // it no longer describes what the reader is about to save.
+          inspectionNotes.delete(library);
+          clearEvidence(card);
           if (input.dataset.field === "kind")
             applyLibraryKind(library, input.value);
           else pathSet(library, input.dataset.field, value);
@@ -342,6 +350,7 @@ export function createLibrarySettings({
               : library.source.type,
           );
           renderContentKind(card, library.kind, library);
+          syncMetadataLine(card, library);
           updateSummary();
           onDirty();
         };
@@ -376,25 +385,67 @@ export function createLibrarySettings({
       });
       renderSource(card, library.source.type);
       renderContentKind(card, library.kind, library);
+      syncMetadataLine(card, library);
       host.append(node);
     });
     if (migratedFormats) onDirty();
   }
 
+  function appendLibrary(library) {
+    libraries.push(library);
+    render();
+    onDirty();
+    const added = $("#library-settings .library-form:last-child");
+    if (!added) return;
+    added.open = true;
+    added.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    added.querySelector('[data-field="name"]')?.focus({ preventScroll: true });
+  }
+
+  // Adding a library starts with the folder, because the folder already says
+  // what the library is. The card opens prefilled from the detection endpoint.
+  async function addLibraryFromFolder() {
+    if (!folderPicker) {
+      appendLibrary(newLibrary(libraries.length + 1));
+      return;
+    }
+    const path = await folderPicker.pick("");
+    if (!path) {
+      // No browsable locations on the server: the picker can only be closed, so
+      // fall back to a card whose path is typed by hand instead of a dead end.
+      if (folderPicker.outcome?.() === "empty") {
+        appendLibrary(newLibrary(libraries.length + 1));
+        const added = $("#library-settings .library-form:last-child");
+        const status = added?.querySelector(".library-scan-status");
+        if (status)
+          status.textContent =
+            "Type the folder path: no browsable locations are configured on the server.";
+        added?.querySelector('[data-field="source.path"]')?.focus({ preventScroll: true });
+      }
+      return; // cancelled: nothing to add
+    }
+    const button = $("#add-library");
+    if (button) button.disabled = true;
+    let result;
+    try {
+      result = await inspectFolderLibrary(path, {
+        requestJSON,
+        number: libraries.length + 1,
+      });
+    } finally {
+      if (button) button.disabled = false;
+    }
+    if (result.evidence) inspectionNotes.set(result.library, result.evidence);
+    appendLibrary(result.library);
+  }
+
   return {
     bind() {
-      $("#add-library").onclick = () => {
-        libraries.push(newLibrary(libraries.length + 1));
-        render();
-        onDirty();
-        const added = $("#library-settings .library-form:last-child");
-        added.open = true;
-        added.scrollIntoView?.({ block: "center", behavior: "smooth" });
-        added.querySelector("input")?.focus({ preventScroll: true });
-      };
+      $("#add-library").onclick = () => addLibraryFromFolder();
     },
-    load(nextLibraries = []) {
+    load(nextLibraries = [], nextMetadataProviders = {}) {
       libraries = nextLibraries;
+      metadataProviders = nextMetadataProviders || {};
       render();
     },
     commit,

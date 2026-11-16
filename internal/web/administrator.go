@@ -8,7 +8,7 @@ import (
 // administratorOnly identifies global control-plane operations. Personal
 // reading/playback/wiki state deliberately remains outside this policy.
 func administratorOnly(path, method string) bool {
-	if path == "/api/settings" || path == "/api/folders" || path == "/api/library-scan" || path == "/api/metadata/provider-connection" || path == "/api/video-preferences" || path == "/api/source-connection" {
+	if path == "/api/settings" || path == "/api/folders" || path == "/api/library-inspect" || path == "/api/library-scan" || path == "/api/metadata/provider-connection" || path == "/api/video-preferences" || path == "/api/source-connection" {
 		return true
 	}
 	// The website's /api/diagnostics is the administrator's read-only overview, while

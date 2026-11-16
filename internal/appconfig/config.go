@@ -308,6 +308,7 @@ func applyDefaults(cfg *Config, configDir string) {
 			}
 		}
 	}
+	applyMetadataProviders(cfg)
 }
 
 func (cfg Config) ScanDuration() (time.Duration, error) {
