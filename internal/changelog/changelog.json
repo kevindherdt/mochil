@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "2026.11.106",
+   "date": "2026-11-16",
+   "fixed": [
+    "A [[link]] written as an example inside a code block or inline code no longer counts as a mention: the note appeared in the linked page's backlinks and drew an edge in the graph. Code is now skipped the same way tags already skip it.",
+    "A link after an unmatched [[ is no longer swallowed: in \u201coops [[broken then [[Good]]\u201d the scan resumes at the inner opener, so Good now lists the note that links to it."
+   ]
+  },
+  {
    "component": "koreader",
    "version": "1.22.0",
    "date": "2026-11-15",
