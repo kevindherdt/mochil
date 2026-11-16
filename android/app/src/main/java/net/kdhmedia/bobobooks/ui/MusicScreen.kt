@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -73,7 +74,9 @@ fun MusicScreen(
     onPlayGroup: (List<AudioTrack>, Boolean) -> Unit,
     onPlayArtist: (Boolean) -> Unit,
 ) {
-    var searchExpanded by remember { mutableStateOf(false) }
+    // Saved across a rotation: the open search panel is a place the viewer put themselves in, and plain `remember`
+    // collapsed it back to the plain shelf every time the screen was recreated.
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val inlineGroup = state.usesInlineTrackGroup()
         val hasSelection = state.selectedArtist != null || state.selectedGroup != null && !inlineGroup
@@ -143,7 +146,10 @@ private fun MusicBrowse(
         }
         when {
             state.usesInlineTrackGroup() && state.groups.isNotEmpty() -> MusicExpandableGroupList(state, groupArtworkUrl, authorizationHeader, onOpenGroup, onCloseGroup, onPlay, onLoadMore, onRetry, onToggleDownload, onToggleFavorite, onPlayNext, onAddToQueue, playlists)
-            state.loading -> AccessibleLoadingIndicator(if (state.libraryKind == "audiobooks") "Loading audiobooks" else "Loading music", Modifier.fillMaxSize())
+            // Returning to the app re-reads favourites and downloads behind whatever is on screen, so a refresh can
+            // arrive with the shelf already populated. Only a shelf with nothing on it is a load worth the whole
+            // screen, the same rule the video shelf uses; otherwise the viewer keeps the rows they were reading.
+            state.loading && musicShelfIsEmpty(state) -> AccessibleLoadingIndicator(if (state.libraryKind == "audiobooks") "Loading audiobooks" else "Loading music", Modifier.fillMaxSize())
             state.error != null && state.groups.isEmpty() && state.tracks.isEmpty() -> CenteredMusicStatus {
                 Text(state.error, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = onRetry) { Text("Try again") }
@@ -198,6 +204,15 @@ private fun MusicViewControls(state: MusicState, onGrouping: (MusicGrouping) -> 
         }
     }
 }
+
+/**
+ * True when there is nothing on the music shelf to keep on screen. A load with content behind it refreshes in place;
+ * only an empty shelf gets the full-screen spinner, so a return to the app does not blank rows the viewer was reading.
+ */
+internal fun musicShelfIsEmpty(state: MusicState): Boolean =
+    state.groups.isEmpty() && state.tracks.isEmpty() && state.offlineTracks.isEmpty() &&
+        state.favoriteTracks.isEmpty() && state.discoveryAlbums.isEmpty() && state.discoveryArtists.isEmpty() &&
+        state.discoveryRecent.isEmpty() && state.discoveryPlayed.isEmpty()
 
 internal fun musicGroupingLabel(grouping: MusicGrouping, libraryKind: String) = when {
     grouping == MusicGrouping.Discover -> "Discover"

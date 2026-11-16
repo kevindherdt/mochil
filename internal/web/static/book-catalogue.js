@@ -1,4 +1,5 @@
 import { emptySpec, errorSpec, renderStatePanel } from "./state-panel.js?v=2";
+import { createBucketTracker } from "./catalog-scroll-position.js?v=2";
 
 const stateHandlers = (retry) => ({
   retry,
@@ -30,6 +31,7 @@ export function createBookCatalogue({
   AbortController: AbortControllerClass = AbortController,
   pageSize = defaultPageSize,
   getSort = () => '',
+  getActiveBucket = () => '',
 }) {
   let books = [];
   let total = 0;
@@ -50,14 +52,18 @@ export function createBookCatalogue({
     bottomSpacer: $("#book-bottom-spacer"),
     onRemove: (nodes) => nodes.forEach((node) => cards.releaseCovers(node)),
   });
+  const bucketTracker = createBucketTracker();
 
-  function queryFor(offset, limit = pageSize) {
+  function queryFor(offset, limit = pageSize, { bucket = true } = {}) {
     const query = new URLSearchParams({ limit, offset });
     if (!offset) query.delete("offset");
     if (libraryState.selected()) query.set("library", libraryState.selected());
     const search = $("#search").value.trim();
     if (search) query.set("q", search);
     if (getSort()) query.set("sort", getSort());
+    // A letter picked while a non-title sort is on filters the shelf: the
+    // server's letter offsets only describe its title order.
+    if (bucket && getActiveBucket()) query.set("bucket", getActiveBucket());
     return query;
   }
 
@@ -81,6 +87,8 @@ export function createBookCatalogue({
         startOffset += removed.start;
       }
       if (removed.end) books.splice(-removed.end, removed.end);
+      // A trimmed or prepended window shifts every child's index.
+      if (mode !== "append" || removed.start || removed.end) bucketTracker.reset();
     }
     cards.installCoverFallbacks(container);
     collections.installActions(container);
@@ -105,8 +113,14 @@ export function createBookCatalogue({
     navigationRequest?.abort();
     const currentRequest = new AbortControllerClass();
     navigationRequest = currentRequest;
-    const query = queryFor(0, pageSize);
-    query.delete("limit");
+    // /api/book-navigation reports offsets in its own (title) order and takes
+    // no sort, so the rail's letters come from the unfiltered shelf. When a
+    // non-title sort is on, the rail filters by letter instead of jumping to
+    // an offset that would name the wrong book.
+    const query = new URLSearchParams();
+    if (libraryState.selected()) query.set("library", libraryState.selected());
+    const search = $("#search").value.trim();
+    if (search) query.set("q", search);
     try {
       const result = await requestJSON(`/api/book-navigation?${query}`, {
         signal: currentRequest.signal,
@@ -133,7 +147,10 @@ export function createBookCatalogue({
       total = 0;
       navigation = [];
       onNavigationChange();
-      if (!getSort()) void loadNavigation();
+      // Every sort orders the shelf, so the rail has to come back with each
+      // reload; it was being dropped for every sort but the default one.
+      void loadNavigation();
+      bucketTracker.reset();
       cards.releaseCovers(container);
       container.innerHTML = "";
       status.textContent = "Opening the shelves…";
@@ -251,12 +268,8 @@ export function createBookCatalogue({
   }
 
   function updateCurrentFromScroll(top) {
-    for (const card of container.children) {
-      if (card.getBoundingClientRect().bottom > top + 8) {
-        setCurrentBucket(card.dataset.bucket || "#");
-        break;
-      }
-    }
+    const bucket = bucketTracker.find(container.children, top);
+    if (bucket) setCurrentBucket(bucket);
   }
 
   function abort() {

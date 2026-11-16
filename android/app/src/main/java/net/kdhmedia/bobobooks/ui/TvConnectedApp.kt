@@ -82,7 +82,7 @@ internal fun TvConnectedApp(
         tvResumeRefreshes(route.name, libraryViewModel.state.value.selected?.kind.orEmpty()).forEach { refresh ->
             when (refresh) {
                 TvResumeRefresh.Libraries -> libraryViewModel.refreshLibrarySummaries()
-                TvResumeRefresh.Dashboard -> dashboardViewModel.refresh()
+                TvResumeRefresh.Dashboard -> dashboardViewModel.refreshQuietly()
                 TvResumeRefresh.VideoProgress -> videoViewModel.refreshAfterPlayback()
             }
         }

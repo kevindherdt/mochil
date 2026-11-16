@@ -41,6 +41,7 @@ func (m *multiServer) deleteAccount(w http.ResponseWriter, r *http.Request, id, 
 		writeAccountError(w, err)
 		return
 	}
+	m.forgetBasicCredentials()
 	w.WriteHeader(http.StatusNoContent)
 }
 

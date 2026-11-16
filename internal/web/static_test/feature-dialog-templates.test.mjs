@@ -17,7 +17,14 @@ function fakeDocument() {
       return appended.find((node) => `#${node.id}` === selector) || null;
     },
     createElement(tagName) {
-      return { tagName };
+      const attributes = {};
+      return {
+        tagName,
+        attributes,
+        setAttribute(name, value) {
+          attributes[name] = value;
+        },
+      };
     },
     body: {
       append(node) {
@@ -37,6 +44,7 @@ test("collection dialog retains controller and accessibility contracts", () => {
     assert.match(collectionDialogHTML, new RegExp(`id="${id}"`));
   assert.match(collectionDialogHTML, /aria-label="New collection name"/);
   assert.match(collectionDialogHTML, /role="status"/);
+  assert.match(collectionDialogHTML, /<h2 id="collection-dialog-title">Save to collection<\/h2>/);
 });
 
 test("collection dialog mounts idempotently", () => {
@@ -46,6 +54,8 @@ test("collection dialog mounts idempotently", () => {
   assert.equal(document.appended.length, 1);
   assert.equal(document.appended[0].tagName, "dialog");
   assert.equal(document.appended[0].className, "collection-dialog");
+  // The dialog's name comes from the visible heading.
+  assert.equal(document.appended[0].attributes["aria-labelledby"], "collection-dialog-title");
 });
 
 test("metadata apply dialog retains confirmation and safety contracts", () => {

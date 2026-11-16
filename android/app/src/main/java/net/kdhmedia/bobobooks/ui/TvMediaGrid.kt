@@ -3,10 +3,12 @@ package net.kdhmedia.bobobooks.ui
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +64,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil3.compose.rememberAsyncImagePainter
+import coil3.size.Size
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Width over height of the artwork a card shows; cards fill their grid cell and keep the artwork's own shape. */
@@ -276,13 +282,47 @@ internal val LocalTvGridFocused = androidx.compose.runtime.staticCompositionLoca
 /** Matched shows and movies carry a tall TMDB poster; everything else on a wide tile is a wide still. */
 internal fun tvIsPosterArtwork(url: String) = "metadata-artwork" in url && "backdrop=1" !in url
 
-/** Art that fills a wide area: a wide still is cropped to fit, a tall poster sits whole on the right over a dimmed blur of itself. */
+/** Art that fills a wide area: a wide still is cropped to fit, a tall poster sits whole on the right over a dimmed copy of itself. */
 @Composable
-internal fun TvWideArtwork(art: String, authorizationHeader: String?, title: String, modifier: Modifier = Modifier, posterEndPadding: androidx.compose.ui.unit.Dp = 10.dp) {
+internal fun TvWideArtwork(
+    art: String,
+    authorizationHeader: String?,
+    title: String,
+    modifier: Modifier = Modifier,
+    posterEndPadding: androidx.compose.ui.unit.Dp = 10.dp,
+    blurredBackdrop: Boolean = false,
+) {
     if (!tvIsPosterArtwork(art)) return AuthenticatedArtwork(art, authorizationHeader, title, modifier, cornerRadius = 0.dp)
-    Box(modifier) {
-        AuthenticatedArtwork(art, authorizationHeader, "", Modifier.fillMaxSize().blur(24.dp).background(Color.Black.copy(alpha = .35f)), cornerRadius = 0.dp)
-        AuthenticatedArtwork(art, authorizationHeader, title, Modifier.align(Alignment.CenterEnd).padding(end = posterEndPadding, top = 8.dp, bottom = 8.dp).fillMaxHeight().aspectRatio(2f / 3f), cornerRadius = 6.dp)
+    BoxWithConstraints(modifier) {
+        // One decode, drawn twice. Two AsyncImage widgets asked Coil for the same file at two different constraints,
+        // so every poster card in the grid decoded its artwork twice — one copy only to be blurred away. The request
+        // carries the card's own pixel size, so the painter is not re-resolved by the two draws either.
+        val context = LocalContext.current
+        val request = remember(art, authorizationHeader, constraints.maxWidth, constraints.maxHeight) {
+            val bounded = constraints.maxWidth != androidx.compose.ui.unit.Constraints.Infinity &&
+                constraints.maxHeight != androidx.compose.ui.unit.Constraints.Infinity
+            authenticatedArtworkRequest(
+                context, art, authorizationHeader,
+                size = if (bounded) Size(constraints.maxWidth, constraints.maxHeight) else null,
+            )
+        }
+        val painter = rememberAsyncImagePainter(request)
+        Image(
+            painter = painter,
+            contentDescription = null,
+            // The live blur is the focused card's alone: it is the one being looked at, and blurring every card in a
+            // poster wall is per-frame work on the whole grid. Unfocused cards keep the same dimmed backdrop, sharp.
+            modifier = Modifier.fillMaxSize().then(if (blurredBackdrop) Modifier.blur(24.dp) else Modifier)
+                .background(Color.Black.copy(alpha = .35f)),
+            contentScale = ContentScale.Crop,
+        )
+        Image(
+            painter = painter,
+            contentDescription = "Artwork for $title",
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = posterEndPadding, top = 8.dp, bottom = 8.dp)
+                .fillMaxHeight().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
+            contentScale = ContentScale.Crop,
+        )
     }
 }
 
@@ -331,7 +371,7 @@ internal fun TvMediaCard(
             // poster wall reads as captions floating on black.
             Box(Modifier.fillMaxWidth().aspectRatio(ratio.aspect)
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .30f), shape)) {
-                TvWideArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize())
+                TvWideArtwork(artwork, authorizationHeader, title, Modifier.fillMaxSize(), blurredBackdrop = focused)
                 if (overlay) {
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .85f)))))
                     Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = if (progress > 0f || completed) 14.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {

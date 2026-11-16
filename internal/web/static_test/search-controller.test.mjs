@@ -72,3 +72,51 @@ test("Enter commits the current query and restores the library navigation", () =
   assert.equal(panel.inert, true);
   assert.equal(toggle.attributes["aria-expanded"], "false");
 });
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+function searchFixture({ delay = 10 } = {}) {
+  const toggle = control(), panel = control(), input = control();
+  input.value = "";
+  let keydown, searches = 0;
+  input.addEventListener = (_type, listener) => { keydown = listener; };
+  const masthead = { classList: { toggle(_name, value) { masthead.searching = value; } } };
+  createSearchController({ masthead, panel, toggle, input, label: () => "Search books", onSearch: () => { searches++; }, requestFrame: callback => callback(), delay });
+  return { toggle, panel, input, masthead, keydown: () => keydown, searches: () => searches };
+}
+
+// Typing and dismissing inside the debounce window used to leave the timer running, so the shelf was
+// replaced by results for a query the closed panel no longer showed.
+test("dismissing the panel cancels the pending search", async () => {
+  const search = searchFixture();
+  search.toggle.onclick();
+  search.input.value = "dune";
+  search.input.oninput();
+  search.toggle.onclick();
+  assert.equal(search.masthead.searching, false);
+  await pause(30);
+  assert.equal(search.searches(), 0, "the debounce must not outlive the panel");
+});
+
+test("Escape closes, cancels the pending search, and restores the unfiltered shelf", async () => {
+  const search = searchFixture();
+  search.toggle.onclick();
+  search.input.value = "dune";
+  search.input.oninput();
+  await pause(30);
+  assert.equal(search.searches(), 1, "the applied query reached the shelf");
+  search.keydown()({ key: "Escape", preventDefault() {} });
+  assert.equal(search.input.value, "");
+  assert.equal(search.searches(), 2, "closing put the unfiltered shelf back");
+  assert.equal(search.panel.inert, true);
+});
+
+test("submitting with Enter keeps the query and does not undo it", () => {
+  const search = searchFixture();
+  search.toggle.onclick();
+  search.input.value = "dune";
+  search.keydown()({ key: "Enter", isComposing: false, preventDefault() {} });
+  assert.equal(search.searches(), 1);
+  assert.equal(search.input.value, "dune");
+  assert.equal(search.masthead.searching, false);
+});

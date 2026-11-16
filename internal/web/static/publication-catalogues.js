@@ -1,21 +1,24 @@
-import { createAuthorCatalogue } from './author-catalogue.js?v=9'
-import { createBookCatalogue } from './book-catalogue.js?v=7'
+import { createAuthorCatalogue } from './author-catalogue.js?v=10'
+import { createBookCatalogue } from './book-catalogue.js?v=8'
 import { createContinueCatalogue } from './continue-catalogue.js?v=1'
-import { createBookSortBar } from './book-sort-bar.js?v=3'
+import { createBookSortBar } from './book-sort-bar.js?v=4'
 import { watchBookLists } from './book-list-table.js?v=3'
-import { createSeriesCatalogue } from './series-catalogue.js?v=18'
+import { createSeriesCatalogue } from './series-catalogue.js?v=19'
 
 export function createPublicationCatalogues({
   $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager,
   cards, collections, libraryState, getBrowseMode, getSeriesLayout, getItemLayout,
-  getActiveBucket, onNavigationChange, setCurrentBucket,
+  getActiveBucket, onNavigationChange, setCurrentBucket, onSortChange = () => {},
 }) {
   let books, series, authors, continuing
-  const sortBar = createBookSortBar({ $, document, reload: () => books.load(true) })
+  const sortBar = createBookSortBar({
+    $, document,
+    reload: (sort) => { onSortChange(sort); books.load(true) },
+  })
   watchBookLists(document.querySelector('#library-view') || document.body, { document, window })
   books = createBookCatalogue({
     $, requestJSON, createBoundedWindow, createContinuousPager, cards, collections, libraryState,
-    getItemLayout, getSort: () => ['recent', 'discover'].includes(getBrowseMode()) ? 'recent' : sortBar.get(),
+    getItemLayout, getActiveBucket, getSort: () => ['recent', 'discover'].includes(getBrowseMode()) ? 'recent' : sortBar.get(),
     isActive: () => ['books', 'recent', 'discover'].includes(getBrowseMode()),
     abortSeries: () => { series?.abort(); authors?.abort(); continuing?.abort() },
     onNavigationChange, setCurrentBucket,

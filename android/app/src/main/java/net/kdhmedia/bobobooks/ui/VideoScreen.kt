@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -45,10 +47,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -60,6 +65,17 @@ import net.kdhmedia.bobobooks.catalogue.catalogueItemIdentityKey
 import net.kdhmedia.bobobooks.video.VideoLayout
 import net.kdhmedia.bobobooks.video.VideoShow
 import net.kdhmedia.bobobooks.video.VideoState
+
+/** The identity the open movie is remembered by, so the detail survives a rotation without keeping a stale copy. */
+internal fun videoMovieSelectionKey(item: VideoItem): String = catalogueItemIdentityKey(item.libraryId, item.id)
+
+/**
+ * The movie to show, rebuilt from the shelf the ViewModel owns. Only the key is saved across recreation, so a
+ * refreshed item (progress, watched state) is what the reopened detail draws, and a movie that has left the shelf
+ * closes instead of lingering as a copy nothing updates.
+ */
+internal fun videoSelectedMovie(items: List<VideoItem>, key: String?): VideoItem? =
+    key?.let { wanted -> items.firstOrNull { catalogueItemIdentityKey(it.libraryId, it.id) == wanted } }
 
 @Composable
 fun VideoScreen(
@@ -80,16 +96,17 @@ fun VideoScreen(
     onRetry: () -> Unit,
     onLoadMovieDetails: (VideoItem) -> Unit = {},
 ) {
-    var selectedMovie by remember(state.libraryId) { mutableStateOf<VideoItem?>(null) }
-    val movie = selectedMovie?.let { selected ->
-        state.items.firstOrNull { it.libraryId == selected.libraryId && it.id == selected.id } ?: selected
-    }
+    // Only the movie's catalogue key is saved across a rotation: the item itself is looked up from the shelf again
+    // (right below), so the reopened detail shows the progress the ViewModel has refreshed rather than a stale copy.
+    // A `remember` here dropped the selection on every rotation, since the activity declares no configChanges.
+    var selectedMovieKey by rememberSaveable(state.libraryId) { mutableStateOf<String?>(null) }
+    val movie = videoSelectedMovie(state.items, selectedMovieKey)
     if (movie != null) {
-        BackHandler { selectedMovie = null }
+        BackHandler { selectedMovieKey = null }
         LaunchedEffect(movie.libraryId, movie.id) { onLoadMovieDetails(movie) }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { selectedMovie = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to movies") }
+                IconButton(onClick = { selectedMovieKey = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to movies") }
                 Text(movie.displayTitle, style = MaterialTheme.typography.titleLarge)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
@@ -109,7 +126,7 @@ fun VideoScreen(
         return
     }
     val openOrPlay: (VideoItem) -> Unit = { item ->
-        if (state.libraryKind == "movies" && state.selectedShow == null) selectedMovie = item else onPlay(item)
+        if (state.libraryKind == "movies" && state.selectedShow == null) selectedMovieKey = videoMovieSelectionKey(item) else onPlay(item)
     }
     val openShowWithoutHiddenSearch: (VideoShow) -> Unit = { show ->
         if (state.query.isNotBlank()) onSearch("")
@@ -213,9 +230,9 @@ private fun MobileShowDetail(
                 if (show.overview.isNotBlank()) Text(show.overview, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
                 VideoCastRow(details, artworkUrl, auth, television = false)
                 if (show.seasons.size > 1) LazyRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    rowItems(show.seasons) { season -> FilterChip(selected = state.selectedSeason == season, onClick = { onSeason(season) }, label = { Text(if (season == 0) "Specials" else "Season $season") }) }
+                    rowItems(show.seasons) { season -> FilterChip(selected = state.selectedSeason == season, onClick = { onSeason(season) }, label = { Text(tvSeasonLabel(season)) }) }
                 }
-                Text(state.selectedSeason?.let { if (it == 0) "Specials" else "Season $it" } ?: "Episodes", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(state.selectedSeason?.let { tvSeasonLabel(it) } ?: "Episodes", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             }
         }
         when {
@@ -252,14 +269,26 @@ private fun VideoToolbar(state: VideoState, onLayout: (VideoLayout) -> Unit, onS
         if (!state.searchOpen) HeaderAction(Icons.Default.Search, "Search videos", { onSearchOpen(true) }) else null,
         HeaderAction(if (covers) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, if (covers) "Use list view" else "Use cover view", { onLayout(if (covers) VideoLayout.List else VideoLayout.Covers) }),
     ))
-    if (state.searchOpen) OutlinedTextField(
-        value = state.query,
-        onValueChange = onSearch,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        singleLine = true,
-        placeholder = { Text("Search this library") },
-        trailingIcon = { IconButton(onClick = { onSearchOpen(false) }) { Icon(Icons.Default.Close, "Close search") } },
-    )
+    if (state.searchOpen) {
+        // A local draft submitted on the IME action, the same shape as the book and music shelves. Sending every
+        // keystroke through the ViewModel meant this field was re-written from a query that arrives a frame late, so a
+        // fast typist's next character was replaced by the previous one before it reached the state.
+        var draft by remember(state.libraryId, state.searchOpen) { mutableStateOf(state.query) }
+        val focusManager = LocalFocusManager.current
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            singleLine = true,
+            placeholder = { Text("Search this library") },
+            trailingIcon = { IconButton(onClick = { onSearchOpen(false) }) { Icon(Icons.Default.Close, "Close search") } },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = {
+                onSearch(draft)
+                focusManager.clearFocus()
+            }),
+        )
+    }
 }
 
 @Composable

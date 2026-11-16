@@ -1,3 +1,5 @@
+import { captureCataloguePlace, restoreCataloguePlace } from "./catalogue-place.js?v=1";
+
 export function createCatalogueToolbar({
   $,
   escapeHTML,
@@ -17,6 +19,8 @@ export function createCatalogueToolbar({
   renderAlphabet,
   loadCurrentView,
   reflowCollection = () => false,
+  capturePlace = () => captureCataloguePlace(),
+  restorePlace = (place) => restoreCataloguePlace(place),
   getActiveView = () => 'library',
   openHome = () => {},
   openLibrary = () => {},
@@ -58,7 +62,9 @@ export function createCatalogueToolbar({
     storage.setItem("bobobooks-item-layout", value);
     renderBrowseControls();
     if (getCollectionMode() && reflowCollection()) return;
+    const place = capturePlace();
     loadCurrentView();
+    restorePlace(place);
   }
 
   function render() {

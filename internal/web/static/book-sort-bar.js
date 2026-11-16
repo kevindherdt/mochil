@@ -19,7 +19,7 @@ export function createBookSortBar({ $, document, reload, storage = globalThis.lo
     select.onchange = () => {
       sort = select.value
       try { storage.setItem(STORAGE_KEY, sort) } catch (_) {}
-      reload()
+      reload(sort)
     }
     $('#book-catalog').before(bar)
     return bar

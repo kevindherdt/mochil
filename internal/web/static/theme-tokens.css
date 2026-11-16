@@ -103,7 +103,10 @@
   --raised:#171717;
   --text:#fff;
   --muted:#c9c9c9;
-  --line:#555;
+  --line:#8a8a8a;
+  /* A card edge has to read as a line on e-ink: solid, not a tinted mix, and
+     the same grey as separators so both clear 3:1 against the page. */
+  --card-border: var(--line);
   --accent:#fff;
   --accent-ink:#000;
   --accent-video:#fff;
@@ -121,7 +124,8 @@
   --raised:#eee;
   --text:#111;
   --muted:#4a4a4a;
-  --line:#aaa;
+  --line:#767676;
+  --card-border: var(--line);
   --accent:#111;
   --accent-ink:#fff;
   --accent-video:#111;

@@ -3,7 +3,7 @@ import { ruleFieldsHTML } from "./smart-collection-form.js?v=2";
 export const collectionDialogHTML = `
   <form method="dialog">
     <header>
-      <h2>Save to collection</h2>
+      <h2 id="collection-dialog-title">Save to collection</h2>
       <button value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg></button>
     </header>
     <div id="collection-choices"></div>
@@ -20,6 +20,8 @@ export function mountCollectionDialog(document) {
   const dialog = document.createElement("dialog");
   dialog.className = "collection-dialog";
   dialog.id = "collection-dialog";
+  // A dialog needs a name of its own; the heading is the only visible one.
+  dialog.setAttribute("aria-labelledby", "collection-dialog-title");
   dialog.innerHTML = collectionDialogHTML;
   document.body.append(dialog);
 }

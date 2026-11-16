@@ -38,6 +38,15 @@ func (m *multiServer) resolveAccountIdentity(identity accounts.Identity) (accoun
 	return m.accounts.IdentityByID(identity.ID)
 }
 
+// forgetBasicCredentials drops memoized Basic-auth results after an account is
+// created, disabled, password-reset or deleted: a cached check must not keep
+// serving credentials that no longer exist.
+func (m *multiServer) forgetBasicCredentials() {
+	if m.forgetBasicAuth != nil {
+		m.forgetBasicAuth()
+	}
+}
+
 func (m *multiServer) readingAccount(r *http.Request) string {
 	if identity, ok := identityFromRequest(r); ok {
 		return identity.ID

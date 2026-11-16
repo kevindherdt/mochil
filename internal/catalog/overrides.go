@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"opdshelf/internal/statefile"
 )
@@ -441,6 +442,36 @@ func (b *OverrideBackend) Books() []Book {
 		books[index] = b.overrides.apply(b.libraryID, books[index])
 	}
 	return books
+}
+
+// Snapshot is Books without the deep clone: the wrapped catalogue is copied
+// shallowly so overrides can be laid over it, and the published books it shares
+// backing storage with are never written to.
+func (b *OverrideBackend) Snapshot() []Book {
+	var source []Book
+	if published, ok := b.backend.(interface{ Snapshot() []Book }); ok {
+		source = published.Snapshot()
+	} else {
+		source = b.backend.Books()
+	}
+	books := make([]Book, len(source))
+	copy(books, source)
+	for index := range books {
+		books[index] = b.overrides.apply(b.libraryID, books[index])
+	}
+	return books
+}
+
+// Summary passes the count and newest modification through: an override changes
+// a book's metadata, never whether it exists or when its file changed.
+func (b *OverrideBackend) Summary() (int, time.Time) {
+	if summarized, ok := b.backend.(interface {
+		Summary() (int, time.Time)
+	}); ok {
+		return summarized.Summary()
+	}
+	books := b.backend.Books()
+	return len(books), latestModified(books)
 }
 func (b *OverrideBackend) Book(id string) (Book, bool) {
 	book, ok := b.backend.Book(id)

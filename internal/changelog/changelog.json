@@ -1,6 +1,38 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "2026.11.141",
+   "date": "2026-11-16",
+   "changes": [
+    "Rotating the phone keeps the film you had open instead of dropping you back to the grid.",
+    "A TV show with many seasons can be scrolled to its last season, and season 0 is called Specials, as on the phone.",
+    "Closing the reader no longer throws away the position it was sending, so another device resumes where you stopped.",
+    "Video search keeps what you type while the keyboard settles and searches when you press search, as the book and music screens already did.",
+    "Home no longer shows the pull-to-refresh spinner by itself when you come back to it.",
+    "TV posters decode their artwork once instead of twice.",
+    "The book and music search panels stay open when the phone rotates, and the music shelf is no longer blanked by a background refresh."
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.112",
+   "date": "2026-11-16",
+   "changes": [
+    "Sorting by author, series or date no longer disables the A\u2013Z rail; a letter picked under those sorts filters the shelf.",
+    "Closing the search panel no longer runs the search you just dismissed, and it puts the unfiltered shelf back.",
+    "Switching between Covers and List keeps the book you were looking at on screen instead of jumping to the top.",
+    "Alphabet jumps land on the row you picked, not a row or two above it, and the first row is no longer hidden behind the top bar.",
+    "Home loads fewer bytes: the blurred backdrop no longer pulls a full-size cover, and the three shelves share one request each.",
+    "Card buttons name the book, its count and its author for screen readers; the Save to collection dialog has a name; artwork without a cover now falls back like a book cover.",
+    "The e-ink palette has visible card edges and separators (they were below 3:1 against the page).",
+    "Scrolling a long shelf reads a few card positions per frame instead of hundreds.",
+    "The sort control is a 44 px tap target on a phone, and a finished scan stops polling the server.",
+    "Server: the OPDS landing page no longer copies the whole catalogue to count it (tens of milliseconds and tens of megabytes per request), the search index rebuilds once per change instead of once per concurrent request, HTTP Basic readers stop re-hashing their password on every cover (63 ms each), the book counts file is written crash-safely, and a damaged counts or columns file is moved aside instead of stopping the server from starting.",
+    "Server: a streamed comic no longer re-sorts every archive entry for each page."
+   ]
+  },
+  {
    "component": "web",
    "version": "2026.11.111",
    "date": "2026-11-16",

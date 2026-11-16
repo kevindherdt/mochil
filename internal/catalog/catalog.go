@@ -127,6 +127,15 @@ type Store struct {
 	books   []Book
 	byID    map[string]Book
 	version uint64
+	// count and latest describe the published snapshot, maintained when it is
+	// replaced so a landing page can ask without copying every book.
+	count  int
+	latest time.Time
+	// pagesMu guards the sorted page order of recently streamed archives, keyed
+	// by path, size and modification time.
+	pagesMu   sync.Mutex
+	pageLists map[pageCacheKey][]int
+	pageQueue []pageCacheKey
 }
 
 func (s *Store) CatalogVersion() uint64 {
@@ -156,6 +165,39 @@ func (s *Store) Books() []Book {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return cloneBooks(s.books)
+}
+
+// Snapshot returns the published books without copying them. A landing page
+// that only lists titles or counts entries does not need Books' deep copy.
+//
+// It is safe because replaceWithIndex publishes a whole new slice at once and
+// never writes into the slice it replaced: a caller holding this one sees a
+// consistent generation, and the next publish leaves it untouched. Callers
+// must treat it as read-only -- sort or edit a copy, such as the one Books
+// returns, when the result has to change.
+func (s *Store) Snapshot() []Book {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.books
+}
+
+// Summary reports the published book count and the newest modification time
+// without touching the books themselves. Computing those from Books cost a
+// clone of the whole catalogue on every OPDS landing page.
+func (s *Store) Summary() (int, time.Time) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.count, s.latest
+}
+
+func latestModified(books []Book) time.Time {
+	var latest time.Time
+	for _, book := range books {
+		if book.Modified.After(latest) {
+			latest = book.Modified
+		}
+	}
+	return latest
 }
 
 func (s *Store) Book(id string) (Book, bool) {
@@ -366,6 +408,7 @@ func (s *Store) replaceWithIndex(books []Book, byID map[string]Book) {
 		return
 	}
 	s.books, s.byID = books, byID
+	s.count, s.latest = len(books), latestModified(books)
 	s.version++
 }
 

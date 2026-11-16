@@ -203,6 +203,7 @@ type multiServer struct {
 	devices                *koReaderDeviceStore
 	androidDevices         *androidDeviceStore
 	dropSessions           func(account string) error // signs an account out of every browser
+	forgetBasicAuth        func()                     // drops memoized Basic-auth results after account changes
 	jellyfinDevices        *androidDeviceStore
 	jellyfinLogins         jellyfinLimiter
 	androidPairings        *androidPairingStore
@@ -333,6 +334,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 			sessions = NewSessionContinuity()
 		}
 		m.dropSessions = sessions.revokeAccount
+		m.forgetBasicAuth = sessions.forgetCredentials
 		sessions.setSetup(m.needsFirstAccount, m.createFirstRunAccount)
 		handler = sessions.wrap(cfg.Username, cfg.Password, m.authenticateAccount, m.resolveAccountIdentity, handler, func(r *http.Request) bool {
 			return r.URL.Path == "/healthz" || r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest" || strings.HasPrefix(r.URL.Path, "/assets/") || (m.kosync != nil && isKoSyncPath(r.URL.Path)) || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/") || (strings.HasPrefix(r.URL.Path, "/api/android/v1/") && r.URL.Path != "/api/android/v1/login") || isJellyfinPath(r.URL.Path)

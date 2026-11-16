@@ -13,36 +13,46 @@ import (
 )
 
 func (m *multiServer) catalog(w http.ResponseWriter, r *http.Request) {
-	libraryBooks := make([][]catalog.Book, len(m.libraries))
-	var allBooks []catalog.Book
+	// The root feed needs a count and the newest modification per library, not
+	// the books themselves. Asking each store for its catalogue copied every
+	// book -- tens of megabytes on a large install, on every client's landing
+	// page.
+	type shelf struct {
+		count  int
+		latest time.Time
+	}
+	shelves := make([]shelf, len(m.libraries))
+	var newest time.Time
 	for index, library := range m.libraries {
 		if library.Store == nil {
 			continue
 		}
-		books := library.Store.Books()
-		libraryBooks[index] = books
-		allBooks = append(allBooks, books...)
+		count, modified := catalogueSummary(library.Store)
+		shelves[index] = shelf{count: count, latest: modified}
+		if modified.After(newest) {
+			newest = modified
+		}
 	}
-	feed := m.root.feed("BoboBooks", "urn:opdshelf:root", allBooks)
+	feed := m.root.feedUpdated("BoboBooks", "urn:opdshelf:root", updatedAt(newest))
+	when := updatedAt(newest)
 	// The navigation entry follows the feed: "Continue Reading" is for books actually being read,
 	// so a shelf holding only books opened on page one, or parked as on hold or dropped, offers nothing.
 	if m.reading != nil && len(m.reading.ListContinue(m.readingAccount(r), "", 1)) > 0 {
-		feed.Entries = append(feed.Entries, navEntry("Continue Reading", "Your recently opened books", m.root.href("/opds/continue"), updated(allBooks), "continue-reading"))
+		feed.Entries = append(feed.Entries, navEntry("Continue Reading", "Your recently opened books", m.root.href("/opds/continue"), when, "continue-reading"))
 	}
 	if m.collections != nil && len(m.collections.list(m.readingAccount(r))) > 0 {
-		feed.Entries = append(feed.Entries, navEntry("Collections", "Curated books and series", m.root.href("/opds/collections"), updated(allBooks), "collections"))
+		feed.Entries = append(feed.Entries, navEntry("Collections", "Curated books and series", m.root.href("/opds/collections"), when, "collections"))
 	}
 	for index, library := range m.libraries {
 		if library.Store == nil {
 			continue
 		}
-		books := libraryBooks[index]
 		href := m.root.href("/opds/libraries/" + url.PathEscape(library.ID))
-		description := fmt.Sprintf("%d items", len(books))
+		description := fmt.Sprintf("%d items", shelves[index].count)
 		if library.Kind != "" {
 			description += " - " + library.Kind
 		}
-		feed.Entries = append(feed.Entries, navEntry(library.Name, description, href, updated(books), "library:"+library.ID))
+		feed.Entries = append(feed.Entries, navEntry(library.Name, description, href, updatedAt(shelves[index].latest), "library:"+library.ID))
 	}
 	m.root.writeFeed(w, feed, "navigation")
 }

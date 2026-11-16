@@ -50,8 +50,12 @@ export function jumpCardHTML(entry, escapeHTML) {
   const who = type === 'book' ? (item.authors || []).join(', ') : item.artist || item.series || ''
   const art = type === 'book'
     ? `<img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url || '')}" data-title="${escapeHTML(title)}" alt="">`
-    : item.artwork_url ? `<img loading="lazy" decoding="async" src="${escapeHTML(item.artwork_url)}" alt="">` : ''
-  const backdrop = art ? ` style="--art:url('${encodeURI(type === 'book' ? item.cover_url || '' : item.artwork_url).replaceAll("'", '%27').replaceAll('(', '%28').replaceAll(')', '%29')}')"` : ''
+    : item.artwork_url ? `<img class="cover" loading="lazy" decoding="async" src="${escapeHTML(item.artwork_url)}" alt="">` : ''
+  // The backdrop is a blurred copy of the art. A book's art is the full-size cover the card itself
+  // never loads (the grid asks for a sized one), so it cost one extra full-size fetch per card and
+  // bought only blur; books keep the plain raised background. Video and podcast artwork is already
+  // the URL their own image loads, so their backdrop is free.
+  const backdrop = type !== 'book' && art ? ` style="--art:url('${encodeURI(item.artwork_url).replaceAll("'", '%27').replaceAll('(', '%28').replaceAll(')', '%29')}')"` : ''
   const open = type === 'book'
     ? `<a class="jump-card" href="${escapeHTML(item.read_url)}" data-family="${kindFamily(entry)}"`
     : `<button type="button" class="jump-card" data-jump-type="${type}" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}" data-family="${kindFamily(entry)}"`

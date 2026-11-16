@@ -46,6 +46,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +94,7 @@ fun PublicationScreen(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    var searchExpanded by remember { mutableStateOf(false) }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val twoPane = usesPublicationTwoPane(maxWidth.value.toInt(), state.selectedBook != null || state.selectedSeries != null || state.selectedAuthor != null)
         if (twoPane) {
@@ -153,6 +154,7 @@ private fun PublicationBrowse(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
 ) {
+    val books = rememberVisibleBooks(state)
     Column(Modifier.fillMaxSize()) {
         PublicationControls(state, onGrouping, onSort, onLayout, searchExpanded, state.query.isNotBlank() || state.bucket.isNotBlank() || state.downloadedOnly) {
             onToggleSearch()
@@ -177,13 +179,13 @@ private fun PublicationBrowse(
         Box(Modifier.fillMaxSize()) { when {
             state.grouping == PublicationGrouping.Series && state.series.isEmpty() -> PublicationEmpty("No series were found on this shelf.")
             state.grouping == PublicationGrouping.Authors && state.authors.isEmpty() -> PublicationEmpty("No authors were found on this shelf.")
-            publicationGroupingUsesBookEmptyState(state.grouping) && visibleBooks(state).isEmpty() -> PublicationEmpty(if (state.downloadedOnly) "No downloaded books on this shelf." else when (state.grouping) { PublicationGrouping.Continue -> "Books you start will appear here."; PublicationGrouping.Recent -> "No recently added books were found."; else -> "This shelf has no books." })
+            publicationGroupingUsesBookEmptyState(state.grouping) && books.isEmpty() -> PublicationEmpty(if (state.downloadedOnly) "No downloaded books on this shelf." else when (state.grouping) { PublicationGrouping.Continue -> "Books you start will appear here."; PublicationGrouping.Recent -> "No recently added books were found."; else -> "This shelf has no books." })
             state.grouping == PublicationGrouping.Series && state.currentLayout() == PublicationLayout.Covers -> SeriesGrid(state, seriesCoverUrl, authorizationHeader, onOpenSeries, collectionActions.series, onLoadMore, onRetry)
             state.grouping == PublicationGrouping.Series -> SeriesList(state, coverUrl, authorizationHeader, onOpenSeries, onReadBook, collectionActions, onLoadMore, onRetry, onRetrySeries)
             state.grouping == PublicationGrouping.Authors -> AuthorBrowse(state, authorCoverUrl, authorizationHeader, onOpenAuthor, onLoadMore, onRetry)
             state.grouping == PublicationGrouping.Collections -> PublicationCollections(state, coverUrl, collectionCoverUrl, authorizationHeader, onOpenCollection, onCloseCollection, onReadBook, collectionActions.book, collectionActions.rename, collectionActions.delete)
-            state.currentLayout() == PublicationLayout.Covers -> BookGrid(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
-            else -> BookList(visibleBooks(state), coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
+            state.currentLayout() == PublicationLayout.Covers -> BookGrid(books, coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
+            else -> BookList(books, coverUrl, authorizationHeader, if (state.downloadedOnly) null else state, onReadBook, collectionActions.book, onLoadMore, onRetry)
         } }
     }
 }
@@ -251,7 +253,7 @@ private fun PublicationControls(state: LibraryState, onGrouping: (PublicationGro
 }
 
 
-private fun visibleBooks(state: LibraryState): List<BookSummary> {
+internal fun visibleBooks(state: LibraryState): List<BookSummary> {
     if (!state.downloadedOnly) return state.books
     val query = state.query.trim().lowercase()
     return state.downloadedBooks.asSequence()
@@ -265,3 +267,18 @@ private fun visibleBooks(state: LibraryState): List<BookSummary> {
         }
         .toList()
 }
+
+/**
+ * The shelf's books, filtered once per composition. The empty-state test and the grid/list branch each used to call
+ * [visibleBooks] themselves, so an offline shelf allocated its filtered list and a lowercased title per book two or
+ * three times on the main thread for one frame. Keyed on exactly what the filter reads.
+ */
+@Composable
+internal fun rememberVisibleBooks(state: LibraryState): List<BookSummary> = remember(
+    state.downloadedOnly,
+    state.books,
+    state.downloadedBooks,
+    state.query,
+    state.bucket,
+    state.selected?.id,
+) { visibleBooks(state) }

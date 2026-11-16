@@ -1,4 +1,4 @@
-import { visibleCatalogueBucket } from './catalog-scroll-position.js?v=1'
+import { createBucketTracker } from './catalog-scroll-position.js?v=2'
 import { createDetailRestore } from './detail-restore.js?v=3'
 import { createListReturn } from './catalogue-return.js?v=1'
 import { emptySpec, errorSpec, renderStatePanel } from './state-panel.js?v=2'
@@ -26,6 +26,7 @@ export function createAuthorCatalogue({
   let loading = false
   let pager
   let authorWindow
+  const bucketTracker = createBucketTracker()
   const index = $('#series-index')
   const restore = createDetailRestore()
 
@@ -89,7 +90,11 @@ export function createAuthorCatalogue({
       ? items.map((author, position) => `<button class="author-row" data-index="${start + position}" data-bucket="${escapeHTML(author.bucket || '#')}"><span><strong>${escapeHTML(author.name)}</strong>${!libraryState.selected() && author.library_name ? `<small>${escapeHTML(author.library_name)}</small>` : ''}</span><span class="series-count">${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</span></button>`).join('')
       : items.map((author, position) => {
           const context = !libraryState.selected() && author.library_name ? `<p>${escapeHTML(author.library_name)}</p>` : ''
-          return `<article class="series-card author-card" data-bucket="${escapeHTML(author.bucket || '#')}"><button data-index="${start + position}" aria-label="Open books by ${escapeHTML(author.name)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(author.cover_url)}" data-title="${escapeHTML(author.name)}" alt="Representative cover for ${escapeHTML(author.name)}"><span class="series-count-badge">${author.count.toLocaleString()}</span></span><h2>${escapeHTML(author.name)}</h2>${context}</button></article>`
+          const countLabel = `${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}`
+          // Keep the count (and the shelf, when several libraries are shown)
+          // in the accessible name instead of replacing it with just the title.
+          const openLabel = `Open books by ${author.name}, ${countLabel}${context ? `, ${author.library_name}` : ''}`
+          return `<article class="series-card author-card" data-bucket="${escapeHTML(author.bucket || '#')}"><button data-index="${start + position}" aria-label="${escapeHTML(openLabel)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(author.cover_url)}" data-title="${escapeHTML(author.name)}" alt="Representative cover for ${escapeHTML(author.name)}"><span class="series-count-badge">${author.count.toLocaleString()}</span></span><h2>${escapeHTML(author.name)}</h2>${context}</button></article>`
         }).join('')
     const insertion = authorWindow.begin('append')
     wrapper.insertAdjacentHTML('beforeend', markup)
@@ -158,7 +163,7 @@ export function createAuthorCatalogue({
 
   function abort() { request?.abort() }
   function updateCurrentFromScroll(top, setCurrentBucket) {
-    const bucket = visibleCatalogueBucket(index.querySelectorAll('.author-card[data-bucket], .author-row[data-bucket]'), top)
+    const bucket = bucketTracker.find(index.querySelectorAll('.author-card[data-bucket], .author-row[data-bucket]'), top)
     if (bucket) setCurrentBucket(bucket)
   }
   return { abort, bind, load, open, updateCurrentFromScroll, openOnLoad: restore.openOnLoad, opened: restore.opened }

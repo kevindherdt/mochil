@@ -60,6 +60,10 @@ type sessionAuth struct {
 	lastSaved          time.Time
 	loginTokens        map[[32]byte]time.Time
 	failures           map[string]loginAttempts
+	// credentials memoizes successful Basic-auth checks by credential digest,
+	// bounded and short-lived, so a reader streaming a book does not run bcrypt
+	// per request. Every account mutation clears it.
+	credentials map[[32]byte]basicCredential
 	// setup answers "does this server still need its first account", and createFirstAccount is how
 	// the first-run page makes it. Both nil on an install that was given credentials.
 	setup              func() bool
@@ -96,6 +100,17 @@ func (s *SessionContinuity) revokeAccount(account string) error {
 		return nil
 	}
 	return auth.revokeAccount(account)
+}
+
+// forgetCredentials drops memoized Basic-auth results after an account change,
+// so the next request checks the password again instead of trusting the memo.
+func (s *SessionContinuity) forgetCredentials() {
+	s.mu.Lock()
+	auth := s.auth
+	s.mu.Unlock()
+	if auth != nil {
+		auth.forgetCredentials()
+	}
 }
 
 // setSetup hands the first-run hooks to the live session layer, so a handler rebuilt by a settings
@@ -167,7 +182,7 @@ func newSessionAuth(username, password string) *sessionAuth {
 }
 
 func newSessionAuthWith(username, password string, authenticate func(string, string) (accounts.Identity, bool), resolveIdentity func(accounts.Identity) (accounts.Identity, bool)) *sessionAuth {
-	return &sessionAuth{username: username, password: password, authenticate: authenticate, resolveIdentity: resolveIdentity, now: time.Now, sessions: make(map[[32]byte]webSession), loginTokens: make(map[[32]byte]time.Time), failures: make(map[string]loginAttempts)}
+	return &sessionAuth{username: username, password: password, authenticate: authenticate, resolveIdentity: resolveIdentity, now: time.Now, sessions: make(map[[32]byte]webSession), loginTokens: make(map[[32]byte]time.Time), failures: make(map[string]loginAttempts), credentials: make(map[[32]byte]basicCredential)}
 }
 
 func (a *sessionAuth) wrap(next http.Handler, bypass func(*http.Request) bool) http.Handler {
@@ -402,7 +417,7 @@ func (a *sessionAuth) requireBasic(w http.ResponseWriter, r *http.Request, next 
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	identity, valid := a.authenticateCredentials(u, p)
+	identity, valid := a.basicIdentity(u, p)
 	if !valid {
 		a.recordFailure(remote)
 		w.Header().Set("WWW-Authenticate", `Basic realm="BoboBooks OPDS", charset="UTF-8"`)
@@ -463,6 +478,11 @@ func (a *sessionAuth) pruneLocked(now time.Time) {
 	for key, created := range a.loginTokens {
 		if now.Sub(created) > loginTokenLifetime {
 			delete(a.loginTokens, key)
+		}
+	}
+	for key, cached := range a.credentials {
+		if !now.Before(cached.expires) {
+			delete(a.credentials, key)
 		}
 	}
 }

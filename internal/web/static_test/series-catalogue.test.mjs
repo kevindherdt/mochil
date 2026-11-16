@@ -15,7 +15,7 @@ function windowedElement() {
   return { innerHTML: "", insertAdjacentHTML(_where, markup) { this.innerHTML += markup } };
 }
 
-function fixture(requestJSON, { createBoundedWindow, getSeriesLayout = () => "covers", releaseCovers = () => {} } = {}) {
+function fixture(requestJSON, { createBoundedWindow, getSeriesLayout = () => "covers", releaseCovers = () => {}, libraryState = { selected: () => "books" } } = {}) {
   const seriesCoverGrid = windowedElement();
   const seriesList = windowedElement();
   const topSpacer = windowedElement();
@@ -60,7 +60,7 @@ function fixture(requestJSON, { createBoundedWindow, getSeriesLayout = () => "co
       releaseCovers,
     },
     collections: { installActions() {} },
-    libraryState: { selected: () => "books" },
+    libraryState,
     getBrowseMode: () => "series",
     getSeriesLayout,
     getItemLayout: () => "covers",
@@ -107,7 +107,10 @@ test("series catalogue owns its filters and empty state", async () => {
   assert.equal(getBookAborts(), 1);
 });
 
-test("a superseded series response cannot replace newer state", async () => {
+// Two callers run loadCurrentView per navigation (the route and the library
+// loader), 8 ms apart. The second used to abort the first /api/series and fetch
+// the same page again.
+test("a second non-append load for the same view joins the request in flight", async () => {
   const requests = [];
   const { catalogue, elements } = fixture(() => {
     const request = deferred();
@@ -116,11 +119,29 @@ test("a superseded series response cannot replace newer state", async () => {
   });
   const first = catalogue.load();
   const second = catalogue.load();
+  assert.equal(requests.length, 1, "the duplicate load did not start a second /api/series");
+  requests[0].resolve(response([], 2));
+  assert.equal(await first, true);
+  assert.equal(await second, true);
+  assert.equal(elements["#status"].textContent, "Series under R");
+});
+
+test("a load for a different library replaces the one in flight", async () => {
+  const requests = [];
+  let library = "books";
+  const { catalogue } = fixture(() => {
+    const request = deferred();
+    requests.push(request);
+    return request.promise;
+  }, { libraryState: { selected: () => library } });
+  const first = catalogue.load();
+  library = "manga";
+  const second = catalogue.load();
+  assert.equal(requests.length, 2, "a changed library still fetches");
   requests[1].resolve(response([], 2));
   assert.equal(await second, true);
   requests[0].resolve(response([], 99));
-  assert.equal(await first, false);
-  assert.equal(elements["#status"].textContent, "Series under R");
+  assert.equal(await first, false, "the stale library cannot replace the new one");
 });
 
 test("the series grid is wrapped in a bounded window that releases trimmed covers", async () => {

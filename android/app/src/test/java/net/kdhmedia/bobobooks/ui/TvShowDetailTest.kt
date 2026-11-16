@@ -32,4 +32,14 @@ class TvShowDetailTest {
         assertEquals("S1 · E4 · 42 min", tvEpisodeLabel(episode(4)))
         assertEquals("2020 · 1 h 52 min", tvMovieMeta(episode(1, duration = 6_720.0).copy(year = 2020)))
     }
+
+    /**
+     * Season 0 is the extras folder on the server. The phone has always called it Specials; the TV row used to print
+     * "Season 0", so the same show read as two different things on the two screens.
+     */
+    @Test fun seasonsCarryTheSameNamesAsThePhone() {
+        assertEquals("Specials", tvSeasonLabel(0))
+        assertEquals("Season 1", tvSeasonLabel(1))
+        assertEquals("Season 20", tvSeasonLabel(20))
+    }
 }

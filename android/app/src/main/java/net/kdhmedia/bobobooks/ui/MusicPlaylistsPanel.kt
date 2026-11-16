@@ -36,8 +36,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import net.kdhmedia.bobobooks.audio.AudioTrack
+import net.kdhmedia.bobobooks.audio.MusicPlaylistOverview
 import net.kdhmedia.bobobooks.audio.MusicPlaylistState
 import net.kdhmedia.bobobooks.ui.theme.LocalReduceMotion
+
+/**
+ * The key a playlist row is drawn under: the server's own identity, the name exactly as stored. Lowercasing it made
+ * "Mix" and "mix" the same key, and two playlists with one key crash the lazy list.
+ */
+internal fun musicPlaylistItemKey(playlist: MusicPlaylistOverview): String = playlist.name
 
 @Composable
 fun MusicPlaylistsPanel(
@@ -85,7 +92,7 @@ fun MusicPlaylistsPanel(
             state.loading -> if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(32.dp)) else CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(32.dp))
             state.playlists.isEmpty() -> Text("No playlists yet. Save the current queue when it is ready.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(state.playlists, key = { it.name.lowercase() }) { playlist ->
+                items(state.playlists, key = ::musicPlaylistItemKey) { playlist ->
                     Row(
                         Modifier.fillMaxWidth().clickable(enabled = playlist.trackCount > 0 && playing == null, onClickLabel = "Play ${playlist.name}", role = Role.Button) {
                             playing = playlist.name

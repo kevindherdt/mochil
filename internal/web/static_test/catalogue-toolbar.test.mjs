@@ -25,7 +25,7 @@ function layoutButtons() {
   }));
 }
 
-function fixture({ vault = false, video = false, audio = false, documents = false } = {}) {
+function fixture({ vault = false, video = false, audio = false, documents = false, capturePlace, restorePlace } = {}) {
   const selectors = [
     "#filters",
     "#view-menu",
@@ -81,6 +81,8 @@ function fixture({ vault = false, video = false, audio = false, documents = fals
     renderAlphabet: () => calls.push("alphabet"),
     loadCurrentView: () => calls.push("load"),
     reflowCollection: () => (state.openCollection ? (calls.push("reflow"), true) : false),
+    capturePlace: capturePlace || (() => null),
+    restorePlace: restorePlace || (() => {}),
     openLibrary: () => calls.push("load"),
     openHome: () => calls.push("home"),
   });
@@ -174,4 +176,22 @@ test("switching layout inside an opened collection redraws it instead of reloadi
   calls.length = 0;
   buttons[0].onclick();
   assert.deepEqual(calls, ["load"]);
+});
+
+// Switching Covers ⇄ List reloads the shelf and used to drop the person at the top of it
+// (scrollY 2600 → 0). The switch carries the visible card across the reload.
+test("a layout switch carries the visible card across the reload", () => {
+  const events = [];
+  const place = { container: "books", key: "book:lib/b", top: 120 };
+  const { buttons, state, toolbar } = fixture({
+    capturePlace: () => (events.push("capture"), place),
+    restorePlace: (value) => events.push(["restore", value]),
+  });
+  state.browse = "books";
+  toolbar.render();
+  events.length = 0;
+  buttons[1].onclick();
+  assert.equal(events[0], "capture", "the old layout is measured before it is replaced");
+  assert.deepEqual(events[1], ["restore", place]);
+  assert.equal(state.itemLayout, "list");
 });

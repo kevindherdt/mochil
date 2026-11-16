@@ -36,6 +36,7 @@ func (m *multiServer) accountAPI(w http.ResponseWriter, r *http.Request) {
 				writeAccountError(w, err)
 				return
 			}
+			m.forgetBasicCredentials()
 			writeJSON(w, http.StatusCreated, identity)
 		case http.MethodPatch:
 			var input struct {
@@ -130,6 +131,7 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 		writeAccountError(w, err)
 		return
 	}
+	m.forgetBasicCredentials()
 	w.WriteHeader(http.StatusNoContent)
 }
 

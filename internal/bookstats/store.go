@@ -100,6 +100,13 @@ func (s *Store) Save() error {
 		temporary.Close()
 		return err
 	}
+	// Flush before the rename: a rename can be durable while the data pages are
+	// not, which is how a crash leaves a zero-length file that Open() refuses to
+	// start on.
+	if err := temporary.Sync(); err != nil {
+		temporary.Close()
+		return err
+	}
 	if err := temporary.Close(); err != nil {
 		return err
 	}

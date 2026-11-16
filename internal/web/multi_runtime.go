@@ -176,20 +176,29 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		if err != nil {
 			return fmt.Errorf("open metadata override store: %w", err)
 		}
-		if m.bookStats, err = bookstats.Open(filepath.Join(filepath.Dir(overridePath), "book-stats.json")); err != nil {
+		if m.bookStats, err = openRecovering("book counts", filepath.Join(filepath.Dir(overridePath), "book-stats.json"), func() (*bookstats.Store, error) {
+			return bookstats.Open(filepath.Join(filepath.Dir(overridePath), "book-stats.json"))
+		}); err != nil {
 			return fmt.Errorf("open book counts: %w", err)
 		}
-		if m.bookQuality, err = bookcheck.Open(filepath.Join(filepath.Dir(overridePath), "book-quality.json")); err != nil {
+		if m.bookQuality, err = openRecovering("quality findings", filepath.Join(filepath.Dir(overridePath), "book-quality.json"), func() (*bookcheck.Store, error) {
+			return bookcheck.Open(filepath.Join(filepath.Dir(overridePath), "book-quality.json"))
+		}); err != nil {
 			return fmt.Errorf("open quality findings: %w", err)
 		}
-		if m.isbnFound, err = filefacts.Open[isbn.Result](filepath.Join(filepath.Dir(overridePath), "isbn-found.json")); err != nil {
+		if m.isbnFound, err = openRecovering("found ISBNs", filepath.Join(filepath.Dir(overridePath), "isbn-found.json"), func() (*filefacts.Store[isbn.Result], error) {
+			return filefacts.Open[isbn.Result](filepath.Join(filepath.Dir(overridePath), "isbn-found.json"))
+		}); err != nil {
 			return fmt.Errorf("open found ISBNs: %w", err)
 		}
-		if m.matchFound, err = filefacts.Open[bulkMatch](filepath.Join(filepath.Dir(overridePath), "hardcover-found.json")); err != nil {
+		if m.matchFound, err = openRecovering("found Hardcover matches", filepath.Join(filepath.Dir(overridePath), "hardcover-found.json"), func() (*filefacts.Store[bulkMatch], error) {
+			return filefacts.Open[bulkMatch](filepath.Join(filepath.Dir(overridePath), "hardcover-found.json"))
+		}); err != nil {
 			return fmt.Errorf("open found Hardcover matches: %w", err)
 		}
-		m.customColumns, err = customcolumns.Open(filepath.Join(filepath.Dir(overridePath), "custom-columns.json"))
-		if err != nil {
+		if m.customColumns, err = openRecovering("custom columns", filepath.Join(filepath.Dir(overridePath), "custom-columns.json"), func() (*customcolumns.Store, error) {
+			return customcolumns.Open(filepath.Join(filepath.Dir(overridePath), "custom-columns.json"))
+		}); err != nil {
 			return fmt.Errorf("open custom columns: %w", err)
 		}
 		for index := range m.libraries {

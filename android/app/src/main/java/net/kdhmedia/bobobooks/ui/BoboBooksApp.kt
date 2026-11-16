@@ -100,7 +100,8 @@ fun BoboBooksApp(
             val observer = LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_RESUME) {
 					libraryViewModel.refreshLibrarySummaries()
-                    dashboardViewModel.refresh()
+                    // Quiet: the pull-to-refresh indicator belongs to a pull, not to every return to Home.
+                    dashboardViewModel.refreshQuietly()
 					videoViewModel.refreshAfterPlayback()
 				}
             }

@@ -71,8 +71,13 @@ type indexedBook struct {
 }
 
 type libraryIndex struct {
-	library         Library
-	mu              sync.RWMutex
+	library Library
+	mu      sync.RWMutex
+	// buildMu serializes index rebuilds. Without it every request that saw a
+	// new catalogue version built the whole index, and all but one were thrown
+	// away -- a metadata edit plus a burst of readers cost hundreds of
+	// megabytes of short-lived allocations.
+	buildMu         sync.Mutex
 	initialized     bool
 	version         uint64
 	books           []indexedBook
@@ -84,6 +89,10 @@ type libraryIndex struct {
 	recent          []int
 	recentPositions map[string]int
 }
+
+// buildTestHook observes a completed index build. It is nil in production;
+// tests use it to prove concurrent readers rebuild once.
+var buildTestHook func()
 
 type Service struct {
 	libraries []*libraryIndex
@@ -135,16 +144,22 @@ func (s *Service) Version(libraryID string) uint64 {
 
 func (i *libraryIndex) snapshot() []indexedBook {
 	versioned, hasVersion := i.library.Store.(catalog.VersionedBackend)
-	version := uint64(0)
 	if hasVersion {
-		version = versioned.CatalogVersion()
-		i.mu.RLock()
-		if i.initialized && i.version == version {
-			books := i.books
-			i.mu.RUnlock()
+		if books, ok := i.published(versioned.CatalogVersion()); ok {
 			return books
 		}
-		i.mu.RUnlock()
+	}
+	i.buildMu.Lock()
+	defer i.buildMu.Unlock()
+	version := uint64(0)
+	if hasVersion {
+		// Re-read under the build lock: whoever held it may already have built
+		// the version that made this caller wait, and a second build of the
+		// same generation would only be discarded.
+		version = versioned.CatalogVersion()
+		if books, ok := i.published(version); ok {
+			return books
+		}
 	}
 	books := i.library.Store.Books()
 	indexed := make([]indexedBook, len(books))
@@ -187,11 +202,21 @@ func (i *libraryIndex) snapshot() []indexedBook {
 		recentPositions[indexed[index].book.ID] = position
 	}
 	i.mu.Lock()
-	if hasVersion && versioned.CatalogVersion() != version {
-		i.mu.Unlock()
-		return i.snapshot()
-	}
 	i.books, i.positions, i.series, i.seriesPositions, i.authors, i.authorPositions, i.recent, i.recentPositions, i.version, i.initialized = indexed, positions, series, seriesPositions, authors, authorPositions, recent, recentPositions, version, true
 	i.mu.Unlock()
+	if buildTestHook != nil {
+		buildTestHook()
+	}
 	return indexed
+}
+
+// published returns the index when it already describes this catalogue
+// generation.
+func (i *libraryIndex) published(version uint64) ([]indexedBook, bool) {
+	i.mu.RLock()
+	defer i.mu.RUnlock()
+	if i.initialized && i.version == version {
+		return i.books, true
+	}
+	return nil, false
 }

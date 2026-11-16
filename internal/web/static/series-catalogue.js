@@ -1,4 +1,4 @@
-import { visibleCatalogueBucket } from './catalog-scroll-position.js?v=1'
+import { createBucketTracker } from './catalog-scroll-position.js?v=2'
 import { bindSeriesHub, seriesHubHTML } from './series-hub.js?v=6'
 import { createListReturn } from './catalogue-return.js?v=1'
 import { createDetailRestore } from './detail-restore.js?v=3'
@@ -48,6 +48,8 @@ export function createSeriesCatalogue({
   let loading = false;
   let pager;
   let groupWindow;
+  let inflight = null;
+  const bucketTracker = createBucketTracker();
   const detailPagers = new Set();
   const restore = createDetailRestore();
   const index = $("#series-index");
@@ -221,7 +223,10 @@ export function createSeriesCatalogue({
             const detail = context(item);
             const countLabel = `${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}`;
             const stack = item.count > 1 && item.cover_url ? ` is-stack" style="--stack-cover:url('${escapeHTML(encodeURI(item.cover_url))}')` : "";
-            return `<article class="series-card${stack}" data-bucket="${escapeHTML(item.bucket || '#')}"><button data-index="${start + position}" aria-label="Open ${escapeHTML(item.name)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(item.name)}" alt="Representative cover for ${escapeHTML(item.name)}"><span class="series-count-badge" aria-label="${countLabel}">${item.count.toLocaleString()}</span></span><h2>${escapeHTML(item.name)}</h2>${detail ? `<p>${escapeHTML(detail)}</p>` : ""}</button><button class="collection-save series-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></article>`;
+            // The visible count and authors must survive into the accessible
+            // name; naming the button "Open <title>" alone dropped both.
+            const openLabel = `Open ${item.name}, ${countLabel}${detail ? `, ${detail}` : ""}`;
+            return `<article class="series-card${stack}" data-bucket="${escapeHTML(item.bucket || '#')}"><button data-index="${start + position}" aria-label="${escapeHTML(openLabel)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(item.name)}" alt="Representative cover for ${escapeHTML(item.name)}"><span class="series-count-badge" aria-label="${countLabel}">${item.count.toLocaleString()}</span></span><h2>${escapeHTML(item.name)}</h2>${detail ? `<p>${escapeHTML(detail)}</p>` : ""}</button><button class="collection-save series-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></article>`;
           })
           .join("")
       : series
@@ -236,7 +241,30 @@ export function createSeriesCatalogue({
     covers ? bindCoverActions(search) : bindListActions(search);
   }
 
-  async function load(append = false) {
+  function loadKey() {
+    return [libraryState.selected(), getActiveBucket(), $("#search").value.trim()].join("\u0000");
+  }
+
+  // Two callers run loadCurrentView per navigation (the route and the library
+  // loader), which used to abort the first /api/series and fetch it again 8 ms
+  // later. A second non-append load for the same library, bucket and query is
+  // now the same request; a changed library still starts a fresh one.
+  function load(append = false) {
+    if (!append) {
+      const key = loadKey();
+      if (inflight && inflight.key === key) return inflight.promise;
+    }
+    const promise = runLoad(append);
+    if (!append) {
+      const entry = { key: loadKey(), promise };
+      inflight = entry;
+      const settle = () => { if (inflight === entry) inflight = null; };
+      promise.then(settle, settle);
+    }
+    return promise;
+  }
+
+  async function runLoad(append = false) {
     if (loading && append) return;
     abortBooks();
     if (!append) request?.abort();
@@ -251,6 +279,7 @@ export function createSeriesCatalogue({
       index.innerHTML = "";
       groups = [];
       total = 0;
+      bucketTracker.reset();
       $("#status").textContent = "Opening the series index…";
     }
     const wanted = append ? "" : restore.take();
@@ -280,7 +309,8 @@ export function createSeriesCatalogue({
     } catch (error) {
       if (error.status === 409 && append && request === currentRequest) {
         loading = false;
-        return load(false);
+        // A retry of this same view must not be mistaken for the in-flight load.
+        return runLoad(false);
       }
       if (error.name !== "AbortError" && request === currentRequest) {
         if (append) $("#status").textContent = `Could not load more series: ${error.message}`;
@@ -313,7 +343,7 @@ export function createSeriesCatalogue({
   }
 
   function updateCurrentFromScroll(top, setCurrentBucket) {
-    const bucket = visibleCatalogueBucket(index.querySelectorAll('.series-card[data-bucket], .series-row[data-bucket]'), top)
+    const bucket = bucketTracker.find(index.querySelectorAll('.series-card[data-bucket], .series-row[data-bucket]'), top)
     if (bucket) setCurrentBucket(bucket)
   }
 

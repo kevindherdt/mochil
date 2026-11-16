@@ -167,6 +167,13 @@ function renderContentKind(card, kind, library) {
         : "Obsidian vaults preserve their folder structure and stay read-only until Wiki editing is explicitly enabled for a local folder.";
 }
 
+// Library scans finish in the background; poll for a while, but not after the
+// card that showed the status has left the page (a save, a tab switch away).
+export const scanPollAttempts = 180;
+export function stillScanning(card, attempt, attempts = scanPollAttempts) {
+  return attempt < attempts && card?.isConnected !== false;
+}
+
 export function createLibrarySettings({
   document,
   $,
@@ -214,7 +221,7 @@ export function createLibrarySettings({
       const jobKey = response.data.job_key;
       button.textContent = "Scanning…";
       status.textContent = "Checking for new files and changed metadata…";
-      for (let attempt = 0; attempt < 180; attempt += 1) {
+      for (let attempt = 0; stillScanning(card, attempt); attempt += 1) {
         await new Promise((resolve) => globalThis.setTimeout(resolve, 1000));
         const jobs = await requestJSON("/api/jobs");
         const job = (jobs.data || []).find(

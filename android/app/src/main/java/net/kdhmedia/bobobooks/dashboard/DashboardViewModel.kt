@@ -33,6 +33,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun refresh() = refresh(showLoading = true)
 
+    /**
+     * A refresh behind content that is already on screen: the app returning to the foreground. It deliberately does
+     * not raise the loading flag, because that flag is what shows the pull-to-refresh indicator (and the home
+     * skeleton), so every return from the reader or the player ran the spinner as if the reader had pulled.
+     */
+    fun refreshQuietly() = refresh(showLoading = false)
+
     private fun refresh(showLoading: Boolean) {
         if (refreshInFlight) {
             refreshPending = true

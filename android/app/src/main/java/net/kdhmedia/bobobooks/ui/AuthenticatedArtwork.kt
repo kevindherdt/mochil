@@ -1,5 +1,6 @@
 package net.kdhmedia.bobobooks.ui
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,27 @@ import coil3.compose.AsyncImage
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
+import coil3.size.Size
+
+/**
+ * The one request for a server artwork URL, headers included. Shared so a screen that draws the same file in two
+ * places asks Coil for one bitmap instead of building a second request that decodes it again.
+ */
+internal fun authenticatedArtworkRequest(
+    context: Context,
+    url: String,
+    authorizationHeader: String?,
+    size: Size? = null,
+): ImageRequest {
+    val headers = NetworkHeaders.Builder().apply {
+        if (authorizationHeader != null) set("Authorization", authorizationHeader)
+    }.build()
+    return ImageRequest.Builder(context)
+        .data(url)
+        .httpHeaders(headers)
+        .apply { if (size != null) size(size) }
+        .build()
+}
 
 /** Shared artwork loader for server media that may require device authorization. */
 @Composable
@@ -33,10 +55,7 @@ fun AuthenticatedArtwork(
 ) {
     val context = LocalContext.current
     val model = remember(url, authorizationHeader) {
-        val headers = NetworkHeaders.Builder().apply {
-            if (authorizationHeader != null) set("Authorization", authorizationHeader)
-        }.build()
-        ImageRequest.Builder(context).data(url).httpHeaders(headers).build()
+        authenticatedArtworkRequest(context, url, authorizationHeader)
     }
     // The tile shows through while loading and when there is no artwork, so rows keep one shape. It shimmers only while an image is on its way.
     var loading by remember(model) { mutableStateOf(url.isNotBlank()) }

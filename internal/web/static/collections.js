@@ -1,4 +1,4 @@
-import { mountCollectionDialog } from './collection-dialog-template.js?v=3'
+import { mountCollectionDialog } from './collection-dialog-template.js?v=4'
 import { describeRule, fillRule, readRule } from './smart-collection-form.js?v=2'
 import { attachSuggestions } from './field-suggestions.js?v=3'
 

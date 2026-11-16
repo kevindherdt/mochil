@@ -81,9 +81,19 @@ test('no kind crowds out the others: the newest three of each, ordered together'
   assert.deepEqual(merged.map(entry => entry.item.id), ['b0', 'b1', 'b2', 'b3', 'story', 'show'])
 })
 
-test('a card with art carries it as a backdrop variable, with quotes and brackets in the address made safe', () => {
-  const html = jumpCardHTML({ type: 'book', item: { ...book('x', 1), cover_url: "/c/it's (1).jpg" } }, escapeHTML)
-  assert.match(html, /style="--art:url\('\/c\/it%27s%20%281%29\.jpg'\)"/)
+test('video and podcast art keeps its blurred backdrop, from the URL its own image already loads', () => {
+  const videoHtml = jumpCardHTML({ type: 'video', item: { ...video('x', 1), artwork_url: "/art/it's (1).jpg" } }, escapeHTML)
+  assert.match(videoHtml, /class="cover"/, 'the artwork gets the shared error fallback')
+  assert.match(videoHtml, /style="--art:url\('\/art\/it%27s%20%281%29\.jpg'\)"/)
+  assert.match(jumpCardHTML({ type: 'audio', item: { ...audio('x', 1), artwork_url: '/a.jpg' } }, escapeHTML), /style="--art:url\('\/a\.jpg'\)"/)
+})
+
+// The book card's <img> is served a ?w= sized cover by the bounded loader; the CSS backdrop used the
+// full-size cover_url, so every card on Home paid for a second, larger fetch just to blur it.
+test('a book card no longer pulls its full-size cover only for a backdrop', () => {
+  const html = jumpCardHTML({ type: 'book', item: book('x', 1) }, escapeHTML)
+  assert.doesNotMatch(html, /--art:/)
+  assert.match(html, /<img class="cover" decoding="async" data-src="\/c"/, 'the sized cover still renders')
 })
 
 test('each kind is hidden through its own endpoint, and the same call brings it back', () => {

@@ -1,7 +1,7 @@
 import { createBookCards } from "./book-cards.js?v=16";
 import { createCollections } from "./collections.js?v=19";
 import { createReadingDashboard } from "./reading-dashboard.js?v=18";
-import { createJumpBackIn } from "./jump-back-in.js?v=21";
+import { createJumpBackIn } from "./jump-back-in.js?v=22";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=19";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
 import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=117";
@@ -9,25 +9,27 @@ import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=6";
 import { createBookSelection } from "./book-selection.js?v=4";
 import { createCatalogAlphabet } from "./catalog-alphabet.js?v=4";
+import { configureAlphabetRail } from "./catalog-alphabet-rail.js?v=1";
 import { createMediaSectionNavigator } from "./media-section-navigator.js?v=2";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
 import { requestJSON } from "./http-json.js?v=2";
+import { createHomeRails } from "./home-rails.js?v=1";
 import { loadPlaybackQualityPolicy } from "./playback-quality.js?v=2";
 import { createLibraryVisibility } from "./library-visibility.js?v=4";
 import { createActivityMonitor } from "./activity-monitor.js?v=5";
 import { createFinishedRail } from "./finished-rail.js?v=8";
 import { createThemeController } from "./theme-controller.js?v=17";
-import { createSearchController } from "./search-controller.js?v=2";
+import { createSearchController } from "./search-controller.js?v=3";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
 import { createAppViewController } from "./app-view-controller.js?v=2";
 import { createViewRoute } from "./view-route.js?v=6";
 import { registerServiceWorker } from "./register-sw.js?v=2";
 import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
-import { createCatalogueToolbar } from "./catalogue-toolbar.js?v=15";
+import { createCatalogueToolbarFor } from "./catalogue-toolbar-setup.js?v=1";
 import { createLibraryLoader } from "./library-loader.js?v=5";
 import { createLibraryState } from "./library-state.js?v=2";
-import { createPublicationCatalogues } from "./publication-catalogues.js?v=27";
+import { createPublicationCatalogues } from "./publication-catalogues.js?v=28";
 import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
 import { createStatusToast } from "./status-toast.js?v=1";
 import { createLibraryMenu } from "./library-menu.js?v=6";
@@ -36,7 +38,6 @@ import { createPublicationDestinations } from "./publication-destinations.js?v=9
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
 import { createEditorMenu } from "./editor-link.js?v=7";
-import { createModuleMenus } from "./hermes-link.js?v=3";
 import { followKeyboard } from "./keyboard-viewport.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
@@ -88,35 +89,19 @@ let libraryLoader;
 const libraryVisibility = createLibraryVisibility({
   onChange: (visibleLibraries) => libraryLoader.applyVisible(visibleLibraries),
 });
-function activateLibraries(ids) {
-  if (typeof libraryVisibility.show === "function") {
-    libraryVisibility.show(ids);
-    return;
-  }
-  // A browser or reverse proxy may briefly retain an older dependency during
-  // a rolling deploy. Saving must still succeed; reloading discovery exposes
-  // newly created libraries because they cannot already be hidden locally.
-  libraryLoader?.load();
-}
-const readingDashboard = createReadingDashboard({
-  document,
-  $,
-  $$,
-  escapeHTML,
-  requestJSON,
-  releaseCovers,
-  installCoverFallbacks,
+// A rolling deploy can leave an older dependency loaded; saving must still work.
+const activateLibraries = (ids) =>
+  typeof libraryVisibility.show === "function" ? libraryVisibility.show(ids) : libraryLoader?.load();
+
+
+const homeRails = createHomeRails({
+  document, $, $$, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks,
   isLibraryVisible: libraryVisibility.isVisible,
+  createReadingDashboard, createJumpBackIn, createFinishedRail,
 });
-const jumpBackIn = createJumpBackIn({ document, $, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks, isLibraryVisible: libraryVisibility.isVisible })
-const finishedRail = createFinishedRail({ document, $, escapeHTML, requestJSON, releaseCovers, installCoverFallbacks, isLibraryVisible: libraryVisibility.isVisible })
-// Home loads Continue reading (kept for its data) and Jump back in together.
-const loadContinueReading = readingDashboard.load;
-readingDashboard.load = (...args) => {
-  jumpBackIn.load();
-  finishedRail.load();
-  return loadContinueReading(...args);
-};
+const readingDashboard = homeRails.reading;
+const jumpBackIn = homeRails.jumpBackIn;
+const finishedRail = homeRails.finished;
 const mediaNavigator = createMediaSectionNavigator($("#media-alphabet"));
 const videoLibrary = createDeferredVideoController({
   document,
@@ -159,11 +144,23 @@ const isPlannedAudioLibrary = () =>
 const isDocumentLibrary = () =>
   ["documents", "vault"].includes(selectedLibraryKind());
 
+const alphabetBuckets = [..."#ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 const catalogAlphabet = createCatalogAlphabet({
   element: $("#alphabet"),
   onFilter: (bucket) => {
     activeBucket = bucket;
-    renderAlphabet();
+    function renderAlphabet() {
+  configureAlphabetRail(catalogAlphabet, {
+    collectionMode,
+    browseMode,
+    sortedBooks: publicationCatalogues?.sortBar?.get(),
+    buckets: alphabetBuckets.map((bucket) => ({ bucket })),
+    activeBucket,
+    navigation: () => bookCatalogue.navigation(),
+  });
+}
+
+renderAlphabet();
     $(`.letter[data-bucket="${CSS.escape(activeBucket)}"]`)?.focus();
     loadCurrentView();
   },
@@ -178,17 +175,7 @@ const catalogAlphabet = createCatalogAlphabet({
   },
 });
 
-function renderAlphabet() {
-  const seriesNavigation = [..."#ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map((bucket) => ({
-    bucket,
-  }));
-  catalogAlphabet.configure({
-    jump: !collectionMode,
-    active: activeBucket,
-    navigation:
-      browseMode === "books" ? bookCatalogue.navigation() : seriesNavigation,
-  });
-}
+
 
 const publicationCatalogues = createPublicationCatalogues({
   $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager,
@@ -197,6 +184,12 @@ const publicationCatalogues = createPublicationCatalogues({
   getBrowseMode: () => browseMode, getSeriesLayout: () => seriesLayout,
   getItemLayout: () => itemLayout, getActiveBucket: () => activeBucket,
   onNavigationChange: renderAlphabet,
+  onSortChange: (sort) => {
+    // Leaving a sorted view for Title (the only jump order) drops the letter
+    // filter that only exists for the other sorts.
+    if (!sort) activeBucket = "";
+    renderAlphabet();
+  },
   setCurrentBucket: bucket => catalogAlphabet.setCurrent(bucket),
 });
 ({ books: bookCatalogue, series: seriesCatalogue, authors: authorCatalogue, continuing: continueCatalogue } = publicationCatalogues);
@@ -272,32 +265,38 @@ viewRoute = createViewRoute({
   },
 });
 
-catalogueToolbar = createCatalogueToolbar({
-  ...createModuleMenus({ createEditorMenu, document, fetchImpl: fetch, onChange: () => catalogueToolbar?.render() }), openSettings: () => viewController.show("settings"),
-  reflowCollection: () => collectionsController.reflow(),
+catalogueToolbar = createCatalogueToolbarFor({
+  document,
+  window: globalThis,
   $,
   $$,
   escapeHTML,
+  fetchImpl: fetch,
+  createEditorMenu,
   libraryState,
-  getCollectionMode: () => collectionMode,
-  setCollectionMode: (value) => (collectionMode = value),
-  getBrowseMode: () => browseMode,
-  getSeriesLayout: () => seriesLayout,
-  setSeriesLayout: (value) => (seriesLayout = value),
-  getItemLayout: () => itemLayout,
-  setItemLayout: (value) => (itemLayout = value),
-  isVideoLibrary,
-  isAudioLibrary: isPlannedAudioLibrary,
-  isDocumentLibrary,
-  isVaultLibrary: () => selectedLibraryKind() === "vault",
-  renderAlphabet,
-  loadCurrentView,
-  getActiveView: () => viewController.current(),
-  openHome: () => viewController.show("dashboard"),
-  openLibrary: () => viewController.show("library"),
-  onRendered: () => publicationDestinations.sync(),
+  collectionsController,
+  viewController,
+  getToolbar: () => catalogueToolbar,
+  publicationDestinations,
+  state: {
+    getCollectionMode: () => collectionMode,
+    setCollectionMode: (value) => (collectionMode = value),
+    getBrowseMode: () => browseMode,
+    getSeriesLayout: () => seriesLayout,
+    setSeriesLayout: (value) => (seriesLayout = value),
+    getItemLayout: () => itemLayout,
+    setItemLayout: (value) => (itemLayout = value),
+  },
+  helpers: {
+    isVideoLibrary,
+    isAudioLibrary: isPlannedAudioLibrary,
+    isDocumentLibrary,
+    isVaultLibrary: () => selectedLibraryKind() === "vault",
+    renderAlphabet,
+    loadCurrentView,
+    getActiveView: () => viewController.current(),
+  },
 });
-catalogueToolbar.bind();
 libraryLoader = createLibraryLoader({
   requestJSON,
   libraryVisibility,

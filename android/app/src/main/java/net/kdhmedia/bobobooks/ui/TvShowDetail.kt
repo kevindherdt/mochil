@@ -86,6 +86,9 @@ internal fun tvShowMeta(show: VideoShow): String = listOfNotNull(
     tvCount(show.count, "episode"),
 ).joinToString(" · ")
 
+/** Season 0 is the extras folder, labelled the same way the phone labels it. */
+internal fun tvSeasonLabel(season: Int): String = if (season == 0) "Specials" else "Season $season"
+
 internal fun tvEpisodeLabel(item: VideoItem): String = listOfNotNull(
     item.episode.takeIf { it > 0 }?.let { "S${item.season} · E$it" },
     item.durationSeconds.takeIf { it > 0 }?.let { "${(it / 60).toInt().coerceAtLeast(1)} min" },
@@ -173,6 +176,7 @@ internal fun TvShowDetail(
     var focusedEpisodeId by remember(show.sourceName, state.selectedSeason) { mutableStateOf<String?>(null) }
     val focusedEpisode = state.items.firstOrNull { it.id == focusedEpisodeId }
     val railState = rememberLazyListState()
+    val seasonsState = rememberLazyListState()
     val railFocus = remember { FocusRequester() }
     var synopsisOpen by remember(show.sourceName) { mutableStateOf(false) }
     val synopsisFocus = remember { FocusRequester() }
@@ -181,6 +185,12 @@ internal fun TvShowDetail(
     LaunchedEffect(focusedEpisodeId) {
         // Only matters on a window too short for the whole page; on a normal TV nothing scrolls.
         if (focusedEpisodeId != null) railOffset?.let { pageScroll.animateScrollTo(it) }
+    }
+    // Keep the current season on screen wherever it was chosen (a remote press, or a season the ViewModel restored),
+    // so the row never sits showing the wrong part of a long show.
+    LaunchedEffect(show.sourceName, state.selectedSeason) {
+        val index = show.seasons.indexOf(state.selectedSeason)
+        if (index >= 0) seasonsState.animateScrollToItem(index)
     }
     val target = tvShowPlayTarget(state.items)
     val title = tvCleanTitle(show.name)
@@ -276,8 +286,18 @@ internal fun TvShowDetail(
                                         compact = true,
                                     )
                                 }
-                                if (show.seasons.size > 1) show.seasons.forEach { season ->
-                                    TvPill("Season $season", selected = state.selectedSeason == season, onClick = { onSeason(season) }, compact = true)
+                                // A lazy row, not a plain row: on a 20-season show a plain row laid the later pills out past
+                                // the screen edge, where the remote could still land on them but nothing scrolled, so those
+                                // seasons were unreachable. A LazyRow keeps its items scrollable and follows the focus.
+                                if (show.seasons.size > 1) LazyRow(
+                                    Modifier.weight(1f),
+                                    state = seasonsState,
+                                    contentPadding = PaddingValues(end = 24.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    items(show.seasons, key = { "season-$it" }) { season ->
+                                        TvPill(tvSeasonLabel(season), selected = state.selectedSeason == season, onClick = { onSeason(season) }, compact = true)
+                                    }
                                 }
                             }
                             LazyRow(

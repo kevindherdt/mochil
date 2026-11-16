@@ -84,7 +84,7 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) catalog(w http.ResponseWriter, r *http.Request) {
-	books := s.store.Books()
+	books := publishedBooks(s.store)
 	title := s.cfg.LibraryName
 	if title == "" {
 		title = "Library"
@@ -104,7 +104,7 @@ func (s *Server) catalog(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) series(w http.ResponseWriter, r *http.Request) {
-	books := s.store.Books()
+	books := publishedBooks(s.store)
 	bucket := strings.ToUpper(r.URL.Query().Get("bucket"))
 	name := r.URL.Query().Get("name")
 	if bucket == "" {
@@ -139,7 +139,7 @@ func (s *Server) series(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) authors(w http.ResponseWriter, r *http.Request) {
-	books := s.store.Books()
+	books := publishedBooks(s.store)
 	bucket := strings.ToUpper(r.URL.Query().Get("bucket"))
 	name := r.URL.Query().Get("name")
 	if bucket == "" {
@@ -179,7 +179,7 @@ func (s *Server) authors(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) titles(w http.ResponseWriter, r *http.Request) {
-	books := s.store.Books()
+	books := publishedBooks(s.store)
 	bucket := strings.ToUpper(r.URL.Query().Get("bucket"))
 	if bucket == "" {
 		s.bucketFeed(w, "Titles", "/titles", books, func(b catalog.Book) string { return b.Title })
@@ -195,7 +195,9 @@ func (s *Server) titles(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) recent(w http.ResponseWriter, _ *http.Request) {
-	books := s.store.Books()
+	// publishedBooks is read-only and shared with the store: sort a copy, or
+	// this feed would reorder the catalogue under every other request.
+	books := append([]catalog.Book(nil), publishedBooks(s.store)...)
 	sort.Slice(books, func(i, j int) bool { return books[i].Modified.After(books[j].Modified) })
 	if len(books) > 100 {
 		books = books[:100]
@@ -205,7 +207,7 @@ func (s *Server) recent(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
-	books := s.store.Books()
+	books := publishedBooks(s.store)
 	matches := make([]catalog.Book, 0)
 	if q != "" {
 		for _, b := range books {

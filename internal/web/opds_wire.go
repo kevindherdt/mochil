@@ -64,7 +64,13 @@ func (s *Server) openSearch(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) feed(title, id string, books []catalog.Book) Feed {
-	feed := Feed{XMLNS: "http://www.w3.org/2005/Atom", ID: id, Title: title, Updated: updated(books), Links: []Link{{Rel: "start", Href: s.catalogHref(""), Type: atomType + "navigation"}}}
+	return s.feedUpdated(title, id, updated(books))
+}
+
+// feedUpdated builds a feed from a timestamp the caller already resolved, for a
+// handler that has the catalogue's newest modification without its books.
+func (s *Server) feedUpdated(title, id, when string) Feed {
+	feed := Feed{XMLNS: "http://www.w3.org/2005/Atom", ID: id, Title: title, Updated: when, Links: []Link{{Rel: "start", Href: s.catalogHref(""), Type: atomType + "navigation"}}}
 	if s.cfg.PageStreaming {
 		feed.XMLNSPSE = "http://vaemendis.net/opds-pse/ns"
 	}
@@ -88,8 +94,13 @@ func updated(books []catalog.Book) string {
 			latest = book.Modified
 		}
 	}
-	// An empty catalogue is a first-run state, not a 1970 archive: readers treat an epoch-dated feed
-	// as a broken server, and anything caching by date would keep asking for it.
+	return updatedAt(latest)
+}
+
+// updatedAt formats a feed timestamp. An empty catalogue is a first-run state,
+// not a 1970 archive: readers treat an epoch-dated feed as a broken server, and
+// anything caching by date would keep asking for it.
+func updatedAt(latest time.Time) string {
 	if latest.IsZero() {
 		latest = time.Now()
 	}

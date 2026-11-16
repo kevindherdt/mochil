@@ -479,11 +479,10 @@ class EpubReaderActivity : FragmentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         publication?.close()
-        // flushScope outlives lifecycleScope on purpose: onPause's position flush (bounded by
-        // FLUSH_TIMEOUT_MILLIS) must survive a quick pause/resume without being torn down early.
-        // But once the activity is actually destroyed there is nothing left to flush for, so cancel
-        // it explicitly here instead of leaving it to the 8s timeout (or GC) to notice.
-        flushScope.cancel()
+        // No flushScope.cancel() here: onPause launches the position flush on this scope, so cancelling it as the
+        // activity goes away threw away the one save that matters — the reader closed before the debounce fired, the
+        // local position was already written by saveNow, and the server kept the old spot for the next device. The
+        // flush is bounded by FLUSH_TIMEOUT_MILLIS and swallows its own failures, so letting it finish costs nothing.
     }
 
     companion object {
