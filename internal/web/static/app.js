@@ -144,12 +144,8 @@ const isPlannedAudioLibrary = () =>
 const isDocumentLibrary = () =>
   ["documents", "vault"].includes(selectedLibraryKind());
 
-const alphabetBuckets = [..."#ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
-const catalogAlphabet = createCatalogAlphabet({
-  element: $("#alphabet"),
-  onFilter: (bucket) => {
-    activeBucket = bucket;
-    function renderAlphabet() {
+// Under a non-title sort the rail filters by letter instead of jumping to offsets.
+function renderAlphabet() {
   configureAlphabetRail(catalogAlphabet, {
     collectionMode,
     browseMode,
@@ -160,7 +156,12 @@ const catalogAlphabet = createCatalogAlphabet({
   });
 }
 
-renderAlphabet();
+const alphabetBuckets = [..."#ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const catalogAlphabet = createCatalogAlphabet({
+  element: $("#alphabet"),
+  onFilter: (bucket) => {
+    activeBucket = bucket;
+    renderAlphabet();
     $(`.letter[data-bucket="${CSS.escape(activeBucket)}"]`)?.focus();
     loadCurrentView();
   },
