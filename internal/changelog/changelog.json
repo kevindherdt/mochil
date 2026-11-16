@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "2026.11.136",
+   "date": "2026-11-16",
+   "fixed": [
+    "Switching a manga or comic between Paged and Webtoon keeps your place instead of unexpectedly changing the saved page while images load.",
+    "In Paged mode, Width lets you scroll tall pages vertically, while Fit keeps the whole page visible."
+   ]
+  },
+  {
    "component": "web",
    "version": "2026.11.107",
    "date": "2026-11-16",

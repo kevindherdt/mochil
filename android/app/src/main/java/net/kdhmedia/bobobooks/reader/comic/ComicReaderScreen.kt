@@ -3,6 +3,12 @@ package net.kdhmedia.bobobooks.reader.comic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import androidx.compose.ui.input.key.KeyEventType
@@ -13,9 +19,13 @@ import net.kdhmedia.bobobooks.reader.ReaderPageTurn
 import net.kdhmedia.bobobooks.reader.FixedLayoutLocalProgressStore
 import net.kdhmedia.bobobooks.reader.FixedLayoutReaderKind
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,7 +75,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 
 private enum class ComicMode { Paged, Webtoon }
-private enum class PageFit { Fit, Width, Stretch }
+internal enum class PageFit { Fit, Width, Stretch }
 
 @Composable
 fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, requestedPage: Int? = null, onRequestedPageConsumed: () -> Unit = {}, onReady: (Int, Int) -> Unit = { _, _ -> }, onPage: (Int) -> Unit = {}, onClose: () -> Unit, onNextChapter: (() -> Unit)? = null, pageTurns: Flow<ReaderPageTurn>, controlRequests: Flow<Unit> = emptyFlow()) {
@@ -87,8 +97,8 @@ fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, r
     var pageFit by remember { mutableStateOf(runCatching { PageFit.valueOf(preferences.getString("page_fit", PageFit.Fit.name)!!) }.getOrDefault(PageFit.Fit)) }
     var fitMenuExpanded by remember { mutableStateOf(false) }
     var chromeVisible by remember { mutableStateOf(false) }
-    val savedPage = localProgress.load(progressKey, archive.pageCount - 1)
-    var currentPage by remember { mutableIntStateOf(savedPage) }
+    val savedPage = remember(progressKey, archive) { localProgress.load(progressKey, archive.pageCount - 1) }
+    var currentPage by remember(progressKey, archive) { mutableIntStateOf(savedPage) }
     var finished by remember { mutableStateOf(preferences.getBoolean("finished:$progressKey", false)) }
     LaunchedEffect(progressKey, archive.pageCount) { onReady(archive.pageCount, savedPage) }
 
@@ -108,7 +118,7 @@ fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, r
         if (archive.pageCount == 0) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No supported images were found in this comic.") }
         } else if (mode == ComicMode.Paged) {
-            PagedComic(archive, progressKey, savedPage, requestedPage, onRequestedPageConsumed, rightToLeft, pageFit, pageTurns, { chromeVisible = !chromeVisible }) {
+            PagedComic(archive, progressKey, currentPage, requestedPage, onRequestedPageConsumed, rightToLeft, pageFit, pageTurns, { chromeVisible = !chromeVisible }) {
                 currentPage = it
                 onPage(it)
                 if (it == archive.pageCount - 1) {
@@ -119,7 +129,7 @@ fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, r
                 localProgress.save(progressKey, it)
             }
         } else {
-            WebtoonComic(archive, progressKey, savedPage, requestedPage, onRequestedPageConsumed, pageTurns, { chromeVisible = !chromeVisible }) {
+            WebtoonComic(archive, progressKey, currentPage, requestedPage, onRequestedPageConsumed, pageTurns, { chromeVisible = !chromeVisible }, onPage = {
                 currentPage = it
                 onPage(it)
                 if (it == archive.pageCount - 1) {
@@ -128,7 +138,7 @@ fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, r
                     preferences.edit().putBoolean("finished:$progressKey", true).apply()
                 }
                 localProgress.save(progressKey, it)
-            }
+            })
         }
         MotionVisibility(chromeVisible, modifier = Modifier.align(Alignment.TopCenter)) {
             ReaderToolbar(
@@ -219,37 +229,84 @@ private fun ReaderToolbar(
 }
 
 @Composable
-private fun PagedComic(archive: ComicPageSource, cacheKeyPrefix: String, initialPage: Int, requestedPage: Int?, onRequestedPageConsumed: () -> Unit, rightToLeft: Boolean, pageFit: PageFit, pageTurns: Flow<ReaderPageTurn>, onTap: () -> Unit, onPage: (Int) -> Unit) {
-    val pager = rememberPagerState(initialPage = initialPage, pageCount = { archive.pageCount })
+internal fun PagedComic(archive: ComicPageSource, cacheKeyPrefix: String, initialPage: Int, requestedPage: Int?, onRequestedPageConsumed: () -> Unit, rightToLeft: Boolean, pageFit: PageFit, pageTurns: Flow<ReaderPageTurn>, onTap: () -> Unit, pager: androidx.compose.foundation.pager.PagerState = rememberPagerState(initialPage = initialPage, pageCount = { archive.pageCount }), onPage: (Int) -> Unit) {
+    val pendingRequest by rememberUpdatedState(requestedPage)
+    val reportPage by rememberUpdatedState(onPage)
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.distinctUntilChanged().collect(onPage)
+        snapshotFlow { if (pendingRequest == null) pager.settledPage else null }
+            .distinctUntilChanged().filterNotNull().collect { reportPage(it) }
     }
     LaunchedEffect(pager, pageTurns) { pageTurns.collect { turn ->
         val destination = (pager.currentPage + if (turn == ReaderPageTurn.Next) 1 else -1).coerceIn(0, archive.pageCount - 1)
-        if (destination != pager.currentPage) pager.scrollToPage(destination)
+        if (destination != pager.currentPage) supervisorScope { launch { pager.scrollToPage(destination) }.join() }
     } }
-    LaunchedEffect(requestedPage) { requestedPage?.let { pager.scrollToPage(it.coerceIn(0, archive.pageCount - 1)); onRequestedPageConsumed() } }
+    LaunchedEffect(pager, requestedPage) { requestedPage?.let {
+        val target = it.coerceIn(0, archive.pageCount - 1)
+        retryRequestedScroll({ pager.scrollToPage(target) }, { pager.settledPage == target && !pager.isScrollInProgress })
+        onRequestedPageConsumed()
+    } }
     HorizontalPager(
         state = pager,
         modifier = Modifier.fillMaxSize().pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) },
         reverseLayout = rightToLeft,
         beyondViewportPageCount = 1,
-    ) { page -> ComicPage(archive, cacheKeyPrefix, page, Modifier.fillMaxSize(), pageFit.contentScale) }
+    ) { page ->
+        if (pageFit == PageFit.Width) {
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                ComicPage(archive, cacheKeyPrefix, page, Modifier.fillMaxWidth(), pageFit.contentScale)
+            }
+        } else {
+            ComicPage(archive, cacheKeyPrefix, page, Modifier.fillMaxSize(), pageFit.contentScale)
+        }
+    }
 }
 
 @Composable
-private fun WebtoonComic(archive: ComicPageSource, cacheKeyPrefix: String, initialPage: Int, requestedPage: Int?, onRequestedPageConsumed: () -> Unit, pageTurns: Flow<ReaderPageTurn>, onTap: () -> Unit, onPage: (Int) -> Unit) {
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = initialPage)
+internal fun WebtoonComic(archive: ComicPageSource, cacheKeyPrefix: String, initialPage: Int, requestedPage: Int?, onRequestedPageConsumed: () -> Unit, pageTurns: Flow<ReaderPageTurn>, onTap: () -> Unit, onPage: (Int) -> Unit, list: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(initialFirstVisibleItemIndex = initialPage), pageContent: @Composable (Int, Modifier) -> Unit = { page, loading -> ComicPage(archive, cacheKeyPrefix, page, Modifier.fillMaxWidth(), ContentScale.FillWidth, loading) }) {
+    val pendingRequest by rememberUpdatedState(requestedPage)
+    val reportPage by rememberUpdatedState(onPage)
     LaunchedEffect(list) {
-        snapshotFlow { list.firstVisibleItemIndex }.distinctUntilChanged().collect(onPage)
+        snapshotFlow { if (pendingRequest == null) list.firstVisibleItemIndex else null }
+            .distinctUntilChanged().filterNotNull().collect { reportPage(it) }
+    }
+    LaunchedEffect(list, requestedPage) {
+        requestedPage?.let {
+            val target = it.coerceIn(0, archive.pageCount - 1)
+            retryRequestedScroll({ list.scrollToItem(target) }, { list.firstVisibleItemIndex == target && !list.isScrollInProgress })
+            onRequestedPageConsumed()
+        }
     }
     LaunchedEffect(list, pageTurns) { pageTurns.collect { turn ->
         val destination = (list.firstVisibleItemIndex + if (turn == ReaderPageTurn.Next) 1 else -1).coerceIn(0, archive.pageCount - 1)
-        if (destination != list.firstVisibleItemIndex) list.scrollToItem(destination)
+        if (destination != list.firstVisibleItemIndex) {
+            supervisorScope { launch { list.scrollToItem(destination) }.join() }
+        }
     } }
-    LaunchedEffect(requestedPage) { requestedPage?.let { list.scrollToItem(it.coerceIn(0, archive.pageCount - 1)); onRequestedPageConsumed() } }
-    LazyColumn(Modifier.fillMaxSize().pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) }, state = list) {
-        items(archive.pageCount, key = { it }) { page -> ComicPage(archive, cacheKeyPrefix, page, Modifier.fillMaxWidth(), ContentScale.FillWidth) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val viewportHeight = maxHeight
+        LazyColumn(Modifier.fillMaxSize().pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) }, state = list) {
+            items(archive.pageCount, key = { it }) { page ->
+                // A short final image must still be scrollable to its own index.
+                if (page == archive.pageCount - 1) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = viewportHeight)) {
+                        pageContent(page, Modifier.fillParentMaxHeight())
+                    }
+                } else {
+                    pageContent(page, Modifier.fillParentMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+// Gesture mutations may cancel an attempt without cancelling its owning effect.
+// Replacement/disposal cancels the owner and therefore every retry.
+private suspend fun retryRequestedScroll(scroll: suspend () -> Unit, reached: () -> Boolean) {
+    while (currentCoroutineContext().isActive) {
+        var completed = false
+        supervisorScope { launch { scroll(); completed = true }.join() }
+        if (completed && reached()) return
+        delay(50)
     }
 }
 
@@ -266,18 +323,19 @@ private val PageFit.contentScale: ContentScale get() = when (this) {
 }
 
 @Composable
-private fun ComicPage(archive: ComicPageSource, cacheKeyPrefix: String, page: Int, modifier: Modifier, scale: ContentScale) {
+private fun ComicPage(archive: ComicPageSource, cacheKeyPrefix: String, page: Int, modifier: Modifier, scale: ContentScale, loadingModifier: Modifier = Modifier) {
     var retryToken by remember(archive, page) { mutableIntStateOf(0) }
+    var imageLoaded by remember(archive, page, retryToken) { mutableStateOf(false) }
     val result by produceState<Result<ByteArray>?>(null, archive, page, retryToken) {
         value = withContext(Dispatchers.IO) { runCatching { archive.page(page) } }
     }
     val bytes = result?.getOrNull()
     if (result == null) {
-        Box(modifier, contentAlignment = Alignment.Center) {
+        Box(modifier.then(loadingModifier), contentAlignment = Alignment.Center) {
             if (LocalReduceMotion.current) CircularProgressIndicator(progress = { 1f }) else CircularProgressIndicator()
         }
     } else if (bytes == null) {
-        Box(modifier, contentAlignment = Alignment.Center) {
+        Box(modifier.then(loadingModifier), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("This page could not be loaded.", color = Color.White)
                 TextButton(onClick = { retryToken++ }) { Text("Retry") }
@@ -301,7 +359,8 @@ private fun ComicPage(archive: ComicPageSource, cacheKeyPrefix: String, page: In
             model = request,
             contentDescription = "Page ${page + 1}",
             contentScale = scale,
-            modifier = modifier,
+            onSuccess = { imageLoaded = true },
+            modifier = modifier.then(if (imageLoaded) Modifier else loadingModifier),
         )
     }
 }
