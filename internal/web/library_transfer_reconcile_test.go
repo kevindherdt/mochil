@@ -42,6 +42,10 @@ func brokenReadingServer(t *testing.T) (*multiServer, *transferJournal, string, 
 	if _, err := store.Put("default", reading.Position{LibraryID: "books", BookID: "a1", Fraction: .4}, 0); err != nil {
 		t.Fatal(err)
 	}
+	// The save is coalesced; the file only exists once it is flushed.
+	if err := store.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}

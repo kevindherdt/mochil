@@ -95,6 +95,9 @@ func TestReadingStatePersistenceConflictFinishAndRestore(t *testing.T) {
 		t.Fatalf("restore: %+v %v", restored, err)
 	}
 
+	if err := store.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	reloaded, err := reading.Open(path)
 	if err != nil {
 		t.Fatal(err)

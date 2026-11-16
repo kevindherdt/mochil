@@ -2,7 +2,7 @@ import { mountCollectionDialog } from './collection-dialog-template.js?v=4'
 import { describeRule, fillRule, readRule } from './smart-collection-form.js?v=2'
 import { attachSuggestions } from './field-suggestions.js?v=3'
 
-export function createCollections({ document, $, $$, escapeHTML, requestJSON, bookMarkup, installCoverFallbacks, getSelectedLibrary, getItemLayout, isActive, abortBrowse }) {
+export function createCollections({ document, $, $$, escapeHTML, requestJSON, bookMarkup, installCoverFallbacks, getSelectedLibrary, getItemLayout, isActive, abortBrowse, createBoundedWindow, createContinuousPager, releaseCovers = () => {} }) {
 mountCollectionDialog(document)
 let collections = []
 let pendingMembers = []
@@ -76,14 +76,101 @@ let pendingOpen = ''
 let viewRequest = 0
 let pendingDetail = ''
 let pendingOverview = false
+
+// A collection can hold thousands of books, so its detail is a window like the
+// shelf: one page at a time, and the DOM trimmed to the same ceiling. Without
+// the injected helpers (tests, older dependency) it degrades to one flat page.
+const COLLECTION_PAGE_SIZE = 120
+const COLLECTION_WINDOW_MAXIMUM = 600
+const COLLECTION_WINDOW_TRIM = 120
+const inertWindow = () => ({ reset() {}, begin: () => ({}), finish: () => ({ start: 0, end: 0 }) })
+let detail = null
+
 const announcePlace = () => document.defaultView?.dispatchEvent(new Event('bobobooks:place'))
 function openOnLoad(id) { pendingOpen = id || '' }
 function openId() { return $('#collection-index').hidden ? '' : $('#collection-index').dataset.open || '' }
+
+function closeDetail() {
+  if (!detail) return
+  detail.pager?.disconnect()
+  detail = null
+}
+
+function collectionTotal(page, fallback) {
+  const header = page?.response?.headers?.get?.('X-Total-Count')
+  if (header === null || header === undefined || header === '') return fallback
+  const total = Number(header)
+  return Number.isFinite(total) && total >= 0 ? total : fallback
+}
+
+function detailShell(collection, books, total) {
+  const layout = getItemLayout()
+  return `<div class="series-focus-head"><button class="back-button" aria-label="Back to collections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(collection.name)}</h2><p class="collection-detail-count">${total} ${total === 1 ? 'book' : 'books'}</p></div></div><div class="collection-detail"><div class="virtual-spacer collection-top-spacer" aria-hidden="true"></div><div class="grid book-grid${layout === 'list' ? ' book-list' : ''}">${books.map(book => bookMarkup(book, layout)).join('')}</div><div class="pagination-sentinel collection-sentinel" aria-hidden="true"></div><button type="button" class="load-more collection-more" hidden>Load more books</button><div class="virtual-spacer collection-bottom-spacer" aria-hidden="true"></div></div>`
+}
+
+function paintDetailCount() {
+  if (!detail) return
+  const label = `${detail.total} ${detail.total === 1 ? 'book' : 'books'}`
+  $('#status').textContent = label
+  const count = detail.root.querySelector?.('.collection-detail-count')
+  if (count) count.textContent = label
+}
+
+function installDetailPager(state) {
+  if (typeof createContinuousPager !== 'function') return
+  const sentinel = state.root.querySelector?.('.collection-sentinel')
+  const button = state.root.querySelector?.('.collection-more')
+  if (!sentinel || !button) return
+  state.pager?.disconnect()
+  state.pager = createContinuousPager({
+    sentinel, button, label: 'books',
+    canLoad: () => detail === state && state.startOffset + state.books.length < state.total && isActive() && !state.root.hidden && state.root.dataset.open === state.id,
+    load: () => loadMoreCollection(state),
+  })
+}
+
+// Append the next page below the last card. The bounded window keeps the DOM at
+// COLLECTION_WINDOW_MAXIMUM cards by dropping the oldest rows off the top (and
+// its spacer absorbs their height, so the reading position does not jump).
+async function loadMoreCollection(state) {
+  if (state.continuation) return state.continuation
+  const offset = state.startOffset + state.books.length
+  if (offset >= state.total) return false
+  state.continuation = (async () => {
+    try {
+      const page = await requestJSON(`/api/collections/${encodeURIComponent(state.id)}/books?limit=${COLLECTION_PAGE_SIZE}&offset=${offset}`)
+      if (detail !== state) return false
+      const books = page.data || []
+      if (!books.length) { state.total = offset; paintDetailCount(); return false }
+      const insertion = state.window.begin('append')
+      state.grid.insertAdjacentHTML('beforeend', books.map(book => bookMarkup(book, getItemLayout())).join(''))
+      const removed = state.window.finish(insertion)
+      state.books.push(...books)
+      if (removed.start) { state.books.splice(0, removed.start); state.startOffset += removed.start }
+      if (removed.end) state.books.splice(-removed.end, removed.end)
+      state.total = collectionTotal(page, Math.max(state.total, state.startOffset + state.books.length))
+      paintDetailCount()
+      installCoverFallbacks(state.grid)
+      installCollectionActions(state.grid)
+      return true
+    } catch (error) {
+      if (detail === state) $('#status').textContent = `Could not load more books: ${error.message}`
+      return false
+    } finally {
+      state.continuation = null
+      if (detail === state) state.pager?.refresh()
+    }
+  })()
+  return state.continuation
+}
+
 async function loadCollections() {
   const request = ++viewRequest
   pendingDetail = ''
   pendingOverview = true
   syncSaveSearch(false)
+  closeDetail()
+  releaseCovers($('#collection-index'))
   abortBrowse(); $('#series-index').hidden = true; $('#book-catalog').hidden = true; $('#collection-index').hidden = false; $('#alphabet').hidden = true; $('#status').textContent = 'Opening collections…'
   const library = getSelectedLibrary()
   const isCurrent = () => request === viewRequest && library === getSelectedLibrary() && isActive() && !$('#collection-index').hidden
@@ -94,9 +181,39 @@ async function openCollection(id) {
   pendingDetail = id
   pendingOverview = false
   const library = getSelectedLibrary()
-  const isCurrent = () => request === viewRequest && library === getSelectedLibrary() && isActive() && !$('#collection-index').hidden
-  const collection = collections.find(c => c.id === id); $('#status').textContent = `Opening ${collection.name}…`
-  try { const data = (await requestJSON(`/api/collections/${encodeURIComponent(id)}/books`)).data; if (!isCurrent()) return; $('#status').textContent = `${data.length} ${data.length === 1 ? 'book' : 'books'}`; $('#collection-index').innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to collections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(collection.name)}</h2><p>${data.length} books</p></div></div><div class="grid book-grid ${getItemLayout() === 'list' ? 'book-list' : ''}">${data.map(book => bookMarkup(book,getItemLayout())).join('')}</div>`; $('#collection-index').dataset.open = id; announcePlace(); $('.collection-index .back-button').onclick=loadCollections; installCoverFallbacks($('#collection-index')); installCollectionActions($('#collection-index')) } catch(error) { if (isCurrent()) $('#status').textContent = error.message } finally { if (request === viewRequest) pendingDetail = '' }
+  const root = $('#collection-index')
+  const isCurrent = () => request === viewRequest && library === getSelectedLibrary() && isActive() && !root.hidden
+  const collection = collections.find(c => c.id === id)
+  $('#status').textContent = `Opening ${collection?.name || 'collection'}…`
+  closeDetail()
+  releaseCovers(root)
+  try {
+    const page = await requestJSON(`/api/collections/${encodeURIComponent(id)}/books?limit=${COLLECTION_PAGE_SIZE}&offset=0`)
+    if (!isCurrent()) return
+    const books = page.data || []
+    const total = collectionTotal(page, books.length)
+    root.innerHTML = detailShell(collection, books, total)
+    root.dataset.open = id
+    const grid = root.querySelector?.('.book-grid')
+    const state = { id, root, grid, total, startOffset: 0, books: books.slice(), loading: false, continuation: null, pager: null, window: inertWindow() }
+    if (grid && typeof createBoundedWindow === 'function') {
+      state.window = createBoundedWindow({
+        container: grid,
+        topSpacer: root.querySelector('.collection-top-spacer'),
+        bottomSpacer: root.querySelector('.collection-bottom-spacer'),
+        maximum: COLLECTION_WINDOW_MAXIMUM,
+        trim: COLLECTION_WINDOW_TRIM,
+        onRemove: nodes => nodes.forEach(node => releaseCovers(node)),
+      })
+    }
+    detail = state
+    paintDetailCount()
+    if (state.startOffset + state.books.length < state.total) installDetailPager(state)
+    announcePlace(); $('.collection-index .back-button').onclick = loadCollections
+    installCoverFallbacks(root); installCollectionActions(root)
+  } catch (error) {
+    if (isCurrent()) $('#status').textContent = error.message
+  } finally { if (request === viewRequest) pendingDetail = '' }
 }
 
 function bind() {

@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.StateFlow
 import net.kdhmedia.bobobooks.audio.AudioGroup
 import net.kdhmedia.bobobooks.audio.AudioTrack
 import net.kdhmedia.bobobooks.audio.MusicGrouping
@@ -34,6 +35,7 @@ import net.kdhmedia.bobobooks.audio.MusicLayout
 import net.kdhmedia.bobobooks.audio.MusicState
 import net.kdhmedia.bobobooks.catalogue.BookSummary
 import net.kdhmedia.bobobooks.catalogue.AuthorSummary
+import net.kdhmedia.bobobooks.catalogue.DownloadQueueItem
 import net.kdhmedia.bobobooks.catalogue.LibraryState
 import net.kdhmedia.bobobooks.catalogue.LibrarySummary
 import net.kdhmedia.bobobooks.catalogue.PublicationCollection
@@ -90,7 +92,7 @@ fun LibraryScreen(
     onRetrySeries: () -> Unit,
     onReadBook: (BookSummary) -> Unit,
     onQueueBook: (BookSummary) -> Unit,
-    queuedBook: (BookSummary) -> Boolean,
+    downloadQueue: StateFlow<List<DownloadQueueItem>>,
     onCloseBook: () -> Unit,
     onSearchPublications: (String) -> Unit,
     onPublicationBucket: (String) -> Unit,
@@ -195,7 +197,7 @@ fun LibraryScreen(
                     onRetrySeries = onRetrySeries,
                     onReadBook = onReadBook,
                     onQueueBook = onQueueBook,
-                    queuedBook = queuedBook,
+                    downloadQueue = downloadQueue,
                     onCloseBook = onCloseBook,
                     onSearch = onSearchPublications,
                     onBucket = onPublicationBucket,

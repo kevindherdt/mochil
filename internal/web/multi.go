@@ -229,14 +229,25 @@ type multiServer struct {
 
 type managedHandler struct {
 	http.Handler
-	close     func()
-	reconcile func()
+	close        func()
+	reconcile    func()
+	flushReading func() error
 }
 
 func (h *managedHandler) Close() {
 	if h.close != nil {
 		h.close()
 	}
+}
+
+// FlushReadingState puts pending reading progress on disk. A live settings
+// reload builds a second server that opens the same state file before the old
+// one is closed, so the pending window must be written first.
+func (h *managedHandler) FlushReadingState() error {
+	if h.flushReading == nil {
+		return nil
+	}
+	return h.flushReading()
 }
 
 // ReconcileTransfers lets the process's scan scheduler finish interrupted
@@ -341,10 +352,18 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		})
 	}
 	built = true
-	return &managedHandler{Handler: handler, close: m.close, reconcile: m.reconcileTransfers}, nil
+	return &managedHandler{Handler: handler, close: m.close, reconcile: m.reconcileTransfers, flushReading: m.flushReading}, nil
 }
 
 func (m *multiServer) close() {
+	// Reading progress is written in the background, so shutdown has to put the
+	// last window on disk itself. Everything below only stops goroutines; this
+	// is the one store whose data would otherwise be lost silently.
+	if m.reading != nil {
+		if err := m.reading.Close(); err != nil {
+			slog.Error("reading progress could not be saved at shutdown", "error", err)
+		}
+	}
 	if m.narration != nil {
 		m.narration.Close()
 	}
@@ -372,6 +391,15 @@ func (m *multiServer) close() {
 	if m.hls != nil {
 		m.hls.Close()
 	}
+}
+
+// flushReading writes pending reading progress without stopping the writer; see
+// managedHandler.FlushReadingState.
+func (m *multiServer) flushReading() error {
+	if m.reading == nil {
+		return nil
+	}
+	return m.reading.Flush()
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

@@ -11,8 +11,13 @@ import (
 	"opdshelf/internal/reading"
 )
 
-// Characterizes the current non-atomic behavior; this is not a desired guarantee.
-func TestPluginProgressReadingFailureCanLeaveDurableKoSyncMirror(t *testing.T) {
+// The reading store acknowledges progress in memory and writes it in the
+// background, while the KoSync mirror is written immediately. They can
+// therefore diverge: this pins what that looks like -- the progress request
+// succeeds, the mirror is durable, and the reading failure is reported by the
+// store and retried, never answered as a 500 that would make the plugin resend
+// a position the server has already accepted.
+func TestPluginProgressKeepsTheKoSyncMirrorWhenTheReadingStoreCannotSave(t *testing.T) {
 	server, token := browseTestServer(t)
 	dir := t.TempDir()
 	readingPath := filepath.Join(dir, "reading.json")
@@ -24,6 +29,9 @@ func TestPluginProgressReadingFailureCanLeaveDurableKoSyncMirror(t *testing.T) {
 	server.readingSync = reading.NewSyncCoordinator(store)
 	document := strings.Repeat("cd", 16)
 	if _, err := server.readingSync.Link("reader", "books", "a1", document); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Flush(); err != nil {
 		t.Fatal(err)
 	}
 	syncPath := filepath.Join(dir, "kosync.json")
@@ -45,12 +53,14 @@ func TestPluginProgressReadingFailureCanLeaveDurableKoSyncMirror(t *testing.T) {
 	request.Header.Set("Authorization", "Bearer "+token)
 	response := httptest.NewRecorder()
 	server.koReaderPlugin(response, request)
-	if response.Code != http.StatusInternalServerError {
+	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", response.Code, response.Body.String())
 	}
-	position, _ := store.Get("reader", "books", "a1")
-	if position.Fraction != 0 {
-		t.Fatalf("reading state unexpectedly updated: %+v", position)
+	if position, _ := store.Get("reader", "books", "a1"); position.Fraction != 0.4 {
+		t.Fatalf("the acknowledged position was dropped: %+v", position)
+	}
+	if err := store.Flush(); err == nil {
+		t.Fatal("the unreadable reading state was not reported by the store")
 	}
 	reopened, err := newKoSyncStore(syncPath, false)
 	if err != nil {

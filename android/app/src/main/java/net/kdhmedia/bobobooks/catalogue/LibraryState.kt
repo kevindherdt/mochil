@@ -39,8 +39,6 @@ data class LibraryState(
     val openingDone: Long = 0,
     val openingTotal: Long = 0,
     val openError: String? = null,
-    /** Books waiting to be fetched, in the order the reader added them; one at a time. */
-    val downloadQueue: List<DownloadQueueItem> = emptyList(),
     val downloadedOnly: Boolean = false,
     val downloadedBooks: List<BookSummary> = emptyList(),
     val offlineOnly: Boolean = false,

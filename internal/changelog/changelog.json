@@ -2,6 +2,25 @@
  "entries": [
   {
    "component": "android",
+   "version": "2026.11.142",
+   "date": "2026-11-16",
+   "changes": [
+    "Downloading a book no longer makes the shelf stutter: the progress bar updates on its own, instead of redrawing the whole library several times a second while something downloads.",
+    "A finished download still updates the shelf immediately, so Downloaded and the queue behave as before."
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.113",
+   "date": "2026-11-16",
+   "changes": [
+    "A collection with thousands of books opens the same way a library does: one page at a time, loading more as you scroll, instead of drawing everything at once.",
+    "\"Select all\" is now \"Select loaded (N)\" and says in its tooltip that it takes only the books loaded on screen.",
+    "Saving reading progress no longer interrupts the rest of the app: the position is kept in memory and written once every second and a half, so browsing a large library stays responsive while you read (a hard stop can lose at most that second and a half, and a normal shutdown writes everything first)."
+   ]
+  },
+  {
+   "component": "android",
    "version": "2026.11.141",
    "date": "2026-11-16",
    "changes": [

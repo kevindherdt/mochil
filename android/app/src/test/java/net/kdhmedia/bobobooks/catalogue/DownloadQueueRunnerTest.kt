@@ -35,7 +35,6 @@ class DownloadQueueRunnerTest {
                 if (item.id == "b") Result.failure(IllegalStateException("the server refused it"))
                 else Result.success(Unit)
             },
-            onChanged = {},
         )
 
         assertTrue(runner.enqueue(book("a")))
@@ -71,7 +70,6 @@ class DownloadQueueRunnerTest {
                 if (item.id == "a") throw IllegalStateException("the reader blew up")
                 Result.success(Unit)
             },
-            onChanged = {},
         )
         runner.enqueue(book("a"))
         runner.enqueue(book("b"))
@@ -86,7 +84,6 @@ class DownloadQueueRunnerTest {
         val runner = DownloadQueueRunner(
             scope = this,
             fetch = { _, _ -> delay(50); Result.success(Unit) },
-            onChanged = {},
         )
         runner.enqueue(book("a"))
         delay(300)
@@ -102,7 +99,7 @@ class DownloadQueueRunnerTest {
 
     @Test
     fun `the same book is not queued twice while it is still pending`() = runBlocking {
-        val runner = DownloadQueueRunner(this, fetch = { _, _ -> Result.success(Unit) }, onChanged = {})
+        val runner = DownloadQueueRunner(this, fetch = { _, _ -> Result.success(Unit) })
         assertTrue(runner.enqueue(book("a")))
         assertTrue("a duplicate is refused", !runner.enqueue(book("a")))
         assertEquals(1, runner.queue.value.size)

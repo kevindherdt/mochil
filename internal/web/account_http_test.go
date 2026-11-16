@@ -294,6 +294,9 @@ func TestInterruptedAccountDeletionRemainsDisabledAndCanBeRetried(t *testing.T) 
 	readingPath := filepath.Join(directory, "reading.json")
 	readingStore, _ := reading.Open(readingPath)
 	_, _ = readingStore.Put(reader.ID, reading.Position{LibraryID: "books", BookID: "book", Fraction: .2}, 0)
+	if err := readingStore.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	if err := accountStore.SetDisabled(reader.ID, true); err != nil {
 		t.Fatal(err)
 	}

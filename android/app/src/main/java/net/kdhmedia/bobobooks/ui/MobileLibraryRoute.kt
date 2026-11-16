@@ -14,7 +14,8 @@ import net.kdhmedia.bobobooks.audio.visibleTracks
 import net.kdhmedia.bobobooks.catalogue.CollectionViewModel
 import net.kdhmedia.bobobooks.catalogue.CollectionPickerState
 import net.kdhmedia.bobobooks.catalogue.LibraryViewModel
-import net.kdhmedia.bobobooks.catalogue.isQueued
+import net.kdhmedia.bobobooks.catalogue.downloadQueueItems
+import net.kdhmedia.bobobooks.catalogue.queueBook
 import net.kdhmedia.bobobooks.playback.PlaybackViewModel
 import net.kdhmedia.bobobooks.podcast.PodcastViewModel
 import net.kdhmedia.bobobooks.podcast.PodcastState
@@ -153,8 +154,8 @@ internal fun MobileLibraryRoute(
         },
         onRetrySeries = libraryViewModel::retrySeriesBooks,
         onReadBook = libraryViewModel::readBook,
-        onQueueBook = libraryViewModel::queueBook,
-        queuedBook = { book -> isQueued(libraryState.downloadQueue, book) },
+        onQueueBook = { libraryViewModel.queueBook(it) },
+        downloadQueue = libraryViewModel.downloadQueueItems,
         onCloseBook = libraryViewModel::closeBook,
         onSearchPublications = libraryViewModel::search,
         onPublicationBucket = libraryViewModel::selectBucket,

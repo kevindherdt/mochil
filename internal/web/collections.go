@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -67,7 +68,33 @@ type collectionStore struct {
 const (
 	maximumCollectionRequestBytes = 16 << 10
 	maximumCollectionStateBytes   = 32 << 20
+	// A collection detail can match thousands of books; the web UI asks for one
+	// page at a time, the same size as the shelf. maximumCollectionPageSize is
+	// the same ceiling /api/books uses, so no single write can exceed it.
+	defaultCollectionPageSize = 120
+	maximumCollectionPageSize = 500
 )
+
+// collectionPage reads limit/offset for a collection detail. A request without
+// a limit keeps the original single-shot shape: every match, no window. A
+// request that mentions limit is paged, with an unusable value falling back to
+// the default page size rather than to the whole collection.
+func collectionPage(query url.Values) (limit, offset int, paged bool) {
+	if _, paged = query["limit"]; !paged {
+		return 0, 0, false
+	}
+	limit = defaultCollectionPageSize
+	if value, err := strconv.Atoi(query.Get("limit")); err == nil && value > 0 {
+		limit = value
+	}
+	if limit > maximumCollectionPageSize {
+		limit = maximumCollectionPageSize
+	}
+	if value, err := strconv.Atoi(query.Get("offset")); err == nil && value > 0 {
+		offset = value
+	}
+	return limit, offset, true
+}
 
 func newCollectionStore(path string) (*collectionStore, error) {
 	s := &collectionStore{path: path, data: collectionData{Version: 1, Accounts: map[string][]savedCollection{}}}
@@ -350,10 +377,25 @@ func (m *multiServer) apiCollections(w http.ResponseWriter, r *http.Request) {
 		for _, c := range m.collections.list(account) {
 			if c.ID == id {
 				resolved := m.resolveCollection(account, c)
+				total := len(resolved)
+				limit, offset, paged := collectionPage(r.URL.Query())
+				if paged {
+					if offset > total {
+						offset = total
+					}
+					end := offset + limit
+					if end > total {
+						end = total
+					}
+					resolved = resolved[offset:end]
+				}
 				out := make([]bookView, 0, len(resolved))
 				for _, v := range resolved {
 					out = append(out, m.bookViewWithProgress(account, v.library, v.book))
 				}
+				// The page is a window over the whole match set; the header is
+				// what tells the client whether there is another page.
+				w.Header().Set("X-Total-Count", strconv.Itoa(total))
 				writeJSON(w, 200, out)
 				return
 			}

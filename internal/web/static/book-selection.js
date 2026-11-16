@@ -3,6 +3,17 @@
 import { createBookStatus } from './book-status.js?v=2'
 const HOLD_MS = 480
 
+// 'Select all' used to mean 'everything that happens to be on screen'. On a
+// shelf of 5,430 books with 120 loaded that quietly left 5,310 books out of a
+// batch action, so the control now names what it takes and how many that is.
+export function selectionLabel(loaded) {
+  const count = Number.isFinite(Number(loaded)) ? Math.max(0, Math.trunc(Number(loaded))) : 0
+  return {
+    text: `Select loaded (${count})`,
+    title: `Selects the ${count} ${count === 1 ? 'book' : 'books'} loaded on screen; books that are not loaded yet are not selected`,
+  }
+}
+
 export function createBookSelection({ document, collections, reload }) {
   createBookStatus({ document, reload })
   const chosen = new Map()
@@ -23,7 +34,7 @@ export function createBookSelection({ document, collections, reload }) {
     bar.hidden = true
     bar.setAttribute('role', 'region')
     bar.setAttribute('aria-label', 'Selected books')
-    bar.innerHTML = '<output aria-live="polite"></output><button type="button" data-act="all">Select all</button><button type="button" class="primary" data-act="collect">Add to collection</button><button type="button" data-act="done">Done</button>'
+    bar.innerHTML = '<output aria-live="polite"></output><button type="button" data-act="all">Select loaded (0)</button><button type="button" class="primary" data-act="collect">Add to collection</button><button type="button" data-act="done">Done</button>'
     bar.addEventListener('click', event => {
       const action = event.target.closest('button')?.dataset.act
       if (action === 'done') clear()
@@ -36,7 +47,8 @@ export function createBookSelection({ document, collections, reload }) {
 
   function paint() {
     frame = 0
-    document.querySelectorAll('.book[data-book]').forEach(article => {
+    const articles = document.querySelectorAll('.book[data-book]')
+    articles.forEach(article => {
       if (chosen.has(keyOf(article))) article.setAttribute('data-selected', '')
       else article.removeAttribute('data-selected')
     })
@@ -44,6 +56,11 @@ export function createBookSelection({ document, collections, reload }) {
     toolbar.hidden = !selecting()
     toolbar.querySelector('output').textContent = chosen.size === 1 ? '1 selected' : `${chosen.size} selected`
     toolbar.querySelector('[data-act="collect"]').disabled = chosen.size === 0
+    const all = toolbar.querySelector('[data-act="all"]')
+    const label = selectionLabel(articles.length)
+    all.textContent = label.text
+    all.title = label.title
+    all.disabled = articles.length === 0
   }
   // Pages of books are added and dropped constantly; do nothing unless someone is selecting.
   const schedulePaint = () => { if (selecting() || chosen.size) frame ||= requestAnimationFrame(paint) }

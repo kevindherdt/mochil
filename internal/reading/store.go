@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -34,10 +33,13 @@ type Store struct {
 	data storeData
 	// observer hears about books starting and finishing; see Observe.
 	observer func(account string, event Event, position Position)
+	// persist coalesces writes in the background; see persist.go.
+	persist persistState
 }
 
 func Open(path string) (*Store, error) {
 	store := &Store{path: path, data: storeData{Version: 1, Accounts: map[string]map[string]Position{}, History: map[string]map[string][]Position{}}}
+	store.persist.write = writeStateFile
 	if path != "" {
 		err := statefile.DecodeJSON(path, maximumStateBytes, &store.data)
 		if err == nil {
@@ -112,10 +114,6 @@ func (s *Store) RestoreHistory(account, libraryID, bookID string, updatedAt int6
 		if snapshot.UpdatedAt != updatedAt {
 			continue
 		}
-		// Capture rollback state before either mutation below so a failed
-		// persist restores exactly the state that preceded this call.
-		rollbackHistory := captureHistoryRollback(s, account, key)
-		rollbackPosition := capturePositionRollback(positions, key)
 		s.appendHistoryLocked(account, key, current)
 		snapshot = clonePosition(snapshot)
 		snapshot.Revision = current.Revision + 1
@@ -124,52 +122,10 @@ func (s *Store) RestoreHistory(account, libraryID, bookID string, updatedAt int6
 		snapshot.DeviceName = "History restore"
 		positions[key] = snapshot
 		s.appendHistoryLocked(account, key, snapshot)
-		return clonePosition(snapshot), s.persistLocked(rollbackPosition, rollbackHistory)
+		s.markDirtyLocked()
+		return clonePosition(snapshot), nil
 	}
 	return Position{}, os.ErrNotExist
-}
-
-func (s *Store) saveLocked() error {
-	if s.path == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".reading-state-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := statefile.EncodeJSON(temporary, maximumStateBytes, s.data, true); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
-}
-
-func (s *Store) persistLocked(rollbacks ...func()) error {
-	if err := s.saveLocked(); err != nil {
-		for i := len(rollbacks) - 1; i >= 0; i-- {
-			if rollbacks[i] != nil {
-				rollbacks[i]()
-			}
-		}
-		return err
-	}
-	return nil
 }
 
 func (s *Store) SetDismissed(account, libraryID, bookID string, dismissed bool) (Position, error) {
@@ -184,14 +140,14 @@ func (s *Store) SetDismissed(account, libraryID, bookID string, dismissed bool) 
 	if position.Dismissed == dismissed {
 		return clonePosition(position), nil
 	}
-	rollback := capturePositionRollback(positions, key)
 	position.Dismissed = dismissed
 	if !dismissed {
 		position.Status = ""
 	}
 	position.Revision++
 	positions[key] = position
-	return clonePosition(position), s.persistLocked(rollback)
+	s.markDirtyLocked()
+	return clonePosition(position), nil
 }
 
 func (s *Store) Put(account string, next Position, baseRevision int64) (Position, error) {
@@ -214,11 +170,9 @@ func (s *Store) Put(account string, next Position, baseRevision int64) (Position
 		}
 		return clonePosition(current), ErrConflict
 	}
-	// Only accepted mutations need rollback state, and only for the account
-	// and key being touched -- not a copy of the whole store.
-	rollbackHistory := captureHistoryRollback(s, account, key)
-	positions, rollbackAccount := s.ensureAccountLocked(account)
-	rollbackPosition := capturePositionRollback(positions, key)
+	// The revision check above is what protects this record; the change is
+	// applied to the account and key being touched only.
+	positions = s.ensureAccountLocked(account)
 	next.Revision = current.Revision + 1
 	next.KoSyncSeenAt = current.KoSyncSeenAt
 	next.KoSyncDocument = current.KoSyncDocument
@@ -258,19 +212,16 @@ func (s *Store) Put(account string, next Position, baseRevision int64) (Position
 	}
 	positions[key] = next
 	s.appendHistoryLocked(account, key, next)
-	err := s.persistLocked(rollbackAccount, rollbackPosition, rollbackHistory)
-	if err == nil {
-		s.notifyLocked(account, current, next)
-	}
-	return clonePosition(next), err
+	s.markDirtyLocked()
+	s.notifyLocked(account, current, next)
+	return clonePosition(next), nil
 }
 
 func (s *Store) SetFinished(account, libraryID, bookID string, finished bool) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	positions, rollbackAccount := s.ensureAccountLocked(account)
+	positions := s.ensureAccountLocked(account)
 	key := readingKey(libraryID, bookID)
-	rollbackPosition := capturePositionRollback(positions, key)
 	position := positions[key]
 	before := position
 	position.LibraryID, position.BookID = libraryID, bookID
@@ -286,19 +237,16 @@ func (s *Store) SetFinished(account, libraryID, bookID string, finished bool) (P
 		}
 	}
 	positions[key] = position
-	err := s.persistLocked(rollbackAccount, rollbackPosition)
-	if err == nil {
-		s.notifyLocked(account, before, position)
-	}
-	return clonePosition(position), err
+	s.markDirtyLocked()
+	s.notifyLocked(account, before, position)
+	return clonePosition(position), nil
 }
 
 func (s *Store) MarkKoSyncSeen(account, libraryID, bookID string, timestamp int64) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	positions, rollbackAccount := s.ensureAccountLocked(account)
+	positions := s.ensureAccountLocked(account)
 	key := readingKey(libraryID, bookID)
-	rollbackPosition := capturePositionRollback(positions, key)
 	position := positions[key]
 	position.LibraryID, position.BookID = libraryID, bookID
 	if timestamp > position.KoSyncSeenAt {
@@ -306,16 +254,16 @@ func (s *Store) MarkKoSyncSeen(account, libraryID, bookID string, timestamp int6
 	}
 	position.Revision++
 	positions[key] = position
-	return clonePosition(position), s.persistLocked(rollbackAccount, rollbackPosition)
+	s.markDirtyLocked()
+	return clonePosition(position), nil
 }
 
 func (s *Store) AcceptKoSync(account, libraryID, bookID string, timestamp int64, accepted Position) (Position, error) {
 	accepted = clonePosition(accepted)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	positions, rollbackAccount := s.ensureAccountLocked(account)
+	positions := s.ensureAccountLocked(account)
 	key := readingKey(libraryID, bookID)
-	rollbackPosition := capturePositionRollback(positions, key)
 	position := clonePosition(positions[key])
 	position.LibraryID, position.BookID = libraryID, bookID
 	position.CFI, position.Fraction, position.WebAnchor = accepted.CFI, accepted.Fraction, accepted.WebAnchor
@@ -332,27 +280,28 @@ func (s *Store) AcceptKoSync(account, libraryID, bookID string, timestamp int64,
 	// newer web-originated edit that should be echoed back to KOReader.
 	position.Revision++
 	positions[key] = position
-	return clonePosition(position), s.persistLocked(rollbackAccount, rollbackPosition)
+	s.markDirtyLocked()
+	return clonePosition(position), nil
 }
 
 func (s *Store) LinkKoSync(account, libraryID, bookID, document string) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	positions, rollbackAccount := s.ensureAccountLocked(account)
+	positions := s.ensureAccountLocked(account)
 	key := readingKey(libraryID, bookID)
-	rollbackPosition := capturePositionRollback(positions, key)
 	position := clonePosition(positions[key])
 	position.LibraryID, position.BookID = libraryID, bookID
 	position = addKoSyncDocument(position, document)
 	position.Revision++
 	positions[key] = position
-	return clonePosition(position), s.persistLocked(rollbackAccount, rollbackPosition)
+	s.markDirtyLocked()
+	return clonePosition(position), nil
 }
 
 func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncProgress, anchor *Anchor) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	positions, rollbackAccount := s.ensureAccountLocked(account)
+	positions := s.ensureAccountLocked(account)
 	key := readingKey(libraryID, bookID)
 	before := positions[key]
 	position := clonePosition(before)
@@ -360,13 +309,8 @@ func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncPro
 	// KoSync timestamps have one-second precision. Do not replace a genuinely
 	// newer browser location that was saved later in the same sync cycle.
 	if position.UpdatedAt > updatedAt+999 {
-		if rollbackAccount != nil {
-			rollbackAccount()
-		}
 		return clonePosition(position), nil
 	}
-	rollbackPosition := capturePositionRollback(positions, key)
-	rollbackHistory := captureHistoryRollback(s, account, key)
 	position.LibraryID, position.BookID = libraryID, bookID
 	position.Fraction = progress.Percentage
 	position.UpdatedAt = updatedAt
@@ -392,11 +336,9 @@ func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncPro
 	position.Revision++
 	positions[key] = position
 	s.appendHistoryLocked(account, key, position)
-	err := s.persistLocked(rollbackAccount, rollbackPosition, rollbackHistory)
-	if err == nil {
-		s.notifyLocked(account, before, position)
-	}
-	return clonePosition(position), err
+	s.markDirtyLocked()
+	s.notifyLocked(account, before, position)
+	return clonePosition(position), nil
 }
 
 func addKoSyncDocument(position Position, document string) Position {
@@ -435,8 +377,10 @@ func (s *Store) Delete(account, libraryID, bookID string) error {
 		return nil
 	}
 	delete(positions, key)
+	s.markDirtyLocked()
 	if err := s.saveLocked(); err != nil {
 		positions[key] = prior
+		s.markDirtyLocked()
 		return err
 	}
 	return nil
@@ -455,6 +399,7 @@ func (s *Store) DeleteAccount(account string) error {
 	}
 	delete(s.data.Accounts, account)
 	delete(s.data.History, account)
+	s.markDirtyLocked()
 	if err := s.saveLocked(); err != nil {
 		if hadPositions {
 			s.data.Accounts[account] = priorPositions
@@ -462,6 +407,7 @@ func (s *Store) DeleteAccount(account string) error {
 		if hadHistory {
 			s.data.History[account] = priorHistory
 		}
+		s.markDirtyLocked()
 		return err
 	}
 	return nil
@@ -503,8 +449,10 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 	if !changed {
 		return func() error { return nil }, nil
 	}
+	s.markDirtyLocked()
 	if err := s.saveLocked(); err != nil {
 		s.data = previous
+		s.markDirtyLocked()
 		return nil, err
 	}
 	// Undoing moves the same books back rather than restoring a snapshot, so progress saved since is kept.

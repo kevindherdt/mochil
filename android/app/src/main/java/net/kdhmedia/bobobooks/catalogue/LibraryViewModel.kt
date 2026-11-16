@@ -14,7 +14,14 @@ import net.kdhmedia.bobobooks.auth.DeviceCredential
 import net.kdhmedia.bobobooks.auth.DeviceCredentialStore
 import net.kdhmedia.bobobooks.auth.DeviceSessionEvents
 
-class LibraryViewModel(application: Application) : AndroidViewModel(application) {
+class LibraryViewModel @JvmOverloads constructor(
+    application: Application,
+    /**
+     * Where a queued download comes from. Production goes through the opener; a test that watches
+     * queue progress supplies its own, so it can exercise a tick and a completion without a server.
+     */
+    queueFetch: (suspend (BookSummary, (done: Long, total: Long) -> Unit) -> Result<Unit>)? = null,
+) : AndroidViewModel(application) {
     private val navigation = LibraryNavigationStore(application)
     internal val credential = DeviceCredentialStore(application).load()
     private val catalogue = PublicationCatalogueRepository()
@@ -368,11 +375,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** Everything about the download queue lives in its own file; these are the entry points. */
-    internal val downloadQueue = LibraryDownloads(this)
+    internal val downloadQueue = LibraryDownloads(this, queueFetch)
 
-    fun queueBook(book: BookSummary) = downloadQueue.queueBook(book)
-    fun removeQueued(book: BookSummary) = downloadQueue.removeQueued(book)
-    fun clearFinishedDownloads() = downloadQueue.clearFinished()
     fun search(query: String) {
         val library = mutableState.value.selected ?: return
         val normalized = query.trim()
@@ -470,11 +474,6 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun seriesCoverUrl(series: SeriesSummary): String? = credential?.let { catalogue.seriesCoverUrl(it, series) }
-    fun collectionCoverUrl(collection: PublicationCollection): String? = credential?.let { catalogue.collectionCoverUrl(it, collection) }
-    fun authorCoverUrl(author: AuthorSummary): String? = credential?.let { catalogue.authorCoverUrl(it, author) }
-    fun coverUrl(book: BookSummary): String? = credential?.let { catalogue.coverUrl(it, book) }
-    fun authorizationHeader(): String? = credential?.let { "Bearer ${it.token}" }
 
     private fun loadFirstPage(library: LibrarySummary) {
         val saved = credential ?: return
@@ -536,6 +535,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     // Progress ticks from a download arrive on the IO thread while the screen updates state on the
     // main thread, so a plain read-then-write can drop one of them. `update` is a compare-and-set.
+    fun seriesCoverUrl(series: SeriesSummary): String? = credential?.let { catalogue.seriesCoverUrl(it, series) }
+    fun collectionCoverUrl(collection: PublicationCollection): String? = credential?.let { catalogue.collectionCoverUrl(it, collection) }
+    fun authorCoverUrl(author: AuthorSummary): String? = credential?.let { catalogue.authorCoverUrl(it, author) }
+    fun coverUrl(book: BookSummary): String? = credential?.let { catalogue.coverUrl(it, book) }
+    fun authorizationHeader(): String? = credential?.let { "Bearer ${it.token}" }
+
     internal fun update(transform: LibraryState.() -> LibraryState) {
         mutableState.update { it.transform() }
     }

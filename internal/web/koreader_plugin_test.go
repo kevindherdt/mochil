@@ -463,7 +463,11 @@ func TestPluginUnmatchedProgressDoesNotClaimSaved(t *testing.T) {
 	}
 }
 
-func TestPluginProgressReportsReadingStoreFailure(t *testing.T) {
+// Progress is acknowledged in memory and written by a coalesced background
+// writer, so an unwritable state file no longer fails the request. The failure
+// is reported by the store (Flush/LastError, logged at shutdown) and must still
+// never leak the state path or the token into the response.
+func TestPluginProgressIsAcknowledgedWhenTheReadingStoreCannotSave(t *testing.T) {
 	server, token := browseTestServer(t)
 	path := filepath.Join(t.TempDir(), "private-reading.json")
 	store, err := reading.Open(path)
@@ -477,6 +481,9 @@ func TestPluginProgressReportsReadingStoreFailure(t *testing.T) {
 	if _, err := server.readingSync.Link("reader", "books", "a1", document); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
@@ -487,16 +494,21 @@ func TestPluginProgressReportsReadingStoreFailure(t *testing.T) {
 	request.Header.Set("Authorization", "Bearer "+token)
 	response := httptest.NewRecorder()
 	server.koReaderPlugin(response, request)
-	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
-		t.Fatalf("failed record = %d %s", response.Code, response.Body.String())
+	if response.Code != http.StatusOK || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
+		t.Fatalf("acknowledged record = %d %s", response.Code, response.Body.String())
 	}
-	position, _ := store.Get("reader", "books", "a1")
-	if position.Fraction != 0 {
-		t.Fatalf("failed record persisted: %+v", position)
+	if position, _ := store.Get("reader", "books", "a1"); position.Fraction != 0.4 {
+		t.Fatalf("the acknowledged position was dropped: %+v", position)
+	}
+	if err := store.Flush(); err == nil {
+		t.Fatal("the unreadable state path was not reported by the store")
+	}
+	if store.LastError() == nil {
+		t.Fatal("the failed write is not visible through LastError")
 	}
 }
 
-func TestPluginProgressReportsFinishStoreFailure(t *testing.T) {
+func TestPluginProgressFinishIsAcknowledgedWhenTheReadingStoreCannotSave(t *testing.T) {
 	server, token := browseTestServer(t)
 	path := filepath.Join(t.TempDir(), "private-reading.json")
 	store, err := reading.Open(path)
@@ -508,6 +520,9 @@ func TestPluginProgressReportsFinishStoreFailure(t *testing.T) {
 	server.kosync, _ = newKoSyncStore("", false)
 	document := strings.Repeat("ef", 16)
 	if _, err := server.readingSync.Link("reader", "books", "a1", document); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Flush(); err != nil {
 		t.Fatal(err)
 	}
 	var sabotageErr error
@@ -524,16 +539,19 @@ func TestPluginProgressReportsFinishStoreFailure(t *testing.T) {
 	if sabotageErr != nil {
 		t.Fatal(sabotageErr)
 	}
-	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
-		t.Fatalf("failed finish = %d %s", response.Code, response.Body.String())
+	if response.Code != http.StatusOK || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
+		t.Fatalf("acknowledged finish = %d %s", response.Code, response.Body.String())
 	}
 	position, _ := store.Get("reader", "books", "a1")
-	if position.Finished || position.Fraction != 0.4 {
-		t.Fatalf("unexpected partial result: %+v", position)
+	if !position.Finished || position.Fraction != 0.4 {
+		t.Fatalf("unexpected result: %+v", position)
+	}
+	if err := store.Flush(); err == nil {
+		t.Fatal("the unreadable state path was not reported by the store")
 	}
 }
 
-func TestPluginProgressReportsLinkStoreFailure(t *testing.T) {
+func TestPluginProgressIsAcknowledgedWhenTheLinkStoreCannotSave(t *testing.T) {
 	server, token := browseTestServer(t)
 	path := filepath.Join(t.TempDir(), "private-reading.json")
 	store, err := reading.Open(path)
@@ -551,12 +569,18 @@ func TestPluginProgressReportsLinkStoreFailure(t *testing.T) {
 	request.Header.Set("Authorization", "Bearer "+token)
 	response := httptest.NewRecorder()
 	server.koReaderPlugin(response, request)
-	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
-		t.Fatalf("failed link = %d %s", response.Code, response.Body.String())
+	if response.Code != http.StatusOK || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
+		t.Fatalf("acknowledged link = %d %s", response.Code, response.Body.String())
+	}
+	if _, found := store.FindKoSyncDocument("reader", document); !found {
+		t.Fatal("the acknowledged document link was dropped")
+	}
+	if err := store.Flush(); err == nil {
+		t.Fatal("the unreadable state path was not reported by the store")
 	}
 }
 
-func TestPluginProgressReportsDigestLinkStoreFailure(t *testing.T) {
+func TestPluginProgressIsAcknowledgedWhenTheDigestLinkCannotSave(t *testing.T) {
 	server, token := browseTestServer(t)
 	path := filepath.Join(t.TempDir(), "private-reading.json")
 	store, err := reading.Open(path)
@@ -567,6 +591,9 @@ func TestPluginProgressReportsDigestLinkStoreFailure(t *testing.T) {
 	server.readingSync = reading.NewSyncCoordinator(store)
 	server.kosync, _ = newKoSyncStore("", false)
 	if _, err := store.Put("reader", reading.Position{LibraryID: "books", BookID: "a1", Fraction: 0.3}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Flush(); err != nil {
 		t.Fatal(err)
 	}
 	_, book, ok := server.findBook("books/a1")
@@ -589,8 +616,11 @@ func TestPluginProgressReportsDigestLinkStoreFailure(t *testing.T) {
 	request.Header.Set("Authorization", "Bearer "+token)
 	response := httptest.NewRecorder()
 	server.koReaderPlugin(response, request)
-	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
-		t.Fatalf("failed digest link = %d %s", response.Code, response.Body.String())
+	if response.Code != http.StatusOK || strings.Contains(response.Body.String(), "private-reading") || strings.Contains(response.Body.String(), token) {
+		t.Fatalf("acknowledged digest link = %d %s", response.Code, response.Body.String())
+	}
+	if err := store.Flush(); err == nil {
+		t.Fatal("the unreadable state path was not reported by the store")
 	}
 }
 

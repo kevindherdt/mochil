@@ -1,5 +1,5 @@
 import { createBookCards } from "./book-cards.js?v=16";
-import { createCollections } from "./collections.js?v=19";
+import { createCollections } from "./collections.js?v=20";
 import { createReadingDashboard } from "./reading-dashboard.js?v=18";
 import { createJumpBackIn } from "./jump-back-in.js?v=22";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=19";
@@ -7,7 +7,7 @@ import { createDeferredAudioController } from "./deferred-audio-controller.js?v=
 import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=117";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=6";
-import { createBookSelection } from "./book-selection.js?v=4";
+import { createBookSelection } from "./book-selection.js?v=5";
 import { createCatalogAlphabet } from "./catalog-alphabet.js?v=4";
 import { configureAlphabetRail } from "./catalog-alphabet-rail.js?v=1";
 import { createMediaSectionNavigator } from "./media-section-navigator.js?v=2";
@@ -65,21 +65,13 @@ const {
   releaseCovers,
 } = createBookCards({ escapeHTML });
 const collectionsController = createCollections({
-  document,
-  $,
-  $$,
-  escapeHTML,
-  requestJSON,
-  bookMarkup,
-  installCoverFallbacks,
+  document, $, $$, escapeHTML, requestJSON, bookMarkup, installCoverFallbacks, releaseCovers,
+  createBoundedWindow, createContinuousPager,
   getSelectedLibrary: libraryState.selected,
   getItemLayout: () => itemLayout,
   isActive: () => collectionMode && !$("#library-view").hidden,
   abortBrowse: () => {
-    bookCatalogue?.abort();
-    seriesCatalogue?.abort();
-    authorCatalogue?.abort();
-    continueCatalogue?.abort();
+    bookCatalogue?.abort(); seriesCatalogue?.abort(); authorCatalogue?.abort(); continueCatalogue?.abort();
   },
 });
 collectionsController.bind();

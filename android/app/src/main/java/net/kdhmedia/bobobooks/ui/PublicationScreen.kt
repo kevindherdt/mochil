@@ -48,6 +48,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.StateFlow
+import net.kdhmedia.bobobooks.catalogue.DownloadQueueItem
+import net.kdhmedia.bobobooks.catalogue.isQueued
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -85,7 +89,8 @@ fun PublicationScreen(
     onRetrySeries: () -> Unit,
     onReadBook: (BookSummary) -> Unit,
     onQueueBook: (BookSummary) -> Unit,
-    queuedBook: (BookSummary) -> Boolean,
+    /** The live download queue; collected by the banner and the detail button, never stored in the state. */
+    downloadQueue: StateFlow<List<DownloadQueueItem>>,
     onCloseBook: () -> Unit,
     onSearch: (String) -> Unit,
     onBucket: (String) -> Unit,
@@ -101,12 +106,12 @@ fun PublicationScreen(
             BackHandler(onBack = if (state.selectedBook != null) onCloseBook else if (state.selectedAuthor != null) onCloseAuthor else onCloseSeries)
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(.43f)) {
-                    PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, collectionCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
+                    PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, collectionCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, downloadQueue, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
                 }
                 VerticalDivider()
                 Box(Modifier.weight(.57f)) {
                     state.selectedBook?.let {
-                        BookDetail(it, coverUrl(it), authorizationHeader, onCloseBook, onQueueBook, queuedBook(it))
+                        QueuedBookDetail(it, coverUrl(it), authorizationHeader, onCloseBook, onQueueBook, downloadQueue)
                     }
                         ?: state.selectedSeries?.let { SeriesDetail(it, state, coverUrl, authorizationHeader, onCloseSeries, onRetrySeries, onLoadMore, onReadBook, collectionActions) }
                         ?: state.selectedAuthor?.let { AuthorDetail(it, state, coverUrl, authorizationHeader, onCloseAuthor, onRetrySeries, onLoadMore, onReadBook, collectionActions) }
@@ -115,7 +120,7 @@ fun PublicationScreen(
         } else if (state.selectedBook != null) {
             BackHandler(onBack = onCloseBook)
             val open = requireNotNull(state.selectedBook)
-            BookDetail(open, coverUrl(open), authorizationHeader, onCloseBook, onQueueBook, queuedBook(open))
+            QueuedBookDetail(open, coverUrl(open), authorizationHeader, onCloseBook, onQueueBook, downloadQueue)
         } else if (state.selectedSeries != null) {
             BackHandler(onBack = onCloseSeries)
             SeriesDetail(requireNotNull(state.selectedSeries), state, coverUrl, authorizationHeader, onCloseSeries, onRetrySeries, onLoadMore, onReadBook, collectionActions)
@@ -123,9 +128,26 @@ fun PublicationScreen(
             BackHandler(onBack = onCloseAuthor)
             AuthorDetail(requireNotNull(state.selectedAuthor), state, coverUrl, authorizationHeader, onCloseAuthor, onRetrySeries, onLoadMore, onReadBook, collectionActions)
         } else {
-            PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, collectionCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
+            PublicationBrowse(state, coverUrl, seriesCoverUrl, authorCoverUrl, collectionCoverUrl, authorizationHeader, onGrouping, onSort, onLayout, searchExpanded, { searchExpanded = !searchExpanded }, onOpenSeries, onOpenAuthor, onOpenCollection, onCloseCollection, onRetrySeries, onReadBook, downloadQueue, onSearch, onBucket, onDownloadedOnly, collectionActions, onLoadMore, onRetry)
         }
     }
+}
+
+/**
+ * The detail pane's queue button. It reads the queue flow itself so a progress tick recomposes this
+ * button only; the shelf beside it — and the list of books behind the detail — keeps its frame.
+ */
+@Composable
+private fun QueuedBookDetail(
+    book: BookSummary,
+    coverUrl: String?,
+    header: String?,
+    onBack: () -> Unit,
+    onQueue: (BookSummary) -> Unit,
+    queue: StateFlow<List<DownloadQueueItem>>,
+) {
+    val queued by queue.collectAsStateWithLifecycle()
+    BookDetail(book, coverUrl, header, onBack, onQueue, isQueued(queued, book))
 }
 
 @Composable
@@ -147,6 +169,7 @@ private fun PublicationBrowse(
     onCloseCollection: () -> Unit,
     onRetrySeries: () -> Unit,
     onReadBook: (BookSummary) -> Unit,
+    downloadQueue: StateFlow<List<DownloadQueueItem>>,
     onSearch: (String) -> Unit,
     onBucket: (String) -> Unit,
     onDownloadedOnly: (Boolean) -> Unit,
@@ -172,7 +195,7 @@ private fun PublicationBrowse(
                 }
             }
         }
-        OpeningBanner(state)
+        OpeningBanner(state, downloadQueue)
         if (state.openError != null) {
             Text(state.openError, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }

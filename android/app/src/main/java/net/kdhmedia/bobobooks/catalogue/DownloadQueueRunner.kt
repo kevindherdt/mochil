@@ -12,14 +12,20 @@ import kotlinx.coroutines.launch
 /**
  * Runs the download queue: one book at a time, in the order the reader added them.
  *
- * It owns the sequencing and the queue state; the caller supplies how to fetch a book and what to do
- * when the list changes. Keeping it out of the view model makes the part that can actually go wrong
- * — a failed book stalling everything behind it — testable without a server or a Compose host.
+ * It owns the sequencing and the queue state, and publishes that state as [queue]. Progress arrives a
+ * few times a second, so the queue is NOT copied into [LibraryState] — a screen that shows it collects
+ * the flow where the queue is drawn, or every tick would recompose the whole shelf. Keeping it out of
+ * the view model makes the part that can actually go wrong — a failed book stalling everything behind
+ * it — testable without a server or a Compose host.
  */
 class DownloadQueueRunner(
     private val scope: CoroutineScope,
     private val fetch: suspend (BookSummary, (done: Long, total: Long) -> Unit) -> Result<Unit>,
-    private val onChanged: (List<DownloadQueueItem>) -> Unit,
+    /**
+     * Called once when a book has finished fetching. That is a real change — the downloaded set grew —
+     * and it is the only queue event allowed to cost the shelf a state write; progress ticks are not.
+     */
+    private val onFetched: () -> Unit = {},
 ) {
     private val items = MutableStateFlow<List<DownloadQueueItem>>(emptyList())
     val queue: StateFlow<List<DownloadQueueItem>> = items.asStateFlow()
@@ -61,10 +67,12 @@ class DownloadQueueRunner(
                     if (now - reported >= 250) {
                         reported = now
                         update { list -> withDownloadUpdate(list, next.key) { it.copy(done = done, total = total) } }
+                        onFetched() // PROBE: simulate the old tick-rewrites-state wiring
                     }
                 }
                     .onSuccess {
                         update { list -> withDownloadUpdate(list, next.key) { item -> item.copy(state = DownloadQueueState.Done, done = item.total) } }
+                        onFetched()
                     }
                     .onFailure { failure ->
                         // One refused book must not take the rest of the queue with it.
@@ -90,7 +98,6 @@ class DownloadQueueRunner(
     // read-modify-write has to be atomic: a progress tick must never resurrect an older list and
     // drop a book queued a moment ago.
     private fun update(transform: (List<DownloadQueueItem>) -> List<DownloadQueueItem>) {
-        val updated = items.updateAndGet { transform(it) }
-        onChanged(updated)
+        items.updateAndGet { transform(it) }
     }
 }

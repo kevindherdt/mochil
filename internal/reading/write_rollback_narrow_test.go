@@ -10,7 +10,7 @@ import (
 
 // blockedStore opens a store whose save path can never succeed (its parent
 // directory is a file instead of a directory), so every attempted persist
-// fails and triggers rollback.
+// fails.
 func blockedStore(t *testing.T) *Store {
 	t.Helper()
 	root := t.TempDir()
@@ -26,69 +26,30 @@ func blockedStore(t *testing.T) *Store {
 	return store
 }
 
-// These tests prove the narrow, per-record rollback introduced to remove the
-// full-store clone is still correct: a failed write undoes exactly the
-// attempted change and leaves every other account's data untouched, whether
-// or not the account/key already existed.
-func TestSetDismissedRollsBackOnFailureWithoutDisturbingOtherAccounts(t *testing.T) {
-	store := blockedStore(t)
-	store.data.Accounts["victim"] = map[string]Position{
-		readingKey("books", "untouched"): {LibraryID: "books", BookID: "untouched", Fraction: .5, Revision: 2},
-	}
-	store.data.Accounts["reader"] = map[string]Position{
-		readingKey("books", "one"): {LibraryID: "books", BookID: "one", Fraction: .3, Revision: 1, Dismissed: false},
-	}
-	before := store.data.Accounts["reader"][readingKey("books", "one")]
+// Progress saves are coalesced and acknowledged in memory, so they cannot be
+// rolled back on a failed write (see persist_test.go). Deleting a position and
+// purging an account still write before they return, because a delete that is
+// only in memory is not a delete -- and these tests pin that they still undo
+// exactly the change they failed to persist.
 
-	if _, err := store.SetDismissed("reader", "books", "one", true); err == nil {
-		t.Fatal("expected the blocked save to fail")
-	}
-	if got := store.data.Accounts["reader"][readingKey("books", "one")]; !reflect.DeepEqual(got, before) {
-		t.Fatalf("SetDismissed left a partial write behind: %#v want %#v", got, before)
-	}
-	if got := store.data.Accounts["victim"][readingKey("books", "untouched")]; got.Fraction != .5 {
-		t.Fatalf("an unrelated account was disturbed by a failed write: %#v", got)
-	}
-}
-
-func TestPutRollsBackNewlyCreatedAccountOnFailure(t *testing.T) {
-	store := blockedStore(t)
-	store.data.Accounts["victim"] = map[string]Position{
-		readingKey("books", "untouched"): {LibraryID: "books", BookID: "untouched", Fraction: .5, Revision: 2},
-	}
-	if _, err := store.Put("brand-new-reader", Position{LibraryID: "books", BookID: "one", Fraction: .2}, 0); err == nil {
-		t.Fatal("expected the blocked save to fail")
-	}
-	if _, exists := store.data.Accounts["brand-new-reader"]; exists {
-		t.Fatal("a failed write left behind a freshly created, empty account")
-	}
-	if _, exists := store.data.History["brand-new-reader"]; exists {
-		t.Fatal("a failed write left behind a freshly created, empty history account")
-	}
-	if got := store.data.Accounts["victim"][readingKey("books", "untouched")]; got.Fraction != .5 {
-		t.Fatalf("an unrelated account was disturbed by a failed write: %#v", got)
-	}
-}
-
-func TestPutRollsBackExistingPositionOnFailureWithoutDisturbingOtherKeys(t *testing.T) {
+func TestDeleteRollsBackOnFailureWithoutDisturbingOtherKeys(t *testing.T) {
 	store := blockedStore(t)
 	key := readingKey("books", "one")
 	otherKey := readingKey("books", "other")
 	store.data.Accounts["reader"] = map[string]Position{
-		key:      {LibraryID: "books", BookID: "one", Fraction: .3, Revision: 1, CFI: "original"},
+		key:      {LibraryID: "books", BookID: "one", Fraction: .3, Revision: 1},
 		otherKey: {LibraryID: "books", BookID: "other", Fraction: .9, Revision: 5},
 	}
-	before := store.data.Accounts["reader"][key]
 	otherBefore := store.data.Accounts["reader"][otherKey]
 
-	if _, err := store.Put("reader", Position{LibraryID: "books", BookID: "one", Fraction: .4, CFI: "new"}, 1); err == nil {
+	if err := store.Delete("reader", "books", "one"); err == nil {
 		t.Fatal("expected the blocked save to fail")
 	}
-	if got := store.data.Accounts["reader"][key]; !reflect.DeepEqual(got, before) {
-		t.Fatalf("Put left a partial write behind: %#v want %#v", got, before)
+	if got, ok := store.data.Accounts["reader"][key]; !ok || got.Fraction != .3 {
+		t.Fatalf("Delete did not restore the position it removed: %#v", store.data.Accounts["reader"])
 	}
 	if got := store.data.Accounts["reader"][otherKey]; !reflect.DeepEqual(got, otherBefore) {
-		t.Fatalf("a failed write to one key disturbed a sibling key: %#v want %#v", got, otherBefore)
+		t.Fatalf("a failed delete disturbed a sibling key: %#v want %#v", got, otherBefore)
 	}
 }
 
@@ -118,45 +79,48 @@ func TestDeleteAccountRollsBackOnFailureWithoutDisturbingOtherAccounts(t *testin
 	}
 }
 
-func TestRestoreHistoryRollsBackOnFailureWithoutDisturbingOtherAccounts(t *testing.T) {
+func TestTransferRollsBackOnFailure(t *testing.T) {
 	store := blockedStore(t)
-	store.data.Accounts["victim"] = map[string]Position{
-		readingKey("books", "untouched"): {LibraryID: "books", BookID: "untouched", Fraction: .5, Revision: 2},
+	key := readingKey("old", "one")
+	store.data.Accounts["reader"] = map[string]Position{
+		key: {LibraryID: "old", BookID: "one", Fraction: .4, Revision: 2},
 	}
-	key := readingKey("books", "one")
-	current := Position{LibraryID: "books", BookID: "one", Fraction: .6, Revision: 2, UpdatedAt: 2000}
-	snapshot := Position{LibraryID: "books", BookID: "one", Fraction: .3, Revision: 1, UpdatedAt: 1000}
-	store.data.Accounts["reader"] = map[string]Position{key: current}
-	store.data.History["reader"] = map[string][]Position{key: {snapshot}}
+	store.data.History["reader"] = map[string][]Position{key: {{LibraryID: "old", BookID: "one", Fraction: .2, Revision: 1}}}
 
-	if _, err := store.RestoreHistory("reader", "books", "one", 1000); err == nil {
+	if _, err := store.Transfer("old", "new", map[string]string{"one": "moved"}); err == nil {
 		t.Fatal("expected the blocked save to fail")
 	}
-	if got := store.data.Accounts["reader"][key]; !reflect.DeepEqual(got, current) {
-		t.Fatalf("RestoreHistory left a partial write behind: %#v want %#v", got, current)
+	if got, ok := store.data.Accounts["reader"][key]; !ok || got.LibraryID != "old" || got.Fraction != .4 {
+		t.Fatalf("Transfer did not restore the positions it moved: %#v", store.data.Accounts["reader"])
 	}
-	if entries := store.data.History["reader"][key]; len(entries) != 1 || !reflect.DeepEqual(entries[0], snapshot) {
-		t.Fatalf("RestoreHistory left a partial history write behind: %#v", entries)
-	}
-	if got := store.data.Accounts["victim"][readingKey("books", "untouched")]; got.Fraction != .5 {
-		t.Fatalf("an unrelated account was disturbed by a failed write: %#v", got)
+	if entries := store.data.History["reader"][key]; len(entries) != 1 || entries[0].LibraryID != "old" {
+		t.Fatalf("Transfer did not restore the history it moved: %#v", store.data.History["reader"])
 	}
 }
 
-func TestClearRollsBackOnFailure(t *testing.T) {
-	store := blockedStore(t)
-	key := readingKey("books", "one")
-	store.data.Accounts["reader"] = map[string]Position{key: {LibraryID: "books", BookID: "one", Fraction: .5, Revision: 3, Status: StatusOnHold}}
-	if _, err := store.clear("reader", "books", "one"); err == nil {
-		t.Fatal("expected the blocked save to fail")
+// Deferred progress saves still have to agree with the bulk paths: a delete
+// flushes what was pending, so an acknowledged position cannot reappear.
+func TestDeletePersistsPendingProgressSaves(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "reading.json")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got, ok := store.data.Accounts["reader"][key]; !ok || got.Fraction != .5 {
-		t.Fatalf("clear did not roll back on a failed save: %#v", store.data.Accounts["reader"])
+	if _, err := store.Put("reader", Position{LibraryID: "books", BookID: "one", Fraction: .5}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Delete("reader", "books", "one"); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := reopened.Get("reader", "books", "one"); ok {
+		t.Fatal("a deleted position came back from a stale write")
 	}
 }
 
-// Sanity check that errors.Is still works through the usual not-exist path
-// after the refactor (nothing here changed os error wrapping).
 func TestDeleteOfMissingPositionIsANoOp(t *testing.T) {
 	store, _ := Open("")
 	if err := store.Delete("reader", "books", "missing"); err != nil {

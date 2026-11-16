@@ -34,6 +34,16 @@ cd android && ./gradlew testDirectDebugUnitTest testStoreDebugUnitTest \
 `go build ./...` and `gofmt -l` on touched files are cheap and worth adding. A
 failing gate is the answer — do not report success from a plausible-looking diff.
 
+**Run Android Gradle through `scripts/android.sh`, never bare `./gradlew`.** This
+box also serves the library and hosts the gateway, and a default-priority build
+has starved both: an R8 run held ~80 MB/s of reads and load above 200 for half an
+hour while the container and the agent stopped answering. The wrapper runs Gradle
+at low priority, in the idle I/O class, with one worker and a 400% CPU quota (six
+of twelve cores) inside a systemd scope, so a build is a background job instead
+of an outage. Keep `org.gradle.workers.max=1` and `org.gradle.priority=low` in
+`android/gradle.properties` for the same reason, and do not run the frontend
+suite alongside a Gradle build — that pair is what wedged it the first time.
+
 ## Deploy
 
 ```sh

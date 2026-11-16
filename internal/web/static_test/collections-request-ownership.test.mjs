@@ -3,6 +3,8 @@ import test from 'node:test'
 import { createCollections } from '../static/collections.js'
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
+// The detail fetches one bounded page at a time, so its URL carries limit/offset.
+const booksURL = (id, offset = 0) => `/api/collections/${id}/books?limit=120&offset=${offset}`
 const collections = [
   { id: 'a', name: 'Alpha', count: 1, members: [] },
   { id: 'b', name: 'Beta', count: 1, members: [] },
@@ -41,8 +43,8 @@ test('a late collection response cannot replace the newer selected collection', 
   await overview(f)
   f.buttons[0].onclick()
   f.buttons[1].onclick()
-  assert.equal(f.requests[1].url, '/api/collections/a/books')
-  assert.equal(f.requests[2].url, '/api/collections/b/books')
+  assert.equal(f.requests[1].url, booksURL('a'))
+  assert.equal(f.requests[2].url, booksURL('b'))
   f.resolve(2, [{ title: 'Beta book' }]); await tick()
   assert.equal(f.api.openId(), 'b')
   assert.match(f.node('#collection-index').innerHTML, /Beta book/)
@@ -167,8 +169,8 @@ for (const first of ['pending Beta', 'reflow request']) {
     f.setLayout('list')
     assert.equal(f.api.reflow(), true)
     assert.equal(f.api.openId(), 'a')
-    assert.equal(f.requests[2].url, '/api/collections/b/books')
-    assert.equal(f.requests[3].url, '/api/collections/b/books')
+    assert.equal(f.requests[2].url, booksURL('b'))
+    assert.equal(f.requests[3].url, booksURL('b'))
     const order = first === 'pending Beta' ? [2, 3] : [3, 2]
     f.resolve(order[0], [{ title: 'Beta book' }]); await tick()
     f.resolve(order[1], [{ title: 'Beta book' }]); await tick()
@@ -203,7 +205,7 @@ test('reflow after a failed Back reloads the displayed detail', async () => {
   f.requests[2].reject(new Error('Offline')); await back
   f.setLayout('list')
   assert.equal(f.api.reflow(), true)
-  assert.equal(f.requests[3].url, '/api/collections/a/books')
+  assert.equal(f.requests[3].url, booksURL('a'))
   f.resolve(3, [{ title: 'Alpha book' }]); await tick()
   assert.equal(f.api.openId(), 'a')
   assert.match(f.node('#collection-index').innerHTML, /book-list/)

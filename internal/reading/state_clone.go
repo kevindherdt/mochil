@@ -25,46 +25,16 @@ func clonePositions(positions []Position) []Position {
 }
 
 // ensureAccountLocked returns the account's position map, creating it if
-// absent. The returned rollback (nil if nothing was created) removes exactly
-// that fresh, still-empty map so a failed persist leaves the store exactly
-// as it was -- without copying any other account's data.
-func (s *Store) ensureAccountLocked(account string) (positions map[string]Position, rollback func()) {
-	positions = s.data.Accounts[account]
+// absent. A fresh map is stored immediately, so every later mutation in the
+// same call sees it.
+func (s *Store) ensureAccountLocked(account string) map[string]Position {
+	positions := s.data.Accounts[account]
 	if positions != nil {
-		return positions, nil
+		return positions
 	}
 	positions = map[string]Position{}
 	s.data.Accounts[account] = positions
-	return positions, func() { delete(s.data.Accounts, account) }
-}
-
-// capturePositionRollback records the prior value (if any) of positions[key]
-// before it is overwritten, returning a closure that undoes exactly that one
-// write. This replaces cloning the whole account/store for rollback: since a
-// Position is never mutated through a reference after being stored (every
-// update builds a fresh Position and its own Locators map/KoSyncDocuments
-// slice), the single prior value is a sufficient, O(1) rollback.
-func capturePositionRollback(positions map[string]Position, key string) func() {
-	prior, had := positions[key]
-	if had {
-		return func() { positions[key] = prior }
-	}
-	return func() { delete(positions, key) }
-}
-
-// captureHistoryRollback is capturePositionRollback's equivalent for
-// s.data.History[account][key]. Call it before any appendHistoryLocked call
-// in the same operation so it captures the truly prior state.
-func captureHistoryRollback(s *Store, account, key string) func() {
-	entries := s.data.History[account]
-	if entries == nil {
-		return func() { delete(s.data.History, account) }
-	}
-	prior, had := entries[key]
-	if had {
-		return func() { s.data.History[account][key] = prior }
-	}
-	return func() { delete(s.data.History[account], key) }
+	return positions
 }
 
 func cloneStoreData(data storeData) storeData {

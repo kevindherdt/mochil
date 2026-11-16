@@ -66,6 +66,14 @@ func (a *liveApplication) close() {
 		a.scanJobs.Close()
 	}
 	handler, _ := a.handler.Load().(http.Handler)
+	// Reading progress is saved in the background now, so a window of it can
+	// still be in memory when the process is asked to stop. Write it before the
+	// stores it belongs to are closed, or a restart reopens a stale file.
+	if flusher, ok := handler.(interface{ FlushReadingState() error }); ok {
+		if err := flusher.FlushReadingState(); err != nil {
+			a.logger.Error("reading progress could not be saved before shutdown", "error", err)
+		}
+	}
 	closeHandler(handler)
 	closeLibraries(a.current.libraries)
 }
@@ -245,6 +253,14 @@ func (a *liveApplication) apply(data []byte) (web.SettingsApplyResult, error) {
 		if !scanLibraryContext(context.Background(), a.logger, library) {
 			closeLibraries(toScan)
 			return web.SettingsApplyResult{}, fmt.Errorf("library %q could not be activated; the previous configuration remains active", library.ID)
+		}
+	}
+	// The next server opens the reading state file again before the old one is
+	// closed, so anything still inside the background writer's window has to
+	// reach the disk first or the new server would start from a stale copy.
+	if previous, ok := a.handler.Load().(interface{ FlushReadingState() error }); ok {
+		if err := previous.FlushReadingState(); err != nil {
+			a.logger.Error("reading progress could not be saved before the settings reload", "error", err)
 		}
 	}
 	next, err := a.build(candidate)

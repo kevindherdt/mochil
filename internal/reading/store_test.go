@@ -53,6 +53,9 @@ func TestStorePersistenceConflictAndHistory(t *testing.T) {
 	if history := s.History("reader", "books", "one"); len(history) != 2 {
 		t.Fatalf("history: %#v", history)
 	}
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	reopened, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -351,7 +354,11 @@ func TestStoreBoundsKoSyncBinaryAliases(t *testing.T) {
 	}
 }
 
-func TestStoreRollsBackFailedPersistence(t *testing.T) {
+// TestStoreReportsAFailedPersistWithoutDroppingTheChange replaces the old
+// rollback test: progress is acknowledged in memory so page loads never wait
+// for a whole-file write, which means a failed write can no longer be undone.
+// It must be reported instead (Flush/LastError) and kept for the next attempt.
+func TestStoreReportsAFailedPersistWithoutDroppingTheChange(t *testing.T) {
 	root := t.TempDir()
 	blocker := filepath.Join(root, "not-a-directory")
 	if err := os.WriteFile(blocker, []byte("file"), 0o600); err != nil {
@@ -363,14 +370,21 @@ func TestStoreRollsBackFailedPersistence(t *testing.T) {
 	}
 	store.path = filepath.Join(blocker, "reading.json")
 	position := Position{LibraryID: "books", BookID: "one", Fraction: .25}
-	if _, err = store.Put("alice", position, 0); err == nil {
+	saved, err := store.Put("alice", position, 0)
+	if err != nil {
+		t.Fatalf("a deferred save must be acknowledged, got %v", err)
+	}
+	if err := store.Flush(); err == nil {
 		t.Fatal("write through an invalid state path succeeded")
 	}
-	if _, exists := store.Get("alice", "books", "one"); exists {
-		t.Fatal("failed write remained visible in memory")
+	if got, exists := store.Get("alice", "books", "one"); !exists || got.Revision != saved.Revision {
+		t.Fatal("failed write dropped the acknowledged change")
 	}
-	if history := store.History("alice", "books", "one"); len(history) != 0 {
-		t.Fatalf("failed write remained in history: %+v", history)
+	if history := store.History("alice", "books", "one"); len(history) != 1 {
+		t.Fatalf("failed write dropped the history entry: %+v", history)
+	}
+	if store.LastError() == nil {
+		t.Fatal("a failed write is not visible through LastError")
 	}
 }
 
@@ -440,6 +454,9 @@ func TestOpenDropsAnAnchorThatDisagreesWithThePercentage(t *testing.T) {
 		if _, err = s.Put("reader", p, 0); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
 	}
 	reopened, err := Open(path)
 	if err != nil {

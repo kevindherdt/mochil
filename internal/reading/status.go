@@ -47,9 +47,8 @@ func (s *Store) SetStatus(account, libraryID, bookID, status string) (Position, 
 func (s *Store) update(account, libraryID, bookID string, change func(*Position)) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	positions, rollbackAccount := s.ensureAccountLocked(account)
+	positions := s.ensureAccountLocked(account)
 	key := readingKey(libraryID, bookID)
-	rollbackPosition := capturePositionRollback(positions, key)
 	position := positions[key]
 	position.LibraryID, position.BookID = libraryID, bookID
 	change(&position)
@@ -58,7 +57,8 @@ func (s *Store) update(account, libraryID, bookID string, change func(*Position)
 		position.UpdatedAt = time.Now().UnixMilli()
 	}
 	positions[key] = position
-	return clonePosition(position), s.persistLocked(rollbackAccount, rollbackPosition)
+	s.markDirtyLocked()
+	return clonePosition(position), nil
 }
 
 // clear forgets the place and every label: the book is unread again.
@@ -66,15 +66,8 @@ func (s *Store) clear(account, libraryID, bookID string) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	positions := s.data.Accounts[account]
-	key := readingKey(libraryID, bookID)
-	prior, existed := positions[key]
-	delete(positions, key)
-	if err := s.saveLocked(); err != nil {
-		if existed {
-			positions[key] = prior
-		}
-		return Position{}, err
-	}
+	delete(positions, readingKey(libraryID, bookID))
+	s.markDirtyLocked()
 	return Position{LibraryID: libraryID, BookID: bookID}, nil
 }
 

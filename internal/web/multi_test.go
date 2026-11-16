@@ -65,6 +65,9 @@ func TestRequestIdentityIsolatesReadingStateBetweenLocalAccounts(t *testing.T) {
 	if _, err = positions.Put(reader.ID, reading.Position{LibraryID: "books", BookID: "reader-book", CFI: "epubcfi(/6/4)", Fraction: .7}, 0); err != nil {
 		t.Fatal(err)
 	}
+	if err := positions.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	handler, err := NewMulti(MultiConfig{Username: "owner", Password: "owner password", ReadingState: readingPath}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{{ID: "owner-book", Path: "Owner.epub", Title: "Owner book"}, {ID: "reader-book", Path: "Reader.epub", Title: "Reader book"}}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +167,7 @@ func TestMultiLibraryRootAndRouting(t *testing.T) {
 		}
 		libraries = append(libraries, Library{ID: id, Name: strings.ToUpper(id), Kind: "books", Store: store})
 	}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, libraries, logger)
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, libraries, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +189,7 @@ func TestMultiLibraryRootAndRouting(t *testing.T) {
 
 func TestMetadataIssuesAPI(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{
 		ID: "books", Name: "Books", Kind: "books",
 		Store: staticBackend{books: []catalog.Book{{ID: "one", Title: "One", Authors: []string{"Unknown"}}}},
 	}}, logger)
@@ -202,7 +205,7 @@ func TestMetadataIssuesAPI(t *testing.T) {
 
 func TestMetadataSuggestionsRequireOptInAndReturnProvenance(t *testing.T) {
 	libraries := []Library{{ID: "books", Name: "Books", Kind: "books", MetadataProvider: "openlibrary", Store: staticBackend{books: []catalog.Book{{ID: "one", Title: "A Book", Authors: []string{"Unknown"}}}}}}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, libraries, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, libraries, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +221,7 @@ func TestMetadataSuggestionsRequireOptInAndReturnProvenance(t *testing.T) {
 		t.Fatalf("unexpected suggestion response: %d %s", response.Code, response.Body.String())
 	}
 
-	disabled, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "private", Name: "Private", Kind: "books", Store: libraries[0].Store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	disabled, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "private", Name: "Private", Kind: "books", Store: libraries[0].Store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -769,7 +772,7 @@ func TestMetadataReviewJobsAPI(t *testing.T) {
 }
 
 func TestIngestPreviewIsReadOnlyBoundedAndLocal(t *testing.T) {
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{
 		ID: "books", Name: "Books", Kind: "books", SourceType: "filesystem",
 		Store: staticBackend{books: []catalog.Book{{ID: "one", Path: "Ursula K. Le Guin/Earthsea/Earthsea - Vol 01 - A Wizard of Earthsea [isbn=9780547773742].epub", Authors: []string{"Unknown"}}}},
 	}, {ID: "remote", Name: "Remote", Kind: "books", SourceType: "readonly", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -795,7 +798,7 @@ func TestIngestPreviewIsReadOnlyBoundedAndLocal(t *testing.T) {
 
 func TestIngestPreviewReusesOnePlanPerCatalogueGeneration(t *testing.T) {
 	backend := &versionedStaticBackend{staticBackend: staticBackend{books: []catalog.Book{{ID: "one", Path: "Writer/Series/Series - Vol 01 - One.epub"}}}, version: 7}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "books", Name: "Books", Kind: "books", SourceType: "filesystem", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", SourceType: "filesystem", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -932,6 +935,9 @@ func TestOPDSContinueReading(t *testing.T) {
 	if _, err := state.Put("default", readingPosition{LibraryID: "books", BookID: "one", Fraction: .42}, 0); err != nil {
 		t.Fatal(err)
 	}
+	if err := state.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	book := catalog.Book{ID: "one", Path: "Series/One.epub", Title: "One", Authors: []string{"Author"}, MediaType: "application/epub+zip", Modified: time.Unix(10, 0)}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: statePath}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -960,6 +966,9 @@ func TestOPDSContinueReadingIsBoundedToNewestHundred(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := state.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: statePath}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: books}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -981,6 +990,9 @@ func TestOPDSContinueReadingIsAccountScoped(t *testing.T) {
 	if _, err := state.Put("alice", readingPosition{LibraryID: "books", BookID: "one", Fraction: .2}, 0); err != nil {
 		t.Fatal(err)
 	}
+	if err := state.Flush(); err != nil {
+		t.Fatal(err)
+	}
 	book := catalog.Book{ID: "one", Path: "One.epub", Title: "One", MediaType: "application/epub+zip"}
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: statePath}, []Library{{ID: "books", Name: "Books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -1000,7 +1012,7 @@ func TestOPDSContinueReadingIsAccountScoped(t *testing.T) {
 
 func TestKoSyncProgressPopulatesCurrentlyReading(t *testing.T) {
 	book := catalog.Book{ID: "one", Path: "Series/One.epub", Title: "One", Authors: []string{"Author"}, MediaType: "application/epub+zip", Modified: time.Unix(10, 0)}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
+	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
 	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -1090,7 +1102,7 @@ func TestReadingAPIConflictsOnAdjacentFixedLayoutPages(t *testing.T) {
 }
 
 func TestDisabledWebReaderBridgeDoesNotDisableKoSync(t *testing.T) {
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
+	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		KoSyncEnabled: true, DisableKoSyncWebReaderBridge: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
 	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{{ID: "one", Path: "One.epub", Title: "One"}}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -1115,7 +1127,7 @@ func TestWebLibraryAndEmptyBooksAPI(t *testing.T) {
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, logger)
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1161,7 +1173,7 @@ func TestWebIndexRefreshesAfterBackendPublishesSnapshot(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	store := &versionedTestBackend{}
 	store.replace([]catalog.Book{{ID: "z", Title: "The Zebra", Authors: []string{"First Author"}}})
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, logger)
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1193,7 +1205,7 @@ func TestWebIndexProvidesStableSingleLibraryOrdering(t *testing.T) {
 		{ID: "z", Title: "Zebra"},
 		{ID: "a", Title: "Same"},
 	}}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, logger)
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1252,7 +1264,7 @@ func TestSeriesAPIGroupingBucketsAndOrdering(t *testing.T) {
 		{ID: "d", Title: "Loose Book"},
 		{ID: "e", Title: "Numeric", Series: "12 Kingdoms"},
 	}}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, logger)
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1297,7 +1309,7 @@ func TestSeriesAPIGroupingBucketsAndOrdering(t *testing.T) {
 func TestSettingsRedactsAndPreservesKoSyncPassword(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	config := []byte(`{"kosync":{"provider":"external","server_url":"https://sync.example","username":"reader","password":"secret"},"libraries":[]}`)
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
+	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		ConfigJSON: func() ([]byte, error) { return config, nil },
 		SaveConfig: func(data []byte) error { config = append([]byte(nil), data...); return nil },
 	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, logger)
@@ -1320,7 +1332,7 @@ func TestSettingsRedactsAndPreservesKoSyncPassword(t *testing.T) {
 func TestSettingsUsesLiveApplyWhenAvailable(t *testing.T) {
 	config := []byte(`{"scan_every":"10m","libraries":[]}`)
 	called := false
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
+	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		ConfigJSON: func() ([]byte, error) { return config, nil },
 		ApplyConfig: func(data []byte) (SettingsApplyResult, error) {
 			called = true
@@ -1340,7 +1352,7 @@ func TestSettingsUsesLiveApplyWhenAvailable(t *testing.T) {
 
 func TestKoSyncFindsBookByContentHashWhenFilenameDiffers(t *testing.T) {
 	book := catalog.Book{ID: "one", Path: "Series/One.epub", Title: "One", Authors: []string{"Author"}, MediaType: "application/epub+zip", Modified: time.Unix(10, 0)}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
+	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
 	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{books: []catalog.Book{book}}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
