@@ -1,25 +1,23 @@
-import { mountBackdrop } from "./backdrop-controller.js?v=3";
-import { mountThemeSettings } from "./theme-settings-template.js?v=8";
+import { mountThemeSettings } from "./theme-settings-template.js?v=9";
 import { mountThemeSwatches } from "./theme-swatches.js?v=1";
 import { mountVaultSettings } from "./vault-settings-template.js?v=1";
-import { mountReaderEngine } from "./reader-engine.js?v=2";
-import { savedTapZones } from "./tap-zones.js?v=2";
+import { mountReaderEngine } from "./reader-engine.js?v=3";
 import { motionReduced } from "./motion-preference.js?v=1";
 
 const palettes = new Set([
   "bobobooks",
   "kiln",
-  "nocturne",
   "paper",
   "eink",
 ]);
-// Ids saved by older builds. They wear the nearest of the five rather than being dropped.
+// Ids saved by older builds. They wear the nearest of the four rather than being dropped.
 const legacyPalettes = {
   dusk: "kiln",
   twilight: "kiln",
   tide: "kiln",
   manjaro: "kiln",
   material: "kiln",
+  nocturne: "kiln",
   ember: "bobobooks",
   rosewood: "bobobooks",
   ubuntu: "bobobooks",
@@ -45,7 +43,6 @@ export function createThemeController({
     mountThemeSwatches(document);
     mountVaultSettings(document);
     mountReaderEngine(document, storage);
-    mountBackdrop(document, root, storage);
     paletteSelect ??= document.querySelector("#theme-palette");
     modeSelect ??= document.querySelector("#theme-mode");
     vaultWidthSelect ??= document.querySelector("#vault-width");
@@ -112,11 +109,6 @@ export function createThemeController({
       storage.setItem("bobobooks-reduce-motion", event.target.checked ? "1" : "0");
       apply();
     };
-  const tapZonesSelect = document?.querySelector("#tap-zones-default");
-  if (tapZonesSelect) {
-    tapZonesSelect.value = savedTapZones(storage);
-    tapZonesSelect.onchange = (event) => storage.setItem("bobobooks-tap-zones", event.target.value);
-  }
   if (vaultWidthSelect)
     vaultWidthSelect.onchange = (event) => {
       vaultWidth = vaultWidths.has(event.target.value) ? event.target.value : "centered";

@@ -125,7 +125,7 @@ func TestBuildKoReaderPluginIsPreconfigured(t *testing.T) {
 	if !strings.Contains(core, "missing >= 2") || !strings.Contains(core, "<= 0.002") {
 		t.Fatal("KOReader highlight deletion guard or equivalent-position tolerance is missing")
 	}
-	if !strings.Contains(core, "bobobooks_sync_policy") || !strings.Contains(core, "onPageUpdate") {
+	if !strings.Contains(core, "bobobooks_sync_policy") || !strings.Contains(core, "onCloseDocument") {
 		t.Fatal("automatic push policies are missing")
 	}
 	if !strings.Contains(core, `resource or "progress"`) || !strings.Contains(core, `"annotations"`) {

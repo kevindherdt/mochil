@@ -75,7 +75,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 
 private enum class ComicMode { Paged, Webtoon }
-internal enum class PageFit { Fit, Width, Stretch }
+internal enum class PageFit { Fit, Width }
 
 @Composable
 fun ComicReaderScreen(source: ComicSource, title: String, progressKey: String, requestedPage: Int? = null, onRequestedPageConsumed: () -> Unit = {}, onReady: (Int, Int) -> Unit = { _, _ -> }, onPage: (Int) -> Unit = {}, onClose: () -> Unit, onNextChapter: (() -> Unit)? = null, pageTurns: Flow<ReaderPageTurn>, controlRequests: Flow<Unit> = emptyFlow()) {
@@ -313,13 +313,11 @@ private suspend fun retryRequestedScroll(scroll: suspend () -> Unit, reached: ()
 private val PageFit.label: String get() = when (this) {
     PageFit.Fit -> "Fit"
     PageFit.Width -> "Width"
-    PageFit.Stretch -> "Stretch"
 }
 
 private val PageFit.contentScale: ContentScale get() = when (this) {
     PageFit.Fit -> ContentScale.Fit
     PageFit.Width -> ContentScale.FillWidth
-    PageFit.Stretch -> ContentScale.FillBounds
 }
 
 @Composable

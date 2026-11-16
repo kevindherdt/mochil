@@ -12,7 +12,6 @@ test("appearance template retains palette, brightness, and settings contracts", 
   for (const value of [
     "bobobooks",
     "kiln",
-    "nocturne",
     "paper",
     "eink",
     "system",
@@ -23,6 +22,14 @@ test("appearance template retains palette, brightness, and settings contracts", 
   for (const gone of ["dusk", "twilight", "tide", "rosewood", "ember", "manjaro", "ubuntu", "material"])
     assert.doesNotMatch(themeSettingsHTML, new RegExp(`value="${gone}"`));
   assert.match(themeSettingsHTML, /E-ink removes shadows/);
+  assert.equal((themeSettingsHTML.match(/<option value="(?:bobobooks|kiln|paper|eink)"/g) || []).length, 4);
+  assert.doesNotMatch(themeSettingsHTML, /nocturne/i);
+});
+
+test("Appearance has no tap-zone select (the reader owns it) and no background picker", () => {
+  assert.doesNotMatch(themeSettingsHTML, /tap-zones-default/);
+  assert.doesNotMatch(themeSettingsHTML, /Tap zones/i);
+  assert.doesNotMatch(themeSettingsHTML, /theme-backdrop/);
 });
 
 test("appearance settings mount once inside Settings", () => {

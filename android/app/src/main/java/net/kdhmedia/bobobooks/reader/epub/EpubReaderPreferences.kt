@@ -39,7 +39,7 @@ data class ReaderPreferences(
     val showBookTimeRemaining: Boolean = false,
     val showSystemStatusBar: Boolean = false,
     val sharpness: TextSharpness = TextSharpness.Off,
-    val tapZones: TapZones = TapZones.Off,
+    val tapZones: TapZones = TapZones.Edges,
 ) {
     @OptIn(ExperimentalReadiumApi::class)
     fun toReadium(customFontFamily: String? = null) = EpubPreferences(
@@ -91,7 +91,7 @@ class EpubReaderPreferencesStore(context: Context) {
         showBookTimeRemaining = preferences.getBoolean("show_book_time_remaining", false),
         showSystemStatusBar = preferences.getBoolean("show_system_status_bar", false),
         sharpness = runCatching { TextSharpness.valueOf(preferences.getString("text_sharpness", TextSharpness.Off.name)!!) }.getOrDefault(TextSharpness.Off),
-        tapZones = runCatching { TapZones.valueOf(preferences.getString("tap_zones", TapZones.Off.name)!!) }.getOrDefault(TapZones.Off),
+        tapZones = runCatching { TapZones.valueOf(preferences.getString("tap_zones", TapZones.Edges.name)!!) }.getOrDefault(TapZones.Edges),
     )
 
     private fun save(value: ReaderPreferences) {

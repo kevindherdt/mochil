@@ -58,6 +58,7 @@ test("palettes dropped from the picker keep their settings by moving to the near
     ["ember", "bobobooks"],
     ["rosewood", "bobobooks"],
     ["ubuntu", "bobobooks"],
+    ["nocturne", "kiln"],
   ]) {
     const state = fixture({ "bobobooks-palette": saved });
     assert.equal(state.root.dataset.palette, expected, `${saved} should wear ${expected}`);

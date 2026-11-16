@@ -1,5 +1,5 @@
 /* BoboBooks theme palettes: Espresso (dark) with its Parchment light twin, Kiln,
-   Nocturne, Paper, and the e-ink device palette. Espresso is the default.
+   Paper, and the e-ink device palette. Espresso is the default.
    Mode-agnostic themes carry no [data-theme=light] block, so they keep their values
    whatever the OS reports; [data-theme] only raises specificity above app.css.
    The selector lists also carry the ids saved by older builds: dusk/twilight/tide/
@@ -74,26 +74,6 @@
   --accent-podcast: #e67aac;
   --accent-comics: #e0d757;
   --shadow: 0 16px 38px #10101499;
-}
-
-:root[data-palette="nocturne"][data-theme],
-[data-swatch][data-palette="nocturne"][data-theme] {
-  color-scheme: dark;
-  --bg: #14161d;
-  --surface: #1c1f28;
-  --raised: #252934;
-  --line: #333846;
-  --text: #e9ecf5;
-  --muted: #a6aec2;
-  --accent: #a99bff;
-  --accent-ink: #16121f;
-  --wash: #4a3f7a;
-  --error: #ff9aa8;
-  --accent-video: #99d1ff;
-  --accent-music: #99ffee;
-  --accent-podcast: #ff99ce;
-  --accent-comics: #ffdd99;
-  --shadow: 0 16px 38px #05060a99;
 }
 
 :root[data-palette="paper"][data-theme],

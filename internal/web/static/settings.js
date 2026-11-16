@@ -9,7 +9,6 @@ import { mountDiagnostics } from "./diagnostics-panel.js?v=4";
 import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
 import { createLibrarySettings } from "./library-settings.js?v=23";
 import { createPlaybackSettings } from "./playback-settings.js?v=13";
-import { createLoginLookSettings } from "./login-look-settings.js?v=11";
 import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=11";
 import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=14";
 import { createReadingSyncSettings } from "./reading-sync-settings.js?v=12";
@@ -51,7 +50,6 @@ export function createSettings({
   const folderPicker = createFolderPicker({ document, requestJSON });
   const accountsSettings = createAccountsSettings({ document, $, requestJSON });
   const managedIngestUI = createManagedIngestUI({ $, requestJSON });
-  const loginLook = createLoginLookSettings({ document, $, onDirty: markSettingsDirty });
   const playbackSettings = createPlaybackSettings({
     document,
     $,
@@ -118,7 +116,6 @@ export function createSettings({
     avatarSettings.load(settings, moduleList);
     narrationVoices.load(moduleList).catch(() => {});
     playbackSettings.load(settings.playback);
-    loginLook.load(settings.appearance);
     readingSyncSettings.load(settings.kosync, settings.public_url);
     metadataProviderSettings.load(
       settings.metadata_providers,
@@ -227,7 +224,6 @@ export function createSettings({
       hermesSettings.write(settings);
       editorSettings.write(settings);
       playbackSettings.write(settings);
-      loginLook.write(settings);
       metadataProviderSettings.write(settings);
       readingSyncSettings.write(settings);
       const status = $("#settings-status");

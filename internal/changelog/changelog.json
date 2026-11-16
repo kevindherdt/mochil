@@ -2,6 +2,39 @@
  "entries": [
   {
    "component": "android",
+   "version": "2026.11.139",
+   "date": "2026-11-16",
+   "changes": [
+    "Four theme families: Espresso, Kiln, Paper and e-ink. Nocturne is retired and a saved Nocturne becomes Kiln.",
+    "The comic reader's page fit is now Fit or Width. Stretch distorted pages and is gone; a saved Stretch opens as Fit.",
+    "Tap zones in the EPUB reader now start on Edges for new installs, matching the web. Anything you chose before is kept."
+   ],
+   "fixed": [
+    "Removed the \"Connection not checked\" line from Settings, which never changed."
+   ]
+  },
+  {
+   "component": "koreader",
+   "version": "1.23.0",
+   "date": "2026-11-16",
+   "changes": [
+    "Settings are simpler: Automatic push is now \"When closing\" or \"Manual only\" (older per-page and per-chapter choices count as \"When closing\"). Update checks always run once a day and their switch is gone. \"Test connection\" now lives under Plugin. The separate Search shortcut is removed, since Search books on the home page does the same."
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.109",
+   "date": "2026-11-16",
+   "changes": [
+    "Theme families are now four: Espresso, Kiln, Paper and e-ink. A saved Nocturne becomes Kiln.",
+    "Removed the Background picker. Espresso and Kiln keep the soft glow; Paper and e-ink stay flat.",
+    "Removed the Sign-in background setting. The sign-in screen always shows the glow, and old config files that still mention it keep loading.",
+    "Removed the duplicate tap-zone setting from Settings → Appearance. Tap zones are set in the reader, where they already were.",
+    "Hid the Book reader (Readium/Classic) setting. Readium is the default, and adding ?engine=classic to a reader address still opens the classic reader."
+   ]
+  },
+  {
+   "component": "android",
    "version": "2026.11.138",
    "date": "2026-11-16",
    "fixed": [

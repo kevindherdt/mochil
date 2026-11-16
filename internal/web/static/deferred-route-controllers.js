@@ -50,7 +50,7 @@ export function createDeferredRouteControllers({
     if (!settingsLoading) {
       settingsLoading = Promise.all([
         loadFeatureStyles(document, ["/assets/metadata-review.css?v=7", "/assets/settings-controls.css?v=3", "/assets/settings-navigation.css?v=1", "/assets/settings-unified.css?v=28", "/assets/settings-modern.css?v=3", "/assets/settings-shell.css?v=2", "/assets/settings-cards.css?v=12"]),
-        import("./settings.js?v=91"),
+        import("./settings.js?v=92"),
         import("./metadata-review.js?v=18"),
       ]).then(([, { createSettings }, { createMetadataReview }]) => {
         const metadataReview = createMetadataReview({ document, $, $$, escapeHTML, requestJSON });

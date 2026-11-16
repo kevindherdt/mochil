@@ -20,24 +20,38 @@ test("a saved choice applies and the address can override it once", () => {
   assert.equal(readerEngine(memory(), "?engine=classic"), "classic");
 });
 
-test("the Settings row saves the chosen engine and starts on the saved one", () => {
-  const storage = memory({ [engineKey]: "readium" });
-  let select;
+test("Settings keeps only the read-along colour; the engine picker is hidden", () => {
+  const storage = memory({ [engineKey]: "classic" });
   let color;
+  const queried = [];
   const card = {
-    querySelector: (selector) => (selector === "#reader-engine" ? select : selector === "#read-along-color" ? color : null),
-    insertAdjacentHTML() {
-      select = { value: "", listener: null, addEventListener(type, fn) { this.listener = fn; } };
+    querySelector: (selector) => { queried.push(selector); return selector === "#read-along-color" ? color : null; },
+    insertAdjacentHTML(_, html) {
+      assert.doesNotMatch(html, /reader-engine|Book reader|Readium|Classic/);
       color = { value: "", listener: null, addEventListener(type, fn) { this.listener = fn; } };
     },
   };
   mountReaderEngine({ querySelector: () => card }, storage);
-  assert.equal(select.value, "readium");
-  select.value = "classic";
-  select.listener();
-  assert.equal(storage.values[engineKey], "classic");
   assert.equal(color.value, "amber");
   color.value = "blue";
   color.listener();
   assert.equal(storage.values["bobobooks-read-along-color"], "blue");
+  assert.equal(storage.values[engineKey], "classic", "a saved engine choice is left alone");
+});
+
+async function redirect(search, saved) {
+  const { readFile } = await import("node:fs/promises");
+  const { runInNewContext } = await import("node:vm");
+  const source = await readFile(new URL("../static/reader-engine-redirect.js", import.meta.url), "utf8");
+  const calls = [];
+  const location = { search, pathname: "/reader.html", hash: "#x", replace: (url) => calls.push(url) };
+  const localStorage = { getItem: () => saved ?? null };
+  runInNewContext(source, { location, localStorage, URLSearchParams });
+  return calls;
+}
+
+test("the escape hatch still works: ?engine=classic or a saved classic stays on the classic reader, everything else goes to Readium", async () => {
+  assert.deepEqual(await redirect("?engine=classic"), []);
+  assert.deepEqual(await redirect("", "classic"), []);
+  assert.deepEqual(await redirect(""), ["/reader.html?engine=readium#x"]);
 });

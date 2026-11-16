@@ -124,4 +124,18 @@ class ComicReaderModeBehaviorTest {
         assertTrue(compose.onNodeWithContentDescription("Page 1").getUnclippedBoundsInRoot().let { it.bottom - it.top } > fitHeight)
     }
 
+    @Test fun aSavedStretchFitOpensAsFitAndOnlyFitAndWidthAreOffered() {
+        val file = archive()
+        RuntimeEnvironment.getApplication().getSharedPreferences("comic_reader", 0).edit().putString("page_fit", "Stretch").commit()
+        compose.setContent { ComicReaderScreen(ComicSource.Local(file), "Comic", "stretch-migration-test", onClose = {}, pageTurns = MutableSharedFlow()) }
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching { compose.onNodeWithContentDescription("Page 1").fetchSemanticsNode() }.isSuccess
+        }
+        compose.onNodeWithContentDescription("Page 1").performTouchInput { click() }
+        compose.onNodeWithText("Stretch").assertDoesNotExist()
+        compose.onNodeWithText("Fit").performClick()
+        compose.onNodeWithText("Width").assertExists()
+        compose.onNodeWithText("Stretch").assertDoesNotExist()
+        assertEquals(listOf("Fit", "Width"), PageFit.entries.map { it.name })
+    }
 }

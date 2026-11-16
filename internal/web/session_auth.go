@@ -48,7 +48,6 @@ type sessionAuth struct {
 	authenticate    func(string, string) (accounts.Identity, bool)
 	resolveIdentity func(accounts.Identity) (accounts.Identity, bool)
 	authenticateMu  sync.RWMutex
-	loginBackground func() string // "glow" or "spines", read from the settings each time the page is drawn
 	now             func() time.Time
 
 	persistMu          sync.Mutex // snapshot and write happen as one step, so an older snapshot cannot land after a newer one
@@ -77,9 +76,7 @@ type SessionContinuity struct {
 	username           string
 	password           string
 	auth               *sessionAuth
-	// background survives handler replacements, so a changed setting shows on the next sign-in page.
-	background func() string
-	storePath  string
+	storePath          string
 }
 
 func NewSessionContinuity() *SessionContinuity { return &SessionContinuity{} }
@@ -109,12 +106,6 @@ func (s *SessionContinuity) setSetup(required func() bool, create func(username,
 	s.mu.Unlock()
 }
 
-func (s *SessionContinuity) setLoginBackground(read func() string) {
-	s.mu.Lock()
-	s.background = read
-	s.mu.Unlock()
-}
-
 func (s *SessionContinuity) wrap(username, password string, authenticate func(string, string) (accounts.Identity, bool), resolveIdentity func(accounts.Identity) (accounts.Identity, bool), next http.Handler, bypass func(*http.Request) bool) http.Handler {
 	s.mu.Lock()
 	if s.auth == nil || s.username != username || s.password != password {
@@ -134,12 +125,9 @@ func (s *SessionContinuity) wrap(username, password string, authenticate func(st
 		}
 	}
 	auth := s.auth
-	background, setup, createFirstAccount := s.background, s.setup, s.createFirstAccount
+	setup, createFirstAccount := s.setup, s.createFirstAccount
 	s.mu.Unlock()
 	auth.setSetup(setup, createFirstAccount)
-	auth.authenticateMu.Lock()
-	auth.loginBackground = background
-	auth.authenticateMu.Unlock()
 	if authenticate != nil {
 		auth.setAuthenticator(authenticate, resolveIdentity)
 	}
@@ -248,7 +236,7 @@ func (a *sessionAuth) loginPage(w http.ResponseWriter, r *http.Request, status i
 	}
 	a.rememberLoginToken(csrf)
 	w.WriteHeader(status)
-	_ = loginPageTemplate.Execute(w, map[string]string{"Next": safeNext(r.URL.Query().Get("next")), "Message": message, "CSRF": csrf, "Background": a.background()})
+	_ = loginPageTemplate.Execute(w, map[string]string{"Next": safeNext(r.URL.Query().Get("next")), "Message": message, "CSRF": csrf})
 }
 
 func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {

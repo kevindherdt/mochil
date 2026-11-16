@@ -217,9 +217,7 @@ test("an error inside the plugin never reaches KOReader", function()
     -- Each of these reaches the failing call from a different entry point, the way KOReader would.
     plugin:onCloseDocument()
     plugin:onSuspend()
-    plugin:setSyncPolicy("page")
-    plugin:onPageUpdate()
-    plugin:onPosUpdate()
+    plugin:setSyncPolicy("manual")
     plugin:onReaderReady()
     for _, task in ipairs({table.unpack(H.scheduled)}) do task.fn() end
     plugin:pull(false)
@@ -449,7 +447,7 @@ test("update requests disable redirects", function()
     assert(H.shown[#H.shown].ok_callback, "update manifest should be accepted")
 end)
 
-test("an automatic check runs at most once a day and can be turned off", function()
+test("an automatic check runs at most once a day and ignores the old off switch", function()
     local plugin = H.newPlugin()
     offer("9.9.9")
     G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
@@ -460,8 +458,23 @@ test("an automatic check runs at most once a day and can be turned off", functio
     G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
     G_reader_settings:saveSetting("bobobooks_auto_update_check", false)
     plugin:maybeCheckForUpdate()
-    eq(#H.requests, 1, "turned off")
-    G_reader_settings:saveSetting("bobobooks_auto_update_check", true)
+    eq(#H.requests, 2, "a stored 'off' from an older version no longer stops the daily check")
+    G_reader_settings:saveSetting("bobobooks_auto_update_check", nil)
+end)
+
+test("an automatic check that fails waits hours before trying again", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 500, "" end
+    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
+    plugin:maybeCheckForUpdate()
+    eq(#H.requests, 1)
+    plugin:maybeCheckForUpdate()
+    plugin:maybeCheckForUpdate()
+    eq(#H.requests, 1, "every book opened must not retry a failing check")
+    -- A failed attempt is stored as "18 hours ago", so the next try is due 6 hours later; simulate 7 hours passing.
+    G_reader_settings:saveSetting("bobobooks_update_checked_at", os.time() - 64800 - 7 * 3600)
+    plugin:maybeCheckForUpdate()
+    eq(#H.requests, 2, "after the back-off it tries again")
 end)
 
 test("an automatic check announces an update quietly, once", function()
@@ -1439,7 +1452,7 @@ end)
 
 test("a group of choices opens inside the page and marks the one in use", function()
     local plugin = H.newPlugin()
-    plugin:setSyncPolicy("chapter")
+    plugin:setSyncPolicy("manual")
     plugin:showSettingsPage()
     local page = H.shown[#H.shown]
     local group = rowNamed(page, "Automatic push")
@@ -1448,7 +1461,62 @@ test("a group of choices opens inside the page and marks the one in use", functi
     eq(page.switched, true, "the choices should open in the same page")
     local marked
     for _, choice in ipairs(group.sub_item_table) do if choice.mandatory_func and choice.mandatory_func() == "✓" then marked = choice.text end end
-    eq(marked, "After changing chapter")
+    eq(marked, "Manual only")
+end)
+
+test("automatic push offers two choices and reads the old stored values as 'when closing'", function()
+    for _, stored in ipairs({"chapter", "page", "close", nil}) do
+        G_reader_settings:saveSetting("bobobooks_sync_policy", stored)
+        local plugin = H.newPlugin()
+        eq(plugin:syncPolicy(), "close", tostring(stored))
+        plugin:showSettingsPage()
+        local group = rowNamed(H.shown[#H.shown], "Automatic push")
+        eq(#group.sub_item_table, 2)
+        eq(group.sub_item_table[1].text, "When closing"); eq(group.sub_item_table[2].text, "Manual only")
+        eq(group.mandatory_func(), "When closing")
+        eq(group.sub_item_table[1].checked_func(), true)
+        eq(G_reader_settings:readSetting("bobobooks_sync_policy"), stored, "reading must not rewrite the stored value")
+    end
+    G_reader_settings:saveSetting("bobobooks_sync_policy", "manual")
+    eq(H.newPlugin():syncPolicy(), "manual")
+    local plugin = H.newPlugin()
+    plugin:setSyncPolicy("page")
+    eq(G_reader_settings:readSetting("bobobooks_sync_policy"), "close")
+    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+end)
+
+test("a book closed under an old per-page or per-chapter setting still sends its final position", function()
+    for _, stored in ipairs({"chapter", "page"}) do
+        G_reader_settings:saveSetting("bobobooks_sync_policy", stored)
+        local plugin = H.newPlugin()
+        H.requests = {}
+        H.respond = function() return 200, H.encode{ok = true} end
+        plugin:onCloseDocument()
+        local sent = false
+        for _, request in ipairs(H.requests) do if request.method == "PUT" or request.method == "POST" then sent = true end end
+        eq(sent, true, stored .. ": the close must push")
+    end
+    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+end)
+
+test("the settings page keeps only real settings and still has the actions that have no other way in", function()
+    local plugin = H.newPlugin()
+    plugin:showSettingsPage()
+    local page = H.shown[#H.shown]
+    eq(rowNamed(page, "Search all libraries"), nil)
+    eq(rowNamed(page, "Check for updates automatically"), nil)
+    assert(rowNamed(page, "Check for updates"), "manual check stays")
+    assert(rowNamed(page, "Test connection"), "test connection moved to the Plugin section")
+    -- Not reachable from the home page, so they stay.
+    assert(rowNamed(page, "Reading statistics"))
+    assert(rowNamed(page, "On hold and dropped"))
+    assert(rowNamed(page, "Download queue"))
+    local legacy = {}
+    for _, entry in ipairs(plugin:menuEntries()) do legacy[#legacy + 1] = entry.text or "" end
+    local joined = table.concat(legacy, "|")
+    eq(joined:find("automatically", 1, true), nil)
+    eq(joined:find("After every page", 1, true), nil)
+    assert(joined:find("Test connection", 1, true))
 end)
 
 test("a row that is switched off does nothing when tapped", function()

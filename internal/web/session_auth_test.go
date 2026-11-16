@@ -348,21 +348,21 @@ func TestRememberMeKeepsTheSessionForAMonthAndOtherwiseTwelveHours(t *testing.T)
 	}
 }
 
-func TestLoginBackgroundFollowsTheSettingAndFallsBackToGlow(t *testing.T) {
-	auth := newSessionAuth("reader", "secret")
-	if got := auth.background(); got != "glow" {
-		t.Fatalf("default background = %q", got)
+func TestLoginPageIgnoresTheRetiredLoginBackgroundSetting(t *testing.T) {
+	config := []byte(`{"appearance":{"login_background":"spines"},"libraries":[]}`)
+	handler, err := NewMulti(MultiConfig{Username: "reader", Password: "secret",
+		ConfigJSON: func() ([]byte, error) { return config, nil },
+	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for value, want := range map[string]string{"spines": "spines", "glow": "glow", "": "glow", "<script>": "glow"} {
-		auth.loginBackground = func() string { return value }
-		if got := auth.background(); got != want {
-			t.Fatalf("setting %q gave %q, want %q", value, got, want)
-		}
-	}
-	auth.loginBackground = func() string { return "spines" }
 	response := httptest.NewRecorder()
-	auth.loginPage(response, httptest.NewRequest(http.MethodGet, "/login", nil), http.StatusOK, "")
-	if !strings.Contains(response.Body.String(), `data-login="spines"`) {
-		t.Fatalf("login page did not carry the chosen backdrop: %s", response.Body.String())
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/login", nil))
+	body := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, "Welcome back") {
+		t.Fatalf("login page: %d %s", response.Code, body)
+	}
+	if strings.Contains(body, "spines") || strings.Contains(body, "data-login") {
+		t.Fatalf("a retired setting still changes the sign-in page: %s", body)
 	}
 }

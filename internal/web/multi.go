@@ -333,24 +333,6 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 			sessions = NewSessionContinuity()
 		}
 		m.dropSessions = sessions.revokeAccount
-		sessions.setLoginBackground(func() string {
-			if cfg.ConfigJSON == nil {
-				return ""
-			}
-			data, err := cfg.ConfigJSON()
-			if err != nil {
-				return ""
-			}
-			var source struct {
-				Appearance struct {
-					LoginBackground string `json:"login_background"`
-				} `json:"appearance"`
-			}
-			if json.Unmarshal(data, &source) != nil {
-				return ""
-			}
-			return source.Appearance.LoginBackground
-		})
 		sessions.setSetup(m.needsFirstAccount, m.createFirstRunAccount)
 		handler = sessions.wrap(cfg.Username, cfg.Password, m.authenticateAccount, m.resolveAccountIdentity, handler, func(r *http.Request) bool {
 			return r.URL.Path == "/healthz" || r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest" || strings.HasPrefix(r.URL.Path, "/assets/") || (m.kosync != nil && isKoSyncPath(r.URL.Path)) || strings.HasPrefix(r.URL.Path, "/api/koreader/v1/") || (strings.HasPrefix(r.URL.Path, "/api/android/v1/") && r.URL.Path != "/api/android/v1/login") || isJellyfinPath(r.URL.Path)

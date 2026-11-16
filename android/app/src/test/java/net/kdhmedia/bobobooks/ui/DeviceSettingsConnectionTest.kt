@@ -40,6 +40,6 @@ class DeviceSettingsConnectionTest {
         }
         compose.onNodeWithText("Paired").assertIsDisplayed()
         compose.onNodeWithText("Connected").assertDoesNotExist()
-        compose.onNodeWithText("Connection not checked").assertIsDisplayed()
+        compose.onNodeWithText("Connection not checked").assertDoesNotExist()
     }
 }

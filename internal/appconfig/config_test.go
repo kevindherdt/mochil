@@ -70,6 +70,21 @@ func TestDecodeAcceptsAndDiscardsRetiredExternalSources(t *testing.T) {
 	}
 }
 
+func TestDecodeAcceptsAndIgnoresRetiredLoginBackground(t *testing.T) {
+	for _, value := range []string{"glow", "spines", "purple"} {
+		cfg, err := Decode(strings.NewReader(`{"appearance":{"login_background":"`+value+`"},"libraries":[{"id":"books","source":{"type":"filesystem","path":"/books"}}]}`), "/config")
+		if err != nil {
+			t.Fatalf("login_background %q: %v", value, err)
+		}
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("login_background %q failed validation: %v", value, err)
+		}
+		if cfg.Appearance.LoginBackground != nil {
+			t.Fatalf("retired login_background %q survived decoding: %v", value, cfg.Appearance.LoginBackground)
+		}
+	}
+}
+
 func TestDecodeResolvesManagedIngestRootsAndDefaultLimit(t *testing.T) {
 	cfg, err := Decode(strings.NewReader(`{"managed_ingest":{"incoming_directory":"incoming","managed_directory":"managed"},"libraries":[{"id":"books","source":{"type":"filesystem","path":"/books"}}]}`), "/config")
 	if err != nil {

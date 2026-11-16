@@ -25,7 +25,7 @@ type Config struct {
 	CoverCache     CoverCache `json:"cover_cache"`
 	KoSync         KoSync     `json:"kosync"`
 	Playback       Playback   `json:"playback"`
-	// Appearance holds the few look settings that belong to the server, such as what is behind the sign-in card.
+	// Appearance holds the few look settings that belong to the server, retired: the sign-in background is no longer a setting.
 	Appearance Appearance `json:"appearance,omitempty"`
 	// RetiredExternalSources exists only so strict decoding accepts old files.
 	// Decode clears it immediately; legacy credentials must never survive in the
@@ -119,9 +119,10 @@ type MetadataProviders struct {
 	TMDBToken      string `json:"tmdb_token,omitempty"`
 }
 
-// Appearance: LoginBackground is "glow" (the default) or "spines".
+// Appearance only exists so config files written when the sign-in background was a choice still load
+// (unknown fields are rejected). The value is read and discarded: there is one sign-in background.
 type Appearance struct {
-	LoginBackground string `json:"login_background,omitempty"`
+	LoginBackground any `json:"login_background,omitempty"`
 }
 
 type Playback struct {
@@ -213,6 +214,7 @@ func Decode(r io.Reader, configDir string) (Config, error) {
 	// The retired source engine is not merely disabled: discard its entire
 	// legacy payload before validation or runtime assembly can observe it.
 	cfg.RetiredExternalSources = nil
+	cfg.Appearance = Appearance{}
 	applyDefaults(&cfg, configDir)
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -381,9 +383,6 @@ func (cfg Config) Validate() error {
 	}
 	if len(cfg.MetadataProviders.HardcoverToken) > 4096 || len(cfg.MetadataProviders.TMDBToken) > 4096 {
 		return errors.New("metadata provider credentials must not exceed 4096 characters")
-	}
-	if bg := cfg.Appearance.LoginBackground; bg != "" && bg != "glow" && bg != "spines" {
-		return fmt.Errorf("appearance.login_background must be glow or spines")
 	}
 	if !validPlaybackQuality(cfg.Playback.WiFiQuality) || !validPlaybackQuality(cfg.Playback.MobileQuality) {
 		return errors.New("playback quality must be maximum, high, medium, or low")
