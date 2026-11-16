@@ -169,27 +169,68 @@ func collectBacklinks(reverse map[string][]string, targets []string) []string {
 
 func wikiLinkTargets(content string) []string {
 	result := make([]string, 0)
-	for offset := 0; offset < len(content); {
-		start := strings.Index(content[offset:], "[[")
+	text := markdownProse(content)
+	for offset := 0; offset < len(text); {
+		start := strings.Index(text[offset:], "[[")
 		if start < 0 {
 			break
 		}
 		start += offset + 2
-		end := strings.Index(content[start:], "]]")
+		end := strings.Index(text[start:], "]]")
 		if end < 0 {
 			break
 		}
+		// An opener inside the candidate means this one never closed: `oops [[broken then [[Good]]`
+		// links to Good, so resume the scan at the inner opener instead of swallowing it.
+		if inner := strings.Index(text[start:], "[["); inner >= 0 && inner < end {
+			offset = start + inner
+			continue
+		}
 		end += start
-		target := content[start:end]
+		offset = end + 2
+		target := text[start:end]
+		// A bracket inside the target is not a link Obsidian would make, so it is not a mention.
+		if strings.ContainsAny(target, "[]") {
+			continue
+		}
 		if separator := strings.IndexAny(target, "|#"); separator >= 0 {
 			target = target[:separator]
 		}
 		if normalized := normalizeWikiLinkTarget(target); normalized != "" {
 			result = append(result, normalized)
 		}
-		offset = end + 2
 	}
 	return result
+}
+
+// markdownProse returns the page's text with fenced blocks and inline code removed, so a [[link]]
+// shown as an example is not read as a real mention. Tags are read the same way (pageTags).
+func markdownProse(content string) string {
+	var prose strings.Builder
+	prose.Grow(len(content))
+	fenceChar, fenceLen := byte(0), 0
+	for _, line := range strings.Split(content, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if fenceChar != 0 {
+			if run, rest := fenceRun(trimmed, fenceChar); run >= fenceLen && strings.TrimSpace(rest) == "" {
+				fenceChar, fenceLen = 0, 0
+			}
+			prose.WriteByte('\n')
+			continue
+		}
+		if char, run := fenceStart(trimmed); run >= 3 {
+			fenceChar, fenceLen = char, run
+			prose.WriteByte('\n')
+			continue
+		}
+		// Even pieces of a line split on backticks are outside inline code.
+		parts := strings.Split(line, "`")
+		for part := 0; part < len(parts); part += 2 {
+			prose.WriteString(parts[part])
+		}
+		prose.WriteByte('\n')
+	}
+	return prose.String()
 }
 
 func normalizeWikiLinkTarget(value string) string {
