@@ -18,6 +18,7 @@ test('a short catalog grid narrows towards content width instead of filling the 
   // keeps reserving them), and justify-content:center then centres the remaining, real
   // tracks, so with 1-2 results the row is only as wide as those cards and sits centred,
   // not stretched edge-to-edge with blank space pinned to the right.
-  assert.match(css, /\.book-grid, \.series-cover-grid \{[^}]*grid-template-columns:\s*repeat\(auto-fit,/)
-  assert.match(css, /\.book-grid, \.series-cover-grid \{[^}]*justify-content:\s*center/)
+  // The sparse-results guard is the :not(:has(> :nth-child(5))) rule of the shared cover grid.
+  assert.match(css, /\.book-grid:not\(\.book-list\):not\(:has\(> :nth-child\(5\)\)\)[^{]*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,/)
+  assert.match(css, /\.book-grid:not\(\.book-list\):not\(:has\(> :nth-child\(5\)\)\)[^{]*\{[^}]*justify-content:\s*center/)
 })

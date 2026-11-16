@@ -51,19 +51,25 @@
   ):hover { transform: translateY(var(--card-lift)); }
 }
 
-/* Roomier covers on wider screens, the way the mock-ups breathe; phones keep their two columns.
-   Columns are capped (not left to stretch via 1fr) and the row is centred: a handful of items
-   then reads as a deliberate, centred block instead of a left-pinned fragment with a wide empty
-   gap beside it. On a fully populated grid this has no visible effect at all. */
+/* ONE cover grid for every library kind (books, light novels, manga, comics, mixed/Calibre), for the series
+   grid, a series' own books and a collection's books: no per-kind or per-library override exists or is needed.
+   From 761px the column minimum scales with the viewport (216px on laptops, up to 240px on very wide screens) and
+   the columns stretch with 1fr, so the row always fills the width instead of leaving a gutter of up to a whole
+   column; the gap is tighter than before (18-28px). Phones keep their two columns (app.css). List mode is excluded. */
 @media (min-width: 761px) {
-  .book-grid, .series-cover-grid { grid-template-columns: repeat(auto-fit, minmax(196px, 220px)); gap: clamp(22px, 2.4vw, 34px); justify-content: center; }
+  .book-grid:not(.book-list), .series-cover-grid, .series-books .grid:not(.book-list), .series-focus-books .grid:not(.book-list), .collection-index>.grid:not(.book-list) {
+    grid-template-columns: repeat(auto-fill, minmax(clamp(216px, 9vw, 240px), 1fr));
+    gap: clamp(18px, 1.6vw, 28px);
+  }
+  /* Four results or fewer would stretch into huge cards (or pin left with a wide empty gap): cap the card and centre the row. */
+  .book-grid:not(.book-list):not(:has(> :nth-child(5))), .series-cover-grid:not(:has(> :nth-child(5))), .series-books .grid:not(.book-list):not(:has(> :nth-child(5))), .series-focus-books .grid:not(.book-list):not(:has(> :nth-child(5))), .collection-index>.grid:not(.book-list):not(:has(> :nth-child(5))) {
+    grid-template-columns: repeat(auto-fit, minmax(196px, 240px));
+    justify-content: center;
+  }
 }
-/* Very wide desktop screens (1440px+) get a little extra room per card instead of simply
-   accumulating more and more skinny columns, so the grid still looks intentional rather than
-   sparse at 1440/1920px. */
-@media (min-width: 1440px) {
-  .book-grid, .series-cover-grid { grid-template-columns: repeat(auto-fit, minmax(196px, 240px)); gap: clamp(26px, 2.2vw, 40px); }
-}
+/* Titles: full text colour, a touch heavier, always two lines of room (series titles used to collapse to one line and ragged the rows). Authors stay muted. */
+.book-grid .book strong, .series-books .book strong, .series-focus-books .grid .book strong, .series-cover-grid .series-card h2 { font-weight: 650; color: var(--text); }
+.series-cover-grid .series-card h2 { min-height: 2.48em; }
 /* A small format badge on the corner of a book cover. */
 .cover-tag{position:absolute;top:8px;left:8px;z-index:2;padding:3px 8px;border-radius:var(--r-6);background:var(--kind-book);color:var(--kind-book-ink);font-size:var(--fs-11,11px);font-weight:700;letter-spacing:.04em;pointer-events:none}
 :root:not([data-palette=eink]) .cover-tag{box-shadow:0 2px 8px #0006}

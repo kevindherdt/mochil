@@ -32,6 +32,15 @@
   },
   {
    "component": "web",
+   "version": "2026.11.108",
+   "date": "2026-11-16",
+   "changes": [
+    "The book, series, series-detail and collection grids now use the screen width better on wide and mid-size screens: the same covers (about 200–250px wide) sit with tighter gaps and no wide empty margins, so 1920px fits seven columns and 1024px four. Every library kind (books, light novels, manga) uses the one rule.",
+    "Book and series titles are a little bolder in full text colour, and series titles keep room for two lines like book titles so card rows line up. Authors stay muted."
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.107",
    "date": "2026-11-16",
    "fixed": [
