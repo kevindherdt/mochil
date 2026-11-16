@@ -2,6 +2,16 @@
  "entries": [
   {
    "component": "android",
+   "version": "2026.11.138",
+   "date": "2026-11-16",
+   "fixed": [
+    "Offline downloads from different libraries or servers can no longer be mixed up: two books with the same title or id no longer open each other's file. Books you already downloaded are left exactly as they are.",
+    "Removing an offline book no longer deletes a file another entry still uses, and no longer leaves a stray file behind when the entry changed in the meantime.",
+    "Books from a feed that gives no ids are told apart by their full address, so one can no longer replace another in your offline list. Such a book already downloaded is fetched again once."
+   ]
+  },
+  {
+   "component": "android",
    "version": "2026.11.137",
    "date": "2026-11-16",
    "fixed": [

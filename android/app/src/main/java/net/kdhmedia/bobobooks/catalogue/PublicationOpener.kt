@@ -41,9 +41,11 @@ class PublicationOpener(
             }
         }
         val directory = File(context.filesDir, "publications").apply { mkdirs() }
-        val extension = book.format.lowercase().takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
-        val baseName = book.title.replace(Regex("[^A-Za-z0-9._ -]"), "_").trim().take(80).ifBlank { "publication" }
-        val target = File(directory, "$baseName-${book.id.hashCode().toUInt().toString(16)}.$extension")
+        val extension = PublicationFileNaming.safeExtension(book.format)
+        val baseName = PublicationFileNaming.sanitizedTitle(book.title)
+        val target = PublicationFileNaming.resolveTarget(
+            PublicationDownloadStore(context), directory, PublicationFileNaming.Source.CATALOGUE, book.libraryId, book.id, book.title, extension,
+        )
         // All opener instances share the same partial and resume files for this target.
         // Lock before checking the cache, so the waiter reuses the completed download.
         downloadLocks[(target.absolutePath.hashCode() and Int.MAX_VALUE) % downloadLocks.size].withLock {

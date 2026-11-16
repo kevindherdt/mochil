@@ -97,13 +97,37 @@ class PublicationDownloadStore(
      * missing files), the same gap that existed before this change.
      */
     fun remove(item: DownloadedPublication): Boolean = synchronized(lock) {
-        val file = File(item.path)
-        val fileRemoved = !file.exists() || file.delete()
+        val decoded = decode()
+        // The caller's [item] is a snapshot and may be stale (the index can have been repointed since it was
+        // read). Everything below acts on the CURRENT indexed entry for (libraryId, bookId), re-read here
+        // under the lock; only item.libraryId/bookId are trusted from the snapshot.
+        val all = (decoded as? DecodeResult.Loaded)?.items.orEmpty()
+        val current = all.firstOrNull { it.libraryId == item.libraryId && it.bookId == item.bookId }
+        val target = when {
+            current != null -> current
+            // Unreadable index: we cannot know the current entry, so keep the original behaviour (delete the
+            // caller's path, report failure, leave the raw index untouched).
+            decoded is DecodeResult.Corrupt -> item
+            // Key no longer indexed (removed or never there). Safest is to delete NOTHING: the stale path may
+            // now be a file a concurrent download has moved into place but not yet recorded, and an entry that
+            // was already removed has already had its file handled. Nothing to commit either; report success.
+            else -> return@synchronized true
+        }
+        // Legacy builds could point several entries at one file (and one mirror). Only delete what no
+        // remaining entry still references.
+        val others = all.filterNot { it.libraryId == item.libraryId && it.bookId == item.bookId }
+        val file = File(target.path)
+        val fileShared = others.any { File(it.path).absoluteFile == file.absoluteFile }
+        val fileRemoved = fileShared || !file.exists() || file.delete()
         if (!fileRemoved) return@synchronized false
-        DownloadLocationStore(context).delete(item.externalUri)
-        when (val decoded = decode()) {
+        // The mirror belongs to the removed entry: it goes unless a remaining entry holds the same mirror URI,
+        // even when the private file itself is kept for a sibling that shares it.
+        if (target.externalUri != null && others.none { it.externalUri == target.externalUri }) {
+            DownloadLocationStore(context).delete(target.externalUri)
+        }
+        when (decoded) {
             is DecodeResult.Corrupt -> false
-            is DecodeResult.Loaded -> save(decoded.items.filterNot { it.libraryId == item.libraryId && it.bookId == item.bookId })
+            is DecodeResult.Loaded -> save(others)
         }
     }
 

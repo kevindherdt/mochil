@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kdhmedia.bobobooks.catalogue.PublicationOpener
+import net.kdhmedia.bobobooks.catalogue.PublicationFileNaming
 import net.kdhmedia.bobobooks.catalogue.PublicationDownloadStore
 import net.kdhmedia.bobobooks.catalogue.DownloadLocationStore
 import net.kdhmedia.bobobooks.catalogue.BookSummary
@@ -175,7 +176,7 @@ class OpdsViewModel(
         var current = validatedHttps(initialUrl)
         val cachedFormat = formatFor(item.mediaType, initialUrl)
         val cachedDirectory = File(getApplication<Application>().filesDir, "opds").apply { mkdirs() }
-        val cachedTarget = File(cachedDirectory, "${item.id.hashCode().toUInt().toString(16)}.$cachedFormat")
+        val cachedTarget = resolveTarget(connection, item, cachedDirectory, cachedFormat)
         if (cachedTarget.isFile && cachedTarget.length() > 0) return recordDownload(connection, item, cachedTarget, cachedFormat)
         repeat(4) { redirect ->
             val request = current.toURL().openConnection() as HttpURLConnection
@@ -193,7 +194,7 @@ class OpdsViewModel(
                 require(request.responseCode in 200..299) { "The publication server returned ${request.responseCode}." }
                 val format = formatFor(item.mediaType, current.toString())
                 val directory = cachedDirectory
-                val target = File(directory, "${item.id.hashCode().toUInt().toString(16)}.$format")
+                val target = resolveTarget(connection, item, directory, format)
                 val temporary = File(directory, ".${target.name}.part")
                 try {
                     DownloadSpacePolicy.requireCapacity(directory, request.contentLengthLong, MAX_PUBLICATION_BYTES)
@@ -208,19 +209,44 @@ class OpdsViewModel(
         error("The publication could not be downloaded.")
     }
 
-    private fun recordDownload(connection: OpdsConnection, item: SourceItem, file: File, format: String): File {
-        val libraryId = "opds:${connection.id}"
-        val bookId = item.id.ifBlank { item.acquisitionUrl.orEmpty().hashCode().toUInt().toString(16) }
-        val book = BookSummary(bookId, libraryId, item.title, item.authors, "", null, format, item.mediaType, "", "", file.length())
-        val downloads = PublicationDownloadStore(getApplication())
-        val previous = downloads.find(libraryId, bookId)
-        val location = DownloadLocationStore(getApplication())
-        val externalUri = if (location.shouldMirror(previous?.externalUri)) location.mirror(file, "${item.title}.$format", item.mediaType) else previous?.externalUri
-        if (externalUri != null && externalUri != previous?.externalUri) location.delete(previous?.externalUri)
-        downloads.record(book, file, externalUri)
-        return file
-    }
+    private fun resolveTarget(connection: OpdsConnection, item: SourceItem, directory: File, format: String): File =
+        opdsTarget(PublicationDownloadStore(getApplication()), connection.id, item, directory, format)
+
+    private fun recordDownload(connection: OpdsConnection, item: SourceItem, file: File, format: String): File =
+        recordOpdsDownload(getApplication(), connection.id, item, file, format)
 }
+
+/** Where [item] lives (or will live) on disk for [connectionId]; the index key and the file identity both come from [item]. */
+internal fun opdsTarget(store: PublicationDownloadStore, connectionId: String, item: SourceItem, directory: File, format: String): File =
+    PublicationFileNaming.resolveTarget(
+        store, directory, PublicationFileNaming.Source.OPDS, "opds:$connectionId",
+        opdsBookId(item), item.title, format, identity = item.id.ifBlank { item.acquisitionUrl.orEmpty() },
+    )
+
+internal fun recordOpdsDownload(context: android.content.Context, connectionId: String, item: SourceItem, file: File, format: String): File {
+    val libraryId = "opds:$connectionId"
+    val bookId = opdsBookId(item)
+    val book = BookSummary(bookId, libraryId, item.title, item.authors, "", null, format, item.mediaType, "", "", file.length())
+    val downloads = PublicationDownloadStore(context)
+    val previous = downloads.find(libraryId, bookId)
+    val location = DownloadLocationStore(context)
+    val externalUri = if (location.shouldMirror(previous?.externalUri)) location.mirror(file, "${item.title}.$format", item.mediaType) else previous?.externalUri
+    if (externalUri != null && externalUri != previous?.externalUri) location.delete(previous?.externalUri)
+    downloads.record(book, file, externalUri)
+    return file
+}
+
+/**
+ * The index key for [item]. Non-blank ids are used as-is, so existing entries still match.
+ *
+ * Blank ids used to be keyed by `acquisitionUrl.hashCode()`, which collides (e.g. "...Aa" and "...BB"), so two
+ * different books on one connection shared an entry and the second was served the first's file. They now get
+ * `u:` + the full SHA-256 of the URL ([PublicationFileNaming.urlKey]). There is deliberately NO fallback lookup
+ * of the old hash key: that lookup is exactly the collision. Legacy blank-id entries therefore simply stop
+ * matching and are downloaded once more under the new key; their old files and index rows are left untouched
+ * on disk (never deleted or renamed here).
+ */
+internal fun opdsBookId(item: SourceItem): String = item.id.ifBlank { PublicationFileNaming.urlKey(item.acquisitionUrl.orEmpty()) }
 
 internal fun formatFor(mediaType: String, url: String): String = when (mediaType.substringBefore(';').lowercase()) {
     "application/epub+zip" -> "epub"
