@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.107",
+   "date": "2026-11-16",
+   "fixed": [
+    "Backlinks and the vault graph no longer miss wiki links after stray or escaped backticks, invent links across code, or reject links whose display text contains brackets.",
+    "Code examples spanning multiple lines or using multiple backticks no longer appear as wiki links. Malformed notes with many nested link openers are scanned more efficiently."
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.106",
    "date": "2026-11-16",
    "fixed": [

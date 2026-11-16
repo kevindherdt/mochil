@@ -170,67 +170,134 @@ func collectBacklinks(reverse map[string][]string, targets []string) []string {
 func wikiLinkTargets(content string) []string {
 	result := make([]string, 0)
 	text := markdownProse(content)
-	for offset := 0; offset < len(text); {
-		start := strings.Index(text[offset:], "[[")
-		if start < 0 {
-			break
-		}
-		start += offset + 2
-		end := strings.Index(text[start:], "]]")
-		if end < 0 {
-			break
-		}
-		// An opener inside the candidate means this one never closed: `oops [[broken then [[Good]]`
-		// links to Good, so resume the scan at the inner opener instead of swallowing it.
-		if inner := strings.Index(text[start:], "[["); inner >= 0 && inner < end {
-			offset = start + inner
+	start := -1
+	alias := false
+	for i := 0; i < len(text); {
+		if text[i] == 0 || text[i] == '\n' || text[i] == '\r' {
+			start, alias = -1, false
+			i++
 			continue
 		}
-		end += start
-		offset = end + 2
-		target := text[start:end]
-		// A bracket inside the target is not a link Obsidian would make, so it is not a mention.
-		if strings.ContainsAny(target, "[]") {
+		if i+1 < len(text) && text[i:i+2] == "[[" && !alias {
+			start = i + 2
+			alias = false
+			i += 2
 			continue
 		}
-		if separator := strings.IndexAny(target, "|#"); separator >= 0 {
-			target = target[:separator]
+		if start >= 0 && text[i] == '|' {
+			alias = true
 		}
-		if normalized := normalizeWikiLinkTarget(target); normalized != "" {
-			result = append(result, normalized)
+		if start >= 0 && i+1 < len(text) && text[i:i+2] == "]]" {
+			target := text[start:i]
+			if separator := strings.IndexAny(target, "|#"); separator >= 0 {
+				target = target[:separator]
+			}
+			if !strings.ContainsAny(target, "[]") {
+				if normalized := normalizeWikiLinkTarget(target); normalized != "" {
+					result = append(result, normalized)
+				}
+			}
+			start, alias = -1, false
+			i += 2
+			continue
 		}
+		i++
 	}
 	return result
 }
 
-// markdownProse returns the page's text with fenced blocks and inline code removed, so a [[link]]
-// shown as an example is not read as a real mention. Tags are read the same way (pageTags).
+// markdownProse masks code instead of deleting it, so text on either side can
+// never be joined into a link. Keep fence handling independent of tag parsing.
 func markdownProse(content string) string {
-	var prose strings.Builder
-	prose.Grow(len(content))
+	text := []byte(content)
 	fenceChar, fenceLen := byte(0), 0
-	for _, line := range strings.Split(content, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if fenceChar != 0 {
-			if run, rest := fenceRun(trimmed, fenceChar); run >= fenceLen && strings.TrimSpace(rest) == "" {
+	for pos := 0; pos < len(text); {
+		end := pos
+		for end < len(text) && text[end] != '\n' {
+			end++
+		}
+		line := strings.TrimSpace(string(text[pos:end]))
+		masked := fenceChar != 0
+		if masked {
+			if run, rest := fenceRun(line, fenceChar); run >= fenceLen && strings.TrimSpace(rest) == "" {
 				fenceChar, fenceLen = 0, 0
 			}
-			prose.WriteByte('\n')
-			continue
+		} else if char, run := fenceStart(line); run >= 3 && (char != '`' || !strings.ContainsRune(line[run:], '`')) {
+			fenceChar, fenceLen, masked = char, run, true
 		}
-		if char, run := fenceStart(trimmed); run >= 3 {
-			fenceChar, fenceLen = char, run
-			prose.WriteByte('\n')
-			continue
+		if !masked && line == "" {
+			// Blank lines separate Markdown paragraphs; code spans cannot cross them.
+			masked = true
 		}
-		// Even pieces of a line split on backticks are outside inline code.
-		parts := strings.Split(line, "`")
-		for part := 0; part < len(parts); part += 2 {
-			prose.WriteString(parts[part])
+		if masked {
+			for i := pos; i < end; i++ {
+				text[i] = 0
+			}
+			if end < len(text) {
+				text[end] = 0
+			}
 		}
-		prose.WriteByte('\n')
+		pos = end + 1
 	}
-	return prose.String()
+	// Record the next full run by length in a reverse scan. A backslash
+	// escapes only the first backtick when a run is an opener; inside code,
+	// however, the entire run remains available as a closer.
+	if !strings.ContainsRune(string(text), '`') {
+		return string(text)
+	}
+	links := make([]int, len(text)) // closer byte offset plus one; zero means none
+	next := make(map[int]int)
+	for i := len(text) - 1; i >= 0; {
+		if text[i] == 0 {
+			clear(next)
+			i--
+			continue
+		}
+		if text[i] != '`' {
+			i--
+			continue
+		}
+		end := i + 1
+		for i >= 0 && text[i] == '`' {
+			i--
+		}
+		start := i + 1
+		length := end - start
+		links[start] = next[length]
+		if length > 1 {
+			links[start+1] = next[length-1]
+		}
+		next[length] = start + 1
+	}
+	for i := 0; i < len(text); {
+		if text[i] != '`' {
+			i++
+			continue
+		}
+		start := i
+		for i < len(text) && text[i] == '`' {
+			i++
+		}
+		slashes := 0
+		for j := start - 1; j >= 0 && text[j] == '\\'; j-- {
+			slashes++
+		}
+		if slashes%2 != 0 {
+			start++
+		}
+		if start == i || links[start] == 0 {
+			continue
+		}
+		end := links[start] - 1
+		for end < len(text) && text[end] == '`' {
+			end++
+		}
+		for j := start; j < end; j++ {
+			text[j] = 0
+		}
+		i = end
+	}
+	return string(text)
 }
 
 func normalizeWikiLinkTarget(value string) string {
