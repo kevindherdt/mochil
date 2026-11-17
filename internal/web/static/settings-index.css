@@ -1,5 +1,8 @@
 /* Settings is a list of pages, not one long scroll: the index shows a card per
-   area and choosing one opens it as its own page. */
+   area and choosing one opens it as its own page.
+   The card selectors are qualified with .settings-nav because another settings
+   stylesheet styles every nav button as a flex row at the same specificity, and
+   that is what made the hint sit beside the title instead of under it. */
 .settings-index {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -11,7 +14,7 @@
   box-shadow: none;
 }
 
-.settings-index button {
+.settings-nav.settings-index button {
   min-height: 0;
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr);
@@ -27,13 +30,13 @@
   white-space: normal;
 }
 
-.settings-index button:hover,
-.settings-index button:focus-visible {
+.settings-nav.settings-nav.settings-index button:hover,
+.settings-nav.settings-nav.settings-index button:focus-visible {
   border-color: var(--accent);
   background: var(--raised);
 }
 
-.settings-index button svg {
+.settings-nav.settings-index button svg {
   grid-row: 1 / span 2;
   width: 22px;
   height: 22px;
@@ -41,7 +44,7 @@
   color: var(--accent);
 }
 
-.settings-index button span {
+.settings-nav.settings-index button span {
   grid-column: 2;
   grid-row: 1;
   font: 600 17px/1.2 Newsreader, Georgia, serif;
@@ -49,7 +52,7 @@
 
 /* The hint is added by the markup as a data attribute, so the same button keeps
    its accessible name and the card can still show what the page is for. */
-.settings-index button::after {
+.settings-nav.settings-index button::after {
   content: attr(data-hint);
   grid-column: 2;
   grid-row: 2;
@@ -59,7 +62,7 @@
   line-height: 1.35;
 }
 
-.settings-index button.active {
+.settings-nav.settings-index button.active {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
@@ -108,7 +111,7 @@
     gap: 9px;
   }
 
-  .settings-index button {
+  .settings-nav.settings-index button {
     padding: 13px 14px;
   }
 }
