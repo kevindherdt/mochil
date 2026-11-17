@@ -13,8 +13,11 @@ export function createContinuousPager({ sentinel, button, canLoad, load, autoLoa
     if (!busy) button.textContent = `Load more ${label}`
   }
 
-  const request = async () => {
+  const request = async (manual = false) => {
     if (busy || !canLoad()) return
+    // A failed page waits for the reader: the visible button clears the failure,
+    // while scroll, intersection and the interval must not keep retrying it.
+    if (failed && !manual) return
     busy = true
     failed = false
     button.disabled = true
@@ -32,17 +35,18 @@ export function createContinuousPager({ sentinel, button, canLoad, load, autoLoa
     } finally {
       busy = false
       refresh()
-      schedule(checkPosition)
+      if (!failed) schedule(checkPosition)
     }
   }
 
-  button.onclick = request
+  button.onclick = () => request(true)
   const observer = supported ? new IntersectionObserver(entries => {
+    if (failed) return
     if (autoLoad() && entries.some(entry => entry.isIntersecting)) request()
   }, { rootMargin }) : null
   const checkPosition = () => {
     scrollFrame = 0
-    if (!autoLoad() || !canLoad()) return
+    if (failed || !autoLoad() || !canLoad()) return
     const bounds = sentinel.getBoundingClientRect()
     if (bounds.top <= window.innerHeight + preload && bounds.bottom >= -preload) request()
   }
@@ -52,5 +56,5 @@ export function createContinuousPager({ sentinel, button, canLoad, load, autoLoa
   const positionTimer = setInterval(checkPosition, 500)
   refresh()
 
-  return { refresh, retry: request, disconnect: () => { observer?.disconnect(); clearInterval(positionTimer); window.removeEventListener?.('scroll', onScroll) } }
+  return { refresh, retry: () => request(true), disconnect: () => { observer?.disconnect(); clearInterval(positionTimer); window.removeEventListener?.('scroll', onScroll) } }
 }

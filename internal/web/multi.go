@@ -91,44 +91,49 @@ type MultiConfig struct {
 	KoSyncUsername               string
 	KoSyncPassword               string
 	ReadingState                 string
-	VideoState                   string
-	AudioState                   string
-	AudioQueueState              string
-	AudioFavoritesState          string
-	AudioPlaylistsState          string
-	PodcastState                 string
-	PodcastDownloads             string
-	PodcastDownloadBytes         int64
-	VideoPreferences             string
-	VideoMetadataState           string
-	VideoMetadataArtworkCache    string
-	VideoMetadataArtworkBytes    int64
-	DefaultVideoPreferences      video.LanguagePreferences
-	TMDBToken                    string
-	HardcoverToken               string
-	SubtitleExtractor            video.SubtitleExtractor
-	HLS                          *video.HLSStore
-	VideoArtwork                 *video.ArtworkStore
-	VideoPreviews                *video.PreviewStore
-	AudioArtwork                 *audio.ArtworkStore
-	AudioHLS                     *audio.HLSStore
-	AudioAnalysis                *audio.AnalysisQueue
-	RuntimeJobs                  *jobs.Pool
-	CollectionsState             string
-	MetadataReviewState          string
-	MetadataOverrideState        string
-	MetadataBackupDirectory      string
-	CalibreDBCommand             string
-	AndroidAPK                   string
-	Narration                    narration.Config
-	NarrationVoices              string
-	NarrationDefaultVoiceState   string
-	Avatar                       appconfig.Avatar
-	AvatarState                  string
-	Hermes                       appconfig.Hermes
-	AndroidDiagnosticsState      string
-	ManagedIngest                *ingest.Executor
-	AccountsState                string
+	// ReadingStore, when set, is the process's live reading store. A live
+	// settings reload hands the running one over instead of opening the same file
+	// a second time: two stores over one path each hold their own snapshot, so a
+	// save through the old handler disappeared at the successor's next write.
+	ReadingStore               *reading.Store
+	VideoState                 string
+	AudioState                 string
+	AudioQueueState            string
+	AudioFavoritesState        string
+	AudioPlaylistsState        string
+	PodcastState               string
+	PodcastDownloads           string
+	PodcastDownloadBytes       int64
+	VideoPreferences           string
+	VideoMetadataState         string
+	VideoMetadataArtworkCache  string
+	VideoMetadataArtworkBytes  int64
+	DefaultVideoPreferences    video.LanguagePreferences
+	TMDBToken                  string
+	HardcoverToken             string
+	SubtitleExtractor          video.SubtitleExtractor
+	HLS                        *video.HLSStore
+	VideoArtwork               *video.ArtworkStore
+	VideoPreviews              *video.PreviewStore
+	AudioArtwork               *audio.ArtworkStore
+	AudioHLS                   *audio.HLSStore
+	AudioAnalysis              *audio.AnalysisQueue
+	RuntimeJobs                *jobs.Pool
+	CollectionsState           string
+	MetadataReviewState        string
+	MetadataOverrideState      string
+	MetadataBackupDirectory    string
+	CalibreDBCommand           string
+	AndroidAPK                 string
+	Narration                  narration.Config
+	NarrationVoices            string
+	NarrationDefaultVoiceState string
+	Avatar                     appconfig.Avatar
+	AvatarState                string
+	Hermes                     appconfig.Hermes
+	AndroidDiagnosticsState    string
+	ManagedIngest              *ingest.Executor
+	AccountsState              string
 	// TransferJournalState is the file that records transfers whose bookkeeping
 	// steps have not all finished, so they can be completed after a restart.
 	TransferJournalState string
@@ -147,6 +152,7 @@ type multiServer struct {
 	kosync                 *koSyncStore
 	kosyncRemote           *koSyncRemote
 	reading                *reading.Store
+	readingOwned           bool // false when a live reload handed its store over
 	readingSync            *reading.SyncCoordinator
 	annotations            *annotations.Store
 	videoProgress          *video.ProgressStore
@@ -232,7 +238,12 @@ type managedHandler struct {
 	close        func()
 	reconcile    func()
 	flushReading func() error
+	readingStore *reading.Store
 }
+
+// ReadingStore hands the live reading store to a replacement handler, so a
+// reload continues the same writer instead of opening a second one.
+func (h *managedHandler) ReadingStore() *reading.Store { return h.readingStore }
 
 func (h *managedHandler) Close() {
 	if h.close != nil {
@@ -352,14 +363,14 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		})
 	}
 	built = true
-	return &managedHandler{Handler: handler, close: m.close, reconcile: m.reconcileTransfers, flushReading: m.flushReading}, nil
+	return &managedHandler{Handler: handler, close: m.close, reconcile: m.reconcileTransfers, flushReading: m.flushReading, readingStore: m.reading}, nil
 }
 
 func (m *multiServer) close() {
 	// Reading progress is written in the background, so shutdown has to put the
 	// last window on disk itself. Everything below only stops goroutines; this
 	// is the one store whose data would otherwise be lost silently.
-	if m.reading != nil {
+	if m.reading != nil && m.readingOwned {
 		if err := m.reading.Close(); err != nil {
 			slog.Error("reading progress could not be saved at shutdown", "error", err)
 		}

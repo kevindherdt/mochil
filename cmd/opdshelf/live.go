@@ -19,6 +19,7 @@ import (
 	"opdshelf/internal/audio"
 	"opdshelf/internal/ingest"
 	"opdshelf/internal/jobs"
+	"opdshelf/internal/reading"
 	"opdshelf/internal/safely"
 	"opdshelf/internal/video"
 	"opdshelf/internal/web"
@@ -53,6 +54,17 @@ func (a *liveApplication) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Observe(web.Recover(web.Compress(handler))).ServeHTTP(w, r)
+}
+
+// liveReadingStore is the reading store the published handler already owns. A
+// rebuild continues that store instead of opening the same state file a second
+// time: two stores over one path each keep their own snapshot, and the second
+// one's next write erases what the first acknowledged after it was opened.
+func (a *liveApplication) liveReadingStore() *reading.Store {
+	if handler, ok := a.handler.Load().(interface{ ReadingStore() *reading.Store }); ok {
+		return handler.ReadingStore()
+	}
+	return nil
 }
 
 func closeHandler(handler http.Handler) {
@@ -169,6 +181,7 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		KoSyncUsername:               runtime.kosyncUsername,
 		KoSyncPassword:               runtime.kosyncPassword,
 		ReadingState:                 filepath.Join(runtime.cacheDirectory, "reading-state.json"),
+		ReadingStore:                 a.liveReadingStore(),
 		VideoState:                   filepath.Join(runtime.cacheDirectory, "video-progress.json"),
 		AudioState:                   filepath.Join(runtime.cacheDirectory, "audio-progress.json"),
 		AudioQueueState:              filepath.Join(runtime.cacheDirectory, "audio-queue.json"),
@@ -260,7 +273,9 @@ func (a *liveApplication) apply(data []byte) (web.SettingsApplyResult, error) {
 	// reach the disk first or the new server would start from a stale copy.
 	if previous, ok := a.handler.Load().(interface{ FlushReadingState() error }); ok {
 		if err := previous.FlushReadingState(); err != nil {
-			a.logger.Error("reading progress could not be saved before the settings reload", "error", err)
+			// A reload that cannot put acknowledged progress on disk is not worth
+			// publishing: report it and keep the working configuration running.
+			return web.SettingsApplyResult{}, fmt.Errorf("reading progress could not be saved, so the settings were not applied: %w", err)
 		}
 	}
 	next, err := a.build(candidate)

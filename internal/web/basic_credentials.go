@@ -36,15 +36,24 @@ func (a *sessionAuth) basicIdentity(username, password string) (accounts.Identit
 	if cached, ok := a.credentials[key]; ok {
 		if now.Before(cached.expires) {
 			a.mu.Unlock()
-			return cached.identity, true
+			// A memo entry answers faster than a bcrypt comparison, so it must not
+			// outlive the account it names: a disabled or deleted account stops
+			// downloading the moment it changes, even inside the memo window.
+			return a.resolve(cached.identity)
 		}
 		delete(a.credentials, key)
 	}
 	a.mu.Unlock()
+	// bcrypt runs for tens of milliseconds. Anything that changes an account in
+	// that window clears the memo, and this check refuses to put the result back.
+	generation := a.credentialGeneration.Load()
 	identity, valid := a.authenticateCredentials(username, password)
 	if !valid {
 		// A rejected guess is never remembered: only an identity the
 		// authenticator accepted enters the map.
+		return accounts.Identity{}, false
+	}
+	if a.credentialGeneration.Load() != generation {
 		return accounts.Identity{}, false
 	}
 	a.rememberBasic(key, identity, now)
@@ -74,6 +83,7 @@ func (a *sessionAuth) rememberBasic(key [32]byte, identity accounts.Identity, no
 // creation, password reset, disabling and deletion call it so a cached
 // check cannot outlive the credentials it was made from.
 func (a *sessionAuth) forgetCredentials() {
+	a.credentialGeneration.Add(1)
 	a.mu.Lock()
 	a.credentials = nil
 	a.mu.Unlock()

@@ -136,13 +136,16 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
                         in PUBLICATION_EXTENSIONS -> {
                             val file = requireNotNull(prepared.file)
                             val type = entry.contentType.ifBlank { mediaType(entry.extension) }
-                            getApplication<Application>().startActivity(opener.prepareFile(file, type, entry.name.substringBeforeLast('.'), "webdav:${connection.id}:${entry.href.hashCode()}", entry.extension).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            getApplication<Application>().startActivity(
+                                opener.prepareFile(file, type, entry.name.substringBeforeLast('.'), "webdav:${connection.id}:${webDavResourceId(entry.href, entry.etag)}", entry.extension)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
                             mutableState.value = mutableState.value.copy(openingHref = null)
                         }
                         in VIDEO_EXTENSIONS -> {
                             getApplication<Application>().startActivity(Intent(getApplication(), VideoPlayerActivity::class.java).apply {
                                 putExtra(VideoPlayerActivity.EXTRA_LIBRARY_ID, "webdav:${connection.id}")
-                                putExtra(VideoPlayerActivity.EXTRA_ITEM_ID, entry.href.hashCode().toUInt().toString(16))
+                                putExtra(VideoPlayerActivity.EXTRA_ITEM_ID, webDavResourceId(entry.href, entry.etag))
                                 putExtra(VideoPlayerActivity.EXTRA_TITLE, entry.name.substringBeforeLast('.'))
                                 putExtra(VideoPlayerActivity.EXTRA_URL, prepared.uri)
                                 putExtra(VideoPlayerActivity.EXTRA_LOCAL, true)
@@ -203,8 +206,10 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
     private fun download(connection: WebDavConnection, entry: WebDavEntry): File {
         val root = validatedWebDavUrl(connection.rootUrl)
         var current = validatedWebDavUrl(entry.href)
-        val directory = File(getApplication<Application>().filesDir, "webdav/${connection.id}").apply { mkdirs() }
-        val identity = "$current\u0000${entry.etag}".hashCode().toUInt().toString(16)
+        // Inside publications/: the readers accept only that root, so a WebDAV
+        // download cached elsewhere opened a reader that closed on the spot.
+        val directory = File(getApplication<Application>().filesDir, "publications/webdav/${connection.id}").apply { mkdirs() }
+        val identity = webDavResourceId(entry.href, entry.etag)
         val target = File(directory, "$identity.${entry.extension}")
         if (target.isFile && target.length() > 0) return target
         repeat(4) { redirect ->

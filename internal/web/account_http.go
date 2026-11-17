@@ -115,6 +115,10 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 		err = m.accounts.SetDisabled(id, false)
 	case "reset_password":
 		if err = m.accounts.ResetPassword(id, password); err == nil {
+			// The password is durable now, so the old one must stop working even
+			// if ending the old sign-ins then fails; the early return below used
+			// to skip the invalidation and leave the memo serving the old password.
+			m.forgetBasicCredentials()
 			if revokeErr := m.revokeCredentials(id); revokeErr != nil {
 				// The password is already changed; resetting again retries ending the old sign-ins.
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "The password was changed, but some old sign-ins could not be ended. Reset it again to retry"})

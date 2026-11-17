@@ -98,21 +98,28 @@ func (c *coverCache) write(libraryID, bookID string, original []byte) ([]byte, b
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	path := c.path(libraryID, bookID)
+	c.publishLocked(c.path(libraryID, bookID), optimized)
+	return optimized, true
+}
+
+// publishLocked stores one cover file and keeps the byte accounting honest: a
+// replacement counts as a delta, not as a second copy, and both full covers and
+// derived thumbnails go through here so neither can slip past the budget.
+func (c *coverCache) publishLocked(path string, data []byte) {
 	var previousSize int64
 	if info, err := os.Stat(path); err == nil {
 		previousSize = info.Size()
 	}
-	if err := c.writeLocked(path, optimized); err != nil {
-		return optimized, true
+	if err := c.writeLocked(path, data); err != nil {
+		return
 	}
-	if c.sizeReady {
-		c.size += int64(len(optimized)) - previousSize
-		if c.maximumBytes > 0 && c.size > c.maximumBytes {
-			c.evictLocked()
-		}
+	if !c.sizeReady {
+		return
 	}
-	return optimized, true
+	c.size += int64(len(data)) - previousSize
+	if c.maximumBytes > 0 && c.size > c.maximumBytes {
+		c.evictLocked()
+	}
 }
 
 func (c *coverCache) invalidate(libraryID, bookID string) {
@@ -156,9 +163,7 @@ func (c *coverCache) thumbnail(libraryID, id string, full []byte, width int) ([]
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.writeLocked(c.path(libraryID, id), small) == nil && c.sizeReady {
-		c.size += int64(len(small))
-	}
+	c.publishLocked(c.path(libraryID, id), small)
 	return small, true
 }
 

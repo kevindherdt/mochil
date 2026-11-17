@@ -1,6 +1,39 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "2026.11.143",
+   "date": "2026-11-17",
+   "fixed": [
+    "A book opened from an OPDS catalogue or a WebDAV folder now actually opens: those downloads were cached outside the folder the readers accept, so the reader closed the moment it started.",
+    "Two WebDAV files could share a cache name and the second one showed the first one's content. Names are now derived from the whole address and the file's version.",
+    "A download whose index could not be saved now reports an error instead of claiming success and then losing the book from the offline shelf after a restart."
+   ],
+   "performance": [
+    "Downloading several books no longer re-reads the offline shelf four times a second: the progress line updates on its own and the shelf refreshes once when a download completes."
+   ]
+  },
+  {
+   "component": "web",
+   "version": "2026.11.115",
+   "date": "2026-11-17",
+   "fixed": [
+    "Closing a security hole: on an install set up through the first-run page without configured credentials, a blank sign-in was accepted as the administrator.",
+    "A password reset now also invalidates a sign-in or a reader's saved credentials that were being checked at that moment, so a reset cannot be followed by a session or device token for the old password.",
+    "A failed revocation no longer leaves an old password working from the credential cache.",
+    "Each account reads its own KoSync progress on the book sync screen; a configured KoSync username is used only by the account it belongs to.",
+    "Saving settings no longer risks losing reading progress acknowledged during the reload: the replacement server continues the same progress store instead of opening a second copy, and a reload stops if the pending progress cannot be written.",
+    "A page that fails to load no longer retries by itself forever — it waits for the Retry button, so an outage stops being a request storm.",
+    "Loading earlier books can no longer paste the previous library's books into the one on screen after you switch libraries, searches or sorts.",
+    "Two Home rails sharing one request no longer cancel each other when one of them stops loading.",
+    "Repeatedly regenerating a cover thumbnail no longer counts its size twice against the cover cache budget."
+   ],
+   "performance": [
+    "Reading lists with thousands of entries no longer spend quadratic time sorting under the progress lock.",
+    "A sick podcast feed subscription reports the failure and leaves nothing half-applied in memory, so retrying actually saves it."
+   ]
+  },
+  {
    "component": "web",
    "version": "2026.11.114",
    "date": "2026-11-17",

@@ -323,11 +323,14 @@ func (m *multiServer) apiBookSync(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		} else {
-			username := m.cfg.KoSyncUsername
-			if username == "" {
-				username = m.cfg.Username
+			// The progress being read belongs to the signed-in reader, exactly like
+			// the candidate lookup below. Falling back to the configured username
+			// here handed every account the owner's position.
+			// No KoSync user of their own means no progress to show, never the
+			// owner's: this used to fall back to the configured credentials.
+			if username := m.koSyncUserFor(m.readingAccount(r)); username != "" {
+				progress, exists = m.kosync.progress(username, candidate)
 			}
-			progress, exists = m.kosync.progress(username, candidate)
 		}
 		if exists {
 			matchedBy = reading.SyncMatchKind(candidate, readingPosition.KoSyncDocument, filenameDocument)

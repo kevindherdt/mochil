@@ -125,25 +125,20 @@ func (s *Store) Has(account string, finished bool) bool {
 }
 
 func listPositions(source map[string]Position, finished bool, limit int, libraryID string) []Position {
-	capacity := len(source)
-	if limit > 0 && capacity > limit {
-		capacity = limit
-	}
-	positions := make([]Position, 0, capacity)
+	// Collect first, then sort once. The old insert-in-place loop copied the
+	// matched slice per match, so an unbounded list (limit 0, which the KOReader
+	// statistics and matching paths ask for) was quadratic in a large history
+	// while holding the store's read lock.
+	positions := make([]Position, 0, len(source))
 	for _, position := range source {
 		if position.Finished != finished || position.Dismissed || libraryID != "" && position.LibraryID != libraryID {
 			continue
 		}
-		index := sort.Search(len(positions), func(index int) bool { return positionBefore(position, positions[index]) })
-		if limit > 0 && index >= limit {
-			continue
-		}
-		positions = append(positions, Position{})
-		copy(positions[index+1:], positions[index:])
-		positions[index] = position
-		if limit > 0 && len(positions) > limit {
-			positions = positions[:limit]
-		}
+		positions = append(positions, position)
+	}
+	sort.Slice(positions, func(left, right int) bool { return positionBefore(positions[left], positions[right]) })
+	if limit > 0 && len(positions) > limit {
+		positions = positions[:limit]
 	}
 	for index := range positions {
 		positions[index] = clonePosition(positions[index])

@@ -244,6 +244,11 @@ func (s *Store) Scan() (Stats, error) {
 			return nil
 		}
 		fileInfo, infoErr := entry.Info()
+		if infoErr == nil && !fileInfo.Mode().IsRegular() {
+			// A FIFO or device node in a synced vault blocks on open forever, and
+			// one of them stalled text indexing and every later scan behind it.
+			return nil
+		}
 		if infoErr != nil {
 			// Deleted or renamed between ReadDir and this lstat, which a synced
 			// vault does constantly. Dropping the whole walk for that would leave

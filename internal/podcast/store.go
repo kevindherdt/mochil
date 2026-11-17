@@ -228,6 +228,11 @@ func (s *Store) Subscribe(ctx context.Context, rawURL string) (Feed, error) {
 	}
 	s.feeds = append(s.feeds, feed)
 	err = s.saveLocked()
+	if err != nil {
+		// Keeping a feed that never reached the disk made the retry answer
+		// "already subscribed" and it vanished on restart: undo the append.
+		s.feeds = s.feeds[:len(s.feeds)-1]
+	}
 	if err == nil {
 		s.version++
 	}
@@ -259,17 +264,20 @@ func (s *Store) Refresh(ctx context.Context, id string) (Feed, error) {
 		current.LastError = err.Error()
 		current.Updated = time.Now().UTC()
 		s.feeds[index] = current
-		_ = s.saveLocked()
-		s.version++
+		if saveErr := s.saveLocked(); saveErr == nil {
+			s.version++
+		}
 		return cloneFeed(current), err
 	}
 	fresh.Policy = s.feeds[index].Policy
+	previous := s.feeds[index]
 	s.feeds[index] = fresh
-	err = s.saveLocked()
-	if err == nil {
-		s.version++
+	if err = s.saveLocked(); err != nil {
+		s.feeds[index] = previous
+		return cloneFeed(previous), err
 	}
-	return cloneFeed(fresh), err
+	s.version++
+	return cloneFeed(fresh), nil
 }
 func (s *Store) Remove(id string) error {
 	s.mu.Lock()
@@ -277,11 +285,14 @@ func (s *Store) Remove(id string) error {
 	for i, feed := range s.feeds {
 		if feed.ID == id {
 			s.feeds = append(s.feeds[:i], s.feeds[i+1:]...)
-			err := s.saveLocked()
-			if err == nil {
-				s.version++
+			if err := s.saveLocked(); err != nil {
+				s.feeds = append(s.feeds, Feed{})
+				copy(s.feeds[i+1:], s.feeds[i:])
+				s.feeds[i] = feed
+				return err
 			}
-			return err
+			s.version++
+			return nil
 		}
 	}
 	return os.ErrNotExist
@@ -303,8 +314,10 @@ func (s *Store) SetPolicy(id string, policy FeedPolicy) (Feed, error) {
 		if s.feeds[i].ID != id {
 			continue
 		}
+		previous := s.feeds[i].Policy
 		s.feeds[i].Policy = policy
 		if err := s.saveLocked(); err != nil {
+			s.feeds[i].Policy = previous
 			return Feed{}, err
 		}
 		s.version++

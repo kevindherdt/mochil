@@ -1,6 +1,7 @@
 package reading
 
 import (
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -51,6 +52,9 @@ type persistState struct {
 	startOnce sync.Once
 	stopOnce  sync.Once
 	started   atomic.Bool
+	// reporting remembers whether the writer is currently known to be failing, so
+	// the transition is logged once instead of on every retry window.
+	reporting atomic.Bool
 	stopped   atomic.Bool
 	quit      chan struct{}
 	wake      chan struct{}
@@ -115,8 +119,17 @@ func (s *Store) writeLoop() {
 				return
 			case <-timer.C:
 			}
-			if err := s.flush(); err == nil {
+			err := s.flush()
+			if err == nil {
+				if s.persist.reporting.Swap(false) {
+					slog.Info("reading progress is being saved again")
+				}
 				break
+			}
+			// Without this the disk could stop accepting progress while every
+			// request kept being acknowledged and nothing said so.
+			if !s.persist.reporting.Swap(true) {
+				slog.Error("reading progress could not be saved; it stays in memory and is retried", "error", err)
 			}
 		}
 	}

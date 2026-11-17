@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +41,7 @@ class PublicationOpener(
                 if (nextBook != null) putExtra(ComicReaderActivity.EXTRA_NEXT_BOOK, nextBook)
             }
         }
-        val directory = File(context.filesDir, "publications").apply { mkdirs() }
+        val directory = File(context.filesDir, "publications").apply { mkdirs() } // readers accept only this root
         val extension = PublicationFileNaming.safeExtension(book.format)
         val baseName = PublicationFileNaming.sanitizedTitle(book.title)
         val target = PublicationFileNaming.resolveTarget(
@@ -60,8 +61,13 @@ class PublicationOpener(
             val externalUri = if (newlyDownloaded || locationStore.shouldMirror(previous?.externalUri)) {
                 locationStore.mirror(target, "$baseName.$extension", book.mediaType)
             } else previous?.externalUri
+            if (!downloadStore.record(book, target, externalUri)) {
+                // The bytes are on disk but the index would not take them, so the
+                // download is not usable: say so instead of reporting success and
+                // letting the book vanish from the offline shelf after a restart.
+                throw IOException("The downloaded book could not be added to the offline library.")
+            }
             if (externalUri != null && externalUri != previous?.externalUri) locationStore.delete(previous?.externalUri)
-            downloadStore.record(book, target, externalUri)
             intentFor(target, book.mediaType, book.title, "${book.libraryId}:${book.id}", book.format, book.libraryId, book.id).apply {
                 if (nextBook != null && book.format.equals("cbz", true)) putExtra(ComicReaderActivity.EXTRA_NEXT_BOOK, nextBook)
             }

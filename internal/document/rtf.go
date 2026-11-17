@@ -174,7 +174,9 @@ func decodeRTF(input []byte, maxBytes int64) ([]byte, error) {
 				// \binN is followed by exactly N raw bytes, braces included; they are
 				// never syntax, and skipping them is required even inside a group we drop.
 				count, err := strconv.Atoi(numberText)
-				if err != nil || count < 0 || index+count > len(input) {
+				// Compare against what is left rather than adding to index: a huge
+				// count overflowed the addition and panicked with a negative index.
+				if err != nil || count < 0 || count > len(input)-index {
 					return nil, ErrTextMalformed
 				}
 				index += count

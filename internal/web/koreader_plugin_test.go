@@ -443,9 +443,15 @@ func TestKoSyncMirrorUserFollowsTheAccountName(t *testing.T) {
 	if got := server.koSyncUserFor(owner.ID); got != "" {
 		t.Fatalf("an account without a sync user must be skipped, got %q", got)
 	}
-	server.cfg.KoSyncUsername = "shared"
-	if got := server.koSyncUserFor(second.ID); got != "shared" {
-		t.Fatalf("a configured sync user wins, got %q", got)
+	// A configured KoSync username belongs to the configured owner. It used to win
+	// for every account, which handed each reader the owner's KoSync identity: one
+	// account could read another's progress and write over it.
+	server.cfg = MultiConfig{Username: "owner", KoSyncUsername: "shared"}
+	if got := server.koSyncUserFor(second.ID); got != "dimadh" {
+		t.Fatalf("another account keeps its own sync user, got %q", got)
+	}
+	if got := server.koSyncUserFor(owner.ID); got != "shared" {
+		t.Fatalf("the configured owner uses the configured sync user, got %q", got)
 	}
 }
 

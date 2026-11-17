@@ -38,6 +38,10 @@ export function createBookCatalogue({
   let startOffset = 0;
   let navigation = [];
   let request;
+  let previousRequest;
+  // Bumped whenever the catalogue is replaced, so a late earlier-page response
+  // cannot prepend the previous library's books into the new shelf.
+  let generation = 0;
   let navigationRequest;
   let continuation;
   let prepending;
@@ -138,6 +142,11 @@ export function createBookCatalogue({
     if (reset) {
       abortSeries();
       request?.abort();
+      // A different library, search or sort means any earlier-page request still
+      // in flight belongs to a catalogue that no longer exists.
+      generation += 1;
+      previousRequest?.abort();
+      previousRequest = null;
     }
     const currentRequest = new AbortControllerClass();
     request = currentRequest;
@@ -196,25 +205,34 @@ export function createBookCatalogue({
 
   async function loadPrevious() {
     if (prepending || startOffset <= 0) return prepending;
+    const currentPrevious = new AbortControllerClass();
+    const requestedGeneration = generation;
+    previousRequest = currentPrevious;
     prepending = (async () => {
       const offset = Math.max(0, startOffset - pageSize);
       try {
         const { data } = await requestJSON(
           `/api/books?${queryFor(offset, startOffset - offset)}`,
+          { signal: currentPrevious.signal },
         );
+        // Late pages used to be prepended into the next catalogue with the wrong
+        // offset; the response only counts for the catalogue that asked for it.
+        if (requestedGeneration !== generation || previousRequest !== currentPrevious) return false;
         if (!data.length) return false;
         startOffset = offset;
         books.unshift(...data);
         render(data, "prepend");
         return true;
       } catch (error) {
-        status.textContent = `Could not load earlier books: ${error.message}`;
+        if (error.name !== "AbortError" && requestedGeneration === generation)
+          status.textContent = `Could not load earlier books: ${error.message}`;
         return false;
       }
     })();
     try {
       return await prepending;
     } finally {
+      if (previousRequest === currentPrevious) previousRequest = null;
       prepending = null;
       previousPager?.refresh();
     }

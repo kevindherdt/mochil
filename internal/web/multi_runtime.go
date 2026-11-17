@@ -30,9 +30,16 @@ import (
 func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 	if cfg.ReadingState != "" {
 		var err error
-		m.reading, err = reading.Open(cfg.ReadingState)
-		if err != nil {
-			return fmt.Errorf("open reading-state store: %w", err)
+		if cfg.ReadingStore != nil {
+			// This process already owns a store for this file: reuse it, writer and
+			// all, rather than opening a second snapshot of the same state.
+			m.reading = cfg.ReadingStore
+		} else {
+			m.reading, err = reading.Open(cfg.ReadingState)
+			if err != nil {
+				return fmt.Errorf("open reading-state store: %w", err)
+			}
+			m.readingOwned = true
 		}
 		m.readingSync = reading.NewSyncCoordinator(m.reading)
 		if cfg.moduleOn("hardcover") && strings.TrimSpace(cfg.HardcoverToken) != "" {

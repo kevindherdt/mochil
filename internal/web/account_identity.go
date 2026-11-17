@@ -15,6 +15,13 @@ func (m *multiServer) authenticateAccount(username, password string) (accounts.I
 	}
 	// The environment credential remains a recovery/bootstrap path until the
 	// persisted administrator is explicitly confirmed through account settings.
+	// It only exists when a credential was actually configured: comparing two
+	// empty strings succeeds, so without this guard a blank sign-in on a
+	// first-run install (where nothing was configured and recovery is still on)
+	// turned into the administrator.
+	if m.cfg.Username == "" || m.cfg.Password == "" {
+		return accounts.Identity{}, false
+	}
 	if m.accounts != nil && !m.accounts.RecoveryEnabled() {
 		return accounts.Identity{}, false
 	}

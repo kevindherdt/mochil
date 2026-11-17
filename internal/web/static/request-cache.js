@@ -11,8 +11,12 @@ export function createRequestCache(requestJSON) {
     // different operations even though the URL matches.
     if (String(options?.method || "GET").toUpperCase() !== "GET")
       return Promise.resolve(requestJSON(url, options));
-    const pending = inflight.get(url);
-    if (pending) return pending;
+    // A signal belongs to the caller that passed it. Sharing such a request let
+    // one rail's abort cancel every other consumer of the same URL, and made the
+    // second consumer's own abort do nothing.
+    if (options?.signal) return Promise.resolve(requestJSON(url, options))
+    const pending = inflight.get(url)
+    if (pending) return pending
     let request;
     try {
       request = Promise.resolve(requestJSON(url, options));

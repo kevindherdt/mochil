@@ -175,7 +175,10 @@ class OpdsViewModel(
         val origin = validatedHttps(connection.catalogueUrl)
         var current = validatedHttps(initialUrl)
         val cachedFormat = formatFor(item.mediaType, initialUrl)
-        val cachedDirectory = File(getApplication<Application>().filesDir, "opds").apply { mkdirs() }
+        // Under publications/, because every reader (EPUB, PDF, comic) refuses a
+        // file outside that root: cached here under files/opds, an OPDS download
+        // opened its reader, which immediately finished without showing anything.
+        val cachedDirectory = File(getApplication<Application>().filesDir, "publications/opds").apply { mkdirs() }
         val cachedTarget = resolveTarget(connection, item, cachedDirectory, cachedFormat)
         if (cachedTarget.isFile && cachedTarget.length() > 0) return recordDownload(connection, item, cachedTarget, cachedFormat)
         repeat(4) { redirect ->

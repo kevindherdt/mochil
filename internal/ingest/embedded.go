@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"math"
 	"path"
 	"strconv"
 	"strings"
@@ -126,7 +127,9 @@ func ParseOPF(raw []byte) (Embedded, error) {
 
 func parseIndex(value string) *float64 {
 	number, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-	if err != nil || number <= 0 {
+	// NaN and ±Inf parse as floats and then cannot be encoded as JSON, which
+	// turned one crafted EPUB into an import listing with no valid body at all.
+	if err != nil || math.IsNaN(number) || math.IsInf(number, 0) || number <= 0 {
 		return nil
 	}
 	return &number

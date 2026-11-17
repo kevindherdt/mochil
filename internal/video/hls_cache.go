@@ -76,7 +76,11 @@ func (s *HLSStore) evict(keepKey string) {
 		s.mu.Unlock()
 		if session != nil {
 			session.mu.Lock()
-			active := session.process != nil || time.Since(session.lastUsed) < s.readyAfter
+			// Queued work counts as active: jobKey is set before the job is submitted,
+			// while process only appears once it starts running. Evicting a session
+			// that was still waiting for an encoder deleted the directory its ffmpeg
+			// was about to write into.
+			active := session.process != nil || session.jobKey != "" || time.Since(session.lastUsed) < s.readyAfter
 			session.mu.Unlock()
 			if active {
 				continue

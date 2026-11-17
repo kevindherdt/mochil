@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"opdshelf/internal/accounts"
@@ -64,6 +65,11 @@ type sessionAuth struct {
 	// bounded and short-lived, so a reader streaming a book does not run bcrypt
 	// per request. Every account mutation clears it.
 	credentials map[[32]byte]basicCredential
+	// credentialGeneration counts account mutations that clear the memo. A check
+	// captures it before the slow password comparison and refuses its own result
+	// if the generation moved, so a reset that lands mid-bcrypt cannot have its
+	// old credentials re-inserted into the map it just cleared.
+	credentialGeneration atomic.Uint64
 	// setup answers "does this server still need its first account", and createFirstAccount is how
 	// the first-run page makes it. Both nil on an install that was given credentials.
 	setup              func() bool
@@ -270,6 +276,10 @@ func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
 		a.loginPage(w, r, http.StatusTooManyRequests, "Too many attempts. Wait a few minutes and try again.")
 		return
 	}
+	// A password checked before an account mutation landed is not evidence of
+	// anything after it: a reset whose bcrypt ran while this sign-in was in
+	// flight must not end with a fresh session for the old password.
+	generation := a.credentialGeneration.Load()
 	identity, valid := a.authenticateCredentials(r.Form.Get("username"), r.Form.Get("password"))
 	if !valid {
 		a.recordFailure(remote)
@@ -278,6 +288,10 @@ func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
 	}
 	a.transitionMu.Lock()
 	defer a.transitionMu.Unlock()
+	if a.credentialGeneration.Load() != generation {
+		a.loginPage(w, r, http.StatusUnauthorized, "Those credentials changed while you were signing in. Please try again.")
+		return
+	}
 	a.mu.Lock()
 	pending := len(a.pendingRevocations) != 0
 	a.mu.Unlock()
@@ -300,76 +314,6 @@ func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookieName, Value: token, Path: "/", HttpOnly: true, Secure: requestIsHTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: int(maxAge.Seconds())})
 	http.Redirect(w, r, next, http.StatusSeeOther)
-}
-
-func (a *sessionAuth) createSession(identity accounts.Identity, remember bool) (string, bool) {
-	token, ok := randomToken(32)
-	if !ok {
-		return "", false
-	}
-	now := a.now()
-	a.mu.Lock()
-	a.pruneLocked(now)
-	if len(a.sessions) >= maxSessions {
-		var oldestKey [32]byte
-		var oldest time.Time
-		for key, session := range a.sessions {
-			if oldest.IsZero() || session.seen.Before(oldest) {
-				oldestKey, oldest = key, session.seen
-			}
-		}
-		delete(a.sessions, oldestKey)
-	}
-	a.sessions[sessionKey(token)] = webSession{created: now, seen: now, identity: identity, remember: remember}
-	a.mu.Unlock()
-	if remember {
-		a.persist()
-	}
-	return token, true
-}
-
-// revokeAccount signs an account out everywhere in the browser.
-func (a *sessionAuth) revokeAccount(account string) error {
-	a.mu.Lock()
-	for key, session := range a.sessions {
-		if session.identity.ID == account {
-			delete(a.sessions, key)
-		}
-	}
-	a.mu.Unlock()
-	return a.persist()
-}
-
-// persist writes the remembered sessions to disk, when a store is configured.
-func (a *sessionAuth) persist() error {
-	if a.store == nil {
-		return nil
-	}
-	a.persistMu.Lock()
-	defer a.persistMu.Unlock()
-	a.mu.Lock()
-	snapshot := make(map[[32]byte]webSession, len(a.sessions))
-	for key, session := range a.sessions {
-		if session.remember {
-			snapshot[key] = session
-		}
-	}
-	covered := make([][32]byte, 0, len(a.pendingRevocations))
-	for key := range a.pendingRevocations {
-		covered = append(covered, key)
-	}
-	a.lastSaved = a.now()
-	a.mu.Unlock()
-	if err := a.store.save(snapshot); err != nil {
-		return err
-	}
-	a.mu.Lock()
-	a.persistedSessions = snapshot
-	for _, key := range covered {
-		delete(a.pendingRevocations, key)
-	}
-	a.mu.Unlock()
-	return nil
 }
 
 func (a *sessionAuth) validSession(r *http.Request) (accounts.Identity, bool) {

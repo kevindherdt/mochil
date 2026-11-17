@@ -508,7 +508,11 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 
 // koSyncUserFor names the sync-store user that mirrors an account's KOReader progress, or "" when it has none.
 func (m *multiServer) koSyncUserFor(account string) string {
-	if m.cfg.KoSyncUsername != "" {
+	// A configured KoSync username is one person's account on whatever server it
+	// points at, not a shared key: handing it to every signed-in reader let one
+	// account read another's progress and write over it. Only the configured
+	// owner may use it; everyone else resolves to their own KoSync user.
+	if m.cfg.KoSyncUsername != "" && (m.accounts == nil || account == m.cfg.Username) {
 		return m.cfg.KoSyncUsername
 	}
 	name := account

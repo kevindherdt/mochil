@@ -66,8 +66,10 @@ class DownloadQueueRunner(
                     val now = System.currentTimeMillis()
                     if (now - reported >= 250) {
                         reported = now
+                        // Progress only: refreshing the downloaded index here re-read and
+                        // re-stat the whole shelf several times a second, which is exactly the
+                        // work the queue's own state flow was separated out to avoid.
                         update { list -> withDownloadUpdate(list, next.key) { it.copy(done = done, total = total) } }
-                        onFetched() // PROBE: simulate the old tick-rewrites-state wiring
                     }
                 }
                     .onSuccess {

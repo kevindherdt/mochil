@@ -195,6 +195,13 @@ func (s *Store) Put(account string, next Position, baseRevision int64) (Position
 		mergedLocators[kind] = locator
 	}
 	if len(mergedLocators) > 0 {
+		// The incoming map was validated on its own, but the merged map is what
+		// gets stored and what history keeps: successive valid writes could
+		// otherwise grow one record past the type and byte limits, and eventually
+		// past the whole-state limit that every save depends on.
+		if !ValidLocators(mergedLocators) {
+			return Position{}, ErrInvalid
+		}
 		next.Locators = mergedLocators
 	}
 	// Likewise a text anchor describes the place it was taken from.
