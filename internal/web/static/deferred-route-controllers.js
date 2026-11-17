@@ -49,7 +49,7 @@ export function createDeferredRouteControllers({
     $("#settings-status").textContent = "Opening settings…";
     if (!settingsLoading) {
       settingsLoading = Promise.all([
-        loadFeatureStyles(document, ["/assets/metadata-review.css?v=8", "/assets/settings-controls.css?v=3", "/assets/settings-navigation.css?v=1", "/assets/settings-unified.css?v=28", "/assets/settings-modern.css?v=3", "/assets/settings-shell.css?v=2", "/assets/settings-cards.css?v=13", "/assets/settings-index.css?v=3"]),
+        loadFeatureStyles(document, ["/assets/metadata-review.css?v=8", "/assets/settings-controls.css?v=3", "/assets/settings-navigation.css?v=1", "/assets/settings-unified.css?v=28", "/assets/settings-modern.css?v=3", "/assets/settings-shell.css?v=2", "/assets/settings-cards.css?v=13", "/assets/settings-index.css?v=4"]),
         import("./settings.js?v=99"),
         import("./metadata-review.js?v=19"),
       ]).then(([, { createSettings }, { createMetadataReview }]) => {
