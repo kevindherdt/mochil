@@ -44,8 +44,13 @@ export function createSeriesCatalogue({
 }) {
   let request;
   let groups = [];
+  // Offset of the first series row in the list; trimming advances it so paging
+  // back can ask for exactly the rows the window dropped.
+  let windowStart = 0;
   let total = 0;
   let loading = false;
+  let loadingEarlier = false;
+  let earlierPager;
   let pager;
   let groupWindow;
   let inflight = null;
@@ -192,32 +197,11 @@ export function createSeriesCatalogue({
     });
   }
 
-  function renderPage(series, append, search) {
-    const start = groups.length;
-    groups.push(...series);
-    const bucket = getActiveBucket();
-    $("#status").textContent = bucket ? `Series under ${bucket}` : "";
-    collections.syncSaveSearch?.(groups.length > 0);
-    if (!groups.length) {
-      renderStatePanel(index, emptySpec({ noun: "series", query: $("#search")?.value || "", bucket }), stateHandlers(() => load(false)));
-      return;
-    }
-    const covers = getSeriesLayout() === "covers";
-    const wrapperClass = covers ? "series-cover-grid" : "series-list";
-    const wrapperSelector = `.${wrapperClass}`;
-    if (!append) {
-      index.innerHTML = `<div class="virtual-spacer" data-top-spacer aria-hidden="true"></div><div class="${wrapperClass}"></div><div class="virtual-spacer" data-bottom-spacer aria-hidden="true"></div>`;
-      groupWindow = createBoundedWindow({
-        container: index.querySelector(wrapperSelector),
-        topSpacer: index.querySelector("[data-top-spacer]"),
-        bottomSpacer: index.querySelector("[data-bottom-spacer]"),
-        onRemove: onNodesRemoved,
-      });
-    }
-    const wrapper = index.querySelector(wrapperSelector);
-    // A late page must not clobber a series that was opened meanwhile.
-    if (!wrapper) return;
-    const markup = covers
+  // The rows of one page, numbered from `start` so the click handlers resolve the
+  // right series. Redrawing the retained window reuses this after a trim, when
+  // every remaining index has shifted.
+  function seriesMarkup(series, covers, start) {
+      const rows = covers
       ? series
           .map((item, position) => {
             const detail = context(item);
@@ -235,9 +219,47 @@ export function createSeriesCatalogue({
             return `<details class="series-row" data-index="${start + position}" data-bucket="${escapeHTML(item.bucket || '#')}"><summary><span><strong>${escapeHTML(item.name)}</strong>${detail ? `<small>${escapeHTML(detail)}</small>` : ""}</span><span class="series-count">${item.count.toLocaleString()} ${item.count === 1 ? "book" : "books"}</span><span class="series-row-cover"><img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url)}" data-title="${escapeHTML(item.name)}" alt=""></span><button class="collection-save series-row-save" data-type="series" data-library="${escapeHTML(item.library_id)}" data-series="${escapeHTML(item.name)}" aria-label="Save ${escapeHTML(item.name)} to collection">${cards.bookmarkIcon}</button></summary><div class="series-books"><p>Loading books…</p></div></details>`;
           })
           .join("");
+    return rows;
+  }
+
+  function renderPage(series, append, search) {
+    const start = groups.length;
+    groups.push(...series);
+    const bucket = getActiveBucket();
+    $("#status").textContent = bucket ? `Series under ${bucket}` : "";
+    collections.syncSaveSearch?.(groups.length > 0);
+    if (!groups.length) {
+      renderStatePanel(index, emptySpec({ noun: "series", query: $("#search")?.value || "", bucket }), stateHandlers(() => load(false)));
+      return;
+    }
+    const covers = getSeriesLayout() === "covers";
+    const wrapperClass = covers ? "series-cover-grid" : "series-list";
+    const wrapperSelector = `.${wrapperClass}`;
+    if (!append) {
+      index.innerHTML = `<div class="pagination-sentinel" data-earlier-sentinel aria-hidden="true"></div><button type="button" class="load-more" data-earlier-more hidden>Load earlier series</button><div class="virtual-spacer" data-top-spacer aria-hidden="true"></div><div class="${wrapperClass}"></div><div class="virtual-spacer" data-bottom-spacer aria-hidden="true"></div>`;
+      groupWindow = createBoundedWindow({
+        container: index.querySelector(wrapperSelector),
+        topSpacer: index.querySelector("[data-top-spacer]"),
+        bottomSpacer: index.querySelector("[data-bottom-spacer]"),
+        onRemove: onNodesRemoved,
+      });
+    }
+    const wrapper = index.querySelector(wrapperSelector);
+    // A late page must not clobber a series that was opened meanwhile.
+    if (!wrapper) return;
+    if (!append) installEarlierPager();
     const insertion = groupWindow.begin("append");
-    wrapper.insertAdjacentHTML("beforeend", markup);
-    groupWindow.finish(insertion);
+    wrapper.insertAdjacentHTML("beforeend", seriesMarkup(series, covers, start + windowStart));
+    const removed = groupWindow.finish(insertion);
+    // `start` is how many rows were on screen before this page, so the window can
+    // only have trimmed those. Redraw them all with fresh indices: a stale index
+    // opens the wrong series.
+    const trimmed = Math.min(removed.start, start);
+    if (trimmed > 0) {
+      groups.splice(0, trimmed);
+      windowStart += trimmed;
+      wrapper.innerHTML = seriesMarkup(groups, covers, windowStart);
+    }
     covers ? bindCoverActions(search) : bindListActions(search);
   }
 
@@ -278,6 +300,7 @@ export function createSeriesCatalogue({
       cards.releaseCovers(index);
       index.innerHTML = "";
       groups = [];
+      windowStart = 0;
       total = 0;
       bucketTracker.reset();
       $("#status").textContent = "Opening the series index…";
@@ -289,7 +312,7 @@ export function createSeriesCatalogue({
     if (getActiveBucket()) query.set("bucket", getActiveBucket());
     const search = $("#search").value.trim();
     if (search) query.set("q", search);
-    if (append) query.set("offset", groups.length);
+    if (append) query.set("offset", String(windowStart + groups.length));
     if (wanted) query.set("q", wanted);
     try {
       const result = await requestJSON(`/api/series?${query}`, {
@@ -323,6 +346,59 @@ export function createSeriesCatalogue({
     }
   }
 
+  // Reaching the top fetches the rows the window dropped, at the offset it now
+  // starts at, and prepends them inside the same window.
+  async function loadEarlier() {
+    if (loadingEarlier || windowStart <= 0) return false;
+    loadingEarlier = true;
+    const offset = Math.max(0, windowStart - 80);
+    const limit = windowStart - offset;
+    const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (libraryState.selected()) query.set("library", libraryState.selected());
+    if (getActiveBucket()) query.set("bucket", getActiveBucket());
+    const search = $("#search").value.trim();
+    if (search) query.set("q", search);
+    try {
+      const result = await requestJSON(`/api/series?${query}`);
+      const covers = getSeriesLayout() === "covers";
+      const wrapper = index.querySelector(covers ? ".series-cover-grid" : ".series-list");
+      if (!wrapper) return false;
+      const items = result.data || [];
+      if (!items.length) { windowStart = 0; return false; }
+      const insertion = groupWindow.begin("prepend");
+      wrapper.insertAdjacentHTML("afterbegin", seriesMarkup(items, covers, offset));
+      const removed = groupWindow.finish(insertion);
+      groups.unshift(...items);
+      if (removed.end > 0) groups.splice(-removed.end, removed.end);
+      windowStart = offset;
+      covers ? bindCoverActions(search) : bindListActions(search);
+      return true;
+    } catch (error) {
+      $("#status").textContent = `Could not load earlier series: ${error.message}`;
+      return false;
+    } finally {
+      loadingEarlier = false;
+      earlierPager?.refresh();
+      pager?.refresh();
+    }
+  }
+
+  function installEarlierPager() {
+    const sentinel = index.querySelector?.("[data-earlier-sentinel]");
+    const button = index.querySelector?.("[data-earlier-more]");
+    if (!sentinel || !button) return;
+    earlierPager?.disconnect();
+    earlierPager = createContinuousPager({
+      sentinel,
+      button,
+      label: "earlier series",
+      rootMargin: "300px",
+      canLoad: () => !index.hidden && getBrowseMode() === "series" && !loading && windowStart > 0,
+      load: () => loadEarlier(),
+    });
+    earlierPager.refresh();
+  }
+
   function bind() {
     pager = createContinuousPager({
       sentinel: $("#series-sentinel"),
@@ -332,7 +408,7 @@ export function createSeriesCatalogue({
         !index.hidden &&
         getBrowseMode() === "series" &&
         !loading &&
-        groups.length < total,
+        windowStart + groups.length < total,
       load: () => load(true),
     });
   }

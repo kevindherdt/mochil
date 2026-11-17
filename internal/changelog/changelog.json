@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.119",
+   "date": "2026-11-17",
+   "fixed": [
+    "Scrolling back up in the Authors or Series list no longer leaves blank space: the rows the window dropped are loaded again when you reach the top, and the list keeps working after the trim."
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.118",
    "date": "2026-11-17",
    "performance": [

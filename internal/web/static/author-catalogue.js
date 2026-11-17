@@ -25,7 +25,13 @@ export function createAuthorCatalogue({
 }) {
   let request
   let authors = []
+  // Offset of the first row currently in the list. Trimming moves it forward, so
+  // paging back can ask for exactly the rows the window dropped.
+  let windowStart = 0
   let total = 0
+  let loadingEarlier = false
+  let earlierPager
+  const PAGE_SIZE = 80
   let loading = false
   let pager
   let authorWindow
@@ -93,6 +99,17 @@ export function createAuthorCatalogue({
     }
   }
 
+  const listMarkup = (items, isList, start) => isList
+    ? items.map((author, position) => `<button class="author-row" data-index="${start + position}" data-bucket="${escapeHTML(author.bucket || '#')}"><span><strong>${escapeHTML(author.name)}</strong>${!libraryState.selected() && author.library_name ? `<small>${escapeHTML(author.library_name)}</small>` : ''}</span><span class="series-count">${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</span></button>`).join('')
+    : items.map((author, position) => {
+        const context = !libraryState.selected() && author.library_name ? `<p>${escapeHTML(author.library_name)}</p>` : ''
+        const countLabel = `${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}`
+        // Keep the count (and the shelf, when several libraries are shown)
+        // in the accessible name instead of replacing it with just the title.
+        const openLabel = `Open books by ${author.name}, ${countLabel}${context ? `, ${author.library_name}` : ''}`
+        return `<article class="series-card author-card" data-bucket="${escapeHTML(author.bucket || '#')}"><button data-index="${start + position}" aria-label="${escapeHTML(openLabel)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(author.cover_url)}" data-title="${escapeHTML(author.name)}" alt="Representative cover for ${escapeHTML(author.name)}"><span class="series-count-badge">${author.count.toLocaleString()}</span></span><h2>${escapeHTML(author.name)}</h2>${context}</button></article>`
+      }).join('')
+
   function render(items, append, search) {
     const start = authors.length
     authors.push(...items)
@@ -105,7 +122,7 @@ export function createAuthorCatalogue({
     const wrapperClass = isList ? 'series-list author-list' : 'series-cover-grid author-cover-grid'
     const wrapperSelector = isList ? '.author-list' : '.author-cover-grid'
     if (!append) {
-      index.innerHTML = `<div class="virtual-spacer" data-top-spacer aria-hidden="true"></div><div class="${wrapperClass}"></div><div class="virtual-spacer" data-bottom-spacer aria-hidden="true"></div>`
+      index.innerHTML = `<div class="pagination-sentinel" data-earlier-sentinel aria-hidden="true"></div><button type="button" class="load-more" data-earlier-more hidden>Load earlier authors</button><div class="virtual-spacer" data-top-spacer aria-hidden="true"></div><div class="${wrapperClass}"></div><div class="virtual-spacer" data-bottom-spacer aria-hidden="true"></div>`
       authorWindow = createBoundedWindow({
         container: index.querySelector(wrapperSelector),
         topSpacer: index.querySelector('[data-top-spacer]'),
@@ -116,20 +133,58 @@ export function createAuthorCatalogue({
     const wrapper = index.querySelector(wrapperSelector)
     // A late page must not clobber an author list the person has since left.
     if (!wrapper) return
-    const markup = isList
-      ? items.map((author, position) => `<button class="author-row" data-index="${start + position}" data-bucket="${escapeHTML(author.bucket || '#')}"><span><strong>${escapeHTML(author.name)}</strong>${!libraryState.selected() && author.library_name ? `<small>${escapeHTML(author.library_name)}</small>` : ''}</span><span class="series-count">${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</span></button>`).join('')
-      : items.map((author, position) => {
-          const context = !libraryState.selected() && author.library_name ? `<p>${escapeHTML(author.library_name)}</p>` : ''
-          const countLabel = `${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}`
-          // Keep the count (and the shelf, when several libraries are shown)
-          // in the accessible name instead of replacing it with just the title.
-          const openLabel = `Open books by ${author.name}, ${countLabel}${context ? `, ${author.library_name}` : ''}`
-          return `<article class="series-card author-card" data-bucket="${escapeHTML(author.bucket || '#')}"><button data-index="${start + position}" aria-label="${escapeHTML(openLabel)}"><span class="cover-frame"><img class="cover" decoding="async" data-src="${escapeHTML(author.cover_url)}" data-title="${escapeHTML(author.name)}" alt="Representative cover for ${escapeHTML(author.name)}"><span class="series-count-badge">${author.count.toLocaleString()}</span></span><h2>${escapeHTML(author.name)}</h2>${context}</button></article>`
-        }).join('')
+    if (!append) installEarlierPager()
     const insertion = authorWindow.begin('append')
-    wrapper.insertAdjacentHTML('beforeend', markup)
-    authorWindow.finish(insertion)
+    wrapper.insertAdjacentHTML('beforeend', listMarkup(items, isList, start + windowStart))
+    const removed = authorWindow.finish(insertion)
+    // `start` is how many rows were on screen before this page: the window can
+    // only have trimmed rows that were already there, never the ones just added.
+    const trimmed = Math.min(removed.start, start)
+    if (trimmed > 0) {
+      // The window dropped leading rows, so every remaining index shifted: redraw
+      // the retained window from the array rather than leave stale indices that
+      // would open the wrong author.
+      authors.splice(0, trimmed)
+      windowStart += trimmed
+      wrapper.innerHTML = listMarkup(authors, isList, windowStart)
+    }
     installActions(search)
+  }
+
+  // Reaching the top fetches the rows the window dropped, at the offset it now
+  // starts at, and prepends them inside the same window.
+  async function loadEarlier() {
+    if (loadingEarlier || windowStart <= 0) return false
+    loadingEarlier = true
+    const offset = Math.max(0, windowStart - PAGE_SIZE)
+    const limit = windowStart - offset
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    if (libraryState.selected()) params.set('library', libraryState.selected())
+    if (getActiveBucket()) params.set('bucket', getActiveBucket())
+    const search = $('#search').value.trim()
+    if (search) params.set('q', search)
+    try {
+      const result = await requestJSON(`/api/authors?${params}`)
+      const wrapper = index.querySelector(getGroupLayout() === 'list' ? '.author-list' : '.author-cover-grid')
+      if (!wrapper) return false
+      const items = result.data || []
+      if (!items.length) { windowStart = 0; return false }
+      const insertion = authorWindow.begin('prepend')
+      wrapper.insertAdjacentHTML('afterbegin', listMarkup(items, getGroupLayout() === 'list', offset))
+      const removed = authorWindow.finish(insertion)
+      authors.unshift(...items)
+      if (removed.end > 0) authors.splice(-removed.end, removed.end)
+      windowStart = offset
+      installActions(search)
+      return true
+    } catch (error) {
+      $('#status').textContent = `Could not load earlier authors: ${error.message}`
+      return false
+    } finally {
+      loadingEarlier = false
+      earlierPager?.refresh()
+      pager?.refresh()
+    }
   }
 
   async function load(append = false) {
@@ -146,6 +201,7 @@ export function createAuthorCatalogue({
       cards.releaseCovers(index)
       index.innerHTML = ''
       authors = []
+      windowStart = 0
       total = 0
       $('#status').textContent = 'Opening authors…'
     }
@@ -156,7 +212,7 @@ export function createAuthorCatalogue({
     if (getActiveBucket()) params.set('bucket', getActiveBucket())
     const search = $('#search').value.trim()
     if (search) params.set('q', search)
-    if (append) params.set('offset', authors.length)
+    if (append) params.set('offset', String(windowStart + authors.length))
     if (wanted) params.set('q', wanted)
     try {
       const result = await requestJSON(`/api/authors?${params}`, { signal: currentRequest.signal })
@@ -186,9 +242,25 @@ export function createAuthorCatalogue({
   function bind() {
     pager = createContinuousPager({
       sentinel: $('#series-sentinel'), button: $('#series-load-more'), label: 'authors',
-      canLoad: () => !index.hidden && getBrowseMode() === 'authors' && !loading && authors.length < total,
+      canLoad: () => !index.hidden && getBrowseMode() === 'authors' && !loading && windowStart + authors.length < total,
       load: () => load(true),
     })
+    installEarlierPager()
+  }
+
+  // The list shell is rebuilt on every fresh load, so the top pager is installed
+  // against the elements that load just created.
+  function installEarlierPager() {
+    const sentinel = index.querySelector?.('[data-earlier-sentinel]')
+    const button = index.querySelector?.('[data-earlier-more]')
+    if (!sentinel || !button) return
+    earlierPager?.disconnect()
+    earlierPager = createContinuousPager({
+      sentinel, button, label: 'earlier authors', rootMargin: '300px',
+      canLoad: () => !index.hidden && getBrowseMode() === 'authors' && !loading && windowStart > 0,
+      load: () => loadEarlier(),
+    })
+    earlierPager.refresh()
   }
 
   function abort() { request?.abort() }
