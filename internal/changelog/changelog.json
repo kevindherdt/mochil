@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.122",
+   "date": "2026-11-17",
+   "changes": [
+    "Settings is now a page per area instead of eight tabs over one long scroll: the tab strip is an index of cards that says what each page is for, and opening one shows only that page with a way back. Save appears only where there are fields to save."
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.121",
    "date": "2026-11-17",
    "new": [

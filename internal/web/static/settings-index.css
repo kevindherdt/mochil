@@ -1,0 +1,109 @@
+/* Settings is a list of pages, not one long scroll: the index shows a card per
+   area and choosing one opens it as its own page. */
+.settings-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+  margin: 26px 0 34px;
+  padding: 0;
+  border-bottom: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+
+.settings-index button {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: start;
+  gap: 13px;
+  padding: 16px 16px 17px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-12);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  white-space: normal;
+}
+
+.settings-index button:hover,
+.settings-index button:focus-visible {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.settings-index button svg {
+  grid-row: 1 / span 2;
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.settings-index button span {
+  font: 600 17px/1.2 Newsreader, Georgia, serif;
+}
+
+/* The hint is added by the markup as a data attribute, so the same button keeps
+   its accessible name and the card can still show what the page is for. */
+.settings-index button::after {
+  content: attr(data-hint);
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  line-height: 1.35;
+}
+
+.settings-index button.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* Once a page is open the index steps aside: the page is the screen. */
+#settings-view[data-settings-page]:not([data-settings-page="index"]) .settings-index,
+#settings-view[data-settings-page]:not([data-settings-page="index"]) .settings-intro {
+  display: none;
+}
+
+.settings-back {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px -8px;
+  padding: 0 10px 0 4px;
+  border: 0;
+  border-radius: var(--r-8);
+  background: 0 0;
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-back:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.settings-back svg {
+  width: 18px;
+  height: 18px;
+}
+
+.settings-intro {
+  max-width: 60ch;
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+@media (max-width: 700px) {
+  .settings-index {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .settings-index button {
+    padding: 13px 14px;
+  }
+}

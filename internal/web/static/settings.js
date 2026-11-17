@@ -161,29 +161,51 @@ export function createSettings({
     for (const id of ["#managed-ingest-incoming", "#managed-ingest-target"])
       attachFolderBrowse($(id), folderPicker);
     librarySettings.bind();
+    // Settings opens on its index: one card per page, and a page replaces the
+    // index rather than sitting under a tab strip on an endless scroll.
+    const settingsView = $("#settings-view");
+    const settingsBack = $("#settings-back");
+    const showSettingsIndex = () => {
+      settingsView.dataset.settingsPage = "index";
+      $$("[data-settings-tab]").forEach((tab) => {
+        tab.classList.remove("active");
+        tab.setAttribute("aria-pressed", "false");
+      });
+      $$("#settings-view > [data-settings-panel]").forEach((panel) => {
+        panel.hidden = true;
+      });
+      settingsBack.hidden = true;
+      // Nothing to save until a page with fields is open.
+      $(".settings-save").hidden = true;
+      try { sessionStorage.removeItem("bobobooks-settings-tab"); } catch { /* private mode */ }
+    };
+    const openSettingsPage = (button) => {
+      settingsView.dataset.settingsPage = button.dataset.settingsTab;
+      $$("[data-settings-tab]").forEach((tab) => {
+        const active = tab === button;
+        tab.classList.toggle("active", active);
+        tab.setAttribute("aria-pressed", active);
+      });
+      $$("#settings-view > [data-settings-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.settingsPanel !== button.dataset.settingsTab;
+      });
+      $(".settings-save").hidden = ["accounts", "narration", "diagnostics"].includes(
+        button.dataset.settingsTab,
+      );
+      settingsBack.hidden = false;
+      settingsView.scrollIntoView?.({ block: "start" });
+      try { sessionStorage.setItem("bobobooks-settings-tab", button.dataset.settingsTab); } catch { /* private mode */ }
+    };
     $$("[data-settings-tab]").forEach(
-      (button) =>
-        (button.onclick = () => {
-          $$("[data-settings-tab]").forEach((tab) => {
-            const active = tab === button;
-            tab.classList.toggle("active", active);
-            tab.setAttribute("aria-pressed", active);
-          });
-          $$("#settings-view > [data-settings-panel]").forEach((panel) => {
-            panel.hidden =
-              panel.dataset.settingsPanel !== button.dataset.settingsTab;
-          });
-          $(".settings-save").hidden = ["accounts", "narration", "diagnostics"].includes(
-            button.dataset.settingsTab,
-          );
-          button.scrollIntoView({ block: "nearest", inline: "start" });
-          try { sessionStorage.setItem("bobobooks-settings-tab", button.dataset.settingsTab); } catch { /* private mode */ }
-        }),
+      (button) => (button.onclick = () => openSettingsPage(button)),
     );
+    settingsBack.onclick = showSettingsIndex;
     try {
       const remembered = sessionStorage.getItem("bobobooks-settings-tab");
-      if (remembered) $(`[data-settings-tab="${CSS.escape(settingsTabFor(remembered))}"]`)?.click();
-    } catch { /* private mode */ }
+      const target = remembered && $(`[data-settings-tab="${CSS.escape(settingsTabFor(remembered))}"]`);
+      if (target) openSettingsPage(target);
+      else showSettingsIndex();
+    } catch { showSettingsIndex(); }
     $$(".settings-accordion").forEach((section) =>
       section.addEventListener("toggle", () => {
         if (!section.open) return;
