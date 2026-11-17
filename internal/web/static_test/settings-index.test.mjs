@@ -33,5 +33,5 @@ test('the index and the back button drive the same page state as the tabs', () =
   assert.match(settings, /settingsBack\.onclick = showSettingsIndex/);
   // Saving belongs to a page with fields, so the index hides the action bar.
   assert.match(settings, /showSettingsIndex[\s\S]*?settings-save"\)\.hidden = true/);
-  assert.ok(deferred.includes('/assets/settings-index.css?v=1'), 'the new stylesheet must be loaded on the route');
+  assert.match(deferred, /\/assets\/settings-index\.css\?v=\d+/, 'the new stylesheet must be loaded on the route');
 });

@@ -15,6 +15,7 @@
   min-height: 0;
   display: grid;
   grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: auto auto;
   align-items: start;
   gap: 13px;
   padding: 16px 16px 17px;
@@ -41,6 +42,8 @@
 }
 
 .settings-index button span {
+  grid-column: 2;
+  grid-row: 1;
   font: 600 17px/1.2 Newsreader, Georgia, serif;
 }
 
@@ -49,6 +52,8 @@
 .settings-index button::after {
   content: attr(data-hint);
   grid-column: 2;
+  grid-row: 2;
+  margin-top: 3px;
   color: var(--muted);
   font-size: var(--fs-13);
   line-height: 1.35;
