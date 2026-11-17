@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.117",
+   "date": "2026-11-17",
+   "fixed": [
+    "Scrolling back up inside a long collection no longer shows blank space: the books the window dropped are fetched again as you reach the top, and the count follows the window as before."
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.116",
    "date": "2026-11-17",
    "fixed": [

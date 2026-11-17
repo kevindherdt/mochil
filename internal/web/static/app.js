@@ -1,5 +1,5 @@
 import { createBookCards } from "./book-cards.js?v=16";
-import { createCollections } from "./collections.js?v=21";
+import { createCollections } from "./collections.js?v=22";
 import { createReadingDashboard } from "./reading-dashboard.js?v=18";
 import { createJumpBackIn } from "./jump-back-in.js?v=22";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=19";

@@ -93,6 +93,7 @@ function openId() { return $('#collection-index').hidden ? '' : $('#collection-i
 function closeDetail() {
   if (!detail) return
   detail.pager?.disconnect()
+  detail.earlierPager?.disconnect()
   detail = null
 }
 
@@ -105,7 +106,7 @@ function collectionTotal(page, fallback) {
 
 function detailShell(collection, books, total) {
   const layout = getItemLayout()
-  return `<div class="series-focus-head"><button class="back-button" aria-label="Back to collections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(collection.name)}</h2><p class="collection-detail-count">${total} ${total === 1 ? 'book' : 'books'}</p></div></div><div class="collection-detail"><div class="virtual-spacer collection-top-spacer" aria-hidden="true"></div><div class="grid book-grid${layout === 'list' ? ' book-list' : ''}">${books.map(book => bookMarkup(book, layout)).join('')}</div><div class="pagination-sentinel collection-sentinel" aria-hidden="true"></div><button type="button" class="load-more collection-more" hidden>Load more books</button><div class="virtual-spacer collection-bottom-spacer" aria-hidden="true"></div></div>`
+  return `<div class="series-focus-head"><button class="back-button" aria-label="Back to collections"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(collection.name)}</h2><p class="collection-detail-count">${total} ${total === 1 ? 'book' : 'books'}</p></div></div><div class="collection-detail"><div class="pagination-sentinel collection-earlier-sentinel" aria-hidden="true"></div><button type="button" class="load-more collection-earlier" hidden>Load earlier books</button><div class="virtual-spacer collection-top-spacer" aria-hidden="true"></div><div class="grid book-grid${layout === 'list' ? ' book-list' : ''}">${books.map(book => bookMarkup(book, layout)).join('')}</div><div class="pagination-sentinel collection-sentinel" aria-hidden="true"></div><button type="button" class="load-more collection-more" hidden>Load more books</button><div class="virtual-spacer collection-bottom-spacer" aria-hidden="true"></div></div>`
 }
 
 function paintDetailCount() {
@@ -127,6 +128,62 @@ function installDetailPager(state) {
     canLoad: () => detail === state && state.startOffset + state.books.length < state.total && isActive() && !state.root.hidden && state.root.dataset.open === state.id,
     load: () => loadMoreCollection(state),
   })
+}
+
+// The bounded window drops the oldest cards off the top, so scrolling back up
+// used to show a blank spacer where they were. This fetches them again at the
+// offset the window now starts at.
+function installEarlierPager(state) {
+  if (typeof createContinuousPager !== 'function') return
+  const sentinel = state.root.querySelector?.('.collection-earlier-sentinel')
+  const button = state.root.querySelector?.('.collection-earlier')
+  if (!sentinel || !button) return
+  state.earlierPager?.disconnect()
+  state.earlierPager = createContinuousPager({
+    sentinel, button, label: 'earlier books', rootMargin: '400px',
+    canLoad: () => detail === state && state.startOffset > 0 && isActive() && !state.root.hidden && state.root.dataset.open === state.id,
+    load: () => loadEarlierCollection(state),
+  })
+}
+
+async function loadEarlierCollection(state) {
+  if (state.earlier || state.startOffset <= 0) return false
+  const offset = Math.max(0, state.startOffset - COLLECTION_PAGE_SIZE)
+  const limit = state.startOffset - offset
+  state.earlier = (async () => {
+    try {
+      const page = await requestJSON(`/api/collections/${encodeURIComponent(state.id)}/books?limit=${limit}&offset=${offset}`)
+      if (detail !== state) return false
+      const books = page.data || []
+      if (!books.length) {
+        // Nothing before this point: stop offering it.
+        state.startOffset = 0
+        return false
+      }
+      const insertion = state.window.begin('prepend')
+      state.grid.insertAdjacentHTML('afterbegin', books.map(book => bookMarkup(book, getItemLayout())).join(''))
+      const removed = state.window.finish(insertion)
+      state.books.unshift(...books)
+      // A prepend trims from the far end, so the retained range still ends where
+      // the forward pager expects it to.
+      if (removed.end) state.books.splice(-removed.end, removed.end)
+      state.startOffset = offset
+      paintDetailCount()
+      installCoverFallbacks(state.grid)
+      installCollectionActions(state.grid)
+      return true
+    } catch (error) {
+      if (detail === state) $('#status').textContent = `Could not load earlier books: ${error.message}`
+      return false
+    } finally {
+      state.earlier = null
+      if (detail === state) {
+        state.earlierPager?.refresh()
+        state.pager?.refresh()
+      }
+    }
+  })()
+  return state.earlier
 }
 
 // Append the next page below the last card. The bounded window keeps the DOM at
@@ -158,7 +215,11 @@ async function loadMoreCollection(state) {
       return false
     } finally {
       state.continuation = null
-      if (detail === state) state.pager?.refresh()
+      if (detail === state) {
+        state.pager?.refresh()
+        if (state.startOffset > 0 && !state.earlierPager) installEarlierPager(state)
+        else state.earlierPager?.refresh()
+      }
     }
   })()
   return state.continuation
@@ -200,6 +261,7 @@ function mountDetail({ root, collection, books, total, startOffset, id }) {
   detail = state
   paintDetailCount()
   if (state.startOffset + state.books.length < state.total) installDetailPager(state)
+  if (state.startOffset > 0) installEarlierPager(state)
   announcePlace(); $('.collection-index .back-button').onclick = loadCollections
   installCoverFallbacks(root); installCollectionActions(root)
   return state

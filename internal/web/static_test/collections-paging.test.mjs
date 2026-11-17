@@ -7,6 +7,9 @@ const booksURL = (id, offset, limit = 120) => `/api/collections/${id}/books?limi
 const books = (from, count) => Array.from({ length: count }, (_, index) => ({ id: `b${from + index}`, title: `Book ${from + index}` }))
 const page = (data, total) => ({ data, response: { headers: { get: name => name === 'X-Total-Count' ? String(total) : null } } })
 const overview = { data: [{ id: 'c1', name: 'Everything', count: 300, members: [] }] }
+// Both directions are pagers now, so tests name the one they mean instead of
+// relying on creation order.
+const forward = f => f.pagers.filter(pager => pager.label === 'books').at(-1)
 
 // The detail writes one shell into #collection-index and then appends each page
 // into the grid it finds there, so the fixture keeps the grid inside the root's
@@ -32,6 +35,8 @@ function fixture({ responses, trims = [] } = {}) {
     '.collection-bottom-spacer': spacer(),
     '.collection-sentinel': {},
     '.collection-more': { hidden: true },
+    '.collection-earlier-sentinel': {},
+    '.collection-earlier': { hidden: true },
     '.collection-detail-count': { textContent: '' },
   }
   root.querySelector = name => parts[name] ?? null
@@ -156,7 +161,7 @@ test('changing the layout keeps the pages already loaded', async () => {
   assert.match(f.grid.innerHTML, /<article>Book 239<\/article>/)
   assert.match(f.node('#collection-index').innerHTML, /book-list/)
   assert.equal(f.pagers[0].disconnected, true)
-  assert.equal(f.pagers.at(-1).canLoad(), true)
+  assert.equal(forward(f).canLoad(), true)
 })
 
 test('a layout switch keeps a trimmed window starting where it was', async () => {
@@ -170,6 +175,26 @@ test('a layout switch keeps a trimmed window starting where it was', async () =>
   assert.equal(f.grid.cards, 120)
   assert.match(f.grid.innerHTML, /<article>Book 120<\/article>/)
   // The window still describes b120..b239, so the next page is 240, not 120.
-  assert.equal(await f.pagers.at(-1).load(), true)
+  assert.equal(await forward(f).load(), true)
   assert.equal(f.requests[3], booksURL('c1', 240))
+})
+
+// Trimming drops cards from the top of the DOM. Scrolling back up used to show a
+// blank spacer where they had been, because the detail only ever paged forward.
+test('scrolling back up loads the cards the window trimmed away', async () => {
+  const f = fixture({
+    responses: [overview, page(books(0, 120), 300), page(books(120, 120), 300), page(books(0, 120), 300)],
+    trims: [{ start: 120, end: 0 }],
+  })
+  await openDetail(f)
+  assert.equal(f.pagers.length, 1, 'nothing to load back to before the window starts at 0')
+
+  assert.equal(await f.pagers[0].load(), true)
+  assert.equal(f.pagers.length, 2, 'after a trim the detail can page both ways')
+  assert.equal(f.pagers[1].canLoad(), true, 'the trimmed window can load what it dropped')
+
+  assert.equal(await f.pagers[1].load(), true)
+  assert.equal(f.requests.at(-1), booksURL('c1', 0))
+  assert.match(f.grid.innerHTML, /<article>Book 0<\/article>/)
+  assert.equal(f.pagers[1].canLoad(), false, 'the start of the collection is loaded again')
 })
