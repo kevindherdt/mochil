@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "2026.11.114",
+   "date": "2026-11-17",
+   "fixed": [
+    "Switching between Covers and List inside a collection keeps the pages you have already loaded; it used to reopen at the first page and throw the rest away."
+   ]
+  },
+  {
    "component": "android",
    "version": "2026.11.142",
    "date": "2026-11-16",

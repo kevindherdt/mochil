@@ -2,31 +2,31 @@
 
 Scope: read-only review of BoboBooks, commit d6b9605. No application fixes made. Findings below need regression tests and fix review before implementation. Parser probes ran against copies of source in scratch, not the complete production request path; production routing was inspected separately.
 
-## RTF extraction corrupts non-Western text and supplementary characters — code pages FIXED in e4e2e8f
+## RTF extraction corrupts non-Western text and supplementary characters — FIXED in e4e2e8f (code pages) and 2b06289 (surrogates)
 
-`internal/document/rtf.go:73-90` unconditionally decodes escaped bytes with `windows1252(byte(value))`, ignoring the declared RTF code page. For `\ansicpg1251` followed by `\'cf\'f0\'e8\'e2\'e5\'f2`, a scratch parser probe produced `Ïðèâåò`, rather than `Привет`. Lines 149–160 separately pass each UTF-16 `\u` unit directly to `appendRune`: the surrogate pair `\u-10179?\u-8704?` produced `��`, rather than `😀`. **The surrogate half is FIXED in 2b06289** — `appendRune` now holds a high surrogate until its partner arrives and emits one combined rune (`TestDecodeRTFCombinesSurrogatePairs` failed with `"��"` before the fix). The code-page half is still open. `internal/document/text.go:67-69` invokes this parser for indexed RTF documents.
+`internal/document/rtf.go:73-90` unconditionally decodes escaped bytes with `windows1252(byte(value))`, ignoring the declared RTF code page. For `\ansicpg1251` followed by `\'cf\'f0\'e8\'e2\'e5\'f2`, a scratch parser probe produced `Ïðèâåò`, rather than `Привет`. Lines 149–160 separately pass each UTF-16 `\u` unit directly to `appendRune`: the surrogate pair `\u-10179?\u-8704?` produced `��`, rather than `😀`. **The surrogate half is FIXED in 2b06289** — `appendRune` now holds a high surrogate until its partner arrives and emits one combined rune (`TestDecodeRTFCombinesSurrogatePairs` failed with `"��"` before the fix). The code-page half is FIXED in e4e2e8f: the parser tracks `\ansicpg` in each group, decodes `\'hh` escaped bytes through the declared `charmap` (Windows-1250…1258, Windows-1252 when none is named) and falls back to Windows-1252 for a code page it does not know; `TestDecodeRTFHonoursTheDeclaredCodePage` fails with `Ïðèâåò` against the previous code and returns `Привет` now. `internal/document/text.go:67-69` invokes this parser for indexed RTF documents.
 
 FIXED in 7dd1cb4 — a related defect in the same parser: `internal/document/rtf.go:136-161` has no cases for text-producing control words, so `{\rtf1 a\emdash b \bullet c}` returned `ab c` in the same probe — the em dash and bullet are dropped rather than converted.
 
-Proposed direction (surrogate pairing done in 2b06289; still open): track the declared code page and decode escaped/raw byte sequences accordingly, handle invalid sequences safely, and respect existing output limits. Add production-path tests covering Cyrillic, supplementary characters, mixed code pages and malformed input. This is a design proposal, not tested replacement code.
+Both halves are fixed (surrogates in 2b06289, code pages in e4e2e8f) and covered by `TestDecodeRTFCombinesSurrogatePairs`, `TestDecodeRTFHonoursTheDeclaredCodePage` and the existing bounds/malformed-input tests.
 
-## RTF binary payloads can make readable files fail
+## RTF binary payloads can make readable files fail — FIXED in e4e2e8f
 
 `internal/document/rtf.go:38-52,114-136` interprets braces as group boundaries and does not skip the byte count declared by `\binN`, even inside ignored `pict` groups. Scratch parser probe of `{\rtf1{\pict\bin4 ab}c}tail}` returned `document container is malformed`: the four payload bytes are `ab}c`, and the brace inside them should not close the group. The normal RTF extraction path is `internal/document/text.go:67-69`.
 
-Proposed direction: recognize and validate `\binN` before ignoring destination content, skip exactly N bytes with bounds checks, and test picture payloads with braces and truncated binary data.
+FIXED in e4e2e8f — the parser reads `\binN` as a word, skips exactly N bytes (counted in raw input, after the delimiter) and charges a truncated count to `ErrTextMalformed`. `TestDecodeRTFSkipsBinaryPayloads` reproduces the brace-inside-payload case: `{\rtf1{\pict\bin4 ab}c}tail}` decodes instead of reporting a malformed container.
 
-## KOReader digest cache retains removed books
+## KOReader digest cache retains removed books — FIXED in 3f4ba56
 
 `internal/web/kosync_digest.go:46-50,88-120` scans all cached digest entries for a match, but refresh only adds or replaces entries; it never removes entries for removed or moved books. `internal/web/reading_state.go:92-98` uses exactly one content-digest match to attach progress and rejects ambiguous matches. Consequently, a removed book's entry can remain a match, or a moved/replaced copy can make a formerly unique hash ambiguous, stopping dashboard linking until restart. Static trace only; reproduce through a synthetic library refresh before fixing.
 
-Proposed direction: reconcile entries against a complete successful current-library scan, without deleting valid cache entries on an interrupted or failed scan. Regression test removal, move, duplicate content, and interrupted refresh.
+FIXED in 3f4ba56 — `refreshKoSyncDigests` records every book it reached (`seen`) and prunes the rest only after a complete pass over libraries that all have a store (`complete && prunable`), so an interrupted scan, an unreachable library or an unreadable book never deletes a valid entry.
 
-## KOReader pending progress overwrites other users
+## KOReader pending progress overwrites other users — FIXED in e4e2e8f
 
 `internal/web/kosync_digest.go:131-137` keys waiting updates solely by `progress.Document`, although each queued value also has a username. While a digest refresh is pending, two users' updates for the same document overwrite one another; the refresh replay at lines 74-84 can mirror only the last one to the dashboard. The separate KoSync progress store may still retain both users' data. `internal/web/reading_state.go:43-54` traces the unmatched path. Static trace only; reproduce with two accounts and controlled refresh before fixing.
 
-Proposed direction: key pending entries by user and document, preserve bounded-queue behavior, and test that both users' updates replay independently.
+FIXED in e4e2e8f — waiting updates are keyed by `waitingKoSyncKey(username, document)`, so two readers' updates for the same document both replay.
 
 ## Library Editor discards undo token before knowing undo succeeded — FIXED in 36085bb
 
@@ -44,11 +44,11 @@ The following probes ran in a scratch copy; the five relevant source files were 
 
 FIXED in 2b06289 — `internal/webpub/toc.go:88-90,114-124,132-152` now tracks the depth of the element that opened a label (`collectAt`) instead of a boolean, and `tocHref` resolves against the navigating document rather than its directory, so a fragment-only href lands on `<document>#fragment`. Regression tests `TestBuildKeepsInlineMarkupInsideATOCLabel` and `TestBuildKeepsFragmentOnlyTOCLinks` both failed against the previous code ("title = \"Chapter One\"" and an empty TOC) and pass now; the pre-existing relative-href and nested-list assertions still pass.
 
-### EPUB encoded hash filename rejected — reproduced through Build
+### EPUB encoded hash filename rejected — reproduced through Build; FIXED in 3f4ba56
 
 `internal/webpub/webpub.go:98-105` decodes the path before stripping `#` fragments. An archive with OPF spine href `chapter%231.xhtml` and actual file `chapter#1.xhtml` produced `webpub: no readable spine items`. The synthetic probe used `Build`, not a browser reader.
 
-Proposed direction: separate literal URI fragments before path unescaping; add cases for encoded hash, encoded spaces and genuine fragments. Review serving and URL encoding end-to-end before deciding the complete fix.
+FIXED in 3f4ba56 — `resolveIn` strips a literal `#` fragment before `url.PathUnescape`, so `chapter%231.xhtml` names the file `chapter#1.xhtml` while a genuine `#p1` fragment is still dropped. `TestBuildKeepsAnEncodedHashInAChapterName` and `TestOverlayResolvesEncodedHashesInChapterAndAudioNames` failed with `webpub: no readable spine items` before the fix.
 
 ### ODT repeated spaces lost — FIXED in 7dd1cb4
 
@@ -76,9 +76,9 @@ FIXED in ad8c76f (web 2026.11.106): the scan resumes at an inner opener and a ta
 
 ### Other static candidates requiring independent reproduction
 
-- Backlinks publication race: `internal/document/search.go:101-114` drops a newly built reverse index when the index version changed, then reads whatever map is current without retrying. Consequence is a stale/missing backlink list for that one request, not corruption. Not reproduced; needs a controlled concurrent-publication test.
-- KOReader future timestamps: `internal/web/kosync.go:127-129,345-366` silently accepts an update older than the stored timestamp (returns nil), yet the caller still replies 200 and still fires the mirror callback. A device can believe it saved while GET returns the older entry. Needs a two-writer test against a real store.
-- KOReader enqueue race: `internal/web/kosync_digest.go:52-60,74-84,128-137` can drain the waiting map just before an unmatched update is queued, stranding it until a later refresh. Low frequency; needs controlled scheduling.
+- Backlinks publication race: FIXED in 13f5150 — `Backlinks` retries the build against the newer snapshot (up to four attempts) instead of answering from the version it refused to publish, and only falls back to the published map when the index keeps moving underneath it.
+- KOReader future timestamps: FIXED in 125f4c5 — `setProgress` always stamps a save by arrival order (`current.Timestamp + 1` when the incoming stamp is not newer), so a repeated second or a clock stepping backwards can no longer make the newer save look older; the reply carries the stored timestamp.
+- KOReader enqueue race: FIXED in 1366124 (generation counter plus `attempted`, and a pass that ends with an unreplayed update clears `refreshed` so another pass starts at once).
 - Editor undo may restore a snapshot over a later non-editor change, and a failed compensation can leave a partial multi-store edit (`internal/web/library_editor.go:467-520,538-546`). Needs failure injection per storage closure.
 - Image-only EPUB fragments all map to the first generated page (`internal/webpub/webpub.go:159-160,194-204`), and `webpub_test.go:123-149` currently asserts that fallback, so changing it is a behaviour decision, not a clear fix.
 - DOCX `mc:AlternateContent` and the RTF punctuation control words were probed only against isolated parser copies; the RTF half is covered by the confirmed `\emdash`/`\bullet` drop above, the DOCX half still needs a full `Store.ReadText` fixture.

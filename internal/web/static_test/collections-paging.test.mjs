@@ -140,13 +140,36 @@ test('a trimmed window advances the start offset so the next page is still the r
   assert.equal(f.requests.length, 4)
 })
 
-test('changing the layout reopens the detail from the first page', async () => {
-  const f = fixture({ responses: [overview, page(books(0, 120), 300), page(books(0, 120), 300)] })
+// A layout switch redraws the pages already loaded; reopening from offset 0
+// would throw away everything the reader had scrolled through.
+test('changing the layout keeps the pages already loaded', async () => {
+  const f = fixture({ responses: [overview, page(books(0, 120), 300), page(books(120, 120), 300), page(books(0, 120), 300)] })
   await openDetail(f)
+  assert.equal(await f.pagers[0].load(), true)
+  assert.equal(f.grid.cards, 240)
+  const requests = f.requests.length
   f.setLayout('list')
   assert.equal(f.api.reflow(), true)
   await tick()
-  assert.equal(f.requests[2], booksURL('c1', 0))
+  assert.equal(f.requests.length, requests, 'a layout switch must not refetch the first page')
+  assert.equal(f.grid.cards, 240)
+  assert.match(f.grid.innerHTML, /<article>Book 239<\/article>/)
   assert.match(f.node('#collection-index').innerHTML, /book-list/)
   assert.equal(f.pagers[0].disconnected, true)
+  assert.equal(f.pagers.at(-1).canLoad(), true)
+})
+
+test('a layout switch keeps a trimmed window starting where it was', async () => {
+  const f = fixture({ responses: [overview, page(books(0, 120), 300), page(books(120, 120), 300), page(books(240, 60), 300)], trims: [{ start: 120, end: 0 }] })
+  await openDetail(f)
+  assert.equal(await f.pagers[0].load(), true)
+  f.setLayout('list')
+  assert.equal(f.api.reflow(), true)
+  await tick()
+  assert.equal(f.requests.length, 3)
+  assert.equal(f.grid.cards, 120)
+  assert.match(f.grid.innerHTML, /<article>Book 120<\/article>/)
+  // The window still describes b120..b239, so the next page is 240, not 120.
+  assert.equal(await f.pagers.at(-1).load(), true)
+  assert.equal(f.requests[3], booksURL('c1', 240))
 })

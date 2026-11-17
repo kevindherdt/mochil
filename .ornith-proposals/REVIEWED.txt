@@ -314,3 +314,11 @@ internal/web/video_metadata_http.go
 internal/document/graph.go
 internal/document/search.go
 cmd/opdshelf/scan.go
+
+internal/reading/persist.go
+internal/web/catalog_view.go
+internal/web/page_window.go
+internal/web/wiki_http.go
+internal/web/modules_http.go
+internal/web/jellyfin_lockout.go
+internal/web/library_transfer_journal.go
