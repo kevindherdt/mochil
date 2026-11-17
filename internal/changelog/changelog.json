@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.120",
+   "date": "2026-11-17",
+   "performance": [
+    "The KOReader plugin no longer holds a response of any size in memory: a status, progress or comic page reply is capped (8 MB for API answers, 24 MB for a page), so a misbehaving server cannot exhaust a reader's RAM. Plugin 1.25.0."
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.119",
    "date": "2026-11-17",
    "fixed": [

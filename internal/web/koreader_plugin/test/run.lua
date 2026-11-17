@@ -12,6 +12,25 @@ local function eq(actual, expected, message)
 end
 local function fired(pattern) for _, line in ipairs(H.requests) do if line.url:find(pattern, 1, true) then return true end end return false end
 
+test("an oversized response fails instead of growing a table until the reader dies", function()
+    local plugin = H.newPlugin()
+    -- Bigger than the 8 MB JSON ceiling: a misbehaving or hostile server must not be
+    -- able to make the plugin hold it in memory.
+    H.respond = function() return 200, string.rep("x", 9 * 1024 * 1024) end
+    local result, err = plugin:request("GET", nil, true, "status")
+    eq(result, nil)
+    eq(err, "too_large")
+    eq(plugin.last_error, "response too large")
+end)
+
+test("a response inside the ceiling is still read normally", function()
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{ok = true} end
+    local result, err = plugin:request("GET", nil, true, "status")
+    eq(err, nil)
+    eq(result.ok, true)
+end)
+
 test("pushing sends the position with the book's identity", function()
     local plugin = H.newPlugin()
     plugin:push(true)

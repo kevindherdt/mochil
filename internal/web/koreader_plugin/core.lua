@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.24.0"
+BoboBooks.release = "1.25.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -77,6 +77,27 @@ function BoboBooks:digest()
     if ok and value then self.ui.doc_settings:saveSetting("partial_md5_checksum", value); return value end
 end
 
+-- A response is assembled in memory on a reader with tens of megabytes free, so
+-- every fetch carries a ceiling: over it the request fails with "too_large"
+-- instead of growing a table until the device is killed for memory.
+local MAXIMUM_JSON_BYTES = 8 * 1024 * 1024
+local MAXIMUM_PAGE_BYTES = 24 * 1024 * 1024
+
+local function bounded_response_sink(maximum)
+    local chunks, received, too_large = {}, 0, false
+    local function push(chunk)
+        if chunk == nil then return 1 end
+        if too_large or #chunk > maximum - received then
+            too_large = true
+            return nil, "too_large"
+        end
+        received = received + #chunk
+        chunks[#chunks + 1] = chunk
+        return 1
+    end
+    return push, chunks, function() return too_large end
+end
+
 -- Background pushes (suspend, close, auto-push) must never hold the UI for long.
 function BoboBooks:request(method, body, status_only, resource, quick, since)
     -- A status check needs no book (the file manager has none), so only look one up for book requests.
@@ -85,7 +106,8 @@ function BoboBooks:request(method, body, status_only, resource, quick, since)
         digest = self:digest()
         if not digest then return nil, "no_book" end
     end
-    local sink, payload = {}, nil
+    local push, sink, overflowed = bounded_response_sink(MAXIMUM_JSON_BYTES)
+    local payload = nil
     if body then
         local encoded, value = pcall(rapidjson.encode, body)
         if not encoded then logger.warn("BoboBooks: JSON encoding failed", value); return nil, "encode_error" end
@@ -93,7 +115,7 @@ function BoboBooks:request(method, body, status_only, resource, quick, since)
     end
     local path = status_only and ("/api/koreader/v1/" .. (resource or "status")) or ("/api/koreader/v1/" .. (resource or "progress") .. "/" .. digest)
     if since ~= nil then path = path .. "?since=" .. tostring(math.max(0, math.floor(tonumber(since) or 0))) end
-    local req = {url=config.server_url .. path, method=method, sink=ltn12.sink.table(sink), headers={Authorization="Bearer " .. config.token, Accept="application/json"}}
+    local req = {url=config.server_url .. path, method=method, sink=push, headers={Authorization="Bearer " .. config.token, Accept="application/json"}}
     if payload then req.source=ltn12.source.string(payload); req.headers["Content-Type"]="application/json"; req.headers["Content-Length"]=#payload end
     if quick then
         local block, total = 3, 5
@@ -113,6 +135,10 @@ function BoboBooks:request(method, body, status_only, resource, quick, since)
     end
     -- LuaSocket answers nil plus the reason when it cannot connect at all.
     self.last_error = result == nil and tostring(code) or nil
+    if overflowed() then
+        self.last_error = "response too large"
+        return nil, "too_large"
+    end
     local raw=table.concat(sink); code=tonumber(code)
     if code ~= 200 then
         if code then self.last_error = "HTTP " .. tostring(code) end
@@ -2345,15 +2371,19 @@ function BoboBooks:streamBook(book)
             return RenderImage:renderImageFile("resources/koreader.png", false)
         end
         local index = key - 1
-        local page_data = {}
+        local push, page_data, overflowed = bounded_response_sink(MAXIMUM_PAGE_BYTES)
         socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT)
         local called, reply, answer = pcall(http.request, {
             url = base .. tostring(index),
             method = "GET",
-            sink = ltn12.sink.table(page_data),
+            sink = push,
             headers = {Authorization = "Bearer " .. config.token, ["Accept-Encoding"] = "identity"},
         })
         socketutil:reset_timeout()
+        if overflowed() then
+            logger.warn("BoboBooks:streamBook: page larger than the limit", index)
+            called = false
+        end
         local code = tonumber(answer)
         if called and code == 200 then
             local data = table.concat(page_data)
