@@ -3,6 +3,9 @@ import { createDetailRestore } from './detail-restore.js?v=3'
 import { createListReturn } from './catalogue-return.js?v=1'
 import { emptySpec, errorSpec, renderStatePanel } from './state-panel.js?v=2'
 
+/** Books per page in an author's detail. */
+const AUTHOR_PAGE = 120
+
 const stateHandlers = (retry) => ({
   retry,
   settings: () => { location.hash = "#/settings"; },
@@ -49,15 +52,42 @@ export function createAuthorCatalogue({
     const count = author.count == null ? '' : `<p>${author.count.toLocaleString()} ${author.count === 1 ? 'book' : 'books'}</p>`
     index.innerHTML = `<div class="series-focus-head"><button class="back-button" aria-label="Back to authors"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div><h2>${escapeHTML(author.name)}</h2>${count}</div></div><div class="series-focus-books"><p>Loading books…</p></div>`
     index.querySelector('.back-button').onclick = () => listReturn.restore()
-    const params = new URLSearchParams({ library: author.library_id, author: author.name, limit: 500 })
-    if (search) params.set('q', search)
     const target = index.querySelector('.series-focus-books')
-    try {
-      const result = await requestJSON(`/api/books?${params}`)
+    // An author with more books than one page used to lose the rest: the detail
+    // asked for 500 and ignored the total, so books past the first page could not
+    // be reached at all. Load a page at a time and offer the remainder.
+    const loadedBooks = []
+    let available = author.count || 0
+    const paint = () => {
       const layout = getItemLayout()
-      target.innerHTML = `<div class="grid ${layout === 'list' ? 'book-list' : ''}">${result.data.map(book => cards.markup(book, layout, false)).join('')}</div>`
+      const markup = loadedBooks.map(book => cards.markup(book, layout, false)).join('')
+      const remaining = available - loadedBooks.length
+      const footer = remaining > 0
+        ? `<div class="author-more"><button type="button" class="load-more" data-author-more>Load more books (${remaining.toLocaleString()} left)</button></div>`
+        : ''
+      target.innerHTML = `<div class="grid ${layout === 'list' ? 'book-list' : ''}">${markup}</div>${footer}`
       cards.installCoverFallbacks(target)
       collections.installActions(target)
+      const more = target.querySelector?.('[data-author-more]')
+      if (more) {
+        more.onclick = () => {
+          more.disabled = true
+          loadPage().catch(() => { more.disabled = false })
+        }
+      }
+    }
+    const loadPage = async () => {
+      const params = new URLSearchParams({ library: author.library_id, author: author.name, limit: String(AUTHOR_PAGE), offset: String(loadedBooks.length) })
+      if (search) params.set('q', search)
+      const result = await requestJSON(`/api/books?${params}`)
+      const reported = Number(result.response?.headers?.get('X-Total-Count'))
+      if (Number.isFinite(reported) && reported > 0) available = reported
+      loadedBooks.push(...(result.data || []))
+      paint()
+      return loadedBooks.length > 0
+    }
+    try {
+      if (!(await loadPage())) target.innerHTML = '<p>No books found for this author.</p>'
     } catch {
       target.innerHTML = '<p role="alert">Could not load this author. Please go back and try again.</p>'
     }

@@ -56,7 +56,7 @@ func (m *multiServer) audioHLSHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		_, err = m.audioHLS.Start(file, opened, quality)
+		key, err := m.audioHLS.Start(file, opened, quality)
 		if err != nil {
 			http.Error(w, "This track cannot be prepared", http.StatusServiceUnavailable)
 			return
@@ -68,7 +68,7 @@ func (m *multiServer) audioHLSHTTP(w http.ResponseWriter, r *http.Request) {
 			prefix = "/api/android/v1/audio-hls/"
 		}
 		base := prefix + url.PathEscape(libraryID) + "/" + url.PathEscape(itemID) + "/" + string(quality) + "/"
-		_, _ = w.Write(audio.RewriteHLSPlaylist(m.audioHLS.Playlist(opened), base))
+		_, _ = w.Write(audio.RewriteHLSPlaylist(m.audioHLS.Playlist(opened), base, key))
 		return
 	}
 	key := m.audioHLS.Key(item, quality)

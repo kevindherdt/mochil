@@ -104,31 +104,51 @@ func embedEPUB(path string, meta opf.Metadata) error {
 
 // writeEPUBWithPackage copies every entry, in order and with its own header (so the stored "mimetype" stays first and
 // uncompressed), replacing only the package document.
+//
+// Unchanged entries are copied in their compressed form. Decompressing and
+// recompressing them was both slow and an amplifier: an 8 KB archive could carry
+// an entry that expands to gigabytes, and the rewrite inflated and deflated it
+// just to copy it back. Rows go through CreateRaw, so the bytes never leave the
+// archive's own compression.
 func writeEPUBWithPackage(source *zip.ReadCloser, output io.Writer, opfPath, packageText string) error {
 	writer := zip.NewWriter(output)
 	for _, entry := range source.File {
 		header := entry.FileHeader
-		destination, err := writer.CreateHeader(&header)
-		if err != nil {
-			return err
-		}
 		if path.Clean(entry.Name) == path.Clean(opfPath) {
+			destination, err := writer.CreateHeader(&header)
+			if err != nil {
+				return err
+			}
 			if _, err := io.WriteString(destination, packageText); err != nil {
 				return err
 			}
 			continue
 		}
-		input, err := entry.Open()
-		if err != nil {
+		if err := copyEntryUnchanged(writer, entry); err != nil {
 			return err
-		}
-		_, copyErr := io.Copy(destination, input)
-		input.Close()
-		if copyErr != nil {
-			return copyErr
 		}
 	}
 	return writer.Close()
+}
+
+// copyEntryUnchanged writes one entry back exactly as it was stored.
+func copyEntryUnchanged(writer *zip.Writer, entry *zip.File) error {
+	header := entry.FileHeader
+	if entry.FileInfo().IsDir() {
+		// A directory has no compressed stream to copy.
+		_, err := writer.CreateHeader(&header)
+		return err
+	}
+	raw, err := entry.OpenRaw()
+	if err != nil {
+		return err
+	}
+	destination, err := writer.CreateRaw(&header)
+	if err != nil {
+		return err
+	}
+	_, copyErr := io.Copy(destination, raw)
+	return copyErr
 }
 
 func verifyEmbedded(path string, meta opf.Metadata) error {

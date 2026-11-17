@@ -41,6 +41,8 @@ type liveApplication struct {
 	scans    scanScheduler
 	scanJobs *jobs.Pool
 	sessions *web.SessionContinuity
+	// stores is the account and device state every handler generation shares.
+	stores *web.StoreSet
 	// reconcile finishes library transfers that were recorded but not completed.
 	// It rides on the catalogue rescan so a repaired transfer is scanned and
 	// published by the same tick.
@@ -54,6 +56,22 @@ func (a *liveApplication) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	web.Observe(web.Recover(web.Compress(handler))).ServeHTTP(w, r)
+}
+
+// liveStores is the account and device state the published handler already owns.
+// A rebuild continues those stores; re-opening the files would give the new
+// handler a snapshot that does not see an account disabled through a request the
+// old handler was still finishing.
+func (a *liveApplication) liveStores() *web.StoreSet {
+	if handler, ok := a.handler.Load().(interface{ Stores() *web.StoreSet }); ok {
+		if stores := handler.Stores(); stores != nil {
+			return stores
+		}
+	}
+	if a.stores == nil {
+		a.stores = web.NewStoreSet()
+	}
+	return a.stores
 }
 
 // liveReadingStore is the reading store the published handler already owns. A
@@ -182,6 +200,7 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		KoSyncPassword:               runtime.kosyncPassword,
 		ReadingState:                 filepath.Join(runtime.cacheDirectory, "reading-state.json"),
 		ReadingStore:                 a.liveReadingStore(),
+		Stores:                       a.liveStores(),
 		VideoState:                   filepath.Join(runtime.cacheDirectory, "video-progress.json"),
 		AudioState:                   filepath.Join(runtime.cacheDirectory, "audio-progress.json"),
 		AudioQueueState:              filepath.Join(runtime.cacheDirectory, "audio-queue.json"),

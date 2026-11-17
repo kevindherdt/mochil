@@ -36,6 +36,9 @@ func (m *multiServer) createFirstRunAccount(username, password string) error {
 		return err
 	}
 	m.accounts = store
+	// The replacement handlers of a live reload continue this store rather than
+	// re-opening the file the first-run page just created.
+	m.stores.adoptAccounts(store)
 	return nil
 }
 

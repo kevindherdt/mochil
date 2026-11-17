@@ -95,7 +95,11 @@ type MultiConfig struct {
 	// settings reload hands the running one over instead of opening the same file
 	// a second time: two stores over one path each hold their own snapshot, so a
 	// save through the old handler disappeared at the successor's next write.
-	ReadingStore               *reading.Store
+	ReadingStore *reading.Store
+	// Stores, when set, is the process's live security state (accounts and device
+	// registries). A live reload hands it over so both handler generations mutate
+	// one store; see StoreSet.
+	Stores                     *StoreSet
 	VideoState                 string
 	AudioState                 string
 	AudioQueueState            string
@@ -217,20 +221,24 @@ type multiServer struct {
 	narration              *narration.Engine
 	narrationVoices        *narration.Voices
 	accounts               *accounts.Store
+	stores                 *StoreSet
 	// Where the first account will be written on an install that has none yet; empty once it has one.
 	firstRunAccountsPath string
 	accountMutationMu    sync.Mutex
 	coverSlots           chan struct{}
-	query                *catalogquery.Service
-	wiki                 *wiki.Store
-	settingsService      settingssvc.Service
-	health               *health.Service
-	backgroundJobs       *jobs.Pool
-	runtimeJobs          *jobs.Pool
-	scanLibrary          func(string) (string, error)
-	transferJournalOnce  sync.Once
-	transferJournal      *transferJournal
-	transferJournalErr   error
+	// subtitleSlots bounds concurrent subtitle extractions: every request starts its
+	// own ffmpeg pass over the whole file, and nothing limited how many could run.
+	subtitleSlots       chan struct{}
+	query               *catalogquery.Service
+	wiki                *wiki.Store
+	settingsService     settingssvc.Service
+	health              *health.Service
+	backgroundJobs      *jobs.Pool
+	runtimeJobs         *jobs.Pool
+	scanLibrary         func(string) (string, error)
+	transferJournalOnce sync.Once
+	transferJournal     *transferJournal
+	transferJournalErr  error
 }
 
 type managedHandler struct {
@@ -239,11 +247,16 @@ type managedHandler struct {
 	reconcile    func()
 	flushReading func() error
 	readingStore *reading.Store
+	stores       *StoreSet
 }
 
 // ReadingStore hands the live reading store to a replacement handler, so a
 // reload continues the same writer instead of opening a second one.
 func (h *managedHandler) ReadingStore() *reading.Store { return h.readingStore }
+
+// Stores hands the live account and device registries to a replacement handler,
+// so an account change made through either generation is one change.
+func (h *managedHandler) Stores() *StoreSet { return h.stores }
 
 func (h *managedHandler) Close() {
 	if h.close != nil {
@@ -273,12 +286,18 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 	if (cfg.Username == "") != (cfg.Password == "") {
 		return nil, errors.New("username and password must be configured together")
 	}
+	stores := cfg.Stores
+	if stores == nil {
+		stores = NewStoreSet()
+	}
 	m := &multiServer{
 		cfg:             cfg,
+		stores:          stores,
 		libraries:       append([]Library(nil), libraries...),
 		handlers:        make(map[string]http.Handler, len(libraries)),
 		root:            &Server{cfg: Config{PublicURL: strings.TrimRight(cfg.PublicURL, "/"), BasePath: "/opds"}, log: logger},
 		coverSlots:      make(chan struct{}, 3),
+		subtitleSlots:   make(chan struct{}, 2),
 		subtitles:       cfg.SubtitleExtractor,
 		hls:             cfg.HLS,
 		videoArtwork:    cfg.VideoArtwork,
@@ -363,7 +382,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		})
 	}
 	built = true
-	return &managedHandler{Handler: handler, close: m.close, reconcile: m.reconcileTransfers, flushReading: m.flushReading, readingStore: m.reading}, nil
+	return &managedHandler{Handler: handler, close: m.close, reconcile: m.reconcileTransfers, flushReading: m.flushReading, readingStore: m.reading, stores: m.stores}, nil
 }
 
 func (m *multiServer) close() {

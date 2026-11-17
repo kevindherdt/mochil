@@ -109,8 +109,17 @@ func (s *HLSStore) Close() {
 		s.engine.Close()
 	}
 }
-func RewriteHLSPlaylist(data []byte, base string) []byte {
-	return transcode.RewriteManifest(data, base)
+
+// RewriteHLSPlaylist points the manifest at the versioned base. The segments are
+// served with a private browser cache, so a file replaced in place (same item ID,
+// new content) has to get new URLs or the player mixes old segments with new
+// ones; the video path already did this.
+func RewriteHLSPlaylist(data []byte, base string, version ...string) []byte {
+	value := ""
+	if len(version) > 0 {
+		value = version[0]
+	}
+	return transcode.RewriteManifestVersioned(data, base, value)
 }
 func closeAudioFile(file *os.File) {
 	if file != nil {

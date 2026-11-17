@@ -51,12 +51,16 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		if err != nil {
 			return fmt.Errorf("open annotation store: %w", err)
 		}
-		m.devices, err = newKoReaderDeviceStore(filepath.Join(filepath.Dir(cfg.ReadingState), "koreader-devices.json"))
+		m.devices, err = m.stores.koReaderDevices(func() (*koReaderDeviceStore, error) {
+			return newKoReaderDeviceStore(filepath.Join(filepath.Dir(cfg.ReadingState), "koreader-devices.json"))
+		})
 		if err != nil {
 			return fmt.Errorf("open KOReader device store: %w", err)
 		}
 		if cfg.moduleOn("android") {
-			m.androidDevices, err = newAndroidDeviceStore(filepath.Join(filepath.Dir(cfg.ReadingState), "android-devices.json"))
+			m.androidDevices, err = m.stores.deviceStore(func() (*androidDeviceStore, error) {
+				return newAndroidDeviceStore(filepath.Join(filepath.Dir(cfg.ReadingState), "android-devices.json"))
+			}, false)
 			if err != nil {
 				return fmt.Errorf("open Android device store: %w", err)
 			}
@@ -83,10 +87,14 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		switch {
 		case cfg.Username != "":
 			// Credentials in the environment seed the administrator, exactly as before.
-			m.accounts, err = accounts.Open(accountsPath, cfg.Username, cfg.Password)
+			m.accounts, err = m.stores.accountStore(func() (*accounts.Store, error) {
+				return accounts.Open(accountsPath, cfg.Username, cfg.Password)
+			})
 		case fileExists(accountsPath):
 			// An install that already created its account signs in with it; no environment needed.
-			m.accounts, err = accounts.OpenFirstRun(accountsPath)
+			m.accounts, err = m.stores.accountStore(func() (*accounts.Store, error) {
+				return accounts.OpenFirstRun(accountsPath)
+			})
 		default:
 			// Nothing configured and no account yet: this install is in its first run. Keep the
 			// store closed (an empty store would make device and administrator checks behave as if
@@ -101,7 +109,9 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 	if cfg.ReadingState != "" {
 		jellyfinPath = filepath.Join(filepath.Dir(cfg.ReadingState), "jellyfin-devices.json")
 	}
-	m.jellyfinDevices, err = newAndroidDeviceStore(jellyfinPath)
+	m.jellyfinDevices, err = m.stores.deviceStore(func() (*androidDeviceStore, error) {
+		return newAndroidDeviceStore(jellyfinPath)
+	}, true)
 	if err != nil {
 		return fmt.Errorf("open Jellyfin device store: %w", err)
 	}

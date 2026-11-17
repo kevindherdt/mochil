@@ -1,6 +1,21 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "2026.11.116",
+   "date": "2026-11-17",
+   "fixed": [
+    "A Jellyfin client now gets its cover art: the artwork route used to redirect into the browser sign-in, so a player holding a valid Jellyfin token was sent to a login page instead of an image.",
+    "Replacing an audio file and rescanning no longer mixes old browser-cached segments with the new one: the compatibility stream's segment URLs now carry the file's revision.",
+    "An author with more than one page of books can now reach the rest: the detail loads a page at a time and offers the remainder instead of silently stopping.",
+    "An account disabled or reset while settings were being saved could stay active in the newly published server. Account and device state is now one set per process, shared by both handler generations."
+   ],
+   "performance": [
+    "Embedding metadata in an EPUB copies unchanged entries in their stored form, so a small archive can no longer make the worker decompress and recompress gigabytes.",
+    "Subtitle extraction is limited to two concurrent jobs, so repeated requests for the same video can no longer start an ffmpeg process each."
+   ]
+  },
+  {
    "component": "android",
    "version": "2026.11.143",
    "date": "2026-11-17",

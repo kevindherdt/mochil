@@ -330,6 +330,18 @@ func (m *multiServer) videoSubtitle(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// Each extraction demuxes the whole video in its own process. Two at a time
+	// keeps a burst of requests from becoming a fork storm; the player retries.
+	if m.subtitleSlots != nil {
+		select {
+		case m.subtitleSlots <- struct{}{}:
+			defer func() { <-m.subtitleSlots }()
+		default:
+			w.Header().Set("Retry-After", "5")
+			http.Error(w, "Subtitle extraction is busy, try again shortly", http.StatusTooManyRequests)
+			return
+		}
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
 	defer cancel()
 	data, err := m.subtitles.Extract(ctx, file, streamIndex)

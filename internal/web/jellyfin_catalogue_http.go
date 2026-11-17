@@ -193,6 +193,21 @@ func (m *multiServer) jellyfinShows(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"Items": items, "TotalRecordCount": len(items), "StartIndex": 0})
 }
+
+// serveArtworkHere answers an artwork request on the already-authenticated
+// Jellyfin route by calling the artwork handler directly, instead of redirecting
+// the client into the browser's authentication namespace.
+func (m *multiServer) serveArtworkHere(w http.ResponseWriter, r *http.Request, path, query string, video bool) {
+	clone := r.Clone(r.Context())
+	clone.URL.Path = path
+	clone.URL.RawQuery = query
+	if video {
+		m.videoArtworkHTTP(w, clone)
+		return
+	}
+	m.audioArtworkHTTP(w, clone)
+}
+
 func (m *multiServer) jellyfinItemRoute(w http.ResponseWriter, r *http.Request) {
 	suffix := strings.Trim(strings.TrimPrefix(r.URL.Path, "/Items/"), "/")
 	if strings.HasSuffix(suffix, "/PlaybackInfo") {
@@ -202,12 +217,18 @@ func (m *multiServer) jellyfinItemRoute(w http.ResponseWriter, r *http.Request) 
 	}
 	if strings.HasSuffix(suffix, "/Images/Primary") {
 		id := strings.TrimSuffix(suffix, "/Images/Primary")
+		// Serve the cover from here. Redirecting to /api/video-artwork handed the
+		// client a route that only accepts a browser session or Basic credentials,
+		// so a Jellyfin client holding a perfectly good Jellyfin token followed the
+		// redirect into the sign-in page instead of getting an image.
 		if library, item, ok := m.jellyfinVideoByID(id); ok {
-			http.Redirect(w, r, "/api/video-artwork/"+url.PathEscape(library.ID)+"/"+url.PathEscape(item.ID)+"?v="+url.QueryEscape(item.Revision), http.StatusTemporaryRedirect)
+			m.serveArtworkHere(w, r, "/api/video-artwork/"+url.PathEscape(library.ID)+"/"+url.PathEscape(item.ID), "v="+url.QueryEscape(item.Revision), true)
 			return
 		}
 		if library, item, ok := m.jellyfinAudioByID(id); ok {
-			http.Redirect(w, r, audioArtworkURL(library.ID, item, audio.ArtworkPlayer), http.StatusTemporaryRedirect)
+			target := audioArtworkURL(library.ID, item, audio.ArtworkPlayer)
+			pathPart, queryPart, _ := strings.Cut(target, "?")
+			m.serveArtworkHere(w, r, pathPart, queryPart, false)
 			return
 		}
 	}
