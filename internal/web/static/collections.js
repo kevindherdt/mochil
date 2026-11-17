@@ -176,6 +176,35 @@ async function loadCollections() {
   const isCurrent = () => request === viewRequest && library === getSelectedLibrary() && isActive() && !$('#collection-index').hidden
   try { const data = (await requestJSON(`/api/collections?library=${encodeURIComponent(library)}`)).data; if (!isCurrent()) return; collections = data; $('#status').textContent = `${collections.length} ${collections.length === 1 ? 'collection' : 'collections'}`; $('#collection-index').innerHTML = '<button type="button" class="collection-new-smart">New smart collection</button>' + (collections.length ? (getItemLayout() === 'list' ? `<div class="collection-list"><div class="collection-head" aria-hidden="true"><span></span><span>Collection</span><span>Search</span><span>Books</span></div>${collections.map(collectionRowHTML).join('')}</div>` : `<div class="series-cover-grid collection-grid">${collections.map(collectionCardHTML).join('')}</div>`) : '<p class="empty-state">No collections yet. Save a book or series with the bookmark on its card, or make a smart collection that fills itself.</p>'); delete $('#collection-index').dataset.open; $('.collection-new-smart').onclick = () => { pendingMembers = []; pendingRule = {}; $('#collection-name').value = ''; openCollectionDialog() }; installCoverFallbacks($('#collection-index')); $$('.collection-grid button[data-id], .collection-list button[data-id]').forEach(button => button.onclick = () => openCollection(button.dataset.id)); const wanted = pendingOpen; pendingOpen = ''; if (wanted && collections.some(c => c.id === wanted)) return openCollection(wanted); announcePlace() } catch (error) { if (isCurrent()) $('#status').textContent = `Could not open collections: ${error.message}` } finally { if (request === viewRequest) pendingOverview = false }
 }
+// mountDetail draws a collection detail from books already in hand. Both the
+// first open and a Covers/List switch use it: a layout switch must redraw the
+// pages the reader has loaded, because reopening from offset 0 would throw them
+// away and drop the reader back to the first screen.
+function mountDetail({ root, collection, books, total, startOffset, id }) {
+  closeDetail()
+  releaseCovers(root)
+  root.innerHTML = detailShell(collection, books, total)
+  root.dataset.open = id
+  const grid = root.querySelector?.('.book-grid')
+  const state = { id, root, grid, collection, total, startOffset, books: books.slice(), loading: false, continuation: null, pager: null, window: inertWindow() }
+  if (grid && typeof createBoundedWindow === 'function') {
+    state.window = createBoundedWindow({
+      container: grid,
+      topSpacer: root.querySelector('.collection-top-spacer'),
+      bottomSpacer: root.querySelector('.collection-bottom-spacer'),
+      maximum: COLLECTION_WINDOW_MAXIMUM,
+      trim: COLLECTION_WINDOW_TRIM,
+      onRemove: nodes => nodes.forEach(node => releaseCovers(node)),
+    })
+  }
+  detail = state
+  paintDetailCount()
+  if (state.startOffset + state.books.length < state.total) installDetailPager(state)
+  announcePlace(); $('.collection-index .back-button').onclick = loadCollections
+  installCoverFallbacks(root); installCollectionActions(root)
+  return state
+}
+
 async function openCollection(id) {
   const request = ++viewRequest
   pendingDetail = id
@@ -192,25 +221,7 @@ async function openCollection(id) {
     if (!isCurrent()) return
     const books = page.data || []
     const total = collectionTotal(page, books.length)
-    root.innerHTML = detailShell(collection, books, total)
-    root.dataset.open = id
-    const grid = root.querySelector?.('.book-grid')
-    const state = { id, root, grid, total, startOffset: 0, books: books.slice(), loading: false, continuation: null, pager: null, window: inertWindow() }
-    if (grid && typeof createBoundedWindow === 'function') {
-      state.window = createBoundedWindow({
-        container: grid,
-        topSpacer: root.querySelector('.collection-top-spacer'),
-        bottomSpacer: root.querySelector('.collection-bottom-spacer'),
-        maximum: COLLECTION_WINDOW_MAXIMUM,
-        trim: COLLECTION_WINDOW_TRIM,
-        onRemove: nodes => nodes.forEach(node => releaseCovers(node)),
-      })
-    }
-    detail = state
-    paintDetailCount()
-    if (state.startOffset + state.books.length < state.total) installDetailPager(state)
-    announcePlace(); $('.collection-index .back-button').onclick = loadCollections
-    installCoverFallbacks(root); installCollectionActions(root)
+    mountDetail({ root, collection, books, total, startOffset: 0, id })
   } catch (error) {
     if (isCurrent()) $('#status').textContent = error.message
   } finally { if (request === viewRequest) pendingDetail = '' }
@@ -264,6 +275,10 @@ function reflow() {
   if (pendingOverview) return true
   const id = pendingDetail || $('#collection-index').dataset.open
   if (!id) return false
+  if (detail && detail.id === id && detail.books.length) {
+    mountDetail({ root: detail.root, collection: detail.collection, books: detail.books, total: detail.total, startOffset: detail.startOffset, id })
+    return true
+  }
   openCollection(id)
   return true
 }
