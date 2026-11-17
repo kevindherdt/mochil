@@ -61,6 +61,19 @@ func (s *Store) Version() uint64 {
 	defer s.mu.RUnlock()
 	return s.version
 }
+
+// IDs lists the catalogue's item ids without copying item data; see the video
+// store's equivalent for why a single-item lookup needs only the keys.
+func (s *Store) IDs() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ids := make([]string, 0, len(s.byID))
+	for id := range s.byID {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
 func (s *Store) Item(id string) (Item, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

@@ -59,8 +59,12 @@ func (c *coverCache) legacyPath(libraryID, bookID string) string {
 func (c *coverCache) read(libraryID, bookID string) ([]byte, bool) {
 	path := c.path(libraryID, bookID)
 	if data, err := os.ReadFile(path); err == nil {
-		now := time.Now()
-		_ = os.Chtimes(path, now, now)
+		// Eviction orders by modification time, and touching the file on every hit
+		// meant a synchronous metadata write per cover request. An hour of
+		// resolution is plenty for that ordering.
+		if info, statErr := os.Stat(path); statErr == nil && time.Since(info.ModTime()) > time.Hour {
+			_ = os.Chtimes(path, time.Now(), time.Now())
+		}
 		return data, true
 	}
 	legacy := c.legacyPath(libraryID, bookID)

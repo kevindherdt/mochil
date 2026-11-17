@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.118",
+   "date": "2026-11-17",
+   "performance": [
+    "Covers no longer write to disk on every view: the file's timestamp is only refreshed once an hour, which is all the cache eviction order needs.",
+    "Jellyfin playback and progress requests no longer copy whole video and music catalogues to find one item; they compare ids and copy only the item they return."
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.117",
    "date": "2026-11-17",
    "fixed": [

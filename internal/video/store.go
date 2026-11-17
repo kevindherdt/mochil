@@ -56,6 +56,20 @@ func (s *Store) Count() int {
 	return len(s.items)
 }
 
+// IDs lists the catalogue's item ids without copying any item data. A single-item
+// lookup (Jellyfin maps its own ids through a hash of ours, so it cannot invert
+// them) only needs the keys: cloning every item to compare one id turned each
+// playback and progress request into a full catalogue copy.
+func (s *Store) IDs() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ids := make([]string, 0, len(s.byID))
+	for id := range s.byID {
+		ids = append(ids, id)
+	}
+	return ids
+}
+
 func (s *Store) Item(id string) (Item, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

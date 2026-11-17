@@ -33,8 +33,13 @@ func (m *multiServer) jellyfinVideoByID(id string) (Library, video.Item, bool) {
 		if library.Video == nil {
 			continue
 		}
-		for _, item := range library.Video.Items() {
-			if jellyfin.ID("video", item.ID) == id {
+		// Ids only: Items() clones every record (chapters and stream lists
+		// included) and this runs for each artwork, stream and progress request.
+		for _, candidate := range library.Video.IDs() {
+			if jellyfin.ID("video", candidate) != id {
+				continue
+			}
+			if item, ok := library.Video.Item(candidate); ok {
 				return library, item, true
 			}
 		}
@@ -46,8 +51,11 @@ func (m *multiServer) jellyfinAudioByID(id string) (Library, audio.Item, bool) {
 		if library.Audio == nil {
 			continue
 		}
-		for _, item := range library.Audio.Items() {
-			if jellyfin.ID("audio", item.ID) == id {
+		for _, candidate := range library.Audio.IDs() {
+			if jellyfin.ID("audio", candidate) != id {
+				continue
+			}
+			if item, ok := library.Audio.Item(candidate); ok {
 				return library, item, true
 			}
 		}

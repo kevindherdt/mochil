@@ -199,3 +199,29 @@ func TestStoreDoesNotPublishPartialSnapshotAfterWalkFailure(t *testing.T) {
 		t.Fatal("failed scan replaced last-known-good snapshot")
 	}
 }
+
+// A single-item lookup cannot use Items(): that clones every record. It needs the
+// keys only, so IDs() has to list all of them without touching item data.
+func TestIDsListsEveryItemWithoutCopyingRecords(t *testing.T) {
+	store := NewStore("movies", t.TempDir(), "")
+	store.publish([]Item{
+		{ID: "one", Title: "One", Video: []VideoStream{{Codec: "h264"}}},
+		{ID: "two", Title: "Two", Video: []VideoStream{{Codec: "hevc"}}},
+	})
+	ids := store.IDs()
+	if len(ids) != store.Count() {
+		t.Fatalf("IDs() = %d entries, Count() = %d", len(ids), store.Count())
+	}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		seen[id] = true
+	}
+	if !seen["one"] || !seen["two"] {
+		t.Fatalf("IDs() = %#v", ids)
+	}
+	// The listing is a copy: mutating it must not disturb the store.
+	ids[0] = "changed"
+	if _, ok := store.Item("changed"); ok {
+		t.Fatal("mutating the id list changed the store")
+	}
+}
