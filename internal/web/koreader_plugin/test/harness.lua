@@ -263,6 +263,8 @@ preload("ui/uimanager", {
     show = function(_, widget) H.shown[#H.shown + 1] = widget end,
     close = function(_, widget) H.closed[#H.closed + 1] = widget; if widget.onCloseWidget then widget:onCloseWidget() end end,
     askForRestart = function(_, message) H.restart = message end,
+    -- KOReader's own restart entry point: quit(85), which the launcher turns into a restart.
+    restartKOReader = function() H.restarted = true end,
     nextTick = function(_, fn) fn() end,
     scheduleIn = function(_, seconds, fn) H.scheduled[#H.scheduled + 1] = {seconds = seconds, fn = fn} end,
     unschedule = function(_, fn)
@@ -370,6 +372,7 @@ function H.reset()
     H.datadir = os.tmpname(); os.remove(H.datadir); os.execute("mkdir -p " .. H.datadir)
     require("bobobooks_config").server_url = "https://books.test"
     H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events, H.closed, H.sink_result, H.sink_error = {}, {}, {}, {}, {}, {}, {}, nil, nil
+    H.restarted, H.restart = false, nil
     H.opened = {}
     H.respond = function() return 200, "{}" end
     H.registered_actions = {}

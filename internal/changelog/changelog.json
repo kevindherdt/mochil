@@ -2,6 +2,17 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.121",
+   "date": "2026-11-17",
+   "new": [
+    "A plugin update now ends with a \"Restart now\" button that restarts KOReader, so the new version is actually loaded instead of needing a manual restart. Plugin 1.26.0."
+   ],
+   "fixed": [
+    "The restart prompt after an update went through KOReader's Restart event handler, which silently does nothing on a device that does not install that handler — the update landed with no prompt at all."
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.120",
    "date": "2026-11-17",
    "performance": [

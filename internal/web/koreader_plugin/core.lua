@@ -20,7 +20,7 @@ local loader = ... or {}
 local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.25.0"
+BoboBooks.release = "1.26.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -1084,9 +1084,34 @@ function BoboBooks:runUpdate(manifest)
     end
     G_reader_settings:saveSetting("bobobooks_update_available", false)
     G_reader_settings:saveSetting("bobobooks_installed_version", manifest.version)
-    local message = _("BoboBooks Sync was updated to version ") .. tostring(manifest.version) .. _(". Restart KOReader to use it.")
-    if type(UIManager.askForRestart) == "function" then UIManager:askForRestart(message)
-    else UIManager:show(InfoMessage:new{text=message, timeout=8}) end
+    self:offerRestart(_("BoboBooks Sync was updated to version ") .. tostring(manifest.version) .. _(". Restart KOReader to use it."))
+end
+
+-- The new code is on disk but this session still runs the old one, so the update
+-- only takes effect after a restart. KOReader's own helper is used when the
+-- version has it; otherwise a confirmation of our own drives the same restart,
+-- and only a version without any restart path falls back to a message.
+function BoboBooks:offerRestart(message)
+    -- KOReader restarts itself with UIManager:restartKOReader(), which exits with
+    -- the code its launcher turns into a restart. Drive that from our own
+    -- confirmation rather than UIManager:askForRestart: that one goes through the
+    -- device's Restart event handler and silently does nothing when the handler is
+    -- absent, which is how an installed update could land with no prompt at all.
+    local restart = UIManager.restartKOReader
+    if type(restart) == "function" then
+        UIManager:show(ConfirmBox:new{
+            text = message,
+            ok_text = _("Restart now"),
+            cancel_text = _("Later"),
+            ok_callback = function() restart(UIManager) end,
+        })
+        return
+    end
+    if type(UIManager.askForRestart) == "function" then
+        UIManager:askForRestart(message)
+        return
+    end
+    UIManager:show(InfoMessage:new{text=message, timeout=8})
 end
 
 function BoboBooks:checkForUpdate(interactive)

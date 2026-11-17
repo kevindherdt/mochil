@@ -31,6 +31,28 @@ test("a response inside the ceiling is still read normally", function()
     eq(result.ok, true)
 end)
 
+test("an update offers a restart that actually restarts KOReader", function()
+    local plugin = H.newPlugin()
+    H.restarted = false
+    plugin:offerRestart("BoboBooks Sync was updated to version 1.26.0.")
+    local box = H.shown[#H.shown]
+    assert(box and box.ok_callback, "a confirmation with a restart button is shown")
+    assert(box.ok_text and box.ok_text ~= "", "the button says what it does")
+    box.ok_callback()
+    assert(H.restarted, "pressing Restart now restarts KOReader through restartKOReader")
+end)
+
+test("a KOReader without restartKOReader still asks its own way", function()
+    local plugin = H.newPlugin()
+    local ui = require("ui/uimanager")
+    local saved = ui.restartKOReader
+    ui.restartKOReader = nil
+    H.restart = nil
+    plugin:offerRestart("updated")
+    eq(H.restart, "updated", "it falls back to UIManager:askForRestart")
+    ui.restartKOReader = saved
+end)
+
 test("pushing sends the position with the book's identity", function()
     local plugin = H.newPlugin()
     plugin:push(true)
@@ -363,7 +385,10 @@ test("a newer plugin is offered and installed, keeping the old one as a fallback
     accept(plugin)
     eq(H.read(H.dir .. "bobobooks_core.lua"), core, "the new core was not written")
     eq(H.read(H.dir .. "bobobooks_core.lua.bak"), H.core_source, "the old core was not kept")
-    assert(H.restart, "KOReader was not asked to restart")
+    local restartBox = H.shown[#H.shown]
+    assert(restartBox and restartBox.ok_callback, "no restart offer was shown after installing")
+    restartBox.ok_callback()
+    assert(H.restarted, "Restart now did not restart KOReader")
     eq(G_reader_settings:readSetting("bobobooks_update_available"), false)
 end)
 
