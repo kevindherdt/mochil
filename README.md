@@ -283,7 +283,7 @@ username and password when adding the OPDS feed to a reader.
 
 ## Multiple libraries
 
-Copy [example/mochil.example.json](example/mochil.example.json), remove sources that are
+Copy [mochil.example.json](mochil.example.json), remove sources that are
 not needed, and start with:
 
 ```sh
