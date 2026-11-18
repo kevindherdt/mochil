@@ -115,9 +115,9 @@ if ! grep -A4 'androidx\.core\.content\.FileProvider' "$main_manifest" | grep -q
   failed=1
 fi
 
-readonly shared_updater='android/app/src/main/java/net/kdhmedia/bobobooks/update/AppUpdateViewModel.kt'
-readonly direct_updater='android/app/src/direct/java/net/kdhmedia/bobobooks/update/AppUpdateViewModel.kt'
-readonly store_updater='android/app/src/store/java/net/kdhmedia/bobobooks/update/AppUpdateViewModel.kt'
+readonly shared_updater='android/app/src/main/java/net/kdhmedia/mochil/update/AppUpdateViewModel.kt'
+readonly direct_updater='android/app/src/direct/java/net/kdhmedia/mochil/update/AppUpdateViewModel.kt'
+readonly store_updater='android/app/src/store/java/net/kdhmedia/mochil/update/AppUpdateViewModel.kt'
 if [[ -e "$shared_updater" || ! -f "$direct_updater" || ! -f "$store_updater" ]]; then
   echo "The installer-capable updater must live only in the direct flavor, with an inert store implementation" >&2
   failed=1
