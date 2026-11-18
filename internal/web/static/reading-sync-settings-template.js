@@ -28,7 +28,7 @@ export const readingSyncSettingsHTML = `
     <details class="settings-accordion sync-settings" id="android-setup">
       <summary><span><strong>Android and TV app</strong><small>Install or update the native Mochil client</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary>
       <div class="settings-accordion-body plugin-body">
-        <a class="primary download-action" id="download-android" href="/api/android/app.apk" download="bobobooks-android.apk">Download Android app</a>
+        <a class="primary download-action" id="download-android" href="/api/android/app.apk" download="mochil-android.apk">Download Android app</a>
         <ol><li>Download the APK on your Android device.</li><li>Allow your browser or file manager under <strong>Settings → Apps → Special app access → Install unknown apps</strong>, then open the APK again.</li><li>On Google TV, enable Developer options first if that permission is hidden: press <strong>Android TV OS build</strong> seven times under Settings → System → About.</li><li>Enter this Mochil address and sign in.</li></ol>
         <small id="android-version">Checking the available build…</small>
         <p id="android-status" role="status"></p>

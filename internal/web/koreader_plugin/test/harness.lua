@@ -101,7 +101,40 @@ preload("ui/renderimage", {
 })
 H.opened = {}
 preload("apps/reader/readerui", {showReader = function(_, path) H.opened[#H.opened + 1] = path end})
-preload("device", {model = "TestReader", home_dir = "/tmp/bobobooks-test-home", screen = {getWidth = function() return 600 end, getHeight = function() return 800 end, scaleBySize = function(_, n) return n end}})
+preload("device", {model = "TestReader", home_dir = "/tmp/mochil-test-home", screen = {getWidth = function() return 600 end, getHeight = function() return 800 end, scaleBySize = function(_, n) return n end}})
+-- Every temp dir this suite creates is tracked and removed: each test used to leave two /tmp/lua_* dirs
+-- behind for good, and where /tmp is a tmpfs those leftovers *are* host RAM — ~100k of them once pushed
+-- the kernel into a global OOM. They are cleaned on each reset and on the way out of the process.
+H.tempdirs, H.alltemp = {}, {}
+function H.tmpdir()
+    local dir = os.tmpname(); os.remove(dir); assert(os.execute("mkdir -p " .. dir))
+    H.tempdirs[#H.tempdirs + 1] = dir
+    H.alltemp[#H.alltemp + 1] = dir
+    return dir
+end
+function H.cleanTemp()
+    for _, dir in ipairs(H.tempdirs) do os.execute("rm -rf " .. dir) end
+    H.tempdirs = {}
+end
+do
+    local osExit = os.exit
+    os.exit = function(...)
+        H.cleanTemp()
+        -- A test can write into a path a *later* test had already cleaned from the settings store, so the
+        -- exit sweep covers every dir the process ever made, not just the last test's.
+        if #H.alltemp > 0 then os.execute("rm -rf " .. table.concat(H.alltemp, " ")) end
+        H.alltemp = {}
+        return osExit(...)
+    end
+end
+-- The download root lives under the device home dir, so a leftover one from an earlier run would decide
+-- whether this run can cache covers (and remember a cover miss for good). Each test gets its own.
+local function freshHome()
+    H.home = H.tmpdir()
+    local Device = package.loaded["device"]; if Device then Device.home_dir = H.home end
+    return H.home
+end
+freshHome()
 -- KOReader's full-screen list: it keeps what it was given and is "shown" through UIManager like any widget.
 -- The widgets the designed page is built from: each keeps what it was given, so a test can read the page back.
 for _, name in ipairs{"ui/widget/container/inputcontainer", "ui/widget/container/framecontainer", "ui/widget/verticalgroup",
@@ -348,7 +381,7 @@ preload("libs/libkoreader-lfs", {
         return function() index = index + 1; return names[index] end
     end,
 })
-preload("bobobooks_config", {server_url = "https://books.test", token = "t0ken"})
+preload("mochil_config", {server_url = "https://books.test", token = "t0ken"})
 
 -- A stand-in checksum: equal text gives equal sums, which is all the plugin compares.
 function H.sum(text)
@@ -365,12 +398,14 @@ function H.write(path, data) local f = assert(io.open(path, "wb")); f:write(data
 
 function H.reset()
     -- Each test starts a separate simulated process; tests of recovery set this explicitly.
-    G_reader_settings:saveSetting("bobobooks_page_pending", false)
+    G_reader_settings:saveSetting("mochil_page_pending", false)
     H.restart = nil
     for module in pairs(H.menuTabs) do package.loaded[module] = nil; H.menus[module] = nil end
     H.hooked_reset = true
-    H.datadir = os.tmpname(); os.remove(H.datadir); os.execute("mkdir -p " .. H.datadir)
-    require("bobobooks_config").server_url = "https://books.test"
+    H.cleanTemp()
+    H.datadir = H.tmpdir()
+    freshHome()
+    require("mochil_config").server_url = "https://books.test"
     H.logs, H.shown, H.scheduled, H.requests, H.timeouts, H.events, H.closed, H.sink_result, H.sink_error = {}, {}, {}, {}, {}, {}, {}, nil, nil
     H.restarted, H.restart = false, nil
     H.opened = {}
@@ -436,13 +471,13 @@ function H.newPlugin(overrides)
     for key, value in pairs(overrides or {}) do ui[key] = value end
     local here = arg[0]:gsub("[^/]*$", "")
     -- The plugin folder as KOReader would have it: the core file the updater replaces.
-    H.dir = os.tmpname(); os.remove(H.dir); assert(os.execute("mkdir -p " .. H.dir))
+    H.dir = H.tmpdir()
     H.dir = H.dir .. "/"
     H.core_source = H.read(here .. "../core.lua")
-    H.write(H.dir .. "bobobooks_core.lua", H.core_source)
-    local loader = {api = 1, dir = H.dir, core_file = "bobobooks_core.lua", backup_file = "bobobooks_core.lua.bak"}
-    local BoboBooks = assert(load(H.core_source, "core.lua"))(loader)
-    local plugin = BoboBooks:new{ui = ui}
+    H.write(H.dir .. "mochil_core.lua", H.core_source)
+    local loader = {api = 1, dir = H.dir, core_file = "mochil_core.lua", backup_file = "mochil_core.lua.bak"}
+    local Mochil = assert(load(H.core_source, "core.lua"))(loader)
+    local plugin = Mochil:new{ui = ui}
     return plugin, ui, settings
 end
 

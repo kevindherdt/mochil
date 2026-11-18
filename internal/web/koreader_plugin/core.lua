@@ -13,18 +13,18 @@ local logger = require("logger")
 local util = require("util")
 local sha2 = require("ffi/sha2")
 local _ = require("gettext")
-local config = require("bobobooks_config")
+local config = require("mochil_config")
 
 local loader = ... or {}
 
-local BoboBooks = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
+local Mochil = WidgetContainer:extend{name = "mochil", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-BoboBooks.release = "1.26.0"
+Mochil.release = "1.27.0"
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
-function BoboBooks.newDeviceId()
+function Mochil.newDeviceId()
     local file = io.open("/dev/urandom", "rb")
     local bytes = file and file:read(12)
     if file then file:close() end
@@ -39,19 +39,19 @@ end
 local unpack = table.unpack or unpack
 local pack = table.pack or function(...) return {n = select("#", ...), ...} end
 
-function BoboBooks:init()
-    BoboBooks.instance = self
+function Mochil:init()
+    Mochil.instance = self
     -- A pending draw may indicate a crash, but can also follow an early exit or another plugin instance.
     -- Fall back for this instance only; never overwrite the user's choice based on this ambiguous marker.
-    if G_reader_settings:readSetting("bobobooks_page_pending") then
-        G_reader_settings:saveSetting("bobobooks_page_pending", false)
-        G_reader_settings:saveSetting("bobobooks_designed_page_crashed", true)
+    if G_reader_settings:readSetting("mochil_page_pending") then
+        G_reader_settings:saveSetting("mochil_page_pending", false)
+        G_reader_settings:saveSetting("mochil_designed_page_crashed", true)
         self.home_safe_mode = true
         logger.err("Mochil: interrupted designed page; using the list for this instance")
     end
-    BoboBooks.hookMenus()
-    self.device_id = G_reader_settings:readSetting("bobobooks_device_id")
-    if not self.device_id then self.device_id = BoboBooks.newDeviceId(); G_reader_settings:saveSetting("bobobooks_device_id", self.device_id) end
+    Mochil.hookMenus()
+    self.device_id = G_reader_settings:readSetting("mochil_device_id")
+    if not self.device_id then self.device_id = Mochil.newDeviceId(); G_reader_settings:saveSetting("mochil_device_id", self.device_id) end
     self.auto_push_callback = function() if self:syncPolicy() ~= "manual" and self:isOnline() then self:push(false) end end
     self.annotation_sync_callback = function() if self:syncPolicy() ~= "manual" then self:syncAnnotations(false) end end
     self.ui.menu:registerToMainMenu(self)
@@ -59,18 +59,18 @@ end
 
 -- Lets any gesture (multiswipe, tap zone, physical button) trigger push/pull/sync-highlights without
 -- opening the menu, the same registration pattern KOReader's own stock plugins use (e.g. hello.koplugin).
-function BoboBooks:onDispatcherRegisterActions()
+function Mochil:onDispatcherRegisterActions()
     local Dispatcher = require("dispatcher")
-    Dispatcher:registerAction("bobobooks_push", {category="none", event="BoboBooksPush", title=_("Mochil: push reading position"), general=true})
-    Dispatcher:registerAction("bobobooks_pull", {category="none", event="BoboBooksPull", title=_("Mochil: pull reading position"), general=true})
-    Dispatcher:registerAction("bobobooks_sync_highlights", {category="none", event="BoboBooksSyncHighlights", title=_("Mochil: sync highlights"), general=true})
+    Dispatcher:registerAction("mochil_push", {category="none", event="MochilPush", title=_("Mochil: push reading position"), general=true})
+    Dispatcher:registerAction("mochil_pull", {category="none", event="MochilPull", title=_("Mochil: pull reading position"), general=true})
+    Dispatcher:registerAction("mochil_sync_highlights", {category="none", event="MochilSyncHighlights", title=_("Mochil: sync highlights"), general=true})
 end
 
-function BoboBooks:onBoboBooksPush() self:push(true) end
-function BoboBooks:onBoboBooksPull() self:pull(true) end
-function BoboBooks:onBoboBooksSyncHighlights() self:syncAnnotations(true) end
+function Mochil:onMochilPush() self:push(true) end
+function Mochil:onMochilPull() self:pull(true) end
+function Mochil:onMochilSyncHighlights() self:syncAnnotations(true) end
 
-function BoboBooks:digest()
+function Mochil:digest()
     local saved = self.ui.doc_settings:readSetting("partial_md5_checksum")
     if saved then return saved end
     local ok, value = pcall(util.partialMD5, self.ui.document.file)
@@ -99,7 +99,7 @@ local function bounded_response_sink(maximum)
 end
 
 -- Background pushes (suspend, close, auto-push) must never hold the UI for long.
-function BoboBooks:request(method, body, status_only, resource, quick, since)
+function Mochil:request(method, body, status_only, resource, quick, since)
     -- A status check needs no book (the file manager has none), so only look one up for book requests.
     local digest
     if not status_only then
@@ -150,7 +150,7 @@ function BoboBooks:request(method, body, status_only, resource, quick, since)
 end
 
 -- A plain-words reason for a failed request, from what LuaSocket or the server said.
-function BoboBooks.describeFailure(reason)
+function Mochil.describeFailure(reason)
     reason = tostring(reason or ""):lower()
     if reason == "" then return _("The connection failed.") end
     if reason:find("not found", 1, true) or reason:find("name or service", 1, true) or reason:find("resolution", 1, true) or reason:find("nodename", 1, true) then
@@ -166,7 +166,7 @@ function BoboBooks.describeFailure(reason)
     return reason
 end
 
-function BoboBooks:testConnection()
+function Mochil:testConnection()
     local run = function()
         UIManager:nextTick(function()
             local called, body, err = pcall(self.request, self, "GET", nil, true, nil, true)
@@ -174,7 +174,7 @@ function BoboBooks:testConnection()
             if called and body and body.connected then text=_("Connected to Mochil as ") .. tostring(body.account) .. "."
             elseif called and err == "expired" then text=_("This pairing has expired. Download and install a new plugin from Mochil Settings.")
             else
-                text=_("Could not reach Mochil at ") .. config.server_url .. "\n" .. BoboBooks.describeFailure(called and self.last_error or body)
+                text=_("Could not reach Mochil at ") .. config.server_url .. "\n" .. Mochil.describeFailure(called and self.last_error or body)
             end
             UIManager:show(InfoMessage:new{text=text,timeout=8})
         end)
@@ -183,7 +183,7 @@ function BoboBooks:testConnection()
     run()
 end
 
-function BoboBooks:isOnline()
+function Mochil:isOnline()
     local ok, connected = pcall(function() return NetworkMgr:isConnected() end)
     return ok and connected and true or false
 end
@@ -191,29 +191,29 @@ end
 -- Four choices: when the book closes (or the reader sleeps), after a chapter change, after every page, or never on its
 -- own. Close and suspend always send the final position unless the policy is manual. Unknown values read as "close".
 local SYNC_POLICIES = {close = true, chapter = true, page = true, manual = true}
-function BoboBooks:syncPolicy()
-    local policy = G_reader_settings:readSetting("bobobooks_sync_policy")
+function Mochil:syncPolicy()
+    local policy = G_reader_settings:readSetting("mochil_sync_policy")
     return SYNC_POLICIES[policy] and policy or "close"
 end
 
 -- Off by default: see the comment on the "Notes & wiki" menu entry.
-function BoboBooks.wikiEnabled()
-    return G_reader_settings:readSetting("bobobooks_wiki_enabled") == true
+function Mochil.wikiEnabled()
+    return G_reader_settings:readSetting("mochil_wiki_enabled") == true
 end
 
-function BoboBooks:setSyncPolicy(policy)
+function Mochil:setSyncPolicy(policy)
     policy = SYNC_POLICIES[policy] and policy or "close"
-    G_reader_settings:saveSetting("bobobooks_sync_policy", policy)
+    G_reader_settings:saveSetting("mochil_sync_policy", policy)
     if policy == "manual" then UIManager:unschedule(self.auto_push_callback); UIManager:unschedule(self.annotation_sync_callback) end
 end
 
-function BoboBooks:currentFragment()
+function Mochil:currentFragment()
     if not self.ui or not self.ui.document or self.ui.document.info.has_pages or not self.ui.document.getXPointer then return nil end
     local ok, xpointer = pcall(self.ui.document.getXPointer, self.ui.document)
     return ok and xpointer and xpointer:match("^/body/DocFragment%[(%d+)%]") or nil
 end
 
-function BoboBooks:scheduleAutoPush()
+function Mochil:scheduleAutoPush()
     local policy = self:syncPolicy()
     if policy == "manual" or policy == "close" then return end
     if policy == "chapter" then
@@ -323,7 +323,7 @@ local function bookmarkedPage(annotations, document, page)
     return false
 end
 
-function BoboBooks:annotationAnchor(item)
+function Mochil:annotationAnchor(item)
     if type(item.pos0) ~= "string" or type(item.pos1) ~= "string" then return nil end
     local document = self.ui and self.ui.document
     if not document or document.info.has_pages or not document.getTextFromXPointers then return nil end
@@ -341,7 +341,7 @@ local function annotation_datetime(value)
     return os.date("%Y-%m-%d %H:%M:%S", math.floor(value / 1000))
 end
 
-function BoboBooks:resolveAnnotationLocator(remote)
+function Mochil:resolveAnnotationLocator(remote)
     local document = self.ui and self.ui.document
     if not document or document.info.has_pages then return nil end
     local encoded = remote.locators and remote.locators.koreader
@@ -378,7 +378,7 @@ function BoboBooks:resolveAnnotationLocator(remote)
     return best and best[1], best and best[2]
 end
 
-function BoboBooks:applyRemoteAnnotations(remotes, dirty)
+function Mochil:applyRemoteAnnotations(remotes, dirty)
     if not self.ui or not self.ui.annotation or not self.ui.rolling then return 0 end
     local annotations, changed = self.ui.annotation.annotations, 0
     self.annotation_imported_ids = {}
@@ -408,7 +408,7 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
                     if not remote.deleted and bookmarkedPage(annotations, document, page) then
                         for _, item in ipairs(annotations) do
                             if not item.drawer and item.page ~= nil and bookmarkTarget(document, item.page) == number then
-                                item.bobobooks_id, item.bobobooks_revision = remote.id, tonumber(remote.revision) or 0
+                                item.mochil_id, item.mochil_revision = remote.id, tonumber(remote.revision) or 0
                                 break
                             end
                         end
@@ -418,10 +418,10 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
             else
             local index
             for candidate, item in ipairs(annotations) do
-                if item.bobobooks_id == remote.id then index = candidate; break end
+                if item.mochil_id == remote.id then index = candidate; break end
             end
             if not index then
-                -- A highlight made here has no bobobooks_id until it comes back from the server, so a deletion
+                -- A highlight made here has no mochil_id until it comes back from the server, so a deletion
                 -- made elsewhere has to be matched by the id this plugin uploads it under.
                 for candidate, item in ipairs(annotations) do
                     if annotation_id(item) == remote.id then index = candidate; break end
@@ -430,9 +430,9 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
             if remote.deleted then
                 if index then
                     local item = annotations[index]
-                    if item.bobobooks_original_id then
-                        item.bobobooks_id, item.bobobooks_locators, item.bobobooks_anchor = nil, nil, nil
-                        item.bobobooks_revision, item.bobobooks_original_id = nil, nil
+                    if item.mochil_original_id then
+                        item.mochil_id, item.mochil_locators, item.mochil_anchor = nil, nil, nil
+                        item.mochil_revision, item.mochil_original_id = nil, nil
                     else
                         -- KOReader's own removal keeps its marks and counters in step; older versions only have the list.
                         local removed = type(self.ui.annotation.removeItemByIndex) == "function"
@@ -443,7 +443,7 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
                 end
             else
                 local remote_revision = tonumber(remote.revision) or 0
-                if not (index and annotations[index].bobobooks_revision == remote_revision) then
+                if not (index and annotations[index].mochil_revision == remote_revision) then
                     local pos0, pos1 = self:resolveAnnotationLocator(remote)
                     if pos0 and pos1 then
                         local duplicate_of_existing = false
@@ -451,15 +451,15 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
                             local quote = clean_text(remote.quote)
                             for candidate, item in ipairs(annotations) do
                                 if item.drawer and item.pos0 == pos0 and item.pos1 == pos1 then
-                                    if item.bobobooks_id and item.bobobooks_id ~= remote.id then
+                                    if item.mochil_id and item.mochil_id ~= remote.id then
                                         duplicate_of_existing = true
                                     elseif clean_text(item.text) == quote then
-                                        local local_id = item.bobobooks_id or ("koreader:" .. sha2.md5(annotation_key(item)))
+                                        local local_id = item.mochil_id or ("koreader:" .. sha2.md5(annotation_key(item)))
                                         if (dirty and dirty[local_id]) or clean_text(item.note) ~= clean_text(remote.note) then
                                             duplicate_of_existing = true
                                         else
                                             index = candidate
-                                            item.bobobooks_original_id = local_id
+                                            item.mochil_original_id = local_id
                                         end
                                     end
                                     break
@@ -475,8 +475,8 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
                             item.text, item.note, item.chapter = clean_text(remote.quote), clean_text(remote.note), clean_text(remote.chapter)
                             if item.note == "" then item.note = nil end
                             if item.chapter == "" then item.chapter = self.ui.toc:getTocTitleByPage(pos0) end
-                            item.bobobooks_id, item.bobobooks_locators, item.bobobooks_anchor = remote.id, remote.locators, remote.anchor
-                            item.bobobooks_revision = remote_revision
+                            item.mochil_id, item.mochil_locators, item.mochil_anchor = remote.id, remote.locators, remote.anchor
+                            item.mochil_revision = remote_revision
                             self.annotation_imported_ids[remote.id] = true
                             if index then changed = changed + 1 else self.ui.annotation:addItem(item); changed = changed + 1 end
                         end
@@ -494,7 +494,7 @@ function BoboBooks:applyRemoteAnnotations(remotes, dirty)
     return changed
 end
 
-function BoboBooks:localAnnotations()
+function Mochil:localAnnotations()
     local result = {}
     local annotations = self.ui and self.ui.annotation and self.ui.annotation.annotations or {}
     for _, item in ipairs(annotations) do
@@ -510,11 +510,11 @@ function BoboBooks:localAnnotations()
                 locator_ok, native_locator = pcall(rapidjson.encode, {page=item.page, pos0=item.pos0, pos1=item.pos1})
             end
             if key and locator_ok then
-                local identifier = item.bobobooks_id or annotation_id(item)
-                if not is_bookmark and not item.bobobooks_anchor and not item.bobobooks_local_anchor then
-                    item.bobobooks_local_anchor = self:annotationAnchor(item)
+                local identifier = item.mochil_id or annotation_id(item)
+                if not is_bookmark and not item.mochil_anchor and not item.mochil_local_anchor then
+                    item.mochil_local_anchor = self:annotationAnchor(item)
                 end
-                local locators = type(item.bobobooks_locators)=="table" and util.tableDeepCopy(item.bobobooks_locators) or {}
+                local locators = type(item.mochil_locators)=="table" and util.tableDeepCopy(item.mochil_locators) or {}
                 locators.koreader = native_locator
                 local annotation = {
                     id=identifier, kind=is_bookmark and "bookmark" or "highlight",
@@ -524,7 +524,7 @@ function BoboBooks:localAnnotations()
                     chapter=bound_utf8(item.chapter, 1024), created_at=annotation_time(item.datetime),
                     updated_at=annotation_time(item.datetime_updated or item.datetime), deleted=false, device_id=self.device_id,
                     locators=locators,
-                    anchor=is_bookmark and nil or (item.bobobooks_anchor or item.bobobooks_local_anchor),
+                    anchor=is_bookmark and nil or (item.mochil_anchor or item.mochil_local_anchor),
                 }
                 annotation._signature = sha2.md5(key .. "\0" .. annotation.quote .. "\0" .. annotation.note .. "\0" .. annotation.color .. "\0" .. annotation.chapter)
                 result[identifier] = annotation
@@ -536,11 +536,11 @@ function BoboBooks:localAnnotations()
     return result
 end
 
-function BoboBooks:syncAnnotations(interactive)
+function Mochil:syncAnnotations(interactive)
     if not self.ui or not self.ui.document then return end
-    local revision = self.ui.doc_settings:readSetting("bobobooks_annotation_revision") or 0
-    if self.ui.doc_settings:readSetting("bobobooks_annotation_revision_cursor_version") ~= ANNOTATION_REVISION_CURSOR_VERSION then revision = 0 end
-    local snapshot = self.ui.doc_settings:readSetting("bobobooks_annotation_snapshot") or {}
+    local revision = self.ui.doc_settings:readSetting("mochil_annotation_revision") or 0
+    if self.ui.doc_settings:readSetting("mochil_annotation_revision_cursor_version") ~= ANNOTATION_REVISION_CURSOR_VERSION then revision = 0 end
+    local snapshot = self.ui.doc_settings:readSetting("mochil_annotation_snapshot") or {}
     -- applyRemoteAnnotations fills this, but it returns before doing so on a fixed-layout book (PDF, CBZ), so the
     -- lookup further down must never index nil: that aborted the whole sync and no change ever left the device.
     self.annotation_imported_ids = {}
@@ -714,19 +714,19 @@ function BoboBooks:syncAnnotations(interactive)
         end
     end
     if cursor_safe then revision = math.max(tonumber(revision) or 0, pulled_revision) end
-    self.ui.doc_settings:saveSetting("bobobooks_annotation_revision", revision)
-    self.ui.doc_settings:saveSetting("bobobooks_annotation_snapshot", snapshot)
-    self.ui.doc_settings:saveSetting("bobobooks_annotation_revision_cursor_version", ANNOTATION_REVISION_CURSOR_VERSION)
+    self.ui.doc_settings:saveSetting("mochil_annotation_revision", revision)
+    self.ui.doc_settings:saveSetting("mochil_annotation_snapshot", snapshot)
+    self.ui.doc_settings:saveSetting("mochil_annotation_revision_cursor_version", ANNOTATION_REVISION_CURSOR_VERSION)
     if interactive then UIManager:show(InfoMessage:new{text=_("Highlights synchronized."), timeout=4}) end
 end
 
-function BoboBooks:onAnnotationsModified()
+function Mochil:onAnnotationsModified()
     if self:syncPolicy() == "manual" then return end
     UIManager:unschedule(self.annotation_sync_callback)
     UIManager:scheduleIn(2, self.annotation_sync_callback)
 end
 
-function BoboBooks:textAnchor(progress, percentage)
+function Mochil:textAnchor(progress, percentage)
     local document = self.ui and self.ui.document
     if not document or document.info.has_pages or not document.getXPointer or not document.getTextFromXPointers then return nil end
     local ok, xpointer = pcall(document.getXPointer, document)
@@ -744,7 +744,7 @@ function BoboBooks:textAnchor(progress, percentage)
     return {version=2, prefix=ok_prefix and clean_text(prefix) or "", exact=exact, suffix=ok_suffix and clean_text(suffix) or "", spine_index=fragment and (fragment - 1) or 0, progress=percentage or 0}
 end
 
-function BoboBooks:currentPosition()
+function Mochil:currentPosition()
     if not self.ui or not self.ui.document then return nil, nil end
     local rolling = not self.ui.document.info.has_pages
     local progress = rolling and self.ui.rolling:getLastProgress() or tostring(self.ui.paging:getLastProgress())
@@ -754,15 +754,15 @@ end
 
 -- Saves a full backup of every highlight/note this account has, as the server's own JSON export, to the download
 -- folder. Book-independent: unlike syncing, no document needs to be open.
-function BoboBooks:backupHighlights()
+function Mochil:backupHighlights()
     local raw, err = self:fetchRaw("/api/koreader/v1/annotations/export", 8 * 1024 * 1024)
     if not raw then
-        UIManager:show(InfoMessage:new{text=_("Could not back up highlights: ") .. BoboBooks.describeFailure(err), timeout=5})
+        UIManager:show(InfoMessage:new{text=_("Could not back up highlights: ") .. Mochil.describeFailure(err), timeout=5})
         return
     end
-    local root = BoboBooks.downloadRoot()
+    local root = Mochil.downloadRoot()
     if not util.pathExists(root) then util.makePath(root) end
-    local path = root .. "/bobobooks-annotations-" .. os.date("%Y%m%d-%H%M%S") .. ".json"
+    local path = root .. "/mochil-annotations-" .. os.date("%Y%m%d-%H%M%S") .. ".json"
     local file = io.open(path, "wb")
     if not file then
         UIManager:show(InfoMessage:new{text=_("Could not write the backup file."), timeout=5})
@@ -775,7 +775,7 @@ end
 
 -- Renders this book's highlights into a page of the server's own Notes/wiki feature (Markdown, viewed on the
 -- server, not opened as a file here) via the Bearer-gated digest route, mirroring the browser-facing endpoint.
-function BoboBooks:exportHighlightsToNotes(interactive)
+function Mochil:exportHighlightsToNotes(interactive)
     if not self.ui or not self.ui.document then
         if interactive then UIManager:show(InfoMessage:new{text=_("Open a book to export its highlights."), timeout=4}) end
         return
@@ -803,7 +803,7 @@ function BoboBooks:exportHighlightsToNotes(interactive)
         if code == 404 then reason = _("This book is not linked yet. Sync its highlights first.")
         elseif code == 409 then reason = _("This book has no highlights to export.")
         elseif code == 413 then reason = _("These highlights are too large to export.")
-        else reason = BoboBooks.describeFailure(called and (code and ("http " .. code) or answer) or reply) end
+        else reason = Mochil.describeFailure(called and (code and ("http " .. code) or answer) or reply) end
         UIManager:show(InfoMessage:new{text=_("Could not export highlights: ") .. reason, timeout=5})
     end
 end
@@ -811,15 +811,15 @@ end
 -- Downloads every one of this account's Notes/wiki pages, rendered server-side to self-contained HTML, and
 -- opens it directly in KOReader's own reader (crengine, the same engine EPUB/HTML/TXT use) -- unlike the raw
 -- Markdown the Notes feature stores, which KOReader has no built-in way to render.
-function BoboBooks:readWikiOnDevice()
+function Mochil:readWikiOnDevice()
     local raw, err = self:fetchRaw("/api/koreader/v1/wiki.html", 8 * 1024 * 1024)
     if not raw then
-        UIManager:show(InfoMessage:new{text=_("Could not read your notes: ") .. BoboBooks.describeFailure(err), timeout=5})
+        UIManager:show(InfoMessage:new{text=_("Could not read your notes: ") .. Mochil.describeFailure(err), timeout=5})
         return
     end
-    local root = BoboBooks.downloadRoot()
+    local root = Mochil.downloadRoot()
     if not util.pathExists(root) then util.makePath(root) end
-    local path = root .. "/bobobooks-notes.html"
+    local path = root .. "/mochil-notes.html"
     local staged = path .. ".part"
     local file = io.open(staged, "wb")
     if not file then
@@ -838,12 +838,12 @@ end
 
 -- A book marked finished in KOReader (the end-of-book prompt, or the book status) counts as read in Mochil even
 -- when the last page was not reached.
-function BoboBooks:markedFinished()
+function Mochil:markedFinished()
     local summary = self.ui.doc_settings:readSetting("summary")
     return type(summary) == "table" and summary.status == "complete"
 end
 
-function BoboBooks:push(interactive)
+function Mochil:push(interactive)
     if not self.ui or not self.ui.document then return end
 	local progress, percentage = self:currentPosition()
 	if not progress then return end
@@ -858,13 +858,13 @@ function BoboBooks:push(interactive)
     if unmatched then result = nil end
     if result then
 		self.last_sent_position = signature
-		self.ui.doc_settings:saveSetting("bobobooks_pushed_at", timestamp * 1000)
-		self.ui.doc_settings:saveSetting("bobobooks_seen_at", timestamp * 1000)
+		self.ui.doc_settings:saveSetting("mochil_pushed_at", timestamp * 1000)
+		self.ui.doc_settings:saveSetting("mochil_seen_at", timestamp * 1000)
 	end
     if interactive then UIManager:show(InfoMessage:new{text=result and _("Progress sent to Mochil.") or (unmatched and _("This file could not be matched to the Mochil catalogue.") or (err == "expired" and _("Pairing expired. Install a newly downloaded Mochil plugin.") or _("Mochil sync failed."))), timeout=4}) end
 end
 
-function BoboBooks:apply(position)
+function Mochil:apply(position)
 	local native = position.koreader_locator
 	if type(native) == "string" and native ~= "" then
 		if self.ui.document.info.has_pages then
@@ -919,40 +919,40 @@ function BoboBooks:apply(position)
     return false
 end
 
-function BoboBooks:pull(interactive, linked_retry)
+function Mochil:pull(interactive, linked_retry)
     -- Opening a book must never wait on a slow network: only a button the reader pressed may wait longer.
     local body, err = self:request("GET", nil, false, nil, not interactive)
     self.reachable = err ~= "network" and not (err or ""):find("^http_network")
-    if self.reachable == false and not interactive then BoboBooks.unreachable_until = os.time() + 300 end
-    if self.reachable then BoboBooks.unreachable_until = nil end
+    if self.reachable == false and not interactive then Mochil.unreachable_until = os.time() + 300 end
+    if self.reachable then Mochil.unreachable_until = nil end
     if (not body or not body.position) and err == "http_404" and not linked_retry then
         self:push(false)
         return self:pull(interactive, true)
     end
     if not body or not body.position then if interactive then UIManager:show(InfoMessage:new{text=err == "expired" and _("Pairing expired. Install a newly downloaded Mochil plugin.") or _("This file could not be matched to the Mochil catalogue."),timeout=4}) end; return end
-    local position=body.position; local seen=self.ui.doc_settings:readSetting("bobobooks_seen_at") or 0
+    local position=body.position; local seen=self.ui.doc_settings:readSetting("mochil_seen_at") or 0
     if not interactive and (position.updated_at or 0) <= seen then return end
 	local local_progress, local_percentage = self:currentPosition()
 	local same_native = type(position.koreader_locator) == "string" and position.koreader_locator ~= "" and position.koreader_locator == tostring(local_progress or "")
 	local same_fraction = type(position.fraction) == "number" and type(local_percentage) == "number" and math.abs(position.fraction - local_percentage) <= 0.002
 	if same_native or same_fraction then
 		self.last_sent_position = tostring(local_progress) .. ":" .. string.format("%.6f", local_percentage or 0)
-		self.ui.doc_settings:saveSetting("bobobooks_seen_at", position.updated_at or 0)
+		self.ui.doc_settings:saveSetting("mochil_seen_at", position.updated_at or 0)
 		return
 	end
-    local go=function() if self:apply(position) then self.ui.doc_settings:saveSetting("bobobooks_seen_at",position.updated_at or 0) end end
+    local go=function() if self:apply(position) then self.ui.doc_settings:saveSetting("mochil_seen_at",position.updated_at or 0) end end
     if interactive then go(); return end
-    UIManager:show(ConfirmBox:new{text=_("Mochil has a newer reading position. Continue there?"),ok_callback=go,cancel_callback=function() self.ui.doc_settings:saveSetting("bobobooks_seen_at",position.updated_at or 0) end})
+    UIManager:show(ConfirmBox:new{text=_("Mochil has a newer reading position. Continue there?"),ok_callback=go,cancel_callback=function() self.ui.doc_settings:saveSetting("mochil_seen_at",position.updated_at or 0) end})
 end
 
-function BoboBooks:onReaderReady()
+function Mochil:onReaderReady()
     self.last_fragment = self:currentFragment()
     self.reachable = nil
-    if os.time() < (BoboBooks.unreachable_until or 0) then self.reachable = false end
+    if os.time() < (Mochil.unreachable_until or 0) then self.reachable = false end
     -- A quick way to push a highlight's own change right after making it, without waiting for the usual
     -- debounce/background sync. Real KOReader hook: ReaderHighlight:addToHighlightDialog.
     if self.ui.highlight and type(self.ui.highlight.addToHighlightDialog) == "function" then
-        self.ui.highlight:addToHighlightDialog("bobobooks_sync_highlight", function()
+        self.ui.highlight:addToHighlightDialog("mochil_sync_highlight", function()
             return {text = _("Sync to Mochil"), callback = function() self:syncAnnotations(true) end}
         end)
     end
@@ -973,7 +973,7 @@ function BoboBooks:onReaderReady()
 end
 -- Closing a book or going to sleep must not hold the screen: one short time budget covers everything sent.
 -- Highlights are sent when a book closes; while sleeping only the position goes, edits are already sent after a pause.
-function BoboBooks:backgroundSync(with_highlights)
+function Mochil:backgroundSync(with_highlights)
     if self:syncPolicy() == "manual" or not self:isOnline() then return end
     self.deadline = os.time() + 6
     local ok, err = pcall(function()
@@ -983,16 +983,16 @@ function BoboBooks:backgroundSync(with_highlights)
     self.deadline = nil
     if not ok then logger.err("Mochil: background sync failed: " .. tostring(err)) end
 end
-function BoboBooks:onPageUpdate() self:scheduleAutoPush() end
-function BoboBooks:onPosUpdate() self:scheduleAutoPush() end
-function BoboBooks:onCloseDocument()
+function Mochil:onPageUpdate() self:scheduleAutoPush() end
+function Mochil:onPosUpdate() self:scheduleAutoPush() end
+function Mochil:onCloseDocument()
     UIManager:unschedule(self.auto_push_callback); UIManager:unschedule(self.annotation_sync_callback)
     self:backgroundSync(true)
 end
-function BoboBooks:onSuspend() self:backgroundSync(false) end
+function Mochil:onSuspend() self:backgroundSync(false) end
 
--- Updating the plugin from inside KOReader. Only bobobooks_core.lua is replaced (the pairing in
--- bobobooks_config.lua is untouched), the old core is kept as a fallback, and nothing is written unless the
+-- Updating the plugin from inside KOReader. Only mochil_core.lua is replaced (the pairing in
+-- mochil_config.lua is untouched), the old core is kept as a fallback, and nothing is written unless the
 -- download matches the server's checksum and compiles.
 local function parse_version(text)
     local a, b, c = tostring(text or ""):match("^(%d+)%.(%d+)%.(%d+)$")
@@ -1008,14 +1008,14 @@ local function is_newer(candidate, current)
     end
     return false
 end
-BoboBooks.isNewerVersion = is_newer
+Mochil.isNewerVersion = is_newer
 
 -- Executable code must never be fetched over plaintext HTTP, even on a LAN.
-function BoboBooks.updatesAllowed(url)
+function Mochil.updatesAllowed(url)
     return tostring(url or ""):match("^https://") ~= nil
 end
 
-function BoboBooks:fetchRaw(path, maximum, quick)
+function Mochil:fetchRaw(path, maximum, quick)
     local sink, received, too_large = {}, 0, false
     maximum = math.max(0, tonumber(maximum) or 0)
     local function bounded_sink(chunk)
@@ -1050,13 +1050,13 @@ function BoboBooks:fetchRaw(path, maximum, quick)
     return raw
 end
 
-function BoboBooks:installUpdate(manifest)
+function Mochil:installUpdate(manifest)
     local dir, name = loader.dir, loader.core_file
     if not dir or not name then return false, "unsupported" end
     local raw, err = self:fetchRaw("/api/koreader/v1/plugin/core.lua", 512 * 1024)
     if not raw then return false, err end
     if #raw ~= manifest.size or sha2.sha256(raw) ~= manifest.sha256 then return false, "checksum" end
-    local chunk = load(raw, "bobobooks_core.lua")
+    local chunk = load(raw, "mochil_core.lua")
     if not chunk then return false, "invalid" end
     local ran, candidate = pcall(chunk, loader)
     if not ran or type(candidate) ~= "table" or type(candidate.init) ~= "function" then return false, "invalid" end
@@ -1075,15 +1075,15 @@ function BoboBooks:installUpdate(manifest)
     return true
 end
 
-function BoboBooks:runUpdate(manifest)
+function Mochil:runUpdate(manifest)
     local ok, err = self:installUpdate(manifest)
     if not ok then
         logger.warn("Mochil: plugin update failed: " .. tostring(err))
         UIManager:show(InfoMessage:new{text=_("The update could not be installed. The current version is unchanged."), timeout=6})
         return
     end
-    G_reader_settings:saveSetting("bobobooks_update_available", false)
-    G_reader_settings:saveSetting("bobobooks_installed_version", manifest.version)
+    G_reader_settings:saveSetting("mochil_update_available", false)
+    G_reader_settings:saveSetting("mochil_installed_version", manifest.version)
     self:offerRestart(_("Mochil Sync was updated to version ") .. tostring(manifest.version) .. _(". Restart KOReader to use it."))
 end
 
@@ -1091,7 +1091,7 @@ end
 -- only takes effect after a restart. KOReader's own helper is used when the
 -- version has it; otherwise a confirmation of our own drives the same restart,
 -- and only a version without any restart path falls back to a message.
-function BoboBooks:offerRestart(message)
+function Mochil:offerRestart(message)
     -- KOReader restarts itself with UIManager:restartKOReader(), which exits with
     -- the code its launcher turns into a restart. Drive that from our own
     -- confirmation rather than UIManager:askForRestart: that one goes through the
@@ -1114,9 +1114,9 @@ function BoboBooks:offerRestart(message)
     UIManager:show(InfoMessage:new{text=message, timeout=8})
 end
 
-function BoboBooks:checkForUpdate(interactive)
+function Mochil:checkForUpdate(interactive)
     local function say(text, timeout) if interactive then UIManager:show(InfoMessage:new{text=text, timeout=timeout or 5}) end end
-    if not BoboBooks.updatesAllowed(config.server_url) then say(_("Updates need an https:// server address.")); return end
+    if not Mochil.updatesAllowed(config.server_url) then say(_("Updates need an https:// server address.")); return end
     local raw, err = self:fetchRaw("/api/koreader/v1/plugin/manifest", 4096, not interactive)
     if not raw then
         say(err == "expired" and _("Pairing expired. Install a newly downloaded Mochil plugin.") or _("Could not check for a plugin update."))
@@ -1126,31 +1126,31 @@ function BoboBooks:checkForUpdate(interactive)
     if not ok or type(manifest) ~= "table" or type(manifest.version) ~= "string" or type(manifest.sha256) ~= "string" or type(manifest.size) ~= "number" then
         say(_("Could not check for a plugin update.")); return
     end
-    G_reader_settings:saveSetting("bobobooks_update_checked_at", os.time())
-    if not is_newer(manifest.version, BoboBooks.release) then
-        G_reader_settings:saveSetting("bobobooks_update_available", false)
-        say(_("Mochil Sync is up to date: version ") .. BoboBooks.release)
+    G_reader_settings:saveSetting("mochil_update_checked_at", os.time())
+    if not is_newer(manifest.version, Mochil.release) then
+        G_reader_settings:saveSetting("mochil_update_available", false)
+        say(_("Mochil Sync is up to date: version ") .. Mochil.release)
         return
     end
     if (tonumber(manifest.loader_api) or 1) > (loader.api or 1) then
         say(_("This update needs a fresh install. Download the plugin again from Mochil Settings."), 8); return
     end
-    G_reader_settings:saveSetting("bobobooks_update_available", manifest.version)
+    G_reader_settings:saveSetting("mochil_update_available", manifest.version)
     if interactive then
         UIManager:show(ConfirmBox:new{text=_("Update Mochil Sync to version ") .. manifest.version .. "?", ok_text=_("Update"), ok_callback=function() self:runUpdate(manifest) end})
-    elseif G_reader_settings:readSetting("bobobooks_update_announced") ~= manifest.version then
-        G_reader_settings:saveSetting("bobobooks_update_announced", manifest.version)
+    elseif G_reader_settings:readSetting("mochil_update_announced") ~= manifest.version then
+        G_reader_settings:saveSetting("mochil_update_announced", manifest.version)
         UIManager:show(InfoMessage:new{text=_("A Mochil Sync update is available. Open Tools, then Mochil Sync, to install it."), timeout=5})
     end
 end
 
 -- At most once a day, when online. The old "check automatically" switch is gone; a stored value is ignored.
-function BoboBooks:maybeCheckForUpdate()
-    local checked = tonumber(G_reader_settings:readSetting("bobobooks_update_checked_at")) or 0
+function Mochil:maybeCheckForUpdate()
+    local checked = tonumber(G_reader_settings:readSetting("mochil_update_checked_at")) or 0
     if os.time() - checked < 86400 or not self:isOnline() then return end
     -- Count this as an attempt that failed until it succeeds: checkForUpdate() only writes the real time after a
     -- good manifest, so without this a failing server (or a non-https address) would be asked on every book opened.
-    G_reader_settings:saveSetting("bobobooks_update_checked_at", os.time() - 64800)
+    G_reader_settings:saveSetting("mochil_update_checked_at", os.time() - 64800)
     self.deadline = os.time() + 6
     local ok, err = pcall(self.checkForUpdate, self, false)
     self.deadline = nil
@@ -1160,11 +1160,11 @@ end
 -- The icon in KOReader's top menu bar, next to search. KOReader only looks in its user icons folder if the
 -- folder existed when it started, so the very first run falls back to a built-in icon and the Mochil mark
 -- appears after the next restart.
-local ICON_NAME, FALLBACK_ICON = "bobobooks", "book.opened"
+local ICON_NAME, FALLBACK_ICON = "mochil", "book.opened"
 local ICON_SVG = [[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 6c-1.7-1.2-4-1.8-7-1.8v12.6c3 0 5.3.6 7 1.8 1.7-1.2 4-1.8 7-1.8V4.2c-3 0-5.3.6-7 1.8z" fill="none" stroke="#000" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6v12.6" fill="none" stroke="#000" stroke-width="1.8"/></svg>
 ]]
 
-function BoboBooks.prepareIcon()
+function Mochil.prepareIcon()
     local ok, name = pcall(function()
         local DataStorage = require("datastorage")
         local lfs = require("libs/libkoreader-lfs")
@@ -1187,14 +1187,14 @@ end
 
 -- Adds the Mochil tab to a KOReader menu after KOReader has built it, right after the search tab. This does not
 -- depend on KOReader's menu order tables: it only needs the finished list of tabs.
-function BoboBooks.insertTab(menu)
-    local plugin = BoboBooks.instance
+function Mochil.insertTab(menu)
+    local plugin = Mochil.instance
     if not plugin or type(menu.tab_item_table) ~= "table" then return end
-    for _index, tab in ipairs(menu.tab_item_table) do if tab.bobobooks_tab then return end end
+    for _index, tab in ipairs(menu.tab_item_table) do if tab.mochil_tab then return end end
     -- Tapping the tab closes KOReader's menu and opens the Mochil page, like the "reader" tab opens the last book.
-    local tab = {icon = BoboBooks.prepareIcon(), bobobooks_tab = true, remember = false, callback = function()
+    local tab = {icon = Mochil.prepareIcon(), mochil_tab = true, remember = false, callback = function()
         if menu.onCloseFileManagerMenu then menu:onCloseFileManagerMenu() elseif menu.onCloseReaderMenu then menu:onCloseReaderMenu() end
-        BoboBooks.instance:showHome()
+        Mochil.instance:showHome()
     end}
     local at = #menu.tab_item_table
     for index, existing in ipairs(menu.tab_item_table) do if existing.icon == "appbar.search" then at = index end end
@@ -1202,9 +1202,9 @@ function BoboBooks.insertTab(menu)
 end
 
 -- Wraps the file manager's and the reader's menu builders once, so the tab follows each rebuild of the menu.
-function BoboBooks.hookMenus()
-    if BoboBooks.hooked then return end
-    BoboBooks.hooked = true
+function Mochil.hookMenus()
+    if Mochil.hooked then return end
+    Mochil.hooked = true
     for _index, module in ipairs{"apps/filemanager/filemanagermenu", "apps/reader/modules/readermenu"} do
         pcall(function()
             local Menu = require(module)
@@ -1212,7 +1212,7 @@ function BoboBooks.hookMenus()
             if type(original) ~= "function" then return end
             Menu.setUpdateItemTable = function(self, ...)
                 local results = pack(original(self, ...))
-                local ok, err = pcall(BoboBooks.insertTab, self)
+                local ok, err = pcall(Mochil.insertTab, self)
                 if not ok then logger.err("Mochil: top-bar tab failed: " .. tostring(err)) end
                 return unpack(results, 1, results.n)
             end
@@ -1220,7 +1220,7 @@ function BoboBooks.hookMenus()
     end
 end
 
-function BoboBooks:menuEntries()
+function Mochil:menuEntries()
     local has_book = function() return self.ui and self.ui.document ~= nil end
     return {
         {text=_("Test connection"),callback=function() self:testConnection() end},
@@ -1231,18 +1231,18 @@ function BoboBooks:menuEntries()
             {text=_("After every page"),radio=true,checked_func=function() return self:syncPolicy()=="page" end,callback=function() self:setSyncPolicy("page") end},
             {text=_("Manual only"),radio=true,checked_func=function() return self:syncPolicy()=="manual" end,callback=function() self:setSyncPolicy("manual") end},
         }},
-        {text=_("Designed home page (experimental)"), checked_func=function() return G_reader_settings:readSetting("bobobooks_designed_page") == true end,
+        {text=_("Designed home page (experimental)"), checked_func=function() return G_reader_settings:readSetting("mochil_designed_page") == true end,
             callback=function()
-                local on = G_reader_settings:readSetting("bobobooks_designed_page") == true
-                G_reader_settings:saveSetting("bobobooks_designed_page", not on)
-                if not on then G_reader_settings:saveSetting("bobobooks_designed_page_crashed", false); self.home_safe_mode = false end
+                local on = G_reader_settings:readSetting("mochil_designed_page") == true
+                G_reader_settings:saveSetting("mochil_designed_page", not on)
+                if not on then G_reader_settings:saveSetting("mochil_designed_page_crashed", false); self.home_safe_mode = false end
                 if G_reader_settings.flush then G_reader_settings:flush() end
             end},
-        {text_func=function() return _("Download folder: ") .. BoboBooks.downloadRoot() end, callback=function() self:chooseDownloadFolder() end},
+        {text_func=function() return _("Download folder: ") .. Mochil.downloadRoot() end, callback=function() self:chooseDownloadFolder() end},
         {text=_("Download layout"),sub_item_table={
-            {text=_("Series folders, then authors"),radio=true,checked_func=function() return BoboBooks.downloadLayout()=="series" end,callback=function() G_reader_settings:saveSetting("bobobooks_download_layout","series") end},
-            {text=_("Author folders only"),radio=true,checked_func=function() return BoboBooks.downloadLayout()=="author" end,callback=function() G_reader_settings:saveSetting("bobobooks_download_layout","author") end},
-            {text=_("One folder"),radio=true,checked_func=function() return BoboBooks.downloadLayout()=="flat" end,callback=function() G_reader_settings:saveSetting("bobobooks_download_layout","flat") end},
+            {text=_("Series folders, then authors"),radio=true,checked_func=function() return Mochil.downloadLayout()=="series" end,callback=function() G_reader_settings:saveSetting("mochil_download_layout","series") end},
+            {text=_("Author folders only"),radio=true,checked_func=function() return Mochil.downloadLayout()=="author" end,callback=function() G_reader_settings:saveSetting("mochil_download_layout","author") end},
+            {text=_("One folder"),radio=true,checked_func=function() return Mochil.downloadLayout()=="flat" end,callback=function() G_reader_settings:saveSetting("mochil_download_layout","flat") end},
         }},
         {text=_("Search all libraries"),callback=function() self:searchEverything() end},
         {text=_("Pull reading position"),enabled_func=has_book,callback=function() self:pull(true) end},
@@ -1255,11 +1255,11 @@ function BoboBooks:menuEntries()
                 -- Off by default: a device that never opens notes should never see the action at all, not
                 -- just a greyed-out one. Does not gate whether the SERVER has notes/wiki at all (m.wiki
                 -- nil -> 501, handled by readWikiOnDevice itself); this is a per-device opt-in on top.
-                {text=_("Enable reading notes & wiki on this device"),checked_func=function() return BoboBooks.wikiEnabled() end,callback=function()
-                    G_reader_settings:saveSetting("bobobooks_wiki_enabled", not BoboBooks.wikiEnabled())
+                {text=_("Enable reading notes & wiki on this device"),checked_func=function() return Mochil.wikiEnabled() end,callback=function()
+                    G_reader_settings:saveSetting("mochil_wiki_enabled", not Mochil.wikiEnabled())
                 end},
             }
-            if BoboBooks.wikiEnabled() then
+            if Mochil.wikiEnabled() then
                 items[#items + 1] = {text=_("Read my notes & wiki on this device"),callback=function() self:readWikiOnDevice() end}
                 items[#items + 1] = {text=_("Read a vault library on this device"),callback=function() self:readVaultOnDevice() end}
             end
@@ -1267,14 +1267,14 @@ function BoboBooks:menuEntries()
         end)()},
         {text=_("Reading statistics"),callback=function() self:readingStats() end},
         {text_func=function()
-            local installed = G_reader_settings:readSetting("bobobooks_installed_version")
-            if installed and BoboBooks.isNewerVersion(installed, BoboBooks.release) then
-                return _("Plugin version ") .. BoboBooks.release .. _(" (update to ") .. installed .. _(" not running)")
+            local installed = G_reader_settings:readSetting("mochil_installed_version")
+            if installed and Mochil.isNewerVersion(installed, Mochil.release) then
+                return _("Plugin version ") .. Mochil.release .. _(" (update to ") .. installed .. _(" not running)")
             end
-            return _("Plugin version ") .. BoboBooks.release
+            return _("Plugin version ") .. Mochil.release
         end, callback=function() self:showInstallDetails() end, separator=true},
         {text_func=function()
-            local available = G_reader_settings:readSetting("bobobooks_update_available")
+            local available = G_reader_settings:readSetting("mochil_update_available")
             return available and (_("Update plugin to ") .. available) or _("Check for plugin update")
         end, callback=function() self:checkForUpdate(true) end},
     }
@@ -1312,13 +1312,13 @@ local function continueTitle(entry)
 end
 
 -- The rows of the page for what the server said (or why it could not be asked).
-function BoboBooks:homeRows(home, failure)
+function Mochil:homeRows(home, failure)
     local rows = {}
     local function add(row) rows[#rows + 1] = row end
     add({text=_("Refresh"), mandatory=failure and _("Offline") or (_("Updated ") .. os.date("%H:%M")), callback=function() self:showHome(true) end})
     if failure then
         add({text=_("Could not reach Mochil"), mandatory="", callback=function() self:testConnection() end})
-        add({text=BoboBooks.describeFailure(failure), mandatory=""})
+        add({text=Mochil.describeFailure(failure), mandatory=""})
     else
         add({text=_("Continue reading"), bold=true, mandatory=""})
         local list = type(home.continue) == "table" and home.continue or {}
@@ -1343,12 +1343,12 @@ function BoboBooks:homeRows(home, failure)
         add({text=_("Collections"), mandatory=tostring(tonumber(home.collections) or 0), callback=function() self:browseKind("collections", _("Collections")) end})
     end
     add({text=_("Settings"), bold=true, mandatory=">", callback=function() self:showSettingsPage() end})
-    add({text=_("Plugin version"), mandatory=BoboBooks.release, callback=function() self:showInstallDetails() end})
+    add({text=_("Plugin version"), mandatory=Mochil.release, callback=function() self:showInstallDetails() end})
     return rows
 end
 
 -- Load the complete Continue reading list in bounded server pages.
-function BoboBooks:showContinue(home, library, library_name)
+function Mochil:showContinue(home, library, library_name)
     local Menu = require("ui/widget/menu")
     local Screen = require("device").screen
     local state = {entries = {}, offset = 0, total = 0}
@@ -1389,7 +1389,7 @@ function BoboBooks:showContinue(home, library, library_name)
     fetch = function(offset)
         local resource = "continue?limit=30&offset=" .. offset
         if library then resource = resource .. "&library=" .. url_encode(library) end
-        local called, result, err = BoboBooks.whileLoading(_("Loading…"), function()
+        local called, result, err = Mochil.whileLoading(_("Loading…"), function()
             self.deadline = os.time() + 10
             local worked, answer, why = pcall(self.request, self, "GET", nil, true, resource, true)
             self.deadline = nil
@@ -1418,12 +1418,12 @@ function BoboBooks:showContinue(home, library, library_name)
         is_popout = false, covers_fullscreen = true, single_line = false,
         width = Screen:getWidth(), height = Screen:getHeight(),
         close_callback = function() UIManager:close(widget) end}
-    BoboBooks.keepOpen(widget, Menu)
+    Mochil.keepOpen(widget, Menu)
     self:track(widget)
     UIManager:show(widget)
 end
 
-function BoboBooks:subtitleFor(home, failure)
+function Mochil:subtitleFor(home, failure)
     local server = tostring(config.server_url):gsub("^https?://", "")
     if failure or not home then return server end
     return tostring(home.account or "") .. "  ·  " .. server
@@ -1431,7 +1431,7 @@ end
 
 -- The designed page: a header, three actions, a "Go to" block and Continue reading cards. It is built from KOReader's
 -- own widgets; if anything in building it fails, the plain list is shown instead, so the tab never breaks.
-function BoboBooks:buildHomeWidget(home, failure)
+function Mochil:buildHomeWidget(home, failure)
     local InputContainer = require("ui/widget/container/inputcontainer")
     local FrameContainer = require("ui/widget/container/framecontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
@@ -1501,7 +1501,7 @@ function BoboBooks:buildHomeWidget(home, failure)
     add(VerticalSpan:new{width = GAP_SM})
     if failure then
         addHeading(_("Could not reach Mochil"))
-        add(TextWidget:new{text = BoboBooks.describeFailure(failure), face = Font:getFace("cfont", 18), max_width = inner})
+        add(TextWidget:new{text = Mochil.describeFailure(failure), face = Font:getFace("cfont", 18), max_width = inner})
         add(VerticalSpan:new{width = margin})
         add(tiles{{{text = _("Try again"), callback = function() self:showHome(true) end}}})
     else
@@ -1609,7 +1609,7 @@ function BoboBooks:buildHomeWidget(home, failure)
     widget.onCloseWidget = function()
         if self.home_widget == widget then
             self.home_widget = nil
-            G_reader_settings:saveSetting("bobobooks_page_pending", false)
+            G_reader_settings:saveSetting("mochil_page_pending", false)
             if G_reader_settings.flush then G_reader_settings:flush() end
         end
     end
@@ -1618,7 +1618,7 @@ end
 
 -- KOReader's list closes itself after every row you tap (it calls close_callback). These pages are for working in,
 -- so a tap only runs the row's action and refreshes what the rows show; the close button still closes the page.
-function BoboBooks.keepOpen(widget, Menu)
+function Mochil.keepOpen(widget, Menu)
     local original = Menu and Menu.onMenuSelect
     widget.onMenuSelect = function(menu, item)
         if item.sub_item_table == nil then
@@ -1635,7 +1635,7 @@ function BoboBooks.keepOpen(widget, Menu)
 end
 
 -- The plugin's menu entries as rows of that list: switches say On or Off, choices mark the current one.
-function BoboBooks.pageItems(entries)
+function Mochil.pageItems(entries)
     local items = {}
     for _index, entry in ipairs(entries) do
         local item = {text = entry.text, text_func = entry.text_func, callback = entry.callback, separator = entry.separator,
@@ -1647,14 +1647,14 @@ function BoboBooks.pageItems(entries)
                 return on and _("On") or _("Off")
             end
         end
-        if entry.sub_item_table then item.sub_item_table = BoboBooks.pageItems(entry.sub_item_table) end
+        if entry.sub_item_table then item.sub_item_table = Mochil.pageItems(entry.sub_item_table) end
         items[#items + 1] = item
     end
     return items
 end
 
 -- The plain list the page falls back to.
-function BoboBooks:buildHomeList(home, failure)
+function Mochil:buildHomeList(home, failure)
     local Menu = require("ui/widget/menu")
     local Screen = require("device").screen
     local widget
@@ -1664,11 +1664,11 @@ function BoboBooks:buildHomeList(home, failure)
         width=Screen:getWidth(), height=Screen:getHeight(),
         close_callback=function() UIManager:close(widget); if self.home_widget == widget then self.home_widget = nil end end,
     }
-    return BoboBooks.keepOpen(widget, Menu)
+    return Mochil.keepOpen(widget, Menu)
 end
 
 -- Opens (or refreshes) the page. It always opens: when the server cannot be reached it says why, with a way to retry.
-function BoboBooks:showHome(refresh)
+function Mochil:showHome(refresh)
     if self.home_widget then UIManager:close(self.home_widget); self.home_widget = nil end
     local run = function()
         self.deadline = os.time() + 6
@@ -1681,19 +1681,19 @@ function BoboBooks:showHome(refresh)
         local widget
         local screen = require("device").screen
         local compact = screen:getHeight() < screen:scaleBySize(600) or screen:getWidth() >= screen:getHeight()
-        if not compact and not self.home_safe_mode and G_reader_settings:readSetting("bobobooks_designed_page") == true then
+        if not compact and not self.home_safe_mode and G_reader_settings:readSetting("mochil_designed_page") == true then
             local built, designed = pcall(self.buildHomeWidget, self, home, failure)
             if built then
                 widget = designed
-                G_reader_settings:saveSetting("bobobooks_designed_page_error", false)
+                G_reader_settings:saveSetting("mochil_designed_page_error", false)
             else
                 logger.err("Mochil: home page layout failed, using the list: " .. tostring(designed))
-                G_reader_settings:saveSetting("bobobooks_designed_page_error", tostring(designed):sub(1, 400))
+                G_reader_settings:saveSetting("mochil_designed_page_error", tostring(designed):sub(1, 400))
             end
         end
         local pending = widget ~= nil
         if pending then
-            G_reader_settings:saveSetting("bobobooks_page_pending", true)
+            G_reader_settings:saveSetting("mochil_page_pending", true)
             if G_reader_settings.flush then G_reader_settings:flush() end
         else
             widget = self:buildHomeList(home, failure)
@@ -1704,7 +1704,7 @@ function BoboBooks:showHome(refresh)
             -- Reaching this timer means the page was drawn and KOReader is still running.
             UIManager:scheduleIn(3, function()
                 if self.home_widget ~= widget then return end
-                G_reader_settings:saveSetting("bobobooks_page_pending", false)
+                G_reader_settings:saveSetting("mochil_page_pending", false)
                 if G_reader_settings.flush then G_reader_settings:flush() end
             end)
         end
@@ -1717,7 +1717,7 @@ end
 local BROWSE_PAGE = 30
 
 -- A name that is safe as a file or folder name on every file system KOReader runs on.
-function BoboBooks.cleanName(text, maximum)
+function Mochil.cleanName(text, maximum)
     text = tostring(text or ""):gsub("[%c\\/:*?\"<>|]", "_"):gsub("%s+", " ")
     text = text:gsub("^[%s%.]+", ""):gsub("[%s%.]+$", "")
     if text == "" then text = "Untitled" end
@@ -1725,22 +1725,22 @@ function BoboBooks.cleanName(text, maximum)
 end
 
 -- Where downloads go: the folder the reader chose, or a Mochil folder inside KOReader's home folder.
-function BoboBooks.downloadRoot()
-    local saved = G_reader_settings:readSetting("bobobooks_download_dir")
+function Mochil.downloadRoot()
+    local saved = G_reader_settings:readSetting("mochil_download_dir")
     if type(saved) == "string" and saved ~= "" then return (saved:gsub("/+$", "")) end
     local home = G_reader_settings:readSetting("home_dir") or Device.home_dir or "/tmp"
     return (tostring(home):gsub("/+$", "")) .. "/Mochil"
 end
 
-function BoboBooks.downloadLayout()
-    local layout = G_reader_settings:readSetting("bobobooks_download_layout")
+function Mochil.downloadLayout()
+    local layout = G_reader_settings:readSetting("mochil_download_layout")
     return (layout == "author" or layout == "flat") and layout or "series"
 end
 
 -- Series books go in Series/<series>/<NN - title>, the rest in <author>/<title>, so a shelf of files reads like the library.
-function BoboBooks.downloadPath(root, book, layout)
-    local format = BoboBooks.cleanName(book.format ~= nil and book.format ~= "" and book.format or "epub", 8):lower()
-    local title = BoboBooks.cleanName(book.title)
+function Mochil.downloadPath(root, book, layout)
+    local format = Mochil.cleanName(book.format ~= nil and book.format ~= "" and book.format or "epub", 8):lower()
+    local title = Mochil.cleanName(book.title)
     local series = tostring(book.series or "")
     local author = type(book.authors) == "table" and book.authors[1] or nil
     if layout == "flat" then return root .. "/" .. title .. "." .. format end
@@ -1748,9 +1748,9 @@ function BoboBooks.downloadPath(root, book, layout)
         local volume = tonumber(book.series_index)
         local prefix = ""
         if volume then prefix = (volume == math.floor(volume) and string.format("%02d", volume) or tostring(volume)) .. " - " end
-        return root .. "/Series/" .. BoboBooks.cleanName(series) .. "/" .. BoboBooks.cleanName(prefix .. title) .. "." .. format
+        return root .. "/Series/" .. Mochil.cleanName(series) .. "/" .. Mochil.cleanName(prefix .. title) .. "." .. format
     end
-    return root .. "/" .. BoboBooks.cleanName(author or "Unknown author") .. "/" .. title .. "." .. format
+    return root .. "/" .. Mochil.cleanName(author or "Unknown author") .. "/" .. title .. "." .. format
 end
 
 -- Legacy/unowned files cannot be attributed safely to a server; leave them untouched.
@@ -1758,10 +1758,10 @@ local function downloadIdentity(book)
     return sha2.md5(tostring(config.server_url or "")) .. "\0" .. tostring(book.library) .. "\0" .. tostring(book.id)
 end
 
-function BoboBooks:downloadTarget(book)
-    local root = BoboBooks.downloadRoot()
-    local path = BoboBooks.downloadPath(root, book, BoboBooks.downloadLayout())
-    local owners = G_reader_settings:readSetting("bobobooks_download_owners") or {}
+function Mochil:downloadTarget(book)
+    local root = Mochil.downloadRoot()
+    local path = Mochil.downloadPath(root, book, Mochil.downloadLayout())
+    local owners = G_reader_settings:readSetting("mochil_download_owners") or {}
     local identity = downloadIdentity(book)
     -- Metadata and layout can change; a verified existing ownership record wins
     -- over deriving a new filename. Legacy records never match this identity.
@@ -1781,7 +1781,7 @@ function BoboBooks:downloadTarget(book)
 end
 
 -- Every widget of the browsing pages that is open, so opening a book can clear them away.
-function BoboBooks:closeBrowsing()
+function Mochil:closeBrowsing()
     for _index, widget in ipairs(self.browse_widgets or {}) do UIManager:close(widget) end
     self.browse_widgets = {}
     if self.home_widget then UIManager:close(self.home_widget); self.home_widget = nil end
@@ -1789,7 +1789,7 @@ end
 
 -- "Files" means KOReader's file browser. With a book open, closing the page only shows that book again, so the
 -- book is closed (its position is sent as usual) and the file browser takes its place.
-function BoboBooks:showFiles()
+function Mochil:showFiles()
     self:closeBrowsing()
     local ui = self.ui
     if ui and ui.document and ui.onHome then
@@ -1797,19 +1797,19 @@ function BoboBooks:showFiles()
     end
 end
 
-function BoboBooks:track(widget)
+function Mochil:track(widget)
     self.browse_widgets = self.browse_widgets or {}
     self.browse_widgets[#self.browse_widgets + 1] = widget
     return widget
 end
 
 -- A book from Continue reading: open it if it is already on this device, otherwise offer to download it.
-function BoboBooks:openBook(book)
+function Mochil:openBook(book)
     local path = self:downloadTarget(book)
     if util.pathExists(path) then self:openDownloaded(path) else self:showBook(book) end
 end
 
-function BoboBooks:openDownloaded(path)
+function Mochil:openDownloaded(path)
     self:closeBrowsing()
     local ReaderUI = require("apps/reader/readerui")
     ReaderUI:showReader(path)
@@ -1818,7 +1818,7 @@ end
 -- Fetches one file from the server straight to disk. A half-written file is never left under the real name.
 -- onProgress(written, total) and onFailure(message) are for the download queue; the plain Download
 -- button passes neither, so its behaviour and its dialogs are unchanged.
-function BoboBooks:downloadBook(book, done, onProgress, onFailure)
+function Mochil:downloadBook(book, done, onProgress, onFailure)
     local path = self:downloadTarget(book)
     if util.pathExists(path) then if done then done(path) end return end
     local waiting = InfoMessage:new{text = _("Downloading ") .. tostring(book.title or "") .. "…"}
@@ -1884,11 +1884,11 @@ function BoboBooks:downloadBook(book, done, onProgress, onFailure)
             -- LuaSocket answers nil plus the reason when it cannot connect, or a result plus the HTTP status.
             local code = tonumber(answer)
             if not called then
-                failure = BoboBooks.describeFailure(reply)
+                failure = Mochil.describeFailure(reply)
             elseif code ~= 200 then
                 if code == 401 then failure = _("This pairing has expired. Download and install a new plugin from Mochil Settings.")
                 elseif code == 404 then failure = _("The server no longer has this book.")
-                else failure = BoboBooks.describeFailure(code and ("http " .. code) or answer) end
+                else failure = Mochil.describeFailure(code and ("http " .. code) or answer) end
             elseif (lfs.attributes(part, "size") or 0) == 0 then
                 failure = _("The server sent an empty file; the book was not saved.")
             elseif util.pathExists(path) then
@@ -1896,9 +1896,9 @@ function BoboBooks:downloadBook(book, done, onProgress, onFailure)
             elseif not os.rename(part, path) then
                 failure = _("Could not save the book.")
             else
-                local owners = G_reader_settings:readSetting("bobobooks_download_owners") or {}
+                local owners = G_reader_settings:readSetting("mochil_download_owners") or {}
                 owners[path] = downloadIdentity(book)
-                G_reader_settings:saveSetting("bobobooks_download_owners", owners)
+                G_reader_settings:saveSetting("mochil_download_owners", owners)
             end
             if failure then pcall(file.close, file); os.remove(part) end
         end
@@ -1917,12 +1917,12 @@ end
 -- One download at a time, in the order the reader queued them. Two reasons: on a slow link parallel
 -- transfers only make each one slower to finish, and one failure must not take the other books with
 -- it. The queue survives a failed item and keeps going.
-function BoboBooks:queueList()
+function Mochil:queueList()
     self.download_queue = self.download_queue or {}
     return self.download_queue
 end
 
-function BoboBooks:queueBook(book)
+function Mochil:queueBook(book)
     local queue = self:queueList()
     if util.pathExists(self:downloadTarget(book)) then
         UIManager:show(InfoMessage:new{text = _("Already on this device."), timeout = 3})
@@ -1942,13 +1942,13 @@ end
 
 -- Bytes, not percentages: with a size the reader can judge whether it is worth waiting, and with no
 -- size the reader at least sees that something is arriving.
-function BoboBooks.queueProgressText(written, total)
+function Mochil.queueProgressText(written, total)
     local function megabytes(bytes) return string.format("%.1f MB", bytes / 1048576) end
     if total and total > 0 then return megabytes(written) .. " of " .. megabytes(total) end
     return megabytes(written)
 end
 
-function BoboBooks:queueItems()
+function Mochil:queueItems()
     local items = {}
     for index, item in ipairs(self:queueList()) do
         local title = tostring(item.book.title or "")
@@ -1956,7 +1956,7 @@ function BoboBooks:queueItems()
         if item.state == "waiting" then
             text = title .. "  ·  " .. _("waiting (tap to remove)")
         elseif item.state == "downloading" then
-            text = title .. "  ·  " .. BoboBooks.queueProgressText(item.written, item.total)
+            text = title .. "  ·  " .. Mochil.queueProgressText(item.written, item.total)
         elseif item.state == "done" then
             text = title .. "  ·  " .. _("downloaded (tap to open)")
         else
@@ -1970,7 +1970,7 @@ function BoboBooks:queueItems()
     return items
 end
 
-function BoboBooks:queueTap(index)
+function Mochil:queueTap(index)
     local item = self:queueList()[index]
     if not item then return end
     if item.state == "waiting" then
@@ -1982,7 +1982,7 @@ function BoboBooks:queueTap(index)
     end
 end
 
-function BoboBooks:showQueue()
+function Mochil:showQueue()
     -- Queueing a second book while the queue is already on screen must not stack a second copy.
     if self.queue_open then
         self:refreshQueue()
@@ -1998,14 +1998,14 @@ function BoboBooks:showQueue()
     }
     self.queue_widget = widget
     self.queue_open = true
-    BoboBooks.keepOpen(widget, Menu)
+    Mochil.keepOpen(widget, Menu)
     UIManager:show(widget)
     return widget
 end
 
 -- Repainting the open queue is not worth a dialog rebuild: the list is switched in place so the
 -- progress moves while the reader watches it.
-function BoboBooks:refreshQueue()
+function Mochil:refreshQueue()
     -- Only touch the list while its window is still on screen: a progress tick that arrives after the
     -- reader closed it must not repaint a widget that is no longer shown.
     if not self.queue_open then return end
@@ -2015,7 +2015,7 @@ function BoboBooks:refreshQueue()
     end
 end
 
-function BoboBooks:runQueue()
+function Mochil:runQueue()
     if self.queue_running then return end
     local current
     for _, item in ipairs(self:queueList()) do
@@ -2047,10 +2047,10 @@ end
 -- Marks (or unmarks) a catalog book finished before it is ever downloaded or opened, via the
 -- Bearer-gated /api/koreader/v1/finished/{library}/{id} route -- unlike push's digest-keyed progress
 -- route, this needs no local file, since status_only skips self:digest() entirely.
-function BoboBooks:setBookFinished(book, finished)
+function Mochil:setBookFinished(book, finished)
     local result, err = self:request("PUT", {finished = finished}, true, "finished/" .. url_encode(book.library) .. "/" .. url_encode(book.id))
     if not result then
-        UIManager:show(InfoMessage:new{text=_("Could not update finished status: ") .. BoboBooks.describeFailure(err), timeout=5})
+        UIManager:show(InfoMessage:new{text=_("Could not update finished status: ") .. Mochil.describeFailure(err), timeout=5})
         return false
     end
     -- The dialog that offered the toggle was built from this table, so it has to agree with the server now.
@@ -2062,7 +2062,7 @@ end
 
 -- The catalogue knows the volume order, so continuing a series is one tap instead of remembering a
 -- number. Asked once per book and kept on the book table, because the dialog is rebuilt on every open.
-function BoboBooks:seriesNext(book)
+function Mochil:seriesNext(book)
     if book._seriesNext ~= nil then return book._seriesNext or nil end
     book._seriesNext = false
     if tostring(book.series or "") == "" then return nil end
@@ -2076,11 +2076,11 @@ end
 -- The dialog shows the cover the browser shows: one file per book, fetched once and reused. Cover
 -- fetching is best-effort by design - a server without artwork, an expired pairing or a KOReader
 -- too old for the widgets all fall back to the plain text dialog rather than a dead end.
-function BoboBooks:coverTarget(book)
-    return BoboBooks.downloadRoot() .. "/covers/" .. url_encode(book.library) .. "_" .. url_encode(book.id) .. ".cover"
+function Mochil:coverTarget(book)
+    return Mochil.downloadRoot() .. "/covers/" .. url_encode(book.library) .. "_" .. url_encode(book.id) .. ".cover"
 end
 
-function BoboBooks.readFilePrefix(path, count)
+function Mochil.readFilePrefix(path, count)
     local file = io.open(path, "rb")
     if not file then return nil end
     local prefix = file:read(count)
@@ -2088,7 +2088,7 @@ function BoboBooks.readFilePrefix(path, count)
     return prefix
 end
 
-function BoboBooks.fileSize(path)
+function Mochil.fileSize(path)
     local file = io.open(path, "rb")
     if not file then return 0 end
     local size = file:seek("end") or 0
@@ -2097,8 +2097,8 @@ function BoboBooks.fileSize(path)
 end
 
 -- A 200 carrying an HTML error page would otherwise be cached and "rendered" as a broken cover.
-function BoboBooks.looksLikeImage(path)
-    local prefix = BoboBooks.readFilePrefix(path, 12) or ""
+function Mochil.looksLikeImage(path)
+    local prefix = Mochil.readFilePrefix(path, 12) or ""
     return prefix:sub(1, 3) == "\255\216\255" -- JPEG
         or prefix:sub(1, 8) == "\137PNG\13\10\26\10" -- PNG
         or prefix:sub(1, 3) == "GIF"
@@ -2107,28 +2107,28 @@ end
 
 -- A book with no artwork would otherwise be asked for again on every open; remember the miss for a
 -- month, which is long enough to matter and short enough that new artwork is picked up eventually.
-BoboBooks.COVER_MISS_SECONDS = 30 * 24 * 60 * 60
+Mochil.COVER_MISS_SECONDS = 30 * 24 * 60 * 60
 
-function BoboBooks:coverMissed(path)
+function Mochil:coverMissed(path)
     local marker = path .. ".none"
     local file = io.open(marker, "r")
     if not file then return false end
     local stamp = tonumber(file:read("*all") or "")
     file:close()
-    return stamp ~= nil and (os.time() - stamp) < BoboBooks.COVER_MISS_SECONDS
+    return stamp ~= nil and (os.time() - stamp) < Mochil.COVER_MISS_SECONDS
 end
 
-function BoboBooks:rememberCoverMiss(path)
+function Mochil:rememberCoverMiss(path)
     local file = io.open(path .. ".none", "w")
     if not file then return end
     file:write(tostring(os.time()))
     file:close()
 end
 
-function BoboBooks:coverFile(book, fetch)
+function Mochil:coverFile(book, fetch)
     if not book or not book.id or not book.library then return nil end
     local path = self:coverTarget(book)
-    if BoboBooks.fileSize(path) > 0 then return path end
+    if Mochil.fileSize(path) > 0 then return path end
     if not fetch or self:coverMissed(path) then return nil end
     local directory = path:match("^(.*)/[^/]*$")
     if directory and not util.pathExists(directory) then util.makePath(directory) end
@@ -2144,7 +2144,7 @@ function BoboBooks:coverFile(book, fetch)
         method = "GET", sink = ltn12.sink.file(file), headers = {Authorization = "Bearer " .. config.token},
     })
     socketutil:reset_timeout()
-    if not called or tonumber(answer) ~= 200 or not BoboBooks.looksLikeImage(part) then
+    if not called or tonumber(answer) ~= 200 or not Mochil.looksLikeImage(part) then
         pcall(os.remove, part)
         if called and tonumber(answer) == 404 then self:rememberCoverMiss(path) end
         return nil
@@ -2155,7 +2155,7 @@ end
 
 -- The cover above a title, its lines and the same buttons ButtonDialog would have shown. Returns nil
 -- when this KOReader cannot build it, so the caller keeps the plain dialog it has always shown.
-function BoboBooks:bookDialogWidget(lines, buttons, cover)
+function Mochil:bookDialogWidget(lines, buttons, cover)
     local Screen = require("device").screen
     local width = math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.9)
     local ok, widget = pcall(function()
@@ -2184,14 +2184,14 @@ end
 -- label, "read" marks it finished, and both on hold and dropped take it off the continue shelf.
 local STATUS_LABELS = {reading = _("Reading"), on_hold = _("On hold"), dropped = _("Dropped"), read = _("Read"), unread = _("Unread")}
 
-function BoboBooks:statusLabel(status)
+function Mochil:statusLabel(status)
     return STATUS_LABELS[status or ""] or nil
 end
 
-function BoboBooks:setBookStatus(book, status)
+function Mochil:setBookStatus(book, status)
     local result, err = self:request("PUT", {status = status}, true, "status/" .. url_encode(book.library) .. "/" .. url_encode(book.id))
     if not result then
-        UIManager:show(InfoMessage:new{text = _("Could not set the status: ") .. BoboBooks.describeFailure(err), timeout = 5})
+        UIManager:show(InfoMessage:new{text = _("Could not set the status: ") .. Mochil.describeFailure(err), timeout = 5})
         return false
     end
     -- The dialog and the continue shelf are built from this table, so keep it honest.
@@ -2202,7 +2202,7 @@ function BoboBooks:setBookStatus(book, status)
     return true
 end
 
-function BoboBooks:showStatusChoices(book)
+function Mochil:showStatusChoices(book)
     local ButtonDialog = require("ui/widget/buttondialog")
     local dialog
     local buttons = {}
@@ -2221,12 +2221,12 @@ end
 
 -- The web and the Android app both keep a shelf for parked books; this is the device's, so parking
 -- something from KOReader does not make it unreachable on the device that parked it.
-function BoboBooks:showParked()
-    local result, err = BoboBooks.whileLoading(_("Looking for parked books…"), function()
-        return BoboBooks:request("GET", nil, true, "continue?held=true", true)
+function Mochil:showParked()
+    local result, err = Mochil.whileLoading(_("Looking for parked books…"), function()
+        return Mochil:request("GET", nil, true, "continue?held=true", true)
     end)
     if not result or type(result.continue) ~= "table" then
-        UIManager:show(InfoMessage:new{text = _("Could not load parked books: ") .. BoboBooks.describeFailure(err), timeout = 5})
+        UIManager:show(InfoMessage:new{text = _("Could not load parked books: ") .. Mochil.describeFailure(err), timeout = 5})
         return
     end
     local Menu = require("ui/widget/menu")
@@ -2250,7 +2250,7 @@ function BoboBooks:showParked()
         covers_fullscreen = true, width = Screen:getWidth(), height = Screen:getHeight(),
         close_callback = function() UIManager:close(widget) end,
     }
-    BoboBooks.keepOpen(widget, Menu)
+    Mochil.keepOpen(widget, Menu)
     UIManager:show(widget)
 end
 
@@ -2258,14 +2258,14 @@ end
 -- server already scans on its own -- unlike the account's own Notes & wiki, there is nothing for this
 -- plugin to sync or cache, only one to pick and render. Fetches /home first since the plugin keeps no
 -- cached list of vaults between menu opens.
-function BoboBooks:readVaultOnDevice()
+function Mochil:readVaultOnDevice()
     local ButtonDialog = require("ui/widget/buttondialog")
-    local home, err = BoboBooks.whileLoading(_("Looking for vault libraries…"), function()
+    local home, err = Mochil.whileLoading(_("Looking for vault libraries…"), function()
         return self:request("GET", nil, true, "home", true)
     end)
     local vaults = type(home) == "table" and home.vaults
     if not vaults or #vaults == 0 then
-        UIManager:show(InfoMessage:new{text=_("No vault libraries are configured on the server.") .. (err and (" " .. BoboBooks.describeFailure(err)) or ""), timeout=5})
+        UIManager:show(InfoMessage:new{text=_("No vault libraries are configured on the server.") .. (err and (" " .. Mochil.describeFailure(err)) or ""), timeout=5})
         return
     end
     if #vaults == 1 then
@@ -2285,13 +2285,13 @@ function BoboBooks:readVaultOnDevice()
     UIManager:show(dialog)
 end
 
-function BoboBooks:downloadAndOpenVault(vault)
+function Mochil:downloadAndOpenVault(vault)
     local raw, err = self:fetchRaw("/api/koreader/v1/vault/" .. url_encode(vault.id) .. ".html", 16 * 1024 * 1024)
     if not raw then
-        UIManager:show(InfoMessage:new{text=_("Could not read the vault: ") .. BoboBooks.describeFailure(err), timeout=5})
+        UIManager:show(InfoMessage:new{text=_("Could not read the vault: ") .. Mochil.describeFailure(err), timeout=5})
         return
     end
-    local root = BoboBooks.downloadRoot()
+    local root = Mochil.downloadRoot()
     if not util.pathExists(root) then util.makePath(root) end
     local path = root .. "/" .. vault.id .. ".html"
     local staged = path .. ".part"
@@ -2311,7 +2311,7 @@ function BoboBooks:downloadAndOpenVault(vault)
 end
 
 -- One book: what it is, and the one thing to do with it.
-function BoboBooks:showBook(book)
+function Mochil:showBook(book)
     local ButtonDialog = require("ui/widget/buttondialog")
     local path = self:downloadTarget(book)
     local on_device = util.pathExists(path)
@@ -2385,7 +2385,7 @@ end
 -- /api/koreader/v1/pages/{library}/{id}/{pageNumber} endpoint, zero-indexed, never the
 -- generic session/Basic-only /stream/ route) and decodes them with RenderImage, and
 -- ui/widget/imageviewer paginates through that table with its usual tap/swipe gestures.
-function BoboBooks:streamBook(book)
+function Mochil:streamBook(book)
     local RenderImage = require("ui/renderimage")
     local base = config.server_url .. "/api/koreader/v1/pages/" .. url_encode(book.library) .. "/" .. url_encode(book.id) .. "/"
     local count = tonumber(book.page_count) or 0
@@ -2442,7 +2442,7 @@ end
 
 -- A page of the library: books, or series, authors and collections to open. It loads a screenful at a time.
 -- Shows a short message while work holds the screen, so the device does not look frozen, and always takes it away again.
-function BoboBooks.whileLoading(text, work)
+function Mochil.whileLoading(text, work)
     local message = InfoMessage:new{text = text}
     UIManager:show(message)
     pcall(function() UIManager:forceRePaint() end)
@@ -2453,7 +2453,7 @@ function BoboBooks.whileLoading(text, work)
 end
 
 -- One search across every library: the Search row inside a browse list only searches the list it sits in.
-function BoboBooks:searchEverything()
+function Mochil:searchEverything()
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
@@ -2472,7 +2472,7 @@ function BoboBooks:searchEverything()
     if dialog.onShowKeyboard then dialog:onShowKeyboard() end
 end
 
-function BoboBooks:showBrowse(spec)
+function Mochil:showBrowse(spec)
     local Menu = require("ui/widget/menu")
     local Screen = require("device").screen
     local state = {groups = {}, books = {}, total = 0, search = spec.search}
@@ -2488,7 +2488,7 @@ function BoboBooks:showBrowse(spec)
 
     local function fetch(offset)
         -- The screen is held while the server answers (up to ten seconds), so say what is going on.
-        local called, result, err = BoboBooks.whileLoading(_("Loading…"), function()
+        local called, result, err = Mochil.whileLoading(_("Loading…"), function()
             self.deadline = os.time() + 10
             local worked, answer, why = pcall(self.request, self, "GET", nil, true, resource(offset), true)
             self.deadline = nil
@@ -2518,7 +2518,7 @@ function BoboBooks:showBrowse(spec)
                 if dialog.onShowKeyboard then dialog:onShowKeyboard() end
             end}
         if state.failure then
-            items[#items + 1] = {text = BoboBooks.describeFailure(state.failure), mandatory = ""}
+            items[#items + 1] = {text = Mochil.describeFailure(state.failure), mandatory = ""}
             items[#items + 1] = {text = _("Try again"), mandatory = "", callback = function() state.reload() end}
             return items
         end
@@ -2570,7 +2570,7 @@ function BoboBooks:showBrowse(spec)
     function state.more()
         local result, why = fetch(#state.groups + #state.books)
         if not result then
-            UIManager:show(InfoMessage:new{text = BoboBooks.describeFailure(why), timeout = 5})
+            UIManager:show(InfoMessage:new{text = Mochil.describeFailure(why), timeout = 5})
             return
         end
         for _index, group in ipairs(result.groups or {}) do state.groups[#state.groups + 1] = group end
@@ -2595,7 +2595,7 @@ function BoboBooks:showBrowse(spec)
             width = Screen:getWidth(), height = Screen:getHeight(),
             close_callback = function() UIManager:close(widget) end,
         }
-        BoboBooks.keepOpen(widget, Menu)
+        Mochil.keepOpen(widget, Menu)
         self:track(widget)
         UIManager:show(widget)
     end
@@ -2603,10 +2603,10 @@ function BoboBooks:showBrowse(spec)
     run()
 end
 
-function BoboBooks:browseKind(kind, title) self:showBrowse{kind = kind, title = title} end
+function Mochil:browseKind(kind, title) self:showBrowse{kind = kind, title = title} end
 
 -- One library's front page: how to look through it. The counts come with the library list, so this needs no request.
-function BoboBooks:showLibrary(library)
+function Mochil:showLibrary(library)
     local Menu = require("ui/widget/menu")
     local Screen = require("device").screen
     local widget
@@ -2631,24 +2631,24 @@ function BoboBooks:showLibrary(library)
         width = Screen:getWidth(), height = Screen:getHeight(),
         close_callback = function() UIManager:close(widget) end,
     }
-    BoboBooks.keepOpen(widget, Menu)
+    Mochil.keepOpen(widget, Menu)
     self:track(widget)
     UIManager:show(widget)
 end
 
 -- "Library" opens the list of libraries; a server that does not report libraries yet still gets the plain book list.
-function BoboBooks:openLibraries(home)
+function Mochil:openLibraries(home)
     if home and tonumber(home.libraries) then self:browseKind("libraries", _("Libraries")) else self:browseKind("books", _("Library")) end
 end
 
 -- Pick the folder downloads go to. The picker can make a new folder, so the reader never has to leave KOReader to do it.
-function BoboBooks:chooseDownloadFolder()
+function Mochil:chooseDownloadFolder()
     local PathChooser = require("ui/widget/pathchooser")
-    local start = BoboBooks.downloadRoot()
+    local start = Mochil.downloadRoot()
     if not util.pathExists(start) then start = G_reader_settings:readSetting("home_dir") or Device.home_dir or "/" end
     UIManager:show(PathChooser:new{
         title = _("Download folder"), path = start, select_directory = true, select_file = false, show_files = false,
-        onConfirm = function(folder) G_reader_settings:saveSetting("bobobooks_download_dir", tostring(folder):gsub("/+$", "")) end,
+        onConfirm = function(folder) G_reader_settings:saveSetting("mochil_download_dir", tostring(folder):gsub("/+$", "")) end,
     })
 end
 
@@ -2669,7 +2669,7 @@ end
 
 -- The settings screen: a heading per group and one row per decision, with the value it currently has on the right.
 -- The flat list of menu entries stays as the fallback and for the tools menu, but this is what the reader opens.
-function BoboBooks:settingsItems(refresh)
+function Mochil:settingsItems(refresh)
     local items = {}
     local function heading(text) items[#items + 1] = {text = text, bold = true, select_enabled = false} end
     local function has_book() return self.ui and self.ui.document ~= nil end
@@ -2701,46 +2701,46 @@ function BoboBooks:settingsItems(refresh)
     items[#items + 1] = {text = _("Download queue") .. (queued > 0 and ("  ·  " .. tostring(queued)) or ""),
         callback = function() self:showQueue() end}
     items[#items + 1] = {text = _("Notes and wiki on this device"), keep_menu_open = true,
-        mandatory_func = function() return BoboBooks.wikiEnabled() and _("On") or _("Off") end,
+        mandatory_func = function() return Mochil.wikiEnabled() and _("On") or _("Off") end,
         callback = function()
-            G_reader_settings:saveSetting("bobobooks_wiki_enabled", not BoboBooks.wikiEnabled())
+            G_reader_settings:saveSetting("mochil_wiki_enabled", not Mochil.wikiEnabled())
         end}
 
     heading(_("This device"))
-    items[#items + 1] = {text = _("Download folder"), mandatory = tostring(BoboBooks.downloadRoot()):match("([^/]+)/*$") or BoboBooks.downloadRoot(),
+    items[#items + 1] = {text = _("Download folder"), mandatory = tostring(Mochil.downloadRoot()):match("([^/]+)/*$") or Mochil.downloadRoot(),
         callback = function() self:chooseDownloadFolder() end}
     local function layoutChoice(value, label)
         return {text = label, radio = true, keep_menu_open = true,
-            checked_func = function() return BoboBooks.downloadLayout() == value end,
-            mandatory_func = function() return BoboBooks.downloadLayout() == value and "\226\156\147" or "" end,
-            callback = function() G_reader_settings:saveSetting("bobobooks_download_layout", value) end}
+            checked_func = function() return Mochil.downloadLayout() == value end,
+            mandatory_func = function() return Mochil.downloadLayout() == value and "\226\156\147" or "" end,
+            callback = function() G_reader_settings:saveSetting("mochil_download_layout", value) end}
     end
     items[#items + 1] = {text = _("Download layout"), sub_item_table = {
         layoutChoice("series", _("Series, then authors")),
         layoutChoice("author", _("Authors only")),
         layoutChoice("flat", _("One folder")),
-    }, mandatory_func = function() return downloadLayoutLabel(BoboBooks.downloadLayout()) end}
+    }, mandatory_func = function() return downloadLayoutLabel(Mochil.downloadLayout()) end}
     items[#items + 1] = {text = _("Designed home page"), keep_menu_open = true,
-        mandatory_func = function() return G_reader_settings:readSetting("bobobooks_designed_page") == true and _("On") or _("Off") end,
+        mandatory_func = function() return G_reader_settings:readSetting("mochil_designed_page") == true and _("On") or _("Off") end,
         callback = function()
-            local on = G_reader_settings:readSetting("bobobooks_designed_page") == true
-            G_reader_settings:saveSetting("bobobooks_designed_page", not on)
-            if not on then G_reader_settings:saveSetting("bobobooks_designed_page_crashed", false); self.home_safe_mode = false end
+            local on = G_reader_settings:readSetting("mochil_designed_page") == true
+            G_reader_settings:saveSetting("mochil_designed_page", not on)
+            if not on then G_reader_settings:saveSetting("mochil_designed_page_crashed", false); self.home_safe_mode = false end
             if G_reader_settings.flush then G_reader_settings:flush() end
         end}
     items[#items + 1] = {text = _("Files on this device"), callback = function() self:showFiles() end}
 
     heading(_("Plugin"))
-    items[#items + 1] = {text = _("Version"), mandatory = BoboBooks.release, callback = function() self:showInstallDetails() end}
+    items[#items + 1] = {text = _("Version"), mandatory = Mochil.release, callback = function() self:showInstallDetails() end}
     items[#items + 1] = {text = _("Server: ") .. server, select_enabled_func = function() return false end}
     items[#items + 1] = {text = _("Test connection"), callback = function() self:testConnection() end}
-    items[#items + 1] = {text = _("Check for updates"), mandatory = G_reader_settings:readSetting("bobobooks_update_available"),
+    items[#items + 1] = {text = _("Check for updates"), mandatory = G_reader_settings:readSetting("mochil_update_available"),
         callback = function() self:checkForUpdate(true) end}
     return items
 end
 
 -- The plugin's own settings, as a page of the same kind: sections, current values on the right, one tap to change.
-function BoboBooks:showSettingsPage()
+function Mochil:showSettingsPage()
     local Menu = require("ui/widget/menu")
     local Screen = require("device").screen
     local widget
@@ -2748,31 +2748,31 @@ function BoboBooks:showSettingsPage()
     local built, items = pcall(self.settingsItems, self, reopen)
     if not built then
         logger.err("Mochil: settings page could not be built, using the plain list: " .. tostring(items))
-        items = BoboBooks.pageItems(self:menuEntries())
+        items = Mochil.pageItems(self:menuEntries())
     end
     widget = Menu:new{
         title=_("Mochil settings"), item_table=items, is_borderless=true, is_popout=false, covers_fullscreen=true,
         width=Screen:getWidth(), height=Screen:getHeight(), close_callback=function() UIManager:close(widget) end,
     }
-    BoboBooks.keepOpen(widget, Menu)
+    Mochil.keepOpen(widget, Menu)
     UIManager:show(widget)
 end
 
 -- Where this copy of the plugin runs from, and whether the loader had to fall back to the previous version.
-function BoboBooks:showInstallDetails()
-    local lines = {_("Running version ") .. BoboBooks.release, _("Folder: ") .. tostring(loader.dir or "unknown")}
-    local installed = G_reader_settings:readSetting("bobobooks_installed_version")
+function Mochil:showInstallDetails()
+    local lines = {_("Running version ") .. Mochil.release, _("Folder: ") .. tostring(loader.dir or "unknown")}
+    local installed = G_reader_settings:readSetting("mochil_installed_version")
     if installed then lines[#lines + 1] = _("Last update installed: ") .. tostring(installed) end
-    local page_error = G_reader_settings:readSetting("bobobooks_designed_page_error")
+    local page_error = G_reader_settings:readSetting("mochil_designed_page_error")
     if page_error then lines[#lines + 1] = _("The designed page could not be drawn: ") .. tostring(page_error) end
-    if G_reader_settings:readSetting("bobobooks_designed_page_crashed") then lines[#lines + 1] = _("The designed page was interrupted; the list may be used temporarily. Your preference is unchanged.") end
-    if BoboBooks.fallback_error then lines[#lines + 1] = _("The newest version could not start, so the previous one is used: ") .. BoboBooks.fallback_error end
+    if G_reader_settings:readSetting("mochil_designed_page_crashed") then lines[#lines + 1] = _("The designed page was interrupted; the list may be used temporarily. Your preference is unchanged.") end
+    if Mochil.fallback_error then lines[#lines + 1] = _("The newest version could not start, so the previous one is used: ") .. Mochil.fallback_error end
     UIManager:show(InfoMessage:new{text=table.concat(lines, "\n")})
 end
 
 -- What this reader cannot know by itself: books finished on the phone, and reading spread over several devices. The
 -- numbers on this device come from KOReader's own statistics plugin, when it is running, and are added underneath.
-function BoboBooks:readingStats()
+function Mochil:readingStats()
     local waiting = InfoMessage:new{text = _("Reading statistics…")}
     UIManager:show(waiting)
     -- Let the message draw before the request holds the screen.
@@ -2798,7 +2798,7 @@ function BoboBooks:readingStats()
                 end
             end
         else
-            lines[#lines + 1] = _("Mochil could not be reached: ") .. BoboBooks.describeFailure(err)
+            lines[#lines + 1] = _("Mochil could not be reached: ") .. Mochil.describeFailure(err)
         end
         for _, line in ipairs(self:localReadingStats()) do lines[#lines + 1] = line end
         local TextViewer = require("ui/widget/textviewer")
@@ -2808,7 +2808,7 @@ end
 
 -- This book's numbers from KOReader's own statistics plugin. Every call is guarded: the plugin is optional, its
 -- methods have changed between releases, and a missing one must simply leave the line out.
-function BoboBooks:localReadingStats()
+function Mochil:localReadingStats()
     local statistics = self.ui and self.ui.statistics
     if not statistics or type(statistics.getTodayBookStats) ~= "function" then return {} end
     local lines = {_("On this reader")}
@@ -2828,9 +2828,9 @@ function BoboBooks:localReadingStats()
     return {}
 end
 
-function BoboBooks:addToMainMenu(menu_items)
+function Mochil:addToMainMenu(menu_items)
     local ok, err = pcall(function()
-        menu_items.bobobooks_tools = {text=_("Mochil Sync"),sorting_hint="tools",sub_item_table=self:menuEntries()}
+        menu_items.mochil_tools = {text=_("Mochil Sync"),sorting_hint="tools",sub_item_table=self:menuEntries()}
     end)
     if not ok then logger.err("Mochil: menu failed: " .. tostring(err)) end
 end
@@ -2842,8 +2842,8 @@ for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCl
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
         "onDispatcherRegisterActions", "onMochilPush", "onMochilPull", "onMochilSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "setBookStatus", "showStatusChoices", "showParked", "readVaultOnDevice", "downloadAndOpenVault", "readingStats", "localReadingStats", "searchEverything", "showSettingsPage", "settingsItems"} do
-    local method = BoboBooks[name]
-    BoboBooks[name] = function(self, ...)
+    local method = Mochil[name]
+    Mochil[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))
         if results[1] then return unpack(results, 2, results.n) end
         logger.err("Mochil: " .. name .. " failed: " .. tostring(results[2]))
@@ -2853,4 +2853,4 @@ for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCl
     end
 end
 
-return BoboBooks
+return Mochil

@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	androidAppVersion     = "2026.11.143"
-	androidAppVersionCode = 426
+	androidAppVersion     = "2026.11.144"
+	androidAppVersionCode = 427
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +78,7 @@ func (m *multiServer) androidAppDownload(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	w.Header().Set("Content-Type", "application/vnd.android.package-archive")
-	w.Header().Set("Content-Disposition", `attachment; filename="bobobooks-android.apk"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="mochil-android.apk"`)
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Mochil-App-Version", androidAppVersion)

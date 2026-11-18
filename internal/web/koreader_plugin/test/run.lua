@@ -34,7 +34,7 @@ end)
 test("an update offers a restart that actually restarts KOReader", function()
     local plugin = H.newPlugin()
     H.restarted = false
-    plugin:offerRestart("BoboBooks Sync was updated to version 1.26.0.")
+    plugin:offerRestart("Mochil Sync was updated to version 1.26.0.")
     local box = H.shown[#H.shown]
     assert(box and box.ok_callback, "a confirmation with a restart button is shown")
     assert(box.ok_text and box.ok_text ~= "", "the button says what it does")
@@ -69,8 +69,8 @@ test("an unmatched position is not acknowledged and is retried", function()
     H.respond = function() return 200, H.encode{saved=false, linked=false} end
     plugin:push(true)
     eq(plugin.last_sent_position, nil)
-    eq(settings.bobobooks_pushed_at, nil)
-    eq(settings.bobobooks_seen_at, nil)
+    eq(settings.mochil_pushed_at, nil)
+    eq(settings.mochil_seen_at, nil)
     assert(not H.shown[#H.shown].text:find("Progress sent", 1, true))
     plugin:push(false)
     eq(#H.requests, 2)
@@ -87,8 +87,8 @@ end)
 test("a highlight deleted elsewhere is removed through KOReader's own annotation list", function()
     local removed
     local plugin, ui, settings = H.newPlugin()
-    ui.annotation.annotations = {{bobobooks_id = "r1", drawer = "lighten", text = "x", pos0 = "a", pos1 = "b"}}
-    settings.bobobooks_annotation_snapshot = {r1={revision=1, signature=plugin:localAnnotations().r1._signature}}
+    ui.annotation.annotations = {{mochil_id = "r1", drawer = "lighten", text = "x", pos0 = "a", pos1 = "b"}}
+    settings.mochil_annotation_snapshot = {r1={revision=1, signature=plugin:localAnnotations().r1._signature}}
     ui.annotation.removeItemByIndex = function(self, index) removed = index; table.remove(self.annotations, index) end
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision = 2, applied = {{id = "r1", deleted = true, revision = 2}}} end
@@ -101,8 +101,8 @@ end)
 
 test("a reader without removeItemByIndex still loses the deleted highlight", function()
     local plugin, ui, settings = H.newPlugin()
-    ui.annotation.annotations = {{bobobooks_id = "r1", drawer = "lighten", text = "x", pos0 = "a", pos1 = "b"}}
-    settings.bobobooks_annotation_snapshot = {r1={revision=1, signature=plugin:localAnnotations().r1._signature}}
+    ui.annotation.annotations = {{mochil_id = "r1", drawer = "lighten", text = "x", pos0 = "a", pos1 = "b"}}
+    settings.mochil_annotation_snapshot = {r1={revision=1, signature=plugin:localAnnotations().r1._signature}}
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision = 2, applied = {{id = "r1", deleted = true, revision = 2}}} end
         return 200, H.encode{revision = 2, applied = {}, conflicts = {}}
@@ -113,12 +113,12 @@ end)
 
 test("a remote edit cannot overwrite an unsent local note", function()
     local plugin, ui, settings = H.newPlugin()
-    local item = {bobobooks_id="r1", bobobooks_revision=1, drawer="lighten", text="quote", note="old", pos0="a", pos1="b", datetime="2026-01-01 10:00:00"}
+    local item = {mochil_id="r1", mochil_revision=1, drawer="lighten", text="quote", note="old", pos0="a", pos1="b", datetime="2026-01-01 10:00:00"}
     ui.annotation.annotations = {item}
     local original = plugin:localAnnotations().r1._signature
-    settings.bobobooks_annotation_snapshot = {r1={revision=1, signature=original}}
-    settings.bobobooks_annotation_revision = 1
-    settings.bobobooks_annotation_revision_cursor_version = 1
+    settings.mochil_annotation_snapshot = {r1={revision=1, signature=original}}
+    settings.mochil_annotation_revision = 1
+    settings.mochil_annotation_revision_cursor_version = 1
     item.note = "local edit"
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote edit", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
@@ -129,7 +129,7 @@ test("a remote edit cannot overwrite an unsent local note", function()
     local sent = H.decode(H.requests[2].body).changes[1]
     eq(sent.annotation.note, "local edit")
     eq(sent.base_revision, 1, "conflict must use the last synchronized revision")
-    eq(settings.bobobooks_annotation_revision, 1, "the revision cursor must not skip a conflicted remote edit")
+    eq(settings.mochil_annotation_revision, 1, "the revision cursor must not skip a conflicted remote edit")
 end)
 
 test("a remote match with a different id cannot overwrite an unsent local note", function()
@@ -210,7 +210,7 @@ test("a matched remote note cannot overwrite a local note after it was uploaded"
     local item = {drawer="lighten", text="quote", note="local", pos0="a", pos1="b"}
     ui.annotation.annotations = {item}
     local local_id, annotation = next(plugin:localAnnotations())
-    settings.bobobooks_annotation_snapshot = {[local_id]={revision=1, signature=annotation._signature}}
+    settings.mochil_annotation_snapshot = {[local_id]={revision=1, signature=annotation._signature}}
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
         return 200, H.encode{revision=2, applied={}, conflicts={}}
@@ -221,7 +221,7 @@ end)
 
 test("a snapshotless local edit survives a conflicting remote edit", function()
     local plugin, ui = H.newPlugin()
-    local item = {bobobooks_id="r1", bobobooks_revision=1, drawer="lighten", text="quote", note="local", pos0="a", pos1="b"}
+    local item = {mochil_id="r1", mochil_revision=1, drawer="lighten", text="quote", note="local", pos0="a", pos1="b"}
     ui.annotation.annotations = {item}
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
@@ -234,9 +234,9 @@ end)
 
 test("a remote edit does not resurrect a locally deleted highlight", function()
     local plugin, ui, settings = H.newPlugin()
-    local item = {bobobooks_id="r1", bobobooks_revision=1, drawer="lighten", text="quote", pos0="a", pos1="b", datetime="2026-01-01 10:00:00"}
+    local item = {mochil_id="r1", mochil_revision=1, drawer="lighten", text="quote", pos0="a", pos1="b", datetime="2026-01-01 10:00:00"}
     ui.annotation.annotations = {item}
-    settings.bobobooks_annotation_snapshot = {r1={revision=1, signature=plugin:localAnnotations().r1._signature}}
+    settings.mochil_annotation_snapshot = {r1={revision=1, signature=plugin:localAnnotations().r1._signature}}
     ui.annotation.annotations = {}
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision=2, applied={{id="r1", revision=2, quote="quote", note="remote", locators={koreader=H.encode{pos0="a", pos1="b"}}}}} end
@@ -302,26 +302,26 @@ end)
 
 test("annotation sync requests only changes after the saved server revision", function()
     local plugin, _, settings = H.newPlugin()
-    settings.bobobooks_annotation_revision = 7
-    settings.bobobooks_annotation_revision_cursor_version = 1
+    settings.mochil_annotation_revision = 7
+    settings.mochil_annotation_revision_cursor_version = 1
     plugin:syncAnnotations(false)
     eq(H.requests[1].url:find("?since=7", 1, true) ~= nil, true, "the saved revision was not sent to the server")
 end)
 
 test("legacy saved revisions trigger one full annotation sync before using the cursor", function()
     local plugin, _, settings = H.newPlugin()
-    settings.bobobooks_annotation_revision = 7
+    settings.mochil_annotation_revision = 7
     H.respond = function() return 200, H.encode{revision=7, applied={}} end
     plugin:syncAnnotations(false)
     eq(H.requests[1].url:find("?since=0", 1, true) ~= nil, true, "legacy revision must not hide annotations from the first cursor-based sync")
-    eq(settings.bobobooks_annotation_revision, 7)
-    eq(settings.bobobooks_annotation_revision_cursor_version, 1)
+    eq(settings.mochil_annotation_revision, 7)
+    eq(settings.mochil_annotation_revision_cursor_version, 1)
 end)
 
 test("an unresolved remote annotation does not advance the saved revision cursor", function()
     local plugin, _, settings = H.newPlugin()
-    settings.bobobooks_annotation_revision = 7
-    settings.bobobooks_annotation_revision_cursor_version = 1
+    settings.mochil_annotation_revision = 7
+    settings.mochil_annotation_revision_cursor_version = 1
     H.respond = function(req)
         if req.method == "GET" then
             return 200, H.encode{revision=8, applied={{id="remote1", revision=8, quote="not present here", locators={koreader="invalid-json"}}}}
@@ -329,7 +329,7 @@ test("an unresolved remote annotation does not advance the saved revision cursor
         return 200, H.encode{revision=8, applied={}, conflicts={}}
     end
     plugin:syncAnnotations(false)
-    eq(settings.bobobooks_annotation_revision, 7, "an annotation the reader could not import must remain eligible for retry")
+    eq(settings.mochil_annotation_revision, 7, "an annotation the reader could not import must remain eligible for retry")
 end)
 
 test("going to sleep only sends the position", function()
@@ -362,7 +362,7 @@ end)
 
 -- ===== updating the plugin from inside KOReader =====
 local function offer(version, overrides)
-    local core = H.core_source:gsub('BoboBooks.release = "[%d.]+"', 'BoboBooks.release = "' .. version .. '"', 1)
+    local core = H.core_source:gsub('Mochil.release = "[%d.]+"', 'Mochil.release = "' .. version .. '"', 1)
     local manifest = {version = version, sha256 = H.sum(core), size = #core, loader_api = 1}
     for key, value in pairs(overrides or {}) do manifest[key] = value end
     H.respond = function(req)
@@ -383,21 +383,21 @@ test("a newer plugin is offered and installed, keeping the old one as a fallback
     local core = offer("9.9.9")
     plugin:checkForUpdate(true)
     accept(plugin)
-    eq(H.read(H.dir .. "bobobooks_core.lua"), core, "the new core was not written")
-    eq(H.read(H.dir .. "bobobooks_core.lua.bak"), H.core_source, "the old core was not kept")
+    eq(H.read(H.dir .. "mochil_core.lua"), core, "the new core was not written")
+    eq(H.read(H.dir .. "mochil_core.lua.bak"), H.core_source, "the old core was not kept")
     local restartBox = H.shown[#H.shown]
     assert(restartBox and restartBox.ok_callback, "no restart offer was shown after installing")
     restartBox.ok_callback()
     assert(H.restarted, "Restart now did not restart KOReader")
-    eq(G_reader_settings:readSetting("bobobooks_update_available"), false)
+    eq(G_reader_settings:readSetting("mochil_update_available"), false)
 end)
 
 test("the pairing file is never touched by an update", function()
     local plugin = H.newPlugin()
-    H.write(H.dir .. "bobobooks_config.lua", "return { token = 'keep-me' }")
+    H.write(H.dir .. "mochil_config.lua", "return { token = 'keep-me' }")
     offer("9.9.9")
     plugin:checkForUpdate(true); accept(plugin)
-    eq(H.read(H.dir .. "bobobooks_config.lua"), "return { token = 'keep-me' }")
+    eq(H.read(H.dir .. "mochil_config.lua"), "return { token = 'keep-me' }")
 end)
 
 test("an oversized updater response is refused by the response sink", function()
@@ -413,8 +413,8 @@ test("a download that does not match the checksum is refused", function()
     local plugin = H.newPlugin()
     offer("9.9.9", {sha256 = "00000000:1"})
     plugin:checkForUpdate(true); accept(plugin)
-    eq(H.read(H.dir .. "bobobooks_core.lua"), H.core_source, "the core must stay as it was")
-    eq(H.read(H.dir .. "bobobooks_core.lua.bak"), nil)
+    eq(H.read(H.dir .. "mochil_core.lua"), H.core_source, "the core must stay as it was")
+    eq(H.read(H.dir .. "mochil_core.lua.bak"), nil)
     eq(H.restart, nil)
 end)
 
@@ -426,18 +426,18 @@ test("a download that is not valid Lua is refused", function()
         return 200, broken
     end
     plugin:checkForUpdate(true); accept(plugin)
-    eq(H.read(H.dir .. "bobobooks_core.lua"), H.core_source)
+    eq(H.read(H.dir .. "mochil_core.lua"), H.core_source)
 end)
 
 test("an update that cannot be written leaves the plugin as it was", function()
     local plugin = H.newPlugin()
     offer("9.9.9")
-    os.execute("chmod a-w " .. H.dir); os.execute("rm -f " .. H.dir .. "bobobooks_core.lua.new")
+    os.execute("chmod a-w " .. H.dir); os.execute("rm -f " .. H.dir .. "mochil_core.lua.new")
     local probe = io.open(H.dir .. "probe", "w")
     if probe then probe:close(); os.remove(H.dir .. "probe"); os.execute("chmod u+w " .. H.dir); return end -- running as root: cannot make a read-only folder
     plugin:checkForUpdate(true); accept(plugin)
     os.execute("chmod u+w " .. H.dir)
-    eq(H.read(H.dir .. "bobobooks_core.lua"), H.core_source)
+    eq(H.read(H.dir .. "mochil_core.lua"), H.core_source)
 end)
 
 test("the same or an older version is not offered", function()
@@ -455,13 +455,13 @@ test("an update that needs a newer loader asks for a fresh install", function()
     offer("9.9.9", {loader_api = 2})
     plugin:checkForUpdate(true)
     eq(H.shown[#H.shown].ok_callback, nil)
-    eq(H.read(H.dir .. "bobobooks_core.lua"), H.core_source)
+    eq(H.read(H.dir .. "mochil_core.lua"), H.core_source)
 end)
 
 test("code is only downloaded over https", function()
     local plugin = H.newPlugin()
     offer("9.9.9")
-    local config = require("bobobooks_config")
+    local config = require("mochil_config")
     config.server_url = "http://books.example.com"
     plugin:checkForUpdate(true)
     eq(#H.requests, 0)
@@ -472,7 +472,7 @@ end)
 test("executable updates are never fetched over plain http", function()
     local plugin = H.newPlugin()
     offer("9.9.9")
-    local config = require("bobobooks_config")
+    local config = require("mochil_config")
     config.server_url = "http://192.0.2.10:8099"
     plugin:checkForUpdate(true)
     eq(#H.requests, 0, "a local network does not authenticate executable code")
@@ -496,29 +496,29 @@ end)
 test("an automatic check runs at most once a day and ignores the old off switch", function()
     local plugin = H.newPlugin()
     offer("9.9.9")
-    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
+    G_reader_settings:saveSetting("mochil_update_checked_at", 0)
     plugin:maybeCheckForUpdate()
     eq(#H.requests, 1)
     plugin:maybeCheckForUpdate()
     eq(#H.requests, 1, "the second check the same day should not ask again")
-    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
-    G_reader_settings:saveSetting("bobobooks_auto_update_check", false)
+    G_reader_settings:saveSetting("mochil_update_checked_at", 0)
+    G_reader_settings:saveSetting("mochil_auto_update_check", false)
     plugin:maybeCheckForUpdate()
     eq(#H.requests, 2, "a stored 'off' from an older version no longer stops the daily check")
-    G_reader_settings:saveSetting("bobobooks_auto_update_check", nil)
+    G_reader_settings:saveSetting("mochil_auto_update_check", nil)
 end)
 
 test("an automatic check that fails waits hours before trying again", function()
     local plugin = H.newPlugin()
     H.respond = function() return 500, "" end
-    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
+    G_reader_settings:saveSetting("mochil_update_checked_at", 0)
     plugin:maybeCheckForUpdate()
     eq(#H.requests, 1)
     plugin:maybeCheckForUpdate()
     plugin:maybeCheckForUpdate()
     eq(#H.requests, 1, "every book opened must not retry a failing check")
     -- A failed attempt is stored as "18 hours ago", so the next try is due 6 hours later; simulate 7 hours passing.
-    G_reader_settings:saveSetting("bobobooks_update_checked_at", os.time() - 64800 - 7 * 3600)
+    G_reader_settings:saveSetting("mochil_update_checked_at", os.time() - 64800 - 7 * 3600)
     plugin:maybeCheckForUpdate()
     eq(#H.requests, 2, "after the back-off it tries again")
 end)
@@ -526,11 +526,11 @@ end)
 test("an automatic check announces an update quietly, once", function()
     local plugin = H.newPlugin()
     offer("9.9.9")
-    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
-    G_reader_settings:saveSetting("bobobooks_update_announced", nil)
+    G_reader_settings:saveSetting("mochil_update_checked_at", 0)
+    G_reader_settings:saveSetting("mochil_update_announced", nil)
     plugin:maybeCheckForUpdate()
     eq(#H.shown, 1); eq(H.shown[1].ok_callback, nil, "it must not interrupt reading with a question")
-    G_reader_settings:saveSetting("bobobooks_update_checked_at", 0)
+    G_reader_settings:saveSetting("mochil_update_checked_at", 0)
     plugin:maybeCheckForUpdate()
     eq(#H.shown, 1, "the same version is announced only once")
 end)
@@ -543,10 +543,10 @@ end)
 
 -- ===== the loader that starts the plugin =====
 local function loaderFolder(core, backup)
-    local dir = os.tmpname(); os.remove(dir); assert(os.execute("mkdir -p " .. dir)); dir = dir .. "/"
+    local dir = H.tmpdir(); dir = dir .. "/"
     H.write(dir .. "main.lua", H.read(arg[0]:gsub("[^/]*$", "") .. "../main.lua"))
-    if core then H.write(dir .. "bobobooks_core.lua", core) end
-    if backup then H.write(dir .. "bobobooks_core.lua.bak", backup) end
+    if core then H.write(dir .. "mochil_core.lua", core) end
+    if backup then H.write(dir .. "mochil_core.lua.bak", backup) end
     return dir
 end
 local function startLoader(dir)
@@ -575,12 +575,12 @@ end)
 
 test("an update that is installed but not running is visible in the menu", function()
     local plugin = H.newPlugin()
-    G_reader_settings:saveSetting("bobobooks_installed_version", "9.9.9")
+    G_reader_settings:saveSetting("mochil_installed_version", "9.9.9")
     local entries = plugin:menuEntries()
     local text
     for _, entry in ipairs(entries) do if entry.text_func then local t = entry.text_func(); if t:find("not running", 1, true) then text = t end end end
     assert(text, "a pending update that did not take effect should be noticeable")
-    G_reader_settings:saveSetting("bobobooks_installed_version", nil)
+    G_reader_settings:saveSetting("mochil_installed_version", nil)
 end)
 
 test("the menu offers highlight export actions, book-scoped ones gated on an open book", function()
@@ -598,9 +598,9 @@ end)
 test("push, pull and sync-highlights are registered as gesture-bindable Dispatcher actions", function()
     local plugin = H.newPlugin()
     plugin:onDispatcherRegisterActions()
-    local push = H.registered_actions["bobobooks_push"]
-    local pull = H.registered_actions["bobobooks_pull"]
-    local sync = H.registered_actions["bobobooks_sync_highlights"]
+    local push = H.registered_actions["mochil_push"]
+    local pull = H.registered_actions["mochil_pull"]
+    local sync = H.registered_actions["mochil_sync_highlights"]
     assert(push and push.event and push.general == true, "push must be a general, gesture-bindable action")
     assert(pull and pull.event and pull.general == true, "pull must be a general, gesture-bindable action")
     assert(sync and sync.event and sync.general == true, "sync highlights must be a general, gesture-bindable action")
@@ -609,23 +609,23 @@ end)
 test("the Dispatcher-registered events trigger the matching push/pull/sync action", function()
     local plugin = H.newPlugin()
     plugin:onDispatcherRegisterActions()
-    plugin["on" .. H.registered_actions["bobobooks_push"].event](plugin)
+    plugin["on" .. H.registered_actions["mochil_push"].event](plugin)
     eq(H.requests[#H.requests].method, "PUT", "the push gesture must push")
     H.respond = function() return 200, H.encode{position = {koreader_locator = "/body/DocFragment[1]/p[1]", updated_at = 1, fraction = 0.1}} end
-    plugin["on" .. H.registered_actions["bobobooks_pull"].event](plugin)
+    plugin["on" .. H.registered_actions["mochil_pull"].event](plugin)
     eq(H.events[#H.events] and H.events[#H.events].name, "GotoXPointer", "the pull gesture must pull")
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision = 1, applied = {}} end
         return 200, H.encode{revision = 1, applied = {}, conflicts = {}}
     end
-    plugin["on" .. H.registered_actions["bobobooks_sync_highlights"].event](plugin)
+    plugin["on" .. H.registered_actions["mochil_sync_highlights"].event](plugin)
     assert(fired("/annotations/"), "the sync-highlights gesture must sync annotations")
 end)
 
 test("the reader-ready hook adds a 'Sync to Mochil' button to the highlight popup", function()
     local plugin = H.newPlugin()
     plugin:onReaderReady()
-    local register = H.highlight_dialog_buttons["bobobooks_sync_highlight"]
+    local register = H.highlight_dialog_buttons["mochil_sync_highlight"]
     assert(register, "a highlight dialog button must be registered on reader ready")
     local button = register()
     assert(button and button.text and type(button.callback) == "function", "the registered entry must be a usable button")
@@ -641,7 +641,7 @@ test("the highlight popup button is not registered when the reader has no highli
     local plugin, ui = H.newPlugin()
     ui.highlight = nil
     plugin:onReaderReady()
-    eq(H.highlight_dialog_buttons["bobobooks_sync_highlight"], nil)
+    eq(H.highlight_dialog_buttons["mochil_sync_highlight"], nil)
 end)
 
 
@@ -655,7 +655,7 @@ test("a broken new core falls back to the previous one and heals itself", functi
     local dir = loaderFolder("this is not lua (((", H.core_source_for_loader())
     local class = startLoader(dir)
     eq(type(class.push), "function", "the previous core should have been used")
-    eq(H.read(dir .. "bobobooks_core.lua"), H.core_source_for_loader(), "the working core was not put back")
+    eq(H.read(dir .. "mochil_core.lua"), H.core_source_for_loader(), "the working core was not put back")
 end)
 
 test("a core that loads but is not a plugin falls back too", function()
@@ -667,16 +667,16 @@ test("with nothing usable the loader offers a reinstall instead of failing", fun
     local class = startLoader(loaderFolder("garbage (((", "more garbage ((("))
     local menu = {}
     class.addToMainMenu({}, menu)
-    assert(menu.bobobooks and menu.bobobooks.text:find("reinstall", 1, true), "no reinstall entry")
+    assert(menu.mochil and menu.mochil.text:find("reinstall", 1, true), "no reinstall entry")
 end)
 
 -- ===== the top-bar tab =====
 -- KOReader builds its tabs in setUpdateItemTable; the plugin adds one after the search tab once that has run.
 local function freshMenus()
-    local BoboBooks = getmetatable(H.newPlugin()).__index
-    BoboBooks.hooked = nil
+    local Mochil = getmetatable(H.newPlugin()).__index
+    Mochil.hooked = nil
     for module in pairs(H.menus) do H.menus[module] = nil; package.loaded[module] = nil end
-    return BoboBooks
+    return Mochil
 end
 local function openMenu(module)
     local menu = setmetatable({}, {__index = require(module)})
@@ -685,14 +685,14 @@ local function openMenu(module)
 end
 local function iconsOf(menu) local icons = {} for _, tab in ipairs(menu.tab_item_table) do icons[#icons + 1] = tab.icon end return icons end
 
-test("BoboBooks gets its own tab right after search, in both menus", function()
+test("Mochil gets its own tab right after search, in both menus", function()
     freshMenus()
     local plugin = H.newPlugin(); plugin:init()
     for module, tabs in pairs{["apps/filemanager/filemanagermenu"] = "appbar.search", ["apps/reader/modules/readermenu"] = "appbar.search"} do
         local menu = openMenu(module)
         local icons = iconsOf(menu)
         for position, icon in ipairs(icons) do
-            if icon == tabs then eq(menu.tab_item_table[position + 1].bobobooks_tab, true, module .. ": not next to search") end
+            if icon == tabs then eq(menu.tab_item_table[position + 1].mochil_tab, true, module .. ": not next to search") end
         end
         eq(#icons, #H.menuTabs[module] + 1, module .. ": exactly one tab should be added")
     end
@@ -704,13 +704,13 @@ test("rebuilding the menu does not add a second tab", function()
     local menu = openMenu("apps/filemanager/filemanagermenu")
     menu:setUpdateItemTable(); menu:setUpdateItemTable()
     local count = 0
-    for _, tab in ipairs(menu.tab_item_table) do if tab.bobobooks_tab then count = count + 1 end end
+    for _, tab in ipairs(menu.tab_item_table) do if tab.mochil_tab then count = count + 1 end end
     eq(count, 1)
     local again = H.newPlugin(); again:init()
     eq(#iconsOf(openMenu("apps/filemanager/filemanagermenu")), #H.menuTabs["apps/filemanager/filemanagermenu"] + 1, "a second plugin instance must not wrap the menu twice")
 end)
 
-test("tapping the tab closes KOReader's menu and opens the BoboBooks page", function()
+test("tapping the tab closes KOReader's menu and opens the Mochil page", function()
     freshMenus()
     local plugin = H.newPlugin(); plugin:init()
     H.respond = function() return 200, H.encode{account = "kevin", books = 5758, series = 1191, authors = 1118, collections = 1, continue = {}} end
@@ -718,7 +718,7 @@ test("tapping the tab closes KOReader's menu and opens the BoboBooks page", func
     local closed = false
     menu.onCloseFileManagerMenu = function() closed = true end
     local tab
-    for _, candidate in ipairs(menu.tab_item_table) do if candidate.bobobooks_tab then tab = candidate end end
+    for _, candidate in ipairs(menu.tab_item_table) do if candidate.mochil_tab then tab = candidate end end
     assert(tab and tab.callback, "the tab should do something when tapped")
     tab.callback()
     eq(closed, true, "KOReader's own menu should close first")
@@ -734,8 +734,8 @@ test("a KOReader whose menu cannot be wrapped keeps the entries under Tools", fu
     local plugin = H.newPlugin(); plugin:init()
     local menu = {}
     plugin:addToMainMenu(menu)
-    eq(menu.bobobooks_tools.sorting_hint, "tools")
-    assert(#menu.bobobooks_tools.sub_item_table > 3)
+    eq(menu.mochil_tools.sorting_hint, "tools")
+    assert(#menu.mochil_tools.sub_item_table > 3)
     H.installMenus()
 end)
 
@@ -754,9 +754,9 @@ test("the icon is installed, and used only once KOReader can see it", function()
     local plugin = H.newPlugin()
     local first = plugin.prepareIcon()
     eq(first, "book.opened", "the first run has to use a built-in icon")
-    local path = H.datadir .. "/icons/bobobooks.svg"
+    local path = H.datadir .. "/icons/mochil.svg"
     assert((H.read(path) or ""):find("<svg", 1, true), "the icon file was not written")
-    eq(plugin.prepareIcon(), "bobobooks", "once the folder existed at start, the BoboBooks icon is used")
+    eq(plugin.prepareIcon(), "mochil", "once the folder existed at start, the Mochil icon is used")
     H.write(path, "stale")
     plugin.prepareIcon()
     assert(H.read(path):find("<svg", 1, true), "an out-of-date icon was not refreshed")
@@ -810,7 +810,7 @@ test("the plugin loads and works on a Lua 5.1 runtime without table.pack and tab
         eq(#H.requests, 1, "a push should still be sent")
         local menu = {}
         plugin:addToMainMenu(menu)
-        assert(menu.bobobooks_tools, "the menu entry should still be registered")
+        assert(menu.mochil_tools, "the menu entry should still be registered")
     end)
     table.pack, table.unpack = pack, unpack51
     rawset(_G, "unpack", nil)
@@ -884,8 +884,8 @@ local function pageText(widget)
 end
 local function openHome(plugin, respond, plain)
     -- The tests below are about the designed page unless they ask for the plain list.
-    G_reader_settings:saveSetting("bobobooks_designed_page", not plain)
-    G_reader_settings:saveSetting("bobobooks_page_pending", false)
+    G_reader_settings:saveSetting("mochil_designed_page", not plain)
+    G_reader_settings:saveSetting("mochil_page_pending", false)
     H.respond = respond
     plugin:showHome()
     return H.shown[#H.shown]
@@ -1332,7 +1332,7 @@ test("small portrait and landscape screens use the paginated home without changi
         local page = openHome(H.newPlugin(), function() return 200, H.encode{continue = {{title="Visible", authors={}}}} end)
         assert(page.item_table, "small screen must use paginated list")
         assert(pageText(page):find("Visible", 1, true))
-        eq(G_reader_settings:readSetting("bobobooks_designed_page"), true)
+        eq(G_reader_settings:readSetting("mochil_designed_page"), true)
     end
     screen.getWidth, screen.getHeight = oldWidth, oldHeight
 end)
@@ -1382,7 +1382,7 @@ end)
 
 test("the plain list is the default; the designed page has to be switched on", function()
     local plugin = H.newPlugin()
-    G_reader_settings:saveSetting("bobobooks_designed_page", nil)
+    G_reader_settings:saveSetting("mochil_designed_page", nil)
     H.respond = function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end
     plugin:showHome()
     assert(H.shown[#H.shown].item_table, "the default page should be the plain list")
@@ -1391,11 +1391,11 @@ end)
 test("the designed page is marked pending while it is drawn and cleared once it has been on screen", function()
     local plugin = H.newPlugin()
     openHome(plugin, function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end)
-    eq(G_reader_settings:readSetting("bobobooks_page_pending"), true, "it must be marked before it is drawn")
+    eq(G_reader_settings:readSetting("mochil_page_pending"), true, "it must be marked before it is drawn")
     local cleared = false
     for _, task in ipairs(H.scheduled) do if task.seconds == 3 then task.fn(); cleared = true end end
     assert(cleared, "nothing clears the mark once the page is up")
-    eq(G_reader_settings:readSetting("bobobooks_page_pending"), false)
+    eq(G_reader_settings:readSetting("mochil_page_pending"), false)
 end)
 
 test("an old refresh timer cannot clear the new page's pending marker", function()
@@ -1405,25 +1405,25 @@ test("an old refresh timer cannot clear the new page's pending marker", function
     for _, task in ipairs(H.scheduled) do if task.seconds == 3 then old = task.fn end end
     plugin:showHome(true)
     old()
-    eq(G_reader_settings:readSetting("bobobooks_page_pending"), true, "the new draw still needs protection")
+    eq(G_reader_settings:readSetting("mochil_page_pending"), true, "the new draw still needs protection")
 end)
 
 test("closing the designed page before its timer does not trigger recovery on restart", function()
     local plugin = H.newPlugin()
     local page = openHome(plugin, function() return 200, H.encode{books=1, continue={}} end)
     page:onCloseWidget()
-    eq(G_reader_settings:readSetting("bobobooks_page_pending"), false, "a clean close clears the marker")
+    eq(G_reader_settings:readSetting("mochil_page_pending"), false, "a clean close clears the marker")
     local restarted = H.newPlugin()
     restarted:showHome()
     assert(not H.shown[#H.shown].item_table, "a clean close keeps the designed page")
 end)
 
 test("an interrupted page falls back without erasing the preference, and retries after restart", function()
-    G_reader_settings:saveSetting("bobobooks_designed_page", true)
-    G_reader_settings:saveSetting("bobobooks_page_pending", true)
+    G_reader_settings:saveSetting("mochil_designed_page", true)
+    G_reader_settings:saveSetting("mochil_page_pending", true)
     local plugin = H.newPlugin(); plugin:init()
-    eq(G_reader_settings:readSetting("bobobooks_designed_page"), true, "recovery must not overwrite user choice")
-    eq(G_reader_settings:readSetting("bobobooks_designed_page_crashed"), true)
+    eq(G_reader_settings:readSetting("mochil_designed_page"), true, "recovery must not overwrite user choice")
+    eq(G_reader_settings:readSetting("mochil_designed_page_crashed"), true)
     H.respond = function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end
     plugin:showHome()
     assert(H.shown[#H.shown].item_table, "the recovery instance uses the plain list")
@@ -1433,9 +1433,9 @@ end)
 
 test("changing the home preference flushes it for restart", function()
     local plugin = H.newPlugin()
-    G_reader_settings:saveSetting("bobobooks_designed_page", false)
+    G_reader_settings:saveSetting("mochil_designed_page", false)
     local flushed
-    G_reader_settings.flush = function() flushed = G_reader_settings:readSetting("bobobooks_designed_page") end
+    G_reader_settings.flush = function() flushed = G_reader_settings:readSetting("mochil_designed_page") end
     for _, entry in ipairs(plugin:menuEntries()) do
         if entry.text and entry.text:find("Designed home page", 1, true) then entry.callback(); break end
     end
@@ -1445,7 +1445,7 @@ end)
 
 test("the plugin settings offer the designed page as a switch", function()
     local plugin = H.newPlugin()
-    G_reader_settings:saveSetting("bobobooks_designed_page", false)
+    G_reader_settings:saveSetting("mochil_designed_page", false)
     local entry
     for _, candidate in ipairs(plugin:menuEntries()) do if candidate.text and candidate.text:find("Designed home page", 1, true) then entry = candidate end end
     assert(entry, "no switch for the designed page")
@@ -1482,7 +1482,7 @@ end)
 
 test("a switch on the settings page flips, shows On or Off, and the page stays open", function()
     local plugin = H.newPlugin()
-    G_reader_settings:saveSetting("bobobooks_designed_page", false)
+    G_reader_settings:saveSetting("mochil_designed_page", false)
     plugin:showSettingsPage()
     local page = H.shown[#H.shown]
     local row
@@ -1493,7 +1493,7 @@ test("a switch on the settings page flips, shows On or Off, and the page stays o
     page:onMenuSelect(row)
     eq(#H.closed, closed, "flipping a switch must not close the page")
     eq(row.mandatory_func(), "On")
-    eq(G_reader_settings:readSetting("bobobooks_designed_page"), true)
+    eq(G_reader_settings:readSetting("mochil_designed_page"), true)
 end)
 
 test("a group of choices opens inside the page and marks the one in use", function()
@@ -1523,7 +1523,7 @@ end
 
 test("automatic push offers four choices and every stored value is read as itself", function()
     for _, stored in ipairs({"close", "chapter", "page", "manual"}) do
-        G_reader_settings:saveSetting("bobobooks_sync_policy", stored)
+        G_reader_settings:saveSetting("mochil_sync_policy", stored)
         local plugin = H.newPlugin()
         eq(plugin:syncPolicy(), stored)
         plugin:showSettingsPage()
@@ -1534,30 +1534,30 @@ test("automatic push offers four choices and every stored value is read as itsel
         local checked = 0
         for _, choice in ipairs(group.sub_item_table) do if choice.checked_func() then checked = checked + 1 end end
         eq(checked, 1)
-        eq(G_reader_settings:readSetting("bobobooks_sync_policy"), stored)
+        eq(G_reader_settings:readSetting("mochil_sync_policy"), stored)
         local legacy = plugin:menuEntries()
         local sub
         for _, entry in ipairs(legacy) do if entry.text == "Automatic push" then sub = entry.sub_item_table end end
         eq(#sub, 4, "the legacy menu offers the same four")
         eq(sub[2].text, "After changing chapter"); eq(sub[3].text, "After every page")
     end
-    G_reader_settings:saveSetting("bobobooks_sync_policy", "page")
+    G_reader_settings:saveSetting("mochil_sync_policy", "page")
     eq(H.newPlugin():showSettingsPage(), nil)
     eq(rowNamed(H.shown[#H.shown], "Automatic push").mandatory_func(), "After every page")
-    G_reader_settings:saveSetting("bobobooks_sync_policy", "nonsense")
+    G_reader_settings:saveSetting("mochil_sync_policy", "nonsense")
     eq(H.newPlugin():syncPolicy(), "close", "unknown values fall back to close")
-    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+    G_reader_settings:saveSetting("mochil_sync_policy", nil)
     eq(H.newPlugin():syncPolicy(), "close")
     local plugin = H.newPlugin()
     plugin:setSyncPolicy("page")
-    eq(G_reader_settings:readSetting("bobobooks_sync_policy"), "page")
+    eq(G_reader_settings:readSetting("mochil_sync_policy"), "page")
     plugin:setSyncPolicy("chapter")
-    eq(G_reader_settings:readSetting("bobobooks_sync_policy"), "chapter")
-    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+    eq(G_reader_settings:readSetting("mochil_sync_policy"), "chapter")
+    G_reader_settings:saveSetting("mochil_sync_policy", nil)
 end)
 
 test("every page: a page turn pushes once after a pause, only when online and not manual", function()
-    G_reader_settings:saveSetting("bobobooks_sync_policy", "page")
+    G_reader_settings:saveSetting("mochil_sync_policy", "page")
     local plugin = H.newPlugin()
     H.respond = function() return 200, H.encode{ok = true} end
     H.requests, H.scheduled = {}, {}
@@ -1580,11 +1580,11 @@ test("every page: a page turn pushes once after a pause, only when online and no
     eq(#H.scheduled, 0, "manual schedules nothing mid-read")
     runScheduled()
     eq(pushes(), 0)
-    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+    G_reader_settings:saveSetting("mochil_sync_policy", nil)
 end)
 
 test("every chapter: only crossing into another chapter pushes", function()
-    G_reader_settings:saveSetting("bobobooks_sync_policy", "chapter")
+    G_reader_settings:saveSetting("mochil_sync_policy", "chapter")
     local fragment = 1
     local plugin = H.newPlugin()
     plugin.ui.document.getXPointer = function() return "/body/DocFragment[" .. fragment .. "]/p[1]" end
@@ -1611,12 +1611,12 @@ test("every chapter: only crossing into another chapter pushes", function()
     plugin.ui.document.info.has_pages = true
     plugin:onPageUpdate()
     eq(#H.scheduled, 0)
-    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+    G_reader_settings:saveSetting("mochil_sync_policy", nil)
 end)
 
 test("closing the book schedules nothing mid-read and still pushes the final position", function()
     for _, stored in ipairs({"close", "chapter", "page"}) do
-        G_reader_settings:saveSetting("bobobooks_sync_policy", stored)
+        G_reader_settings:saveSetting("mochil_sync_policy", stored)
         local plugin = H.newPlugin()
         H.respond = function() return 200, H.encode{ok = true} end
         H.requests, H.scheduled = {}, {}
@@ -1628,12 +1628,12 @@ test("closing the book schedules nothing mid-read and still pushes the final pos
         plugin:onSuspend()
         assert(pushes() >= 1, stored .. ": suspend must push")
     end
-    G_reader_settings:saveSetting("bobobooks_sync_policy", "manual")
+    G_reader_settings:saveSetting("mochil_sync_policy", "manual")
     local plugin = H.newPlugin()
     H.requests = {}
     plugin:onCloseDocument(); plugin:onSuspend()
     eq(pushes(), 0)
-    G_reader_settings:saveSetting("bobobooks_sync_policy", nil)
+    G_reader_settings:saveSetting("mochil_sync_policy", nil)
 end)
 
 test("the settings page keeps only real settings and still has the actions that have no other way in", function()
@@ -1677,7 +1677,7 @@ test("a page that cannot be drawn is caught before it is shown, and the reason i
     package.preload["ui/widget/container/inputcontainer"] = real
     package.loaded["ui/widget/container/inputcontainer"] = nil
     assert(page.item_table, "an undrawable page must not be shown")
-    local reason = G_reader_settings:readSetting("bobobooks_designed_page_error")
+    local reason = G_reader_settings:readSetting("mochil_designed_page_error")
     assert(reason and reason:find("drawing", 1, true), "the reason should be kept for the install details")
     plugin:showInstallDetails()
     assert(H.shown[#H.shown].text:find("could not be drawn", 1, true) and H.shown[#H.shown].text:find("drawing", 1, true))
@@ -1703,7 +1703,7 @@ end)
 test("the designed page has no version footer (it is under Plugin version)", function()
     local plugin = H.newPlugin()
     local text = pageText(openHome(plugin, function() return 200, H.encode{account = "kevin", books = 5, series = 1, authors = 1, collections = 0, continue = {}} end))
-    assert(not text:find("BoboBooks " .. plugin.release, 1, true), "the footer is back:\n" .. text)
+    assert(not text:find("Mochil " .. plugin.release, 1, true), "the footer is back:\n" .. text)
 end)
 
 -- ===== browsing the library and downloading =====
@@ -1726,9 +1726,9 @@ local function browseServer(responses)
     end
 end
 local function downloadFolder()
-    local folder = os.tmpname(); os.remove(folder); os.execute("mkdir -p " .. folder)
-    G_reader_settings:saveSetting("bobobooks_download_dir", folder)
-    G_reader_settings:saveSetting("bobobooks_download_layout", nil)
+    local folder = H.tmpdir()
+    G_reader_settings:saveSetting("mochil_download_dir", folder)
+    G_reader_settings:saveSetting("mochil_download_layout", nil)
     return folder
 end
 
@@ -2246,7 +2246,7 @@ test("identical catalogue ids on different servers never open the other server's
     H.respond = function() return 200, "SERVER ONE" end
     plugin:downloadBook(neuromancer)
     H.scheduled[#H.scheduled].fn()
-    require("bobobooks_config").server_url = "https://different-server.test"
+    require("mochil_config").server_url = "https://different-server.test"
     plugin:openBook(neuromancer)
     eq(#H.opened, 0, "opened a book owned by a different server")
     assert(H.findButton(H.shown[#H.shown].buttons, "Download"))
@@ -2262,7 +2262,7 @@ test("unowned and legacy-owned files are left untouched rather than claimed", fu
     plugin:openBook(neuromancer)
     eq(#H.opened, 0)
     assert(H.findButton(H.shown[#H.shown].buttons, "Download"))
-    G_reader_settings:saveSetting("bobobooks_download_owners", {[path]="books\0n1"})
+    G_reader_settings:saveSetting("mochil_download_owners", {[path]="books\0n1"})
     H.respond = function() return 200, "NEW" end
     plugin:downloadBook(neuromancer)
     H.scheduled[#H.scheduled].fn()
@@ -2290,7 +2290,7 @@ test("an empty 200 response is rejected instead of being saved and owned as a bo
     plugin:downloadBook(neuromancer)
     H.scheduled[#H.scheduled].fn()
     eq(H.read(root .. "/William Gibson/Neuromancer.epub"), nil, "an empty body must never be saved as a book")
-    local owners = G_reader_settings:readSetting("bobobooks_download_owners") or {}
+    local owners = G_reader_settings:readSetting("mochil_download_owners") or {}
     local owned = false
     for _, owner in pairs(owners) do if owner == "books\0neuromancer" then owned = true end end
     eq(owned, false, "an empty body must never be recorded as an owned download")
@@ -2336,7 +2336,7 @@ end)
 
 test("the notes & wiki menu offers an enable toggle, and hides the read action until turned on", function()
     local plugin = H.newPlugin()
-    G_reader_settings:saveSetting("bobobooks_wiki_enabled", nil)
+    G_reader_settings:saveSetting("mochil_wiki_enabled", nil)
     local function wikiMenu(entries)
         for _, entry in ipairs(entries) do if entry.text == "Notes & wiki" then return entry end end
     end
@@ -2359,7 +2359,7 @@ test("the notes & wiki menu offers an enable toggle, and hides the read action u
     assert(not toggle.checked_func(), "toggling again must turn it off")
     notes = wikiMenu(plugin:menuEntries())
     assert(not findItem(notes.sub_item_table, "Read my notes"), "the read action must disappear once disabled again")
-    G_reader_settings:saveSetting("bobobooks_wiki_enabled", nil)
+    G_reader_settings:saveSetting("mochil_wiki_enabled", nil)
 end)
 
 test("Read my notes on this device downloads and opens the rendered HTML", function()
@@ -2449,7 +2449,7 @@ test("a downloaded book is marked in the list", function()
     local plugin = H.newPlugin()
     os.execute("mkdir -p '" .. root .. "/William Gibson'")
     H.write(root .. "/William Gibson/Neuromancer.epub", "x")
-    G_reader_settings:saveSetting("bobobooks_download_owners", {[root .. "/William Gibson/Neuromancer.epub"]=require("ffi/sha2").md5("https://books.test") .. "\0books\0n1"})
+    G_reader_settings:saveSetting("mochil_download_owners", {[root .. "/William Gibson/Neuromancer.epub"]=require("ffi/sha2").md5("https://books.test") .. "\0books\0n1"})
     H.respond = browseServer{["kind=books"] = {kind = "books", total = 2, books = {dune, neuromancer}}}
     plugin:showBrowse{kind = "books", title = "Library"}
     local list = H.shown[#H.shown]
@@ -2472,7 +2472,7 @@ end)
 
 test("the download folder and layout are settings; the folder picker saves the choice", function()
     local plugin = H.newPlugin()
-    G_reader_settings:saveSetting("bobobooks_download_dir", nil)
+    G_reader_settings:saveSetting("mochil_download_dir", nil)
     G_reader_settings:saveSetting("home_dir", "/sdcard/Books/")
     eq(getmetatable(plugin).__index.downloadRoot(), "/sdcard/Books/Mochil")
     local entries = plugin:menuEntries()
@@ -2560,7 +2560,7 @@ test("tapping Continue reading offers a download, or opens the book when it is a
         assert(dialog.buttons and H.findButton(dialog.buttons, "Download"), "a book that is not here yet offers Download")
         os.execute("mkdir -p '" .. root .. "/William Gibson'")
         H.write(root .. "/William Gibson/Neuromancer.epub", "x")
-        G_reader_settings:saveSetting("bobobooks_download_owners", {[root .. "/William Gibson/Neuromancer.epub"]=require("ffi/sha2").md5("https://books.test") .. "\0books\0n1"})
+        G_reader_settings:saveSetting("mochil_download_owners", {[root .. "/William Gibson/Neuromancer.epub"]=require("ffi/sha2").md5("https://books.test") .. "\0books\0n1"})
         tap()
         eq(H.opened[#H.opened], root .. "/William Gibson/Neuromancer.epub")
     end
@@ -2747,7 +2747,7 @@ test("a highlight uploaded from another reader is imported, not filtered out", f
     end
     plugin:syncAnnotations(false)
     eq(#ui.annotation.annotations, 1, "a highlight made on another reader must be imported")
-    eq(ui.annotation.annotations[1].bobobooks_id, "koreader:h71")
+    eq(ui.annotation.annotations[1].mochil_id, "koreader:h71")
 end)
 
 -- A deletion made elsewhere has to reach the highlight that was created here, which only has a derived id.
@@ -2756,7 +2756,7 @@ test("a highlight made here is removed when it is deleted elsewhere", function()
     ui.annotation.annotations = {{drawer = "lighten", text = "x", pos0 = "/body/DocFragment[2]/p[1]", pos1 = "/body/DocFragment[2]/p[1]", datetime = "2026-01-01 10:00:00"}}
     local before = plugin:localAnnotations()
     local id = next(before)
-    settings.bobobooks_annotation_snapshot = {[id] = {revision = 1, signature = before[id]._signature}}
+    settings.mochil_annotation_snapshot = {[id] = {revision = 1, signature = before[id]._signature}}
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision = 2, applied = {{id = id, deleted = true, revision = 2}}} end
         return 200, H.encode{revision = 2, applied = {}}
@@ -2878,7 +2878,7 @@ test("a bookmark made on another reader appears on this one", function()
     plugin:syncAnnotations(false)
     eq(#ui.annotation.annotations, 1, "the remote bookmark was not added")
     eq(ui.annotation.annotations[1].page, 7, "the bookmark was added on the wrong page")
-    eq(ui.annotation.annotations[1].bobobooks_id, "koreader:bm", "the imported bookmark was not tagged, so it would be uploaded again")
+    eq(ui.annotation.annotations[1].mochil_id, "koreader:bm", "the imported bookmark was not tagged, so it would be uploaded again")
 end)
 
 test("a bookmark deleted elsewhere is removed here", function()
@@ -2899,7 +2899,7 @@ end)
 -- be toggled at all.
 test("a bookmark that is already on the page is left alone", function()
     local plugin, ui = H.newPlugin()
-    local items = {{page = 7, chapter = "Chapter", text = "in Chapter", bobobooks_id = "koreader:bm", bobobooks_revision = 1}}
+    local items = {{page = 7, chapter = "Chapter", text = "in Chapter", mochil_id = "koreader:bm", mochil_revision = 1}}
     ui.annotation.annotations = items
     H.respond = function(req)
         if req.method == "GET" then
@@ -2918,11 +2918,11 @@ test("deleting a bookmark tells the other device which page it was on", function
     local plugin, ui, settings = H.newPlugin()
     ui.annotation.annotations = {}
     local before = plugin:localAnnotations()
-    settings.bobobooks_annotation_snapshot = {}
+    settings.mochil_annotation_snapshot = {}
     -- One saved bookmark, then the reader removes it and a sync notices.
     ui.annotation.annotations = {{page = 7, chapter = "Chapter", text = "in Chapter"}}
     local id, bookmark = next(plugin:localAnnotations())
-    settings.bobobooks_annotation_snapshot = {[id] = {revision = 3, signature = bookmark._signature, kind = "bookmark", locators = bookmark.locators}}
+    settings.mochil_annotation_snapshot = {[id] = {revision = 3, signature = bookmark._signature, kind = "bookmark", locators = bookmark.locators}}
     ui.annotation.annotations = {}
     H.respond = function(req)
         if req.method == "GET" then return 200, H.encode{revision = 4, applied = {}} end

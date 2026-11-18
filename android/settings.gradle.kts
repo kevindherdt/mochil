@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BoboBooksAndroid"
+rootProject.name = "MochilAndroid"
 include(":app")

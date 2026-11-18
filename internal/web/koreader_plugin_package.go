@@ -12,7 +12,7 @@ import (
 
 // koReaderPluginVersion changes whenever main.lua does, so devices can tell
 // which build they run.
-const koReaderPluginVersion = "1.26.0"
+const koReaderPluginVersion = "1.27.0"
 
 // main.lua is a small loader that rarely changes; the plugin itself is the core, which a paired device can
 // replace from inside KOReader (see koReaderPluginManifest).
@@ -42,13 +42,13 @@ func buildKoReaderPlugin(serverURL, token string) ([]byte, error) {
 	var out bytes.Buffer
 	zw := zip.NewWriter(&out)
 	files := []struct{ name, body string }{
-		{"bobobooks.koplugin/_meta.lua", fmt.Sprintf(`local _ = require("gettext")
+		{"mochil.koplugin/_meta.lua", fmt.Sprintf(`local _ = require("gettext")
 return { fullname = _("Mochil Sync"), description = _("Accurate reading-position and highlight sync between KOReader and Mochil."), version = %q }
 `, koReaderPluginVersion)},
-		{"bobobooks.koplugin/bobobooks_config.lua", fmt.Sprintf("return { server_url = %q, token = %q }\n", serverURL, token)},
-		{"bobobooks.koplugin/main.lua", koReaderLoaderLua},
-		{"bobobooks.koplugin/bobobooks_core.lua", koReaderCoreLua},
-		{"bobobooks.koplugin/README.txt", "Mochil Sync\n\nExtract the bobobooks.koplugin folder into koreader/plugins/ and restart KOReader. The plugin is already paired with your server and synchronizes reading positions and highlights. You can generate and install separate packages on your Kobo, Boox, phone, and tablet; existing devices remain paired.\n\nUpdates: open Tools, then Mochil Sync, then Check for plugin update. The plugin updates itself and keeps your pairing, so you only need to install it by hand once.\n"},
+		{"mochil.koplugin/mochil_config.lua", fmt.Sprintf("return { server_url = %q, token = %q }\n", serverURL, token)},
+		{"mochil.koplugin/main.lua", koReaderLoaderLua},
+		{"mochil.koplugin/mochil_core.lua", koReaderCoreLua},
+		{"mochil.koplugin/README.txt", "Mochil Sync\n\nExtract the mochil.koplugin folder into koreader/plugins/ and restart KOReader. The plugin is already paired with your server and synchronizes reading positions and highlights. You can generate and install separate packages on your Kobo, Boox, phone, and tablet; existing devices remain paired.\n\nUpdates: open Tools, then Mochil Sync, then Check for plugin update. The plugin updates itself and keeps your pairing, so you only need to install it by hand once.\n"},
 	}
 	for _, file := range files {
 		f, err := zw.CreateHeader(&zip.FileHeader{Name: file.name, Method: zip.Deflate, Modified: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})

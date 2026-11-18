@@ -27,10 +27,10 @@ dirs=(
   .github cmd internal
   android/app/src android/gradle android/gradle.properties android/gradlew android/gradlew.bat
   android/build.gradle.kts android/settings.gradle.kts android/lint.xml android/gradle.properties
-  config contracts deployment docs example nix scripts screenshots
+  config contracts deployment example nix scripts screenshots
 )
 root_files=(
-  .gitignore .env.example CONTRIBUTING.md Containerfile Containerfile.calibre Containerfile.narration
+  .gitignore .env.example CHANGELOG.md VERSION CONTRIBUTING.md docs/RELEASING.md Containerfile Containerfile.calibre Containerfile.narration
   DESIGN.md LICENSE PRODUCT.md README.md SECURITY.md THIRD_PARTY_NOTICES.md TRADEMARK.md
   compose.calibre.yaml compose.narration.yaml compose.yaml
   go.mod go.sum package.json package-lock.json
@@ -61,6 +61,7 @@ for d in "${dirs[@]}"; do
 done
 for f in "${root_files[@]}"; do
   [[ -f $src/$f ]] || continue
+  mkdir -p "$dest/$(dirname "$f")"
   cp -p "$src/$f" "$dest/$f"
   copied=$((copied + 1))
 done

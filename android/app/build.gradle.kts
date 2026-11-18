@@ -44,15 +44,15 @@ val optimizedStoreFile = providers.environmentVariable("BOBOBOOKS_OPTIMIZED_KEYS
 val optimizedSigningReady = optimizedStoreFile.isFile
 
 android {
-    namespace = "net.kdhmedia.bobobooks"
+    namespace = "net.kdhmedia.mochil"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "net.kdhmedia.bobobooks"
+        applicationId = "net.kdhmedia.mochil"
         minSdk = 26
         targetSdk = 37
-        versionCode = 426
-        versionName = "2026.11.143"
+        versionCode = 427
+        versionName = "2026.11.144"
     }
     flavorDimensions += "distribution"
     productFlavors {
@@ -71,6 +71,14 @@ android {
         buildConfig = true
     }
     testOptions.unitTests.isIncludeAndroidResources = true
+    // The JVM ignores TMPDIR, so Robolectric's native runtime (fonts, ICU, ~160 MB per run) and every
+    // test's temp dir land in java.io.tmpdir — /tmp, which is a tmpfs on the build box, i.e. host RAM.
+    // scripts/android.sh passes -PtestTmpDir=<disk path> to keep them off it.
+    providers.gradleProperty("testTmpDir").orNull?.let { tmp ->
+        tasks.withType<Test>().configureEach {
+            jvmArgs("-Djava.io.tmpdir=$tmp")
+        }
+    }
     sourceSets.getByName("test").resources.directories.add(rootProject.file("../contracts").path)
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -111,7 +119,7 @@ android {
 
 val verifyReleaseSigning by tasks.registering(VerifyReleaseSigning::class) {
     group = "verification"
-    description = "Fails release packaging unless all BoboBooks signing environment variables are present."
+    description = "Fails release packaging unless all Mochil signing environment variables are present."
     ready.set(releaseSigningReady)
     storePath.set(releaseStoreFile.orEmpty())
 }

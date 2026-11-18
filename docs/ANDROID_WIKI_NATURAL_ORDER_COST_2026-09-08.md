@@ -24,5 +24,5 @@ uses the previous per-comparison tokenization; new path includes hierarchy setup
 
 This is a synthetic JVM sorting improvement, not measured Android frame time,
 whole-vault load speed, or memory reduction. No timing threshold gates tests.
-Command: `BOBOBOOKS_BENCHMARK_WIKI_ORDER=1 ./gradlew :app:testDirectDebugUnitTest :app:testStoreDebugUnitTest`.
+Command: `MOCHIL_BENCHMARK_WIKI_ORDER=1 ./gradlew :app:testDirectDebugUnitTest :app:testStoreDebugUnitTest`.
 Log: `/tmp/bobobooks-wiki-order-tests.log`; exact values in test XML system-out.

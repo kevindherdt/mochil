@@ -16,10 +16,10 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
-        android:label="BoboBooks"
+        android:label="Mochil"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.BoboBooks"
+        android:theme="@style/Theme.Mochil"
         android:usesCleartextTraffic="false">
         <provider
             android:name="androidx.core.content.FileProvider"

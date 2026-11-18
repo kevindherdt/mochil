@@ -1,6 +1,17 @@
 {
   "entries": [
     {
+      "component": "android",
+      "version": "2026.11.144",
+      "date": "2026-11-18",
+      "changes": [
+        "The app is Mochil end to end: its saved settings, decrypted credentials, session names and the update file all use the new name instead of the old one."
+      ],
+      "fixed": [
+        "Nothing on the device still calls itself BoboBooks, so the rename does not leave a second set of keys behind. Because the names changed, this build signs the device in once more."
+      ]
+    },
+    {
       "component": "web",
       "version": "2026.11.132",
       "date": "2026-11-18",

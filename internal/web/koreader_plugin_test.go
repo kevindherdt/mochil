@@ -99,11 +99,11 @@ func TestBuildKoReaderPluginIsPreconfigured(t *testing.T) {
 		}
 		files[file.Name] = string(content)
 	}
-	core := files["bobobooks.koplugin/bobobooks_core.lua"]
-	if core == "" || !strings.Contains(files["bobobooks.koplugin/main.lua"], "bobobooks_core.lua") {
+	core := files["mochil.koplugin/mochil_core.lua"]
+	if core == "" || !strings.Contains(files["mochil.koplugin/main.lua"], "mochil_core.lua") {
 		t.Fatal("the loader or the core is missing from the package")
 	}
-	config := files["bobobooks.koplugin/bobobooks_config.lua"]
+	config := files["mochil.koplugin/mochil_config.lua"]
 	if !strings.Contains(config, "https://books.example") || !strings.Contains(config, "secret-device-token") {
 		t.Fatal("generated plugin was not configured")
 	}
@@ -125,22 +125,22 @@ func TestBuildKoReaderPluginIsPreconfigured(t *testing.T) {
 	if !strings.Contains(core, "missing >= 2") || !strings.Contains(core, "<= 0.002") {
 		t.Fatal("KOReader highlight deletion guard or equivalent-position tolerance is missing")
 	}
-	if !strings.Contains(core, "bobobooks_sync_policy") || !strings.Contains(core, "onPageUpdate") || !strings.Contains(core, "onCloseDocument") {
+	if !strings.Contains(core, "mochil_sync_policy") || !strings.Contains(core, "onPageUpdate") || !strings.Contains(core, "onCloseDocument") {
 		t.Fatal("automatic push policies are missing")
 	}
 	if !strings.Contains(core, `resource or "progress"`) || !strings.Contains(core, `"annotations"`) {
 		t.Fatal("annotation endpoint support is missing")
 	}
-	if !strings.Contains(core, "onAnnotationsModified") || !strings.Contains(core, "bobobooks_annotation_snapshot") {
+	if !strings.Contains(core, "onAnnotationsModified") || !strings.Contains(core, "mochil_annotation_snapshot") {
 		t.Fatal("debounced revision-aware highlight synchronization is missing")
 	}
 	if !strings.Contains(core, "annotationAnchor") || !strings.Contains(core, "pos0=item.pos0") {
 		t.Fatal("KOReader highlight anchors and native locators are missing")
 	}
-	if !strings.Contains(core, "applyRemoteAnnotations") || !strings.Contains(core, "self.ui.annotation:addItem(item)") || !strings.Contains(core, "item.bobobooks_id") {
+	if !strings.Contains(core, "applyRemoteAnnotations") || !strings.Contains(core, "self.ui.annotation:addItem(item)") || !strings.Contains(core, "item.mochil_id") {
 		t.Fatal("Android-to-KOReader highlight import or stable cross-device identity is missing")
 	}
-	if !strings.Contains(core, "bobobooks_original_id") || !strings.Contains(core, "item.pos0 == pos0") {
+	if !strings.Contains(core, "mochil_original_id") || !strings.Contains(core, "item.pos0 == pos0") {
 		t.Fatal("cross-device highlight deduplication and safe unlinking are missing")
 	}
 	if !strings.Contains(core, "pcall(self.request") || !strings.Contains(core, "willRerunWhenConnected") {
@@ -257,7 +257,7 @@ func TestKoReaderPluginPackageIsDeterministicAndVersioned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if archive.File[0].Name != "bobobooks.koplugin/_meta.lua" {
+	if archive.File[0].Name != "mochil.koplugin/_meta.lua" {
 		t.Fatalf("unexpected first entry %q", archive.File[0].Name)
 	}
 	rc, _ := archive.File[0].Open()
@@ -330,7 +330,7 @@ func TestPluginUpdateManifestDescribesTheCoreItServes(t *testing.T) {
 	if manifest.SHA256 != hex.EncodeToString(sum[:]) || manifest.Size != core.Body.Len() || manifest.Version != koReaderPluginVersion || manifest.LoaderAPI != koReaderLoaderAPI {
 		t.Fatalf("manifest does not match the core: %+v", manifest)
 	}
-	if !strings.Contains(core.Body.String(), `BoboBooks.release = "`+koReaderPluginVersion+`"`) {
+	if !strings.Contains(core.Body.String(), `Mochil.release = "`+koReaderPluginVersion+`"`) {
 		t.Fatal("the core reports a different version than the server advertises; update would loop")
 	}
 }

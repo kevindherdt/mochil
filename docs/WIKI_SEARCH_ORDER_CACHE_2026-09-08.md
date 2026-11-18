@@ -12,7 +12,7 @@ Verification: Direct and Store `WikiTreeIndexTest` suites executed successfully 
 
 ## Host-JVM benchmark
 
-`WikiSearchBenchmarkTest` is opt-in via `BOBOBOOKS_BENCHMARK_WIKI=1`; ordinary tests do not impose timing thresholds. It compares the prior sorting policy with the cached index over 5,000 synthetic notes, checks matching results, warms each path ten times and reports the median of nine batches of twenty searches. The measured unit is one search, excluding tree construction and transport/rendering. Gradle run completed successfully in 3s on this development host.
+`WikiSearchBenchmarkTest` is opt-in via `MOCHIL_BENCHMARK_WIKI=1`; ordinary tests do not impose timing thresholds. It compares the prior sorting policy with the cached index over 5,000 synthetic notes, checks matching results, warms each path ten times and reports the median of nine batches of twenty searches. The measured unit is one search, excluding tree construction and transport/rendering. Gradle run completed successfully in 3s on this development host.
 
 | Query | Matches | Previous median | Cached median | Ratio |
 | --- | ---: | ---: | ---: | ---: |
@@ -22,4 +22,4 @@ Verification: Direct and Store `WikiTreeIndexTest` suites executed successfully 
 
 The initial cold comparison executing **both** implementations plus equality checking took 37.318 ms; it does not isolate the new lazy-cache startup cost. This single host-JVM run is not an Android-device latency, allocation, frame-rate or full-page speedup claim. Small differences, especially the no-result case where neither implementation sorts matches, may reflect JVM effects and measurement noise. The extra cached reference list remains the memory tradeoff.
 
-Reproduce from `android/` with `BOBOBOOKS_BENCHMARK_WIKI=1 ./gradlew :app:testDirectDebugUnitTest --tests '*WikiSearchBenchmarkTest' --rerun-tasks --console=plain`. The rerun flag prevents an up-to-date test result from being mistaken for a fresh measurement. Output is in the JUnit XML `system-out` for this test class.
+Reproduce from `android/` with `MOCHIL_BENCHMARK_WIKI=1 ./gradlew :app:testDirectDebugUnitTest --tests '*WikiSearchBenchmarkTest' --rerun-tasks --console=plain`. The rerun flag prevents an up-to-date test result from being mistaken for a fresh measurement. Output is in the JUnit XML `system-out` for this test class.
