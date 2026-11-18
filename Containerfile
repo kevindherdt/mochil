@@ -7,13 +7,13 @@ COPY . .
 # Bundle the web shell (hashed script + stylesheet); the server falls back to
 # the plain sources when this output is absent.
 RUN CGO_ENABLED=0 go run ./cmd/assetbuild
-RUN GOMAXPROCS=1 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/opdshelf ./cmd/opdshelf \
+RUN GOMAXPROCS=1 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mochil ./cmd/mochil \
     && mkdir -p /out/data \
     && chown 65532:65532 /out/data
 
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates ffmpeg mesa-dri-gallium mesa-va-gallium su-exec
-COPY --from=build /out/opdshelf /opdshelf
+COPY --from=build /out/mochil /mochil
 COPY --from=build --chown=65532:65532 /out/data /data
 COPY --chmod=0755 deployment/container-entrypoint.sh /container-entrypoint.sh
 EXPOSE 8080

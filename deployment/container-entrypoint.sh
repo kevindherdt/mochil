@@ -34,6 +34,6 @@ if [ -f /config/config.json ] && [ ! -L /config/config.json ]; then
 fi
 
 if command -v su-exec >/dev/null 2>&1; then
-  exec su-exec "$uid:$gid" /opdshelf "$@"
+  exec su-exec "$uid:$gid" /mochil "$@"
 fi
-exec gosu "$uid:$gid" /opdshelf "$@"
+exec gosu "$uid:$gid" /mochil "$@"

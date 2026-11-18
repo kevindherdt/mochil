@@ -1,4 +1,7 @@
 services:
+  # The service and volume keep the pre-rename names on purpose: renaming a named volume makes
+  # Docker create a new empty one, and this container is the live library. They are renamed on the
+  # production host, where no volume exists yet.
   opdshelf:
     build:
       context: .
