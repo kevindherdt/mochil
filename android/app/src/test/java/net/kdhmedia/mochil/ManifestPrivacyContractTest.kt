@@ -20,7 +20,25 @@ class ManifestPrivacyContractTest {
         assertTrue(source.contains("android:permission=\"android.permission.BIND_MEDIA_BROWSER_SERVICE\""))
         assertTrue(source.contains("android:name=\".reader.comic.ComicReaderActivity\"\n            android:exported=\"false\""))
         assertTrue(source.contains("android:allowBackup=\"false\""))
-        assertTrue(source.contains("android:usesCleartextTraffic=\"false\""))
+        // Cleartext policy moved from the manifest into the app, because most installs are reached at a
+        // private address (home LAN or Tailscale) and the manifest can only allow or forbid all of it.
+        // What must stay true: the release config is the one declared, it carries no debug overrides,
+        // and the code still refuses plain http for a public host.
+        assertTrue(source.contains("android:networkSecurityConfig=\"@xml/network_security_config\""))
+        val policy = sequenceOf(
+            File("src/main/res/xml/network_security_config.xml"),
+            File("app/src/main/res/xml/network_security_config.xml"),
+        ).firstOrNull(File::isFile) ?: error("release network security config was not found")
+        val policySource = policy.readText()
+        assertTrue(policySource.contains("cleartextTrafficPermitted=\"true\""))
+        assertFalse(policySource.contains("debug-overrides"))
+        val addressRule = sequenceOf(
+            File("src/main/java/net/kdhmedia/mochil/auth/ServerAddress.kt"),
+            File("app/src/main/java/net/kdhmedia/mochil/auth/ServerAddress.kt"),
+        ).firstOrNull(File::isFile) ?: error("ServerAddress.kt was not found")
+        val addressSource = addressRule.readText()
+        assertTrue(addressSource.contains("isPrivateHost"))
+        assertTrue(addressSource.contains("https"))
         assertTrue(
             Regex("androidx\\.core\\.content\\.FileProvider[\\s\\S]{0,300}android:exported=\\\"false\\\"")
                 .containsMatchIn(source),

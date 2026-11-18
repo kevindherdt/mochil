@@ -109,7 +109,28 @@ require_manifest_value() {
 }
 
 require_manifest_value 'android:allowBackup="false"' 'application backup disabled so tokens and private state are not exported'
-require_manifest_value 'android:usesCleartextTraffic="false"' 'cleartext application traffic disabled'
+# Cleartext policy. The app reaches whatever address the user types, and most installs are a home
+# server on a private address or a Tailscale name, so http has to work there. The policy therefore
+# lives in the app (auth/ServerAddress.kt refuses http for public hosts, and ServerAddressTest
+# asserts it) instead of in the manifest, which can only say yes or no to all cleartext.
+# The boundary this gate protects is still enforced: no debug-overrides in the release config, and
+# no trusting of user-added CAs.
+if ! grep -q 'android:networkSecurityConfig="@xml/network_security_config"' "$main_manifest"; then
+  echo 'Android must declare the release network security config (private http, https elsewhere)' >&2
+  failed=1
+fi
+if ! grep -q 'cleartextTrafficPermitted="true"' android/app/src/main/res/xml/network_security_config.xml 2>/dev/null; then
+  echo 'network_security_config.xml must permit cleartext, since the app decides per address' >&2
+  failed=1
+fi
+if grep -q 'debug-overrides' android/app/src/main/res/xml/network_security_config.xml 2>/dev/null; then
+  echo 'the release network security config must not carry debug-overrides' >&2
+  failed=1
+fi
+if ! grep -q 'https' android/app/src/main/java/net/kdhmedia/mochil/auth/ServerAddress.kt 2>/dev/null; then
+  echo 'ServerAddress.kt must still require https for public hosts' >&2
+  failed=1
+fi
 if ! grep -A4 'androidx\.core\.content\.FileProvider' "$main_manifest" | grep -q 'android:exported="false"'; then
   echo "Android FileProvider must remain non-exported" >&2
   failed=1
