@@ -5,16 +5,16 @@ set -eu
 # application-owned roots, then permanently drop privileges before BoboBooks
 # reads configuration or starts serving requests.
 #
-# BoboBooks runs as an unprivileged user. Set OPDSHELF_UID and OPDSHELF_GID to the
+# BoboBooks runs as an unprivileged user. Set MOCHIL_UID and MOCHIL_GID to the
 # owner of your notes folder when the Wiki must edit it, so pages it writes stay
 # editable from Obsidian and file sync.
-uid="${OPDSHELF_UID:-65532}"
-gid="${OPDSHELF_GID:-$uid}"
+uid="${MOCHIL_UID:-65532}"
+gid="${MOCHIL_GID:-$uid}"
 case "$uid$gid" in
-  *[!0-9]*|"") echo "OPDSHELF_UID and OPDSHELF_GID must be numbers" >&2; exit 2 ;;
+  *[!0-9]*|"") echo "MOCHIL_UID and MOCHIL_GID must be numbers" >&2; exit 2 ;;
 esac
 if [ "$uid" = 0 ] || [ "$gid" = 0 ]; then
-  echo "OPDSHELF_UID and OPDSHELF_GID must not be root (0)" >&2; exit 2
+  echo "MOCHIL_UID and MOCHIL_GID must not be root (0)" >&2; exit 2
 fi
 # These two folders hold only BoboBooks' own files. When the user it runs as
 # changes, hand everything in them over so its state stays readable. Look at the

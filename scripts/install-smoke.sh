@@ -10,9 +10,9 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
-image="${IMAGE:-opdshelf:install-smoke}"
+image="${IMAGE:-mochil:install-smoke}"
 port="${PORT:-18099}"
-name="opdshelf-install-smoke-$$"
+name="mochil-install-smoke-$$"
 build=1
 [ "${1:-}" = "--no-build" ] && build=0
 

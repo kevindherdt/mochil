@@ -429,7 +429,7 @@ func (s *Store) saveCache(c cacheFile) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".opdshelf-cache-*")
+	tmp, err := os.CreateTemp(dir, ".mochil-cache-*")
 	if err != nil {
 		return err
 	}

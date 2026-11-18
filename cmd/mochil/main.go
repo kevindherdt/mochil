@@ -84,7 +84,7 @@ func main() {
 	flag.StringVar(&configTemplate, "config-template", "", "copy this configuration on first run when -config does not exist")
 	flag.StringVar(&legacy.Listen, "listen", env("MOCHIL_LISTEN", ":8080"), "HTTP listen address")
 	flag.StringVar(&legacy.Library, "library", env("MOCHIL_LIBRARY", "./books"), "legacy single-library directory")
-	flag.StringVar(&legacy.Cache, "cache", env("MOCHIL_CACHE", "./opdshelf-cache.json"), "legacy single-library metadata cache")
+	flag.StringVar(&legacy.Cache, "cache", env("MOCHIL_CACHE", "./mochil-cache.json"), "legacy single-library metadata cache")
 	flag.StringVar(&legacy.PublicURL, "public-url", env("MOCHIL_PUBLIC_URL", ""), "external base URL, such as https://books.example.com")
 	flag.StringVar(&legacy.Username, "username", env("MOCHIL_USERNAME", ""), "optional HTTP Basic username")
 	flag.StringVar(&legacy.Password, "password", env("MOCHIL_PASSWORD", ""), "optional HTTP Basic password")

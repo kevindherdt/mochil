@@ -40,9 +40,9 @@ pulls `ghcr.io/OWNER/REPO:latest` once releases are published, so the file never
    the library is not served to anyone until that account exists.
 3. After signing in, an install with no library goes straight to **Settings**, where a folder can be
    added. No JSON editing, no restart.
-4. Public exposure: set `OPDSHELF_USERNAME`/`OPDSHELF_PASSWORD`, or keep the port on your own
+4. Public exposure: set `MOCHIL_USERNAME`/`MOCHIL_PASSWORD`, or keep the port on your own
    network. Leaving an install open on the internet is possible only by asking for it with
-   `OPDSHELF_ALLOW_OPEN=1`.
+   `MOCHIL_ALLOW_OPEN=1`.
 
 `scripts/install-smoke.sh` proves this path: it boots the image against empty volumes with no
 configuration and checks that the app serves a usable catalogue, then that it comes back after a
@@ -83,10 +83,10 @@ The included Compose installation starts with a safe, empty catalogue on
 Docker Desktop, Podman Desktop, or a NAS with Docker Compose:
 
 1. Download this project.
-2. Optionally create a root `.env` with `OPDSHELF_USERNAME` and
-   `OPDSHELF_PASSWORD`.
+2. Optionally create a root `.env` with `MOCHIL_USERNAME` and
+   `MOCHIL_PASSWORD`.
 3. Put media below this project's `media/` folder, or set
-   `BOBOBOOKS_MEDIA_PATH=/your/media/root` in `.env`.
+   `MOCHIL_MEDIA_PATH=/your/media/root` in `.env`.
 4. Run `docker compose up -d --build`.
 5. Open `http://server:8099/`. A new installation opens Library Settings so
    you can add local folders or Calibre libraries without editing JSON.
@@ -97,7 +97,7 @@ No Go compiler, database, or library restructuring is required. Web-managed
 settings are saved beside the Compose file in `./config/config.json`, with the
 preceding successful version retained as `./config/config.json.previous`.
 Reading state and disposable cover/catalogue caches remain in the Compose-managed
-`opdshelf-data` volume. Back up both `./config` and that volume when recreating
+`mochil-data` volume. Back up both `./config` and that volume when recreating
 or moving the installation.
 
 Hardware video acceleration and serving a locally built Android APK are
@@ -109,11 +109,11 @@ Back up the complete application state before moving hosts. Using `docker
 compose cp` avoids depending on Compose's generated volume name:
 
 ```sh
-docker compose cp opdshelf:/data ./bobobooks-data
+docker compose cp mochil:/data ./bobobooks-data
 ```
 
 The config location can be changed without editing Compose by setting
-`BOBOBOOKS_CONFIG_PATH=/your/config/directory` in `.env`. On startup the
+`MOCHIL_CONFIG_PATH=/your/config/directory` in `.env`. On startup the
 container prepares this small application-owned directory, then drops to its
 unprivileged runtime user before reading configuration or serving requests.
 It also repairs ownership of an existing regular `config.json` after a host
@@ -205,8 +205,8 @@ noted, and does nothing while off. A failing module does not stop the rest.
 Go 1.25 or newer:
 
 ```sh
-go build -trimpath -ldflags="-s -w" -o opdshelf ./cmd/opdshelf
-./opdshelf -library /srv/books -cache /var/lib/opdshelf/catalog.json
+go build -trimpath -ldflags="-s -w" -o mochil ./cmd/mochil
+./mochil -library /srv/books -cache /var/lib/mochil/catalog.json
 ```
 
 Add this URL to an OPDS reader:
@@ -221,16 +221,16 @@ Legacy flags and their environment equivalents:
 | --- | --- | --- |
 | `-listen` | `OPDSHELF_LISTEN` | `:8080` |
 | `-library` | `OPDSHELF_LIBRARY` | `./books` |
-| `-cache` | `OPDSHELF_CACHE` | `./opdshelf-cache.json` |
+| `-cache` | `OPDSHELF_CACHE` | `./mochil-cache.json` |
 | `-scan-every` | `OPDSHELF_SCAN_EVERY` | `10m` |
 | `-public-url` | `OPDSHELF_PUBLIC_URL` | unset |
-| `-username` | `OPDSHELF_USERNAME` | unset |
-| `-password` | `OPDSHELF_PASSWORD` | unset |
+| `-username` | `MOCHIL_USERNAME` | unset |
+| `-password` | `MOCHIL_PASSWORD` | unset |
 
-Docker media settings are configured through `.env`. `OPDSHELF_HLS_MAX_HEIGHT`
+Docker media settings are configured through `.env`. `MOCHIL_HLS_MAX_HEIGHT`
 sets the transcoding height ceiling (`1080` by default, or `0` to preserve the
-source resolution), while `OPDSHELF_HLS_CACHE_MB` bounds the persistent HLS
-segment cache (`4096` MiB by default). `OPDSHELF_VIDEO_PREVIEW_CACHE_MB` bounds
+source resolution), while `MOCHIL_HLS_CACHE_MB` bounds the persistent HLS
+segment cache (`4096` MiB by default). `MOCHIL_VIDEO_PREVIEW_CACHE_MB` bounds
 the independently queued trick-play frame cache (`512` MiB by default). Artwork and podcast download limits are
 also documented in [.env.example](.env.example).
 `OPDSHELF_AUDIO_HLS_CACHE_MB` separately bounds seekable AAC compatibility
@@ -244,7 +244,7 @@ never rewrites source files.
 
 `npm run test:browser:stability` drives a phone-sized Chromium against a running
 server with a music and a book library (same `BOBOBOOKS_BASE_URL`,
-`OPDSHELF_USERNAME` and `OPDSHELF_PASSWORD` as below). It fails if tapping a
+`MOCHIL_USERNAME` and `MOCHIL_PASSWORD` as below). It fails if tapping a
 track moves the page, the music options sheet leaves the screen, the back arrow
 in an opened series is covered, or the A-Z strip shows inside a series.
 
@@ -259,8 +259,8 @@ With Mochil already running locally:
 
 ```sh
 npm install
-OPDSHELF_USERNAME=reader \
-OPDSHELF_PASSWORD='replace-this' \
+MOCHIL_USERNAME=reader \
+MOCHIL_PASSWORD='replace-this' \
 npm run test:browser
 ```
 
@@ -287,9 +287,9 @@ Copy [opdshelf.example.json](opdshelf.example.json), remove sources that are
 not needed, and start with:
 
 ```sh
-OPDSHELF_USERNAME=reader \
-OPDSHELF_PASSWORD='replace-this' \
-./opdshelf -config /etc/opdshelf/config.json
+MOCHIL_USERNAME=reader \
+MOCHIL_PASSWORD='replace-this' \
+./opdshelf -config /etc/mochil/config.json
 ```
 
 Minimal local configuration:
@@ -297,7 +297,7 @@ Minimal local configuration:
 ```json
 {
   "listen": "0.0.0.0:8080",
-  "cache_directory": "/var/lib/opdshelf/catalogs",
+  "cache_directory": "/var/lib/mochil/catalogs",
   "libraries": [
     {
       "id": "books",
@@ -356,7 +356,7 @@ docker compose -f compose.yaml -f compose.calibre.yaml up -d --build
 
 Mount only the Calibre shelf that you explicitly want Mochil to repair
 without `:ro`. A custom executable location can be supplied with
-`OPDSHELF_CALIBREDB`; the default is `calibredb` on `PATH`.
+`MOCHIL_CALIBREDB`; the default is `calibredb` on `PATH`.
 
 Folder layouts for ordinary publication libraries are:
 
@@ -410,16 +410,16 @@ or GIF response type. EPUB is intentionally not page streamed.
 Local development:
 
 ```sh
-nix run . -- -library /srv/books -cache /tmp/opdshelf-cache.json
+nix run . -- -library /srv/books -cache /tmp/mochil-cache.json
 ```
 
 Import the module from the flake. For multiple libraries:
 
 ```nix
 {
-  services.opdshelf = {
+  services.mochil = {
     enable = true;
-    configFile = "/etc/opdshelf/config.json";
+    configFile = "/etc/mochil/config.json";
     environmentFile = "/run/secrets/opdshelf";
   };
   networking.firewall.allowedTCPPorts = [ 8080 ];
@@ -440,7 +440,7 @@ The OCI image supports legacy single-library mode by default:
 podman build -t opdshelf -f Containerfile .
 podman run --rm -p 8080:8080 \
   -v /srv/books:/books:ro \
-  -v opdshelf-data:/data \
+  -v mochil-data:/data \
   opdshelf
 ```
 
@@ -467,8 +467,8 @@ Mochil runs as an unprivileged user: UID/GID 1000 with the provided Compose
 file (65532 in the bare image). To let the Wiki create and edit pages in a notes
 folder owned by someone else — for example an Obsidian vault synced to another
 account — run it as that folder's owner so the pages it writes stay editable
-elsewhere. Find the owner with `ls -ln`, then set `OPDSHELF_UID` and
-`OPDSHELF_GID` (in `.env` or `environment:` in `compose.override.yaml`). On the next start Mochil hands its own `/config` and
+elsewhere. Find the owner with `ls -ln`, then set `MOCHIL_UID` and
+`MOCHIL_GID` (in `.env` or `environment:` in `compose.override.yaml`). On the next start Mochil hands its own `/config` and
 `/data` folders to that user; your media is never touched.
 
 ## Licence

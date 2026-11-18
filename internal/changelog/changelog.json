@@ -2,6 +2,18 @@
   "entries": [
     {
       "component": "android",
+      "version": "0.1.0",
+      "date": "2026-11-18",
+      "new": [
+        "First public release of Mochil: your own library of books, comics, audiobooks, podcasts and video, read on a Kobo or this app, served by the Mochil container on your own machine.",
+        "The app, the server and the reading plugin are all Mochil now, in one version line."
+      ],
+      "changes": [
+        "Pair the server once after installing: the app's saved settings and tokens carry the new name, so this build asks for the server again."
+      ]
+    },
+    {
+      "component": "android",
       "version": "2026.11.144",
       "date": "2026-11-18",
       "changes": [

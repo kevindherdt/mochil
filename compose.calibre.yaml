@@ -1,8 +1,8 @@
 services:
-  opdshelf:
+  mochil:
     build:
       context: .
       dockerfile: Containerfile.calibre
-    image: opdshelf:calibre
+    image: mochil:calibre
     environment:
-      OPDSHELF_CALIBREDB: calibredb
+      MOCHIL_CALIBREDB: calibredb

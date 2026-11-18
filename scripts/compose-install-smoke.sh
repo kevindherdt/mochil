@@ -8,14 +8,14 @@ settings="$(mktemp)"
 config_root="$(mktemp -d)"
 
 cleanup() {
-  BOBOBOOKS_CONFIG_PATH="$config_root" OPDSHELF_PORT="$port" docker compose --env-file /dev/null -f compose.yaml \
+  MOCHIL_CONFIG_PATH="$config_root" MOCHIL_PORT="$port" docker compose --env-file /dev/null -f compose.yaml \
     -p "$project" down -v >/dev/null 2>&1 || true
   rm -f "$page" "$settings"
   rm -rf "$config_root"
 }
 trap cleanup EXIT INT TERM
 
-BOBOBOOKS_CONFIG_PATH="$config_root" OPDSHELF_PORT="$port" docker compose --env-file /dev/null -f compose.yaml \
+MOCHIL_CONFIG_PATH="$config_root" MOCHIL_PORT="$port" docker compose --env-file /dev/null -f compose.yaml \
   -p "$project" up -d --build
 
 attempt=0
@@ -24,7 +24,7 @@ while [ "$attempt" -lt 30 ]; do
      curl -fsS "http://127.0.0.1:$port/" -o "$page" &&
      grep -q '<title>BoboBooks</title>' "$page" &&
      grep -q 'id="settings-view"' "$page"; then
-    container_id="$(BOBOBOOKS_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" ps -q opdshelf)"
+    container_id="$(MOCHIL_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" ps -q mochil)"
     restart_count="$(docker inspect --format '{{.RestartCount}}' "$container_id")"
     if [ "$restart_count" -ne 0 ]; then
       printf '%s\n' "Clean Compose installation restarted $restart_count time(s)." >&2
@@ -47,7 +47,7 @@ while [ "$attempt" -lt 30 ]; do
 done
 
 if [ "$attempt" -ge 30 ]; then
-  BOBOBOOKS_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" logs --tail=100
+  MOCHIL_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" logs --tail=100
   printf '%s\n' "Clean Compose installation did not become healthy." >&2
   exit 1
 fi
@@ -55,12 +55,12 @@ fi
 # A removed share is a recoverable library error, not an application failure.
 # Exercise the exact upgrade case where persisted settings still name storage
 # that is no longer mounted on the host.
-container_id="$(BOBOBOOKS_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" ps -q opdshelf)"
+container_id="$(MOCHIL_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" ps -q mochil)"
 docker cp deployment/install-test-missing-library.json "$container_id:/config/config.json"
 # Reproduce a restored/private config owned by the host user after an LXC
 # restart. Startup must repair ownership without exposing stored secrets.
 docker exec -u 0 "$container_id" sh -c 'chown 1000:1000 /config/config.json && chmod 0600 /config/config.json'
-BOBOBOOKS_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" restart opdshelf >/dev/null
+MOCHIL_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" restart mochil >/dev/null
 
 attempt=0
 while [ "$attempt" -lt 30 ]; do
@@ -70,7 +70,7 @@ while [ "$attempt" -lt 30 ]; do
      grep -q '<title>BoboBooks</title>' "$page" &&
      grep -q 'id="settings-view"' "$page" &&
      grep -Eq '"id"[[:space:]]*:[[:space:]]*"removed-library"' "$settings"; then
-    container_id="$(BOBOBOOKS_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" ps -q opdshelf)"
+    container_id="$(MOCHIL_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" ps -q mochil)"
     restart_count="$(docker inspect --format '{{.RestartCount}}' "$container_id")"
     if [ "$restart_count" -eq 0 ]; then
       config_mode="$(docker exec "$container_id" stat -c '%u:%g:%a' /config/config.json)"
@@ -86,6 +86,6 @@ while [ "$attempt" -lt 30 ]; do
   sleep 1
 done
 
-BOBOBOOKS_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" logs --tail=100
+MOCHIL_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" logs --tail=100
 printf '%s\n' "Installation did not recover from a missing configured library." >&2
 exit 1

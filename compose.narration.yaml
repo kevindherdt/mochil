@@ -2,7 +2,7 @@
 #   docker compose -f compose.yaml -f compose.override.yaml -f compose.narration.yaml up -d --build
 # then set "narration" in config.json (see docs/NARRATION.md) and switch the module on.
 services:
-  opdshelf:
+  mochil:
     build:
       dockerfile: Containerfile.narration
-    image: opdshelf:narration
+    image: mochil:narration

@@ -1,13 +1,15 @@
-# Mochil (opdshelf)
+# Mochil
 
 Self-hosted OPDS book/audiobook/video server with a web UI, an Android app and a
-KOReader plugin. Go module `opdshelf`, Go 1.26.
+KOReader plugin. Go module `mochil`, Go 1.26. The `OPDSHELF_*` environment variables and the
+`urn:opdshelf:*` feed ids are still read/produced on purpose: the first keeps old installs working,
+the second is client-visible identity. Everything a person reads says Mochil.
 
 ## Layout
 
 | Path | What lives there |
 |---|---|
-| `cmd/opdshelf` | server entrypoint |
+| `cmd/mochil` | server entrypoint |
 | `internal/` | Go packages — `web`, `audio`, `video`, `reading`, `catalog`, `wiki`, `document`, `koreader*`, `bookstats`, `narration`, … |
 | `internal/web/static` | web UI (vanilla JS/CSS, e-ink aware) |
 | `internal/web/koreader_plugin` | KOReader Lua plugin: `core.lua`, `main.lua`, `test/run.lua` |
@@ -97,7 +99,7 @@ a device that checks and installs sees no change. Verify the artifact, not the b
 `aapt2 dump badging <apk> | head -1` must show the new code and name.
 
 Any change under `internal/` needs `up -d --build`. Verify the *binary*, not just the mount:
-`docker exec opds-opdshelf-1 grep -ac "<new version>" /opdshelf` must be non-zero.
+`docker exec opds-mochil-1 grep -ac "<new version>" /mochil` must be non-zero.
 
 ## First run and the open-library switch
 
@@ -113,7 +115,7 @@ Two things that bit during this change, worth not repeating:
   by administrator checks (403). A fresh install therefore keeps `accounts` nil and remembers only
   where the file *will* go (`firstRunAccountsPath`).
 - **Tests that exercise HTTP, not the door, need `AllowOpen: true`** in their `MultiConfig`, or
-  `t.Setenv("OPDSHELF_ALLOW_OPEN", "1")` for the `cmd/opdshelf` ones. The three setup tests in
+  `t.Setenv("MOCHIL_ALLOW_OPEN", "1")` for the `cmd/mochil` ones. The three setup tests in
   `setup_test.go` deliberately do not.
 
 `scripts/install-smoke.sh` is the contract this all serves: a fresh install asks for its first

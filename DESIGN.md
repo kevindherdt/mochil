@@ -159,7 +159,7 @@ copy OPDS URL or scan QR code
 
 When no configuration exists, native binaries bind setup to loopback by
 default. Container deployments require a random one-time setup code printed to
-the container log or supplied through `OPDSHELF_SETUP_TOKEN`. Setup endpoints
+the container log or supplied through `MOCHIL_SETUP_TOKEN`. Setup endpoints
 are permanently disabled after initial configuration unless explicitly
 re-enabled from the authenticated administration page.
 
@@ -246,7 +246,7 @@ the Nix store.
     }
   ],
   "page_cache": {
-    "directory": "/var/cache/opdshelf/pages",
+    "directory": "/var/cache/mochil/pages",
     "maximum_bytes": 10737418240,
     "expire_after": "24h"
   }
