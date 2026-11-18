@@ -27,10 +27,8 @@ export function createCardTint({
 } = {}) {
   const done = new WeakSet()
 
-  function paint(card) {
-    if (done.has(card)) return
-    const image = card.querySelector('img')
-    if (!image) return
+  function paint(card, image = card.querySelector('img')) {
+    if (!image || done.has(card)) return
     const apply = () => {
       const value = colour(image)
       if (!value) return
@@ -40,6 +38,16 @@ export function createCardTint({
     if (image.complete && image.naturalWidth) apply()
     else image.addEventListener('load', apply, { once: true })
   }
+
+  // Every shelf in this app is rendered by replacing innerHTML, so the image that carries the colour
+  // arrives after the card does. Listening for image loads in the capture phase covers every render
+  // path, including shelves drawn before this function was called, and costs nothing per card.
+  (globalThis.document?.addEventListener)?.('load', (event) => {
+    const image = event.target
+    if (image?.tagName !== 'IMG') return
+    const card = image.closest?.(selector)
+    if (card) paint(card, image)
+  }, true)
 
   // Only cards that have been on screen are sampled: a grid of three hundred books must not cost
   // three hundred canvas reads at boot.
