@@ -68,9 +68,19 @@ export function createCardTint({
   }
 
   scan(root)
-  if (MutationObserverClass) {
+  if (MutationObserverClass && root) {
     new MutationObserverClass((records) => {
-      for (const record of records) for (const node of record.addedNodes) scan(node)
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          // A cover loader may swap the card's <img> for a sized one after the card was painted;
+          // that image is not a card, so the card around it is what has to be painted again.
+          if (node.nodeType === 1) {
+            const card = node.closest?.(selector)
+            if (card) { paint(card, node.tagName === 'IMG' ? node : undefined); continue }
+          }
+          scan(node)
+        }
+      }
     }).observe(root, { childList: true, subtree: true })
   }
 

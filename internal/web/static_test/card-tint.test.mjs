@@ -93,3 +93,27 @@ test("the tint is mixed in at a strength that cannot fight the text", () => {
   assert.match(read("dashboard.css"), /\.jump-card\{[^}]*var\(--art-tint/);
   assert.match(read("app.js"), /createCardTint\(\{ root: document\.body \}\)/);
 });
+
+test("a cover swapped in after the card was drawn is picked up", () => {
+  globalThis.__pixels = [30, 120, 200, 255, 40, 130, 210, 255];
+  let notify = null;
+  const MutationObserverClass = class { constructor(handler) { notify = handler } observe() {} };
+  const element = card();
+  element.image = null;                       // the card was painted before its cover existed
+  createCardTint({ root: { nodeType: 1, matches: () => false, querySelectorAll: () => [] }, Observer: null, MutationObserverClass });
+
+  // The cover loader inserts a sized <img> that has not decoded yet.
+  let onLoad = null;
+  const image = {
+    nodeType: 1, tagName: "IMG", complete: false, naturalWidth: 0, src: "sized-cover.jpg",
+    closest: () => element,
+    addEventListener: (_type, handler) => { onLoad = handler },
+  };
+  element.image = image;
+  notify([{ addedNodes: [image] }]);
+  assert.equal(element.style.values["--art-tint"], undefined, "an undecoded cover is not sampled");
+
+  image.complete = true; image.naturalWidth = 16;
+  onLoad();
+  assert.match(element.style.values["--art-tint"], /^rgb\(/);
+});
