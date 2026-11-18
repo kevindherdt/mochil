@@ -322,3 +322,5 @@ internal/web/wiki_http.go
 internal/web/modules_http.go
 internal/web/jellyfin_lockout.go
 internal/web/library_transfer_journal.go
+internal/web/static/jump-back-in.js
+internal/web/static/series-catalogue.js
