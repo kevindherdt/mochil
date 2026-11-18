@@ -30,7 +30,7 @@ dirs=(
   config contracts deployment example nix scripts screenshots
 )
 root_files=(
-  .gitignore .env.example CHANGELOG.md VERSION CONTRIBUTING.md Containerfile Containerfile.calibre Containerfile.narration
+  .gitignore .dockerignore .env.example CHANGELOG.md VERSION CONTRIBUTING.md Containerfile Containerfile.calibre Containerfile.narration
   DESIGN.md LICENSE PRODUCT.md README.md SECURITY.md THIRD_PARTY_NOTICES.md TRADEMARK.md
   compose.calibre.yaml compose.narration.yaml compose.yaml
   go.mod go.sum package.json package-lock.json mochil.example.json
