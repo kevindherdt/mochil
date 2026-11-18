@@ -2,6 +2,17 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.131",
+      "date": "2026-11-18",
+      "fixed": [
+        "The settings index painted a solid block behind its cards: the nav keeps the app shell's opaque background and a shadow of the same colour for the sticky tab bar it used to be, which showed as a black rectangle in dark mode and a white one in light mode across a page that now has a glow behind it. The index paints nothing."
+      ],
+      "changes": [
+        "The settings cards have more room to breathe: 18px padding inside and 14px between them."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.130",
       "date": "2026-11-18",
       "changes": [
