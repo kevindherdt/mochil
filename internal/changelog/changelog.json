@@ -2,6 +2,17 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.130",
+      "date": "2026-11-18",
+      "changes": [
+        "The settings cards are translucent now instead of solid: they take the same hairline border and lit top edge as the book and series cards, at about half the surface opacity, so the page's glow reads through them and the menu blends into the background instead of sitting on top of it."
+      ],
+      "fixed": [
+        "The list-of-rows settings index is gone again — the cards were better, they only needed to stop being solid boxes."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.129",
       "date": "2026-11-18",
       "changes": [
