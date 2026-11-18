@@ -17,6 +17,13 @@ const clock = seconds => {
   return hours ? `${hours} h ${minutes} min` : `${Math.max(1, minutes)} min`
 }
 
+// Playback progress is stamped in seconds (video.Progress.UpdatedAt and
+// audio.Progress.UpdatedAt are time.Now().Unix) while a reading position is stamped in
+// milliseconds (reading.Position.UpdatedAt is time.Now().UnixMilli). Ordering the two
+// raw numbers put every book ahead of an episode watched a minute ago, however stale the
+// book was, so media stamps are widened before the sort.
+const mediaAt = value => (value > 0 ? value * 1000 : 0)
+
 /** One list, newest activity first, of what is in progress across books, video and audio (songs are not "continued"). */
 export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibraryVisible = () => true, limit = 8, perType = 4) {
   const entries = []
@@ -25,11 +32,11 @@ export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibra
   }
   for (const item of videos) {
     const progress = item.progress
-    if (progress && !progress.finished && !progress.dismissed && isLibraryVisible(item.library_id) && (item.stream_url || item.hls_url)) entries.push({ type: 'video', item, at: progress.updated_at || 0 })
+    if (progress && !progress.finished && !progress.dismissed && isLibraryVisible(item.library_id) && (item.stream_url || item.hls_url)) entries.push({ type: 'video', item, at: mediaAt(progress.updated_at) })
   }
   for (const item of audios) {
     const progress = item.progress
-    if (progress && !progress.finished && !progress.dismissed && item.library_kind !== 'music' && isLibraryVisible(item.library_id)) entries.push({ type: 'audio', item, at: progress.updated_at || 0 })
+    if (progress && !progress.finished && !progress.dismissed && item.library_kind !== 'music' && isLibraryVisible(item.library_id)) entries.push({ type: 'audio', item, at: mediaAt(progress.updated_at) })
   }
   // No kind may crowd out the others: keep the newest few of each, then order them together.
   const taken = { book: 0, video: 0, audio: 0 }
