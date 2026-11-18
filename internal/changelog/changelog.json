@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.128",
+      "date": "2026-11-18",
+      "fixed": [
+        "Settings was still laid out as the old two-column shell — a 220px menu beside the panels — so the new index was squeezed into one narrow stack of cards while the panels sat a third of a page to the right, with Save floating above everything. It is one centred column now: the index fills it with three card columns on a laptop, and a page shows the way back and Save on one row, the page's own title under them, then its content.",
+        "A card's hint no longer leaves a single word alone on a second line."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.127",
       "date": "2026-11-18",
       "changes": [
