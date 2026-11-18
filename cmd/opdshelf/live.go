@@ -126,15 +126,15 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		audioAnalysis *audio.AnalysisQueue
 	)
 	if runtime.modules["video"] {
-		subtitles, _ = video.NewFFmpegSubtitleExtractor(env("OPDSHELF_FFMPEG", "ffmpeg"), 45*time.Second)
-		hls, _ = video.NewHLSStore(filepath.Join(runtime.cacheDirectory, "video-hls"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_HLS_CACHE_MB", 4096))<<20, 2, envInt("OPDSHELF_HLS_MAX_HEIGHT", 1080), env("OPDSHELF_VAAPI_DEVICE", "/dev/dri/renderD128"))
-		videoArtwork, _ = video.NewArtworkStore(filepath.Join(runtime.cacheDirectory, "video-artwork"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_VIDEO_ARTWORK_CACHE_MB", 1024))<<20, 2)
-		videoPreviews, _ = video.NewPreviewStore(filepath.Join(runtime.cacheDirectory, "video-previews"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_VIDEO_PREVIEW_CACHE_MB", 512))<<20, 2)
+		subtitles, _ = video.NewFFmpegSubtitleExtractor(env("MOCHIL_FFMPEG", "ffmpeg"), 45*time.Second)
+		hls, _ = video.NewHLSStore(filepath.Join(runtime.cacheDirectory, "video-hls"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_HLS_CACHE_MB", 4096))<<20, 2, envInt("MOCHIL_HLS_MAX_HEIGHT", 1080), env("MOCHIL_VAAPI_DEVICE", "/dev/dri/renderD128"))
+		videoArtwork, _ = video.NewArtworkStore(filepath.Join(runtime.cacheDirectory, "video-artwork"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_VIDEO_ARTWORK_CACHE_MB", 1024))<<20, 2)
+		videoPreviews, _ = video.NewPreviewStore(filepath.Join(runtime.cacheDirectory, "video-previews"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_VIDEO_PREVIEW_CACHE_MB", 512))<<20, 2)
 	}
 	if runtime.modules["audio"] {
-		audioArtwork, _ = audio.NewArtworkStore(filepath.Join(runtime.cacheDirectory, "audio-artwork"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_AUDIO_ARTWORK_CACHE_MB", 512))<<20, 2)
-		audioHLS, _ = audio.NewHLSStore(filepath.Join(runtime.cacheDirectory, "audio-hls"), env("OPDSHELF_FFMPEG", "ffmpeg"), int64(envInt("OPDSHELF_AUDIO_HLS_CACHE_MB", 2048))<<20, 2)
-		audioAnalyzer, _ := audio.NewFFAnalyzer(env("OPDSHELF_FFMPEG", "ffmpeg"))
+		audioArtwork, _ = audio.NewArtworkStore(filepath.Join(runtime.cacheDirectory, "audio-artwork"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_AUDIO_ARTWORK_CACHE_MB", 512))<<20, 2)
+		audioHLS, _ = audio.NewHLSStore(filepath.Join(runtime.cacheDirectory, "audio-hls"), env("MOCHIL_FFMPEG", "ffmpeg"), int64(envInt("MOCHIL_AUDIO_HLS_CACHE_MB", 2048))<<20, 2)
+		audioAnalyzer, _ := audio.NewFFAnalyzer(env("MOCHIL_FFMPEG", "ffmpeg"))
 		audioAnalysis = audio.NewAnalysisQueue(audioAnalyzer, 1)
 	}
 	var managedIngest *ingest.Executor
@@ -163,9 +163,9 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 	}
 	handler, err := web.NewMulti(web.MultiConfig{
 		PublicURL: runtime.publicURL,
-		// OPDSHELF_ALLOW_OPEN=1 serves the library with no sign-in, for installs that are deliberately
+		// MOCHIL_ALLOW_OPEN=1 serves the library with no sign-in, for installs that are deliberately
 		// behind their own proxy. Without it a fresh install asks for its first account.
-		AllowOpen:                    env("OPDSHELF_ALLOW_OPEN", "") == "1" || env("OPDSHELF_ALLOW_OPEN", "") == "true",
+		AllowOpen:                    env("MOCHIL_ALLOW_OPEN", "") == "1" || env("MOCHIL_ALLOW_OPEN", "") == "true",
 		Modules:                      runtime.modules,
 		Narration:                    narration.Config{Python: runtime.narration.Python, Cache: runtime.narration.Cache, Threads: runtime.narration.Threads, Offline: runtime.narration.Offline, IdleSecs: runtime.narration.IdleSeconds, Token: runtime.narration.Token},
 		NarrationVoices:              runtime.narration.VoiceDirectory,
@@ -209,7 +209,7 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		AndroidDiagnosticsState:      filepath.Join(runtime.cacheDirectory, "android-diagnostics.jsonl"),
 		PodcastState:                 filepath.Join(runtime.cacheDirectory, "podcast-subscriptions.json"),
 		PodcastDownloads:             filepath.Join(runtime.cacheDirectory, "podcast-downloads"),
-		PodcastDownloadBytes:         int64(envInt("OPDSHELF_PODCAST_DOWNLOAD_CACHE_MB", 20480)) << 20,
+		PodcastDownloadBytes:         int64(envInt("MOCHIL_PODCAST_DOWNLOAD_CACHE_MB", 20480)) << 20,
 		VideoPreferences:             filepath.Join(runtime.cacheDirectory, "video-preferences.json"),
 		VideoMetadataState:           filepath.Join(runtime.cacheDirectory, "video-metadata.json"),
 		VideoMetadataArtworkCache:    filepath.Join(runtime.cacheDirectory, "video-metadata-artwork"),
@@ -230,8 +230,8 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		CollectionsState:             filepath.Join(runtime.cacheDirectory, "collections.json"),
 		MetadataReviewState:          filepath.Join(runtime.cacheDirectory, "metadata-reviews.json"),
 		MetadataBackupDirectory:      filepath.Join(runtime.cacheDirectory, "metadata-backups"),
-		CalibreDBCommand:             env("OPDSHELF_CALIBREDB", "calibredb"),
-		AndroidAPK:                   env("OPDSHELF_ANDROID_APK", ""),
+		CalibreDBCommand:             env("MOCHIL_CALIBREDB", "calibredb"),
+		AndroidAPK:                   env("MOCHIL_ANDROID_APK", ""),
 	}, runtime.libraries, a.logger)
 	if err != nil {
 		if hls != nil {
@@ -501,10 +501,10 @@ func (a *liveApplication) closeReplacedLibraries(previous, next runtimeConfig) {
 }
 
 // browseRoots are the locations administrators may browse when choosing a
-// library folder. OPDSHELF_BROWSE_ROOTS (comma separated) overrides the
+// library folder. MOCHIL_BROWSE_ROOTS (comma separated) overrides the
 // conventional media mounts.
 func browseRoots() []string {
-	configured := env("OPDSHELF_BROWSE_ROOTS", "/media,/books")
+	configured := env("MOCHIL_BROWSE_ROOTS", "/media,/books")
 	roots := make([]string, 0, 4)
 	for _, root := range strings.Split(configured, ",") {
 		if root = strings.TrimSpace(root); root != "" {

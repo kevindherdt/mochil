@@ -159,7 +159,7 @@ func requestJSONBody(t *testing.T, handler http.Handler, method, path, body stri
 func TestVaultPermissionFailureExplainsItself(t *testing.T) {
 	response := httptest.NewRecorder()
 	writeVaultMutationError(response, fmt.Errorf("prepare vault save: %w", fs.ErrPermission))
-	if response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), "OPDSHELF_UID") {
+	if response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), "MOCHIL_UID") {
 		t.Fatalf("permission failure = %d %s", response.Code, response.Body.String())
 	}
 	other := httptest.NewRecorder()

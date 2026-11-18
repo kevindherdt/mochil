@@ -112,7 +112,7 @@ func writeVaultMutationError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "Only PNG, JPEG, GIF and WebP images can be added"})
 	case errors.Is(err, fs.ErrPermission):
 		slog.Error("vault write refused by the file system", "error", err)
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "BoboBooks is not allowed to write to this vault folder. Run it as the folder's owner (set OPDSHELF_UID and OPDSHELF_GID) or make the folder writable for it. Nothing was changed."})
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "BoboBooks is not allowed to write to this vault folder. Run it as the folder's owner (set MOCHIL_UID and MOCHIL_GID) or make the folder writable for it. Nothing was changed."})
 	default:
 		slog.Error("vault write failed", "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "BoboBooks could not safely write that Wiki change"})

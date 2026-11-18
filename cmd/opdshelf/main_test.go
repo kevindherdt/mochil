@@ -226,7 +226,7 @@ func TestAllLocalVideoKindsUseVideoStore(t *testing.T) {
 
 func TestMovieFilesystemLibraryUsesIndependentVideoSnapshot(t *testing.T) {
 	// These tests exercise the catalogue over HTTP, not the sign-in door.
-	t.Setenv("OPDSHELF_ALLOW_OPEN", "1")
+	t.Setenv("MOCHIL_ALLOW_OPEN", "1")
 	root := t.TempDir()
 	movies := filepath.Join(root, "movies")
 	if err := os.MkdirAll(movies, 0o755); err != nil {
@@ -300,7 +300,7 @@ func TestMovieFilesystemLibraryUsesIndependentVideoSnapshot(t *testing.T) {
 }
 
 func TestLiveApplicationAtomicallyPublishesSavedLibraries(t *testing.T) {
-	t.Setenv("OPDSHELF_ALLOW_OPEN", "1")
+	t.Setenv("MOCHIL_ALLOW_OPEN", "1")
 	root := t.TempDir()
 	firstPath, secondPath := filepath.Join(root, "first"), filepath.Join(root, "second")
 	if err := os.MkdirAll(firstPath, 0o755); err != nil {

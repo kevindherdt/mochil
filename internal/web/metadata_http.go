@@ -309,7 +309,7 @@ func (m *multiServer) applyCatalogueOverrides(w http.ResponseWriter, job metadat
 
 func (m *multiServer) applyCalibreMetadata(w http.ResponseWriter, job metadata.Job, library Library) {
 	if m.calibre == nil {
-		http.Error(w, m.calibreError+"; install Calibre in the runtime or configure OPDSHELF_CALIBREDB", http.StatusServiceUnavailable)
+		http.Error(w, m.calibreError+"; install Calibre in the runtime or configure MOCHIL_CALIBREDB", http.StatusServiceUnavailable)
 		return
 	}
 	if strings.TrimSpace(library.SourcePath) == "" {

@@ -78,15 +78,15 @@ func main() {
 	var configPath, configTemplate string
 	var legacy web.Config
 	var legacyScanEvery time.Duration
-	flag.StringVar(&configPath, "config", env("OPDSHELF_CONFIG", ""), "JSON configuration file for one or more libraries")
+	flag.StringVar(&configPath, "config", env("MOCHIL_CONFIG", ""), "JSON configuration file for one or more libraries")
 	flag.StringVar(&configTemplate, "config-template", "", "copy this configuration on first run when -config does not exist")
-	flag.StringVar(&legacy.Listen, "listen", env("OPDSHELF_LISTEN", ":8080"), "HTTP listen address")
-	flag.StringVar(&legacy.Library, "library", env("OPDSHELF_LIBRARY", "./books"), "legacy single-library directory")
-	flag.StringVar(&legacy.Cache, "cache", env("OPDSHELF_CACHE", "./opdshelf-cache.json"), "legacy single-library metadata cache")
-	flag.StringVar(&legacy.PublicURL, "public-url", env("OPDSHELF_PUBLIC_URL", ""), "external base URL, such as https://books.example.com")
-	flag.StringVar(&legacy.Username, "username", env("OPDSHELF_USERNAME", ""), "optional HTTP Basic username")
-	flag.StringVar(&legacy.Password, "password", env("OPDSHELF_PASSWORD", ""), "optional HTTP Basic password")
-	flag.DurationVar(&legacyScanEvery, "scan-every", envDuration("OPDSHELF_SCAN_EVERY", 10*time.Minute), "filesystem rescan interval (0 disables)")
+	flag.StringVar(&legacy.Listen, "listen", env("MOCHIL_LISTEN", ":8080"), "HTTP listen address")
+	flag.StringVar(&legacy.Library, "library", env("MOCHIL_LIBRARY", "./books"), "legacy single-library directory")
+	flag.StringVar(&legacy.Cache, "cache", env("MOCHIL_CACHE", "./opdshelf-cache.json"), "legacy single-library metadata cache")
+	flag.StringVar(&legacy.PublicURL, "public-url", env("MOCHIL_PUBLIC_URL", ""), "external base URL, such as https://books.example.com")
+	flag.StringVar(&legacy.Username, "username", env("MOCHIL_USERNAME", ""), "optional HTTP Basic username")
+	flag.StringVar(&legacy.Password, "password", env("MOCHIL_PASSWORD", ""), "optional HTTP Basic password")
+	flag.DurationVar(&legacyScanEvery, "scan-every", envDuration("MOCHIL_SCAN_EVERY", 10*time.Minute), "filesystem rescan interval (0 disables)")
 	flag.Parse()
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
@@ -281,12 +281,12 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 		case "filesystem":
 			if supportsVideoLibrary(library.Kind) {
 				videoStore = video.NewStore(library.ID, library.Source.Path, filepath.Join(cfg.CacheDirectory, library.ID+"-video.json"))
-				if prober, probeErr := video.NewFFProber(env("OPDSHELF_FFPROBE", "ffprobe"), 8*time.Second); probeErr == nil {
+				if prober, probeErr := video.NewFFProber(env("MOCHIL_FFPROBE", "ffprobe"), 8*time.Second); probeErr == nil {
 					videoStore.SetProber(prober)
 				}
 			} else if supportsAudioLibrary(library.Kind) && !(library.Kind == "audiobooks" && holdsOnlyNarratedBooks(library.Source.Path)) {
 				audioStore = audio.NewStore(library.ID, library.Source.Path, filepath.Join(cfg.CacheDirectory, library.ID+"-audio.json"))
-				if prober, probeErr := audio.NewFFProber(env("OPDSHELF_FFPROBE", "ffprobe"), 8*time.Second); probeErr == nil {
+				if prober, probeErr := audio.NewFFProber(env("MOCHIL_FFPROBE", "ffprobe"), 8*time.Second); probeErr == nil {
 					audioStore.SetProber(prober)
 				}
 			} else if library.Kind == "documents" || library.Kind == "vault" {
@@ -339,8 +339,8 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 		}
 		libraryScanEvery[library.ID] = every
 	}
-	username, password := os.Getenv("OPDSHELF_USERNAME"), os.Getenv("OPDSHELF_PASSWORD")
-	kosyncUsername, kosyncPassword := os.Getenv("OPDSHELF_KOSYNC_USERNAME"), os.Getenv("OPDSHELF_KOSYNC_PASSWORD")
+	username, password := os.Getenv("MOCHIL_USERNAME"), os.Getenv("MOCHIL_PASSWORD")
+	kosyncUsername, kosyncPassword := os.Getenv("MOCHIL_KOSYNC_USERNAME"), os.Getenv("MOCHIL_KOSYNC_PASSWORD")
 	if kosyncUsername == "" {
 		kosyncUsername = cfg.KoSync.Username
 	}
@@ -352,8 +352,8 @@ func configure(configPath string, legacy web.Config, legacyScanEvery time.Durati
 		narration:              cfg.Narration,
 		hermes:                 cfg.Hermes,
 		avatar:                 cfg.Avatar,
-		listen:                 env("OPDSHELF_LISTEN", cfg.Listen),
-		publicURL:              env("OPDSHELF_PUBLIC_URL", cfg.PublicURL),
+		listen:                 env("MOCHIL_LISTEN", cfg.Listen),
+		publicURL:              env("MOCHIL_PUBLIC_URL", cfg.PublicURL),
 		username:               username,
 		password:               password,
 		scanEvery:              scanEvery,
@@ -429,15 +429,33 @@ func supportsPageStreaming(kind string) bool {
 	}
 }
 
+// env reads a setting, understanding both the current MOCHIL_ prefix and the MOCHIL_ one this
+// project used before the rename. The new name wins when both are set, so an install can be moved
+// over one variable at a time and an existing compose file keeps working untouched.
 func env(name, fallback string) string {
-	if value := os.Getenv(name); value != "" {
+	if value := lookupEnv(name); value != "" {
 		return value
 	}
 	return fallback
 }
 
+// lookupEnv resolves a name across both prefixes. The literal "OPDSHELF_" below is the one place
+// that must keep the old spelling: a project-wide rename sweep rewrote it to MOCHIL_ and made the
+// fallback look up the same variable twice.
+func lookupEnv(name string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	if legacy, ok := strings.CutPrefix(name, "MOCHIL_"); ok {
+		if value := os.Getenv("OPDSHELF_" + legacy); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
 func envDuration(name string, fallback time.Duration) time.Duration {
-	value := os.Getenv(name)
+	value := lookupEnv(name)
 	if value == "" {
 		return fallback
 	}
@@ -450,7 +468,7 @@ func envDuration(name string, fallback time.Duration) time.Duration {
 }
 
 func envInt(name string, fallback int) int {
-	value, err := strconv.Atoi(strings.TrimSpace(os.Getenv(name)))
+	value, err := strconv.Atoi(strings.TrimSpace(lookupEnv(name)))
 	if err != nil {
 		return fallback
 	}
