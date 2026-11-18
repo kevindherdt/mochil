@@ -3,6 +3,9 @@ name: CI
 on:
   push:
   pull_request:
+  # So the edge image can depend on the same checks instead of duplicating them: a red commit must
+  # never publish an installable tag.
+  workflow_call:
 
 permissions:
   contents: read
