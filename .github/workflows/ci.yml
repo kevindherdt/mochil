@@ -55,6 +55,9 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    # A hung lint or daemon used to sit here for hours: this job is verification only, so fail it
+    # quickly and let the release jobs carry on rather than burning a runner slot.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -88,6 +91,8 @@ jobs:
         working-directory: android
         env:
           BOBOBOOKS_OPTIMIZED_KEYSTORE_PATH: ${{ runner.temp }}/bobobooks-ci.keystore
+          # Lint holds the whole module graph; the runner's default heap is where it stalls.
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3g -Dkotlin.daemon.jvm.options=-Xmx1g"
         run: ./gradlew testDirectDebugUnitTest testStoreDebugUnitTest assembleDirectOptimized assembleStoreOptimized lintDirectOptimized lintStoreOptimized
       - name: Verify packaged store-readiness boundary
         run: ./scripts/check-store-readiness.sh android/app/build/outputs/apk/direct/optimized/app-direct-optimized.apk android/app/build/outputs/apk/store/optimized/app-store-optimized.apk
