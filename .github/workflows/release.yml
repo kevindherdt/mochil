@@ -189,6 +189,13 @@ jobs:
           merge-multiple: true
       - name: Checksums
         run: cd artifacts && sha256sum mochil-* > SHA256SUMS
+      # Release notes are the app's own changelog entry for this version (what changed for someone
+      # running Mochil) plus how to install it, not a list of commit subjects.
+      - name: Release notes
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          ./scripts/release-notes.sh "${version}" > release-notes.md
+          cat release-notes.md
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -197,4 +204,4 @@ jobs:
           # Only the archives we build: `artifacts/*` also swept in buildx's provenance blob
           # (kevindherdt.mochil.<id>.dockerbuild) on every release.
           gh release create "${GITHUB_REF_NAME}" artifacts/mochil-* artifacts/SHA256SUMS \
-            --title "Mochil ${version}" --generate-notes --verify-tag
+            --title "Mochil ${version}" --notes-file release-notes.md --verify-tag

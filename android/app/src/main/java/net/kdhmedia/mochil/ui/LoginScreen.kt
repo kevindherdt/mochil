@@ -82,7 +82,7 @@ fun LoginScreen(
                 value = state.serverUrl,
                 onValueChange = onServerChange,
                 label = { Text("Server address") },
-                placeholder = { Text("https://opds.example.com") },
+                placeholder = { Text("http://mochil.local:8099") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                 singleLine = true,
                 enabled = !state.loading,

@@ -99,14 +99,7 @@ class LoginClient {
         }.also { connection.disconnect() }
     }
 
-    private fun normalizedHttpsUrl(value: String): String {
-        val uri = runCatching { URI(value.trim().trimEnd('/')) }.getOrNull()
-            ?: throw LoginException(0, "Enter a valid Mochil address.")
-        if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null || uri.query != null || uri.fragment != null) {
-            throw LoginException(0, "Use the complete HTTPS address, such as https://books.example.com.")
-        }
-        return uri.toString()
-    }
+    private fun normalizedHttpsUrl(value: String): String = ServerAddress.normalize(value)
 
     private fun loginMessage(status: Int) = when (status) {
         401 -> "The username or password is not correct."

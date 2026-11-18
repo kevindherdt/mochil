@@ -1,5 +1,6 @@
 package net.kdhmedia.mochil.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +75,7 @@ internal fun TvConnectedApp(
     themeSelection: AppThemeSelection,
     onThemeSelection: (AppThemeSelection) -> Unit,
 ) {
-    val activity = LocalContext.current as? android.app.Activity
+    val activity = LocalActivity.current
     var route by rememberSaveable { mutableStateOf(TvRoute.Home) }
     var nowPlayingReturnRoute by rememberSaveable { mutableStateOf(TvRoute.Home) }
     var playbackDockVisible by remember { mutableStateOf(false) }
