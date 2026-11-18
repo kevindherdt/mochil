@@ -212,10 +212,13 @@ func (a *sessionAuth) wrap(next http.Handler, bypass func(*http.Request) bool) h
 		case r.URL.Path == setupPath:
 			http.Redirect(w, r, loginPath, http.StatusSeeOther)
 			return
-		case r.URL.Path == "/login" && r.Method == http.MethodGet:
-			a.loginPage(w, r, http.StatusOK, "")
-		case r.URL.Path == "/login" && r.Method == http.MethodPost:
+		case r.URL.Path == loginPath && r.Method == http.MethodPost:
 			a.login(w, r)
+		case r.URL.Path == loginPath:
+			// Every other method renders the form. Matching only GET here sent HEAD to the default
+			// branch, which redirected /login back to /login?next=... and looped until the client
+			// gave up: `curl -I /` reproduced 50 redirects against a server nobody was signed in to.
+			a.loginPage(w, r, http.StatusOK, "")
 		case r.URL.Path == "/logout" && r.Method == http.MethodPost:
 			a.logout(w, r)
 		case sessionOK:
