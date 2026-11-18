@@ -41,3 +41,7 @@ internal/web/static/dist/
 android/app/build/
 *.apk
 internal/web/static/dist/
+
+# Python bytecode from the dev tools.
+__pycache__/
+*.pyc
