@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.127",
+      "date": "2026-11-18",
+      "changes": [
+        "Cards are objects now, not tinted patches: every cover card and every Jump back in card sits a step off the page with a lit top edge, and takes a soft glow from the dominant colour of its own artwork instead of a blurred copy of it. Only cards that reach the screen are sampled, and a cover that cannot be read leaves the plain surface.",
+        "Hovering a card lifts it onto a real shadow instead of only shifting it a few pixels."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.126",
       "date": "2026-11-18",
       "fixed": [

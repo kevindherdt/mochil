@@ -4,8 +4,12 @@
 :root {
   --card-pad: 12px;
   --card-radius: var(--r-16);
-  --card-border: color-mix(in srgb, var(--line) 62%, transparent);
-  --card-bg: color-mix(in srgb, var(--surface) 78%, transparent);
+  --card-border: color-mix(in srgb, var(--line) 70%, transparent);
+  /* A card is a raised object, not a tinted patch of the page: a touch of text colour lifts it off
+     the background so the cover sits in something, and a lit top edge gives it a direction. */
+  --card-bg: color-mix(in srgb, var(--surface) 90%, var(--text) 5%);
+  --card-edge: inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent);
+  --card-hover-shadow: 0 14px 28px -16px #0009;
   --card-hover-border: color-mix(in srgb, var(--accent) 45%, var(--line));
   --card-lift: -3px;
   /* Chip colours per kind of media, each with its own text colour so every pair reads on any palette.
@@ -28,8 +32,9 @@
   padding: var(--card-pad);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
-  background: var(--card-bg);
-  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+  background: radial-gradient(120% 78% at 4% 0%, color-mix(in srgb, var(--art-tint, var(--accent)) 15%, transparent), transparent 62%), var(--card-bg);
+  box-shadow: var(--card-edge);
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 
 
@@ -42,7 +47,8 @@
     .audiobook-series-card
   ):hover {
     border-color: var(--card-hover-border);
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 86%, var(--text) 8%);
+    box-shadow: var(--card-edge), var(--card-hover-shadow);
   }
   :root:not([data-motion=reduced]):not([data-palette=eink]) :is(
     .book-grid .book:not(.book-list-item),

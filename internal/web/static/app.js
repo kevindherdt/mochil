@@ -14,6 +14,7 @@ import { createMediaSectionNavigator } from "./media-section-navigator.js?v=2";
 import { createBoundedWindow } from "./bounded-window.js?v=1";
 import { requestJSON } from "./http-json.js?v=2";
 import { createHomeRails } from "./home-rails.js?v=2";
+import { createCardTint } from "./card-tint.js?v=1";
 import { createRequestCache } from "./request-cache.js?v=2";
 import { loadPlaybackQualityPolicy } from "./playback-quality.js?v=2";
 import { createLibraryVisibility } from "./library-visibility.js?v=4";
@@ -91,6 +92,8 @@ const homeRequests = createRequestCache(requestJSON), homeRails = createHomeRail
   requests: homeRequests, document, $, $$, escapeHTML, releaseCovers, installCoverFallbacks,
   isLibraryVisible: libraryVisibility.isVisible, createReadingDashboard, createJumpBackIn, createFinishedRail,
 });
+// Every card on every shelf takes its glow from its own artwork; one observer serves them all.
+createCardTint({ root: document.body });
 const readingDashboard = homeRails.reading;
 const jumpBackIn = homeRails.jumpBackIn;
 const finishedRail = homeRails.finished;
