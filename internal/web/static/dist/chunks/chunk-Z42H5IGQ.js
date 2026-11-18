@@ -1,0 +1,1 @@
+function e(a,i="0:00"){let t=Math.floor(Number(a));if(!Number.isFinite(t)||t<=0)return i;let r=Math.floor(t/3600),o=Math.floor(t%3600/60),n=t%60;return r?`${r}:${String(o).padStart(2,"0")}:${String(n).padStart(2,"0")}`:`${o}:${String(n).padStart(2,"0")}`}export{e as a};

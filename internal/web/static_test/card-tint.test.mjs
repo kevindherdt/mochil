@@ -49,23 +49,30 @@ test("a card that is on screen gets --art-tint from its image", () => {
   assert.match(element.style.values["--art-tint"], /^rgb\(/);
 });
 
-test("with a viewport observer, a card is only watched until it comes into view", () => {
+test("a shelf is painted at once, a large grid waits for the screen", () => {
   globalThis.__pixels = [200, 60, 40, 255, 210, 70, 50, 255];
-  const element = card();
-  element.image = fakeImage(globalThis.__pixels);
   let observed = 0, unobserved = 0, entryHandler = null;
   const Observer = class {
     constructor(handler) { entryHandler = handler }
     observe() { observed += 1 }
     unobserve() { unobserved += 1 }
   };
-  const tint = createCardTint({ root: element, Observer, MutationObserverClass: null });
-  tint.scan({ nodeType: 1, matches: () => false, querySelectorAll: () => [element] });
-  assert.equal(observed, 1, "off-screen cards are watched, not sampled");
-  assert.equal(element.style.values["--art-tint"], undefined);
-  entryHandler([{ isIntersecting: true, target: element }]);
-  assert.match(element.style.values["--art-tint"], /^rgb\(/);
-  assert.equal(unobserved, 1, "once sampled, the card is no longer watched");
+  const grid = Array.from({ length: 40 }, () => Object.assign(card(), { image: fakeImage(globalThis.__pixels) }));
+  const tint = createCardTint({ root: grid[0], Observer, MutationObserverClass: null });
+
+  tint.scan({ nodeType: 1, matches: () => false, querySelectorAll: () => grid });
+  assert.equal(observed, 40, "a big grid is watched, not sampled at once");
+  assert.equal(grid[0].style.values["--art-tint"], undefined);
+
+  const shelf = [card(), card()];
+  shelf.forEach((one) => { one.image = fakeImage(globalThis.__pixels) });
+  tint.scan({ nodeType: 1, matches: () => false, querySelectorAll: () => shelf });
+  assert.equal(observed, 40, "a shelf of a few cards is painted instead of watched");
+  assert.match(shelf[0].style.values["--art-tint"], /^rgb\(/);
+
+  entryHandler([{ isIntersecting: true, target: grid[0] }]);
+  assert.match(grid[0].style.values["--art-tint"], /^rgb\(/);
+  assert.equal(unobserved, 1, "once sampled, a card is no longer watched");
 });
 
 test("a card without a readable image keeps its plain surface", () => {

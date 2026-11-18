@@ -58,9 +58,12 @@ export function createCardTint({
   function scan(node) {
     if (!node || node.nodeType !== 1) return
     const cards = node.matches?.(selector) ? [node] : [...node.querySelectorAll(selector)]
+    // A shelf holds a handful of cards, so its row can be painted at once and look whole; a grid of
+    // three hundred books waits until each card is actually on screen.
+    const paintAtOnce = cards.length <= 24
     for (const card of cards) {
-      if (watcher) watcher.observe(card)
-      else paint(card)
+      if (paintAtOnce || !watcher) paint(card)
+      else watcher.observe(card)
     }
   }
 
