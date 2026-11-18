@@ -38,11 +38,26 @@ services:
       HINDSIGHT_API_LLM_STRATEGY: '${HINDSIGHT_LLM_STRATEGY:-{"mode": "failover"}}'
       HINDSIGHT_API_WORKER_ID: hindsight-home
 
-      # --- Tier 0 (primary, always on, fast): mac-mini / LM Studio, LAN ---
+      # --- Tier 0 (primary, always on, fast): mac-mini / kapitsa, LAN ---
       HINDSIGHT_API_LLM_PROVIDER: ${HINDSIGHT_LLM_PROVIDER:-openai}
       HINDSIGHT_API_LLM_MODEL: ${HINDSIGHT_LLM_MODEL:-gemma-4-mochi}
       HINDSIGHT_API_LLM_API_KEY: ${HINDSIGHT_LLM_KEY:-ollama}
-      HINDSIGHT_API_LLM_BASE_URL: ${HINDSIGHT_LLM_BASE_URL:-http://192.168.50.249:1234/v1}
+      HINDSIGHT_API_LLM_BASE_URL: ${HINDSIGHT_LLM_BASE_URL:-http://192.168.50.249:1235/v1}
+      # Tier 0's qwen3.5-9b also defaults to thinking-on. Extraction/consolidation want terse
+      # JSON, so force it off per-request; the value is required and lives in .env.
+      HINDSIGHT_API_LLM_EXTRA_BODY: ${HINDSIGHT_LLM_EXTRA_BODY:-}
+      # Extra HTTP headers per request (JSON object). Needed by providers that route on a
+      # session header, e.g. opencode-go's x-opencode-session.
+      # json.loads() runs on this value, so an empty string crashes the container at boot;
+      # "null" is the parser's own "unset" spelling.
+      HINDSIGHT_API_LLM_DEFAULT_HEADERS: ${HINDSIGHT_LLM_DEFAULT_HEADERS:-null}
+      # Temporary: route consolidation through a capture proxy to measure prompt composition.
+      HINDSIGHT_API_CONSOLIDATION_LLM_BASE_URL: ${HINDSIGHT_LLM_CONSOLIDATION_BASE_URL:-}
+      # Stage-scoped model/key so consolidation can run on a different backend than retains.
+      # Falls back to the main tier when unset, so the default stays local.
+      HINDSIGHT_API_CONSOLIDATION_LLM_MODEL: ${HINDSIGHT_LLM_CONSOLIDATION_MODEL:-${HINDSIGHT_LLM_MODEL:-gemma-4-mochi}}
+      HINDSIGHT_API_CONSOLIDATION_LLM_API_KEY: ${HINDSIGHT_LLM_CONSOLIDATION_KEY:-${HINDSIGHT_LLM_KEY:-lm-studio}}
+      HINDSIGHT_API_CONSOLIDATION_LLM_EXTRA_BODY: ${HINDSIGHT_LLM_CONSOLIDATION_EXTRA_BODY:-null}
 
       # --- Tier 1 (fallback, LAN, rarely on): gaming-pc / LM Studio ---
 #      HINDSIGHT_API_LLM_1_PROVIDER: ${HINDSIGHT_LLM_1_PROVIDER:-openai}
@@ -57,7 +72,7 @@ services:
 
       # Keep a long chat from keeping the model busy for minutes: one call at a time, and a ceiling on how much it may write.
       # Normal runs write 400-1200 tokens (extraction; the cap must stay above Hindsight's 3000-token chunk size) and up to about 3000 (consolidation).
-      HINDSIGHT_API_LLM_MAX_CONCURRENT: "1"
+      HINDSIGHT_API_LLM_MAX_CONCURRENT: "${HINDSIGHT_LLM_MAX_CONCURRENT:-1}"
       HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS: "3500"
       HINDSIGHT_API_CONSOLIDATION_MAX_COMPLETION_TOKENS: "3500"
     volumes:
