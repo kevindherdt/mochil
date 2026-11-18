@@ -38,7 +38,7 @@ body.vault-reading .shell-context{display:none}
 .vault-pane.vault-document:has(>.vault-edit){display:block;padding:36px clamp(18px,4vw,64px) 64px}
 
 /* The bar above a page: where it lives, and what you can do with it. */
-.vault-workspace .vault-pane.vault-document>header.vault-notebar{position:sticky;top:0;z-index:5;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;width:auto;min-height:48px;margin:0;padding:0 14px 0 20px;border:0;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.vault-workspace .vault-pane.vault-document>header.vault-notebar{position:sticky;top:0;z-index:5;grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;width:auto;min-height:48px;margin:0;padding:0 14px 0 20px;border:0;background:var(--bg)}
 .vault-workspace[data-sidebar=closed] .vault-pane.vault-document>header.vault-notebar{padding-inline-start:58px}
 .vault-crumbs{display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;color:var(--muted);font:500 13px/1 "Source Sans","Segoe UI",sans-serif;white-space:nowrap}
 .vault-crumbs span{overflow:hidden;text-overflow:ellipsis}
@@ -59,10 +59,10 @@ body.vault-reading .shell-context{display:none}
 .vault-outline{display:none}
 @media (min-width:1200px){
   .vault-pane.vault-document:has(>.vault-outline){grid-template-columns:minmax(0,1fr) 236px}
-  .vault-pane.vault-document:has(>.vault-outline)>header{grid-column:1/-1;grid-row:1}
-  .vault-pane.vault-document:has(>.vault-outline)>.vault-title{grid-column:1;grid-row:2}
-  .vault-pane.vault-document:has(>.vault-outline)>article{grid-column:1;grid-row:3}
-  .vault-pane.vault-document>.vault-outline{position:sticky;top:64px;align-self:start;grid-column:2;grid-row:2/span 2;display:flex;flex-direction:column;gap:1px;max-height:calc(100dvh - 140px);margin-top:44px;padding:0 18px 0 6px;overflow:auto}
+  .vault-pane.vault-document:has(>.vault-outline)>header{grid-column:1/-1;grid-row:2}
+  .vault-pane.vault-document:has(>.vault-outline)>.vault-title{grid-column:1;grid-row:3}
+  .vault-pane.vault-document:has(>.vault-outline)>article{grid-column:1;grid-row:4}
+  .vault-pane.vault-document>.vault-outline{position:sticky;top:64px;align-self:start;grid-column:2;grid-row:3/span 2;display:flex;flex-direction:column;gap:1px;max-height:calc(100dvh - 140px);margin-top:44px;padding:0 18px 0 6px;overflow:auto}
   .vault-outline strong{margin-bottom:8px;color:var(--muted);font:650 11px/1 "Source Sans","Segoe UI",sans-serif;letter-spacing:.08em;text-transform:uppercase}
   .vault-outline button{padding:6px 8px 6px calc(8px + var(--depth,0) * 12px);border:0;border-inline-start:2px solid transparent;background:transparent;color:var(--muted);font:500 13px/1.3 "Source Sans","Segoe UI",sans-serif;text-align:left;cursor:pointer;overflow-wrap:anywhere}
   .vault-outline button:hover,.vault-outline button:focus-visible{color:var(--text);border-inline-start-color:var(--accent)}
@@ -119,7 +119,7 @@ a.vault-tag:hover{text-decoration:underline}
 .vault-folder-rename:hover{background:var(--surface);color:var(--text)}
 .vault-folder-rename svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .vault-folder-input{flex:1;min-width:0;padding:3px 6px;border:1px solid var(--accent);border-radius:var(--r-6);background:var(--bg);color:var(--text);font:inherit}
-.vault-tabs{position:sticky;top:0;z-index:6;grid-column:1/-1;display:flex;align-items:stretch;height:var(--vault-tabs-h,38px);flex:none;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--bg);scrollbar-width:none}
+.vault-tabs{position:sticky;top:0;z-index:6;grid-column:1/-1;grid-row:1;display:flex;align-items:stretch;height:var(--vault-tabs-h,38px);flex:none;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--bg);scrollbar-width:none}
 .vault-tabs::-webkit-scrollbar{display:none}
 .vault-workspace[data-sidebar=closed] .vault-tabs{padding-inline-start:48px}
 .vault-tab{flex:none;display:flex;align-items:center;max-width:15rem;border-right:1px solid var(--line);color:var(--muted)}

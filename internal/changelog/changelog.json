@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.126",
+      "date": "2026-11-18",
+      "fixed": [
+        "With the 'On this page' outline open, the tab strip of an open note was laid out after the article instead of above it, so the document's tab sat at the very bottom and note text ran through the 38px gap above the breadcrumb. The strip now owns the first row of the note pane and the outline layout starts one row lower.",
+        "The breadcrumb row is opaque again: text scrolling under it used to read through the breadcrumb and Publish/Edit labels."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.125",
       "date": "2026-11-18",
       "fixed": [
