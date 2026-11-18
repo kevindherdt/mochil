@@ -11,7 +11,7 @@
 :is(.jump-card,.library-menu-list li,.library-menu-mark):is([data-kind=anime],[data-kind=video]){--kind:#b69cfb;--kind-ink:#1d1038}
 :is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=music]{--kind:#5cc8f2;--kind-ink:#06293a}
 :is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=audiobooks]{--kind:#4fd1b8;--kind-ink:#062e27}
-:is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=podcasts]{--kind:#c3e94a;--kind-ink:#222c00}
+:is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=podcasts]{--kind:var(--kind-podcast);--kind-ink:var(--kind-podcast-ink)}
 /* The tag is an icon on a solid chip of the kind colour. */
 .jump-card .jump-tag{padding:5px;border-radius:var(--r-pill);line-height:0}
 .jump-tag .kind-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
