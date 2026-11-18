@@ -21,7 +21,10 @@ function colour(image) {
 
 export function createCardTint({
   root = document,
-  selector = '.jump-card, .book-grid .book, .series-cover-grid .series-card',
+  // The same cards that wear the shared card look in card-surface.css: if a surface gets the padding,
+  // the border and the top edge, it gets the glow from its own artwork too.
+  selector = '.jump-card, .book-grid .book:not(.book-list-item), .series-cover-grid .series-card, '
+    + '.music-group-grid:not(.list) .music-group-card, .podcast-card, .audiobook-series-card, .music-track-card',
   Observer = globalThis.IntersectionObserver,
   MutationObserverClass = globalThis.MutationObserver,
 } = {}) {

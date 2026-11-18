@@ -117,3 +117,21 @@ test("a cover swapped in after the card was drawn is picked up", () => {
   onLoad();
   assert.match(element.style.values["--art-tint"], /^rgb\(/);
 });
+
+test("every card that wears the shared card look also takes its artwork colour", () => {
+  const surface = read("card-surface.css");
+  const list = surface.match(/:is\(([\s\S]*?)\)\s*\{/)?.[1] || "";
+  const classes = [...list.matchAll(/\.([a-z-]+(?:-card|-group-card|book|track-card))\b/g)].map((m) => m[1]);
+  const unique = [...new Set(classes)];
+  assert.ok(unique.length >= 5, `expected the card list to name its cards, found ${unique.length}`);
+  const tint = read("card-tint.js");
+  for (const name of unique) {
+    assert.ok(tint.includes(`.${name}`), `${name} wears the card look but is never tinted`);
+  }
+});
+
+test("small text is half a step up from the 11px it used to be", () => {
+  const tokens = read("design-tokens.css");
+  assert.match(tokens, /--fs-11:11\.5px/);
+  assert.match(tokens, /--fs-12:12\.5px/);
+});
