@@ -6,12 +6,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-// With no library configured the app has nothing to show: the browser should land in settings,
-// where a folder can be added, rather than on an empty dashboard with no obvious next step.
-func TestEmptyInstallLandsInSettings(t *testing.T) {
+// With no library configured the browser should land in Settings, where a folder can be added.
+// That has to happen client-side: a 303 to "/#/settings" is a redirect to "/", because a browser
+// never sends the fragment back, so the server answered 303 forever and Chrome gave up with
+// ERR_TOO_MANY_REDIRECTS. Only browsers looped — curl sends Accept: */* and got the shell.
+func TestEmptyInstallServesTheShellWithoutARedirect(t *testing.T) {
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, ReadingState: filepath.Join(t.TempDir(), "reading.json")},
 		nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
@@ -21,8 +24,14 @@ func TestEmptyInstallLandsInSettings(t *testing.T) {
 	request.Header.Set("Accept", "text/html")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/#/settings" {
-		t.Fatalf("empty install root = %d %q, want 303 to /#/settings", response.Code, response.Header().Get("Location"))
+	if location := response.Header().Get("Location"); location != "" {
+		t.Fatalf("empty install root redirects to %q; the fragment never reaches the server, so this loops", location)
+	}
+	if response.Code != http.StatusOK {
+		t.Fatalf("empty install root = %d, want 200 with the app shell", response.Code)
+	}
+	if contentType := response.Header().Get("Content-Type"); !strings.HasPrefix(contentType, "text/html") {
+		t.Fatalf("empty install root content type = %q, want text/html", contentType)
 	}
 }
 

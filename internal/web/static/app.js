@@ -1,4 +1,5 @@
 import { createBookCards } from "./book-cards.js?v=16";
+import { openSettingsWhenEmpty } from "./first-run.js?v=1";
 import { createCollections } from "./collections.js?v=22";
 import { createReadingDashboard } from "./reading-dashboard.js?v=18";
 import { createJumpBackIn } from "./jump-back-in.js?v=24";
@@ -338,3 +339,5 @@ shellLayout = createShellLayout({
 });
 libraryLoader.load();
 registerServiceWorker();
+
+openSettingsWhenEmpty({ location });

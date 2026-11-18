@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.2",
+   "date": "2026-11-18",
+   "changes": [
+    "An install with no libraries opens Settings instead of looping. The server answered a browser's GET / with 303 to /#/settings, but a fragment never reaches the server, so every hop was the same request: Chrome gave up with ERR_TOO_MANY_REDIRECTS after signing in. The shell is now served and the app opens Settings itself. curl never saw it because it sends Accept: */*.",
+    "HEAD /login no longer redirects to itself (0.1.1 could not be pulled under the :0.1 tag)."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.1",
    "date": "2026-11-18",
    "changes": [
