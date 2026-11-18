@@ -2,6 +2,15 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.125",
+      "date": "2026-11-18",
+      "fixed": [
+        "The tab strip of an open note no longer covers the breadcrumb row: the note bar was pinning itself to the top of the pane, where the tabs drew over its top half and cut the location and Publish/Edit in two.",
+        "A note no longer loses its last lines: the note pane is a <main>, so it was taking a full-window height inside a smaller box and hanging about 20px past the bottom edge, where the workspace clipped it. The tab strip now stays visible at the top of the note at every scroll position, and the end of the text is reachable."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.124",
       "date": "2026-11-18",
       "changes": [
