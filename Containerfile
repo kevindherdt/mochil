@@ -7,7 +7,9 @@ COPY . .
 # Bundle the web shell (hashed script + stylesheet); the server falls back to
 # the plain sources when this output is absent.
 RUN CGO_ENABLED=0 go run ./cmd/assetbuild
-RUN GOMAXPROCS=1 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mochil ./cmd/mochil \
+ARG VERSION=0.0.0-dev
+RUN GOMAXPROCS=1 CGO_ENABLED=0 go build -trimpath \
+      -ldflags="-s -w -X mochil/internal/version.Version=${VERSION}" -o /out/mochil ./cmd/mochil \
     && mkdir -p /out/data \
     && chown 65532:65532 /out/data
 

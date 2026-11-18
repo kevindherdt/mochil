@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"mochil/internal/version"
 	"net/http"
 	"os"
 	"os/signal"
@@ -78,6 +79,7 @@ func main() {
 	var configPath, configTemplate string
 	var legacy web.Config
 	var legacyScanEvery time.Duration
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.StringVar(&configPath, "config", env("MOCHIL_CONFIG", ""), "JSON configuration file for one or more libraries")
 	flag.StringVar(&configTemplate, "config-template", "", "copy this configuration on first run when -config does not exist")
 	flag.StringVar(&legacy.Listen, "listen", env("MOCHIL_LISTEN", ":8080"), "HTTP listen address")
@@ -88,6 +90,10 @@ func main() {
 	flag.StringVar(&legacy.Password, "password", env("MOCHIL_PASSWORD", ""), "optional HTTP Basic password")
 	flag.DurationVar(&legacyScanEvery, "scan-every", envDuration("MOCHIL_SCAN_EVERY", 10*time.Minute), "filesystem rescan interval (0 disables)")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("mochil " + version.String())
+		return
+	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	if err := bootstrapConfig(configPath, configTemplate); err != nil {
