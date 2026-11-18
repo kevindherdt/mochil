@@ -223,7 +223,7 @@ func (m *multiServer) hermesTest(w http.ResponseWriter, r *http.Request) {
 		settings.Key = input.Key
 	}
 	if _, ok := hermesURL(settings, ""); !ok || strings.TrimSpace(settings.URL) == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": "Enter the Hermes address, for example http://192.168.50.13:8642"})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": "Enter the Hermes address, for example http://192.168.1.10:8642"})
 		return
 	}
 	if strings.TrimSpace(settings.Key) == "" {

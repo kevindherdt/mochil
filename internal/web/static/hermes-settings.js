@@ -59,14 +59,14 @@ export const hermesPanelHTML = `
           <span><select id="hermes-template" aria-label="Persona template"><option value="">Template…</option>${Object.entries(personaTemplates).map(([id, t]) => `<option value="${id}">${t.label}</option>`).join("")}</select></span></div>
       </section>
       <section class="provider-field">
-        <label>Hermes address<input id="hermes-url" maxlength="300" placeholder="http://192.168.50.13:8642/p/companion" autocomplete="off" /></label>
+        <label>Hermes address<input id="hermes-url" maxlength="300" placeholder="http://192.168.1.10:8642/p/companion" autocomplete="off" /></label>
         <label>API key<input id="hermes-key" type="password" maxlength="300" autocomplete="new-password" placeholder="Not set" /></label>
         <label>Model name<input id="hermes-model" maxlength="100" placeholder="hermes-agent" autocomplete="off" /></label>
         <div class="provider-field-footer"><small id="hermes-status" role="status">Leave the key blank to keep the saved one.</small><button type="button" id="hermes-test">Test connection</button></div>
       </section>
       <section class="provider-field">
         <strong>Helper model</strong>
-        <label>Model address<input id="hermes-helper-url" maxlength="300" placeholder="http://192.168.50.249:11434" autocomplete="off" /></label>
+        <label>Model address<input id="hermes-helper-url" maxlength="300" placeholder="http://localhost:11434" autocomplete="off" /></label>
         <label>Model name<input id="hermes-helper-model" maxlength="100" placeholder="maternion/ling-3.0-tiny:8b" autocomplete="off" /></label>
         <div class="provider-field-footer"><small>Polish and ISBN questions call this plain model directly (an Ollama or LM Studio address), never the agent, so they are quick and cannot wander into your tools.</small></div>
       </section>

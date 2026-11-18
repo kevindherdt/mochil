@@ -10,7 +10,7 @@ import (
 )
 
 func TestHermesInventoryAddressFollowsTheHermesHost(t *testing.T) {
-	if got, ok := hermesInventoryAddress("", "http://192.168.50.13:8642/p/companion"); !ok || got != "http://192.168.50.13:8643/inventory" {
+	if got, ok := hermesInventoryAddress("", "http://192.168.1.10:8642/p/companion"); !ok || got != "http://192.168.1.10:8643/inventory" {
 		t.Fatalf("derived: %q %v", got, ok)
 	}
 	if got, _ := hermesInventoryAddress("http://helper:9000/inventory", "http://x"); got != "http://helper:9000/inventory" {
