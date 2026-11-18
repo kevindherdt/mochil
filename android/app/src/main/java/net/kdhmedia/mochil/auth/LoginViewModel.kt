@@ -29,7 +29,16 @@ data class LoginState(
 class LoginViewModel(application: Application) : AndroidViewModel(application) {
     private val store = DeviceCredentialStore(application)
     private val client = LoginClient()
-    private val mutableState = MutableStateFlow(LoginState(connected = store.load() != null))
+    // A saved device credential normally means "resume straight into the library". If the last
+    // launch crashed, resuming would reproduce that crash before anyone could read the report, so a
+    // pending crash report parks the app signed out: the sign-in screen shows the stack, and the
+    // person can decide to dismiss it and try again.
+    private val mutableState = MutableStateFlow(
+        LoginState(
+            connected = store.load() != null &&
+                !runCatching { net.kdhmedia.mochil.diagnostics.CrashReportStore(application).hasPending() }.getOrDefault(false),
+        ),
+    )
     val state: StateFlow<LoginState> = mutableState.asStateFlow()
     private var sessionVersion = 0L
     private var pairingJob: Job? = null

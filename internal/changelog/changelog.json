@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.1.6",
+   "date": "2026-11-18",
+   "changes": [
+    "If Mochil closes unexpectedly, the next launch stays on the sign-in screen and shows the crash report instead of resuming the screen that crashed and closing again."
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.1.5",
    "date": "2026-11-18",
    "changes": [
