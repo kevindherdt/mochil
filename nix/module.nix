@@ -26,7 +26,7 @@ in {
     environmentFile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      example = "/run/secrets/opdshelf";
+      example = "/run/secrets/mochil";
       description = "Optional file containing MOCHIL_USERNAME and MOCHIL_PASSWORD.";
     };
   };
@@ -36,16 +36,16 @@ in {
       assertion = (cfg.configFile != null) != (cfg.library != null);
       message = "services.mochil requires exactly one of configFile or library";
     }];
-    users.users.opdshelf = { isSystemUser = true; group = "opdshelf"; description = "Mochil service user"; };
-    users.groups.opdshelf = {};
+    users.users.mochil = { isSystemUser = true; group = "mochil"; description = "Mochil service user"; };
+    users.groups.mochil = {};
     systemd.services.mochil = {
       description = "Mochil ebook catalogue";
       wantedBy = [ "multi-user.target" ];
       after = [ "network.target" ];
       serviceConfig = {
-        User = "opdshelf";
-        Group = "opdshelf";
-        StateDirectory = "opdshelf";
+        User = "mochil";
+        Group = "mochil";
+        StateDirectory = "mochil";
         WorkingDirectory = "/var/lib/mochil";
         ExecStart = if cfg.configFile != null then
           "${cfg.package}/bin/mochil -config ${lib.escapeShellArg (toString cfg.configFile)}"

@@ -4,7 +4,7 @@
 # no libraries and no environment variables. That is the contract "easy to install" means here.
 #
 # Usage: scripts/install-smoke.sh [--no-build]
-#   IMAGE=...  tag to build/run (default opdshelf:install-smoke)
+#   IMAGE=...  tag to build/run (default mochil:install-smoke)
 #   PORT=...   host port to publish (default 18099)
 set -eu
 

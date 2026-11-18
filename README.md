@@ -219,11 +219,11 @@ Legacy flags and their environment equivalents:
 
 | Flag | Environment | Default |
 | --- | --- | --- |
-| `-listen` | `OPDSHELF_LISTEN` | `:8080` |
-| `-library` | `OPDSHELF_LIBRARY` | `./books` |
-| `-cache` | `OPDSHELF_CACHE` | `./mochil-cache.json` |
-| `-scan-every` | `OPDSHELF_SCAN_EVERY` | `10m` |
-| `-public-url` | `OPDSHELF_PUBLIC_URL` | unset |
+| `-listen` | `MOCHIL_LISTEN` | `:8080` |
+| `-library` | `MOCHIL_LIBRARY` | `./books` |
+| `-cache` | `MOCHIL_CACHE` | `./mochil-cache.json` |
+| `-scan-every` | `MOCHIL_SCAN_EVERY` | `10m` |
+| `-public-url` | `MOCHIL_PUBLIC_URL` | unset |
 | `-username` | `MOCHIL_USERNAME` | unset |
 | `-password` | `MOCHIL_PASSWORD` | unset |
 
@@ -233,7 +233,7 @@ source resolution), while `MOCHIL_HLS_CACHE_MB` bounds the persistent HLS
 segment cache (`4096` MiB by default). `MOCHIL_VIDEO_PREVIEW_CACHE_MB` bounds
 the independently queued trick-play frame cache (`512` MiB by default). Artwork and podcast download limits are
 also documented in [.env.example](.env.example).
-`OPDSHELF_AUDIO_HLS_CACHE_MB` separately bounds seekable AAC compatibility
+`MOCHIL_AUDIO_HLS_CACHE_MB` separately bounds seekable AAC compatibility
 segments for local audiobooks and music (`2048` MiB by default); original files
 remain the default direct-play and download sources.
 Music and audiobook view settings also offer explicit background loudness
@@ -283,13 +283,13 @@ username and password when adding the OPDS feed to a reader.
 
 ## Multiple libraries
 
-Copy [opdshelf.example.json](opdshelf.example.json), remove sources that are
+Copy [example/mochil.example.json](example/mochil.example.json), remove sources that are
 not needed, and start with:
 
 ```sh
 MOCHIL_USERNAME=reader \
 MOCHIL_PASSWORD='replace-this' \
-./opdshelf -config /etc/mochil/config.json
+./mochil -config /etc/mochil/config.json
 ```
 
 Minimal local configuration:
@@ -420,7 +420,7 @@ Import the module from the flake. For multiple libraries:
   services.mochil = {
     enable = true;
     configFile = "/etc/mochil/config.json";
-    environmentFile = "/run/secrets/opdshelf";
+    environmentFile = "/run/secrets/mochil";
   };
   networking.firewall.allowedTCPPorts = [ 8080 ];
 }
@@ -429,19 +429,19 @@ Import the module from the flake. For multiple libraries:
 For a local library, mount it read-only into the NixOS Incus guest:
 
 ```sh
-incus launch images:nixos/unstable opdshelf
-incus config device add opdshelf books disk \
+incus launch images:nixos/unstable mochil
+incus config device add mochil books disk \
   source=/srv/books path=/srv/books readonly=true
 ```
 
 The OCI image supports legacy single-library mode by default:
 
 ```sh
-podman build -t opdshelf -f Containerfile .
+podman build -t mochil -f Containerfile .
 podman run --rm -p 8080:8080 \
   -v /srv/books:/books:ro \
   -v mochil-data:/data \
-  opdshelf
+  mochil
 ```
 
 ## Operations and security
