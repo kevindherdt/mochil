@@ -47,7 +47,7 @@ function BoboBooks:init()
         G_reader_settings:saveSetting("bobobooks_page_pending", false)
         G_reader_settings:saveSetting("bobobooks_designed_page_crashed", true)
         self.home_safe_mode = true
-        logger.err("BoboBooks: interrupted designed page; using the list for this instance")
+        logger.err("Mochil: interrupted designed page; using the list for this instance")
     end
     BoboBooks.hookMenus()
     self.device_id = G_reader_settings:readSetting("bobobooks_device_id")
@@ -61,9 +61,9 @@ end
 -- opening the menu, the same registration pattern KOReader's own stock plugins use (e.g. hello.koplugin).
 function BoboBooks:onDispatcherRegisterActions()
     local Dispatcher = require("dispatcher")
-    Dispatcher:registerAction("bobobooks_push", {category="none", event="BoboBooksPush", title=_("BoboBooks: push reading position"), general=true})
-    Dispatcher:registerAction("bobobooks_pull", {category="none", event="BoboBooksPull", title=_("BoboBooks: pull reading position"), general=true})
-    Dispatcher:registerAction("bobobooks_sync_highlights", {category="none", event="BoboBooksSyncHighlights", title=_("BoboBooks: sync highlights"), general=true})
+    Dispatcher:registerAction("bobobooks_push", {category="none", event="BoboBooksPush", title=_("Mochil: push reading position"), general=true})
+    Dispatcher:registerAction("bobobooks_pull", {category="none", event="BoboBooksPull", title=_("Mochil: pull reading position"), general=true})
+    Dispatcher:registerAction("bobobooks_sync_highlights", {category="none", event="BoboBooksSyncHighlights", title=_("Mochil: sync highlights"), general=true})
 end
 
 function BoboBooks:onBoboBooksPush() self:push(true) end
@@ -110,7 +110,7 @@ function BoboBooks:request(method, body, status_only, resource, quick, since)
     local payload = nil
     if body then
         local encoded, value = pcall(rapidjson.encode, body)
-        if not encoded then logger.warn("BoboBooks: JSON encoding failed", value); return nil, "encode_error" end
+        if not encoded then logger.warn("Mochil: JSON encoding failed", value); return nil, "encode_error" end
         payload = value
     end
     local path = status_only and ("/api/koreader/v1/" .. (resource or "status")) or ("/api/koreader/v1/" .. (resource or "progress") .. "/" .. digest)
@@ -130,7 +130,7 @@ function BoboBooks:request(method, body, status_only, resource, quick, since)
     socketutil:reset_timeout()
     if not called then
         self.last_error = tostring(result)
-        logger.warn("BoboBooks: network request failed", result)
+        logger.warn("Mochil: network request failed", result)
         return nil, "network"
     end
     -- LuaSocket answers nil plus the reason when it cannot connect at all.
@@ -171,10 +171,10 @@ function BoboBooks:testConnection()
         UIManager:nextTick(function()
             local called, body, err = pcall(self.request, self, "GET", nil, true, nil, true)
             local text
-            if called and body and body.connected then text=_("Connected to BoboBooks as ") .. tostring(body.account) .. "."
-            elseif called and err == "expired" then text=_("This pairing has expired. Download and install a new plugin from BoboBooks Settings.")
+            if called and body and body.connected then text=_("Connected to Mochil as ") .. tostring(body.account) .. "."
+            elseif called and err == "expired" then text=_("This pairing has expired. Download and install a new plugin from Mochil Settings.")
             else
-                text=_("Could not reach BoboBooks at ") .. config.server_url .. "\n" .. BoboBooks.describeFailure(called and self.last_error or body)
+                text=_("Could not reach Mochil at ") .. config.server_url .. "\n" .. BoboBooks.describeFailure(called and self.last_error or body)
             end
             UIManager:show(InfoMessage:new{text=text,timeout=8})
         end)
@@ -529,7 +529,7 @@ function BoboBooks:localAnnotations()
                 annotation._signature = sha2.md5(key .. "\0" .. annotation.quote .. "\0" .. annotation.note .. "\0" .. annotation.color .. "\0" .. annotation.chapter)
                 result[identifier] = annotation
             else
-                logger.warn("BoboBooks: skipped an annotation whose locator could not be encoded")
+                logger.warn("Mochil: skipped an annotation whose locator could not be encoded")
             end
         end
     end
@@ -548,7 +548,7 @@ function BoboBooks:syncAnnotations(interactive)
     local remote_revisions = {}
     local pulled, pull_err = self:request("GET", nil, false, "annotations", not interactive, revision)
     if not pulled then
-        if interactive then UIManager:show(InfoMessage:new{text=_("BoboBooks highlight sync failed."), timeout=4}) end
+        if interactive then UIManager:show(InfoMessage:new{text=_("Mochil highlight sync failed."), timeout=4}) end
         return
     end
     pulled_revision = tonumber(pulled.revision) or pulled_revision
@@ -648,7 +648,7 @@ function BoboBooks:syncAnnotations(interactive)
         end
         local applied, apply_err = self:request("PUT", {changes=changes}, false, "annotations", not interactive)
         if not applied then
-            if interactive then UIManager:show(InfoMessage:new{text=_("BoboBooks highlight sync failed."), timeout=4}) end
+            if interactive then UIManager:show(InfoMessage:new{text=_("Mochil highlight sync failed."), timeout=4}) end
             return
         end
         pulled_revision = math.max(pulled_revision, tonumber(applied.revision) or 0)
@@ -836,7 +836,7 @@ function BoboBooks:readWikiOnDevice()
     self:openDownloaded(path)
 end
 
--- A book marked finished in KOReader (the end-of-book prompt, or the book status) counts as read in BoboBooks even
+-- A book marked finished in KOReader (the end-of-book prompt, or the book status) counts as read in Mochil even
 -- when the last page was not reached.
 function BoboBooks:markedFinished()
     local summary = self.ui.doc_settings:readSetting("summary")
@@ -861,7 +861,7 @@ function BoboBooks:push(interactive)
 		self.ui.doc_settings:saveSetting("bobobooks_pushed_at", timestamp * 1000)
 		self.ui.doc_settings:saveSetting("bobobooks_seen_at", timestamp * 1000)
 	end
-    if interactive then UIManager:show(InfoMessage:new{text=result and _("Progress sent to BoboBooks.") or (unmatched and _("This file could not be matched to the BoboBooks catalogue.") or (err == "expired" and _("Pairing expired. Install a newly downloaded BoboBooks plugin.") or _("BoboBooks sync failed."))), timeout=4}) end
+    if interactive then UIManager:show(InfoMessage:new{text=result and _("Progress sent to Mochil.") or (unmatched and _("This file could not be matched to the Mochil catalogue.") or (err == "expired" and _("Pairing expired. Install a newly downloaded Mochil plugin.") or _("Mochil sync failed."))), timeout=4}) end
 end
 
 function BoboBooks:apply(position)
@@ -929,7 +929,7 @@ function BoboBooks:pull(interactive, linked_retry)
         self:push(false)
         return self:pull(interactive, true)
     end
-    if not body or not body.position then if interactive then UIManager:show(InfoMessage:new{text=err == "expired" and _("Pairing expired. Install a newly downloaded BoboBooks plugin.") or _("This file could not be matched to the BoboBooks catalogue."),timeout=4}) end; return end
+    if not body or not body.position then if interactive then UIManager:show(InfoMessage:new{text=err == "expired" and _("Pairing expired. Install a newly downloaded Mochil plugin.") or _("This file could not be matched to the Mochil catalogue."),timeout=4}) end; return end
     local position=body.position; local seen=self.ui.doc_settings:readSetting("bobobooks_seen_at") or 0
     if not interactive and (position.updated_at or 0) <= seen then return end
 	local local_progress, local_percentage = self:currentPosition()
@@ -942,7 +942,7 @@ function BoboBooks:pull(interactive, linked_retry)
 	end
     local go=function() if self:apply(position) then self.ui.doc_settings:saveSetting("bobobooks_seen_at",position.updated_at or 0) end end
     if interactive then go(); return end
-    UIManager:show(ConfirmBox:new{text=_("BoboBooks has a newer reading position. Continue there?"),ok_callback=go,cancel_callback=function() self.ui.doc_settings:saveSetting("bobobooks_seen_at",position.updated_at or 0) end})
+    UIManager:show(ConfirmBox:new{text=_("Mochil has a newer reading position. Continue there?"),ok_callback=go,cancel_callback=function() self.ui.doc_settings:saveSetting("bobobooks_seen_at",position.updated_at or 0) end})
 end
 
 function BoboBooks:onReaderReady()
@@ -953,7 +953,7 @@ function BoboBooks:onReaderReady()
     -- debounce/background sync. Real KOReader hook: ReaderHighlight:addToHighlightDialog.
     if self.ui.highlight and type(self.ui.highlight.addToHighlightDialog) == "function" then
         self.ui.highlight:addToHighlightDialog("bobobooks_sync_highlight", function()
-            return {text = _("Sync to BoboBooks"), callback = function() self:syncAnnotations(true) end}
+            return {text = _("Sync to Mochil"), callback = function() self:syncAnnotations(true) end}
         end)
     end
     -- Let the book finish drawing first, never pop a Wi-Fi prompt on open, and do the network work one short
@@ -964,7 +964,7 @@ function BoboBooks:onReaderReady()
             self.deadline = os.time() + 6
             local ok, err = pcall(work)
             self.deadline = nil
-            if not ok then logger.err("BoboBooks: sync step failed: " .. tostring(err)) end
+            if not ok then logger.err("Mochil: sync step failed: " .. tostring(err)) end
         end)
     end
     step(1, function() if self:syncPolicy() ~= "manual" then self:pull(false) end end)
@@ -981,7 +981,7 @@ function BoboBooks:backgroundSync(with_highlights)
         if with_highlights then self:syncAnnotations(false) end
     end)
     self.deadline = nil
-    if not ok then logger.err("BoboBooks: background sync failed: " .. tostring(err)) end
+    if not ok then logger.err("Mochil: background sync failed: " .. tostring(err)) end
 end
 function BoboBooks:onPageUpdate() self:scheduleAutoPush() end
 function BoboBooks:onPosUpdate() self:scheduleAutoPush() end
@@ -1078,13 +1078,13 @@ end
 function BoboBooks:runUpdate(manifest)
     local ok, err = self:installUpdate(manifest)
     if not ok then
-        logger.warn("BoboBooks: plugin update failed: " .. tostring(err))
+        logger.warn("Mochil: plugin update failed: " .. tostring(err))
         UIManager:show(InfoMessage:new{text=_("The update could not be installed. The current version is unchanged."), timeout=6})
         return
     end
     G_reader_settings:saveSetting("bobobooks_update_available", false)
     G_reader_settings:saveSetting("bobobooks_installed_version", manifest.version)
-    self:offerRestart(_("BoboBooks Sync was updated to version ") .. tostring(manifest.version) .. _(". Restart KOReader to use it."))
+    self:offerRestart(_("Mochil Sync was updated to version ") .. tostring(manifest.version) .. _(". Restart KOReader to use it."))
 end
 
 -- The new code is on disk but this session still runs the old one, so the update
@@ -1119,7 +1119,7 @@ function BoboBooks:checkForUpdate(interactive)
     if not BoboBooks.updatesAllowed(config.server_url) then say(_("Updates need an https:// server address.")); return end
     local raw, err = self:fetchRaw("/api/koreader/v1/plugin/manifest", 4096, not interactive)
     if not raw then
-        say(err == "expired" and _("Pairing expired. Install a newly downloaded BoboBooks plugin.") or _("Could not check for a plugin update."))
+        say(err == "expired" and _("Pairing expired. Install a newly downloaded Mochil plugin.") or _("Could not check for a plugin update."))
         return
     end
     local ok, manifest = pcall(rapidjson.decode, raw)
@@ -1129,18 +1129,18 @@ function BoboBooks:checkForUpdate(interactive)
     G_reader_settings:saveSetting("bobobooks_update_checked_at", os.time())
     if not is_newer(manifest.version, BoboBooks.release) then
         G_reader_settings:saveSetting("bobobooks_update_available", false)
-        say(_("BoboBooks Sync is up to date: version ") .. BoboBooks.release)
+        say(_("Mochil Sync is up to date: version ") .. BoboBooks.release)
         return
     end
     if (tonumber(manifest.loader_api) or 1) > (loader.api or 1) then
-        say(_("This update needs a fresh install. Download the plugin again from BoboBooks Settings."), 8); return
+        say(_("This update needs a fresh install. Download the plugin again from Mochil Settings."), 8); return
     end
     G_reader_settings:saveSetting("bobobooks_update_available", manifest.version)
     if interactive then
-        UIManager:show(ConfirmBox:new{text=_("Update BoboBooks Sync to version ") .. manifest.version .. "?", ok_text=_("Update"), ok_callback=function() self:runUpdate(manifest) end})
+        UIManager:show(ConfirmBox:new{text=_("Update Mochil Sync to version ") .. manifest.version .. "?", ok_text=_("Update"), ok_callback=function() self:runUpdate(manifest) end})
     elseif G_reader_settings:readSetting("bobobooks_update_announced") ~= manifest.version then
         G_reader_settings:saveSetting("bobobooks_update_announced", manifest.version)
-        UIManager:show(InfoMessage:new{text=_("A BoboBooks Sync update is available. Open Tools, then BoboBooks Sync, to install it."), timeout=5})
+        UIManager:show(InfoMessage:new{text=_("A Mochil Sync update is available. Open Tools, then Mochil Sync, to install it."), timeout=5})
     end
 end
 
@@ -1154,11 +1154,11 @@ function BoboBooks:maybeCheckForUpdate()
     self.deadline = os.time() + 6
     local ok, err = pcall(self.checkForUpdate, self, false)
     self.deadline = nil
-    if not ok then logger.err("BoboBooks: update check failed: " .. tostring(err)) end
+    if not ok then logger.err("Mochil: update check failed: " .. tostring(err)) end
 end
 
 -- The icon in KOReader's top menu bar, next to search. KOReader only looks in its user icons folder if the
--- folder existed when it started, so the very first run falls back to a built-in icon and the BoboBooks mark
+-- folder existed when it started, so the very first run falls back to a built-in icon and the Mochil mark
 -- appears after the next restart.
 local ICON_NAME, FALLBACK_ICON = "bobobooks", "book.opened"
 local ICON_SVG = [[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 6c-1.7-1.2-4-1.8-7-1.8v12.6c3 0 5.3.6 7 1.8 1.7-1.2 4-1.8 7-1.8V4.2c-3 0-5.3.6-7 1.8z" fill="none" stroke="#000" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6v12.6" fill="none" stroke="#000" stroke-width="1.8"/></svg>
@@ -1185,13 +1185,13 @@ function BoboBooks.prepareIcon()
     return ok and name or FALLBACK_ICON
 end
 
--- Adds the BoboBooks tab to a KOReader menu after KOReader has built it, right after the search tab. This does not
+-- Adds the Mochil tab to a KOReader menu after KOReader has built it, right after the search tab. This does not
 -- depend on KOReader's menu order tables: it only needs the finished list of tabs.
 function BoboBooks.insertTab(menu)
     local plugin = BoboBooks.instance
     if not plugin or type(menu.tab_item_table) ~= "table" then return end
     for _index, tab in ipairs(menu.tab_item_table) do if tab.bobobooks_tab then return end end
-    -- Tapping the tab closes KOReader's menu and opens the BoboBooks page, like the "reader" tab opens the last book.
+    -- Tapping the tab closes KOReader's menu and opens the Mochil page, like the "reader" tab opens the last book.
     local tab = {icon = BoboBooks.prepareIcon(), bobobooks_tab = true, remember = false, callback = function()
         if menu.onCloseFileManagerMenu then menu:onCloseFileManagerMenu() elseif menu.onCloseReaderMenu then menu:onCloseReaderMenu() end
         BoboBooks.instance:showHome()
@@ -1213,7 +1213,7 @@ function BoboBooks.hookMenus()
             Menu.setUpdateItemTable = function(self, ...)
                 local results = pack(original(self, ...))
                 local ok, err = pcall(BoboBooks.insertTab, self)
-                if not ok then logger.err("BoboBooks: top-bar tab failed: " .. tostring(err)) end
+                if not ok then logger.err("Mochil: top-bar tab failed: " .. tostring(err)) end
                 return unpack(results, 1, results.n)
             end
         end)
@@ -1280,7 +1280,7 @@ function BoboBooks:menuEntries()
     }
 end
 
--- ===== the home page: a full-screen, text-first list (the page behind the BoboBooks tab) =====
+-- ===== the home page: a full-screen, text-first list (the page behind the Mochil tab) =====
 local function url_encode(text)
     return (tostring(text):gsub("[^%w%-_%.~]", function(char) return string.format("%%%02X", char:byte()) end))
 end
@@ -1317,7 +1317,7 @@ function BoboBooks:homeRows(home, failure)
     local function add(row) rows[#rows + 1] = row end
     add({text=_("Refresh"), mandatory=failure and _("Offline") or (_("Updated ") .. os.date("%H:%M")), callback=function() self:showHome(true) end})
     if failure then
-        add({text=_("Could not reach BoboBooks"), mandatory="", callback=function() self:testConnection() end})
+        add({text=_("Could not reach Mochil"), mandatory="", callback=function() self:testConnection() end})
         add({text=BoboBooks.describeFailure(failure), mandatory=""})
     else
         add({text=_("Continue reading"), bold=true, mandatory=""})
@@ -1484,7 +1484,7 @@ function BoboBooks:buildHomeWidget(home, failure)
         add(divider())
         add(VerticalSpan:new{width = GAP_XS})
     end
-    local titlebar = TitleBar:new{width = width, fullscreen = true, title = _("BoboBooks"), subtitle = self:subtitleFor(home, failure),
+    local titlebar = TitleBar:new{width = width, fullscreen = true, title = _("Mochil"), subtitle = self:subtitleFor(home, failure),
         with_bottom_line = true, close_callback = close}
     local function iconAction(icon, label, callback)
         return {icon = icon, icon_width = Screen:scaleBySize(24), icon_height = Screen:scaleBySize(24),
@@ -1500,7 +1500,7 @@ function BoboBooks:buildHomeWidget(home, failure)
     }})
     add(VerticalSpan:new{width = GAP_SM})
     if failure then
-        addHeading(_("Could not reach BoboBooks"))
+        addHeading(_("Could not reach Mochil"))
         add(TextWidget:new{text = BoboBooks.describeFailure(failure), face = Font:getFace("cfont", 18), max_width = inner})
         add(VerticalSpan:new{width = margin})
         add(tiles{{{text = _("Try again"), callback = function() self:showHome(true) end}}})
@@ -1659,7 +1659,7 @@ function BoboBooks:buildHomeList(home, failure)
     local Screen = require("device").screen
     local widget
     widget = Menu:new{
-        title=_("BoboBooks"), subtitle=self:subtitleFor(home, failure), item_table=self:homeRows(home, failure),
+        title=_("Mochil"), subtitle=self:subtitleFor(home, failure), item_table=self:homeRows(home, failure),
         is_borderless=true, is_popout=false, covers_fullscreen=true, single_line=false,
         width=Screen:getWidth(), height=Screen:getHeight(),
         close_callback=function() UIManager:close(widget); if self.home_widget == widget then self.home_widget = nil end end,
@@ -1677,7 +1677,7 @@ function BoboBooks:showHome(refresh)
         local failure
         if not called then failure = home; home = nil
         elseif not home then failure = self.last_error or err or "" end
-        if failure == "expired" then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.") end
+        if failure == "expired" then failure = _("This pairing has expired. Download and install a new plugin from Mochil Settings.") end
         local widget
         local screen = require("device").screen
         local compact = screen:getHeight() < screen:scaleBySize(600) or screen:getWidth() >= screen:getHeight()
@@ -1687,7 +1687,7 @@ function BoboBooks:showHome(refresh)
                 widget = designed
                 G_reader_settings:saveSetting("bobobooks_designed_page_error", false)
             else
-                logger.err("BoboBooks: home page layout failed, using the list: " .. tostring(designed))
+                logger.err("Mochil: home page layout failed, using the list: " .. tostring(designed))
                 G_reader_settings:saveSetting("bobobooks_designed_page_error", tostring(designed):sub(1, 400))
             end
         end
@@ -1724,12 +1724,12 @@ function BoboBooks.cleanName(text, maximum)
     return bound_utf8(text, maximum or 100)
 end
 
--- Where downloads go: the folder the reader chose, or a BoboBooks folder inside KOReader's home folder.
+-- Where downloads go: the folder the reader chose, or a Mochil folder inside KOReader's home folder.
 function BoboBooks.downloadRoot()
     local saved = G_reader_settings:readSetting("bobobooks_download_dir")
     if type(saved) == "string" and saved ~= "" then return (saved:gsub("/+$", "")) end
     local home = G_reader_settings:readSetting("home_dir") or Device.home_dir or "/tmp"
-    return (tostring(home):gsub("/+$", "")) .. "/BoboBooks"
+    return (tostring(home):gsub("/+$", "")) .. "/Mochil"
 end
 
 function BoboBooks.downloadLayout()
@@ -1886,7 +1886,7 @@ function BoboBooks:downloadBook(book, done, onProgress, onFailure)
             if not called then
                 failure = BoboBooks.describeFailure(reply)
             elseif code ~= 200 then
-                if code == 401 then failure = _("This pairing has expired. Download and install a new plugin from BoboBooks Settings.")
+                if code == 401 then failure = _("This pairing has expired. Download and install a new plugin from Mochil Settings.")
                 elseif code == 404 then failure = _("The server no longer has this book.")
                 else failure = BoboBooks.describeFailure(code and ("http " .. code) or answer) end
             elseif (lfs.attributes(part, "size") or 0) == 0 then
@@ -2406,7 +2406,7 @@ function BoboBooks:streamBook(book)
         })
         socketutil:reset_timeout()
         if overflowed() then
-            logger.warn("BoboBooks:streamBook: page larger than the limit", index)
+            logger.warn("Mochil:streamBook: page larger than the limit", index)
             called = false
         end
         local code = tonumber(answer)
@@ -2415,7 +2415,7 @@ function BoboBooks:streamBook(book)
             local rendered = RenderImage:renderImageData(data, #data, false)
             if rendered then return rendered end
         end
-        logger.dbg("BoboBooks:streamBook: page request failed:", called and answer or reply)
+        logger.dbg("Mochil:streamBook: page request failed:", called and answer or reply)
         if not notified_failures[key] then
             notified_failures[key] = true
             UIManager:show(InfoMessage:new{text=_("Page failed to load. Swipe to retry."), timeout=2})
@@ -2747,11 +2747,11 @@ function BoboBooks:showSettingsPage()
     local function reopen() pcall(function() UIManager:close(widget) end); self:showSettingsPage() end
     local built, items = pcall(self.settingsItems, self, reopen)
     if not built then
-        logger.err("BoboBooks: settings page could not be built, using the plain list: " .. tostring(items))
+        logger.err("Mochil: settings page could not be built, using the plain list: " .. tostring(items))
         items = BoboBooks.pageItems(self:menuEntries())
     end
     widget = Menu:new{
-        title=_("BoboBooks settings"), item_table=items, is_borderless=true, is_popout=false, covers_fullscreen=true,
+        title=_("Mochil settings"), item_table=items, is_borderless=true, is_popout=false, covers_fullscreen=true,
         width=Screen:getWidth(), height=Screen:getHeight(), close_callback=function() UIManager:close(widget) end,
     }
     BoboBooks.keepOpen(widget, Menu)
@@ -2781,7 +2781,7 @@ function BoboBooks:readingStats()
         UIManager:close(waiting)
         local lines = {}
         if stats then
-            lines[#lines + 1] = _("On BoboBooks (all devices)")
+            lines[#lines + 1] = _("On Mochil (all devices)")
             lines[#lines + 1] = "  " .. _("Books in progress: ") .. tostring(stats.in_progress or 0)
             lines[#lines + 1] = "  " .. _("Books finished: ") .. tostring(stats.finished or 0)
             lines[#lines + 1] = "  " .. _("Finished this month: ") .. tostring(stats.finished_this_month or 0)
@@ -2798,7 +2798,7 @@ function BoboBooks:readingStats()
                 end
             end
         else
-            lines[#lines + 1] = _("BoboBooks could not be reached: ") .. BoboBooks.describeFailure(err)
+            lines[#lines + 1] = _("Mochil could not be reached: ") .. BoboBooks.describeFailure(err)
         end
         for _, line in ipairs(self:localReadingStats()) do lines[#lines + 1] = line end
         local TextViewer = require("ui/widget/textviewer")
@@ -2830,9 +2830,9 @@ end
 
 function BoboBooks:addToMainMenu(menu_items)
     local ok, err = pcall(function()
-        menu_items.bobobooks_tools = {text=_("BoboBooks Sync"),sorting_hint="tools",sub_item_table=self:menuEntries()}
+        menu_items.bobobooks_tools = {text=_("Mochil Sync"),sorting_hint="tools",sub_item_table=self:menuEntries()}
     end)
-    if not ok then logger.err("BoboBooks: menu failed: " .. tostring(err)) end
+    if not ok then logger.err("Mochil: menu failed: " .. tostring(err)) end
 end
 
 -- KOReader calls these from its event loop and timers, where an uncaught error ends the reading session.
@@ -2841,14 +2841,14 @@ local INTERACTIVE = {push=true, pull=true, syncAnnotations=true, checkForUpdate=
 for _index, name in ipairs{"onReaderReady", "onPageUpdate", "onPosUpdate", "onCloseDocument", "onSuspend", "onAnnotationsModified",
         "push", "pull", "syncAnnotations", "testConnection", "backgroundSync", "scheduleAutoPush", "checkForUpdate",
         "maybeCheckForUpdate", "runUpdate", "init", "showBrowse", "showBook", "downloadBook", "chooseDownloadFolder", "openDownloaded", "openBook", "showLibrary",
-        "onDispatcherRegisterActions", "onBoboBooksPush", "onBoboBooksPull", "onBoboBooksSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "setBookStatus", "showStatusChoices", "showParked", "readVaultOnDevice", "downloadAndOpenVault", "readingStats", "localReadingStats", "searchEverything", "showSettingsPage", "settingsItems"} do
+        "onDispatcherRegisterActions", "onMochilPush", "onMochilPull", "onMochilSyncHighlights", "backupHighlights", "exportHighlightsToNotes", "readWikiOnDevice", "setBookFinished", "setBookStatus", "showStatusChoices", "showParked", "readVaultOnDevice", "downloadAndOpenVault", "readingStats", "localReadingStats", "searchEverything", "showSettingsPage", "settingsItems"} do
     local method = BoboBooks[name]
     BoboBooks[name] = function(self, ...)
         local results = pack(pcall(method, self, ...))
         if results[1] then return unpack(results, 2, results.n) end
-        logger.err("BoboBooks: " .. name .. " failed: " .. tostring(results[2]))
+        logger.err("Mochil: " .. name .. " failed: " .. tostring(results[2]))
         if INTERACTIVE[name] and (...) == true then
-            pcall(function() UIManager:show(InfoMessage:new{text=_("BoboBooks hit a problem. Details are in the KOReader log."), timeout=5}) end)
+            pcall(function() UIManager:show(InfoMessage:new{text=_("Mochil hit a problem. Details are in the KOReader log."), timeout=5}) end)
         end
     end
 end

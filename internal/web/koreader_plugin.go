@@ -239,7 +239,7 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/zip")
-		w.Header().Set("Content-Disposition", `attachment; filename="bobobooks.koplugin.zip"`)
+		w.Header().Set("Content-Disposition", `attachment; filename="mochil.koplugin.zip"`)
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(archive)
 		return

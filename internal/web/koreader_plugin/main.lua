@@ -1,4 +1,4 @@
--- BoboBooks Sync loader. It stays tiny and rarely changes: the plugin itself lives in bobobooks_core.lua, which
+-- Mochil Sync loader. It stays tiny and rarely changes: the plugin itself lives in bobobooks_core.lua, which
 -- can be replaced from inside KOReader. If a new core fails to load, the previous one is used instead.
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local InfoMessage = require("ui/widget/infomessage")
@@ -29,7 +29,7 @@ end
 
 local core, err = load_core(CORE)
 if not core then
-    logger.err("BoboBooks: the plugin could not start, trying the previous version:", tostring(err))
+    logger.err("Mochil: the plugin could not start, trying the previous version:", tostring(err))
     core = load_core(BACKUP)
     -- Put the working copy back so the next start does not need the fallback.
     if core then
@@ -43,8 +43,8 @@ if core then return core end
 local Broken = WidgetContainer:extend{name = "bobobooks", is_doc_only = false}
 function Broken:init() pcall(function() self.ui.menu:registerToMainMenu(self) end) end
 function Broken:addToMainMenu(menu_items)
-    menu_items.bobobooks = {text = _("BoboBooks Sync (reinstall needed)"), sorting_hint = "tools", callback = function()
-        UIManager:show(InfoMessage:new{text = _("BoboBooks Sync could not start. Download the plugin again from BoboBooks Settings and replace this folder."), timeout = 8})
+    menu_items.bobobooks = {text = _("Mochil Sync (reinstall needed)"), sorting_hint = "tools", callback = function()
+        UIManager:show(InfoMessage:new{text = _("Mochil Sync could not start. Download the plugin again from Mochil Settings and replace this folder."), timeout = 8})
     end}
 end
 return Broken

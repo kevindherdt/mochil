@@ -622,7 +622,7 @@ test("the Dispatcher-registered events trigger the matching push/pull/sync actio
     assert(fired("/annotations/"), "the sync-highlights gesture must sync annotations")
 end)
 
-test("the reader-ready hook adds a 'Sync to BoboBooks' button to the highlight popup", function()
+test("the reader-ready hook adds a 'Sync to Mochil' button to the highlight popup", function()
     local plugin = H.newPlugin()
     plugin:onReaderReady()
     local register = H.highlight_dialog_buttons["bobobooks_sync_highlight"]
@@ -906,7 +906,7 @@ test("the home page still opens when the server cannot be reached, and says why"
     local plugin = H.newPlugin()
     local page = openHome(plugin, function() return nil, "host or service not found" end)
     local text = pageText(page)
-    assert(text:find("Could not reach BoboBooks", 1, true), text)
+    assert(text:find("Could not reach Mochil", 1, true), text)
     assert(text:find("looked up", 1, true), "the reason should be in plain words:\n" .. text)
     assert(not text:find("Wi%-Fi"))
     assert(H.findButton(page, "Try again"), "there must be a way to try again")
@@ -962,7 +962,7 @@ test("Settings on the page opens the plugin's settings, and the page works witho
     local page = openHome(plugin, function() return 200, H.encode{account = "kevin", books = 1, series = 1, authors = 1, collections = 0, continue = {}} end)
     H.findButton(page, "Settings").callback()
     local settings = H.shown[#H.shown]
-    eq(settings.title, "BoboBooks settings")
+    eq(settings.title, "Mochil settings")
     assert(#settings.item_table >= 8)
 end)
 
@@ -2474,7 +2474,7 @@ test("the download folder and layout are settings; the folder picker saves the c
     local plugin = H.newPlugin()
     G_reader_settings:saveSetting("bobobooks_download_dir", nil)
     G_reader_settings:saveSetting("home_dir", "/sdcard/Books/")
-    eq(getmetatable(plugin).__index.downloadRoot(), "/sdcard/Books/BoboBooks")
+    eq(getmetatable(plugin).__index.downloadRoot(), "/sdcard/Books/Mochil")
     local entries = plugin:menuEntries()
     local folder
     for _, entry in ipairs(entries) do if entry.text_func and entry.text_func():find("Download folder", 1, true) then folder = entry end end
