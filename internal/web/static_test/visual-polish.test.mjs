@@ -11,7 +11,7 @@ test("every jump card carries the read-along slot, so one badge cannot make a ro
   const source = read("jump-back-in.js");
   // The slot exists for every card, and only books with a recording put anything in it.
   assert.match(source, /<span class="jump-badge">\$\{type === 'book' \? readAlongMarkup\(item, 'label'\) : ''\}<\/span>/);
-  assert.match(read("dashboard.css"), /\.jump-card \.jump-badge\{display:flex;align-items:center;min-height:16px\}/);
+  assert.match(read("dashboard.css"), /\.jump-card \.jump-badge\{display:flex;align-items:center;min-height:20px\}/);
 });
 
 test("an episode title carries its full text and wraps to two lines", () => {

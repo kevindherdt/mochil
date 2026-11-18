@@ -175,7 +175,13 @@ test('cards no longer duplicate the kind badge with a second icon on hover', () 
 })
 
 test('every kind of library has its own icon and a strong colour whose text reads against it', async () => {
-  const css = await readFile(new URL('../static/kind-colors.css', import.meta.url), 'utf8')
+  const tokens = await readFile(new URL('../static/card-surface.css', import.meta.url), 'utf8')
+  const token = name => tokens.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i'))?.[1]
+  // A kind may point at a palette token instead of writing a hex; resolve it so the same colour is
+  // checked, and so the palette stays the one place the hue is written.
+  const css = (await readFile(new URL('../static/kind-colors.css', import.meta.url), 'utf8'))
+    .replace(/var\(--kind-([a-z]+)-ink\)/gi, (_, name) => token(`kind-${name}-ink`) || '')
+    .replace(/var\(--kind-([a-z]+)\)/gi, (_, name) => token(`kind-${name}`) || '')
   const lum = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
   const rules = [...css.matchAll(/--kind:(#[0-9a-f]{6});--kind-ink:(#[0-9a-f]{6})/gi)]
   assert.ok(rules.length >= 10)

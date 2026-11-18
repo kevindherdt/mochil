@@ -1,5 +1,8 @@
 /* One strong colour per kind of library, the same on the phone app. A card reads it from data-kind; unknown kinds keep their family colour. */
-:is(.jump-card,.library-menu-list li,.library-menu-mark):is([data-kind=books],[data-kind=mixed],[data-kind=calibre]){--kind:#7fb2f7;--kind-ink:#0d2243}
+/* Books take the warm amber of the palette rather than a blue that fought the accent; every
+   other kind was already warm or belongs to video/music/podcasts. The colour lives in one token
+   (card-surface.css) so light, dark and every palette move together. */
+:is(.jump-card,.library-menu-list li,.library-menu-mark):is([data-kind=books],[data-kind=mixed],[data-kind=calibre]){--kind:var(--kind-book);--kind-ink:var(--kind-book-ink)}
 :is(.jump-card,.library-menu-list li,.library-menu-mark):is([data-kind=lightnovels],[data-kind=light-novels],[data-kind=novels]){--kind:#ff8fc0;--kind-ink:#3a0b22}
 :is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=manga]{--kind:#ffa45c;--kind-ink:#331700}
 :is(.jump-card,.library-menu-list li,.library-menu-mark)[data-kind=comics]{--kind:#ff7a7a;--kind-ink:#3a0a0a}

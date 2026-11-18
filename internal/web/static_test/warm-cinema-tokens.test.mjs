@@ -39,6 +39,19 @@ test("every chip reads at 4.5:1 or better", () => {
   }
 });
 
+test("the book family reads its colour from the token instead of a hardcoded blue", () => {
+  const kinds = readFileSync(new URL("../static/kind-colors.css", import.meta.url), "utf8");
+  const rule = kinds.match(/\(\[data-kind=books\][^}]*\}/)?.[0] || "";
+  assert.match(rule, /--kind:var\(--kind-book\)/, "books should follow the palette token");
+  assert.match(rule, /--kind-ink:var\(--kind-book-ink\)/);
+  assert.doesNotMatch(kinds, /#7fb2f7/, "the old blue should be gone from the kind colours");
+});
+
+test("the read-along slot is as tall as the badge it holds", () => {
+  const css = readFileSync(new URL("../static/dashboard.css", import.meta.url), "utf8");
+  assert.match(css, /\.jump-card \.jump-badge\{[^}]*min-height:20px/);
+});
+
 test("no hue is used as light text on the warm dark background below 4.5:1", () => {
   // --kind-* is also drawn as text on --bg (#171513 on the dark warm palettes).
   for (const kind of KINDS) {
