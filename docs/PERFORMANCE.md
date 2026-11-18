@@ -22,7 +22,7 @@ the first-frame path. Music discovery, recently played, author, favorite, wiki,
 and TV Now Playing measurements are now accepted by the privacy allowlist
 instead of being silently discarded.
 
-| Request | Direct BoboBooks | Notes |
+| Request | Direct Mochil | Notes |
 | --- | ---: | --- |
 | `/api/libraries` | 0.6 ms | Warm catalogue index |
 | `/api/reading?limit=12` | 0.7 ms | Dashboard state |
@@ -69,7 +69,7 @@ reject trailing JSON, and reject snapshots above one million entries.
 
 ## Reverse-proxy baseline
 
-An Authelia handler in front of BoboBooks previously added approximately
+An Authelia handler in front of Mochil previously added approximately
 2.02–2.09 seconds to every response. Removing that handler on 2026-08-18 reduced
 public response time to 14–24 ms while direct requests remained under 1 ms.
 Measured public results include:
@@ -82,7 +82,7 @@ Measured public results include:
 | first 80 series | 23.9 ms |
 | cached 168 KiB cover | 16.6 ms |
 
-BoboBooks already provides its own session-based sign-in, so an additional
+Mochil already provides its own session-based sign-in, so an additional
 authentication portal is optional. If Authelia is restored later, benchmark it
 separately and investigate its approximately two-second authorization latency.
 

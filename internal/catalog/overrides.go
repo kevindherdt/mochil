@@ -103,7 +103,7 @@ type overrideFile struct {
 }
 
 // OverrideStore owns explicit, reversible catalogue corrections for sources
-// that BoboBooks must not modify. It never changes canonical media.
+// that Mochil must not modify. It never changes canonical media.
 type OverrideStore struct {
 	path       string
 	mu         sync.RWMutex

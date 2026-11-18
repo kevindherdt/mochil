@@ -225,7 +225,7 @@ func (m *multiServer) apiDocumentText(w http.ResponseWriter, r *http.Request) {
 	etag := `"` + item.Revision + `"`
 	cacheControl := "private, max-age=300"
 	if library.Kind == "vault" && document.IsMarkdown(item.Format) {
-		// Vault files can change outside BoboBooks between catalogue scans.
+		// Vault files can change outside Mochil between catalogue scans.
 		etag = `"` + item.Revision + "-" + vaultwriter.Revision(content) + "-" + strconv.FormatBool(library.VaultWriter != nil) + `"`
 		cacheControl = "no-store"
 	}

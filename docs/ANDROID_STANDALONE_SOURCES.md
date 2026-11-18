@@ -1,6 +1,6 @@
 # Android standalone sources
 
-BoboBooks Android must remain useful without a BoboBooks server. Connecting a
+Mochil Android must remain useful without a Mochil server. Connecting a
 server adds synchronized progress, annotations, metadata, and a self-hosted
 catalogue; it is not a prerequisite for opening personal media.
 
@@ -17,7 +17,7 @@ Android library UI / readers / Media3 players
                     |
   +-----------------+------------------+----------------+
   |                 |                  |                |
-BoboBooks API   local SAF folders    OPDS feeds      WebDAV
+Mochil API   local SAF folders    OPDS feeds      WebDAV
                                       |
                                  acquisitions
 
@@ -28,9 +28,9 @@ Podcast RSS is an audio source with its own subscription and update policy.
 
 1. **Source-neutral core:** stable source IDs, capability flags, normalized
    records, and interfaces for browse, search, open/stream, download, and
-   optional write-back. The existing BoboBooks clients become the first adapter.
+   optional write-back. The existing Mochil clients become the first adapter.
 2. **Local device mode:** open directly into an empty-but-usable local Home,
-   without a login gate. Settings → Sources adds BoboBooks servers, local
+   without a login gate. Settings → Sources adds Mochil servers, local
    Storage Access Framework folders, and later OPDS/WebDAV connections.
    Incremental scanning discovers EPUB/PDF/CBZ/CBR, music, audiobooks, and video;
    the index is disposable and source files are never moved.
@@ -75,7 +75,7 @@ reader integration.
 
 ## Implemented foundation
 
-The app now enters a local Home when no server credential exists. A BoboBooks
+The app now enters a local Home when no server credential exists. A Mochil
 server can be connected as an optional source without changing the local-source
 state. Local folders use persisted Storage Access Framework read access and a
 bounded recursive discovery pass for supported publication, audio, and video
@@ -106,7 +106,7 @@ entering the Media3 background player or native video player, keeping WebDAV
 credentials out of playback URLs.
 
 External membership is now independent from downloaded filenames and copies.
-OPDS results can be added to an encrypted device library; when a BoboBooks
+OPDS results can be added to an encrypted device library; when a Mochil
 server is connected, membership and revision-checked EPUB progress synchronize
 through stable provider, source, remote-title, and remote-chapter identities.
 The server contract records whether future source work executes on the server

@@ -1,11 +1,11 @@
 # Store distribution and extension policy
 
-BoboBooks supports media interoperability through declarative connections. It
+Mochil supports media interoperability through declarative connections. It
 does not download, install, or execute third-party extension code in any build.
 
 ## Product position
 
-BoboBooks does not provide media, endorse third-party repositories, or grant
+Mochil does not provide media, endorse third-party repositories, or grant
 permission to access copyrighted works. Users must only connect sources and use
 content they are legally authorized to access. Repository authors remain
 responsible for their code and service integrations. This notice is a clear
@@ -13,7 +13,7 @@ product rule, not a substitute for jurisdiction-specific legal advice.
 
 ## Distribution variants
 
-- **Google Play and direct Android:** local media, BoboBooks servers, OPDS,
+- **Google Play and direct Android:** local media, Mochil servers, OPDS,
   podcast RSS, WebDAV, and declarative authenticated connectors. Neither build
   downloads or executes DEX, JAR, native libraries, or extension APK code.
 - **Apple platforms:** use native readers/players and declarative or server-side
@@ -69,7 +69,7 @@ Core access to personal local media and self-hosted servers should remain useful
 without payment. Sustainable options include a paid client, optional store-billed
 premium client features, or subscriptions for developer-operated services.
 Digital features sold in store-distributed clients must use the applicable store
-billing rules. Purchases must never imply that BoboBooks sells or licenses media
+billing rules. Purchases must never imply that Mochil sells or licenses media
 provided by user-selected sources.
 
 Before public submission, publish a privacy policy, terms/acceptable-use policy,

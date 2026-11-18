@@ -1,5 +1,5 @@
 // Package customcolumns holds the columns a person adds to the library editor (a genre, a "to review" flag, a score)
-// and the value each book has in them. It is BoboBooks's own data: books and their files are never touched.
+// and the value each book has in them. It is Mochil's own data: books and their files are never touched.
 package customcolumns
 
 import (

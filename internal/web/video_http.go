@@ -262,7 +262,7 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		w.Header().Set("Cache-Control", "no-store, max-age=0")
 		prefix := "/api/video-hls/"
-		if r.Header.Get("X-BoboBooks-Android-Video") == "1" {
+		if r.Header.Get("X-Mochil-Android-Video") == "1" {
 			prefix = "/api/android/v1/video-hls/"
 		}
 		base := prefix + url.PathEscape(libraryID) + "/" + url.PathEscape(itemID) + "/" + strconv.Itoa(audioIndex) + "/" + string(quality) + "/"

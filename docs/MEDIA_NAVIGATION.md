@@ -1,6 +1,6 @@
 # Media navigation direction
 
-BoboBooks should not add permanent movie, television, podcast, or music buttons
+Mochil should not add permanent movie, television, podcast, or music buttons
 before those libraries exist. Navigation grows from configured content rather
 than advertising empty features.
 

@@ -295,7 +295,7 @@ func memoryTestServer(t *testing.T, gotBody *string) (*multiServer, *httptest.Se
 			_, _ = io.WriteString(w, `{"total":3,"items":[`+
 				`{"id":"a","text":"Kevin lives in Belgium | Where: Belgium | Involving: Kevin","fact_type":"world","mentioned_at":"2026-11-03T21:33:59+00:00"},`+
 				`{"id":"b","text":"Kevin lives in Belgium.","fact_type":"world","date":"2026-11-03T21:30:00+00:00"},`+
-				`{"id":"c","text":"Kevin is building BoboBooks.","fact_type":"experience"}]}`)
+				`{"id":"c","text":"Kevin is building Mochil.","fact_type":"experience"}]}`)
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/default/banks/lyana/memories":
 			b, _ := io.ReadAll(r.Body)
 			*gotBody = string(b)

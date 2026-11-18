@@ -133,7 +133,7 @@ export async function mountReadiumNarration({ $, navigator, order, step, Locator
       wasActive = state !== 'idle'
       if (state === 'playing') { try { storage.setItem(usedKey, '1') } catch {} }
       if (player.state === 'playing' && globalThis.MediaMetadata && globalThis.navigator?.mediaSession) {
-        globalThis.navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: 'BoboBooks narration' })
+        globalThis.navigator.mediaSession.metadata = new MediaMetadata({ title: title(), artist: 'Mochil narration' })
       }
     },
     onError: error => { paint(); notify(error?.message || 'Narration stopped.') },

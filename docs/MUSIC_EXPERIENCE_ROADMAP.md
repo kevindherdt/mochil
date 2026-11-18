@@ -1,6 +1,6 @@
 # Music experience roadmap
 
-BoboBooks should feel like a first-class music app without turning its quiet,
+Mochil should feel like a first-class music app without turning its quiet,
 media-neutral interface into a clone of another service. The design priorities
 are fast playback, artwork-led discovery, readable metadata, predictable queue
 control, and useful offline behavior. Music and audiobooks share transport

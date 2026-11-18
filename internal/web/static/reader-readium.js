@@ -159,8 +159,8 @@ try {
   if (!manifest) throw new Error('The book manifest is invalid.')
   manifest.setSelfLink?.(base + 'manifest.json')
   const publication = new Publication({ manifest, fetcher: new HttpFetcher(undefined, base) })
-  $('#title').textContent = manifest.metadata?.title?.getTranslation?.('en') || json.metadata?.title || 'BoboBooks'
-  document.title = `${$('#title').textContent} · BoboBooks`
+  $('#title').textContent = manifest.metadata?.title?.getTranslation?.('en') || json.metadata?.title || 'Mochil'
+  document.title = `${$('#title').textContent} · Mochil`
 
   const positions = await publication.positionsFromManifest()
   const order = publication.readingOrder.items.map(link => ({ href: link.href, type: link.type }))

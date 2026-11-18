@@ -67,7 +67,7 @@ request limits, media processing, and reachable Go dependency vulnerabilities.
 
 - `govulncheck ./...` with `golang.org/x/vuln` 1.7.0: no reachable
   vulnerabilities; 18 advisories exist only
-  in required modules along call paths BoboBooks does not use
+  in required modules along call paths Mochil does not use
 - `go vet ./...`: pass
 - Race-enabled account, catalogue, media, state, web, and wiki suites: pass
 - Android audio and video revision caches include the opaque paired-device ID,
@@ -115,12 +115,12 @@ request limits, media processing, and reachable Go dependency vulnerabilities.
 
 ## Remaining operational recommendations
 
-- Keep BoboBooks reachable through the configured HTTPS reverse proxy and do
+- Keep Mochil reachable through the configured HTTPS reverse proxy and do
   not expose its plain HTTP container port directly to untrusted networks.
 - Configure HSTS at the TLS-terminating proxy, where HTTPS availability is
   known. Adding HSTS inside an HTTP-capable application can lock out valid local
   deployments.
-- Treat the Calibre library as single-writer storage. BoboBooks may read it
+- Treat the Calibre library as single-writer storage. Mochil may read it
   concurrently, but metadata writes should remain explicitly enabled and
   coordinated with Calibre.
 - Review security headers and dependency vulnerabilities during each release.

@@ -10,14 +10,14 @@ function responseError(response, body, data) {
 
   const contentType = (response.headers.get('content-type') || '').toLowerCase()
   if (response.redirected || contentType.includes('text/html') || /^\s*<!doctype html|^\s*<html/i.test(body)) {
-    return 'BoboBooks received a sign-in or web page instead of API data. Reload this page and sign in again, then retry.'
+    return 'Mochil received a sign-in or web page instead of API data. Reload this page and sign in again, then retry.'
   }
 	if (response.status === 401) {
-		return 'Your BoboBooks web session expired. Reload this page and sign in again, then retry.'
+		return 'Your Mochil web session expired. Reload this page and sign in again, then retry.'
 	}
 
   const detail = compactText(body)
-  return detail || `BoboBooks could not complete the request (HTTP ${response.status}).`
+  return detail || `Mochil could not complete the request (HTTP ${response.status}).`
 }
 
 export async function requestJSON(url, options) {

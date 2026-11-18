@@ -1,4 +1,4 @@
-// Settings → Modules: switch optional parts of BoboBooks on or off. The core
+// Settings → Modules: switch optional parts of Mochil on or off. The core
 // (books, comics, manga, reading position, sync, accounts) is always on.
 import { iconForModule } from "./settings-icons.js?v=1";
 const escapeHTML = (value) =>

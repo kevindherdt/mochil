@@ -312,7 +312,7 @@ func (m *multiServer) podcastMedia(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	request.Header.Set("Accept-Encoding", "identity")
-	request.Header.Set("User-Agent", "BoboBooks podcast relay")
+	request.Header.Set("User-Agent", "Mochil podcast relay")
 	upstreamStarted := time.Now()
 	response, responseErr := podcastPublicClient.Do(request)
 	if responseErr != nil {

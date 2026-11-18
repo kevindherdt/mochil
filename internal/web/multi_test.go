@@ -462,7 +462,7 @@ func TestAndroidDeviceTokenProtectsNativeCatalogue(t *testing.T) {
 	if home.Code != http.StatusOK || !strings.Contains(home.Body.String(), `"reading":`) || !strings.Contains(home.Body.String(), `"listening":`) || !strings.Contains(home.Body.String(), `"watching":`) {
 		t.Fatalf("Android home=%d %s", home.Code, home.Body.String())
 	}
-	progressPut := httptest.NewRequest(http.MethodPut, "/api/android/v1/reading/books/one", strings.NewReader(`{"fraction":0.25,"base_revision":0,"device_id":"pixel","device_name":"BoboBooks Android","koreader_locator":"/body/DocFragment[4]/body/div[1]/p[3]","locators":{"readium":"{\"href\":\"chapter1\"}"}}`))
+	progressPut := httptest.NewRequest(http.MethodPut, "/api/android/v1/reading/books/one", strings.NewReader(`{"fraction":0.25,"base_revision":0,"device_id":"pixel","device_name":"Mochil Android","koreader_locator":"/body/DocFragment[4]/body/div[1]/p[3]","locators":{"readium":"{\"href\":\"chapter1\"}"}}`))
 	progressPut.Header.Set("Authorization", "Bearer "+credential.Token)
 	progressPut.Header.Set("Content-Type", "application/json")
 	progressResponse := httptest.NewRecorder()
@@ -1134,7 +1134,7 @@ func TestWebLibraryAndEmptyBooksAPI(t *testing.T) {
 
 	root := httptest.NewRecorder()
 	handler.ServeHTTP(root, httptest.NewRequest("GET", "/", nil))
-	if root.Code != 200 || !strings.Contains(root.Body.String(), "BoboBooks") {
+	if root.Code != 200 || !strings.Contains(root.Body.String(), "Mochil") {
 		t.Fatalf("unexpected web root: %d", root.Code)
 	}
 

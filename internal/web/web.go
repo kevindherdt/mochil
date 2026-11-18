@@ -409,7 +409,7 @@ func (s *Server) basicAuth(next http.Handler) http.Handler {
 		goodUser := subtle.ConstantTimeCompare([]byte(u), []byte(s.cfg.Username)) == 1
 		goodPass := subtle.ConstantTimeCompare([]byte(p), []byte(s.cfg.Password)) == 1
 		if !ok || !goodUser || !goodPass {
-			w.Header().Set("WWW-Authenticate", `Basic realm="BoboBooks", charset="UTF-8"`)
+			w.Header().Set("WWW-Authenticate", `Basic realm="Mochil", charset="UTF-8"`)
 			http.Error(w, "Unauthorized", http.StatusUnauthorized)
 			return
 		}

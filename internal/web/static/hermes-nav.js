@@ -1,4 +1,4 @@
-// The chat's way back into the rest of BoboBooks: the same Home / library menu the other screens have, at the top left.
+// The chat's way back into the rest of Mochil: the same Home / library menu the other screens have, at the top left.
 // It reuses the shared menu component, so it looks and behaves the same; choosing something leaves the chat.
 import { createLibraryMenu } from "./library-menu.js?v=6";
 

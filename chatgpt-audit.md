@@ -1,4 +1,4 @@
-# BoboBooks code audit
+# Mochil code audit
 
 Reviewed 2026-11-02 at commit `b3d11cc`. This is a targeted source review of the Go server, Android connection stores, service worker, and CI; it is not an exhaustive security assessment. Priorities reflect impact and the conditions needed to trigger a problem. Findings below are based on source inspection unless stated otherwise; browser exploitation, resource exhaustion, and device failure scenarios were not exercised during this review.
 
@@ -102,7 +102,7 @@ The queue-full path now attempts to persist removal of a previously written queu
 
 The asset cache has a stable name and no size or entry limit. Hashed bundle files from repeated deployments can accumulate. Fonts and icons are cached by stable URL as immutable even when their bytes change. Activation deletes every cache on the origin except the two named caches, which can interfere with another application sharing that origin.
 
-**Recommendation:** Scope deletion to BoboBooks-owned caches, version mutable assets, retain only the builds needed by active clients, and cap or periodically prune asset storage. Handle failed cache writes explicitly.
+**Recommendation:** Scope deletion to Mochil-owned caches, version mutable assets, retain only the builds needed by active clients, and cap or periodically prune asset storage. Handle failed cache writes explicitly.
 
 **Verification:** Simulate consecutive deployments and an old open tab. Verify updates become visible, required old assets remain available as designed, unrelated caches survive, and storage remains bounded.
 

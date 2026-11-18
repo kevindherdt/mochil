@@ -324,7 +324,7 @@ async function review() {
   try { preview = await api("/api/metadata/editor/edit", { method: "POST", body }); } catch (error) { status(error.message); return; }
   const rows = preview.changes.map((c) => `<tr><td>${escapeHTML(c.title)}</td><td>${label(c.field)}</td><td><del>${escapeHTML(c.from || "—")}</del></td><td><ins>${escapeHTML(c.to || "from the files")}</ins></td></tr>`).join("");
   const saved = await ask(`Save ${preview.changes.length} ${preview.changes.length === 1 ? "change" : "changes"}?`,
-    `<div class="ed-changes"><table><thead><tr><th>Book</th><th>Field</th><th>Was</th><th>Becomes</th></tr></thead><tbody>${rows}</tbody></table></div><p>BoboBooks keeps these edits. Your book files are not changed, and you can undo right after saving.</p>`, "Save", async () => {
+    `<div class="ed-changes"><table><thead><tr><th>Book</th><th>Field</th><th>Was</th><th>Becomes</th></tr></thead><tbody>${rows}</tbody></table></div><p>Mochil keeps these edits. Your book files are not changed, and you can undo right after saving.</p>`, "Save", async () => {
       try {
         const done = await api("/api/metadata/editor/edit", { method: "POST", body: { ...body, preview: false } });
         state.undo = done.undo;
@@ -480,7 +480,7 @@ $("#ed-columns-list").addEventListener("click", async (event) => {
   if (event.target.closest("[data-add-column]")) {
     $("#ed-columns").open = false;
     let created = null;
-    await ask("Add a column", '<label>Name<input type="text" name="label" maxlength="40" autocomplete="off"></label><label>What it holds<select name="type"><option value="text">Text</option><option value="number">Number</option><option value="yesno">Yes / no</option><option value="tags">A list (comma-separated)</option></select></label><p>It is kept by BoboBooks, per book, and never written into your files. Edit it like any other column.</p>', "Add column", async (form) => {
+    await ask("Add a column", '<label>Name<input type="text" name="label" maxlength="40" autocomplete="off"></label><label>What it holds<select name="type"><option value="text">Text</option><option value="number">Number</option><option value="yesno">Yes / no</option><option value="tags">A list (comma-separated)</option></select></label><p>It is kept by Mochil, per book, and never written into your files. Edit it like any other column.</p>', "Add column", async (form) => {
       try { created = await api("/api/metadata/editor/columns", { method: "POST", body: { label: form.get("label"), type: form.get("type") } }); return ""; } catch (error) { return error.message; }
     });
     if (created) {

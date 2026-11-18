@@ -14,7 +14,7 @@ Audio/web package tests pass (`/tmp/bobobooks-playlist-visible-tests.log`), cove
 
 ## Client adoption
 
-Detail GET advertises `X-BoboBooks-Playlist-Edit: visible-v1`. Web and Android retain that explicit capability; the presence of an ETag alone never opts an older server into the new body format. Advertised support without a revision rejects the edit locally rather than falling back to whole replacement.
+Detail GET advertises `X-Mochil-Playlist-Edit: visible-v1`. Web and Android retain that explicit capability; the presence of an ETag alone never opts an older server into the new body format. Advertised support without a revision rejects the edit locally rather than falling back to whole replacement.
 
 Web serialized transforms send their original visible identities and retain capability after subsequent writes. Native remove/reorder uses `editVisible` with the loaded playlist; explicit save-queue keeps ordinary PUT. Older servers retain legacy behavior without a claim of unavailable-track protection.
 

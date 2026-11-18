@@ -10,7 +10,7 @@ export const storageSettingsHTML = `
         </section>
         <section class="settings-group settings-fields" id="managed-ingest-settings" aria-labelledby="ingest-group">
           <h3 id="ingest-group">Managed ingest</h3>
-          <p>Opt-in. Disabled until both folders are set. BoboBooks copies verified files; it never deletes incoming files or replaces managed files.</p>
+          <p>Opt-in. Disabled until both folders are set. Mochil copies verified files; it never deletes incoming files or replaces managed files.</p>
           <label>Incoming folder<input id="managed-ingest-incoming" placeholder="/media/incoming" autocomplete="off" aria-describedby="managed-ingest-help" /></label><small id="managed-ingest-help">A dedicated drop folder, separate from every managed library.</small>
           <label>Managed folder<input id="managed-ingest-target" placeholder="/media/library" autocomplete="off" aria-describedby="managed-ingest-target-help" /></label><small id="managed-ingest-target-help">Verified copies are committed below this folder without overwriting existing paths.</small>
           <label>Maximum file size (GiB)<input id="managed-ingest-gib" type="number" min="1" max="1024" step="1" value="8" aria-describedby="managed-ingest-limit-help" /></label><small id="managed-ingest-limit-help">The incoming and managed folders cannot overlap.</small>

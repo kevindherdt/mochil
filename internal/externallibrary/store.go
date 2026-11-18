@@ -1,5 +1,5 @@
 // Package externallibrary stores synchronized membership and progress for
-// titles originating outside scanned BoboBooks libraries.
+// titles originating outside scanned Mochil libraries.
 package externallibrary
 
 import (

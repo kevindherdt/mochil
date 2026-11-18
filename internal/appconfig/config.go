@@ -51,12 +51,12 @@ type Avatar struct {
 }
 
 // Hermes is the address and key of a Hermes Agent API server (API_SERVER_KEY).
-// The key stays on the server; browsers and apps only ever talk to BoboBooks.
+// The key stays on the server; browsers and apps only ever talk to Mochil.
 type Hermes struct {
 	URL   string `json:"url,omitempty"`
 	Key   string `json:"key,omitempty"`
 	Model string `json:"model,omitempty"`
-	// Name is what the assistant is called in BoboBooks; Persona is standing guidance sent with every message.
+	// Name is what the assistant is called in Mochil; Persona is standing guidance sent with every message.
 	Name    string `json:"name,omitempty"`
 	Persona string `json:"persona,omitempty"`
 	// MemoryURL and MemoryBank point at the Hindsight server and the memory bank Hermes keeps for this assistant, so

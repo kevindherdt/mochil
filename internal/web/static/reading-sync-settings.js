@@ -122,7 +122,7 @@ export function createReadingSyncSettings({
           cache: "no-store",
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const build = response.headers.get("X-BoboBooks-App-Version");
+        const build = response.headers.get("X-Mochil-App-Version");
         version.textContent = build
           ? `Version ${build} · Android 8 or newer`
           : "Android 8 or newer";

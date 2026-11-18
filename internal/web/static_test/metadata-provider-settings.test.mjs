@@ -46,7 +46,7 @@ test("metadata provider template keeps privacy and accessibility contracts", () 
     assert.match(metadataProviderSettingsHTML, new RegExp(`id="${id}"`));
   assert.match(
     metadataProviderSettingsHTML,
-    /BoboBooks never uploads media files/,
+    /Mochil never uploads media files/,
   );
   assert.match(metadataProviderSettingsHTML, /role="status"/g);
   assert.match(metadataProviderSettingsHTML, /data-metadata-provider-settings/);

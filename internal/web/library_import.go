@@ -121,7 +121,7 @@ func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) 
 }
 
 // libraryHolding finds the configured library whose folder contains a path, so the import page can say whether the
-// books it copies will show up in BoboBooks.
+// books it copies will show up in Mochil.
 func (m *multiServer) libraryHolding(path string) (Library, bool) {
 	path = filepath.Clean(path)
 	for _, lib := range m.libraries {

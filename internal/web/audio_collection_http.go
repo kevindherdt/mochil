@@ -184,7 +184,7 @@ func (m *multiServer) audioPlaylist(w http.ResponseWriter, r *http.Request, acco
 			return
 		}
 		w.Header().Set("ETag", audio.PlaylistRevision(list))
-		w.Header().Set("X-BoboBooks-Playlist-Edit", "visible-v1")
+		w.Header().Set("X-Mochil-Playlist-Edit", "visible-v1")
 		writeJSON(w, http.StatusOK, m.playlistView(account, list))
 	case http.MethodPatch:
 		var value struct {

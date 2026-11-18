@@ -1,4 +1,4 @@
-# BoboBooks modularity audit
+# Mochil modularity audit
 
 Status: active engineering constraint. Updated 2026-08-28.
 
@@ -518,7 +518,7 @@ Large test files are lower risk because they do not create runtime coupling, but
   and shrinks from 399 to 310 lines.
 - Android mobile playback presentation now lives in `MobilePlaybackHost.kt`.
   Its mini-player and expanded-sheet restart scopes alone collect the frequently
-  changing `PlaybackState`; `BoboBooksApp` no longer observes the one-second
+  changing `PlaybackState`; `MochilApp` no longer observes the one-second
   clock while composing every feature binding. `PlaybackViewModel` exposes a
   distinct ReplayGain state for Settings, preserving immediate preference
   updates without reintroducing clock-driven Settings recomposition.
@@ -549,7 +549,7 @@ Large test files are lower risk because they do not create runtime coupling, but
   retain compatibility with the former PDF key, and explicit library/item IDs
   prevent colon-containing identifiers from being reparsed incorrectly. Web
   EPUB/CBZ opening now applies the same clean-remote-versus-pending-local policy,
-  understands exact comic pages, periodically offers newer BoboBooks positions,
+  understands exact comic pages, periodically offers newer Mochil positions,
   and gives an explicit Stay-here action fresh write ownership. Focused Android
   and browser tests cover offline replay, newer queued pages, exact locators,
   remote acceptance without echo writes, and deliberate local reclaim.

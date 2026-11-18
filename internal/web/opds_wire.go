@@ -60,7 +60,7 @@ type Content struct {
 func (s *Server) openSearch(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/opensearchdescription+xml")
 	template := s.catalogHref("/search") + "?q={searchTerms}"
-	_, _ = fmt.Fprintf(w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?><OpenSearchDescription xmlns=\"http://a9.com/-/spec/opensearch/1.1/\"><ShortName>BoboBooks</ShortName><Description>Search the ebook library</Description><Url type=\"application/atom+xml;profile=opds-catalog;kind=acquisition\" template=\"%s\"/></OpenSearchDescription>", xmlEscape(template))
+	_, _ = fmt.Fprintf(w, "<?xml version=\"1.0\" encoding=\"UTF-8\"?><OpenSearchDescription xmlns=\"http://a9.com/-/spec/opensearch/1.1/\"><ShortName>Mochil</ShortName><Description>Search the ebook library</Description><Url type=\"application/atom+xml;profile=opds-catalog;kind=acquisition\" template=\"%s\"/></OpenSearchDescription>", xmlEscape(template))
 }
 
 func (s *Server) feed(title, id string, books []catalog.Book) Feed {

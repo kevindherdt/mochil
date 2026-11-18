@@ -31,7 +31,7 @@ const makeZipLoader = async file => {
     const { configure, ZipReader, BlobReader, TextWriter, BlobWriter } =
         await import('./vendor/zip.js')
     configure({ useWebWorkers: false })
-    // BoboBooks: large publications are read through HTTP range requests. The
+    // Mochil: large publications are read through HTTP range requests. The
     // BlobReader base supplies zip.js's stream plumbing; only reads are replaced.
     const makeReader = () => {
         if (!file.rangeReader) return new BlobReader(file)

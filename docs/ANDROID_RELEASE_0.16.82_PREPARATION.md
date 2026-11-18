@@ -10,7 +10,7 @@ Status: published September 8, 2026 at 14:02 UTC. The outcome below supersedes c
 - Store SHA-256: `e875e2f41d326366ef72d51c7195f7f6d5b957b270fe9d7237fb0db4af4d42fe`.
 - Authenticated candidate update/download matched exact Direct bytes/hash; live mounted APK hash matches the archived Direct package.
 - All ten libraries loaded. The known malformed EPUB missing `META-INF/container.xml` remains the sole scan warning; no media files modified.
-- 0.16.81 image and archives retained for rollback. Temporary smoke containers stopped. Only BoboBooks was redeployed; Pulse and other services untouched.
+- 0.16.81 image and archives retained for rollback. Temporary smoke containers stopped. Only Mochil was redeployed; Pulse and other services untouched.
 - Physical-device acceptance and broad roadmap work remain outstanding. These checks do not constitute Play Store approval.
 
 ## Scope

@@ -1,4 +1,4 @@
-# BoboBooks (opdshelf)
+# Mochil (opdshelf)
 
 Self-hosted OPDS book/audiobook/video server with a web UI, an Android app and a
 KOReader plugin. Go module `opdshelf`, Go 1.26.
@@ -66,7 +66,7 @@ Calibre-backed libraries.
    device endpoints belong in the client's namespace — never point a device at a
    generic browser field with the wrong auth layer.
 3. **Plugin version must match in two places:** `internal/web/koreader_plugin/core.lua`
-   (`BoboBooks.release`) and `internal/web/koreader_plugin_package.go`
+   (`Mochil.release`) and `internal/web/koreader_plugin_package.go`
    (`koReaderPluginVersion`). A mismatch makes the plugin's self-update loop.
 4. **`internal/changelog/changelog.json` field names** are `component`, `version`,
    `date`, `new`, `fixed`, `performance`, `changes`, `tv`. There is no `added`

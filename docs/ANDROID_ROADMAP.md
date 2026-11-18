@@ -1,4 +1,4 @@
-# BoboBooks Android roadmap
+# Mochil Android roadmap
 
 This is the delivery plan for turning the current Android client into a complete
 mobile application. Android phone support is the active product. Android TV is
@@ -6,7 +6,7 @@ a later presentation layer over the same data and playback foundations. Kobo is
 a separate compatibility track and must not delay a dependable phone app.
 
 The app is also expanding into a standalone client: local SAF folders, direct
-podcast feeds, OPDS, and read-only WebDAV sources must work without a BoboBooks
+podcast feeds, OPDS, and read-only WebDAV sources must work without a Mochil
 server. The source-adapter boundary and staged delivery are specified in
 [`ANDROID_STANDALONE_SOURCES.md`](ANDROID_STANDALONE_SOURCES.md).
 
@@ -191,17 +191,17 @@ fractions cannot silently accept an adjacent stale PDF or comic page.
   offline.
 - Add a shared annotation layer after publication identity and position sync
   are stable: text-anchored highlights, notes, bookmarks, offline conflict
-  handling, KOReader import/export, and explicit export into BoboBooks Notes.
+  handling, KOReader import/export, and explicit export into Mochil Notes.
   The server foundation and Android highlight client are implemented as an isolated account/publication
   store with per-item revisions, bounded incremental batches, persistent
   deletion tombstones, conflict-preserving APIs, account-scoped export, and
   confirmed deletion of the server copy. Android capture, merge UI, and native
   locator application and editable highlight notes are active. The server can
-  now create a bounded BoboBooks Notes page from one publication's live
+  now create a bounded Mochil Notes page from one publication's live
   annotations through an explicit one-way adapter. Bidirectional KOReader
   transfer and shared KOReader/Readium contract fixtures are active. The
   Highlights tab can explicitly synchronize the current publication and create
-  a bounded BoboBooks Notes page, with conflicts and offline failures left
+  a bounded Mochil Notes page, with conflicts and offline failures left
   recoverable in place.
 - Offer external-reader handoff even when a native reader exists.
 
@@ -392,7 +392,7 @@ queued, controlled in the background, resumed, and played offline.
   across Home, publications, downloads, music, playlists, podcasts, video, the
   mini-player, and EPUB reader chrome. Device TalkBack traversal, enlarged-text,
   keyboard, and switch-access verification remains in the release matrix.
-- [x] Add persistent light/dark/system themes with BoboBooks, E-ink,
+- [x] Add persistent light/dark/system themes with Mochil, E-ink,
   Manjaro-inspired, Ubuntu-inspired, and Material-inspired palettes.
 - Add signed release builds, update checks, crash-safe diagnostics export, and a
   clear version/support screen.

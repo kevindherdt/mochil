@@ -21,7 +21,7 @@ import (
 
 // The Hermes module is a thin, administrator-only pass-through to a Hermes Agent API server. The key lives in the
 // server config and never reaches a browser or an app. Conversations are Hermes sessions: Hermes stores them, and
-// BoboBooks lists, opens, renames and deletes the ones that belong to the signed-in account. A chat is a Hermes
+// Mochil lists, opens, renames and deletes the ones that belong to the signed-in account. A chat is a Hermes
 // session whose id is "opds-<account>-<hash>.<chat id>", so one account cannot open another's chat.
 
 const maximumHermesRequestBytes = 256 << 10
@@ -434,10 +434,10 @@ func (m *multiServer) hermesChat(w http.ResponseWriter, r *http.Request) {
 		guidance = strings.TrimSpace(guidance + "\n\n" + hermesSpokenStyle)
 	}
 	if !settings.Feature("home") {
-		guidance = strings.TrimSpace(guidance + "\n\nHome control is switched off in BoboBooks: do not use any Home Assistant, TV or device tool, and if asked, say it is switched off in Settings.")
+		guidance = strings.TrimSpace(guidance + "\n\nHome control is switched off in Mochil: do not use any Home Assistant, TV or device tool, and if asked, say it is switched off in Settings.")
 	}
 	if !settings.Feature("radio") {
-		guidance = strings.TrimSpace(guidance + "\n\nRadio and speakers are switched off in BoboBooks: do not use play_radio or any speaker, volume or music tool, and if asked, say it is switched off in Settings.")
+		guidance = strings.TrimSpace(guidance + "\n\nRadio and speakers are switched off in Mochil: do not use play_radio or any speaker, volume or music tool, and if asked, say it is switched off in Settings.")
 	}
 	if input.Interrupted {
 		guidance = strings.TrimSpace(guidance + "\n\nThe person spoke over your previous reply, so it was cut off before they heard all of it. Do not repeat it; react naturally to what they say now.")

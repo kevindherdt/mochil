@@ -5,7 +5,7 @@ Status: implemented 2026-10-26 in `internal/readpos`, wired through
 
 ## Problem
 
-Stock KOReader (no BoboBooks plugin) syncs a crengine XPointer plus a
+Stock KOReader (no Mochil plugin) syncs a crengine XPointer plus a
 percentage. The web reader stores a text anchor (spine index, quoted words,
 context). Before this change the browser guessed at an XPointer's DOM node, and
 a position saved in the web reader never reached stock KOReader at all.

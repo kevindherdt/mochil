@@ -11,7 +11,7 @@ library-specific metadata decisions are specified in
 [`INGEST_AND_LIBRARY_MANAGEMENT.md`](INGEST_AND_LIBRARY_MANAGEMENT.md).
 
 This document summarizes the work that remains after the currently implemented
-BoboBooks stabilization and media foundations. For full architectural context,
+Mochil stabilization and media foundations. For full architectural context,
 constraints, and implementation history, see `ARCHITECTURE_ROADMAP.md`.
 
 ## Android client
@@ -22,7 +22,7 @@ browsing model for books, music, audiobooks, podcasts, and later television,
 followed by separate Android TV and Kobo compatibility tracks.
 
 The native Android foundation now lives under `android/`. Its first real server
-contract accepts the ordinary BoboBooks HTTPS address, username, and password,
+contract accepts the ordinary Mochil HTTPS address, username, and password,
 then exchanges those credentials for a bounded, revocable per-device token;
 only the token hash is persisted by the Go server, and the client contract keeps
 the returned token in Android Keystore-backed encrypted storage. Catalogue,
@@ -31,7 +31,7 @@ and the future native reader do not grow into one controller.
 
 The executable extension experiment has been removed from every client and the
 server for store readiness. Generic OPDS, WebDAV, RSS, local media, and
-self-hosted BoboBooks connections remain supported. The removed executable-code
+self-hosted Mochil connections remain supported. The removed executable-code
 path is not part of the roadmap and must not return to either distribution.
 
 Authenticated library discovery, cursor-paginated book browsing, automatic
@@ -79,7 +79,7 @@ deletion. One versioned interoperability corpus now exercises Android and Go
 decoding against the same Readium locator, KOReader XPointer, text-anchor, and
 stable-identity payloads so either side cannot silently drift. Settings exposes bounded export and exact-confirmation deletion of
 the server copy. The native Highlights tab can synchronize one publication and
-explicitly create a bounded BoboBooks Notes page without adding permanent reader
+explicitly create a bounded Mochil Notes page without adding permanent reader
 chrome. Reader navigation separates Contents, Bookmarks, and
 Highlights, and saved decorations are reapplied when each Readium resource is
 ready. The EPUB reader defaults to immersive full screen, can restore Android's
@@ -112,7 +112,7 @@ longer catalogue timeout and hold Play indefinitely on a degraded network.
 Mobile video now
 provides Movies and Shows → Seasons → Episodes, cover/list layouts, compact search,
 resume-aware Continue Watching, direct playback, and server HLS fallback. Persistent
-BoboBooks, E-ink, Manjaro-inspired, Ubuntu-inspired, and Material-inspired themes can
+Mochil, E-ink, Manjaro-inspired, Ubuntu-inspired, and Material-inspired themes can
 follow the device or use explicit light/dark brightness. Video picture-in-picture and
 in-player audio-track selection are implemented. Playback failures distinguish unsupported
 device codecs, malformed media, network loss, server delivery, and missing local storage with
@@ -289,7 +289,7 @@ are classified separately from the main reading order. Filesystem numbering is
 not assigned to those roles, and metadata inspection neither reports their
 intentional index collisions nor proposes a missing numeric index for them.
 Seafile is an intentionally read-only source. Metadata review can apply
-reversible BoboBooks catalogue overrides, but BoboBooks never uploads,
+reversible Mochil catalogue overrides, but Mochil never uploads,
 replaces, renames, or deletes Seafile files.
 Apply-preview capability selection and deterministic filesystem/Calibre target
 construction now live in the metadata package. Shared post-commit effects own
@@ -390,7 +390,7 @@ provider outages. TMDB-enabled video shelves can explicitly search for up to fiv
 movie or television matches and review their year, synopsis, and provider source;
 the bearer token never leaves the server. Movie shelves can choose title, year,
 synopsis, and poster independently; those choices persist as reversible
-BoboBooks catalogue overrides while same-origin, size-bounded artwork caching
+Mochil catalogue overrides while same-origin, size-bounded artwork caching
 keeps browsers away from provider hosts. Television and anime shelves apply the
 same review model once per inferred show: the saved display title and poster do
 not alter the original show key used for season grouping or filesystem lookup.
@@ -405,7 +405,7 @@ overrides. A suggested cover can be reviewed, previewed through the same-origin
 bounded artwork cache, and saved as a reversible catalogue override without
 changing the source publication. Removing it restores the embedded cover.
 Open Library suggestions now expose their returned cover through that same
-reviewed, reversible workflow. Browsers load it only from BoboBooks' private
+reviewed, reversible workflow. Browsers load it only from Mochil' private
 same-origin cache; the server accepts only the exact numeric medium-cover URL
 shape on `covers.openlibrary.org`, rejects alternate queries, sizes, ports,
 lookalike hosts, and cross-provider submissions, and leaves the publication

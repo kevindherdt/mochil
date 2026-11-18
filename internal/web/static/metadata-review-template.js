@@ -159,7 +159,7 @@ export const metadataReviewHTML = `
               >
                 <p><strong id="managed-ingest-review-paths"></strong></p>
                 <small
-                  >Type the transaction ID below. BoboBooks copies, verifies,
+                  >Type the transaction ID below. Mochil copies, verifies,
                   and publishes only if the destination is still unused.</small
                 >
                 <label

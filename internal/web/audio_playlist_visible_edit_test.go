@@ -18,7 +18,7 @@ func TestVisiblePlaylistEditRetainsUnavailableReferences(t *testing.T) {
 	revision := audio.PlaylistRevision(list)
 	get := httptest.NewRecorder()
 	m.audioPlaylist(get, httptest.NewRequest(http.MethodGet, "/api/audio-playlists/Saved", nil), "reader", "Saved")
-	if get.Header().Get("X-BoboBooks-Playlist-Edit") != "visible-v1" {
+	if get.Header().Get("X-Mochil-Playlist-Edit") != "visible-v1" {
 		t.Fatal("missing visible edit capability")
 	}
 	body := `{"visible_entries":[{"library_id":"music","item_id":"was-visible"}],"entries":[]}`

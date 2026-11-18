@@ -307,7 +307,7 @@ func (s *koSyncStore) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *koSyncStore) createUser(w http.ResponseWriter, r *http.Request) {
 	if !s.allowRegistration {
-		koSyncJSON(w, http.StatusPaymentRequired, map[string]string{"message": "Registration is disabled; use the BoboBooks account"})
+		koSyncJSON(w, http.StatusPaymentRequired, map[string]string{"message": "Registration is disabled; use the Mochil account"})
 		return
 	}
 	var request struct{ Username, Password string }

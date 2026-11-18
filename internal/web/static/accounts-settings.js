@@ -49,7 +49,7 @@ export function createAccountsSettings({ document, $, requestJSON }) {
     const download = element('a', 'settings-link', 'Download data')
     download.href = `/api/accounts/${encodeURIComponent(account.id)}/export`
     download.download = 'bobobooks-account-export.json'
-    download.title = `Download ${account.username}'s BoboBooks data without credentials`
+    download.title = `Download ${account.username}'s Mochil data without credentials`
     body.append(download)
     if (account.id !== currentAccountID) {
       if (account.disabled) {
@@ -71,14 +71,14 @@ export function createAccountsSettings({ document, $, requestJSON }) {
           deleteSubmit.disabled = true
           try {
             await requestJSON(`/api/accounts/${encodeURIComponent(account.id)}`, { method: 'DELETE', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ confirmation: confirmation.value }) })
-            await load(); status(`${account.username} and its BoboBooks data were permanently deleted.`)
+            await load(); status(`${account.username} and its Mochil data were permanently deleted.`)
           } catch (error) { status(error.message, true); deleteSubmit.disabled = false }
         }
         body.append(deleteToggle, deleteForm)
       } else {
         const disable = element('button', 'text-danger', 'Disable account'); disable.type = 'button'
         const confirmation = element('div', 'account-confirm'); confirmation.hidden = true
-        confirmation.append(element('span', '', `Disconnect ${account.username} from BoboBooks? Their data will be kept.`))
+        confirmation.append(element('span', '', `Disconnect ${account.username} from Mochil? Their data will be kept.`))
         const confirm = element('button', 'danger', 'Confirm disable'); confirm.type = 'button'
         const cancel = element('button', '', 'Keep active'); cancel.type = 'button'
         confirmation.append(confirm, cancel)

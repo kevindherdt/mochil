@@ -224,7 +224,7 @@ func (s *koReaderDeviceStore) authenticate(token string) (string, bool) {
 
 func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	if m.devices == nil || m.reading == nil || m.kosync == nil || m.cfg.PublicURL == "" {
-		http.Error(w, "The BoboBooks plugin requires built-in sync and public_url", http.StatusNotImplemented)
+		http.Error(w, "The Mochil plugin requires built-in sync and public_url", http.StatusNotImplemented)
 		return
 	}
 	if r.URL.Path == "/api/koreader/plugin.zip" && r.Method == http.MethodPost {

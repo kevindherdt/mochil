@@ -1,6 +1,6 @@
 # Multi-user isolation evidence
 
-This matrix is the release gate for BoboBooks local accounts. Stable account
+This matrix is the release gate for Mochil local accounts. Stable account
 IDs, rather than mutable usernames, key every personal store. Library indexes,
 metadata, podcast feeds, transcode caches, and server configuration are shared
 administrator-owned resources by policy.

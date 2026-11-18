@@ -159,11 +159,11 @@ function renderContentKind(card, kind, library) {
       "Local music folders use embedded title, artist, album, disc, track, duration, and artwork tags.";
   else if (kind === "documents")
     note.textContent =
-      "Local folders support read-only document indexing. BoboBooks never rewrites document sources.";
+      "Local folders support read-only document indexing. Mochil never rewrites document sources.";
   else if (kind === "vault")
     note.textContent =
       library.vault_writes && storage.value === "filesystem"
-        ? "This local vault allows guarded Markdown editing. BoboBooks preserves raw files and never indexes or changes hidden configuration such as .obsidian."
+        ? "This local vault allows guarded Markdown editing. Mochil preserves raw files and never indexes or changes hidden configuration such as .obsidian."
         : "Obsidian vaults preserve their folder structure and stay read-only until Wiki editing is explicitly enabled for a local folder.";
 }
 
@@ -365,7 +365,7 @@ export function createLibrarySettings({
       card.querySelector(".remove").onclick = () => {
         if (
           !confirmRemoval(
-            `Remove “${library.name || "this library"}” from BoboBooks settings?`,
+            `Remove “${library.name || "this library"}” from Mochil settings?`,
           )
         )
           return;

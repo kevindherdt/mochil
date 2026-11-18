@@ -52,7 +52,7 @@ type liveApplication struct {
 func (a *liveApplication) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	handler, _ := a.handler.Load().(http.Handler)
 	if handler == nil {
-		http.Error(w, "BoboBooks is still starting", http.StatusServiceUnavailable)
+		http.Error(w, "Mochil is still starting", http.StatusServiceUnavailable)
 		return
 	}
 	web.Observe(web.Recover(web.Compress(handler))).ServeHTTP(w, r)

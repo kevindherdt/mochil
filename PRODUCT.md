@@ -14,7 +14,7 @@ self-hosters whose libraries live in ordinary filesystem folders or Calibre.
 
 ## Product Purpose
 
-BoboBooks turns existing storage into a browsable OPDS and web reading library
+Mochil turns existing storage into a browsable OPDS and web reading library
 without making its own database or folder structure the canonical source. A
 successful setup lets someone connect storage, see a polished cover library,
 read edge-to-edge in the browser, and add or maintain libraries without editing
@@ -22,13 +22,13 @@ JSON.
 
 ## Positioning
 
-BoboBooks is a small, storage-native alternative to heavyweight library servers:
+Mochil is a small, storage-native alternative to heavyweight library servers:
 it indexes what users already organize in folders or Calibre and
 keeps the source system authoritative.
 
 ## Operating Context
 
-BoboBooks runs as a small Go service, commonly in Docker or an Incus container,
+Mochil runs as a small Go service, commonly in Docker or an Incus container,
 behind a reverse proxy. Readers use its web library or connect an OPDS client
 such as KOReader. Administrators connect storage and define which folders are
 Books, Light Novels, Manga, Comics, or mixed collections.
@@ -52,7 +52,7 @@ Books, Light Novels, Manga, Comics, or mixed collections.
 
 ## Brand Commitments
 
-The product name is BoboBooks, named for the owner's dog Bobo. The interface should be minimalistic, calm, and
+The product name is Mochil, named for the owner's dog Bobo. The interface should be minimalistic, calm, and
 well-crafted, with the practical clarity of a personal library rather than the
 density of a media-server control panel. Calibre is a functional reference for
 cover browsing, not a visual template.

@@ -64,7 +64,7 @@ func (m *multiServer) audioHLSHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		w.Header().Set("Cache-Control", "no-store, max-age=0")
 		prefix := "/api/audio-hls/"
-		if r.Header.Get("X-BoboBooks-Android-Audio") == "1" {
+		if r.Header.Get("X-Mochil-Android-Audio") == "1" {
 			prefix = "/api/android/v1/audio-hls/"
 		}
 		base := prefix + url.PathEscape(libraryID) + "/" + url.PathEscape(itemID) + "/" + string(quality) + "/"

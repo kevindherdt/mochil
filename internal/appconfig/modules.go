@@ -2,7 +2,7 @@ package appconfig
 
 import "fmt"
 
-// Module is an optional part of BoboBooks. The core (books, comics, manga,
+// Module is an optional part of Mochil. The core (books, comics, manga,
 // reading position, sync, accounts) is always on; a module that is off is never
 // constructed: no routes, workers, caches or scans.
 type Module struct {
@@ -29,10 +29,10 @@ var Modules = []Module{
 	{ID: "narration", Name: "Narration", Description: "Read any book aloud with a local Pocket TTS voice. Needs the voice runtime installed.", Kinds: nil},
 	{ID: "hardcover", Name: "Hardcover shelf sync", Description: "Mark books as currently reading or read on your Hardcover account. Uses the Hardcover token from the Metadata settings.", Kinds: nil},
 	{ID: "hardcover_progress", Name: "Hardcover reading progress", Description: "Also send how far you are through each book to your Hardcover shelf, as a page count, at most every 15 minutes per book. Needs Hardcover shelf sync, and only touches books already on your shelf that Hardcover knows the page count of.", Kinds: nil, Group: "hardcover", Option: true},
-	{ID: "hardcover_ratings", Name: "Hardcover ratings", Description: "Send the star rating you give a book in the Library editor to your Hardcover shelf. Needs Hardcover shelf sync, and only changes books already on your shelf that BoboBooks has matched.", Kinds: nil, Group: "hardcover", Option: true},
-	{ID: "hermes", Name: "Hermes chat", Description: "Chat with your Hermes Agent from BoboBooks. Needs the Hermes API server address and key in the config (hermes.url, hermes.key).", Kinds: nil},
+	{ID: "hardcover_ratings", Name: "Hardcover ratings", Description: "Send the star rating you give a book in the Library editor to your Hardcover shelf. Needs Hardcover shelf sync, and only changes books already on your shelf that Mochil has matched.", Kinds: nil, Group: "hardcover", Option: true},
+	{ID: "hermes", Name: "Hermes chat", Description: "Chat with your Hermes Agent from Mochil. Needs the Hermes API server address and key in the config (hermes.url, hermes.key).", Kinds: nil},
 	{ID: "avatar", Name: "Avatar", Description: "A Live2D character beside the Hermes chat that blinks, moves and speaks along with her voice. Put model folders in the avatar folder and choose one in Settings, Avatar. Needs the Hermes module.", Kinds: nil},
-	{ID: "editor", Name: "Library editor", Description: "A spreadsheet-style page to review and edit book titles, authors, series and numbers, one book or many at once. Edits are kept by BoboBooks and never change your files.", Kinds: nil},
+	{ID: "editor", Name: "Library editor", Description: "A spreadsheet-style page to review and edit book titles, authors, series and numbers, one book or many at once. Edits are kept by Mochil and never change your files.", Kinds: nil},
 	{ID: "android", Name: "Android app", Description: "Pairing, APK download and the API the Android app talks to.", DefaultOn: true},
 }
 

@@ -31,7 +31,7 @@ func TestEditorRefusesMetadataCalibreOwns(t *testing.T) {
 func TestEditorStillEditsMetadataInANonCalibreLibrary(t *testing.T) {
 	server := editorTestServer(t)
 	edit := editorCall(server, http.MethodPost, "/api/metadata/editor/edit",
-		`{"library":"books","changes":{"a1":{"title":"A title BoboBooks owns"}}}`)
+		`{"library":"books","changes":{"a1":{"title":"A title Mochil owns"}}}`)
 	if edit.Code != http.StatusOK {
 		t.Fatalf("plain library edit = %d, want 200: %s", edit.Code, edit.Body.String())
 	}

@@ -69,7 +69,7 @@ func TestJellyfinLoginBrowseAndRangeStream(t *testing.T) {
 	}
 }
 
-func TestJellyfinRejectsBoboBooksBasicPasswordAsToken(t *testing.T) {
+func TestJellyfinRejectsMochilBasicPasswordAsToken(t *testing.T) {
 	handler, err := NewMulti(MultiConfig{PublicURL: "https://media.example", Username: "reader", Password: "secret"}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", Video: video.NewStore("movies", t.TempDir(), "")}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

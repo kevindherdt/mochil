@@ -213,7 +213,7 @@ func (m *multiServer) noteUnmatchedKoSyncAt(username string, progress koSyncProg
 	m.root.log.Info("KOReader progress not linked to a library book",
 		slog.String("document", progress.Document), slog.String("device", progress.Device),
 		slog.Int("indexed_books", indexed), slog.Bool("index_building", building),
-		slog.String("hint", "the device's copy differs from the server's file; download the book from BoboBooks or use filename matching"))
+		slog.String("hint", "the device's copy differs from the server's file; download the book from Mochil or use filename matching"))
 }
 
 // serveKoSyncLogged answers a KOReader sync request and records what happened, so

@@ -48,7 +48,7 @@ func writeTestEPUB(t *testing.T, path string, chapters ...string) {
 	}
 }
 
-// A stock KOReader (no BoboBooks plugin) reports crengine XPointers. The server
+// A stock KOReader (no Mochil plugin) reports crengine XPointers. The server
 // must turn them into text anchors for the web reader, and hand a newer web
 // position back as an XPointer.
 func TestStockKoSyncPositionsRoundTripThroughWebReader(t *testing.T) {

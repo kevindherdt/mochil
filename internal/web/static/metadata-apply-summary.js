@@ -46,7 +46,7 @@ export function metadataApplyImpact(preview) {
     return 'Changes update the Calibre database after verification; publication archives remain unchanged.'
   }
   if (changes.some(change => change.mode === 'catalogue override')) {
-    return 'Catalogue overrides change how BoboBooks and OPDS display these publications; original files remain unchanged.'
+    return 'Catalogue overrides change how Mochil and OPDS display these publications; original files remain unchanged.'
   }
   if (changes.some(change => change.mode === 'source file')) {
     return 'Validated EPUB source files are updated with rollback copies retained.'

@@ -1,16 +1,16 @@
-// BoboBooks service worker: makes the app shell open instantly and explains
+// Mochil service worker: makes the app shell open instantly and explains
 // itself when the server can't be reached. It never caches API responses, book
 // files or anything personal.
 const SHELL = "bobobooks-shell-v1";
 const ASSETS = "bobobooks-assets-v1";
 
-const offlinePage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Offline · BoboBooks</title><style>
+const offlinePage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Offline · Mochil</title><style>
 :root{color-scheme:dark light;--bg:#1f1b18;--text:#f4eee6;--muted:#b9aea2;--accent:#f09a72}
 @media(prefers-color-scheme:light){:root{--bg:#f5efe6;--text:#241f1a;--muted:#6f655b;--accent:#c85d3a}}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif;text-align:center;padding:24px}
 h1{font:600 26px/1.2 Georgia,serif;margin:0 0 8px}p{margin:0 0 20px;color:var(--muted)}
 button{min-height:44px;padding:0 22px;border:0;border-radius:10px;background:var(--accent);color:#1a1411;font:inherit;font-weight:650;cursor:pointer}
-</style></head><body><main><h1>You're offline</h1><p>BoboBooks can't reach your server right now.</p><button onclick="location.reload()">Try again</button></main></body></html>`;
+</style></head><body><main><h1>You're offline</h1><p>Mochil can't reach your server right now.</p><button onclick="location.reload()">Try again</button></main></body></html>`;
 
 self.addEventListener("install", (event) => {
   // Fonts are small and needed by every screen, including the offline ones.
@@ -19,7 +19,7 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
-    // Only BoboBooks' own caches are ever removed; another app on this origin keeps its own.
+    // Only Mochil' own caches are ever removed; another app on this origin keeps its own.
     for (const name of await caches.keys()) {
       if (name.startsWith("bobobooks-") && name !== SHELL && name !== ASSETS) await caches.delete(name);
     }

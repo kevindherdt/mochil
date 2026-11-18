@@ -82,7 +82,7 @@ const initial = () => (state.name.trim()[0] || "H").toUpperCase();
 
 function setName(name) {
   state.name = name || "Hermes";
-  document.title = `${state.name} · BoboBooks`;
+  document.title = `${state.name} · Mochil`;
   $("#hm-brand").textContent = state.name;
   $("#hm-avatar").textContent = $("#hm-avatar-side").textContent = initial();
   $("#hm-input").placeholder = `Message ${state.name}`;
@@ -465,7 +465,7 @@ async function status() {
     else setState("ok", "Online");
     await voiceStatus();
     await stage.load();
-  } catch (error) { setState("bad", error.message === "Request failed (403)" ? "Administrators only" : `Cannot reach BoboBooks (${error.message})`); }
+  } catch (error) { setState("bad", error.message === "Request failed (403)" ? "Administrators only" : `Cannot reach Mochil (${error.message})`); }
 }
 
 // Layout: the conversation list slides over the page on a phone.

@@ -104,7 +104,7 @@ export function createReadAloud({ view, button, speedField, speedSelect, sleepFi
     for (const [action, handler] of Object.entries(handlers)) {
       try { mediaSession.setActionHandler(action, handler); } catch { /* unsupported action */ }
     }
-    if (typeof MediaMetadata !== "undefined") mediaSession.metadata = new MediaMetadata({ title: getTitle?.() || "BoboBooks" });
+    if (typeof MediaMetadata !== "undefined") mediaSession.metadata = new MediaMetadata({ title: getTitle?.() || "Mochil" });
   }
 
   render();

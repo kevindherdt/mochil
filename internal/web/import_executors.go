@@ -9,7 +9,7 @@ import (
 )
 
 // importable reports whether books can be copied straight into a library: an ordinary folder library of books that
-// BoboBooks may write to. Calibre libraries are read-only here, and a library that overlaps the drop folder is refused
+// Mochil may write to. Calibre libraries are read-only here, and a library that overlaps the drop folder is refused
 // when its executor is made.
 func importable(lib Library) bool {
 	if lib.SourceType != "filesystem" || lib.SourcePath == "" || !publicationKind(lib.Kind) {

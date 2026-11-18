@@ -8,7 +8,7 @@ mobile behavior. This is an evidence report, not an implementation change.
 
 ## Implementation integrity verdict
 
-**Pass.** BoboBooks uses one coherent, product-specific catalogue system with
+**Pass.** Mochil uses one coherent, product-specific catalogue system with
 bounded APIs, versioned cursors, lazy artwork, responsive cover/list layouts,
 and explicit loading states. The mechanical Impeccable detector reported no
 findings, but ran in degraded regex mode because its optional HTML/CSS parser

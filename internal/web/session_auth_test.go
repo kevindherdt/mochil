@@ -167,7 +167,7 @@ func TestOPDSRetainsBasicAuthForReaderClients(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/opds", nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusUnauthorized || !strings.Contains(response.Header().Get("WWW-Authenticate"), "BoboBooks OPDS") {
+	if response.Code != http.StatusUnauthorized || !strings.Contains(response.Header().Get("WWW-Authenticate"), "Mochil OPDS") {
 		t.Fatalf("missing OPDS challenge: %d %q", response.Code, response.Header().Get("WWW-Authenticate"))
 	}
 

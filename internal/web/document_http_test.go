@@ -113,7 +113,7 @@ func TestVaultTreeReturnsCompleteReadOnlyHierarchy(t *testing.T) {
 	root := t.TempDir()
 	for name, content := range map[string]string{
 		"Home.md":               "# Home",
-		"Projects/BoboBooks.md": "[[Home]]",
+		"Projects/Mochil.md": "[[Home]]",
 		"Assets/cover.png":      "not-decoded-by-the-document-index",
 	} {
 		path := filepath.Join(root, filepath.FromSlash(name))
@@ -134,7 +134,7 @@ func TestVaultTreeReturnsCompleteReadOnlyHierarchy(t *testing.T) {
 	}
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/documents?library=vault&tree=1", nil))
-	if response.Code != http.StatusOK || response.Header().Get("X-Total-Count") != "3" || !strings.Contains(response.Body.String(), `"path":"Projects/BoboBooks.md"`) || !strings.Contains(response.Body.String(), `"path":"Assets/cover.png"`) {
+	if response.Code != http.StatusOK || response.Header().Get("X-Total-Count") != "3" || !strings.Contains(response.Body.String(), `"path":"Projects/Mochil.md"`) || !strings.Contains(response.Body.String(), `"path":"Assets/cover.png"`) {
 		t.Fatalf("vault tree = %d total=%q body=%s", response.Code, response.Header().Get("X-Total-Count"), response.Body.String())
 	}
 	var cover document.Item
@@ -156,7 +156,7 @@ func TestVaultTreeReturnsCompleteReadOnlyHierarchy(t *testing.T) {
 	}
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/documents/vault/"+home.ID+"/backlinks", nil))
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"path":"Projects/BoboBooks.md"`) {
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"path":"Projects/Mochil.md"`) {
 		t.Fatalf("vault backlinks = %d %s", response.Code, response.Body.String())
 	}
 	response = httptest.NewRecorder()

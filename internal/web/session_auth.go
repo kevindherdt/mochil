@@ -357,14 +357,14 @@ func (a *sessionAuth) requireBasic(w http.ResponseWriter, r *http.Request, next 
 	if !ok {
 		// A client's first request carries no credentials: it is the challenge, not a wrong guess, so it must not count
 		// towards the lock-out (everyone behind the same proxy shares it) or cost a password check.
-		w.Header().Set("WWW-Authenticate", `Basic realm="BoboBooks OPDS", charset="UTF-8"`)
+		w.Header().Set("WWW-Authenticate", `Basic realm="Mochil OPDS", charset="UTF-8"`)
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
 	identity, valid := a.basicIdentity(u, p)
 	if !valid {
 		a.recordFailure(remote)
-		w.Header().Set("WWW-Authenticate", `Basic realm="BoboBooks OPDS", charset="UTF-8"`)
+		w.Header().Set("WWW-Authenticate", `Basic realm="Mochil OPDS", charset="UTF-8"`)
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -458,7 +458,7 @@ func safeNext(value string) string {
 
 func requestAddress(r *http.Request) string {
 	// Forwarding headers are attacker-controlled unless the direct peer is a
-	// configured trusted proxy. Rate-limit the actual TCP peer; when BoboBooks
+	// configured trusted proxy. Rate-limit the actual TCP peer; when Mochil
 	// is behind Caddy this deliberately creates one conservative proxy bucket.
 	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
 	if err == nil && host != "" {

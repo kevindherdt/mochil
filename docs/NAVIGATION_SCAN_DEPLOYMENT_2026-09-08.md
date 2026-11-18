@@ -39,5 +39,5 @@ remains available as a rollback reference.
 - Fresh audio filename fallback titles strip original-case extensions.
   Unchanged cached metadata is not forcibly rewritten or reprobed.
 
-During restart investigation, Pulse—not BoboBooks—was observed crash-looping.
+During restart investigation, Pulse—not Mochil—was observed crash-looping.
 Pulse was not modified; its issue is outside this deployment.

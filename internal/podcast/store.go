@@ -336,7 +336,7 @@ func (s *Store) fetch(ctx context.Context, current Feed) (Feed, error) {
 	if err != nil {
 		return current, err
 	}
-	request.Header.Set("User-Agent", "BoboBooks/1 podcast refresh")
+	request.Header.Set("User-Agent", "Mochil/1 podcast refresh")
 	if current.ETag != "" {
 		request.Header.Set("If-None-Match", current.ETag)
 	}

@@ -2,7 +2,7 @@
 
 Status: deployed with the 0.16.75 server image on September 7 at 18:47 UTC. Chronological not-deployed notes below describe the preparation stage.
 
-The handler set five minutes of private freshness, but testing showed the shared JSON writer already overrides successful responses to `no-store`. The actual defect is conditional handling: it used only the catalogue revision as its ETag. Files edited outside BoboBooks can change between catalogue scans. The vault validator now includes the actual returned content hash and current writable status alongside the catalogue revision. Both 200 and 304 responses carry `no-store` and ETag, preserving the existing successful-response policy.
+The handler set five minutes of private freshness, but testing showed the shared JSON writer already overrides successful responses to `no-store`. The actual defect is conditional handling: it used only the catalogue revision as its ETag. Files edited outside Mochil can change between catalogue scans. The vault validator now includes the actual returned content hash and current writable status alongside the catalogue revision. Both 200 and 304 responses carry `no-store` and ETag, preserving the existing successful-response policy.
 
 The regression fixture requests a page, verifies unchanged content returns 304, then replaces the file with different same-length text without scanning and verifies the old ETag receives 200 with the new content. The fixture operates only in a temporary directory. An initial fixture setup omitted the required library display name; this was corrected before validation.
 

@@ -111,7 +111,7 @@ New request tests cover no detail fetching during overview refresh, leaving befo
 - Full Android unit-test reports: 622 tests per Direct/Store variant; zero failures, errors, or skipped tests.
 - Web: 456 frontend tests pass; isolated playlist browser flows pass at 1440px and 390px.
 - Module-size and source store-readiness checks pass.
-- Live BoboBooks remains healthy with zero container restarts. Worktree changes are not deployed and no new optimized APK has been built for this batch.
+- Live Mochil remains healthy with zero container restarts. Worktree changes are not deployed and no new optimized APK has been built for this batch.
 
 Android lint, full audio/web race checks, optimized release validation, and device acceptance are recorded separately as they finish. Green unit tests alone do not prove TV remote behavior, absence of visual regressions, or production latency improvements.
 

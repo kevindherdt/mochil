@@ -1,6 +1,6 @@
 export const themeSettingsHTML = `
   <section class="settings-panel" data-settings-panel="appearance" hidden>
-    <header><h2>Appearance</h2><p>How BoboBooks looks and reads. These choices are saved in this browser only.</p></header>
+    <header><h2>Appearance</h2><p>How Mochil looks and reads. These choices are saved in this browser only.</p></header>
     <div class="system-card appearance-settings">
       <label>Theme family<select id="theme-palette"><option value="bobobooks">Espresso</option><option value="kiln">Kiln</option><option value="paper">Paper</option><option value="eink">e-ink</option></select></label>
       <small>Espresso follows light and dark. Kiln and Paper keep one brightness. E-ink removes shadows and uses maximum contrast.</small>

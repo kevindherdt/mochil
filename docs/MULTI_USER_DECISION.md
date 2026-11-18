@@ -5,7 +5,7 @@ the initial administrator, and only administrators may create accounts.
 
 ## Current boundary
 
-BoboBooks now authenticates persisted accounts with stable IDs and roles.
+Mochil now authenticates persisted accounts with stable IDs and roles.
 Browser, Basic/OPDS, Android, KoSync, and Jellyfin authentication resolve a
 request-scoped identity rather than deriving state ownership from the configured
 environment username. The environment credential remains a bounded recovery

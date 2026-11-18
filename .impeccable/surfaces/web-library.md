@@ -20,7 +20,7 @@ without borrowing its saturated palette or portrait composition.
 
 ## Direction contract
 
-BoboBooks behaves like a warm modern cinema library: espresso or oat canvas,
+Mochil behaves like a warm modern cinema library: espresso or oat canvas,
 apricot active states, literary serif titles, and precise humanist controls.
 Covers provide the chromatic field. A slim borderless masthead scrolls with the
 page and keeps only the wordmark, Settings, and theme visible; OPDS lives inside

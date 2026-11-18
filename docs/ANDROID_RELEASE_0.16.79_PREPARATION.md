@@ -7,7 +7,7 @@ Status: 0.16.79/code240 published on 2026-09-08 at 10:57 UTC. Earlier verificati
 - Combined Android build succeeded in 12m49s, 91 tasks executed and 85 up to date. Both optimized variants identify as 0.16.79/code240 and retain the previous signing certificate.
 - Store archive `artifacts/releases/bobobooks-0.16.79-store.apk`: SHA-256 `80a46a4bd0bcd86fd66282eae5ee353ca6bc974794d9183d4778841d32ee1bab`. Store artifact remains private verification, not production store signing/submission.
 - Explicit two-APK `scripts/check-store-readiness.sh` gate exited zero.
-- Only the BoboBooks Compose service was recreated, using the tested candidate image and immutable Direct APK archive. Health is healthy, restart count zero, mounted APK hash matches the authenticated staging download.
+- Only the Mochil Compose service was recreated, using the tested candidate image and immutable Direct APK archive. Health is healthy, restart count zero, mounted APK hash matches the authenticated staging download.
 - All ten libraries became ready. The pre-existing malformed EPUB (missing `META-INF/container.xml`) remains the one light-novel scan warning; no personal media was edited.
 - Rollback remains `opdshelf:android-0.16.78` plus its retained Direct/Store archives. Pulse was not changed.
 - Disposable wiki/update smoke containers were stopped after verification; host synthetic fixture notes remain in the documented temporary directory. No personal data was involved.

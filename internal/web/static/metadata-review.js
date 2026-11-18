@@ -130,7 +130,7 @@ function duplicateGroupMarkup(group, locked) {
 	}).join('')
 	const actions = locked ? '' : `<div class="metadata-group-actions"><button data-group-action="save">Save these volume numbers</button><button data-group-action="keep">Keep all as-is</button></div>`
 	const hint = suggestions ? ` · ${suggestions.toLocaleString()} title ${suggestions === 1 ? 'match' : 'matches'}` : ''
-	return `<article class="metadata-duplicate-group" data-duplicate-group="${escapeHTML(duplicateGroupKey(first))}"><details><summary><span><strong>${escapeHTML(first.series || 'Unnamed series')}</strong><small>${group.length.toLocaleString()} books share reading position ${escapeHTML(current)}${hint}</small></span><b>${pending ? `${pending.toLocaleString()} to review` : 'Reviewed'}</b></summary><div class="metadata-duplicate-group-body"><p>These books share one series position. BoboBooks cannot safely choose their order; enter the intended positions or keep them unchanged.</p><div class="metadata-group-rows">${rows}</div>${actions}<p class="metadata-group-status" role="status"></p></div></details></article>`
+	return `<article class="metadata-duplicate-group" data-duplicate-group="${escapeHTML(duplicateGroupKey(first))}"><details><summary><span><strong>${escapeHTML(first.series || 'Unnamed series')}</strong><small>${group.length.toLocaleString()} books share reading position ${escapeHTML(current)}${hint}</small></span><b>${pending ? `${pending.toLocaleString()} to review` : 'Reviewed'}</b></summary><div class="metadata-duplicate-group-body"><p>These books share one series position. Mochil cannot safely choose their order; enter the intended positions or keep them unchanged.</p><div class="metadata-group-rows">${rows}</div>${actions}<p class="metadata-group-status" role="status"></p></div></details></article>`
 }
 
 function metadataReviewMarkup(issue, state, locked) {
@@ -146,7 +146,7 @@ function metadataReviewMarkup(issue, state, locked) {
 		const provider = metadataLibraries.find(library => library.id === metadataJob.library_id)?.metadata_provider
 		const providerName = provider === 'hardcover' ? 'Hardcover' : provider === 'openlibrary' ? 'Open Library' : ''
 		const lookup = providerName ? `<div class="metadata-online"><button type="button" data-online-lookup>Inspect ${providerName} match</button><small>This lookup does not merge or delete either edition.</small><div class="metadata-suggestions" role="status"></div></div>` : ''
-		return `<details class="metadata-decision" ${reviewed ? 'open' : ''}><summary>${reviewed ? 'Intentional edition' : 'Choose what to do'}</summary><div>${lookup}<p>${reviewed ? 'This choice will be remembered by future inspections.' : 'BoboBooks will keep both files. This only classifies the finding.'}</p><div class="metadata-decision-actions"><button data-decision="${reviewed ? 'pending' : 'ignored'}">${reviewed ? 'Review again' : 'Keep both editions'}</button></div></div></details>`
+		return `<details class="metadata-decision" ${reviewed ? 'open' : ''}><summary>${reviewed ? 'Intentional edition' : 'Choose what to do'}</summary><div>${lookup}<p>${reviewed ? 'This choice will be remembered by future inspections.' : 'Mochil will keep both files. This only classifies the finding.'}</p><div class="metadata-decision-actions"><button data-decision="${reviewed ? 'pending' : 'ignored'}">${reviewed ? 'Review again' : 'Keep both editions'}</button></div></div></details>`
 	}
 	if (locked) return comparison + conflictMarkup
 	const inputMode = fieldLabel === 'Volume number' ? ' inputmode="decimal"' : ''

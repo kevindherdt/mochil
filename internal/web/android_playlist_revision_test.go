@@ -50,7 +50,7 @@ func TestAndroidPlaylistRevisionSurvivesAuthenticatedForwarding(t *testing.T) {
 	if detail.Code != http.StatusOK || revision == "" {
 		t.Fatalf("detail: %d", detail.Code)
 	}
-	if detail.Header().Get("X-BoboBooks-Playlist-Edit") != "visible-v1" {
+	if detail.Header().Get("X-Mochil-Playlist-Edit") != "visible-v1" {
 		t.Fatal("capability lost in Android forwarding")
 	}
 	if err := m.audioPlaylists.Add(account, "Saved", audio.QueueEntry{LibraryID: "music", ItemID: "other-device"}); err != nil {

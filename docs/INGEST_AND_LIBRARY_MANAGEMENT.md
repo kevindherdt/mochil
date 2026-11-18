@@ -1,6 +1,6 @@
 # Ingest and library management direction
 
-This document records the intended BoboBooks behavior for scanning existing
+This document records the intended Mochil behavior for scanning existing
 libraries, matching metadata, and optionally ingesting new files. The default
 must remain safe for self-hosted collections: scanning does not rename, move,
 or rewrite source files.
@@ -9,7 +9,7 @@ or rewrite source files.
 
 ### Existing libraries stay observe-only by default
 
-BoboBooks should tolerate imperfect existing layouts and combine folder names,
+Mochil should tolerate imperfect existing layouts and combine folder names,
 filenames, embedded metadata, sidecars, and provider identifiers. A user should
 not need to reorganize a collection before it becomes readable.
 
@@ -102,7 +102,7 @@ credential changes. Editing preserves a stable connection ID so saved-library
 references remain attached; changing endpoint identity invalidates remote page
 and index caches but leaves downloaded files intact.
 
-Connected BoboBooks clients must support changing the server address without
+Connected Mochil clients must support changing the server address without
 disconnecting first. The client validates the existing device token against the
 new HTTPS origin before saving it. If the token is not valid on that origin, it
 offers sign-in at the new address while retaining local downloads and reading
@@ -122,7 +122,7 @@ summary, collapsed advanced sections, one primary action per section, aligned
 switches, and errors adjacent to the field that caused them. Removed executable
 extension and Suwayomi experiments must not return to the store-facing surface;
 Sources remain declarative OPDS, WebDAV, RSS, local media, and configured
-BoboBooks storage adapters.
+Mochil storage adapters.
 
 ## Implementation order
 
@@ -180,4 +180,4 @@ atomic no-clobber commit, and recovery rules remain unchanged.
 The naming recommendations align with the broad conventions documented by
 Kavita for series folders, Jellyfin for video seasons/episodes and provider IDs,
 and Plex for artist/album/track music organization, while remaining optional in
-BoboBooks.
+Mochil.

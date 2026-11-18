@@ -1,4 +1,4 @@
-/* BoboBooks theme palettes: Espresso (dark) with its Parchment light twin, Kiln,
+/* Mochil theme palettes: Espresso (dark) with its Parchment light twin, Kiln,
    Paper, and the e-ink device palette. Espresso is the default.
    Mode-agnostic themes carry no [data-theme=light] block, so they keep their values
    whatever the OS reports; [data-theme] only raises specificity above app.css.

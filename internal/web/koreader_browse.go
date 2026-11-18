@@ -325,7 +325,7 @@ func (m *multiServer) serveKoReaderDownload(w http.ResponseWriter, r *http.Reque
 // serveKoReaderPage serves one OPDS-PSE comic page over the Bearer-gated KOReader API:
 // /api/koreader/v1/pages/{library}/{id}/{page}. It mirrors android_devices.go's
 // androidPublicationPage (itself mirroring web.go's session/Basic-only streamPage) so the
-// BoboBooks KOReader plugin's lazy page table (core.lua, modeled on upstream
+// Mochil KOReader plugin's lazy page table (core.lua, modeled on upstream
 // plugins/opds.koplugin/opdspse.lua) can fetch pages with its device Bearer token, which
 // the generic session/Basic-gated /stream/{id} route never accepts.
 func (m *multiServer) serveKoReaderPage(w http.ResponseWriter, r *http.Request) {

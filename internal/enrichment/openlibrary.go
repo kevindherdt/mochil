@@ -85,7 +85,7 @@ func (o *OpenLibrary) Search(ctx context.Context, query Query) ([]Suggestion, er
 		return nil, err
 	}
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "BoboBooks/1.0 (self-hosted metadata review)")
+	request.Header.Set("User-Agent", "Mochil/1.0 (self-hosted metadata review)")
 	response, err := o.client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("Open Library request failed: %w", err)

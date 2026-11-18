@@ -1,12 +1,12 @@
-# BoboBooks stabilization and modular growth plan
+# Mochil stabilization and modular growth plan
 
-This document records the approved order of work before BoboBooks expands into
+This document records the approved order of work before Mochil expands into
 video, television, podcasts, music, or integrated AI. The existing book
 catalogue and reader remain production behavior; expansion must not weaken it.
 
 ## Engineering principles
 
-- Canonical media stays in the configured storage backend. BoboBooks indexes,
+- Canonical media stays in the configured storage backend. Mochil indexes,
   caches, serves, and records user state without silently reorganizing files.
 - A storage backend exposes small optional capabilities such as ranged covers,
   pages, or streams. It must not know about HTTP routes or presentation.
@@ -253,7 +253,7 @@ finishes, uncertain authors or indexes are resolved, and the user confirms the
 review. File renaming and category relocation are separate optional operations,
 not side effects of metadata repair. Calibre libraries are read-only unless a
 user explicitly enables the `calibredb` adapter. Seafile is permanently
-read-only in BoboBooks: catalogue overrides may change how metadata is
+read-only in Mochil: catalogue overrides may change how metadata is
 presented, but the server never uploads, replaces, renames, or deletes
 repository content.
 
@@ -278,7 +278,7 @@ Resolved jobs now expose a storage-aware apply preview. Ordinary filesystem
 EPUB changes are identified as eligible for the backup/validate/atomic-replace
 transaction. Seafile previews use reversible catalogue overrides and never
 offer source mutation. Calibre previews report whether its optional `calibredb` adapter is
-available; BoboBooks never edits `metadata.db`, `metadata.opf`, or
+available; Mochil never edits `metadata.db`, `metadata.opf`, or
 Calibre-managed publication files directly.
 
 The isolated local EPUB transaction engine is now implemented and tested. It

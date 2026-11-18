@@ -1,8 +1,8 @@
-# BoboBooks design
+# Mochil design
 
 ## Product boundary
 
-BoboBooks is a read-only catalogue, browser reader, and acquisition gateway over
+Mochil is a read-only catalogue, browser reader, and acquisition gateway over
 libraries that already exist. It does not organize, edit, convert, or download
 metadata for books. Canonical data remains in EPUB/CBZ files, optional
 manifests, and the configured storage system.
@@ -128,7 +128,7 @@ introducing a second annotation styling system.
 
 ## Installation and current first-run experience
 
-BoboBooks targets three installation levels:
+Mochil targets three installation levels:
 
 1. A portable release binary for Windows, macOS, and Linux.
 2. A container image plus Compose file for NAS and home-server users.
@@ -142,7 +142,7 @@ atomic writes. Reader credentials remain environment-managed.
 The longer-term setup wizard roadmap is:
 
 ```text
-start BoboBooks
+start Mochil
       |
       v
 open /setup with one-time setup code
@@ -386,7 +386,7 @@ inline and individual tracks join playlists from their existing overflow menu.
 
 Podcast discovery searches Apple's public directory without requiring an API
 key. Search artwork is proxied only from Apple's image host; subscribing stores
-the resulting RSS URL in BoboBooks. Direct RSS entry remains available under a
+the resulting RSS URL in Mochil. Direct RSS entry remains available under a
 secondary disclosure for private and unlisted feeds.
 
 ## Security and operations

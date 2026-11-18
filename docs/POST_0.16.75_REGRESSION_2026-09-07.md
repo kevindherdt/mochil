@@ -1,6 +1,6 @@
 # Post-0.16.75 regression checkpoint
 
-Status: source changes tested, not packaged or deployed. The live BoboBooks container remains running with zero restarts at this checkpoint.
+Status: source changes tested, not packaged or deployed. The live Mochil container remains running with zero restarts at this checkpoint.
 
 ## Verified
 

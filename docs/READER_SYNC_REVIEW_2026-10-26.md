@@ -31,7 +31,7 @@ Reliability and UX (highest value first)
 5. `request()` treats every non-200 as failure. Handle 409 on progress once the server supports base revisions for the plugin, and surface 429/5xx as retry-later.
 6. Progress push is last-writer-wins and compares clocks (`updated_at` vs `bobobooks_seen_at`). Send `base_revision` and store the revision per document.
 7. Highlight sync is rolling (EPUB/FB2) only. PDF/CBZ highlights are ignored on apply and have no usable locator. Document it or add page-based support.
-8. Finished/abandoned state (`summary.status`) is not synced, so books finished on KOReader stay "reading" in BoboBooks.
+8. Finished/abandoned state (`summary.status`) is not synced, so books finished on KOReader stay "reading" in Mochil.
 9. Deletion detection needs two syncs (`missing >= 2`). It is safe but slow; consider using `onAnnotationsModified` diffs.
 
 Packaging and maintenance

@@ -33,7 +33,7 @@ func (m *multiServer) catalog(w http.ResponseWriter, r *http.Request) {
 			newest = modified
 		}
 	}
-	feed := m.root.feedUpdated("BoboBooks", "urn:opdshelf:root", updatedAt(newest))
+	feed := m.root.feedUpdated("Mochil", "urn:opdshelf:root", updatedAt(newest))
 	when := updatedAt(newest)
 	// The navigation entry follows the feed: "Continue Reading" is for books actually being read,
 	// so a shelf holding only books opened on page one, or parked as on hold or dropped, offers nothing.

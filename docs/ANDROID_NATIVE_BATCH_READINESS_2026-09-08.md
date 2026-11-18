@@ -15,7 +15,7 @@ preparation notes below and pending-release status in this batch's implementatio
 - Candidate authenticated full download, HEAD and suffix-range verification passed.
 - 842 Android tests per variant, both lint variants, Go tests/vet, 563 frontend
   tests, module gate and disposable wiki/playlist browser/server checks passed.
-- Previous APKs and images retained. Only BoboBooks redeployed; personal media
+- Previous APKs and images retained. Only Mochil redeployed; personal media
   unchanged. The known malformed EPUB remains the sole scan warning.
 
 This release does not close the broader roadmap or physical-device acceptance.

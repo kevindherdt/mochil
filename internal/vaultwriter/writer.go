@@ -156,7 +156,7 @@ func (w *Writer) UpdatePage(relative, expectedRevision string, content []byte) (
 
 // MovePage renames or moves one Markdown page without overwriting another
 // vault entry. The content revision prevents a stale client from moving a page
-// that Obsidian or another BoboBooks client changed after it was opened.
+// that Obsidian or another Mochil client changed after it was opened.
 func (w *Writer) MovePage(relative, target, expectedRevision string) error {
 	if expectedRevision == "" {
 		return ErrInvalidPath
@@ -190,7 +190,7 @@ func (w *Writer) MovePage(relative, target, expectedRevision string) error {
 
 // TrashPage removes a page from the visible vault by moving it into Obsidian's
 // conventional hidden .trash directory. It remains recoverable outside
-// BoboBooks and never replaces an existing trashed file.
+// Mochil and never replaces an existing trashed file.
 func (w *Writer) TrashPage(relative, expectedRevision string) error {
 	if expectedRevision == "" {
 		return ErrInvalidPath

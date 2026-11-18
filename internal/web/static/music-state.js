@@ -51,7 +51,7 @@ export function createMusicState({ requestJSON, key, onChanged }) {
     try {
       const result = await requestJSON(`/api/audio-playlists/${encodeURIComponent(name)}`)
       const detail = {...decodePlaylistDetail(result.data, name), revision:result.response?.headers?.get('ETag') || undefined}
-      if (result.response?.headers?.get('X-BoboBooks-Playlist-Edit') === 'visible-v1') detail.visibleEdit = true
+      if (result.response?.headers?.get('X-Mochil-Playlist-Edit') === 'visible-v1') detail.visibleEdit = true
       if (version !== playlistVersion) return
       playlists = playlists.map(value=>value.name===name?detail:value)
       return detail

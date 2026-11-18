@@ -2,7 +2,7 @@
 
 ## Compatibility target
 
-BoboBooks should implement the KOReader v1 progress-sync API at the server root:
+Mochil should implement the KOReader v1 progress-sync API at the server root:
 
 - `POST /users/create`
 - `GET /users/auth`
@@ -41,7 +41,7 @@ active edition may disambiguate them. Otherwise the server refuses to guess.
 
 The Android client hands an authenticated, exact-byte cached publication to an
 installed reader through a read-only content URI. KOReader therefore computes
-the same partial-MD5 as BoboBooks instead of receiving a converted or rewritten
+the same partial-MD5 as Mochil instead of receiving a converted or rewritten
 copy. Android never substitutes a catalogue ID for this document digest.
 
 For Seafile books, compute and persist the binary identifier from the local
@@ -52,7 +52,7 @@ the catalogue book ID as a KoSync document ID.
 
 KOReader sends a page number for fixed-layout documents and a CREngine XPointer
 for reflowable books. Readium exposes an EPUB CFI plus a normalized progression.
-These location strings are not interchangeable. BoboBooks must not present a
+These location strings are not interchangeable. Mochil must not present a
 percentage-only jump as exact synchronization.
 
 The Android interoperability path is therefore:
@@ -80,7 +80,7 @@ The Android interoperability path is therefore:
 
 The converter will be ported as an isolated, fixture-driven module rather than
 embedded in reader UI code. Readest demonstrates that CFI/XPointer conversion
-is feasible, but BoboBooks will validate the port against KOReader-generated
+is feasible, but Mochil will validate the port against KOReader-generated
 fixtures and protect writes against stale-device conflicts before enabling it.
 Percentage remains a fallback hint only and is not a valid KOReader reflowable
 `progress` value.
@@ -146,7 +146,7 @@ The implementation contract is:
    `DELETE ALL ANNOTATIONS`. Client-facing controls still need to be added.
 
 An explicit publication-scoped adapter can also render the authenticated
-account's live annotations into a new BoboBooks Notes page. It omits tombstones,
+account's live annotations into a new Mochil Notes page. It omits tombstones,
 preserves quotes, notes, chapters, and timestamps as bounded Markdown, refuses
 empty or oversized exports, and never gives either persistent store a reference
 to the other. Android and web controls for invoking the adapter remain pending.
@@ -155,7 +155,7 @@ The current plugin caches the publication digest, debounces automatic position
 pushes, avoids resending an unchanged successful position, bounds metadata and
 anchor payloads, guards JSON/network failures, and flushes on close or suspend.
 The revision and tombstone server store is now present, with bounded
-incremental pull/apply APIs available to authenticated BoboBooks clients and
+incremental pull/apply APIs available to authenticated Mochil clients and
 paired KOReader devices. Android's merge and native-locator adapters are active;
 KOReader annotation transfer remains disabled until its bidirectional adapter
 is complete. An upload-only adapter would look like sync while silently losing
@@ -163,7 +163,7 @@ edits from other devices.
 
 ## Security boundary
 
-Sync credentials are separate from BoboBooks HTTP Basic credentials. Store
+Sync credentials are separate from Mochil HTTP Basic credentials. Store
 only a slow hash of the already-MD5-derived KoSync key with a per-installation
 salt; compare in constant time. Never return credentials through the settings
 API or log auth headers. Registration should default off after the first

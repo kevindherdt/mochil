@@ -66,12 +66,12 @@ func (m *multiServer) jellyfinUser(identity accounts.Identity) map[string]any {
 func (m *multiServer) jellyfin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Application-Error-Code", "")
 	if r.URL.Path == "/System/Info/Public" {
-		writeJSON(w, http.StatusOK, map[string]any{"LocalAddress": m.cfg.PublicURL, "ServerName": "BoboBooks", "Version": "0.1.0", "ProductName": "BoboBooks", "OperatingSystem": "Linux", "Id": m.jellyfinServerID(), "StartupWizardCompleted": true})
+		writeJSON(w, http.StatusOK, map[string]any{"LocalAddress": m.cfg.PublicURL, "ServerName": "Mochil", "Version": "0.1.0", "ProductName": "Mochil", "OperatingSystem": "Linux", "Id": m.jellyfinServerID(), "StartupWizardCompleted": true})
 		return
 	}
 	if r.URL.Path == "/System/Ping" {
 		w.Header().Set("Content-Type", "text/plain")
-		_, _ = w.Write([]byte("BoboBooks"))
+		_, _ = w.Write([]byte("Mochil"))
 		return
 	}
 	if r.URL.Path == "/QuickConnect/Enabled" {
@@ -139,9 +139,9 @@ func (m *multiServer) jellyfin(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.URL.Path == "/System/Ping":
 		w.Header().Set("Content-Type", "text/plain")
-		_, _ = w.Write([]byte("BoboBooks"))
+		_, _ = w.Write([]byte("Mochil"))
 	case r.URL.Path == "/System/Info":
-		writeJSON(w, http.StatusOK, map[string]any{"ServerName": "BoboBooks", "Version": "0.1.0", "ProductName": "BoboBooks", "OperatingSystem": "Linux", "Id": m.jellyfinServerID()})
+		writeJSON(w, http.StatusOK, map[string]any{"ServerName": "Mochil", "Version": "0.1.0", "ProductName": "Mochil", "OperatingSystem": "Linux", "Id": m.jellyfinServerID()})
 	case r.URL.Path == "/System/Endpoint":
 		writeJSON(w, http.StatusOK, map[string]any{"IsLocal": false, "IsInNetwork": false})
 	case r.URL.Path == "/Branding/Configuration":

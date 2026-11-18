@@ -14,4 +14,4 @@
 The approved phases and non-negotiable modularity requirements for items 9–12
 are maintained in `docs/ARCHITECTURE_ROADMAP.md`. Mochi is used to inventory
 proven behavior and failure cases; its architecture is not copied into
-BoboBooks.
+Mochil.

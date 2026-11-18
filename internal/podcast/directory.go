@@ -22,7 +22,7 @@ type SearchResult struct {
 }
 
 // SearchDirectory uses Apple's public podcast directory. It needs no account
-// or API key and returns feed URLs; BoboBooks still owns subsequent RSS access.
+// or API key and returns feed URLs; Mochil still owns subsequent RSS access.
 func SearchDirectory(ctx context.Context, client *http.Client, query string, limit int) ([]SearchResult, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
@@ -40,7 +40,7 @@ func SearchDirectory(ctx context.Context, client *http.Client, query string, lim
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "BoboBooks/1 podcast directory")
+	req.Header.Set("User-Agent", "Mochil/1 podcast directory")
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err

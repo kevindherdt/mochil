@@ -58,7 +58,7 @@ func FindCalibreCommand(path string) (CalibreCommand, error) {
 	}
 	resolved, err := exec.LookPath(path)
 	if err != nil {
-		return CalibreCommand{}, errors.New("calibredb is not installed in the BoboBooks container")
+		return CalibreCommand{}, errors.New("calibredb is not installed in the Mochil container")
 	}
 	return CalibreCommand{Path: resolved}, nil
 }
@@ -153,7 +153,7 @@ func calibreArgs(library string, command ...string) []string {
 	return append([]string{"--with-library", library}, command...)
 }
 
-// ResolveCalibreIDs maps BoboBooks publication paths to Calibre IDs using the
+// ResolveCalibreIDs maps Mochil publication paths to Calibre IDs using the
 // exact format paths reported by Calibre itself. It never guesses from titles
 // or the conventional "Title (id)" folder name.
 func ResolveCalibreIDs(ctx context.Context, runner CalibreRunner, library string, targets []CalibreTarget) (map[string]string, error) {

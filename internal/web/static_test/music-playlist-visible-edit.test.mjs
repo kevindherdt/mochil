@@ -8,7 +8,7 @@ test('visible edits carry original identities while explicit replacement stays s
   const state=createMusicState({key:x=>x.id,onChanged(){},requestJSON:async(path,options={})=>{
     if(options.method){writes.push({path,...options});return {data:null,response:{headers:new Headers({ETag:`"r${writes.length}"`})}}}
     if(path.includes('view=summary'))return {data:{version:1,playlists:[{name:'List',item_count:3,artwork_urls:[]}]}}
-    if(path.endsWith('/List'))return {data:{name:'List',items:tracks},response:{headers:new Headers({ETag:'"r0"','X-BoboBooks-Playlist-Edit':'visible-v1'})}}
+    if(path.endsWith('/List'))return {data:{name:'List',items:tracks},response:{headers:new Headers({ETag:'"r0"','X-Mochil-Playlist-Edit':'visible-v1'})}}
     return {data:[]}
   }})
   await state.load()
@@ -31,7 +31,7 @@ test('advertised visible edit without revision cannot fall back to destructive r
   const state=createMusicState({key:x=>x.id,onChanged(){},requestJSON:async(path,options={})=>{
     if(options.method){writes++;return {data:null}}
     if(path.includes('view=summary'))return {data:{version:1,playlists:[{name:'List',item_count:1,artwork_urls:[]}]}}
-    if(path.endsWith('/List'))return {data:{name:'List',items:[]},response:{headers:new Headers({'X-BoboBooks-Playlist-Edit':'visible-v1'})}}
+    if(path.endsWith('/List'))return {data:{name:'List',items:[]},response:{headers:new Headers({'X-Mochil-Playlist-Edit':'visible-v1'})}}
     return {data:[]}
   }})
   await state.load()

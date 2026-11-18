@@ -28,7 +28,7 @@ var (
 )
 
 // EmbedMetadata writes a book's fields into the package document of an EPUB that is already inside the managed
-// library. It is meant for the copy BoboBooks made: the original in the drop folder stays as it was, so it is the
+// library. It is meant for the copy Mochil made: the original in the drop folder stays as it was, so it is the
 // backup. Only fields that have a value are written; everything else in the package, and every other file inside the
 // EPUB, is carried over unchanged. The result is read back before the copy is replaced.
 func (e *Executor) EmbedMetadata(targetPath string, meta opf.Metadata) error {

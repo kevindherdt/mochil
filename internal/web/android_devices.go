@@ -317,7 +317,7 @@ func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {
 		forwardAndroidPath(r, "/api/android/v1/audio-stream/", "/audio/", m.streamAudio, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/audio-hls/"):
 		forward := r.Clone(r.Context())
-		forward.Header.Set("X-BoboBooks-Android-Audio", "1")
+		forward.Header.Set("X-Mochil-Android-Audio", "1")
 		forwardAndroidPath(forward, "/api/android/v1/audio-hls/", "/api/audio-hls/", m.audioHLSHTTP, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/video-details/"):
 		forwardAndroidPath(r, "/api/android/v1/video-details/", "/api/video-details/", m.apiVideoDetails, w)
@@ -329,7 +329,7 @@ func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {
 		forwardAndroidPath(r, "/api/android/v1/video-stream/", "/videos/", m.streamVideo, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/video-hls/"):
 		forward := r.Clone(r.Context())
-		forward.Header.Set("X-BoboBooks-Android-Video", "1")
+		forward.Header.Set("X-Mochil-Android-Video", "1")
 		forwardAndroidPath(forward, "/api/android/v1/video-hls/", "/api/video-hls/", m.videoHLS, w)
 	case strings.HasPrefix(r.URL.Path, "/api/android/v1/video-subtitles/"):
 		forwardAndroidPath(r, "/api/android/v1/video-subtitles/", "/api/video-subtitles/", m.videoSubtitle, w)

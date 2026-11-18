@@ -56,7 +56,7 @@ test("server authentication responses pass through unchanged", async () => {
   assert.equal(await answer, response);
 });
 
-test("activation removes only BoboBooks caches that are no longer current", async () => {
+test("activation removes only Mochil caches that are no longer current", async () => {
   const { listeners, store, cacheOf } = load();
   for (const name of ["bobobooks-shell-v1", "bobobooks-assets-v1", "bobobooks-assets-v0", "another-app-cache"]) cacheOf(name);
   let done;

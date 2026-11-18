@@ -28,7 +28,7 @@ export const accountsSettingsHTML = `
     <p id="accounts-status" class="catalog-status" role="status"></p>
     <div id="accounts-list" class="accounts-list"></div>
     <section class="account-session">
-      <span><strong>This device</strong><small>Sign out of BoboBooks in this browser.</small></span>
+      <span><strong>This device</strong><small>Sign out of Mochil in this browser.</small></span>
       <form class="logout-form" method="post" action="/logout"><button type="submit">Sign out</button></form>
     </section>
     <small class="accounts-note">Public registration is disabled. Data exports contain personal progress and notes, but never passwords or device tokens. Disable an account to end its access; download its data before using permanent deletion.</small>

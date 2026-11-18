@@ -12,7 +12,7 @@ export function makeStreamedComicBook({ title, pageCount, pageURL }) {
     if (pages.has(index)) return pages.get(index)
     const source = new URL(pageURL.replace('{pageNumber}', String(index)), location.origin)
     if (source.origin !== location.origin)
-      throw new Error('Comic pages must come from this BoboBooks server')
+      throw new Error('Comic pages must come from this Mochil server')
     const safeSource = source.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
     const documentURL = URL.createObjectURL(new Blob([
       `<!doctype html><html><head><meta charset="utf-8"></head><body><img src="${safeSource}" alt="Page ${index + 1}"></body><style>body{margin:0;background:#000}img{display:block}</style></html>`,

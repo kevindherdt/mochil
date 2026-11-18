@@ -1,4 +1,4 @@
-// Command assetbuild bundles the BoboBooks web shell for production.
+// Command assetbuild bundles the Mochil web shell for production.
 //
 // It turns the ~60 small ES modules and 13 stylesheets that index.html loads
 // into one content-hashed script (plus lazily loaded chunks) and one content-

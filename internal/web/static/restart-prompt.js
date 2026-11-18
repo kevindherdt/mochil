@@ -1,4 +1,4 @@
-// Some settings (a module switched on or off) only take effect when BoboBooks starts again. This puts a
+// Some settings (a module switched on or off) only take effect when Mochil starts again. This puts a
 // "Restart now" button beside the save message, so the person does not have to restart it some other way.
 export function offerRestart({ document, status, fetchImpl = fetch, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), reload = () => location.reload(), tries = 60 }) {
   status.textContent = "Saved. This change takes effect after a restart.";

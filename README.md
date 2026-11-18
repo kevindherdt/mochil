@@ -1,11 +1,11 @@
-# BoboBooks
+# Mochil
 
-BoboBooks is a self-hosted web library, edge-to-edge reader, and OPDS 1.2 server
+Mochil is a self-hosted web library, edge-to-edge reader, and OPDS 1.2 server
 for existing ebook and comic collections. It provides Calibre-like browsing
 without moving files or making a database the source of truth.
 
 ```text
-BoboBooks
+Mochil
   Books
     Series -> #, A ... Z -> series -> numerically ordered books
     Authors -> #, A ... Z -> author -> books
@@ -138,7 +138,7 @@ and never reads or changes your real `./config` directory:
 The smoke test uses an isolated Compose project and temporary data volume. It
 verifies the health endpoint, the actual first-run Settings shell, and a zero
 restart count. It then restarts with a persisted library whose storage has been
-removed and verifies that BoboBooks still opens so the library can be repaired
+removed and verifies that Mochil still opens so the library can be repaired
 or deleted in Settings. The test also verifies that the stale library remains
 present in the Settings API and that recovery does not trigger a restart loop.
 Test state is removed automatically.
@@ -255,7 +255,7 @@ and mobile sizes in both themes. It fails on runtime errors, page-level
 horizontal overflow, undersized mobile controls, or loss of the active audio
 player while navigating to Settings.
 
-With BoboBooks already running locally:
+With Mochil already running locally:
 
 ```sh
 npm install
@@ -267,7 +267,7 @@ npm run test:browser
 Set `BOBOBOOKS_BASE_URL` for a different address and `CHROMIUM_PATH` when
 Chromium is not installed at `/usr/bin/chromium`. Set
 `BROWSER_SMOKE_ARTIFACTS=artifacts/browser-smoke` to retain screenshots. The
-Playwright package is development-only and is not included in the BoboBooks
+Playwright package is development-only and is not included in the Mochil
 binary or container image.
 
 ### Authentication
@@ -275,7 +275,7 @@ binary or container image.
 The browser interface uses an expiring, server-side session with an explicit
 sign-out action. Opening the site does not emit a browser-native Basic Auth
 challenge. Sessions expire after 12 hours, or after two hours without activity,
-and are stored only in memory; restarting BoboBooks signs browsers out.
+and are stored only in memory; restarting Mochil signs browsers out.
 
 OPDS catalogue, acquisition, cover, document, and page-streaming endpoints
 retain HTTP Basic Auth for compatible reading clients. Use the same configured
@@ -326,8 +326,8 @@ Folder layouts for publication libraries are:
 ## Calibre libraries
 
 Choose **Calibre library** under Settings → Libraries and enter the mounted
-Calibre library folder. BoboBooks reads each book's `metadata.opf` and
-`cover.jpg`. When a book has several formats, BoboBooks selects one in
+Calibre library folder. Mochil reads each book's `metadata.opf` and
+`cover.jpg`. When a book has several formats, Mochil selects one in
 this order: EPUB, AZW3, MOBI, PDF, then CBZ.
 
 In a container, mount the Calibre folder read-only and use its container path:
@@ -341,7 +341,7 @@ Then enter `/media/calibre` as the Calibre library folder.
 
 Calibre shelves are read-only by default. To apply reviewed metadata repairs,
 install `calibredb`, mount that particular library read-write, and enable
-**Allow confirmed Calibre repairs** for the shelf. BoboBooks uses Calibre's
+**Allow confirmed Calibre repairs** for the shelf. Mochil uses Calibre's
 supported CLI rather than editing `metadata.db`, `metadata.opf`, or managed
 book files itself. It resolves the exact Calibre record from Calibre's reported
 format path, stores the original OPF in `/data/metadata-backups`, verifies every
@@ -354,7 +354,7 @@ the normal minimal image):
 docker compose -f compose.yaml -f compose.calibre.yaml up -d --build
 ```
 
-Mount only the Calibre shelf that you explicitly want BoboBooks to repair
+Mount only the Calibre shelf that you explicitly want Mochil to repair
 without `:ro`. A custom executable location can be supplied with
 `OPDSHELF_CALIBREDB`; the default is `calibredb` on `PATH`.
 
@@ -463,12 +463,12 @@ podman run --rm -p 8080:8080 \
 
 ### Editing a notes folder (Wiki)
 
-BoboBooks runs as an unprivileged user: UID/GID 1000 with the provided Compose
+Mochil runs as an unprivileged user: UID/GID 1000 with the provided Compose
 file (65532 in the bare image). To let the Wiki create and edit pages in a notes
 folder owned by someone else — for example an Obsidian vault synced to another
 account — run it as that folder's owner so the pages it writes stay editable
 elsewhere. Find the owner with `ls -ln`, then set `OPDSHELF_UID` and
-`OPDSHELF_GID` (in `.env` or `environment:` in `compose.override.yaml`). On the next start BoboBooks hands its own `/config` and
+`OPDSHELF_GID` (in `.env` or `environment:` in `compose.override.yaml`). On the next start Mochil hands its own `/config` and
 `/data` folders to that user; your media is never touched.
 
 ## Licence

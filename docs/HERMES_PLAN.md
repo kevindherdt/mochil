@@ -5,8 +5,8 @@ API, and Mochi2's voice setup. Only "Done" is built.
 
 ## Goal
 
-A companion you can talk to from any BoboBooks app, with a name you choose, a voice you choose (Settings, Narration),
-memory that lasts, and eventually the ability to help with the library. Hermes is the brain; BoboBooks is the face.
+A companion you can talk to from any Mochil app, with a name you choose, a voice you choose (Settings, Narration),
+memory that lasts, and eventually the ability to help with the library. Hermes is the brain; Mochil is the face.
 
 ## Done
 
@@ -18,25 +18,25 @@ memory that lasts, and eventually the ability to help with the library. Hermes i
 ## What reading the docs changed
 
 1. **Chats are already saved by Hermes.** Every chat I sent is in Hermes' own session list
-   (`GET /api/sessions`, with `/messages`, rename, delete, fork). So BoboBooks does not build a second chat database.
+   (`GET /api/sessions`, with `/messages`, rename, delete, fork). So Mochil does not build a second chat database.
    It lists and opens Hermes sessions whose id starts with the account's prefix (`opds-<account>-`). This is
-   simpler, and the same chats are visible to any device that talks to BoboBooks.
+   simpler, and the same chats are visible to any device that talks to Mochil.
 2. **Hermes already has the voice design we want**, and it matches the tips you pasted: sentence-by-sentence
    speech (at least 20 characters, markdown/emoji/thinking stripped), barge-in that cuts playback and tells the
    model it was interrupted, a "stop" phrase, a Whisper hallucination filter, and a separate faster model for voice
-   turns with reasoning turned off. We copy these behaviours into the BoboBooks page; we do not need Hermes' own
+   turns with reasoning turned off. We copy these behaviours into the Mochil page; we do not need Hermes' own
    voice stack because you want Pocket TTS.
 3. **Tool activity and approvals are available over the same API.** Chat streams carry tool-progress events, and
    `/api/sessions/{id}/chat/stream` (or the runs API) emits `tool.started`, `tool.completed` and approval requests
    that are answered with Allow or Deny. So phase 4 is a change of endpoint and a UI, not a rebuild.
 4. **MCP gives us the safe way to let Hermes act on the library.** Hermes connects to MCP servers over HTTP. A server
    marked `trust: untrusted` makes every write tool stop for approval, and `tools.include/exclude` limits which tools
-   exist. So BoboBooks exposes a small MCP server: read tools trusted, write tools untrusted.
+   exist. So Mochil exposes a small MCP server: read tools trusted, write tools untrusted.
 5. **Hermes can run commands on this server.** The chat gets terminal, file, code execution and browser tools. Anyone
    who can use the chat can, through Hermes, act on the host. This is the biggest design constraint (see Safety).
 6. **Persona has three places**, with different reach:
    - `SOUL.md` is Hermes' global identity. It would also change your Discord bot.
-   - A `system` message sent by BoboBooks is layered on top for that chat only. This is what Settings will edit.
+   - A `system` message sent by Mochil is layered on top for that chat only. This is what Settings will edit.
    - A separate **Hermes profile** has its own SOUL, memory, skills and toolsets and can be isolated completely.
 7. **Built-in memory is small** (about 2,200 characters of notes plus 1,375 of user profile). "Remembers everything"
    needs a memory provider (the docs list Honcho, Mem0, Hindsight, Holographic, Supermemory and others) plus the
@@ -44,13 +44,13 @@ memory that lasts, and eventually the ability to help with the library. Hermes i
 8. **Other useful features:** a Jobs API (scheduled messages such as a morning check-in), per-request model choice,
    `/v1/skills` and `/v1/toolsets` for discovery, and session fork (branch a conversation).
 9. **Community front-ends exist** (hermes-webui, Hermes Workspace, Open WebUI). They are generic chat or admin
-   panels. None connects to a media library or Pocket TTS, so building into BoboBooks is still the right call.
+   panels. None connects to a media library or Pocket TTS, so building into Mochil is still the right call.
 
 ## Principles
 
-1. Hermes owns the brain (memory, skills, models, fallbacks). BoboBooks never duplicates it.
+1. Hermes owns the brain (memory, skills, models, fallbacks). Mochil never duplicates it.
 2. The Hermes key never leaves the server.
-3. Chats live in Hermes; any device continues them through BoboBooks.
+3. Chats live in Hermes; any device continues them through Mochil.
 4. Every power is opt-in and tiered: read, suggest, change. Changes need approval until trusted.
 5. Each phase ships alone and is useful alone.
 
@@ -58,9 +58,9 @@ memory that lasts, and eventually the ability to help with the library. Hermes i
 
 - The chat is limited to administrator accounts, or to a companion profile that has no terminal or file tools.
 - Recommended: a dedicated **companion** Hermes profile for the girlfriend/wife persona. It keeps intimate memories
-  apart from the Discord/coding agent, and its toolsets can be restricted to memory, web search and the BoboBooks
+  apart from the Discord/coding agent, and its toolsets can be restricted to memory, web search and the Mochil
   tools. The default profile keeps the powerful toolset for an "assistant/dev" mode.
-- BoboBooks enforces limits itself (what MCP tools exist, which need approval); it does not trust the model to.
+- Mochil enforces limits itself (what MCP tools exist, which need approval); it does not trust the model to.
 
 ## Phases
 
@@ -90,7 +90,7 @@ memory that lasts, and eventually the ability to help with the library. Hermes i
 
 - **Speech to text: the same approach Mochi2 used and you liked.** Mochi2 records with `MediaRecorder` and transcribes
   locally on the server with Whisper `base.en`. That works in every browser and later in the Android app and keeps
-  audio private. The browser's own recognition stays only as a fallback. Whisper must be installed for BoboBooks to
+  audio private. The browser's own recognition stays only as a fallback. Whisper must be installed for Mochil to
   call; I will check what Mochi2 already has that can be reused.
 - Push-to-talk first, then hands-free with voice-activity detection: end of turn after about 0.8 s of silence, not 3 s.
 - **Barge-in:** when you start speaking over her, playback stops at once and the unspoken part is dropped; the next
@@ -106,13 +106,13 @@ memory that lasts, and eventually the ability to help with the library. Hermes i
 
 ### Phase 5. Context and quick actions
 
-- Buttons that send BoboBooks context with a prompt: what's new in my library, summarise this book, what should I
+- Buttons that send Mochil context with a prompt: what's new in my library, summarise this book, what should I
   read next, polish this text, improve this wiki page, review this document, suggest an ISBN match.
 - Reads only what is sent. No new powers.
 
 ### Phase 6. She acts on the library (MCP)
 
-- A BoboBooks MCP server for Hermes: read (search, collections, reading history), suggest (proposed collection rules,
+- A Mochil MCP server for Hermes: read (search, collections, reading history), suggest (proposed collection rules,
   metadata fixes, ISBN matches shown as a diff), change (add to collection, scan). Writes are `untrusted`, so
   Hermes stops for approval and the page shows Allow/Deny. An audit list shows what was done.
 - Smart collections and "what to read next" live here: she proposes a rule, you approve it.
@@ -167,5 +167,5 @@ Still open (blocking phase 1 only on the first):
   a faster model with reasoning off, as Hermes' own voice mode does.
 - Memory expectations: without a provider she will forget most details after a few chats.
 - Privacy: chats and memories live on your server in Hermes' folders; back them up with the rest of `~/.hermes`.
-- Safety: Hermes can run commands; limits are enforced in BoboBooks and in the Hermes profile, not by trust.
+- Safety: Hermes can run commands; limits are enforced in Mochil and in the Hermes profile, not by trust.
 - Echo: without headphones she may hear her own voice; barge-in thresholds need tuning on your setup.

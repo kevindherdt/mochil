@@ -1,6 +1,6 @@
-# BoboBooks maintenance — reference
+# Mochil maintenance — reference
 
-This file covers the conventions, hard rules, and procedural details that apply to all BoboBooks maintenance sessions. It is a companion to the `bobobooks-maintenance` skill, not a replacement for it.
+This file covers the conventions, hard rules, and procedural details that apply to all Mochil maintenance sessions. It is a companion to the `bobobooks-maintenance` skill, not a replacement for it.
 
 ## Changelog convention
 
@@ -35,7 +35,7 @@ Never run a blanket `docker exec <container> env` (or similar) on this project's
 
 ## Scope
 
-This skill covers inspecting, changing, testing, or documenting BoboBooks at `/mnt/data/DEV/opds`. All sub-requirements (dogfood, TDD, systematic debugging) are handled by their own skills and should be referenced where they apply.
+This skill covers inspecting, changing, testing, or documenting Mochil at `/mnt/data/DEV/opds`. All sub-requirements (dogfood, TDD, systematic debugging) are handled by their own skills and should be referenced where they apply.
 
 ## Pitfalls
 

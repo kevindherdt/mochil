@@ -120,7 +120,7 @@ func (m *multiServer) koReaderProgressForWeb(username, document string, stored k
 	}
 	device := position.DeviceName
 	if device == "" {
-		device = "BoboBooks Web"
+		device = "Mochil Web"
 	}
 	return koSyncProgress{
 		Document: document, Progress: xpointer, Percentage: position.Fraction,

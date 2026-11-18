@@ -149,7 +149,7 @@ try {
   publicationFormat = String(meta.format || '').toLowerCase()
   publicationPageCount = Math.trunc(Number(meta.page_count)) || 0
   $('#title').textContent = meta.title
-  document.title = `${meta.title} · BoboBooks`
+  document.title = `${meta.title} · Mochil`
   $('#loading-detail').textContent = 'Downloading from your shelf…'
 
   if (meta.page_stream_url && String(meta.format).toLowerCase() === 'cbz') {

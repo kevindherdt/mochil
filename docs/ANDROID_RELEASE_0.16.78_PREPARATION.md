@@ -41,7 +41,7 @@ Authenticated update/APK verification still awaits packaging. Android build sess
 
 ## Lint complete; optimized packaging remains live
 
-Both freshly generated debug lint reports contain zero errors and 85 warnings (Direct report 09:37:57 UTC, Store 09:39:58 UTC). This is not a warning-free audit. Build session `91614` has advanced into Direct optimized packaging and was polled successfully as still running. No replacement build was started. Live BoboBooks remains healthy with restart count zero.
+Both freshly generated debug lint reports contain zero errors and 85 warnings (Direct report 09:37:57 UTC, Store 09:39:58 UTC). This is not a warning-free audit. Build session `91614` has advanced into Direct optimized packaging and was polled successfully as still running. No replacement build was started. Live Mochil remains healthy with restart count zero.
 
 ## Repeatable authenticated download check
 

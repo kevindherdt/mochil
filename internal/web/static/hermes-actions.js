@@ -1,4 +1,4 @@
-// Quick actions: one tap sends a question together with what BoboBooks knows (new books, what you are reading, one
+// Quick actions: one tap sends a question together with what Mochil knows (new books, what you are reading, one
 // book's details). The context is plain text added to the message, kept short, and shown in the chat as a folded
 // "Library context" note so you can always see exactly what she was given. Nothing else leaves the server.
 

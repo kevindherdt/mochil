@@ -1,4 +1,4 @@
-# BoboBooks Android — Performance & Resource Audit
+# Mochil Android — Performance & Resource Audit
 
 Scope: `app/src/main/java/` (production code only), read-only review. No files were
 modified; `./gradlew testDirectDebugUnitTest` was re-run and passes clean at the

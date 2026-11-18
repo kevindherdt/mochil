@@ -25,7 +25,7 @@ func TestAndroidAppDownloadServesConfiguredAPK(t *testing.T) {
 	for _, method := range []string{http.MethodHead, http.MethodGet} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(method, "/api/android/app.apk", nil))
-		if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/vnd.android.package-archive" || response.Header().Get("X-BoboBooks-App-Version") != androidAppVersion {
+		if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/vnd.android.package-archive" || response.Header().Get("X-Mochil-App-Version") != androidAppVersion {
 			t.Fatalf("%s response=%d headers=%v", method, response.Code, response.Header())
 		}
 		if method == http.MethodGet && response.Body.String() != "signed-apk" {

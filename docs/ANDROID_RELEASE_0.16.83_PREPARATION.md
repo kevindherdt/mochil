@@ -15,7 +15,7 @@ chronological preparation notes below.
   APK hash matches the Direct archive. No new live device session was created.
 - Go tests/vet, 561 frontend tests, 815 Android unit tests per flavor, lint,
   module gate and browser fixture checks passed.
-- Previous APKs and images retained. Only BoboBooks redeployed; no personal media
+- Previous APKs and images retained. Only Mochil redeployed; no personal media
   changed. The known malformed EPUB remains the sole library scan warning.
 - Physical-device acceptance and broad roadmap work remain outstanding.
 

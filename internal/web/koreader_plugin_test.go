@@ -330,7 +330,7 @@ func TestPluginUpdateManifestDescribesTheCoreItServes(t *testing.T) {
 	if manifest.SHA256 != hex.EncodeToString(sum[:]) || manifest.Size != core.Body.Len() || manifest.Version != koReaderPluginVersion || manifest.LoaderAPI != koReaderLoaderAPI {
 		t.Fatalf("manifest does not match the core: %+v", manifest)
 	}
-	if !strings.Contains(core.Body.String(), `BoboBooks.release = "`+koReaderPluginVersion+`"`) {
+	if !strings.Contains(core.Body.String(), `Mochil.release = "`+koReaderPluginVersion+`"`) {
 		t.Fatal("the core reports a different version than the server advertises; update would loop")
 	}
 }

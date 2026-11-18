@@ -17,7 +17,7 @@ Scope: the rendered web music library on desktop and mobile, with supporting rev
 
 ## Implementation integrity verdict
 
-**Pass.** The music experience expresses BoboBooks' product-specific content-first system rather than a generic dashboard. Discovery, recent listening, albums, artists, favorites, playlists, tracks, and queue share one compact destination model. The rendered interface keeps artwork and media content dominant while placing view and sorting controls in a restrained action area.
+**Pass.** The music experience expresses Mochil' product-specific content-first system rather than a generic dashboard. Discovery, recent listening, albums, artists, favorites, playlists, tracks, and queue share one compact destination model. The rendered interface keeps artwork and media content dominant while placing view and sorting controls in a restrained action area.
 
 The deterministic Impeccable detector returned no findings. Manual browser verification also found no duplicate IDs, unnamed interactive controls, undersized visible targets, or document-level horizontal overflow. The detector result is treated as supporting evidence, not as a substitute for the rendered review.
 

@@ -33,7 +33,7 @@ test('requestJSON explains an HTML sign-in response', async t => {
     headers: { 'content-type': 'text/html' }
   }))
   await assert.rejects(requestJSON('/api/source-connection'), {
-    message: 'BoboBooks received a sign-in or web page instead of API data. Reload this page and sign in again, then retry.',
+    message: 'Mochil received a sign-in or web page instead of API data. Reload this page and sign in again, then retry.',
     status: 401
   })
 })
@@ -42,7 +42,7 @@ test('requestJSON explains a plain unauthorized session response', async t => {
   t.mock.method(globalThis, 'fetch', async () => new Response('Unauthorized\n', { status: 401, headers: { 'content-type': 'text/plain' } }))
   await assert.rejects(
     requestJSON('/api/settings'),
-    { message: 'Your BoboBooks web session expired. Reload this page and sign in again, then retry.', status: 401 },
+    { message: 'Your Mochil web session expired. Reload this page and sign in again, then retry.', status: 401 },
   )
 })
 

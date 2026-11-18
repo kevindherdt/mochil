@@ -1,5 +1,5 @@
 // Package opf writes the metadata.opf sidecar that Calibre keeps beside each book, from a book's fields. Readers such as
-// Calibre and BoboBooks' own Calibre libraries understand it, and writing it never touches the book file.
+// Calibre and Mochil' own Calibre libraries understand it, and writing it never touches the book file.
 package opf
 
 import (

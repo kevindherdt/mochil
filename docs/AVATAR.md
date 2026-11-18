@@ -10,7 +10,7 @@ mouth with her voice. Everything is drawn in the browser; the server only serves
    that holds a `.model3.json` with its `.moc3`, textures and optional `.exp3.json` expression files. Folders can be
    nested up to four levels deep.
 3. Put the Live2D Cubism core at `avatar/_runtime/live2dcubismcore.min.js`. It has its own licence and is not part of
-   BoboBooks: download it from <https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js> and read
+   Mochil: download it from <https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js> and read
    <https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html>.
 4. Choose the model in Settings, Avatar, then turn on **Show avatar** in the chat's voice options.
 

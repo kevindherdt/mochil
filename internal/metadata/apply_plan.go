@@ -41,16 +41,16 @@ type ApplyPreview struct {
 func BuildApplyPreview(job Job, backend catalog.Backend, capabilities ApplyCapabilities) ApplyPreview {
 	preview := ApplyPreview{
 		JobID: job.ID, LibraryID: job.LibraryID, SourceType: capabilities.SourceType,
-		Mode: "catalogue-overrides", Message: "Corrections will be stored in BoboBooks and shown in the web library and OPDS. Original files remain unchanged.",
+		Mode: "catalogue-overrides", Message: "Corrections will be stored in Mochil and shown in the web library and OPDS. Original files remain unchanged.",
 		WritesEnabled: capabilities.WritesEnabled, Resolved: job.Status == "resolved",
 		Changes: make([]ApplyChange, 0),
 	}
 	if capabilities.SourceType == "filesystem" && capabilities.WritesEnabled {
 		preview.Mode = "mixed"
-		preview.Message = "EPUB corrections update validated source files with backups. Unsupported formats use reversible BoboBooks catalogue overrides."
+		preview.Message = "EPUB corrections update validated source files with backups. Unsupported formats use reversible Mochil catalogue overrides."
 	} else if capabilities.SourceType == "calibre" && capabilities.WritesEnabled && capabilities.CalibreAvailable {
 		preview.Mode = "calibre-database"
-		preview.Message = "Eligible changes can be applied through Calibre after one final confirmation. BoboBooks stores the original OPF metadata and verifies every database update."
+		preview.Message = "Eligible changes can be applied through Calibre after one final confirmation. Mochil stores the original OPF metadata and verifies every database update."
 	}
 	for _, item := range job.Items {
 		if item.Decision != "accepted" {

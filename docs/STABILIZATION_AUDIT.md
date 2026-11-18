@@ -19,7 +19,7 @@ container rebuild, and authenticated browser smoke tests.
 | Implementation integrity | 3/4 | The product-specific, cover-led editorial system is coherent. The detector was degraded because optional parser modules were unavailable, so its empty result is an undercount rather than proof of no issues. |
 | **Total** | **19/20** | **Excellent — minor polish only** |
 
-Implementation integrity passes. The interface has a consistent BoboBooks
+Implementation integrity passes. The interface has a consistent Mochil
 visual language: Newsreader provides the editorial hierarchy, Source Sans owns
 controls and supporting copy, warm espresso/oat surfaces work in both themes,
 and apricot is reserved for active state and progress. Library and settings

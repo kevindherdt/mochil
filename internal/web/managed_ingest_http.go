@@ -308,7 +308,7 @@ func (f sidecarFields) metadata() opf.Metadata {
 		Tags: f.Tags, Publisher: f.Publisher, Published: f.Published, Language: f.Language, Rating: int(math.Round(f.Rating * 2)), Description: f.Description, Identifiers: f.Identifiers}
 }
 
-// embedManagedMetadata writes fields into the EPUBs BoboBooks copied into the managed library. It never touches the
+// embedManagedMetadata writes fields into the EPUBs Mochil copied into the managed library. It never touches the
 // originals in the drop folder, and each book is checked and replaced on its own, so one failure leaves the others done.
 func (m *multiServer) embedManagedMetadata(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {

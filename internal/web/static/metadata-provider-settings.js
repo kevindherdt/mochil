@@ -68,7 +68,7 @@ export function createMetadataProviderSettings({
       output.textContent = `${result.message || "Connection verified."}${resultUsage}`;
       output.dataset.state = result.connected ? "connected" : "error";
     } catch (error) {
-      output.textContent = `${error.message || "BoboBooks could not reach the provider. Check the connection and try again."} ${usage(provider)}`;
+      output.textContent = `${error.message || "Mochil could not reach the provider. Check the connection and try again."} ${usage(provider)}`;
       output.dataset.state = "error";
     } finally {
       button.disabled = false;

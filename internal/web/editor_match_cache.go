@@ -4,7 +4,7 @@ package web
 // makes whatever the last lookup learned about this file stale, so the cache entry
 // is forgotten and the next match run looks the book up again.
 // calibreOwnsMetadataMessage explains why the editor will not write Calibre's fields.
-const calibreOwnsMetadataMessage = "This library's metadata is managed by Calibre; change it there, or use a library that BoboBooks owns."
+const calibreOwnsMetadataMessage = "This library's metadata is managed by Calibre; change it there, or use a library that Mochil owns."
 
 // calibreOwnsMetadata reports whether Calibre owns this library's metadata. An override
 // written here would disagree with Calibre's own database and be overwritten by it.
