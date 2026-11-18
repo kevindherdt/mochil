@@ -14,10 +14,18 @@ set -euo pipefail
 
 src=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 do_git=0
-if [[ ${1:-} == --git ]]; then do_git=1; shift; fi
+do_gates=0
+while [[ ${1:-} == --* ]]; do
+  case $1 in
+    --git) do_git=1 ;;
+    --gates) do_gates=1 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
 dest=${1:-}
 if [[ -z $dest ]]; then
-  echo "usage: $(basename "$0") [--git] <destination>" >&2
+  echo "usage: $(basename "$0") [--git] [--gates] <destination>" >&2
   exit 2
 fi
 
@@ -27,13 +35,14 @@ dirs=(
   .github cmd internal
   android/app android/gradle android/gradle.properties android/gradlew android/gradlew.bat
   android/build.gradle.kts android/settings.gradle.kts android/lint.xml android/gradle.properties
-  config contracts deployment example nix scripts screenshots
+  config contracts deployment docs example nix scripts screenshots
 )
 root_files=(
   .gitignore .dockerignore .env.example CHANGELOG.md VERSION CONTRIBUTING.md Containerfile Containerfile.calibre Containerfile.narration
   DESIGN.md LICENSE PRODUCT.md README.md SECURITY.md THIRD_PARTY_NOTICES.md TRADEMARK.md
   compose.calibre.yaml compose.narration.yaml compose.yaml
-  go.mod go.sum package.json package-lock.json mochil.example.json
+  go.mod go.sum package.json package-lock.json mochil.example.json flake.nix android/README.md
+  docs/ARCHITECTURE_ROADMAP.md docs/DEBIAN_INCUS.md docs/NARRATION.md
 )
 
 excludes=(
@@ -73,6 +82,32 @@ mkdir -p "$dest/config"
 : > "$dest/config/.gitkeep"
 
 echo "copied $copied paths into $dest"
+
+# The allowlist above is deny-by-default, which is what keeps a secret out — but it silently drops
+# files added later, and that produced three separate CI failures (a gate script's .dockerignore,
+# the android app module's build files, and docs the README links to). So the allowlist has to
+# agree with the tree: every tracked file either ships or is named as private here.
+private_paths=(
+  'hindsight/' 'artifacts/' '.ornith-proposals/' '.qwen-proposals/' '.claude/' '.impeccable/'
+  'android/.signing/' 'android/local.properties' 'android/.maestro/' 'keystore.properties'
+  'config/' 'docs/' 'tools/' 'notes/' 'media/' 'packaging/' 'references/'
+  'dogfood-output-2026-11-07/' 'chatgpt-audit.md' 'android-perf-audit.md' 'AGENTS.md'
+  'HERMES_PLAN.md' 'PERFORMANCE.md'
+)
+missing=()
+while IFS= read -r f; do
+  skip=0
+  for p in "${private_paths[@]}"; do [[ $f == "$p"* ]] && { skip=1; break; }; done
+  (( skip )) && continue
+  [[ -e $dest/$f ]] || missing+=("$f")
+done < <(git -C "$src" ls-files)
+if (( ${#missing[@]} )); then
+  echo "STOP: these tracked files are neither shipped nor listed as private:" >&2
+  printf '  %s\n' "${missing[@]}" >&2
+  echo "add them to dirs/root_files, or to private_paths if they must not ship. Nothing was committed." >&2
+  exit 1
+fi
+echo "complete: every tracked file ships, except the ones listed as private"
 
 # Nothing below is allowed to reach a public repository. The scan runs on the copy, so what it
 # inspects is exactly what would be published.
@@ -125,6 +160,19 @@ files=$(cd "$dest" && find . -type f | wc -l | tr -d ' ')
 bytes=$(du -sh "$dest" | cut -f1)
 echo
 echo "export: $files files, $bytes"
+
+if (( do_gates )); then
+  echo
+  echo "running the export's own gates (this is what CI will do)..."
+  ( cd "$dest" && npm ci --silent >/dev/null 2>&1 && npm run test:frontend >/tmp/gates-frontend.log 2>&1 ) \
+    || { echo "STOP: frontend tests failed in the export:" >&2; tail -20 /tmp/gates-frontend.log >&2; exit 1; }
+  ( cd "$dest" && ./scripts/check-store-readiness.sh ) \
+    || { echo "STOP: check-store-readiness.sh failed in the export" >&2; exit 1; }
+  ( cd "$dest" && ./scripts/check-module-sizes.sh ) \
+    || { echo "STOP: check-module-sizes.sh failed in the export" >&2; exit 1; }
+  echo "gates passed in the export"
+  rm -rf "$dest/node_modules"
+fi
 
 if (( do_git )); then
   cd "$dest"
