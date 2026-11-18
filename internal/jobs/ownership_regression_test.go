@@ -83,9 +83,10 @@ func TestCanceledQueuedJobRetainsKeyUnderHistoryPressure(t *testing.T) {
 		t.Fatal(err)
 	}
 	aStarted, bStarted, aRelease, bRelease := make(chan struct{}), make(chan struct{}), make(chan struct{}), make(chan struct{})
+	aFinished := make(chan struct{})
 	var aOnce sync.Once
 	defer func() { aOnce.Do(func() { close(aRelease) }); close(bRelease); pool.Close() }()
-	if err := pool.Submit("a", func(context.Context) error { close(aStarted); <-aRelease; return nil }); err != nil {
+	if err := pool.Submit("a", func(context.Context) error { close(aStarted); <-aRelease; defer close(aFinished); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.Submit("b", func(context.Context) error { close(bStarted); <-bRelease; return nil }); err != nil {
@@ -114,11 +115,11 @@ func TestCanceledQueuedJobRetainsKeyUnderHistoryPressure(t *testing.T) {
 	if err := pool.Submit("queued", func(context.Context) error { return nil }); !errors.Is(err, ErrDuplicate) {
 		t.Fatalf("queued key reused before dequeue: %v", err)
 	}
-	// A FIFO barrier proves the canceled entry has been consumed before retry.
+	// A FIFO barrier proves the canceled entry has been consumed before retry. Wait on the job's
+	// own signal rather than pool.Wait("a"): with the history shrunk to 2, completing "a" prunes
+	// its bookkeeping, and Wait racing that prune reports "job does not exist" — a CI-only flake.
 	aOnce.Do(func() { close(aRelease) })
-	if err := pool.Wait(ctx, "a"); err != nil {
-		t.Fatal(err)
-	}
+	receiveWithin(t, aFinished, "first job finished")
 	if err := pool.Do(ctx, "barrier", func(context.Context) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
