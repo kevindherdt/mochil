@@ -25,7 +25,7 @@ fi
 # a deny-by-default list cannot leak a file someone added later.
 dirs=(
   .github cmd internal
-  android/app/src android/gradle android/gradle.properties android/gradlew android/gradlew.bat
+  android/app android/gradle android/gradle.properties android/gradlew android/gradlew.bat
   android/build.gradle.kts android/settings.gradle.kts android/lint.xml android/gradle.properties
   config contracts deployment example nix scripts screenshots
 )
