@@ -75,10 +75,26 @@ test('chapter series and title are escaped in cards and remove actions', () => {
   assert.match(html, /aria-label="Remove A &amp; B — Chapter &lt;0> from Jump back in"/)
 })
 
-test('no kind crowds out the others: the newest three of each, ordered together', () => {
-  const books = Array.from({ length: 6 }, (_, i) => book('b' + i, 100 - i))
-  const merged = mergeJumpItems({ books, videos: [video('show', 1)], audios: [audio('story', 2)] })
+test('no kind crowds out the others: the newest four of each, ordered together', () => {
+  const now = Math.floor(Date.UTC(2026, 10, 18, 3, 0, 0) / 1000) * 1000
+  const books = Array.from({ length: 6 }, (_, i) => book('b' + i, now - (i + 1) * 1000))
+  const merged = mergeJumpItems({ books, videos: [video('show', now / 1000 - 100)], audios: [audio('story', now / 1000 - 50)] })
   assert.deepEqual(merged.map(entry => entry.item.id), ['b0', 'b1', 'b2', 'b3', 'story', 'show'])
+})
+
+// Bug: /api/reading stamps updated_at in milliseconds (reading.Position.UpdatedAt is
+// time.Now().UnixMilli) while video and audio progress stamp it in seconds
+// (video.Progress.UpdatedAt / audio.Progress.UpdatedAt are time.Now().Unix). Comparing
+// the raw numbers put every book ahead of an episode watched a minute ago, however old
+// the book was, so "newest activity first" was really "books first".
+test('a book last read yesterday does not outrank an episode watched a minute ago', () => {
+  const now = Date.UTC(2026, 10, 18, 2, 0, 0)
+  const merged = mergeJumpItems({
+    books: [book('yesterday', now - 24 * 3600 * 1000)],
+    videos: [video('just-now', Math.floor(now / 1000))],
+    audios: [audio('an-hour-ago', Math.floor(now / 1000) - 3600)],
+  })
+  assert.deepEqual(merged.map(entry => entry.item.id), ['just-now', 'an-hour-ago', 'yesterday'])
 })
 
 test('video and podcast art keeps its blurred backdrop, from the URL its own image already loads', () => {

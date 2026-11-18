@@ -351,6 +351,7 @@ export function createSeriesCatalogue({
   async function loadEarlier() {
     if (loadingEarlier || windowStart <= 0) return false;
     loadingEarlier = true;
+    const key = loadKey();
     const offset = Math.max(0, windowStart - 80);
     const limit = windowStart - offset;
     const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
@@ -360,6 +361,11 @@ export function createSeriesCatalogue({
     if (search) query.set("q", search);
     try {
       const result = await requestJSON(`/api/series?${query}`);
+      // The shelf, bucket or search can change while this page is in flight. Its rows
+      // belong to the view they were asked for; prepending them onto the new one put
+      // the old library at the top of the list and left windowStart above 0, so the
+      // next page skipped rows of the shelf actually on screen.
+      if (loadKey() !== key) return false;
       const covers = getSeriesLayout() === "covers";
       const wrapper = index.querySelector(covers ? ".series-cover-grid" : ".series-list");
       if (!wrapper) return false;

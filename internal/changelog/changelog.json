@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "2026.11.123",
+   "date": "2026-11-18",
+   "fixed": [
+    "Jump back in is ordered by recent activity again: a reading position is stamped in milliseconds while video and audio progress is stamped in seconds, so comparing the raw numbers put every book ahead of an episode watched a minute ago.",
+    "An earlier page of the Series list that arrives after you change shelf, bucket or search is now dropped instead of prepending the old shelf's rows, which also left the next page skipping rows."
+   ]
+  },
+  {
+   "component": "web",
    "version": "2026.11.122",
    "date": "2026-11-17",
    "changes": [
