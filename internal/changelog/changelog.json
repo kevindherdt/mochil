@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.4",
+   "date": "2026-11-18",
+   "changes": [
+    "Signing a phone in on a home server no longer fails with \"temporarily unavailable\". The Android login refused to run unless public_url was set in the configuration, which a fresh install does not have; it now uses the address the app itself connected to, the same way pairing already did."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.3",
    "date": "2026-11-18",

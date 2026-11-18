@@ -185,8 +185,15 @@ func (m *multiServer) androidLoginAPI(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if m.androidDevices == nil || strings.TrimSpace(m.cfg.PublicURL) == "" {
-		http.Error(w, "Android login requires persistent reading state and public_url", http.StatusNotImplemented)
+	if m.androidDevices == nil {
+		http.Error(w, "Android login requires persistent reading state", http.StatusNotImplemented)
+		return
+	}
+	// A LAN install has no public_url, and it does not need one to hand a phone the address it just
+	// used. This used to answer 501 here, which the app shows as "Mochil is temporarily unavailable".
+	base := m.publicBase(r)
+	if base == "" {
+		http.Error(w, "Android login needs an address other devices can reach", http.StatusNotImplemented)
 		return
 	}
 	var input struct {
@@ -202,7 +209,7 @@ func (m *multiServer) androidLoginAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusCreated, map[string]string{"device_id": deviceID, "device_token": token, "server_url": strings.TrimRight(m.cfg.PublicURL, "/")})
+	writeJSON(w, http.StatusCreated, map[string]string{"device_id": deviceID, "device_token": token, "server_url": base})
 }
 
 func (m *multiServer) androidAPI(w http.ResponseWriter, r *http.Request) {

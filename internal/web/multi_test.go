@@ -279,6 +279,32 @@ func TestProviderConnectionReportsUsageWithoutLeakingToken(t *testing.T) {
 	}
 }
 
+// A LAN install has no public_url. Signing a phone in must still work and must hand back the address
+// the request arrived on, because the app stores that address for every later call. This used to
+// answer 501, which the app reports as "Mochil is temporarily unavailable. Try again."
+func TestAndroidLoginWithoutPublicURLUsesTheRequestAddress(t *testing.T) {
+	handler, err := NewMulti(MultiConfig{
+		Username:     "reader",
+		Password:     "private-password",
+		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
+	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/android/v1/login", strings.NewReader(`{"device_name":"Pixel 9"}`))
+	request.Host = "192.168.1.20:8099"
+	request.Header.Set("Content-Type", "application/json")
+	request.SetBasicAuth("reader", "private-password")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("lan login = %d %s, want 201 with a device token", response.Code, response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), `"server_url":"http://192.168.1.20:8099"`) {
+		t.Fatalf("server_url must be the address the app used, got %s", response.Body.String())
+	}
+}
+
 func TestAndroidLoginExchangesBasicCredentialsForDeviceToken(t *testing.T) {
 	handler, err := NewMulti(MultiConfig{
 		Username:     "reader",
