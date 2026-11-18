@@ -51,11 +51,14 @@ image tag, because the published image is what people actually install.
 
 ### What to back up, and how to upgrade
 
-- **`config/`** — everything this install knows: `config.json`, `accounts.json` (sign-ins, including
-  the administrator you created), reading state and paired devices. Small, changes rarely, and is
-  the only thing that is genuinely hard to replace.
-- **`data/`** — caches and derived indexes. Safe to delete: the catalogue rebuilds by scanning, and
-  covers and metadata are refetched. Back it up only to save a rescan.
+- **`config/config.json`** — your libraries and settings. Small, changes rarely.
+- **`data/catalogs/`** — `accounts.json` (sign-ins, including the administrator), reading state,
+  paired devices and KOReader sync. Also small, also irreplaceable: losing it means creating the
+  account again and re-pairing every device.
+- **the rest of `data/`** — caches and derived indexes. Safe to delete: the catalogue rebuilds by
+  scanning, and covers and metadata are refetched. Back it up only to save a rescan.
+
+So the two things to back up are `config/config.json` and `data/catalogs/*.json`.
 - **`books/`** (your media) is yours, not the app's; the app never writes there unless you point a
   library at it for renaming or imports.
 

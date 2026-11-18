@@ -58,6 +58,14 @@ Calibre-backed libraries.
 
 ## Gotchas that cost real time
 
+- **Accounts and reading state live under the cache directory**, not `config/`: with
+  `cache_directory=/data/catalogs` they are `/data/catalogs/accounts.json` and
+  `/data/catalogs/reading-state.json`. Backing up only `config/` loses every account and
+  paired device.
+- **The image default CMD is managed-config mode** (`-config /config/config.json` seeded from
+  the baked-in `/bootstrap/config.json`). Without a managed config the settings API answers
+  501 and nothing can be saved; `-library`/`-cache` are the flag-only single-folder mode.
+
 1. **Two `config.json` files.** `config/config.json` in the repo is the live one
    (bind-mounted). `/data/config.json` inside the volume is a stale leftover —
    editing it changes nothing. Several `config.json.before-*` backups also sit in

@@ -4,6 +4,9 @@
 #
 # `latest` always installs the newest release. To stay on one minor line, which only takes fix
 # releases, use :0.1 instead; to pin exactly, use the full number, :0.1.0.
+# The image starts in managed-config mode: it seeds /config/config.json from a template on first
+# run, so Settings can save and libraries survive a recreate. Mount /config to keep it.
+#
 # `build:` makes this work from a checkout today. `image:` names the same image so that, once a
 # release is tagged and published, `docker compose pull` fetches it instead of compiling — this file
 # does not have to change. No environment variables are required: the server starts with no account

@@ -18,7 +18,10 @@ RUN apk add --no-cache ca-certificates ffmpeg mesa-dri-gallium mesa-va-gallium s
 COPY --from=build /out/mochil /mochil
 COPY --from=build --chown=65532:65532 /out/data /data
 COPY --chmod=0755 deployment/container-entrypoint.sh /container-entrypoint.sh
+# The managed-config template. The container starts in config.json mode from the first run, so the
+# settings page can save; -library/-cache remain available for a single-folder install.
+COPY deployment/bootstrap.json /bootstrap/config.json
 EXPOSE 8080
 VOLUME ["/books", "/config", "/data"]
 ENTRYPOINT ["/container-entrypoint.sh"]
-CMD ["-library", "/books", "-cache", "/data/catalog.json", "-listen", "0.0.0.0:8080"]
+CMD ["-config", "/config/config.json", "-config-template", "/bootstrap/config.json"]
