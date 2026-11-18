@@ -51,11 +51,11 @@ jobs:
     strategy:
       matrix:
         include:
+          # Linux only. The product is the container; these archives exist for people running the
+          # server as a plain binary (NixOS, a NAS, a box without a runtime). Windows and macOS had
+          # no users and cost two CI jobs plus two assets per release on every tag.
           - { goos: linux, goarch: amd64, archive: tar.gz }
           - { goos: linux, goarch: arm64, archive: tar.gz }
-          - { goos: windows, goarch: amd64, archive: zip }
-          - { goos: darwin, goarch: amd64, archive: tar.gz }
-          - { goos: darwin, goarch: arm64, archive: tar.gz }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -148,5 +148,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(tr -d '[:space:]' < VERSION)
-          gh release create "${GITHUB_REF_NAME}" artifacts/* \
+          # Only the archives we build: `artifacts/*` also swept in buildx's provenance blob
+          # (kevindherdt.mochil.<id>.dockerbuild) on every release.
+          gh release create "${GITHUB_REF_NAME}" artifacts/mochil-* artifacts/SHA256SUMS \
             --title "Mochil ${version}" --generate-notes --verify-tag
