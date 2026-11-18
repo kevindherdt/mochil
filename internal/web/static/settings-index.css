@@ -1,81 +1,109 @@
-/* Settings is a list of pages, not one long scroll: the index shows a card per
-   area and choosing one opens it as its own page.
-   The selectors are qualified down to #settings-view on purpose: settings-shell.css
-   styles every nav button as an inline-flex row and hides its ::after, both at a
-   specificity that a plain .settings-index rule loses to, which is what left the
-   hint sitting beside the title instead of under it. */
+/* Settings is a menu of pages, not one long scroll. The index is a quiet list — icon, name, one
+   line saying what lives there — in two columns so ten pages fit on one screen without scrolling.
+   No boxes, no shadows: the page already has a surface, and a menu reads faster than a wall of cards.
 
-/* Qualified past .settings-nav, which sets display:flex at the same specificity from a stylesheet
-   that loads later — that is what stacked the cards in a 220px column. */
+   Every selector is qualified past .settings-nav, which settles display:flex and its own button
+   styling from a stylesheet that loads later; a single-class rule loses that fight and the menu
+   collapses into one narrow column. */
+
 .settings-nav.settings-index {
   width: 100%;
   max-width: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-  margin: 26px 0 34px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(28px, 5vw, 64px);
+  row-gap: 0;
+  margin: 22px 0 18px;
   padding: 0;
-  border-bottom: 0;
+  border: 0;
   overflow: visible;
   box-shadow: none;
 }
 
 #settings-view .settings-nav.settings-index button {
-  min-height: 0;
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  align-items: start;
-  gap: 13px;
-  padding: 16px 16px 17px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-12);
-  background: var(--surface);
+  grid-template-columns: 20px auto minmax(0, 1fr) 14px;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 50px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 62%, transparent);
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
   text-align: left;
   white-space: normal;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+
+/* Each column starts with its own hairline, so the two stacks read as one menu. */
+#settings-view .settings-nav.settings-index button:nth-child(-n + 2) {
+  border-top: 1px solid color-mix(in srgb, var(--line) 62%, transparent);
 }
 
 #settings-view .settings-nav.settings-index button:hover,
 #settings-view .settings-nav.settings-index button:focus-visible {
-  border-color: var(--accent);
-  background: var(--raised);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border-radius: var(--r-8);
 }
 
 #settings-view .settings-nav.settings-index button svg {
-  grid-row: 1 / span 2;
-  width: 22px;
-  height: 22px;
-  margin-top: 2px;
+  grid-column: 1;
+  width: 19px;
+  height: 19px;
+  color: var(--muted);
+}
+
+#settings-view .settings-nav.settings-index button:hover svg,
+#settings-view .settings-nav.settings-index button.active svg {
   color: var(--accent);
 }
 
 #settings-view .settings-nav.settings-index button span {
   grid-column: 2;
-  grid-row: 1;
-  font: 600 17px/1.2 Newsreader, Georgia, serif;
+  font: 650 15px/1.25 "Source Sans", "Segoe UI", sans-serif;
+  color: var(--text);
+  white-space: nowrap;
 }
 
-/* The hint is added by the markup as a data attribute, so the same button keeps
-   its accessible name and the card can still show what the page is for. */
+/* The hint is a data attribute, so the button keeps a clean accessible name and the menu can still
+   say what each page is for. */
 #settings-view > .settings-nav.settings-index button::after {
   display: block;
   content: attr(data-hint);
-  grid-column: 2;
-  grid-row: 2;
-  margin-top: 3px;
+  grid-column: 3;
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted);
-  font-size: var(--fs-13);
-  line-height: 1.35;
-  /* A hint is one short sentence; without this it breaks after "inside the", leaving "app" alone
-     on its own line in every card whose title is longer than the text below it. */
-  text-wrap: pretty;
-  max-width: 30ch;
+  font-size: var(--fs-12);
+  line-height: 1.3;
+  white-space: nowrap;
+  text-align: right;
+  text-overflow: ellipsis;
 }
 
-#settings-view .settings-nav.settings-index button.active {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+/* A quiet chevron: this opens a page, it is not just a toggle. */
+#settings-view > .settings-nav.settings-index button::before {
+  content: "›";
+  grid-column: 4;
+  justify-self: end;
+  color: var(--muted);
+  font-size: var(--fs-18);
+  line-height: 1;
+  opacity: .45;
+  transition: opacity .15s ease, transform .15s ease;
+}
+
+#settings-view .settings-nav.settings-index button:hover::before {
+  opacity: 1;
+  transform: translateX(1px);
+}
+
+#settings-view .settings-nav.settings-index button.active span {
+  color: var(--accent);
 }
 
 /* Once a page is open the index steps aside: the page is the screen. */
@@ -116,15 +144,9 @@
   color: var(--muted);
 }
 
-@media (max-width: 700px) {
-  .settings-index {
-    grid-template-columns: 1fr;
-    gap: 9px;
-  }
-
-  #settings-view .settings-nav.settings-index button {
-    padding: 13px 14px;
-  }
+/* The menu explains itself; the paragraph only pushed it down. */
+#settings-view[data-settings-page="index"] .settings-intro {
+  display: none;
 }
 
 /* One header row per screen: the title (or the way back) on the left, the save actions on the
@@ -154,7 +176,28 @@
   display: none;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 760px) {
+  .settings-nav.settings-index {
+    grid-template-columns: 1fr;
+  }
+
+  #settings-view .settings-nav.settings-index button:nth-child(2) {
+    border-top: 0;
+  }
+
+  #settings-view .settings-nav.settings-index button {
+    grid-template-columns: 20px minmax(0, 1fr) 14px;
+    padding: 0 2px;
+  }
+
+  #settings-view > .settings-nav.settings-index button::after {
+    display: none;
+  }
+
+  #settings-view > .settings-nav.settings-index button::before {
+    grid-column: 3;
+  }
+
   #settings-view .settings-head {
     align-items: flex-start;
     flex-direction: column;

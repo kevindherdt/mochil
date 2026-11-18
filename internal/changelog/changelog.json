@@ -2,6 +2,14 @@
   "entries": [
     {
       "component": "web",
+      "version": "2026.11.129",
+      "date": "2026-11-18",
+      "changes": [
+        "The settings index is a menu, not a wall of cards: two quiet columns of rows — icon, name, one line saying what the page holds, and a chevron — in ten rows that fit on one screen without scrolling. No boxes, no shadows; hairlines do the work."
+      ]
+    },
+    {
+      "component": "web",
       "version": "2026.11.128",
       "date": "2026-11-18",
       "fixed": [
