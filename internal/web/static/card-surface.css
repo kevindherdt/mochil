@@ -8,8 +8,10 @@
   --card-bg: color-mix(in srgb, var(--surface) 78%, transparent);
   --card-hover-border: color-mix(in srgb, var(--accent) 45%, var(--line));
   --card-lift: -3px;
-  /* Chip colours per kind of media, each with its own text colour so every pair reads on any palette. */
-  --kind-book: #7fb2f7;      --kind-book-ink: #0d2243;
+  /* Chip colours per kind of media, each with its own text colour so every pair reads on any palette.
+     Warm cinema: the accent is amber, so books take the amber hue instead of a blue that fought it;
+     video stays violet, music teal, podcasts magenta. Each ink is dark enough for the chip it sits on. */
+  --kind-book: #e0a458;      --kind-book-ink: #2a1a06;
   --kind-video: #b69cfb;     --kind-video-ink: #1d1038;
   --kind-audio: #4fd1b8;     --kind-audio-ink: #062e27;
   --kind-podcast: #f48fb8;   --kind-podcast-ink: #3a0b20;

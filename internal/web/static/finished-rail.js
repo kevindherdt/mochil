@@ -1,4 +1,4 @@
-import { jumpCardHTML } from './jump-back-in.js?v=23'
+import { jumpCardHTML } from './jump-back-in.js?v=24'
 import { createHeldRail } from './held-rail.js?v=6'
 
 /** Books you have finished, on Home under "Jump back in": a folded list that opens on demand, so Home stays about what is next. */

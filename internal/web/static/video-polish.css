@@ -131,3 +131,7 @@ body:has(#video-index:not([hidden])) .browse-controls::before{display:none}
   #video-index .video-season-episodes .video-episode-select .video-copy{min-width:0;width:auto;flex:1;padding:0}
   #video-index .video-episode-card .video-episode-synopsis{display:block;overflow:visible;overflow-wrap:anywhere}
 }
+
+/* An episode title is what identifies the row, so it wraps to two lines instead of being cut
+   mid-word; the hover text still carries the whole title. */
+.video-episode-card .video-copy strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;line-height:1.3}
