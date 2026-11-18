@@ -1,4 +1,4 @@
-appId: net.kdhmedia.bobobooks
+appId: net.kdhmedia.mochil
 ---
 # Needs ./tv-preview.sh on. Opens TV Series from the rail, enters a show, walks the episode list.
 - launchApp

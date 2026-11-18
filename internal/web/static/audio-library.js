@@ -236,7 +236,7 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
     const art=$('#audio-player-art');art.querySelector('img')?.remove();artwork(art,item.player_artwork_url||item.artwork_url,true)
     const favorite=$('#audio-player-favorite'),isMusic=item.library_kind==='music';favorite.hidden=!isMusic;favorite.classList.toggle('active',music.isFavorite(item));favorite.setAttribute('aria-pressed',music.isFavorite(item));favorite.setAttribute('aria-label',music.isFavorite(item)?'Remove from favorites':'Add to favorites')
     audiobookChapters.openItem(item)
-    audio.playbackRate=Number(item.progress?.playback_rate||localStorage.getItem('bobobooks-audio-speed')||1);$('#audio-speed').value=String(audio.playbackRate);player.hidden=false
+    audio.playbackRate=Number(item.progress?.playback_rate||localStorage.getItem('mochil-audio-speed')||1);$('#audio-speed').value=String(audio.playbackRate);player.hidden=false
     playbackSession.open({identity:key(item),item,audio,resumeAt:preparedAudio?0:startPosition(item),quality:effectivePlaybackQuality()})
     playerQueue.sync(music.queue, active)
     if('mediaSession'in navigator){const mediaArtwork=item.player_artwork_url||item.artwork_url;navigator.mediaSession.metadata=new MediaMetadata({title:item.title,artist:item.artist||'',album:item.album||item.series||'',artwork:mediaArtwork?[{src:mediaArtwork}]:[]})}
@@ -253,7 +253,7 @@ export function createAudioLibrary({ document, $, escapeHTML, requestJSON, setNa
   const closeViewMenu=viewPreferences.closeMenu
   const musicDestinationState=createMusicDestinationState({select:$('#music-browse'),sort:$('#audio-sort'),storage:localStorage,viewport:document.defaultView||globalThis,getLibrary:()=>activeLibrary,closeMenu:closeViewMenu,resetWindow:localMusicWindow.reset,resetPlaylist:playlistController.reset,hideCreate:()=>{$('#playlist-create').hidden=true},reload:()=>load(activeLibrary,activeSearch,true,activeKind)})
   $('#music-browse').onchange=musicDestinationState.change
-  $('#audiobook-browse').onchange=async()=>{closeViewMenu();localStorage.setItem('bobobooks-audiobook-browse',$('#audiobook-browse').value);audiobookCatalogue.reset();await load(activeLibrary,activeSearch,true,activeKind)}
+  $('#audiobook-browse').onchange=async()=>{closeViewMenu();localStorage.setItem('mochil-audiobook-browse',$('#audiobook-browse').value);audiobookCatalogue.reset();await load(activeLibrary,activeSearch,true,activeKind)}
   const { setShuffle } = bindAudioTransport({
     $, primaryAudio, secondaryAudio, player, playerChrome, progress, save,
     getAudio: () => audio, setAudio: value => { audio = value },

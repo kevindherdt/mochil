@@ -1,4 +1,4 @@
-# BoboBooks Bug-Hunt Index
+# Mochil Bug-Hunt Index
 
 ## Notes (older)
 

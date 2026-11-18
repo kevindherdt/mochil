@@ -132,7 +132,7 @@ test('speed is kept and applied; unknown speeds are refused', () => {
   const { audio, player } = setup(['One.'], { storage })
   player.setRate(1.5)
   assert.equal(audio.playbackRate, 1.5)
-  assert.equal(store.get('bobobooks-narration-rate'), '1.5')
+  assert.equal(store.get('mochil-narration-rate'), '1.5')
   player.setRate(9)
   assert.equal(player.rate, 1.5)
 })

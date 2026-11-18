@@ -106,7 +106,7 @@ func TestAccountExportIsBoundedPasswordFreeAndIsolated(t *testing.T) {
 	request = request.WithContext(contextWithIdentity(request.Context(), owner))
 	response := httptest.NewRecorder()
 	m.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || response.Header().Get("Content-Disposition") != `attachment; filename="bobobooks-account-export.json"` || response.Header().Get("Cache-Control") != "no-store" {
+	if response.Code != http.StatusOK || response.Header().Get("Content-Disposition") != `attachment; filename="mochil-account-export.json"` || response.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("export=%d headers=%v body=%s", response.Code, response.Header(), response.Body.String())
 	}
 	body := response.Body.String()

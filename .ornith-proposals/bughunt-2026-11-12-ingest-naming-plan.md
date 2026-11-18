@@ -1,4 +1,4 @@
-# BoboBooks bug-hunt — 2026-11-12 ingest (naming.go + plan.go)
+# Mochil bug-hunt — 2026-11-12 ingest (naming.go + plan.go)
 
 ## Files read
 - `/mnt/data/DEV/opds/internal/ingest/naming.go` (93 lines) — full

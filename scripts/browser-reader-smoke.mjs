@@ -1,20 +1,20 @@
 // Opens one EPUB in both reading engines and checks the core reading flow:
 // it renders, pages turn from the edge and the keyboard, the scrubber seeks,
-// and the position survives a reload. Set BOBOBOOKS_READER_BOOK=<library>/<id>
-// (or let it pick the first EPUB of BOBOBOOKS_READER_LIBRARY).
+// and the position survives a reload. Set MOCHIL_READER_BOOK=<library>/<id>
+// (or let it pick the first EPUB of MOCHIL_READER_LIBRARY).
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const baseURL = process.env.BOBOBOOKS_BASE_URL || "http://127.0.0.1:8099";
+const baseURL = process.env.MOCHIL_BASE_URL || "http://127.0.0.1:8099";
 const executablePath = process.env.CHROMIUM_PATH || "/usr/bin/chromium";
 
 async function pickBook() {
-  if (process.env.BOBOBOOKS_READER_BOOK) return process.env.BOBOBOOKS_READER_BOOK;
-  const library = process.env.BOBOBOOKS_READER_LIBRARY || "books";
+  if (process.env.MOCHIL_READER_BOOK) return process.env.MOCHIL_READER_BOOK;
+  const library = process.env.MOCHIL_READER_LIBRARY || "books";
   const response = await fetch(`${baseURL}/api/books?library=${encodeURIComponent(library)}&limit=300`);
   assert.equal(response.status, 200, "book list must load");
   const book = (await response.json()).find((item) => item.format === "epub" && Number(item.size) > 300000 && Number(item.size) < 8000000);
-  assert.ok(book, "no mid-sized EPUB found; set BOBOBOOKS_READER_BOOK");
+  assert.ok(book, "no mid-sized EPUB found; set MOCHIL_READER_BOOK");
   return `${library}/${book.id}`;
 }
 

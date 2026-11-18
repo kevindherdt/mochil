@@ -1,4 +1,4 @@
-# BoboBooks bug-hunt (2026-11-12)
+# Mochil bug-hunt (2026-11-12)
 
 ## Files read
 - internal/statefile/json.go (full, 64 lines)

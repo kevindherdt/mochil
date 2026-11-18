@@ -16,9 +16,9 @@ abstract class VerifyReleaseSigning : DefaultTask() {
     @TaskAction
     fun verify() {
         check(ready.get()) {
-            "Release signing requires BOBOBOOKS_KEYSTORE_PATH, BOBOBOOKS_KEYSTORE_PASSWORD, BOBOBOOKS_KEY_ALIAS, and BOBOBOOKS_KEY_PASSWORD."
+            "Release signing requires MOCHIL_KEYSTORE_PATH, MOCHIL_KEYSTORE_PASSWORD, MOCHIL_KEY_ALIAS, and MOCHIL_KEY_PASSWORD."
         }
-        check(File(storePath.get()).isFile) { "BOBOBOOKS_KEYSTORE_PATH does not point to a regular file." }
+        check(File(storePath.get()).isFile) { "MOCHIL_KEYSTORE_PATH does not point to a regular file." }
     }
 }
 
@@ -28,17 +28,17 @@ abstract class VerifyOptimizedSigning : DefaultTask() {
     @TaskAction
     fun verify() {
         check(File(storePath.get()).isFile) {
-            "Optimized updates require the existing persistent signing key. Restore android/.signing/optimized.keystore or set BOBOBOOKS_OPTIMIZED_KEYSTORE_PATH. A new debug key cannot update existing installations."
+            "Optimized updates require the existing persistent signing key. Restore android/.signing/optimized.keystore or set MOCHIL_OPTIMIZED_KEYSTORE_PATH. A new debug key cannot update existing installations."
         }
     }
 }
 
-val releaseStoreFile = providers.environmentVariable("BOBOBOOKS_KEYSTORE_PATH").orNull
-val releaseStorePassword = providers.environmentVariable("BOBOBOOKS_KEYSTORE_PASSWORD").orNull
-val releaseKeyAlias = providers.environmentVariable("BOBOBOOKS_KEY_ALIAS").orNull
-val releaseKeyPassword = providers.environmentVariable("BOBOBOOKS_KEY_PASSWORD").orNull
+val releaseStoreFile = providers.environmentVariable("MOCHIL_KEYSTORE_PATH").orNull
+val releaseStorePassword = providers.environmentVariable("MOCHIL_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("MOCHIL_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("MOCHIL_KEY_PASSWORD").orNull
 val releaseSigningReady = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { !it.isNullOrBlank() }
-val optimizedStoreFile = providers.environmentVariable("BOBOBOOKS_OPTIMIZED_KEYSTORE_PATH").orNull
+val optimizedStoreFile = providers.environmentVariable("MOCHIL_OPTIMIZED_KEYSTORE_PATH").orNull
     ?.let(::file)
     ?: rootProject.file(".signing/optimized.keystore")
 val optimizedSigningReady = optimizedStoreFile.isFile
@@ -51,8 +51,8 @@ android {
         applicationId = "net.kdhmedia.mochil"
         minSdk = 26
         targetSdk = 37
-        versionCode = 428
-        versionName = "0.1.0"
+        versionCode = 429
+        versionName = "0.1.3"
     }
     flavorDimensions += "distribution"
     productFlavors {

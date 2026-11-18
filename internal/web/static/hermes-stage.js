@@ -14,7 +14,7 @@ export function captionText(text, limit = 180) {
 export function createStage({ $, api, read, write, analyser, setState, onVoiceMode = () => {}, onChange = () => {} }) {
   const info = { models: [], selected: "", voices: {}, scene: "", frames: {}, image: 0 };
   let avatar = null, available = false, voiceMode = false;
-  const KEY = "bobobooks-hermes-avatar";
+  const KEY = "mochil-hermes-avatar";
   const current = () => info.models.find((model) => model.id === info.selected) || info.models[0];
 
   const frameOf = () => clampFrame(info.frames[info.selected] || DEFAULT_FRAME);

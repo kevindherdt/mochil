@@ -110,7 +110,7 @@ func (m *multiServer) exportAccount(w http.ResponseWriter, r *http.Request, id s
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="bobobooks-account-export.json"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="mochil-account-export.json"`)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)

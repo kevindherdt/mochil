@@ -39,7 +39,7 @@ type sessionFile struct {
 }
 
 func newSessionStore(path, username, password string) *sessionStore {
-	sum := sha256.Sum256([]byte("bobobooks-sessions-v1\x00" + username + "\x00" + password))
+	sum := sha256.Sum256([]byte("mochil-sessions-v1\x00" + username + "\x00" + password))
 	return &sessionStore{path: path, fingerprint: hex.EncodeToString(sum[:])}
 }
 

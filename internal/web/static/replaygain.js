@@ -16,7 +16,7 @@ export function replayGainFactor(item, mode = 'track') {
 }
 
 export function createReplayGain({ audio, audios = audio ? [audio] : [], select, storage = window.localStorage, AudioContextClass = window.AudioContext || window.webkitAudioContext }) {
-  let mode = modes.has(storage.getItem('bobobooks-replaygain')) ? storage.getItem('bobobooks-replaygain') : 'track'
+  let mode = modes.has(storage.getItem('mochil-replaygain')) ? storage.getItem('mochil-replaygain') : 'track'
   const graphs = new Map()
   let context
   let unavailable = false
@@ -52,7 +52,7 @@ export function createReplayGain({ audio, audios = audio ? [audio] : [], select,
 
   function setMode(value, item, target = audios[0]) {
     mode = modes.has(value) ? value : 'track'
-    storage.setItem('bobobooks-replaygain', mode)
+    storage.setItem('mochil-replaygain', mode)
     select.value = mode
     return apply(item, target)
   }

@@ -8,7 +8,7 @@ export function indexedFontStore(indexedDB = globalThis.indexedDB) {
   function open() {
     if (!opening) opening = new Promise((resolve, reject) => {
       if (!indexedDB) return reject(new Error('Browser font storage is unavailable'))
-      const req = indexedDB.open('bobobooks-readium-fonts', 1)
+      const req = indexedDB.open('mochil-readium-fonts', 1)
       req.onupgradeneeded = () => req.result.createObjectStore('fonts', { keyPath: 'id' })
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => reject(req.error)
@@ -52,7 +52,7 @@ export function createCustomFontManager({ store = indexedFontStore(), FontFace =
   let pendingAdds = 0
   let revision = 0
   let channel
-  try { if (BroadcastChannel) channel = new BroadcastChannel('bobobooks-readium-fonts') } catch { /* Storage remains usable without notifications. */ }
+  try { if (BroadcastChannel) channel = new BroadcastChannel('mochil-readium-fonts') } catch { /* Storage remains usable without notifications. */ }
   const documents = new Map()
   async function installOne(doc, font) {
     let faces = documents.get(doc)

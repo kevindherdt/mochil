@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt — 2026-11-12
+# Mochil overnight bug-hunt — 2026-11-12
 
 ## Files read
 - `/mnt/data/DEV/opds/internal/audio/analysis_store.go` (whole file, 51 lines)

@@ -1,5 +1,5 @@
 // Browser-local defaults for the Readium EPUB reader; book positions are separate.
-const key = 'bobobooks-readium-settings'
+const key = 'mochil-readium-settings'
 const defaults = { fontSize: 1, flow: 'paginated', columnCount: 0, fontFamily: '', lineHeight: 1.6, pageGutter: 40, theme: 'app' }
 const choices = {
   flow: ['paginated', 'scrolled'], fontFamily: ['', 'serif', 'sans-serif', 'monospace'],
@@ -12,7 +12,7 @@ export function loadReaderSettings(storage) {
   for (const [field, values] of Object.entries(choices)) if (values.includes(saved[field])) result[field] = saved[field]
   if (typeof saved.fontFamily === 'string' && /^BoboFont[0-9a-f]{16}$/.test(saved.fontFamily)) result.fontFamily = saved.fontFamily
   try {
-    const size = Number(storage.getItem('bobobooks-readium-font-size'))
+    const size = Number(storage.getItem('mochil-readium-font-size'))
     if (Number.isFinite(size) && size >= 0.7 && size <= 2.4) result.fontSize = size
   } catch {}
   return result
@@ -20,7 +20,7 @@ export function loadReaderSettings(storage) {
 export function saveReaderSettings(storage, settings) {
   const { fontSize, ...rest } = settings
   try { storage.setItem(key, JSON.stringify(rest)) } catch {}
-  try { storage.setItem('bobobooks-readium-font-size', String(fontSize)) } catch {}
+  try { storage.setItem('mochil-readium-font-size', String(fontSize)) } catch {}
 }
 export function readiumPreferences(settings, appTheme) {
   const theme = settings.theme === 'app' ? appTheme : settings.theme

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-palette="bobobooks">
+<html lang="en" data-theme="dark" data-palette="mochil">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -13,11 +13,11 @@
       (() => {
         try {
           const root = document.documentElement;
-          const palettes = ["bobobooks", "kiln", "paper", "eink"];
-          const mode = localStorage.getItem("bobobooks-theme-mode") || localStorage.getItem("bobobooks-theme") || "system";
+          const palettes = ["mochil", "kiln", "paper", "eink"];
+          const mode = localStorage.getItem("mochil-theme-mode") || localStorage.getItem("mochil-theme") || "system";
           const resolved = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
           if (resolved === "light" || resolved === "dark") root.dataset.theme = resolved;
-          const palette = localStorage.getItem("bobobooks-palette");
+          const palette = localStorage.getItem("mochil-palette");
           if (palettes.includes(palette)) root.dataset.palette = palette;
         } catch (_) {
           /* private windows can refuse reads; the default palette still applies */

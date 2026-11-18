@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt — reading package
+# Mochil overnight bug-hunt — reading package
 
 - **Date:** 2026-11-12
 - **Package:** reading

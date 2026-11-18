@@ -5,7 +5,7 @@ export function createLibraryState({ storage = localStorage } = {}) {
   let selectionReady = false;
 
   const persistSelection = () =>
-    storage.setItem("bobobooks-library", selectedLibrary);
+    storage.setItem("mochil-library", selectedLibrary);
 
   function select(id) {
     selectedLibrary = id || "";
@@ -14,7 +14,7 @@ export function createLibraryState({ storage = localStorage } = {}) {
 
   function initializeSelection() {
     if (selectionReady) return selectedLibrary;
-    const saved = storage.getItem("bobobooks-library");
+    const saved = storage.getItem("mochil-library");
     selectedLibrary = visibleLibraries.some((library) => library.id === saved)
       ? saved
       : visibleLibraries[0]?.id || "";

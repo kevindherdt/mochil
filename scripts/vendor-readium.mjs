@@ -7,7 +7,7 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 const out = 'internal/web/static/vendor/readium'
 await mkdir(out, { recursive: true })
 
-// BoboBooks patch: with "Reduce animations" on (the reader page's <html data-motion="reduced">), a
+// Mochil patch: with "Reduce animations" on (the reader page's <html data-motion="reduced">), a
 // swipe lands on the next page at once instead of sliding. The column snapper runs inside the book's
 // own frame, so it reads the setting from the page that holds the frame (same origin).
 const snapper = '/@readium/navigator-html-injectables/dist/modules/snapper/ColumnSnapper.js'

@@ -58,8 +58,8 @@ export function createCatalogueToolbar({
     }
     setSeriesLayout(value);
     setItemLayout(value);
-    storage.setItem("bobobooks-series-layout", value);
-    storage.setItem("bobobooks-item-layout", value);
+    storage.setItem("mochil-series-layout", value);
+    storage.setItem("mochil-item-layout", value);
     renderBrowseControls();
     if (getCollectionMode() && reflowCollection()) return;
     const place = capturePlace();

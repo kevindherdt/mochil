@@ -1,4 +1,4 @@
-# BoboBooks Overnight Bug-hunt — 2026-11-12
+# Mochil Overnight Bug-hunt — 2026-11-12
 
 ## Files read
 - `internal/web/hermes_stream.go` (full, 130 lines)

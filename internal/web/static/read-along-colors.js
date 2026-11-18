@@ -1,5 +1,5 @@
 // Highlight colours for the sentence being read aloud. Chosen per browser in Settings.
-export const highlightKey = 'bobobooks-read-along-color'
+export const highlightKey = 'mochil-read-along-color'
 export const highlightColors = {
   amber: ['Amber', '214,110,70'],
   yellow: ['Yellow', '245,205,40'],

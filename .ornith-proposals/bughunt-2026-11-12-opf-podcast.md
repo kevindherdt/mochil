@@ -1,4 +1,4 @@
-# BoboBooks Bug-Hunt — 2026-11-12
+# Mochil Bug-Hunt — 2026-11-12
 
 ## Files read
 - internal/opf/opf.go (192 lines) — reads top to bottom.

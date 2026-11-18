@@ -520,7 +520,7 @@ func TestAndroidDeviceTokenProtectsNativeCatalogue(t *testing.T) {
 	annotationExport.Header.Set("Authorization", "Bearer "+credential.Token)
 	annotationExportResponse := httptest.NewRecorder()
 	handler.ServeHTTP(annotationExportResponse, annotationExport)
-	if annotationExportResponse.Code != http.StatusOK || !strings.Contains(annotationExportResponse.Header().Get("Content-Disposition"), "bobobooks-annotations.json") || !strings.Contains(annotationExportResponse.Body.String(), `"id": "mark-1"`) {
+	if annotationExportResponse.Code != http.StatusOK || !strings.Contains(annotationExportResponse.Header().Get("Content-Disposition"), "mochil-annotations.json") || !strings.Contains(annotationExportResponse.Body.String(), `"id": "mark-1"`) {
 		t.Fatalf("annotation export=%d %s", annotationExportResponse.Code, annotationExportResponse.Body.String())
 	}
 	annotationDelete := httptest.NewRequest(http.MethodDelete, "/api/android/v1/annotations/account", strings.NewReader(`{"confirmation":"DELETE ALL ANNOTATIONS"}`))

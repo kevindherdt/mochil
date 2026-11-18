@@ -1,8 +1,8 @@
-appId: net.kdhmedia.bobobooks
+appId: net.kdhmedia.mochil
 ---
 - clearState
 - launchApp
-- tapOn: "Connect BoboBooks server"
+- tapOn: "Connect Mochil server"
 - tapOn: "Server address"
 - inputText: "https://10.0.2.2:18443"
 - hideKeyboard

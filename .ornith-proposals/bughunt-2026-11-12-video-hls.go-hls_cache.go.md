@@ -1,4 +1,4 @@
-# BoboBooks Overnight Bug-Hunt — internal/video HLS store
+# Mochil Overnight Bug-Hunt — internal/video HLS store
 
 - date: 2026-11-12
 - area: internal/video

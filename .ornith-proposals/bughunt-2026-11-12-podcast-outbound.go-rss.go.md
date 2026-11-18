@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt — internal/podcast
+# Mochil overnight bug-hunt — internal/podcast
 
 ## Files read
 - `internal/podcast/outbound.go`

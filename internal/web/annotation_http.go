@@ -111,7 +111,7 @@ func (m *multiServer) exportAnnotations(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="bobobooks-annotations.json"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="mochil-annotations.json"`)
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(payload)
 }

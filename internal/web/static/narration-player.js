@@ -40,8 +40,8 @@ export function createNarrationPlayer({
   let wake = null // resolves the wait for the current sentence to finish
   let sleepAtChapterEnd = false
   const sleepTimer = createSleepTimer({ audio, onExpire: () => player.pause() })
-  let voice = storage?.getItem('bobobooks-narration-voice') || ''
-  const saved = Number(storage?.getItem('bobobooks-narration-rate'))
+  let voice = storage?.getItem('mochil-narration-voice') || ''
+  const saved = Number(storage?.getItem('mochil-narration-rate'))
   let rate = narrationRates.includes(saved) ? saved : 1
   if ('preservesPitch' in audio) audio.preservesPitch = true
 
@@ -248,13 +248,13 @@ export function createNarrationPlayer({
     setRate(next) {
       if (!narrationRates.includes(next)) return
       rate = next
-      storage?.setItem('bobobooks-narration-rate', String(next))
+      storage?.setItem('mochil-narration-rate', String(next))
       audio.playbackRate = rate
     },
     setVoice(next) {
       if (next === voice) return
       voice = next
-      storage?.setItem('bobobooks-narration-voice', next)
+      storage?.setItem('mochil-narration-voice', next)
       if (state === 'idle') return
       // Audio already prepared is in the old voice; read this sentence again in the new one.
       controller.abort()

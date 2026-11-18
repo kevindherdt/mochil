@@ -5,7 +5,7 @@ import { mountReaderEngine } from "./reader-engine.js?v=3";
 import { motionReduced } from "./motion-preference.js?v=1";
 
 const palettes = new Set([
-  "bobobooks",
+  "mochil",
   "kiln",
   "paper",
   "eink",
@@ -18,12 +18,12 @@ const legacyPalettes = {
   manjaro: "kiln",
   material: "kiln",
   nocturne: "kiln",
-  ember: "bobobooks",
-  rosewood: "bobobooks",
-  ubuntu: "bobobooks",
+  ember: "mochil",
+  rosewood: "mochil",
+  ubuntu: "mochil",
 };
 const canonicalPalette = (value) =>
-  palettes.has(value) ? value : legacyPalettes[value] || "bobobooks";
+  palettes.has(value) ? value : legacyPalettes[value] || "mochil";
 const modes = new Set(["system", "light", "dark"]);
 const vaultWidths = new Set(["centered", "wide"]);
 
@@ -48,20 +48,20 @@ export function createThemeController({
     vaultWidthSelect ??= document.querySelector("#vault-width");
     motionToggle ??= document.querySelector("#reduce-motion");
   }
-  let palette = canonicalPalette(storage.getItem("bobobooks-palette"));
+  let palette = canonicalPalette(storage.getItem("mochil-palette"));
   let mode =
-    storage.getItem("bobobooks-theme-mode") ||
-    storage.getItem("bobobooks-theme") ||
+    storage.getItem("mochil-theme-mode") ||
+    storage.getItem("mochil-theme") ||
     storage.getItem("opdshelf-theme") ||
     "system";
   // A build that dropped a palette keeps its settings instead of resetting to the default.
   try {
-    if (storage.getItem("bobobooks-palette") !== palette) storage.setItem("bobobooks-palette", palette);
+    if (storage.getItem("mochil-palette") !== palette) storage.setItem("mochil-palette", palette);
   } catch {
     /* private windows can refuse writes; the palette still applies for this visit */
   }
   if (!modes.has(mode)) mode = "system";
-  let vaultWidth = storage.getItem("bobobooks-vault-width") || "centered";
+  let vaultWidth = storage.getItem("mochil-vault-width") || "centered";
   if (!vaultWidths.has(vaultWidth)) vaultWidth = "centered";
 
   const deviceWantsLessMotion = () => Boolean(document?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
@@ -84,8 +84,8 @@ export function createThemeController({
   }
 
   function save() {
-    storage.setItem("bobobooks-palette", palette);
-    storage.setItem("bobobooks-theme-mode", mode);
+    storage.setItem("mochil-palette", palette);
+    storage.setItem("mochil-theme-mode", mode);
     apply();
   }
 
@@ -106,13 +106,13 @@ export function createThemeController({
     };
   if (motionToggle)
     motionToggle.onchange = (event) => {
-      storage.setItem("bobobooks-reduce-motion", event.target.checked ? "1" : "0");
+      storage.setItem("mochil-reduce-motion", event.target.checked ? "1" : "0");
       apply();
     };
   if (vaultWidthSelect)
     vaultWidthSelect.onchange = (event) => {
       vaultWidth = vaultWidths.has(event.target.value) ? event.target.value : "centered";
-      storage.setItem("bobobooks-vault-width", vaultWidth);
+      storage.setItem("mochil-vault-width", vaultWidth);
       vaultWidthSelect.value = vaultWidth;
     };
   media.addEventListener?.("change", () => {

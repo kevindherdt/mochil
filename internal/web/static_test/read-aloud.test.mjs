@@ -18,7 +18,7 @@ function fixture({ withOverlay = true, savedRate } = {}) {
   const button = { hidden: true, dataset: {}, setAttribute: (k, v) => (attrs[k] = v) };
   const speedField = { hidden: true };
   const speedSelect = { value: "" };
-  const stored = new Map(savedRate ? [["bobobooks-readaloud-rate", String(savedRate)]] : []);
+  const stored = new Map(savedRate ? [["mochil-readaloud-rate", String(savedRate)]] : []);
   const storage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) };
   const element = { id: "s1" };
   const doc = { getElementById: (id) => (id === "s1" ? element : null) };
@@ -65,7 +65,7 @@ test("speed changes persist and unknown speeds are ignored", () => {
   const { api, calls, stored } = fixture();
   api.setRate(2);
   api.setRate(9);
-  assert.equal(stored.get("bobobooks-readaloud-rate"), "2");
+  assert.equal(stored.get("mochil-readaloud-rate"), "2");
   assert.deepEqual(calls.filter((c) => c[0] === "rate").map((c) => c[1]), [1, 2]);
   assert.ok(readAloudRates.includes(2));
 });

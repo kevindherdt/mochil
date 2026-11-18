@@ -9,7 +9,7 @@ function fixture(savedLibrary = null, libraries = [{ id: "books" }, { id: "manga
     selected: "",
     ready: false,
   };
-  const saved = { "bobobooks-library": savedLibrary };
+  const saved = { "mochil-library": savedLibrary };
   const calls = [];
   const loader = createLibraryLoader({
     requestJSON: async () => ({
@@ -30,7 +30,7 @@ function fixture(savedLibrary = null, libraries = [{ id: "books" }, { id: "manga
       ensureVisible: () => {
         if (!state.libraries.some((item) => item.id === state.selected)) {
           state.selected = state.libraries[0]?.id || "";
-          saved["bobobooks-library"] = state.selected;
+          saved["mochil-library"] = state.selected;
         }
       },
     },
@@ -207,7 +207,7 @@ test("hiding the selected library chooses and persists a replacement", () => {
   state.selected = "manga";
   loader.applyVisible([{ id: "books" }]);
   assert.equal(state.selected, "books");
-  assert.equal(saved["bobobooks-library"], "books");
+  assert.equal(saved["mochil-library"], "books");
 });
 
 test("reload validates an already initialized selection", async () => {

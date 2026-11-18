@@ -3,7 +3,7 @@
 (function () {
   try {
     if (new URLSearchParams(location.search).get('engine')) return
-    if (localStorage.getItem('bobobooks-reader-engine') === 'classic') {
+    if (localStorage.getItem('mochil-reader-engine') === 'classic') {
       location.replace(location.pathname + '?engine=classic' + location.hash)
     }
   } catch (e) {}

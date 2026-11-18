@@ -75,7 +75,7 @@ func embedEPUB(path string, meta opf.Metadata) error {
 	if err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".bobobooks-embed-*.epub")
+	temporary, err := os.CreateTemp(filepath.Dir(path), ".mochil-embed-*.epub")
 	if err != nil {
 		return err
 	}

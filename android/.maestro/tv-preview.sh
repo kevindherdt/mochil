@@ -1,7 +1,7 @@
 #!/bin/bash
 # Switch the debug build between phone and TV interface on the emulator.  Usage: tv-preview.sh on|off
 export PATH=$PATH:/opt/android-sdk/platform-tools
-app=net.kdhmedia.bobobooks
+app=net.kdhmedia.mochil
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am force-stop $app
 if [ "$1" = on ]; then

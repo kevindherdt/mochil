@@ -20,7 +20,7 @@ test('starting a device download remembers the episode and badges the row', () =
   let handler
   createDeviceSaved({ container: { addEventListener: (_, fn) => { handler = fn } } })
   handler({ target: { closest: () => link } })
-  assert.deepEqual(JSON.parse(store['bobobooks-device-saved']), ['7'])
+  assert.deepEqual(JSON.parse(store['mochil-device-saved']), ['7'])
   assert.equal(link.dataset.state, 'ready')
   assert.match(added[0], /On this device/)
   assert.match(podcastBadgesHTML({ id: '7' }, esc), /On this device/)

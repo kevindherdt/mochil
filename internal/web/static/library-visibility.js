@@ -1,4 +1,4 @@
-const storageKey = "bobobooks-hidden-libraries-v1";
+const storageKey = "mochil-hidden-libraries-v1";
 const maximumLibraries = 512;
 
 function parseHiddenLibraries(value) {

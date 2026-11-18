@@ -78,7 +78,7 @@ Checked specifically, all clean:
 - **Module gating** (`moduleForPath`) covers every route prefix the router actually serves for
   vaults/wiki/documents/audio/video/narration/hermes/avatar, including the `/api/android/v1/`
   alias through `sharedPath`.
-- **Version pairs.** `BoboBooks.release` = `koReaderPluginVersion` = `1.24.0`; `androidAppVersion`/
+- **Version pairs.** `Mochil.release` = `koReaderPluginVersion` = `1.24.0`; `androidAppVersion`/
   `VersionCode` = `2026.11.142`/`425` = `build.gradle.kts`.
 
 Whole-tree gate on the branch point: `go build ./...`, `go vet ./...`, `go test ./... -count=1`

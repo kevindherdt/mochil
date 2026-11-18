@@ -50,7 +50,7 @@ func TestAnnotationAPIExportsAndRequiresExplicitDeletionConfirmation(t *testing.
 
 	exported := httptest.NewRecorder()
 	handler.ServeHTTP(exported, httptest.NewRequest(http.MethodGet, "/api/annotations/export", nil))
-	if exported.Code != http.StatusOK || !strings.Contains(exported.Header().Get("Content-Disposition"), "bobobooks-annotations.json") || !strings.Contains(exported.Body.String(), `"quote": "Export me"`) {
+	if exported.Code != http.StatusOK || !strings.Contains(exported.Header().Get("Content-Disposition"), "mochil-annotations.json") || !strings.Contains(exported.Body.String(), `"quote": "Export me"`) {
 		t.Fatalf("export: %d %s %s", exported.Code, exported.Header().Get("Content-Disposition"), exported.Body.String())
 	}
 

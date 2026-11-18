@@ -7,7 +7,7 @@ export function normalizePlaybackQuality(value, fallback = 'maximum') {
 export function effectivePlaybackQuality(navigatorObject = globalThis.navigator, storage = globalThis.localStorage) {
   const connection = navigatorObject?.connection
   const mobile = connection?.type === 'cellular' || connection?.saveData === true
-  const key = mobile ? 'bobobooks-playback-mobile-quality' : 'bobobooks-playback-wifi-quality'
+  const key = mobile ? 'mochil-playback-mobile-quality' : 'mochil-playback-wifi-quality'
   return normalizePlaybackQuality(storage?.getItem(key), mobile ? 'high' : 'maximum')
 }
 
@@ -24,8 +24,8 @@ export function qualityHLSURL(path, quality) {
 export async function loadPlaybackQualityPolicy(requestJSON, storage = globalThis.localStorage) {
   try {
     const { data } = await requestJSON('/api/playback-policy')
-    storage?.setItem('bobobooks-playback-wifi-quality', normalizePlaybackQuality(data?.wifi_quality, 'maximum'))
-    storage?.setItem('bobobooks-playback-mobile-quality', normalizePlaybackQuality(data?.mobile_quality, 'high'))
+    storage?.setItem('mochil-playback-wifi-quality', normalizePlaybackQuality(data?.wifi_quality, 'maximum'))
+    storage?.setItem('mochil-playback-mobile-quality', normalizePlaybackQuality(data?.mobile_quality, 'high'))
   } catch (_) {
     // Defaults remain useful while offline or during a rolling server update.
   }

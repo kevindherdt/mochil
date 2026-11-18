@@ -1,4 +1,4 @@
-# BoboBooks Overnight Bug-hunt — 2026-11-12
+# Mochil Overnight Bug-hunt — 2026-11-12
 
 ## Area scanned
 `internal/artwork` — EPUB/CBZ cover extraction (`archive.go`) and the bounded FFmpeg

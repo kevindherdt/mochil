@@ -8,7 +8,7 @@ export function createDetailRestore() {
     set(name) {
       if (opened === (name || '')) return
       opened = name || ''
-      globalThis.window?.dispatchEvent(new Event('bobobooks:place'))
+      globalThis.window?.dispatchEvent(new Event('mochil:place'))
     },
     opened: () => opened,
   }

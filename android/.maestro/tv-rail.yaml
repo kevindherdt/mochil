@@ -1,4 +1,4 @@
-appId: net.kdhmedia.bobobooks
+appId: net.kdhmedia.mochil
 ---
 # Needs ./tv-preview.sh on. Walks the navigation rail with the D-pad: open it, pick a library, come back, leave.
 - launchApp

@@ -65,7 +65,7 @@ export function createViewRoute({ window, getView, getLibrary, hasLibrary, showH
     if (next !== (window.location.hash || "#/")) window.history.replaceState(null, "", next);
   }
 
-  window.addEventListener("bobobooks:place", sync);
+  window.addEventListener("mochil:place", sync);
   window.addEventListener("popstate", restore);
   window.addEventListener("hashchange", restore);
   return { write, restore, restoreInitial, sync };

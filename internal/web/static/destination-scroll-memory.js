@@ -30,11 +30,11 @@ export function createMusicDestinationState({ select, sort, storage, viewport, g
     select(value) {
       select.value = value
       previous = value
-      storage.setItem('bobobooks-music-browse', value)
+      storage.setItem('mochil-music-browse', value)
     },
     selectSort(value) {
       sort.value = value
-      storage.setItem('bobobooks-audio-sort-music', value)
+      storage.setItem('mochil-audio-sort-music', value)
     },
     async change() {
       closeMenu()
@@ -43,7 +43,7 @@ export function createMusicDestinationState({ select, sort, storage, viewport, g
       const browse = select.value
       previous = browse
       if (browse !== 'playlists') resetPlaylist()
-      storage.setItem('bobobooks-music-browse', browse)
+      storage.setItem('mochil-music-browse', browse)
       hideCreate()
       await reload()
       memory.restore(key(browse))
@@ -55,8 +55,8 @@ export function restoreAudioDestination({ kind, sort, savedSort, music, audioboo
   const fallback = kind === 'music' ? 'title' : kind === 'audiobooks' ? 'series' : 'recent'
   sort.value = [...sort.options].some(option => option.value === savedSort) ? savedSort : fallback
   if (kind === 'music') {
-    music.value = storage.getItem('bobobooks-music-browse') || 'discover'
+    music.value = storage.getItem('mochil-music-browse') || 'discover'
     onMusic(music.value)
   }
-  if (kind === 'audiobooks') audiobooks.value = storage.getItem('bobobooks-audiobook-browse') || 'series'
+  if (kind === 'audiobooks') audiobooks.value = storage.getItem('mochil-audiobook-browse') || 'series'
 }

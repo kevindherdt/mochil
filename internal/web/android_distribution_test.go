@@ -14,7 +14,7 @@ import (
 )
 
 func TestAndroidAppDownloadServesConfiguredAPK(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "bobobooks.apk")
+	path := filepath.Join(t.TempDir(), "mochil.apk")
 	if err := os.WriteFile(path, []byte("signed-apk"), 0o600); err != nil {
 		t.Fatal(err)
 	}

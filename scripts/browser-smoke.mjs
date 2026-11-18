@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { primaryNavigationVisible, readPrimaryNavigationGeometry } from "./browser-layout-contract.mjs";
 
-const baseURL = process.env.BOBOBOOKS_BASE_URL || "http://127.0.0.1:8099";
+const baseURL = process.env.MOCHIL_BASE_URL || "http://127.0.0.1:8099";
 const username = process.env.OPDSHELF_USERNAME || "";
 const password = process.env.OPDSHELF_PASSWORD || "";
 const artifactDirectory = process.env.BROWSER_SMOKE_ARTIFACTS || "";
@@ -96,7 +96,7 @@ async function inspectSurface(browserInstance, theme, viewport) {
     colorScheme: theme,
   });
   await context.addInitScript(
-    (selectedTheme) => localStorage.setItem("bobobooks-theme", selectedTheme),
+    (selectedTheme) => localStorage.setItem("mochil-theme", selectedTheme),
     theme,
   );
   const page = await context.newPage();

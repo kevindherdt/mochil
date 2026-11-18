@@ -1,6 +1,6 @@
 // Which episodes this browser has saved to the device. A browser download cannot be observed afterwards, so the list
 // remembers the ones started here: it is a reminder for this browser, not a scan of the device.
-const KEY = 'bobobooks-device-saved'
+const KEY = 'mochil-device-saved'
 const read = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')) } catch { return new Set() } }
 
 export const onDevice = id => read().has(id)

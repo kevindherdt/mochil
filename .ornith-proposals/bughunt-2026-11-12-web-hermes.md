@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt — internal/web
+# Mochil overnight bug-hunt — internal/web
 
 ## Files read
 - internal/web/hermes_http.go (496 lines) — the admin-only pass-through to the Hermes Agent API server.

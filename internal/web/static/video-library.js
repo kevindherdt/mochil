@@ -50,7 +50,7 @@ export function createVideoLibrary({
   let total = 0;
   let startOffset = 0;
   let prepending = false;
-  let layout = localStorage.getItem("bobobooks-video-layout") || "covers";
+  let layout = localStorage.getItem("mochil-video-layout") || "covers";
   const pageSize = 120;
   const videoWindow = createBoundedWindow({
     container: $("#videos"),
@@ -95,7 +95,7 @@ export function createVideoLibrary({
 
   $("#video-layout").onchange = (event) => {
     layout = event.target.value;
-    localStorage.setItem("bobobooks-video-layout", layout);
+    localStorage.setItem("mochil-video-layout", layout);
     $("#view-menu").open = false;
     applyLayout();
   };

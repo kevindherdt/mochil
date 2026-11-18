@@ -48,7 +48,7 @@ export function createAccountsSettings({ document, $, requestJSON }) {
     body.append(resetToggle, resetForm)
     const download = element('a', 'settings-link', 'Download data')
     download.href = `/api/accounts/${encodeURIComponent(account.id)}/export`
-    download.download = 'bobobooks-account-export.json'
+    download.download = 'mochil-account-export.json'
     download.title = `Download ${account.username}'s Mochil data without credentials`
     body.append(download)
     if (account.id !== currentAccountID) {

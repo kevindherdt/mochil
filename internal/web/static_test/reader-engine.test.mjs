@@ -35,7 +35,7 @@ test("Settings keeps only the read-along colour; the engine picker is hidden", (
   assert.equal(color.value, "amber");
   color.value = "blue";
   color.listener();
-  assert.equal(storage.values["bobobooks-read-along-color"], "blue");
+  assert.equal(storage.values["mochil-read-along-color"], "blue");
   assert.equal(storage.values[engineKey], "classic", "a saved engine choice is left alone");
 });
 

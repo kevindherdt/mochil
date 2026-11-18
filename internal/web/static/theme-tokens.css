@@ -5,11 +5,11 @@
    The selector lists also carry the ids saved by older builds: dusk/twilight/tide/
    manjaro/material resolve to Kiln, ember/rosewood/ubuntu to Espresso. */
 
-:root[data-palette="bobobooks"][data-theme="dark"],
+:root[data-palette="mochil"][data-theme="dark"],
 :root[data-palette="ember"][data-theme="dark"],
 :root[data-palette="rosewood"][data-theme="dark"],
 :root[data-palette="ubuntu"][data-theme="dark"],
-[data-swatch][data-palette="bobobooks"][data-theme="dark"] {
+[data-swatch][data-palette="mochil"][data-theme="dark"] {
   color-scheme: dark;
   --bg: #171513;
   --surface: #211e1b;
@@ -28,11 +28,11 @@
   --shadow: 0 16px 38px #0008;
 }
 
-:root[data-palette="bobobooks"][data-theme="light"],
+:root[data-palette="mochil"][data-theme="light"],
 :root[data-palette="ember"][data-theme="light"],
 :root[data-palette="rosewood"][data-theme="light"],
 :root[data-palette="ubuntu"][data-theme="light"],
-[data-swatch][data-palette="bobobooks"][data-theme="light"] {
+[data-swatch][data-palette="mochil"][data-theme="light"] {
   color-scheme: light;
   --bg: #f4ede3;
   --surface: #fffbf4;

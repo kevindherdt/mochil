@@ -83,7 +83,7 @@ func run(staticDir string) error {
 // real files so each module is bundled exactly once.
 func resolver(staticDir string) api.Plugin {
 	return api.Plugin{
-		Name: "bobobooks-paths",
+		Name: "mochil-paths",
 		Setup: func(build api.PluginBuild) {
 			build.OnResolve(api.OnResolveOptions{Filter: `^\.{1,2}/.*\?`}, func(args api.OnResolveArgs) (api.OnResolveResult, error) {
 				clean := args.Path[:strings.Index(args.Path, "?")]

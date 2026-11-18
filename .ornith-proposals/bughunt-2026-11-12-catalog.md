@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt — internal/catalog
+# Mochil overnight bug-hunt — internal/catalog
 
 ## Files read
 - /mnt/data/DEV/opds/internal/catalog/sidecar_cover.go (full, 60 lines)

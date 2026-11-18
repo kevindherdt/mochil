@@ -86,7 +86,7 @@ const COLLECTION_WINDOW_TRIM = 120
 const inertWindow = () => ({ reset() {}, begin: () => ({}), finish: () => ({ start: 0, end: 0 }) })
 let detail = null
 
-const announcePlace = () => document.defaultView?.dispatchEvent(new Event('bobobooks:place'))
+const announcePlace = () => document.defaultView?.dispatchEvent(new Event('mochil:place'))
 function openOnLoad(id) { pendingOpen = id || '' }
 function openId() { return $('#collection-index').hidden ? '' : $('#collection-index').dataset.open || '' }
 

@@ -1,4 +1,4 @@
-# BoboBooks Bug-Hunt — 2026-11-11
+# Mochil Bug-Hunt — 2026-11-11
 
 **Mode chosen: MODE B (no concrete bug found).**
 

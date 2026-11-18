@@ -14,7 +14,7 @@ test('hidden library settings retain only bounded unique identifiers', () => {
 })
 
 test('activating a newly saved library cannot leave it hidden', () => {
-  const values = new Map([['bobobooks-hidden-libraries-v1', JSON.stringify(['music'])]])
+  const values = new Map([['mochil-hidden-libraries-v1', JSON.stringify(['music'])]])
   const storage = {
     getItem: key => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
@@ -27,7 +27,7 @@ test('activating a newly saved library cannot leave it hidden', () => {
 
   assert.equal(visibility.isVisible('music'), true)
   assert.deepEqual(changes, [['books', 'music']])
-  assert.equal(values.get('bobobooks-hidden-libraries-v1'), '[]')
+  assert.equal(values.get('mochil-hidden-libraries-v1'), '[]')
 })
 
 test('activating unknown or already visible libraries is a no-op', () => {

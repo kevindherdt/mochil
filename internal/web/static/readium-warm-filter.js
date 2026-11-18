@@ -1,6 +1,6 @@
 // Browser-local display tint for Readium. Filtering the host also covers chapter
 // iframes and images without inserting an overlay that could intercept input.
-const key = 'bobobooks-readium-warm-filter'
+const key = 'mochil-readium-warm-filter'
 
 export function mountWarmFilter({ document, storage }) {
   if (!storage) try { storage = globalThis.localStorage } catch {}

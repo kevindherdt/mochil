@@ -16,8 +16,8 @@ const clampVolume = value => Number.isFinite(value) ? Math.min(1, Math.max(0, va
 export function createBarControls({ $, decks, storage = globalThis.localStorage }) {
   const read = key => { try { return storage.getItem(key) } catch (_) { return null } }
   const write = (key, value) => { try { storage.setItem(key, value) } catch (_) {} }
-  let mode = REPEAT_MODES.includes(read('bobobooks-audio-repeat')) ? read('bobobooks-audio-repeat') : 'off'
-  const stored = read('bobobooks-audio-volume')
+  let mode = REPEAT_MODES.includes(read('mochil-audio-repeat')) ? read('mochil-audio-repeat') : 'off'
+  const stored = read('mochil-audio-volume')
   let volume = stored === null ? 1 : clampVolume(Number(stored))
   let muted = false
   const repeatButton = $('#audio-bar-repeat'), volumeInput = $('#audio-volume'), muteButton = $('#audio-mute')
@@ -38,11 +38,11 @@ export function createBarControls({ $, decks, storage = globalThis.localStorage 
     muteButton.setAttribute('aria-pressed', String(muted))
     muteButton.setAttribute('aria-label', muted ? 'Unmute' : 'Mute')
   }
-  repeatButton.onclick = () => { mode = nextRepeatMode(mode); write('bobobooks-audio-repeat', mode); paintRepeat() }
+  repeatButton.onclick = () => { mode = nextRepeatMode(mode); write('mochil-audio-repeat', mode); paintRepeat() }
   volumeInput.oninput = () => {
     volume = clampVolume(Number(volumeInput.value) / 100)
     muted = false
-    write('bobobooks-audio-volume', String(volume))
+    write('mochil-audio-volume', String(volume))
     paintVolume()
   }
   muteButton.onclick = () => { muted = !muted; paintVolume() }

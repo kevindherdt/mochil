@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
 // Phone-sized regressions that unit tests cannot see: pages that jump, taps that land on the wrong control, panels off screen.
-// Needs a running server with a music and a book library (BOBOBOOKS_BASE_URL, OPDSHELF_USERNAME/OPDSHELF_PASSWORD).
-const base = process.env.BOBOBOOKS_BASE_URL || 'http://127.0.0.1:8099'
+// Needs a running server with a music and a book library (MOCHIL_BASE_URL, OPDSHELF_USERNAME/OPDSHELF_PASSWORD).
+const base = process.env.MOCHIL_BASE_URL || 'http://127.0.0.1:8099'
 const credentials = process.env.OPDSHELF_USERNAME ? { username: process.env.OPDSHELF_USERNAME, password: process.env.OPDSHELF_PASSWORD || '' } : undefined
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
 
@@ -20,7 +20,7 @@ async function phone(layout) {
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.addInitScript(value => { localStorage.setItem('bobobooks-music-layout', value); localStorage.setItem('bobobooks-theme-mode', 'dark') }, layout)
+  await page.addInitScript(value => { localStorage.setItem('mochil-music-layout', value); localStorage.setItem('mochil-theme-mode', 'dark') }, layout)
   return { page, errors, context }
 }
 

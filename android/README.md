@@ -1,4 +1,4 @@
-# BoboBooks Android
+# Mochil Android
 
 This directory contains the native Android client. The Go server remains the
 catalogue, authentication, streaming, and synchronization authority.
@@ -43,9 +43,9 @@ catalogue, authentication, streaming, and synchronization authority.
   service plays one server-made sentence at a time, so it keeps going with the
   screen off; the reader draws the sentence being read and offers voice, speed
   and a sleep timer. It is not offered on Android TV. A read-along EPUB (Storyteller) plays its own recording instead, streamed from the server and highlighted the same way; such a book downloads as text only.
-- Adaptive BoboBooks launcher icon using the warm parchment/apricot identity.
+- Adaptive Mochil launcher icon using the warm parchment/apricot identity.
 - Source contracts separate catalogue, content, and reading progress. Supported
-  sources are bounded first-party adapters for BoboBooks, local media, OPDS,
+  sources are bounded first-party adapters for Mochil, local media, OPDS,
   podcast RSS, and read-only WebDAV; the app does not install or execute
   third-party extension code.
 
@@ -67,14 +67,14 @@ builds the Play Store variant without direct APK update installation. Neither
 variant installs or executes third-party extension code.
 The included Compose deployment mounts that artifact read-only and publishes it
 through the authenticated Settings page. Other deployments can set
-`OPDSHELF_ANDROID_APK` to the absolute path of an APK visible to BoboBooks.
+`OPDSHELF_ANDROID_APK` to the absolute path of an APK visible to Mochil.
 
 The locally served `optimized` build reuses
 `android/.signing/optimized.keystore` and refuses packaging if it is missing;
 it never silently substitutes a machine-generated debug key. Back this
 file up securely: replacing it changes Android's application identity and
 forces users to uninstall before installing another self-hosted build. A build
-host may instead set `BOBOBOOKS_OPTIMIZED_KEYSTORE_PATH` to the same persistent
+host may instead set `MOCHIL_OPTIMIZED_KEYSTORE_PATH` to the same persistent
 debug-format keystore. This development identity is only for private,
 self-hosted updates; public releases use the owner-controlled release key below.
 
@@ -85,10 +85,10 @@ the keystore outside source control and provide all four values only to the
 release environment:
 
 ```sh
-export BOBOBOOKS_KEYSTORE_PATH=/secure/bobobooks-release.jks
-export BOBOBOOKS_KEYSTORE_PASSWORD='…'
-export BOBOBOOKS_KEY_ALIAS=bobobooks
-export BOBOBOOKS_KEY_PASSWORD='…'
+export MOCHIL_KEYSTORE_PATH=/secure/mochil-release.jks
+export MOCHIL_KEYSTORE_PASSWORD='…'
+export MOCHIL_KEY_ALIAS=mochil
+export MOCHIL_KEY_PASSWORD='…'
 ./gradlew :app:assembleDirectRelease
 ```
 

@@ -31,18 +31,20 @@ fi
 
 # Everything the public repo needs. Anything not named here does not ship, which is the point:
 # a deny-by-default list cannot leak a file someone added later.
+# Note: docs/ is deliberately not shipped wholesale. It holds 148 dated internal audits and
+# per-release notes from before the rename; the three files below are the ones a reader needs.
 dirs=(
   .github cmd internal
   android/app android/gradle android/gradle.properties android/gradlew android/gradlew.bat
   android/build.gradle.kts android/settings.gradle.kts android/lint.xml android/gradle.properties
-  config contracts deployment docs example nix scripts screenshots
+  config contracts deployment example nix scripts screenshots
 )
 root_files=(
   .gitignore .dockerignore .env.example CHANGELOG.md VERSION CONTRIBUTING.md Containerfile Containerfile.calibre Containerfile.narration
   DESIGN.md LICENSE PRODUCT.md README.md SECURITY.md THIRD_PARTY_NOTICES.md TRADEMARK.md
   compose.calibre.yaml compose.narration.yaml compose.yaml
   go.mod go.sum package.json package-lock.json mochil.example.json flake.nix android/README.md
-  docs/ARCHITECTURE_ROADMAP.md docs/DEBIAN_INCUS.md docs/NARRATION.md
+  docs/ARCHITECTURE_ROADMAP.md docs/NARRATION.md
 )
 
 excludes=(

@@ -1,12 +1,12 @@
 # Mochil maintenance — reference
 
-This file covers the conventions, hard rules, and procedural details that apply to all Mochil maintenance sessions. It is a companion to the `bobobooks-maintenance` skill, not a replacement for it.
+This file covers the conventions, hard rules, and procedural details that apply to all Mochil maintenance sessions. It is a companion to the `mochil-maintenance` skill, not a replacement for it.
 
 ## Changelog convention
 
-Exactly one file per day under `/mnt/data/media/resilio/data/obsidian/notes/bobobooks changelog/`, named `YYYY-MM-DD.md` (no slug suffix). Check if today's file already exists before creating a new one; **append a `##` section instead of starting a second file for the same day**. Record changes, verification, open issues, and whether committed/deployed/released.
+Exactly one file per day under `/mnt/data/media/resilio/data/obsidian/notes/mochil changelog/`, named `YYYY-MM-DD.md` (no slug suffix). Check if today's file already exists before creating a new one; **append a `##` section instead of starting a second file for the same day**. Record changes, verification, open issues, and whether committed/deployed/released.
 
-The existing note at `bobobooks/2026-11-07.md` already follows this convention. If you add a new entry today, do not create a new `YYYY-MM-DD.md` file — use an existing file and append a `##` section to it.
+The existing note at `mochil/2026-11-07.md` already follows this convention. If you add a new entry today, do not create a new `YYYY-MM-DD.md` file — use an existing file and append a `##` section to it.
 
 ## Password and credentials rule
 
@@ -28,7 +28,7 @@ Never run a blanket `docker exec <container> env` (or similar) on this project's
 
 ## Changelog file creation rule
 
-1. Check if `/mnt/data/media/resilio/data/obsidian/notes/bobobooks changelog/YYYY-MM-DD.md` already exists.
+1. Check if `/mnt/data/media/resilio/data/obsidian/notes/mochil changelog/YYYY-MM-DD.md` already exists.
 2. If yes, append a `##` section to it — do not create a new file.
 3. If no, create a new file `YYYY-MM-DD.md` (no slug suffix).
 4. Record changes, verification, open issues, and whether committed/deployed/released.
@@ -39,6 +39,6 @@ This skill covers inspecting, changing, testing, or documenting Mochil at `/mnt/
 
 ## Pitfalls
 
-- Changelog file naming: `YYYY-MM-DD.md` not `YYYY-MM-DD-slug.md`. A slug suffix causes the `bobobooks-maintenance` convention to silently fail.
+- Changelog file naming: `YYYY-MM-DD.md` not `YYYY-MM-DD-slug.md`. A slug suffix causes the `mochil-maintenance` convention to silently fail.
 - Changelog file existence: always check `YYYY-MM-DD.md` exists before creating a new one.
 - Credential passing: never type a password or API key in chat; the rule is absolute.

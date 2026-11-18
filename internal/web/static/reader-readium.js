@@ -21,8 +21,8 @@ import { railOverflow } from '/assets/destination-rail.js?v=4'
 const $ = selector => document.querySelector(selector)
 const [, library, id] = location.pathname.split('/').filter(Boolean)
 const base = `${location.origin}/api/readium/${encodeURIComponent(library)}/${encodeURIComponent(id)}/`
-const positionKey = `bobobooks-readium-position:${library}:${id}`
-const deviceKey = 'bobobooks-device-id'
+const positionKey = `mochil-readium-position:${library}:${id}`
+const deviceKey = 'mochil-device-id'
 const randomDeviceID = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 const deviceID = (() => { try { return localStorage.getItem(deviceKey) || randomDeviceID() } catch { return randomDeviceID() } })()
 try { localStorage.setItem(deviceKey, deviceID) } catch {}
@@ -49,7 +49,7 @@ const sync = createReaderPositionSync({
 sync.start()
 
 
-const savedTheme = (() => { try { return localStorage.getItem('bobobooks-theme-mode') || localStorage.getItem('bobobooks-theme') || localStorage.getItem('opdshelf-theme') || 'system' } catch { return 'system' } })()
+const savedTheme = (() => { try { return localStorage.getItem('mochil-theme-mode') || localStorage.getItem('mochil-theme') || localStorage.getItem('opdshelf-theme') || 'system' } catch { return 'system' } })()
 const theme = savedTheme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : savedTheme
 document.documentElement.dataset.theme = theme
 try { applyMotion(document.documentElement, localStorage) } catch { /* storage can be blocked; animations then stay on */ }
@@ -279,7 +279,7 @@ try {
   tapSelect.value = tapZones
   tapSelect.onchange = () => {
     tapZones = tapSelect.value
-    try { localStorage.setItem('bobobooks-tap-zones', tapZones) } catch { /* not remembered */ }
+    try { localStorage.setItem('mochil-tap-zones', tapZones) } catch { /* not remembered */ }
   }
   const readout = $('#size-readout')
   const resize = delta => {
@@ -367,7 +367,7 @@ try {
       tab.tabIndex = active ? 0 : -1
     }
     for (const panel of rsPanels) panel.hidden = panel.dataset.rsPanel !== name
-    try { sessionStorage.setItem('bobobooks-reader-settings-tab', name) } catch { /* private mode */ }
+    try { sessionStorage.setItem('mochil-reader-settings-tab', name) } catch { /* private mode */ }
   }
   for (const tab of rsTabs) {
     tab.onclick = () => selectRsTab(tab.dataset.rsTab)
@@ -382,7 +382,7 @@ try {
     })
   }
   try {
-    const remembered = sessionStorage.getItem('bobobooks-reader-settings-tab')
+    const remembered = sessionStorage.getItem('mochil-reader-settings-tab')
     if (remembered && rsTabs.some(tab => tab.dataset.rsTab === remembered && !tab.hidden)) selectRsTab(remembered)
   } catch { /* private mode */ }
   $('#settings-open').onclick = () => $('#reader-settings').showModal()

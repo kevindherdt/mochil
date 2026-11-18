@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
 test('release gate rejects empty and truncated direct APK archives', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'bobobooks-package-check-'))
+  const directory = await mkdtemp(join(tmpdir(), 'mochil-package-check-'))
   try {
     for (const [name, content] of [
       ['empty-direct.apk', Buffer.alloc(0)],

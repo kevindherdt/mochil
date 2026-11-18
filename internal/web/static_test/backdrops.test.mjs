@@ -17,7 +17,7 @@ test('the one automatic backdrop is the glow on Espresso and Kiln, and never on 
   assert.doesNotMatch(css, /data-backdrop/, 'no per-choice selectors remain')
   for (const dropped of ['aurora', 'dawn', 'mist', 'spines']) assert.doesNotMatch(css, new RegExp(dropped), dropped)
   const rule = css.match(/([^{}]*)body::before\{[^}]*background:/)?.[1] || ''
-  assert.match(rule, /data-palette=bobobooks/)
+  assert.match(rule, /data-palette=mochil/)
   assert.match(rule, /data-palette=kiln/)
   assert.doesNotMatch(rule, /paper|eink/)
   assert.doesNotMatch(css, /animation/, 'no motion in the backdrop')

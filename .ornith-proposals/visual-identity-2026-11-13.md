@@ -36,7 +36,7 @@ Order of work: tokens → section accents on web → same on phone/TV → poster
 ## Correction found while starting: section accents belong to the palette layer
 
 A first attempt added one global section-accent set to `app.css` and switched it from the library
-menu. Reverted, because the app already has **ten palettes** in `theme-tokens.css` (bobobooks, dusk,
+menu. Reverted, because the app already has **ten palettes** in `theme-tokens.css` (mochil, dusk,
 eink, ember, manjaro, material, rosewood, tide, twilight, ubuntu), each defining its own `--accent`
 for dark and light — twenty values. A global set would override whichever palette is selected; the
 live instance runs one whose accent is `#5a47c2`, so the first thing that happened was the app
@@ -74,7 +74,7 @@ contract to its platform type (CSS custom properties, Compose `ColorScheme`, Swi
 one palette becomes one row of thirteen values instead of a hand-written block in four languages.
 
 **Prune the palettes.** Ten palettes is the real tax: each one multiplies every future contrast check,
-section accent, e-ink branch and screenshot review. Long run I would keep four — bobobooks (warm
+section accent, e-ink branch and screenshot review. Long run I would keep four — mochil (warm
 default), one cool (twilight and tide merged), e-ink, and the system/Material dynamic one for people
 who want OS colours. Fewer, better-tuned palettes read as a designed product; ten near-identical ones
 read as a settings page.
@@ -111,7 +111,7 @@ on density.
 4. Artwork wash from the loaded image (TV first, phone after, web last).
 5. Rebuild TV cards/focus/rail and phone gutters on the shared roles.
 
-## The theme set: five BoboBooks-original palettes, three of them mode-agnostic
+## The theme set: five Mochil-original palettes, three of them mode-agnostic
 
 Dropping the OS-named themes (ubuntu, manjaro, material) is right — they are borrowed brands, and
 they were never tuned for this app. Replacing ten near-variants with five deliberate ones.

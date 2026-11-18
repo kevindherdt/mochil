@@ -9,10 +9,10 @@ test('native select menus inherit explicit theme colors', async () => {
 
 test('default web palette is Espresso, with Parchment as its light twin', async () => {
   const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
-  assert.match(css, /data-palette="bobobooks".*data-theme="dark"/)
+  assert.match(css, /data-palette="mochil".*data-theme="dark"/)
   assert.match(css, /--bg:\s*#171513/)
   assert.match(css, /--surface:\s*#211e1b/)
-  assert.match(css, /data-palette="bobobooks".*data-theme="light"/)
+  assert.match(css, /data-palette="mochil".*data-theme="light"/)
   assert.match(css, /--bg:\s*#f4ede3/)
   assert.match(css, /--surface:\s*#fffbf4/)
   assert.match(css, /--accent:\s*#9c4522/)
@@ -20,7 +20,7 @@ test('default web palette is Espresso, with Parchment as its light twin', async 
 
 // Espresso ships a dark block and a light block; the other two keep one set of values.
 const palettes = [
-  { id: 'bobobooks', modes: ['dark', 'light'] },
+  { id: 'mochil', modes: ['dark', 'light'] },
   { id: 'kiln', modes: ['any'] },
   { id: 'paper', modes: ['any'] },
 ]
@@ -77,7 +77,9 @@ test('the Appearance picker offers only the four themes, and every one is define
   const controller = await readFile(new URL('../static/theme-controller.js', import.meta.url), 'utf8')
   const settings = await readFile(new URL('../static/theme-settings-template.js', import.meta.url), 'utf8')
   const offered = [...controller.match(/const palettes = new Set\(\[([^\]]*)\]/)[1].matchAll(/"([a-z]+)"/g)].map(match => match[1])
-  assert.deepEqual(offered.sort(), ['bobobooks', 'eink', 'kiln', 'paper'])
+  // Offered order is the picker's own order, so compare the sorted set: "mochil" now sorts after
+  // "kiln", where the old product name sorted first.
+  assert.deepEqual(offered.sort(), ['eink', 'kiln', 'mochil', 'paper'])
   for (const palette of offered) {
     assert.match(settings, new RegExp(`value="${palette}"`), `${palette} is missing from the picker`)
     assert.match(css, new RegExp(`data-palette="${palette}"\\]\\[data-theme`), `${palette} is not in theme-tokens.css`)

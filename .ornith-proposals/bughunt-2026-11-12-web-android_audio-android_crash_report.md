@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt — 2026-11-12 / internal/web
+# Mochil overnight bug-hunt — 2026-11-12 / internal/web
 
 ## Files read
 - internal/web/android_audio.go

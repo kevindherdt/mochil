@@ -48,10 +48,10 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 $("#shell-context").append($(".library-tools"));
 
 const libraryState = createLibraryState();
-let browseMode = localStorage.getItem("bobobooks-browse-by") || "series";
+let browseMode = localStorage.getItem("mochil-browse-by") || "series";
 if (!["discover", "series", "authors", "books"].includes(browseMode)) browseMode = "series";
-let seriesLayout = localStorage.getItem("bobobooks-series-layout") || "covers";
-let itemLayout = localStorage.getItem("bobobooks-item-layout") || "covers";
+let seriesLayout = localStorage.getItem("mochil-series-layout") || "covers";
+let itemLayout = localStorage.getItem("mochil-item-layout") || "covers";
 let collectionMode = false;
 let activeBucket = "";
 let bookCatalogue;
@@ -216,8 +216,8 @@ const publicationDestinations = createPublicationDestinations({
   getBrowseMode: () => browseMode, getCollectionMode: () => collectionMode,
   onSelect: destination => {
     collectionMode = destination === "collections";
-    if (!collectionMode) { browseMode = destination; activeBucket = ""; localStorage.setItem("bobobooks-browse-by", destination); }
-    renderAlphabet(); catalogueToolbar?.render(); loadCurrentView(); window.dispatchEvent(new Event("bobobooks:place"));
+    if (!collectionMode) { browseMode = destination; activeBucket = ""; localStorage.setItem("mochil-browse-by", destination); }
+    renderAlphabet(); catalogueToolbar?.render(); loadCurrentView(); window.dispatchEvent(new Event("mochil:place"));
   },
 });
 createThemeController({
@@ -255,7 +255,7 @@ viewRoute = createViewRoute({
   getPlace: () => ({ tab: collectionMode ? "collections" : browseMode, collection: collectionMode ? collectionsController.openId() : "", detail: collectionMode ? "" : (browseMode === "series" ? seriesCatalogue : browseMode === "authors" ? authorCatalogue : null)?.opened() || "" }),
   showLibrary: (id, place) => {
     collectionMode = place?.tab === "collections";
-    if (place?.tab && !collectionMode) { browseMode = place.tab; localStorage.setItem("bobobooks-browse-by", place.tab); }
+    if (place?.tab && !collectionMode) { browseMode = place.tab; localStorage.setItem("mochil-browse-by", place.tab); }
     collectionsController.openOnLoad(place?.collection); (place?.tab === "series" ? seriesCatalogue : authorCatalogue)?.openOnLoad(place?.tab === "series" || place?.tab === "authors" ? place.detail : "");
     libraryState.select(id);
     viewController.show("library");

@@ -111,7 +111,7 @@ Calibre-backed libraries.
    `internal/audio/progress.go`, `bookstats`/`bookcheck`/`filefacts`). Follow the
    same pattern; an in-place `WriteFile` loses data on crash.
 7. **e-ink CSS:** hardcoded `box-shadow` values bypass design tokens and smear on
-   e-ink panels. Use the tokens; see the `bobobooks-eink-ui` skill for the
+   e-ink panels. Use the tokens; see the `mochil-eink-ui` skill for the
    conventions.
 
 ## Deploy: `up -d` vs `up -d --build`
@@ -175,7 +175,7 @@ is "opened to look", not "being read".
 
 ## Conventions
 
-- One changelog note per day under `bobobooks changelog/YYYY-MM-DD.md` in the
+- One changelog note per day under `mochil changelog/YYYY-MM-DD.md` in the
   Obsidian vault, and a matching entry in `internal/changelog/changelog.json`.
 - Trust verified behaviour over comments: several packages carry stale comments
   about what the code used to do.

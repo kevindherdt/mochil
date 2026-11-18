@@ -97,7 +97,7 @@ func ApplyEPUB(path, backupPath string, changes map[string]string) error {
 	if err := createExclusiveBackup(path, backupPath, info.Mode()); err != nil {
 		return fmt.Errorf("create backup: %w", err)
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".bobobooks-repair-*.epub")
+	temporary, err := os.CreateTemp(filepath.Dir(path), ".mochil-repair-*.epub")
 	if err != nil {
 		return err
 	}
@@ -129,7 +129,7 @@ func RestoreEPUB(path, backupPath string) error {
 	if err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".bobobooks-restore-*.epub")
+	temporary, err := os.CreateTemp(filepath.Dir(path), ".mochil-restore-*.epub")
 	if err != nil {
 		return err
 	}

@@ -1,8 +1,8 @@
 // Mochil service worker: makes the app shell open instantly and explains
 // itself when the server can't be reached. It never caches API responses, book
 // files or anything personal.
-const SHELL = "bobobooks-shell-v1";
-const ASSETS = "bobobooks-assets-v1";
+const SHELL = "mochil-shell-v1";
+const ASSETS = "mochil-assets-v1";
 
 const offlinePage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Offline · Mochil</title><style>
 :root{color-scheme:dark light;--bg:#1f1b18;--text:#f4eee6;--muted:#b9aea2;--accent:#f09a72}
@@ -21,7 +21,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     // Only Mochil' own caches are ever removed; another app on this origin keeps its own.
     for (const name of await caches.keys()) {
-      if (name.startsWith("bobobooks-") && name !== SHELL && name !== ASSETS) await caches.delete(name);
+      if (name.startsWith("mochil-") && name !== SHELL && name !== ASSETS) await caches.delete(name);
     }
     await self.clients.claim();
   })());

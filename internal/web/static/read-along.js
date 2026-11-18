@@ -44,7 +44,7 @@ export function createReadAlong({ clips, base, order = [], currentFrame, current
   audio.preload = 'auto'
   let index = -1
   let playing = false
-  let speed = Number(localStorage.getItem('bobobooks-read-along-speed')) || 1
+  let speed = Number(localStorage.getItem('mochil-read-along-speed')) || 1
   let loadedSource = ''
 
   const frameDocument = () => { try { return currentFrame()?.document ?? null } catch { return null } }
@@ -185,7 +185,7 @@ export function createReadAlong({ clips, base, order = [], currentFrame, current
   function setSpeed(value) {
     speed = value
     audio.playbackRate = value
-    try { localStorage.setItem('bobobooks-read-along-speed', String(value)) } catch {}
+    try { localStorage.setItem('mochil-read-along-speed', String(value)) } catch {}
     if (speedButton) speedButton.textContent = `${value}×`
   }
   setSpeed(SPEEDS.includes(speed) ? speed : 1)

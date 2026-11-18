@@ -1,4 +1,4 @@
-appId: net.kdhmedia.bobobooks
+appId: net.kdhmedia.mochil
 # Run after connect.yaml, against a throwaway server whose config has a hermes block (see README).
 # Opens the assistant from the library menu, sends one message and waits for the answer.
 ---

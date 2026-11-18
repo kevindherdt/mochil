@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt — internal/catalog/overrides.go + overrides_transfer.go
+# Mochil overnight bug-hunt — internal/catalog/overrides.go + overrides_transfer.go
 
 ## Files read
 - /mnt/data/DEV/opds/internal/catalog/overrides.go (514 lines)

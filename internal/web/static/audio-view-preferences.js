@@ -26,17 +26,17 @@ export function createAudioViewPreferences({
     }
   }
 
-  const savedSort = kind => storage.getItem(`bobobooks-audio-sort-${kind}`)
+  const savedSort = kind => storage.getItem(`mochil-audio-sort-${kind}`)
   sort.onchange = () => {
     closeMenu()
-    storage.setItem(`bobobooks-audio-sort-${activeKind()}`, sort.value)
+    storage.setItem(`mochil-audio-sort-${activeKind()}`, sort.value)
     onSort()
   }
-  bind(podcastState, 'bobobooks-podcast-state', 'all', onPodcastState)
-  bind(podcastLayout, 'bobobooks-podcast-layout', 'covers', onPodcastLayout)
-  bind(musicLayout, 'bobobooks-music-layout', 'covers', onMusicLayout)
-  bind(audiobookSeriesLayout, 'bobobooks-audiobook-series-layout', 'covers', onAudiobookSeriesLayout)
-  bind(audiobookItemLayout, 'bobobooks-audiobook-item-layout', 'covers', onAudiobookItemLayout)
+  bind(podcastState, 'mochil-podcast-state', 'all', onPodcastState)
+  bind(podcastLayout, 'mochil-podcast-layout', 'covers', onPodcastLayout)
+  bind(musicLayout, 'mochil-music-layout', 'covers', onMusicLayout)
+  bind(audiobookSeriesLayout, 'mochil-audiobook-series-layout', 'covers', onAudiobookSeriesLayout)
+  bind(audiobookItemLayout, 'mochil-audiobook-item-layout', 'covers', onAudiobookItemLayout)
 
   return { closeMenu, savedSort }
 }

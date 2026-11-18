@@ -1,7 +1,7 @@
 // Puts the audio player bar back after the page is reloaded (coming back from the editor, a refresh, an installed
 // app that reopens): the track and what follows it come back paused, where they were. Browsers do not let a page
 // start sound on its own, so the person presses play.
-const KEY = 'bobobooks-audio-resume'
+const KEY = 'mochil-audio-resume'
 const MAX_AGE_MS = 6 * 60 * 60 * 1000
 const FOLLOWING = 40
 

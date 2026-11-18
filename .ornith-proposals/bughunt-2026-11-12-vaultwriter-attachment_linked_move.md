@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt — vaultwriter
+# Mochil overnight bug-hunt — vaultwriter
 
 ## Files read
 - internal/vaultwriter/attachment.go (full, 118 lines)

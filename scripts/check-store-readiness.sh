@@ -13,7 +13,7 @@ cd -- "$repository_root"
 readonly forbidden='suwayomi|tachidesk|tachiyomi|mihon|keiyoushi'
 readonly source_forbidden="$forbidden|DexClassLoader|PathClassLoader|proguard-extension-rules"
 readonly dependency_forbidden="$source_forbidden|jitpack\.io"
-readonly store_updater_forbidden='bobobooks-update\.apk|application/vnd\.android\.package-archive|Downloading update|Download and install|Install unknown apps'
+readonly store_updater_forbidden='mochil-update\.apk|application/vnd\.android\.package-archive|Downloading update|Download and install|Install unknown apps'
 readonly store_permission_forbidden='android\.permission\.(REQUEST_INSTALL_PACKAGES|QUERY_ALL_PACKAGES|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)'
 readonly deployment_identity_forbidden='([[:alnum:]-]+\.)*kdhmedia\.net'
 readonly main_manifest='android/app/src/main/AndroidManifest.xml'

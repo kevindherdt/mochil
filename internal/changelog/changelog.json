@@ -1,6 +1,18 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.3",
+   "date": "2026-11-18",
+   "new": [
+    "The magenta and cream mark you picked is the app icon, the sign-in screen and the TV banner."
+   ],
+   "changes": [
+    "The app can reach a server on your own network or over Tailscale. Plain http now works for private addresses; a public address still has to use https.",
+    "A Home the app could not open is fixed: the connect screen no longer refuses a perfectly good local address."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.2",
    "date": "2026-11-18",
@@ -37,7 +49,7 @@
     "The app is Mochil end to end: its saved settings, decrypted credentials, session names and the update file all use the new name instead of the old one."
    ],
    "fixed": [
-    "Nothing on the device still calls itself BoboBooks, so the rename does not leave a second set of keys behind. Because the names changed, this build signs the device in once more."
+    "Nothing on the device still calls itself Mochil, so the rename does not leave a second set of keys behind. Because the names changed, this build signs the device in once more."
    ]
   },
   {
@@ -302,12 +314,12 @@
    "version": "2026.11.111",
    "date": "2026-11-16",
    "changes": [
-    "Adding a library now starts with picking its folder. BoboBooks recognises a Calibre library by its database, works out what is inside (books, comics, video, audio or a Markdown vault) and suggests a name, so you can check one card instead of filling in five fields.",
+    "Adding a library now starts with picking its folder. Mochil recognises a Calibre library by its database, works out what is inside (books, comics, video, audio or a Markdown vault) and suggests a name, so you can check one card instead of filling in five fields.",
     "Online metadata is no longer a per-library choice: books, comics and manga use Hardcover when its token is saved and Open Library otherwise, movies, TV and anime use TMDB, and a vault or audio library gets none. Libraries you set by hand keep their choice.",
     "Modules has one Hardcover switch instead of three, with reading progress and ratings as options inside it. The two Hardcover/ISBN questions the Library editor can ask moved to Hermes → What she can do.",
-    "Library cards are shorter: preferred formats and folder layout sit under Advanced, while the switches that let BoboBooks write to your files stay visible.",
+    "Library cards are shorter: preferred formats and folder layout sit under Advanced, while the switches that let Mochil write to your files stay visible.",
     "Changing a library’s Content also clears an online-metadata choice that no longer fits it, so the change always saves.",
-    "The Metadata panel’s \"Used by\" line now names every library that will really use that provider, including libraries that let BoboBooks choose.",
+    "The Metadata panel’s \"Used by\" line now names every library that will really use that provider, including libraries that let Mochil choose.",
     "With no browsable folders configured on the server, \"Add a folder…\" falls back to a card whose path you can type instead of closing with nothing.",
     "A Hardcover option that is disabled because the main switch is off no longer announces itself as on to a screen reader."
    ]
@@ -750,7 +762,7 @@
    "version": "2026.11.89",
    "date": "2026-11-13",
    "changes": [
-    "Themes are now BoboBooks' own instead of named after operating systems: Espresso (default, with a warm light twin), Kiln, Nocturne, Paper and the e-ink device palette. Kiln, Nocturne and Paper look the same in light and dark mode because they define one look; Espresso keeps a daytime twin for anyone who wants the device switch to matter.",
+    "Themes are now Mochil' own instead of named after operating systems: Espresso (default, with a warm light twin), Kiln, Nocturne, Paper and the e-ink device palette. Kiln, Nocturne and Paper look the same in light and dark mode because they define one look; Espresso keeps a daytime twin for anyone who wants the device switch to matter.",
     "A theme saved by an older version is not lost: it wears the nearest of the five (Dusk, Twilight, Tide, Manjaro and Material become Kiln; Ember, Rosewood and Ubuntu become Espresso) instead of falling back to a blank look."
    ]
   },
@@ -759,7 +771,7 @@
    "version": "2026.11.120",
    "date": "2026-11-13",
    "changes": [
-    "The app now ships BoboBooks' own themes instead of ones named after operating systems: Espresso (the default, warm and dark, with a warm light twin for daytime), Kiln (a mid-tone that looks the same in any device mode), Nocturne (cool ink with violet) and Paper (flat and high contrast). E-ink keeps its own device palette."
+    "The app now ships Mochil' own themes instead of ones named after operating systems: Espresso (the default, warm and dark, with a warm light twin for daytime), Kiln (a mid-tone that looks the same in any device mode), Nocturne (cool ink with violet) and Paper (flat and high contrast). E-ink keeps its own device palette."
    ]
   },
   {
@@ -1217,7 +1229,7 @@
    "date": "2026-11-09",
    "new": [
     "KOReader plugin 1.11.0: a background (non-interactive) highlight sync that hits a conflict now shows a non-blocking toast instead of a modal dialog, avoiding an unnecessary full-screen repaint on e-ink while reading; interactive syncs still show the full message",
-    "KOReader plugin: the highlight popup now offers a 'Sync to BoboBooks' button to push that highlight's change immediately, without waiting for the usual debounce or background sync"
+    "KOReader plugin: the highlight popup now offers a 'Sync to Mochil' button to push that highlight's change immediately, without waiting for the usual debounce or background sync"
    ]
   },
   {
@@ -1351,7 +1363,7 @@
    "version": "2026.11.44",
    "date": "2026-11-09",
    "new": [
-    "The BoboBooks KOReader plugin can now stream a comic or manga chapter page by page, without downloading the archive first, using the same OPDS-PSE mechanism KOReader's own built-in OPDS browser uses: a Stream option appears next to Download when a library has page streaming enabled, and reopening a streamed book resumes at the last page read"
+    "The Mochil KOReader plugin can now stream a comic or manga chapter page by page, without downloading the archive first, using the same OPDS-PSE mechanism KOReader's own built-in OPDS browser uses: a Stream option appears next to Download when a library has page streaming enabled, and reopening a streamed book resumes at the last page read"
    ]
   },
   {
@@ -2038,7 +2050,7 @@
    "version": "2026.11.03",
    "date": "2026-11-03",
    "new": [
-    "Hermes chat (optional module): talk to your Hermes Agent from the website at /hermes, with streaming replies, stop, and a list of conversations. Hermes keeps the memory; BoboBooks only relays the chat and keeps the Hermes key on the server",
+    "Hermes chat (optional module): talk to your Hermes Agent from the website at /hermes, with streaming replies, stop, and a list of conversations. Hermes keeps the memory; Mochil only relays the chat and keeps the Hermes key on the server",
     "Switch it on in Settings → Modules after adding hermes.url and hermes.key to the config",
     "Only administrators can use the Hermes chat, and it talks to a separate Hermes profile (its own memory, no terminal or file tools) so your main Hermes is unaffected",
     "Settings has a Hermes tab: address, key (write-only), model, the assistant's name, and a persona you can start from a template and edit, with a Test connection button",

@@ -102,7 +102,7 @@ is HTTP PUT to the server — durable there via 1.1.
 
 ## 2. The remaining gap: `FixedLayoutLocalProgressStore.saveNow`
 
-File: `android/app/src/main/java/net/kdhmedia/bobobooks/reader/FixedLayoutLocalProgressStore.kt:17-22`
+File: `android/app/src/main/java/net/kdhmedia/mochil/reader/FixedLayoutLocalProgressStore.kt:17-22`
 
 ```kotlin
 fun save(progressKey: String, page: Int) {
@@ -143,7 +143,7 @@ use), keeping the exact same public API so `PdfReaderActivity` /
 `PdfProgressViewModel` / comic callers don't change:
 
 ```kotlin
-package net.kdhmedia.bobobooks.reader
+package net.kdhmedia.mochil.reader
 
 import android.content.Context
 import java.io.File
@@ -331,7 +331,7 @@ The corrected, compiling version below keeps the exact same public API
 straightforward temp-file + `fsync` + rename implementation:
 
 ```kotlin
-package net.kdhmedia.bobobooks.reader
+package net.kdhmedia.mochil.reader
 
 import android.content.Context
 import java.io.File

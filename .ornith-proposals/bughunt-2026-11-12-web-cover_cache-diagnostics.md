@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt (2026-11-12)
+# Mochil overnight bug-hunt (2026-11-12)
 
 ## Files read
 - internal/web/cover_cache.go (all 301 lines, top to bottom)

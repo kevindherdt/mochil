@@ -162,14 +162,14 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
 
   function removeSubtitleTracks() {
     video
-      .querySelectorAll("track[data-bobobooks]")
+      .querySelectorAll("track[data-mochil]")
       .forEach((track) => track.remove());
   }
 
   function setSubtitle(value) {
     const selected = String(value || "");
     subtitleSelect.value = selected;
-    video.querySelectorAll("track[data-bobobooks]").forEach((track) => {
+    video.querySelectorAll("track[data-mochil]").forEach((track) => {
       track.track.mode =
         track.dataset.stream === selected ? "showing" : "disabled";
     });
@@ -179,7 +179,7 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     removeSubtitleTracks();
     subtitles.forEach((trackInfo) => {
       const track = document.createElement("track");
-      track.dataset.bobobooks = "true";
+      track.dataset.mochil = "true";
       track.dataset.stream = String(trackInfo.index);
       track.kind = "subtitles";
       track.label = trackLabel(trackInfo, `Subtitle ${trackInfo.index}`);
@@ -355,10 +355,10 @@ export function createVideoPlayer({ document, $, escapeHTML, requestJSON }) {
     $("#track-menu").open = false;
   };
   const deviceID =
-    localStorage.getItem("bobobooks-video-device") ||
+    localStorage.getItem("mochil-video-device") ||
     crypto.randomUUID?.() ||
     `${Date.now()}-${Math.random()}`;
-  localStorage.setItem("bobobooks-video-device", deviceID);
+  localStorage.setItem("mochil-video-device", deviceID);
   const progress = createVideoProgress({ requestJSON, getActive: () => activeItem, getVideo: () => video, deviceID });
   const openProgress = createVideoOpenProgress(requestJSON);
   function saveProgress(force = false) {

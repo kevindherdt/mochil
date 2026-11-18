@@ -62,15 +62,15 @@ test('music destination state persists selection and restores its browsing conte
   await state.change()
   select.value = 'albums'
   await state.change()
-  assert.deepEqual(stored.at(-1), ['bobobooks-music-browse', 'albums'])
+  assert.deepEqual(stored.at(-1), ['mochil-music-browse', 'albums'])
   assert.deepEqual(calls.at(-1), { top: 160, behavior: 'auto' })
   state.select('tracks')
   state.selectSort('recent')
   assert.equal(select.value, 'tracks')
   assert.equal(sort.value, 'recent')
   assert.deepEqual(stored.slice(-2), [
-    ['bobobooks-music-browse', 'tracks'],
-    ['bobobooks-audio-sort-music', 'recent'],
+    ['mochil-music-browse', 'tracks'],
+    ['mochil-audio-sort-music', 'recent'],
   ])
 })
 

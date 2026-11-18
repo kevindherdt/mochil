@@ -1,4 +1,4 @@
-appId: net.kdhmedia.bobobooks
+appId: net.kdhmedia.mochil
 ---
 # Needs ./tv-preview.sh on. Home with a hero and rows when there is watch progress on the server.
 - launchApp

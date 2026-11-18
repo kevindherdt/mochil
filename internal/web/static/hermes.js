@@ -13,8 +13,8 @@ const $ = (selector) => document.querySelector(selector);
 const root = document.documentElement;
 const read = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* the server still has the chat */ } };
-const mode = read("bobobooks-theme-mode") || read("bobobooks-theme") || "system";
-root.dataset.palette = read("bobobooks-palette") || "bobobooks";
+const mode = read("mochil-theme-mode") || read("mochil-theme") || "system";
+root.dataset.palette = read("mochil-palette") || "mochil";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
 const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -56,8 +56,8 @@ const api = async (path, options) => {
 };
 const newId = () => "c" + crypto.randomUUID().replace(/-/g, "").slice(0, 24);
 
-const state = { features: {}, name: "Hermes", chats: [], current: read("bobobooks-hermes-current") || newId(), messages: [], abort: null,
-  voice: { on: read("bobobooks-hermes-speak") === "1", id: undefined, name: "", available: false } };
+const state = { features: {}, name: "Hermes", chats: [], current: read("mochil-hermes-current") || newId(), messages: [], abort: null,
+  voice: { on: read("mochil-hermes-speak") === "1", id: undefined, name: "", available: false } };
 // Which "Read aloud" button is playing, so it can say Stop and go back when the speech ends.
 let reading = null;
 const memory = createMemory({ document, $, api, name: () => state.name, onOpen: () => closeSide() });
@@ -165,7 +165,7 @@ function remove(chat, button) {
     return;
   }
   api(`/api/hermes/chats/${chat.id}`, { method: "DELETE" }).then(async () => {
-    if (chat.id === state.current) { state.current = newId(); state.messages = []; write("bobobooks-hermes-current", state.current); drawLog(); }
+    if (chat.id === state.current) { state.current = newId(); state.messages = []; write("mochil-hermes-current", state.current); drawLog(); }
     await refreshList();
   }).catch(() => { button.dataset.sure = ""; button.innerHTML = ICON.trash; });
 }
@@ -283,7 +283,7 @@ async function open(id) {
   speaker.stop();
   stopCards();
   state.current = id;
-  write("bobobooks-hermes-current", id);
+  write("mochil-hermes-current", id);
   closeSide();
   drawList();
   try { state.messages = (await api(`/api/hermes/chats/${id}`)).messages; } catch (error) { state.messages = []; setState("bad", error.message); }
@@ -294,7 +294,7 @@ function startChat() {
   if (state.abort) return;
   speaker.stop();
   state.current = newId(); state.messages = [];
-  write("bobobooks-hermes-current", state.current);
+  write("mochil-hermes-current", state.current);
   closeSide(); drawList(); drawLog(); $("#hm-input").focus();
 }
 
@@ -399,7 +399,7 @@ $("#hm-voice-pick").onchange = async (event) => {
 function setupTalk() {
   const mic = $("#hm-mic");
   mic.hidden = !(state.voice.available && state.voice.listen);
-  for (const [id, key] of [["#hm-hands", "bobobooks-hermes-hands"], ["#hm-barge", "bobobooks-hermes-barge"]]) {
+  for (const [id, key] of [["#hm-hands", "mochil-hermes-hands"], ["#hm-barge", "mochil-hermes-barge"]]) {
     const box = $(id);
     box.disabled = mic.hidden;
     box.checked = read(key) === "1";
@@ -436,8 +436,8 @@ function setupTalk() {
 function voiceMode(on) {
   if (on) {
     state.voice.on = state.voice.available; $("#hm-speak").checked = state.voice.on;
-    write("bobobooks-hermes-speak", state.voice.on ? "1" : "0");
-    if (!$("#hm-hands").disabled) { $("#hm-hands").checked = true; write("bobobooks-hermes-hands", "1"); }
+    write("mochil-hermes-speak", state.voice.on ? "1" : "0");
+    if (!$("#hm-hands").disabled) { $("#hm-hands").checked = true; write("mochil-hermes-hands", "1"); }
     unlock(); speaker.warm();
     stage.setStatus(talk ? "Tap to talk" : "Reading her answers aloud");
     stage.caption("");
@@ -448,7 +448,7 @@ function voiceMode(on) {
 }
 $("#hm-speak").onchange = (event) => {
   state.voice.on = event.target.checked;
-  write("bobobooks-hermes-speak", state.voice.on ? "1" : "0");
+  write("mochil-hermes-speak", state.voice.on ? "1" : "0");
   if (state.voice.on) { unlock(); speaker.warm(); } else speaker.stop();
 };
 

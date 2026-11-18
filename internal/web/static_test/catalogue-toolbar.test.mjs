@@ -64,7 +64,7 @@ function fixture({ vault = false, video = false, audio = false, documents = fals
       selected: () => state.selected,
       select: (value) => {
         state.selected = value;
-        saved["bobobooks-library"] = value;
+        saved["mochil-library"] = value;
       },
     },
     getCollectionMode: () => state.collection,
@@ -99,7 +99,7 @@ test("library selection clears collections, persists, and reloads", () => {
   });
   assert.equal(state.selected, "manga");
   assert.equal(state.collection, false);
-  assert.equal(saved["bobobooks-library"], "manga");
+  assert.equal(saved["mochil-library"], "manga");
   assert.equal(calls.at(-1), "load");
 });
 
@@ -111,8 +111,8 @@ test("one layout switch sets groups and books together, persists, and reloads on
   buttons[1].onclick();
   assert.equal(state.seriesLayout, "list");
   assert.equal(state.itemLayout, "list");
-  assert.equal(saved["bobobooks-series-layout"], "list");
-  assert.equal(saved["bobobooks-item-layout"], "list");
+  assert.equal(saved["mochil-series-layout"], "list");
+  assert.equal(saved["mochil-item-layout"], "list");
   assert.deepEqual(calls, ["load"]);
   assert.deepEqual(buttons.map((button) => button.pressed), ["false", "true"]);
 });

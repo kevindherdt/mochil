@@ -1,4 +1,4 @@
-# BoboBooks Overnight Bug-Hunt — internal/catalog
+# Mochil Overnight Bug-Hunt — internal/catalog
 
 - **Date:** 2026-11-12
 - **Files read:** `internal/catalog/epub_metadata.go` (268 lines, all), `internal/catalog/inference.go` (131 lines, all)

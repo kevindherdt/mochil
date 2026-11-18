@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-project="bobobooks-install-smoke-$$"
-port="${BOBOBOOKS_SMOKE_PORT:-18101}"
+project="mochil-install-smoke-$$"
+port="${MOCHIL_SMOKE_PORT:-18101}"
 page="$(mktemp)"
 settings="$(mktemp)"
 config_root="$(mktemp -d)"
@@ -22,7 +22,7 @@ attempt=0
 while [ "$attempt" -lt 30 ]; do
   if curl -fsS "http://127.0.0.1:$port/healthz" >/dev/null &&
      curl -fsS "http://127.0.0.1:$port/" -o "$page" &&
-     grep -q '<title>BoboBooks</title>' "$page" &&
+     grep -q '<title>Mochil</title>' "$page" &&
      grep -q 'id="settings-view"' "$page"; then
     container_id="$(MOCHIL_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" ps -q mochil)"
     restart_count="$(docker inspect --format '{{.RestartCount}}' "$container_id")"
@@ -36,7 +36,7 @@ while [ "$attempt" -lt 30 ]; do
     fi
     runtime_uid="$(docker exec "$container_id" awk '/^Uid:/{print $2}' /proc/1/status)"
     if [ "$runtime_uid" -ne 1000 ]; then
-      printf '%s\n' "BoboBooks did not drop to its unprivileged runtime user." >&2
+      printf '%s\n' "Mochil did not drop to its unprivileged runtime user." >&2
       exit 1
     fi
     printf '%s\n' "Clean Compose installation is healthy and serves first-run setup on port $port."
@@ -67,7 +67,7 @@ while [ "$attempt" -lt 30 ]; do
   if curl -fsS "http://127.0.0.1:$port/healthz" >/dev/null &&
      curl -fsS "http://127.0.0.1:$port/" -o "$page" &&
      curl -fsS "http://127.0.0.1:$port/api/settings" -o "$settings" &&
-     grep -q '<title>BoboBooks</title>' "$page" &&
+     grep -q '<title>Mochil</title>' "$page" &&
      grep -q 'id="settings-view"' "$page" &&
      grep -Eq '"id"[[:space:]]*:[[:space:]]*"removed-library"' "$settings"; then
     container_id="$(MOCHIL_CONFIG_PATH="$config_root" docker compose --env-file /dev/null -f compose.yaml -p "$project" ps -q mochil)"

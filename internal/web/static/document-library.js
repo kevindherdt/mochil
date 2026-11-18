@@ -43,16 +43,16 @@ export function createDocumentLibrary({
   let renderVaultMarkdown = () => "";
   let resolveVaultPage = () => null;
   const vaultWidth = () =>
-    localStorage.getItem("bobobooks-vault-width") === "wide"
+    localStorage.getItem("mochil-vault-width") === "wide"
       ? "wide"
       : "centered";
   let vaultSidebarOpen =
-    localStorage.getItem("bobobooks-vault-sidebar") !== "closed";
+    localStorage.getItem("mochil-vault-sidebar") !== "closed";
   const phoneLayout = () => globalThis.matchMedia?.("(max-width: 760px)").matches === true;
   function setVaultSidebar(workspace, open, remember = true) {
     workspace.dataset.sidebar = open ? "open" : "closed";
     vaultSidebarOpen = open;
-    if (remember) localStorage.setItem("bobobooks-vault-sidebar", open ? "open" : "closed");
+    if (remember) localStorage.setItem("mochil-vault-sidebar", open ? "open" : "closed");
     workspace.querySelectorAll("[data-vault-sidebar]").forEach((button) => {
       button.setAttribute("aria-expanded", String(open));
       button.setAttribute("aria-label", `${open ? "Collapse" : "Open"} vault sidebar`);
@@ -414,16 +414,16 @@ export function createDocumentLibrary({
     }
   }
   $("#document-sort").value =
-    localStorage.getItem("bobobooks-document-sort") || "title";
+    localStorage.getItem("mochil-document-sort") || "title";
   $("#document-sort").onchange = () => {
-    localStorage.setItem("bobobooks-document-sort", $("#document-sort").value);
+    localStorage.setItem("mochil-document-sort", $("#document-sort").value);
     load(library, search, true);
   };
   $("#document-layout").value =
-    localStorage.getItem("bobobooks-document-layout") || "covers";
+    localStorage.getItem("mochil-document-layout") || "covers";
   $("#document-layout").onchange = () => {
     localStorage.setItem(
-      "bobobooks-document-layout",
+      "mochil-document-layout",
       $("#document-layout").value,
     );
     $("#view-menu").open = false;

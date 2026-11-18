@@ -13,7 +13,7 @@ CommitReview, wrapCommitRollback, ApplyEPUBBatch, ApplyEPUB, RestoreEPUB, Prefli
 No bug found.
 
 ## What I ruled out (trigger-sequence checks)
-- ApplyEPUB temp-file leak / double-remove: after successful `os.Rename(temporaryPath, path)` the deferred `os.Remove(temporaryPath)` runs on an already-moved file and returns ENOENT, whose discarded return value is harmless. No leak; no panic. Confirmed by TestApplyEPUBKeepsTheBooksFilePermissions, which asserts zero leftover `.bobobooks-*` files after a successful repair.
+- ApplyEPUB temp-file leak / double-remove: after successful `os.Rename(temporaryPath, path)` the deferred `os.Remove(temporaryPath)` runs on an already-moved file and returns ENOENT, whose discarded return value is harmless. No leak; no panic. Confirmed by TestApplyEPUBKeepsTheBooksFilePermissions, which asserts zero leftover `.mochil-*` files after a successful repair.
 - nil-deref on Lstat failure: `if err != nil || !info.Mode().IsRegular() || ...` short-circuits on `err != nil` (Go `||`), so `info.Mode()` is never touched when Lstat fails. Same pattern in PreflightEPUB.
 - Rollback ordering in CommitReview: MarkApplied failure invokes undoOverrides() then rollbackSource(); overrides-not-yet-applied path returns before assigning a real undoOverrides (defaults to no-op). TestCommitReviewRollsBackEveryLayerWhenJobCannotCommit verifies source rollback fires exactly once and the override is rolled back.
 - Batch rollback reverse iteration: `for index := len(applied) - 1; index >= 0; index--` restores applied targets in reverse (LIFO) order; only targets whose ApplyEPUB returned nil are in `applied`, so a failed target is never restored-and-mangled.

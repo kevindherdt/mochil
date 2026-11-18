@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'bobobooks-book-sort'
+const STORAGE_KEY = 'mochil-book-sort'
 const OPTIONS = [['', 'Title (A–Z)'], ['author', 'Author'], ['series', 'Series'], ['recent', 'Recently added']]
 
 export function readBookSort(storage = globalThis.localStorage) {

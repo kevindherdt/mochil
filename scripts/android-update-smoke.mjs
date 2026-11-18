@@ -49,7 +49,7 @@ for (const category of ['fixes', 'performance', 'improvements']) {
 }
 const download = await request(metadata.download_url, { headers });
 assert.equal(download.status, 200);
-assert.equal(download.headers.get('X-BoboBooks-App-Version'), version);
+assert.equal(download.headers.get('X-Mochil-App-Version'), version);
 assert.equal(download.headers.get('Content-Type'), 'application/vnd.android.package-archive');
 const receivedHash = createHash('sha256');
 let receivedBytes = 0;

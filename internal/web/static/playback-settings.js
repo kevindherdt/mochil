@@ -30,16 +30,16 @@ export function createPlaybackSettings({ document, $, onDirty = () => {} }) {
       subtitles.addEventListener("input", onDirty);
       wifiQuality.addEventListener("input", onDirty);
       mobileQuality.addEventListener("input", onDirty);
-      wifiQuality.addEventListener("change", () => globalThis.localStorage?.setItem('bobobooks-playback-wifi-quality', wifiQuality.value));
-      mobileQuality.addEventListener("change", () => globalThis.localStorage?.setItem('bobobooks-playback-mobile-quality', mobileQuality.value));
+      wifiQuality.addEventListener("change", () => globalThis.localStorage?.setItem('mochil-playback-wifi-quality', wifiQuality.value));
+      mobileQuality.addEventListener("change", () => globalThis.localStorage?.setItem('mochil-playback-mobile-quality', mobileQuality.value));
     },
     load(settings) {
       audio.value = settings?.audio_language || "";
       subtitles.value = settings?.subtitle_language || "off";
       wifiQuality.value = normalizePlaybackQuality(settings?.wifi_quality, 'maximum');
       mobileQuality.value = normalizePlaybackQuality(settings?.mobile_quality, 'high');
-      globalThis.localStorage?.setItem('bobobooks-playback-wifi-quality', wifiQuality.value);
-      globalThis.localStorage?.setItem('bobobooks-playback-mobile-quality', mobileQuality.value);
+      globalThis.localStorage?.setItem('mochil-playback-wifi-quality', wifiQuality.value);
+      globalThis.localStorage?.setItem('mochil-playback-mobile-quality', mobileQuality.value);
     },
     write(settings) {
       settings.playback = playbackSettingsValue(audio.value, subtitles.value, wifiQuality.value, mobileQuality.value);

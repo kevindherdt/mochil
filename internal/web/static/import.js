@@ -8,13 +8,13 @@ const remember = (key, value) => { try { localStorage.setItem(key, value); } cat
 const recall = (key) => { try { return localStorage.getItem(key); } catch (_) { return null; } };
 
 const root = document.documentElement;
-const mode = recall("bobobooks-theme-mode") || recall("bobobooks-theme") || "system";
-root.dataset.palette = recall("bobobooks-palette") || "bobobooks";
+const mode = recall("mochil-theme-mode") || recall("mochil-theme") || "system";
+root.dataset.palette = recall("mochil-palette") || "mochil";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
 
 const state = {
-  libraries: [], library: "", naming: recall("bobobooks-import-naming") || "default", into: recall("bobobooks-import-into") || "", destinations: [], dest: {}, hideCopied: recall("bobobooks-import-hide-copied") === "1", filter: "fresh",
+  libraries: [], library: "", naming: recall("mochil-import-naming") || "default", into: recall("mochil-import-into") || "", destinations: [], dest: {}, hideCopied: recall("mochil-import-hide-copied") === "1", filter: "fresh",
   rows: [], cursor: "", scanned: 0, enabled: true, loading: false,
   sort: { key: "", dir: "asc" }, managed: { directory: "", library: null }, selected: new Set(), anchor: "", edits: {}, targets: {}, copied: new Set(), focus: { row: 0, col: 0 }, editing: false,
 };
@@ -350,12 +350,12 @@ $("#im-head").addEventListener("click", (event) => {
   render();
 });
 $("#im-copy").addEventListener("click", review);
-$("#im-hide-copied").addEventListener("change", (event) => { state.hideCopied = event.target.checked; remember("bobobooks-import-hide-copied", state.hideCopied ? "1" : "0"); render(); });
+$("#im-hide-copied").addEventListener("change", (event) => { state.hideCopied = event.target.checked; remember("mochil-import-hide-copied", state.hideCopied ? "1" : "0"); render(); });
 $("#im-clear").addEventListener("click", () => { state.selected = new Set(); render(); });
-$("#im-library").addEventListener("change", (event) => { state.library = event.target.value; remember("bobobooks-import-library", state.library); state.rows = []; state.cursor = ""; state.selected = new Set(); load(); });
+$("#im-library").addEventListener("change", (event) => { state.library = event.target.value; remember("mochil-import-library", state.library); state.rows = []; state.cursor = ""; state.selected = new Set(); load(); });
 $("#im-into").addEventListener("change", async (event) => {
   if (event.target.value === "__new") { event.target.value = state.into; await newLibrary(); return; }
-  state.into = event.target.value; remember("bobobooks-import-into", state.into);
+  state.into = event.target.value; remember("mochil-import-into", state.into);
   render();
 });
 $("#im-send").addEventListener("click", async () => {
@@ -375,7 +375,7 @@ async function newLibrary() {
     try { created = await api("/api/metadata/editor/import-library", { method: "POST", body: { name: $("#im-new-name").value } }); return ""; } catch (error) { return error.message; }
   });
   if (!created) return;
-  remember("bobobooks-import-into", created.id);
+  remember("mochil-import-into", created.id);
   if (!created.restart_required) {
     // the server applied it at once: use the new library as the default and go on
     state.into = created.id; state.rows = []; state.cursor = ""; state.selected = new Set();
@@ -395,7 +395,7 @@ async function newLibrary() {
 }
 $("#im-naming").addEventListener("change", (event) => {
   if (Object.keys(state.edits).length && !confirm("Changing the layout recalculates every name. Your edits to titles and authors stay.")) { event.target.value = state.naming; return; }
-  state.naming = event.target.value; remember("bobobooks-import-naming", state.naming); state.targets = {}; state.rows = []; state.cursor = ""; load();
+  state.naming = event.target.value; remember("mochil-import-naming", state.naming); state.targets = {}; state.rows = []; state.cursor = ""; load();
 });
 window.addEventListener("beforeunload", (event) => { if (Object.keys(state.edits).length) event.preventDefault(); });
 
@@ -404,7 +404,7 @@ async function start() {
   try {
     state.libraries = (await api("/api/libraries")).filter((library) => PUBLICATION_KINDS.has(library.kind));
   } catch (error) { status(`Could not load libraries: ${error.message}`); return; }
-  const wanted = recall("bobobooks-import-library");
+  const wanted = recall("mochil-import-library");
   state.library = state.libraries.some((library) => library.id === wanted) ? wanted : (state.libraries.find((library) => library.id === "light-novels") || state.libraries[0] || {}).id || "";
   $("#im-library").innerHTML = '<option value="">(nothing)</option>' + state.libraries.map((library) => `<option value="${escapeHTML(library.id)}">${escapeHTML(library.name)}</option>`).join("");
   $("#im-library").value = state.library;

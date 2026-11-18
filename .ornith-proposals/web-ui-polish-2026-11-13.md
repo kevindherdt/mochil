@@ -6,7 +6,7 @@ Visual improvements found in the web review, not yet done. Nothing here is a bro
 
 Screenshot: the wiki library open on a note, toolbar row above the document.
 
-- The toolbar squeezes three groups into one row: a left cluster of five icon buttons (sidebar, search, filter, download, folder), the breadcrumb `wiki / bobobooks changelog`, and a right cluster (`Publish`, `Edit`, download) that sits flush against the window edge with no right margin.
+- The toolbar squeezes three groups into one row: a left cluster of five icon buttons (sidebar, search, filter, download, folder), the breadcrumb `wiki / mochil changelog`, and a right cluster (`Publish`, `Edit`, download) that sits flush against the window edge with no right margin.
 - Search appears twice within the first screen — once in the masthead, once in the document toolbar — with no visual difference to say which searches the note and which the library.
 - The icon buttons have uneven horizontal rhythm (funnel/download/folder are closer together than the first two) and no separator from the breadcrumb, so the row reads as one crowded strip rather than grouped controls.
 - Actions sit at the very edge: at this width `Publish` is ~10px from the window edge, so on any window narrower than the screenshot the right cluster is the first thing to crowd the breadcrumb.

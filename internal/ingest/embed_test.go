@@ -107,7 +107,7 @@ func TestEmbeddingReplacesTheFieldsAndKeepsEverythingElse(t *testing.T) {
 	if reader.File[0].Name != "mimetype" || reader.File[0].Method != zip.Store {
 		t.Fatalf("mimetype must stay first and stored: %s %d", reader.File[0].Name, reader.File[0].Method)
 	}
-	if leftovers, _ := filepath.Glob(filepath.Join(managed, "Series", ".bobobooks-embed-*")); len(leftovers) != 0 {
+	if leftovers, _ := filepath.Glob(filepath.Join(managed, "Series", ".mochil-embed-*")); len(leftovers) != 0 {
 		t.Fatalf("temporary files left behind: %v", leftovers)
 	}
 	// embedding again does not pile up duplicates

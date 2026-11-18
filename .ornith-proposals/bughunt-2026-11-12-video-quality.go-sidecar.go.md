@@ -1,4 +1,4 @@
-# BoboBooks Bug-Hunt — 2026-11-12 — internal/video
+# Mochil Bug-Hunt — 2026-11-12 — internal/video
 
 ## Files read
 - `internal/video/quality.go` (full, 99 lines)

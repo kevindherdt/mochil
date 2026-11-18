@@ -1,6 +1,6 @@
 # Emulator checks (Maestro)
 
-Flows run against a throwaway BoboBooks server on the host, not a real library.
+Flows run against a throwaway Mochil server on the host, not a real library.
 
 1. Start the emulator: `bash /root/start-android.sh` and wait for `sys.boot_completed`.
 2. Serve a test server on `127.0.0.1:18097` and an HTTPS front on `127.0.0.1:18443` whose

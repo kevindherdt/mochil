@@ -1,6 +1,6 @@
 # Bug-hunt proposals — 2026-11-13
 
-Scope: read-only review of BoboBooks, commit d6b9605. No application fixes made. Findings below need regression tests and fix review before implementation. Parser probes ran against copies of source in scratch, not the complete production request path; production routing was inspected separately.
+Scope: read-only review of Mochil, commit d6b9605. No application fixes made. Findings below need regression tests and fix review before implementation. Parser probes ran against copies of source in scratch, not the complete production request path; production routing was inspected separately.
 
 ## RTF extraction corrupts non-Western text and supplementary characters — FIXED in e4e2e8f (code pages) and 2b06289 (surrogates)
 

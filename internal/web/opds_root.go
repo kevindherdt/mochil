@@ -80,7 +80,7 @@ func (m *multiServer) opdsContinue(w http.ResponseWriter, r *http.Request) {
 		books = append(books, book)
 		items = append(items, item{library: library, book: book, position: position})
 	}
-	feed := m.root.feed("Continue Reading", "urn:bobobooks:continue-reading", books)
+	feed := m.root.feed("Continue Reading", "urn:mochil:continue-reading", books)
 	for _, current := range items {
 		authors := make([]Person, 0, len(current.book.Authors))
 		for _, author := range current.book.Authors {
@@ -90,7 +90,7 @@ func (m *multiServer) opdsContinue(w http.ResponseWriter, r *http.Request) {
 		href := m.root.href("/books/" + url.PathEscape(current.library.ID) + "/" + current.book.ID + "/" + url.PathEscape(name))
 		progress := strconv.Itoa(int(math.Round(current.position.Fraction*100))) + "% read"
 		feed.Entries = append(feed.Entries, Entry{
-			ID: "urn:bobobooks:book:" + current.library.ID + ":" + current.book.ID, Title: current.book.Title,
+			ID: "urn:mochil:book:" + current.library.ID + ":" + current.book.ID, Title: current.book.Title,
 			Updated: time.UnixMilli(current.position.UpdatedAt).UTC().Format(time.RFC3339), Authors: authors,
 			Content: Content{Type: "text", Text: progress},
 			Links:   []Link{{Rel: acquisitionRel, Href: href, Type: current.book.MediaType, Title: "Download"}},

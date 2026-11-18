@@ -1,4 +1,4 @@
-# BoboBooks Overnight Bug-hunt — 2026-11-12
+# Mochil Overnight Bug-hunt — 2026-11-12
 
 ## Files read
 - internal/metadata/apply_plan.go (all 111 lines)

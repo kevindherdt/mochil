@@ -1,4 +1,4 @@
-# BoboBooks Bug-Hunt — 2026-11-12
+# Mochil Bug-Hunt — 2026-11-12
 
 ## Files read
 - internal/web/external_library_http.go

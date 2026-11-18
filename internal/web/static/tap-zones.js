@@ -14,7 +14,7 @@ export function tapAction(zones, x, width, rightToLeft = false) {
 
 export function savedTapZones(storage) {
   try {
-    const saved = storage.getItem("bobobooks-tap-zones");
+    const saved = storage.getItem("mochil-tap-zones");
     return tapZoneChoices.includes(saved) ? saved : "edges";
   } catch { return "edges"; }
 }

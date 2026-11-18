@@ -1,4 +1,4 @@
-# BoboBooks Bug-Hunt — internal/audio/probe.go + quality.go
+# Mochil Bug-Hunt — internal/audio/probe.go + quality.go
 
 ## Files read
 - /mnt/data/DEV/opds/internal/audio/probe.go (221 lines, all pages)

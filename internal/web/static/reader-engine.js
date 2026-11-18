@@ -1,7 +1,7 @@
 // Which engine opens EPUBs: Readium (the default) or the classic reader, kept as a hidden escape
 // hatch: there is no Settings row for it, but ?engine=classic (or a previously saved choice) still works.
 import { highlightColor, highlightColors, highlightKey } from "./read-along-colors.js?v=1";
-export const engineKey = "bobobooks-reader-engine";
+export const engineKey = "mochil-reader-engine";
 const engines = new Set(["classic", "readium"]);
 
 export function readerEngine(storage, search = "") {

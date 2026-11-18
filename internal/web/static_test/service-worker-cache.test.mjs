@@ -36,9 +36,9 @@ test("slow navigation waits for the server rather than producing an offline page
 
 test("network failure serves the cached shell only for the root route", async () => {
   const { listeners, store, cacheOf } = load(async () => { throw new Error("offline"); });
-  cacheOf("bobobooks-shell-v1");
+  cacheOf("mochil-shell-v1");
   const shell = new Response("shell");
-  store.get("bobobooks-shell-v1").set("/", shell);
+  store.get("mochil-shell-v1").set("/", shell);
   async function navigate(path) {
     let answer;
     listeners.fetch({ request: { method: "GET", url: `https://books.test${path}`, mode: "navigate" }, respondWith: p => { answer = p; } });
@@ -58,11 +58,11 @@ test("server authentication responses pass through unchanged", async () => {
 
 test("activation removes only Mochil caches that are no longer current", async () => {
   const { listeners, store, cacheOf } = load();
-  for (const name of ["bobobooks-shell-v1", "bobobooks-assets-v1", "bobobooks-assets-v0", "another-app-cache"]) cacheOf(name);
+  for (const name of ["mochil-shell-v1", "mochil-assets-v1", "mochil-assets-v0", "another-app-cache"]) cacheOf(name);
   let done;
   listeners.activate({ waitUntil: (promise) => { done = promise; } });
   await done;
-  assert.deepEqual([...store.keys()].sort(), ["another-app-cache", "bobobooks-assets-v1", "bobobooks-shell-v1"]);
+  assert.deepEqual([...store.keys()].sort(), ["another-app-cache", "mochil-assets-v1", "mochil-shell-v1"]);
 });
 
 test("the asset cache stays bounded and keeps the newest bundles", async () => {
@@ -74,7 +74,7 @@ test("the asset cache stays bounded and keeps the newest bundles", async () => {
     await answered;
   }
   await Promise.all(waits);
-  const urls = [...store.get("bobobooks-assets-v1").keys()];
+  const urls = [...store.get("mochil-assets-v1").keys()];
   assert.equal(urls.length, 300);
   assert.ok(urls.at(-1).endsWith("app-319.js"));
   assert.ok(!urls.some((url) => url.endsWith("app-0.js")));

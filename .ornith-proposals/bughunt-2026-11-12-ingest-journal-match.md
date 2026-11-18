@@ -1,4 +1,4 @@
-# BoboBooks Bug-Hunt — 2026-11-12
+# Mochil Bug-Hunt — 2026-11-12
 
 ## Files read
 - `/mnt/data/DEV/opds/internal/ingest/journal.go` (full, 205 lines)

@@ -177,7 +177,7 @@ export function createSettings({
       settingsBack.hidden = true;
       // Nothing to save until a page with fields is open.
       $(".settings-save").hidden = true;
-      try { sessionStorage.removeItem("bobobooks-settings-tab"); } catch { /* private mode */ }
+      try { sessionStorage.removeItem("mochil-settings-tab"); } catch { /* private mode */ }
     };
     const openSettingsPage = (button) => {
       settingsView.dataset.settingsPage = button.dataset.settingsTab;
@@ -194,14 +194,14 @@ export function createSettings({
       );
       settingsBack.hidden = false;
       settingsView.scrollIntoView?.({ block: "start" });
-      try { sessionStorage.setItem("bobobooks-settings-tab", button.dataset.settingsTab); } catch { /* private mode */ }
+      try { sessionStorage.setItem("mochil-settings-tab", button.dataset.settingsTab); } catch { /* private mode */ }
     };
     $$("[data-settings-tab]").forEach(
       (button) => (button.onclick = () => openSettingsPage(button)),
     );
     settingsBack.onclick = showSettingsIndex;
     try {
-      const remembered = sessionStorage.getItem("bobobooks-settings-tab");
+      const remembered = sessionStorage.getItem("mochil-settings-tab");
       const target = remembered && $(`[data-settings-tab="${CSS.escape(settingsTabFor(remembered))}"]`);
       if (target) openSettingsPage(target);
       else showSettingsIndex();

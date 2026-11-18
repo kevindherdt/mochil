@@ -1,4 +1,4 @@
-# BoboBooks Bug-Hunt — internal/audio playlist (2026-11-12)
+# Mochil Bug-Hunt — internal/audio playlist (2026-11-12)
 
 ## Files read
 - `/mnt/data/DEV/opds/internal/audio/playlist_create.go` (37 lines, full)

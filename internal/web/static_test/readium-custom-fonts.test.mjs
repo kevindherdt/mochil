@@ -4,7 +4,7 @@ import { createCustomFontManager } from '../static/readium-custom-fonts.js'
 import { loadReaderSettings } from '../static/reader-settings.js'
 
 test('custom font selection is restored only for safe generated identifiers', () => {
-  const storage = { getItem(key) { return key === 'bobobooks-readium-settings' ? JSON.stringify({fontFamily: 'BoboFont0123456789abcdef'}) : null } }
+  const storage = { getItem(key) { return key === 'mochil-readium-settings' ? JSON.stringify({fontFamily: 'BoboFont0123456789abcdef'}) : null } }
   assert.equal(loadReaderSettings(storage).fontFamily, 'BoboFont0123456789abcdef')
 })
 

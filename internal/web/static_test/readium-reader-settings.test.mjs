@@ -6,14 +6,14 @@ test('reading settings expose layout and typography controls and persist indepen
   const html = await readFile(new URL('../static/reader-readium.html', import.meta.url), 'utf8')
   for (const id of ['reading-flow', 'reading-font', 'reading-line-height', 'reading-margin', 'reading-theme']) assert.ok(html.includes(`id="${id}"`), `${id} is available`)
   const { loadReaderSettings, saveReaderSettings, readiumPreferences } = await import('../static/reader-settings.js')
-  const data = new Map([['bobobooks-readium-font-size', '1.2'], ['bobobooks-position:books:1', 'saved-position']])
+  const data = new Map([['mochil-readium-font-size', '1.2'], ['mochil-position:books:1', 'saved-position']])
   const storage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) }
   const initial = loadReaderSettings(storage)
   assert.equal(initial.fontSize, 1.2)
   const changed = { ...initial, flow: 'scrolled', fontFamily: 'sans-serif', lineHeight: 1.8, pageGutter: 24, theme: 'sepia' }
   saveReaderSettings(storage, changed)
   assert.deepEqual(loadReaderSettings(storage), changed)
-  assert.equal(data.get('bobobooks-position:books:1'), 'saved-position')
+  assert.equal(data.get('mochil-position:books:1'), 'saved-position')
   const prefs = readiumPreferences(changed, 'dark')
   assert.equal(prefs.scroll, true)
   assert.equal(prefs.fontFamily, 'sans-serif')

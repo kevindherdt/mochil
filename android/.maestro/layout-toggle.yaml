@@ -1,5 +1,5 @@
 # The header cover/list button must alternate its label on every tap (it once kept a stale copy). Run against the e2e server after connect.yaml.
-appId: net.kdhmedia.bobobooks
+appId: net.kdhmedia.mochil
 ---
 - tapOn:
     point: "17%,7%"

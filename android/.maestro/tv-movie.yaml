@@ -1,4 +1,4 @@
-appId: net.kdhmedia.bobobooks
+appId: net.kdhmedia.mochil
 ---
 # Needs ./tv-preview.sh on. Movies from the rail: open one to its detail page, then Back to the shelf.
 - launchApp

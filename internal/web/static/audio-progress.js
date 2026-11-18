@@ -12,8 +12,8 @@ export function startPosition(item) {
 }
 
 export function createAudioProgress({ requestJSON, getActive, getAudio, storage = localStorage, cryptoObject = crypto }) {
-  const deviceID = storage.getItem('bobobooks-audio-device') || cryptoObject.randomUUID?.() || `${Date.now()}-${Math.random()}`
-  storage.setItem('bobobooks-audio-device', deviceID)
+  const deviceID = storage.getItem('mochil-audio-device') || cryptoObject.randomUUID?.() || `${Date.now()}-${Math.random()}`
+  storage.setItem('mochil-audio-device', deviceID)
   let lastSaved = -1, generation = 0, claimGeneration = 0
   const ownership = createPassiveProgressOwnership()
 

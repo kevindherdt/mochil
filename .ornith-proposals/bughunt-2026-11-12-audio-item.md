@@ -1,4 +1,4 @@
-# BoboBooks overnight bug-hunt — run 2026-11-12
+# Mochil overnight bug-hunt — run 2026-11-12
 
 ## Files read
 - `/mnt/data/DEV/opds/internal/audio/item.go` (104 lines) — `Item`/`Chapter` structs, `cloneItem`, `cloneItems`, `formats` map, `Identify`, `parseNumber`.

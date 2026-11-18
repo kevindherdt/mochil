@@ -27,7 +27,7 @@ try {
     await page.route('http://chapters.test/**',async route=>{
       const path=new URL(route.request().url()).pathname
       if(/^\/[a-z-]+\.(js|css)$/.test(path)) return route.fulfill({contentType:path.endsWith('.js')?'text/javascript':'text/css',body:await asset(path)})
-      await route.fulfill({contentType:'text/html',body:`<!doctype html><html data-theme="dark" data-palette="bobobooks"><head><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/theme-tokens.css"><link rel="stylesheet" href="/audio-player.css"></head><body><button id="outside">Library</button><script type="module">
+      await route.fulfill({contentType:'text/html',body:`<!doctype html><html data-theme="dark" data-palette="mochil"><head><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/theme-tokens.css"><link rel="stylesheet" href="/audio-player.css"></head><body><button id="outside">Library</button><script type="module">
         import {mountAudioPlayer} from '/audio-player-template.js';
         import {createAudiobookChapters} from '/audiobook-chapters.js';
         mountAudioPlayer(document);

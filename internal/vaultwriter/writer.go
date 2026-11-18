@@ -118,7 +118,7 @@ func (w *Writer) UpdatePage(relative, expectedRevision string, content []byte) (
 	if Revision(current) != expectedRevision {
 		return "", ErrConflict
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".bobobooks-save-*")
+	temporary, err := os.CreateTemp(filepath.Dir(path), ".mochil-save-*")
 	if err != nil {
 		return "", fmt.Errorf("prepare vault save: %w", err)
 	}

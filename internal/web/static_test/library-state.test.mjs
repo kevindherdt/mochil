@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createLibraryState } from "../static/library-state.js";
 
 function fixture(saved = null) {
-  const values = saved === null ? {} : { "bobobooks-library": saved };
+  const values = saved === null ? {} : { "mochil-library": saved };
   const state = createLibraryState({
     storage: {
       getItem: (key) => values[key] ?? null,
@@ -24,7 +24,7 @@ test("initial selection restores a visible saved shelf", () => {
 test("initial selection rejects a hidden or unknown shelf", () => {
   const { state, values } = fixture("missing");
   assert.equal(state.initializeSelection(), "books");
-  assert.equal(values["bobobooks-library"], "books");
+  assert.equal(values["mochil-library"], "books");
 });
 
 test("an old aggregate selection migrates to the first visible shelf", () => {

@@ -1,15 +1,15 @@
 import { chromium } from "playwright";
 
-const baseURL = process.env.BOBOBOOKS_BASE_URL || "http://127.0.0.1:8099";
+const baseURL = process.env.MOCHIL_BASE_URL || "http://127.0.0.1:8099";
 const executablePath = process.env.CHROMIUM_PATH || "/usr/bin/chromium";
 const username = process.env.OPDSHELF_USERNAME || "";
 const password = process.env.OPDSHELF_PASSWORD || "";
 const browser = await chromium.launch({ executablePath, headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await page.addInitScript(() => {
-  window.__bobobooksLayoutShifts = [];
+  window.__mochilLayoutShifts = [];
   new PerformanceObserver(list => {
-    window.__bobobooksLayoutShifts.push(...list.getEntries().map(entry => ({ value: entry.value, recentInput: entry.hadRecentInput })));
+    window.__mochilLayoutShifts.push(...list.getEntries().map(entry => ({ value: entry.value, recentInput: entry.hadRecentInput })));
   }).observe({ type: "layout-shift", buffered: true });
 });
 
@@ -45,14 +45,14 @@ try {
 
 function enforceBudgets(summary) {
   const budgets = {
-    homeScriptBytes: budget("BOBOBOOKS_BUDGET_HOME_JS", 200_000),
-    homeStyleBytes: budget("BOBOBOOKS_BUDGET_HOME_CSS", 130_000),
-    homeDomNodes: budget("BOBOBOOKS_BUDGET_HOME_DOM", 800),
-    musicNavigationMs: budget("BOBOBOOKS_BUDGET_MUSIC_MS", 800),
-    musicScriptBytes: budget("BOBOBOOKS_BUDGET_MUSIC_JS", 400_000),
-    musicStyleBytes: budget("BOBOBOOKS_BUDGET_MUSIC_CSS", 180_000),
-    musicDomNodes: budget("BOBOBOOKS_BUDGET_MUSIC_DOM", 1_600),
-    cls: budget("BOBOBOOKS_BUDGET_CLS", 0.1),
+    homeScriptBytes: budget("MOCHIL_BUDGET_HOME_JS", 200_000),
+    homeStyleBytes: budget("MOCHIL_BUDGET_HOME_CSS", 130_000),
+    homeDomNodes: budget("MOCHIL_BUDGET_HOME_DOM", 800),
+    musicNavigationMs: budget("MOCHIL_BUDGET_MUSIC_MS", 800),
+    musicScriptBytes: budget("MOCHIL_BUDGET_MUSIC_JS", 400_000),
+    musicStyleBytes: budget("MOCHIL_BUDGET_MUSIC_CSS", 180_000),
+    musicDomNodes: budget("MOCHIL_BUDGET_MUSIC_DOM", 1_600),
+    cls: budget("MOCHIL_BUDGET_CLS", 0.1),
   };
   const failures = [];
   check(failures, "Home script transfer", summary.scriptTransferBytes, budgets.homeScriptBytes, "bytes");
@@ -91,7 +91,7 @@ async function resourceSummary(currentPage) {
       styles: styles.length,
       styleTransferBytes: bytes(styles),
       domNodes: document.getElementsByTagName("*").length,
-      cls: Number((window.__bobobooksLayoutShifts || []).filter(entry => !entry.recentInput).reduce((total, entry) => total + entry.value, 0).toFixed(4)),
+      cls: Number((window.__mochilLayoutShifts || []).filter(entry => !entry.recentInput).reduce((total, entry) => total + entry.value, 0).toFixed(4)),
     };
   });
 }

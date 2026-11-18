@@ -29,18 +29,18 @@ Narration needs Python 3.13 with `pocket-tts` and a CPU build of PyTorch. The
 runtime is not part of the normal image.
 
 ```sh
-uv venv --python python3.13 /opt/bobobooks-voice
-uv pip install --python /opt/bobobooks-voice/bin/python \
+uv venv --python python3.13 /opt/mochil-voice
+uv pip install --python /opt/mochil-voice/bin/python \
   torch==2.14.1+cpu --index-url https://download.pytorch.org/whl/cpu
-uv pip install --python /opt/bobobooks-voice/bin/python pocket-tts==3.3.0 torchao==0.13.0
+uv pip install --python /opt/mochil-voice/bin/python pocket-tts==3.3.0 torchao==0.13.0
 ```
 
 Then add to `config.json` and switch the module on in Settings:
 
 ```json
 "narration": {
-  "python": "/opt/bobobooks-voice/bin/python",
-  "cache": "/opt/bobobooks-voice/hf-cache",
+  "python": "/opt/mochil-voice/bin/python",
+  "cache": "/opt/mochil-voice/hf-cache",
   "threads": 6,
   "offline": false,
   "token": ""

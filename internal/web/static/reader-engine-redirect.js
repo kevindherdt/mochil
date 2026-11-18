@@ -3,7 +3,7 @@
 (function () {
   try {
     var asked = new URLSearchParams(location.search).get('engine')
-    var engine = asked || localStorage.getItem('bobobooks-reader-engine')
+    var engine = asked || localStorage.getItem('mochil-reader-engine')
     if (engine !== 'classic') {
       location.replace(location.pathname + '?engine=readium' + location.hash)
     }

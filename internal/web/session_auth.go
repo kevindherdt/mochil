@@ -19,7 +19,7 @@ import (
 
 const (
 	loginPath          = "/login"
-	sessionCookieName  = "bobobooks_session"
+	sessionCookieName  = "mochil_session"
 	sessionLifetime    = 12 * time.Hour
 	sessionIdleLimit   = 2 * time.Hour
 	rememberLifetime   = 30 * 24 * time.Hour // "Remember me": one month, as long as it is used at least that often

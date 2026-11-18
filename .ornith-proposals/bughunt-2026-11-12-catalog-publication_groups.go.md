@@ -1,4 +1,4 @@
-# BoboBooks Bug-Hunt — 2026-11-12 — internal/catalog
+# Mochil Bug-Hunt — 2026-11-12 — internal/catalog
 
 ## Files read
 - `/mnt/data/DEV/opds/internal/catalog/publication_groups.go` (113 lines)

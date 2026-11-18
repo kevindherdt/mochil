@@ -8,7 +8,7 @@ export function createReadAloud({ view, button, speedField, speedSelect, sleepFi
   if (!overlay) return null;
 
   let state = "idle";
-  const savedRate = Number(storage?.getItem("bobobooks-readaloud-rate"));
+  const savedRate = Number(storage?.getItem("mochil-readaloud-rate"));
   let rate = readAloudRates.includes(savedRate) ? savedRate : 1;
   overlay.setRate(rate);
 
@@ -62,7 +62,7 @@ export function createReadAloud({ view, button, speedField, speedSelect, sleepFi
     if (!readAloudRates.includes(value)) return;
     rate = value;
     overlay.setRate(rate);
-    storage?.setItem("bobobooks-readaloud-rate", String(rate));
+    storage?.setItem("mochil-readaloud-rate", String(rate));
   }
 
   // The sleep timer pauses reading after a set time, however far it has got.

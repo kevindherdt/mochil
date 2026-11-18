@@ -471,7 +471,7 @@ func (m *multiServer) opdsCollections(w http.ResponseWriter, r *http.Request) {
 			libraryBooks[l.ID] = books
 			all = append(all, books...)
 		}
-		feed := m.root.feed("Collections", "urn:bobobooks:collections", all)
+		feed := m.root.feed("Collections", "urn:mochil:collections", all)
 		libraryID := r.URL.Query().Get("library")
 		if libraryID == "" {
 			for _, library := range m.libraries {
@@ -519,7 +519,7 @@ func (m *multiServer) opdsCollections(w http.ResponseWriter, r *http.Request) {
 			b.ID = v.library.ID + "/" + b.ID
 			books = append(books, b)
 		}
-		feed := m.root.feed(c.Name, "urn:bobobooks:collection:"+c.ID, books)
+		feed := m.root.feed(c.Name, "urn:mochil:collection:"+c.ID, books)
 		for _, v := range resolved {
 			authors := make([]Person, 0, len(v.book.Authors))
 			for _, a := range v.book.Authors {
@@ -527,7 +527,7 @@ func (m *multiServer) opdsCollections(w http.ResponseWriter, r *http.Request) {
 			}
 			name := filepath.Base(filepath.FromSlash(v.book.Path))
 			href := m.root.href("/books/" + url.PathEscape(v.library.ID) + "/" + v.book.ID + "/" + url.PathEscape(name))
-			feed.Entries = append(feed.Entries, Entry{ID: "urn:bobobooks:book:" + v.library.ID + ":" + v.book.ID, Title: v.book.Title, Updated: v.book.Modified.UTC().Format(time.RFC3339), Authors: authors, Content: Content{Type: "text", Text: v.book.Series}, Links: []Link{{Rel: acquisitionRel, Href: href, Type: v.book.MediaType, Title: "Download"}}})
+			feed.Entries = append(feed.Entries, Entry{ID: "urn:mochil:book:" + v.library.ID + ":" + v.book.ID, Title: v.book.Title, Updated: v.book.Modified.UTC().Format(time.RFC3339), Authors: authors, Content: Content{Type: "text", Text: v.book.Series}, Links: []Link{{Rel: acquisitionRel, Href: href, Type: v.book.MediaType, Title: "Download"}}})
 		}
 		m.root.writeFeed(w, feed, "acquisition")
 		return

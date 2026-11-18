@@ -1,4 +1,4 @@
-# BoboBooks Overnight Bug-hunt — 2026-11-12
+# Mochil Overnight Bug-hunt — 2026-11-12
 
 ## Files read
 - /mnt/data/DEV/opds/internal/enrichment/tmdb.go (199 lines, full)

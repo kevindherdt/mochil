@@ -15,7 +15,7 @@ export async function editorAvailable(document, fetchImpl) {
   }
 }
 
-const storageKey = "bobobooks-editor-in-menu-v1";
+const storageKey = "mochil-editor-in-menu-v1";
 
 /** Whether the editor is a page in the Home/library menu: offered by the server, and not hidden on this device. */
 export function createEditorMenu({ storage = globalThis.localStorage, onChange = () => {}, document = null, fetchImpl = null, open = () => globalThis.location?.assign("/editor") } = {}) {

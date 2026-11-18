@@ -1,4 +1,4 @@
-appId: net.kdhmedia.bobobooks
+appId: net.kdhmedia.mochil
 ---
 # Run ./tv-preview.sh on first; ./tv-preview.sh off restores the phone view.
 - launchApp

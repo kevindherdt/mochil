@@ -5,7 +5,7 @@ import { worthConverting, effectivePlaybackQuality, loadPlaybackQualityPolicy, q
 const storage = values => ({ getItem: key => values[key] ?? null })
 
 test('playback quality selects the configured network profile', () => {
-  const values = storage({'bobobooks-playback-wifi-quality':'maximum','bobobooks-playback-mobile-quality':'low'})
+  const values = storage({'mochil-playback-wifi-quality':'maximum','mochil-playback-mobile-quality':'low'})
   assert.equal(effectivePlaybackQuality({connection:{type:'wifi'}}, values), 'maximum')
   assert.equal(effectivePlaybackQuality({connection:{type:'cellular'}}, values), 'low')
   assert.equal(effectivePlaybackQuality({connection:{saveData:true}}, values), 'low')
@@ -19,8 +19,8 @@ test('quality HLS URLs retain encoded identities and query strings', () => {
 test('server policy primes both browser network profiles', async () => {
   const values = new Map()
   await loadPlaybackQualityPolicy(async () => ({data:{wifi_quality:'high',mobile_quality:'medium'}}), {setItem:(key,value)=>values.set(key,value)})
-  assert.equal(values.get('bobobooks-playback-wifi-quality'), 'high')
-  assert.equal(values.get('bobobooks-playback-mobile-quality'), 'medium')
+  assert.equal(values.get('mochil-playback-wifi-quality'), 'high')
+  assert.equal(values.get('mochil-playback-mobile-quality'), 'medium')
 })
 
 test('a file that is already small is not re-encoded, an unknown or larger one is', () => {

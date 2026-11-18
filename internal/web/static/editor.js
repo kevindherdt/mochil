@@ -23,28 +23,28 @@ const recall = (key) => { try { return localStorage.getItem(key); } catch (_) { 
 
 // The same palette and light/dark choice as the rest of the app.
 const root = document.documentElement;
-const mode = recall("bobobooks-theme-mode") || recall("bobobooks-theme") || "system";
-root.dataset.palette = recall("bobobooks-palette") || "bobobooks";
+const mode = recall("mochil-theme-mode") || recall("mochil-theme") || "system";
+root.dataset.palette = recall("mochil-palette") || "mochil";
 root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : mode;
 
 const state = {
   libraries: [], library: "", libraryFolder: "", collection: "", collections: [], hardcoverSync: false, filter: "all", q: "", rows: [], total: 0, counts: {}, libraryTotal: 0,
   sort: "", dir: "asc", pending: {}, resets: new Set(), selected: new Set(), anchor: null, focus: { row: 0, col: 0 }, editing: false, undo: "",
-  density: recall("bobobooks-editor-density") === "comfortable" ? "comfortable" : "dense",
-  widths: readWidths(recall("bobobooks-editor-widths")),
+  density: recall("mochil-editor-density") === "comfortable" ? "comfortable" : "dense",
+  widths: readWidths(recall("mochil-editor-widths")),
   columns: savedColumns(), order: savedOrder(),
   transferTo: [], undoRescan: [],
 };
 
 function savedColumns() {
   try {
-    const ids = JSON.parse(recall("bobobooks-editor-columns") || "null");
+    const ids = JSON.parse(recall("mochil-editor-columns") || "null");
     if (Array.isArray(ids) && baseVisibleColumns(ids).some((column) => column.field)) return ids;
   } catch (_) {}
   return defaultColumns();
 }
 function savedOrder() {
-  try { const ids = JSON.parse(recall("bobobooks-editor-column-order") || "[]"); return Array.isArray(ids) ? ids : []; } catch (_) { return []; }
+  try { const ids = JSON.parse(recall("mochil-editor-column-order") || "[]"); return Array.isArray(ids) ? ids : []; } catch (_) { return []; }
 }
 function visibleColumns(ids) { return applyOrder(baseVisibleColumns(ids), state.order); }
 // The editable columns that are showing, in order: the keyboard moves between these.
@@ -96,7 +96,7 @@ async function loadRows(append = false) {
 
 const fitTable = fitHeight($(".ed-scroll"));
 const RESIZE = '<span class="ed-resize" data-resize title="Drag to resize; double-click to reset" aria-hidden="true"></span>';
-bindResize({ head: $("#ed-head"), grid: $("#ed-grid"), widths: state.widths, ids: () => visibleColumns(state.columns).map((column) => column.id), comfortable: () => state.density === "comfortable", onChange: (widths) => remember("bobobooks-editor-widths", JSON.stringify(widths)) });
+bindResize({ head: $("#ed-head"), grid: $("#ed-grid"), widths: state.widths, ids: () => visibleColumns(state.columns).map((column) => column.id), comfortable: () => state.density === "comfortable", onChange: (widths) => remember("mochil-editor-widths", JSON.stringify(widths)) });
 
 // Only the rows in view are drawn; spacers above and below stand in for the rest (see virtual-rows.js).
 let drawn = null;
@@ -390,7 +390,7 @@ $("#ed-columns-list").addEventListener("change", (event) => {
   if (!visibleColumns(next).some((column) => column.field)) { event.target.checked = true; status("Keep at least one editable column."); return; }
   state.columns = next;
   state.focus = { row: state.focus.row, col: Math.min(state.focus.col, editableColumns().length - 1) };
-  remember("bobobooks-editor-columns", JSON.stringify(next));
+  remember("mochil-editor-columns", JSON.stringify(next));
   render();
 });
 mountColumnDrag({
@@ -398,7 +398,7 @@ mountColumnDrag({
   ids: () => applyOrder(COLUMNS, state.order).map((column) => column.id),
   onMove: (order, focusId) => {
     state.order = order;
-    remember("bobobooks-editor-column-order", JSON.stringify(order));
+    remember("mochil-editor-column-order", JSON.stringify(order));
     render();
     if (focusId) $(`#ed-columns-list [data-column-row="${focusId}"] input`)?.focus();
   },
@@ -414,12 +414,12 @@ document.addEventListener("click", (event) => { if (!event.target.closest("#ed-c
 $("#ed-library").addEventListener("change", (event) => {
   if (pendingCount(state.pending) + state.resets.size && !confirm("You have unsaved changes in this library. Leave them behind?")) { event.target.value = state.library; return; }
   state.library = event.target.value; state.collection = ""; state.pending = {}; state.resets = new Set(); state.selected = new Set(); state.rows = []; state.filter = "all";
-  remember("bobobooks-editor-library", state.library);
+  remember("mochil-editor-library", state.library);
   loadRows();
 });
 document.querySelectorAll("[data-density]").forEach((button) => button.addEventListener("click", () => {
   state.density = button.dataset.density;
-  remember("bobobooks-editor-density", state.density);
+  remember("mochil-editor-density", state.density);
   render();
 }));
 
@@ -428,7 +428,7 @@ async function start() {
     state.libraries = (await api("/api/libraries")).filter((library) => PUBLICATION_KINDS.has(library.kind));
   } catch (error) { status(`Could not load libraries: ${error.message}`); return; }
   if (!state.libraries.length) { status("There are no book libraries to edit."); return; }
-  const wanted = new URLSearchParams(location.search).get("library") || recall("bobobooks-editor-library");
+  const wanted = new URLSearchParams(location.search).get("library") || recall("mochil-editor-library");
   state.library = state.libraries.some((library) => library.id === wanted) ? wanted : state.libraries[0].id;
   $("#ed-library").innerHTML = state.libraries.map((library) => `<option value="${escapeHTML(library.id)}">${escapeHTML(library.name)}</option>`).join("");
   $("#ed-library").value = state.library;
@@ -485,7 +485,7 @@ $("#ed-columns-list").addEventListener("click", async (event) => {
     });
     if (created) {
       state.columns = [...state.columns, created.id];
-      remember("bobobooks-editor-columns", JSON.stringify(state.columns));
+      remember("mochil-editor-columns", JSON.stringify(state.columns));
       await loadRows();
     }
     return;
@@ -499,7 +499,7 @@ $("#ed-columns-list").addEventListener("click", async (event) => {
     state.columns = state.columns.filter((id) => id !== remove);
     for (const fields of Object.values(state.pending)) delete fields[remove];
     state.pending = Object.fromEntries(Object.entries(state.pending).filter(([, fields]) => Object.keys(fields).length));
-    remember("bobobooks-editor-columns", JSON.stringify(state.columns));
+    remember("mochil-editor-columns", JSON.stringify(state.columns));
     if (state.sort === remove) state.sort = "";
     await loadRows();
   }

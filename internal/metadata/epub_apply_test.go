@@ -134,7 +134,7 @@ func TestApplyEPUBKeepsTheBooksFilePermissions(t *testing.T) {
 	if info.Mode().Perm() != 0o664 {
 		t.Fatalf("the repaired book is %v, it was 0664: other programs that read the library would lose access", info.Mode().Perm())
 	}
-	if entries, _ := filepath.Glob(filepath.Join(dir, ".bobobooks-*")); len(entries) != 0 {
+	if entries, _ := filepath.Glob(filepath.Join(dir, ".mochil-*")); len(entries) != 0 {
 		t.Fatalf("temporary files left behind: %v", entries)
 	}
 }

@@ -9,7 +9,7 @@ import (
 )
 
 func ID(kind, value string) string {
-	sum := sha256.Sum256([]byte("bobobooks-jellyfin\x00" + kind + "\x00" + value))
+	sum := sha256.Sum256([]byte("mochil-jellyfin\x00" + kind + "\x00" + value))
 	return hex.EncodeToString(sum[:16])
 }
 

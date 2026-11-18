@@ -1,4 +1,4 @@
-# BoboBooks Overnight Bug Hunt — 2026-11-12
+# Mochil Overnight Bug Hunt — 2026-11-12
 
 ## Files read
 - `internal/reading/observe.go` (complete, 32 lines)

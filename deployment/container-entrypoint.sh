@@ -2,10 +2,10 @@
 set -eu
 
 # Docker creates a missing bind-mount directory as root. Prepare only the two
-# application-owned roots, then permanently drop privileges before BoboBooks
+# application-owned roots, then permanently drop privileges before Mochil
 # reads configuration or starts serving requests.
 #
-# BoboBooks runs as an unprivileged user. Set MOCHIL_UID and MOCHIL_GID to the
+# Mochil runs as an unprivileged user. Set MOCHIL_UID and MOCHIL_GID to the
 # owner of your notes folder when the Wiki must edit it, so pages it writes stay
 # editable from Obsidian and file sync.
 uid="${MOCHIL_UID:-65532}"
@@ -16,7 +16,7 @@ esac
 if [ "$uid" = 0 ] || [ "$gid" = 0 ]; then
   echo "MOCHIL_UID and MOCHIL_GID must not be root (0)" >&2; exit 2
 fi
-# These two folders hold only BoboBooks' own files. When the user it runs as
+# These two folders hold only Mochil' own files. When the user it runs as
 # changes, hand everything in them over so its state stays readable. Look at the
 # owner before creating or re-owning anything.
 for owned in /config /data; do

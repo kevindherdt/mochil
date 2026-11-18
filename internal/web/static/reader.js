@@ -37,13 +37,13 @@ async function downloadPublicationBlob(response) {
   $('#loading-detail').textContent = 'Preparing pages…'
   return new Blob(chunks, { type: response.headers.get('Content-Type') || '' })
 }
-const savedTheme = localStorage.getItem('bobobooks-theme') || localStorage.getItem('opdshelf-theme')
+const savedTheme = localStorage.getItem('mochil-theme') || localStorage.getItem('opdshelf-theme')
 const theme = savedTheme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
 document.documentElement.dataset.theme = theme
-const preferenceKey = 'bobobooks-reader-settings'
-const directionKey = `bobobooks-reader-direction:${library}:${id}`
-const positionKey = `bobobooks-position:${library}:${id}`
-const deviceKey = 'bobobooks-device-id'
+const preferenceKey = 'mochil-reader-settings'
+const directionKey = `mochil-reader-direction:${library}:${id}`
+const positionKey = `mochil-position:${library}:${id}`
+const deviceKey = 'mochil-device-id'
 const randomDeviceID = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 const deviceID = localStorage.getItem(deviceKey) || randomDeviceID()
 const deviceName = navigator.userAgentData?.platform || navigator.platform || 'Web reader'

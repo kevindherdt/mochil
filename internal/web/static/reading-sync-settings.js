@@ -79,7 +79,7 @@ export function createReadingSyncSettings({
       const href = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = href;
-      link.download = "bobobooks.koplugin.zip";
+      link.download = "mochil.koplugin.zip";
       link.click();
       setTimeout(() => URL.revokeObjectURL(href), 30000);
       status.textContent =

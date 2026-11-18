@@ -1,7 +1,7 @@
 // Tabs for open wiki pages. Plain clicks reuse the current tab, Ctrl/Cmd-click
 // or middle-click opens a new one, and the set is remembered per vault.
 const MAX_TABS = 12
-const key = library => `bobobooks.vault.tabs.${library}`
+const key = library => `mochil.vault.tabs.${library}`
 
 export function createVaultTabs({ storage = globalThis.localStorage, escapeHTML }) {
   let library = '', tabs = [], active = '', wantNew = false

@@ -55,7 +55,7 @@ test('a player that is already open is left alone, and damaged saved data is ign
   second.state.active = track('z')
   assert.equal(second.restore.restore(), false)
   const broken = memory()
-  broken.setItem('bobobooks-audio-resume', '{not json')
+  broken.setItem('mochil-audio-resume', '{not json')
   assert.equal(harness(broken).restore.restore(), false)
 })
 

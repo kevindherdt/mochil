@@ -118,7 +118,7 @@ export function bindAudioTransport({
   $('#audio-speed').onchange = event => {
     const audio = getAudio()
     audio.playbackRate = Number(event.target.value)
-    localStorage.setItem('bobobooks-audio-speed', event.target.value)
+    localStorage.setItem('mochil-audio-speed', event.target.value)
     save(true)
   }
   $('#audio-replaygain').onchange = event => replayGain.setMode(event.target.value, getActive(), getAudio())

@@ -1,4 +1,4 @@
-# BoboBooks Overnight Bug Hunt — transcode
+# Mochil Overnight Bug Hunt — transcode
 
 ## Files read
 - internal/transcode/engine.go (full, 402 lines)
