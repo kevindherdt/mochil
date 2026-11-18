@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -136,7 +137,7 @@ class NarrationService : MediaSessionService() {
                 ACTION_START -> startReading(args)
                 ACTION_START_AUDIO -> startRecording(args)
                 ACTION_SLEEP -> { setSleep(args); Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS)) }
-                else -> Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+                else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
     }
 
@@ -144,12 +145,12 @@ class NarrationService : MediaSessionService() {
         val done = SettableFuture.create<SessionResult>()
         val credential = DeviceCredentialStore(this).load()
         if (credential == null) {
-            done.set(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+            done.set(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
             return done
         }
         queueing?.cancel()
         scope.launch {
-            val code = runCatching { begin(credential, args) }.getOrElse { SessionResult.RESULT_ERROR_UNKNOWN }
+            val code = runCatching { begin(credential, args) }.getOrElse { SessionError.ERROR_UNKNOWN }
             done.set(SessionResult(code))
         }
         return done
@@ -161,9 +162,9 @@ class NarrationService : MediaSessionService() {
      * position, so this only has to play, keep going with the screen off and honour the sleep timer.
      */
     private fun startRecording(args: Bundle): ListenableFuture<SessionResult> {
-        val player = session?.player ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_UNKNOWN))
+        val player = session?.player ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_UNKNOWN))
         val urls = args.getStringArrayList(URLS).orEmpty()
-        if (urls.isEmpty()) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+        if (urls.isEmpty()) return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
         queueing?.cancel()
         book = null
         val libraryId = args.getString(LIBRARY).orEmpty()
@@ -192,12 +193,12 @@ class NarrationService : MediaSessionService() {
     }
 
     private suspend fun begin(credential: DeviceCredential, args: Bundle): Int {
-        val player = session?.player ?: return SessionResult.RESULT_ERROR_UNKNOWN
+        val player = session?.player ?: return SessionError.ERROR_UNKNOWN
         val libraryId = args.getString(LIBRARY).orEmpty()
         val bookId = args.getString(BOOK).orEmpty()
         val chapters = client.chapters(credential, libraryId, bookId)
         val first = NarrationPlan.chapterFor(args.getString(HREF).orEmpty(), chapters)
-            ?: chapters.firstOrNull { !it.matter } ?: return SessionResult.RESULT_ERROR_BAD_VALUE
+            ?: chapters.firstOrNull { !it.matter } ?: return SessionError.ERROR_BAD_VALUE
         val queue = BookQueue(
             credential, libraryId, bookId, args.getString(TITLE).orEmpty(), args.getString(VOICE).orEmpty(),
             args.getString(PROGRESS_KEY).orEmpty(), chapters, lastChapter = first.index - 1,
@@ -214,7 +215,7 @@ class NarrationService : MediaSessionService() {
             chapter = if (items.isEmpty()) NarrationPlan.nextChapter(chapters, chapter.index) else null
             progression = 0.0
         }
-        if (items.isEmpty()) return SessionResult.RESULT_ERROR_BAD_VALUE
+        if (items.isEmpty()) return SessionError.ERROR_BAD_VALUE
         book = queue
         NarrationPreferences(this).saveActiveBook("$libraryId/$bookId")
         sleep = NarrationSleep.Off
