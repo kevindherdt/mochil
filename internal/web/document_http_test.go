@@ -112,9 +112,9 @@ func TestDocumentCataloguePagesSearchesAndServesFiles(t *testing.T) {
 func TestVaultTreeReturnsCompleteReadOnlyHierarchy(t *testing.T) {
 	root := t.TempDir()
 	for name, content := range map[string]string{
-		"Home.md":               "# Home",
+		"Home.md":            "# Home",
 		"Projects/Mochil.md": "[[Home]]",
-		"Assets/cover.png":      "not-decoded-by-the-document-index",
+		"Assets/cover.png":   "not-decoded-by-the-document-index",
 	} {
 		path := filepath.Join(root, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
