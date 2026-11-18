@@ -470,3 +470,17 @@ account — run it as that folder's owner so the pages it writes stay editable
 elsewhere. Find the owner with `ls -ln`, then set `OPDSHELF_UID` and
 `OPDSHELF_GID` (in `.env` or `environment:` in `compose.override.yaml`). On the next start BoboBooks hands its own `/config` and
 `/data` folders to that user; your media is never touched.
+
+## Licence
+
+This project is free software under the **GNU Affero General Public License
+v3.0** (AGPL-3.0). See [LICENSE](LICENSE) for the full text.
+
+In plain terms: you may run, copy, change and even sell it, but if you offer a
+changed version to other people over a network, you have to publish your
+changes under the same licence. That is what keeps a hosted copy of this project
+from becoming a closed product nobody can inspect or improve.
+
+The licence covers the code. The name and the logo do not come with it — see
+[TRADEMARK.md](TRADEMARK.md). AGPL-3.0 is the same licence GitHub lists as
+"GNU Affero General Public License v3.0".
