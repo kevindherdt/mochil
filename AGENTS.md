@@ -62,6 +62,10 @@ Calibre-backed libraries.
   `cache_directory=/data/catalogs` they are `/data/catalogs/accounts.json` and
   `/data/catalogs/reading-state.json`. Backing up only `config/` loses every account and
   paired device.
+- **Gate the export, not just the dev tree.** `scripts/export-public.sh` ships an allowlist, so a
+  file present here can be absent there (`check-store-readiness.sh` needs `.dockerignore`), and
+  the public CI then fails while every local gate passes. Before pushing an export, run
+  `npm ci && npm run test:frontend && ./scripts/check-store-readiness.sh` **inside the export**.
 - **The image default CMD is managed-config mode** (`-config /config/config.json` seeded from
   the baked-in `/bootstrap/config.json`). Without a managed config the settings API answers
   501 and nothing can be saved; `-library`/`-cache` are the flag-only single-folder mode.
