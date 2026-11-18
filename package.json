@@ -1,6 +1,7 @@
 {
   "name": "mochil-browser-checks",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "test:frontend": "node --test internal/web/static_test/*.test.mjs",

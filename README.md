@@ -126,4 +126,8 @@ Release notes for every version are on the [releases page](https://github.com/ke
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+AGPL-3.0. If you run Mochil and let other people use it over a network, the AGPL asks you to make
+the source of your version available to them.
+
+Forks are fine, under a different name and icon as described in [TRADEMARK.md](TRADEMARK.md).
+See [LICENSE](LICENSE) for the full text.
