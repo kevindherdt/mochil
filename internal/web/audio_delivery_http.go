@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 // audioHLSSegment matches the fragmented-MP4 segment names the audio playlist lists

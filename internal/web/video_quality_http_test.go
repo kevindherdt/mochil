@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/video"
+	"mochil/internal/video"
 )
 
 func TestVideoQualityReportIsLibrarySpecificAndReadOnly(t *testing.T) {

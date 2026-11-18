@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/safely"
+	"mochil/internal/safely"
 )
 
 //go:embed worker.py

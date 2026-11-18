@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 func continuity(path string) (*SessionContinuity, http.Handler) {

@@ -3,7 +3,7 @@ package web
 import (
 	"testing"
 
-	"opdshelf/internal/metadata"
+	"mochil/internal/metadata"
 )
 
 func TestMetadataApplyResponseDescribesFilesystemImpact(t *testing.T) {

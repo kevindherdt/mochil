@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestAudioProgressCanBeReadForConflictSafeClients(t *testing.T) {

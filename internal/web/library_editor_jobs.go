@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/jobs"
+	"mochil/internal/catalog"
+	"mochil/internal/jobs"
 )
 
 // An editorJob is a long action on a library's books that runs in the background: counting, checking quality, looking

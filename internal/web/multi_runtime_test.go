@@ -35,7 +35,7 @@ func TestMultiRuntimeRejectsInvalidComposition(t *testing.T) {
 }
 
 func TestMultiRuntimeAllowsFirstRunWithoutLibraries(t *testing.T) {
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatalf("NewMulti() first-run handler: %v", err)
 	}

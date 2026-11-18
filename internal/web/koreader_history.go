@@ -3,7 +3,7 @@ package web
 import (
 	"net/http"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 // serveKoReaderContinue pages the account's current unfinished reading list,

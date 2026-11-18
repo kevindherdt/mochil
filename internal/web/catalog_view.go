@@ -3,7 +3,7 @@ package web
 import (
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // publishedBooks returns a catalogue for a read-only feed. A backend that keeps

@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/isbn"
-	"opdshelf/internal/jobs"
+	"mochil/internal/catalog"
+	"mochil/internal/isbn"
+	"mochil/internal/jobs"
 )
 
 var (

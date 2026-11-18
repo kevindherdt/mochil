@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/statefile"
+	"mochil/internal/jobs"
+	"mochil/internal/statefile"
 )
 
 type Book struct {

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"text/template"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 // firstRunMu guards the one-time handover from "no account yet" to a working account store.

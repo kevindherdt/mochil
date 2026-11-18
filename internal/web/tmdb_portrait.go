@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"opdshelf/internal/enrichment"
+	"mochil/internal/enrichment"
 )
 
 // tmdbPortrait only accepts a single TMDB filename; it never proxies a caller URL.

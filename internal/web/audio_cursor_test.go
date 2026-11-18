@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestAudioCursorPagesAndExpiresWithCatalogueSnapshot(t *testing.T) {

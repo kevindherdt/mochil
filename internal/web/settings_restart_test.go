@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"opdshelf/internal/jobs"
+	"mochil/internal/jobs"
 )
 
 func TestRestartRequestsCoalesceBehindBackgroundQueue(t *testing.T) {

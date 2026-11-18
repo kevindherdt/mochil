@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // collectionPagingServer serves one 1,300-book series collection, so a detail

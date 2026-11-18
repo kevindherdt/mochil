@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 const MaxPageSize = 500

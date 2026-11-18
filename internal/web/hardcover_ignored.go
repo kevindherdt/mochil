@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/statefile"
+	"mochil/internal/catalog"
+	"mochil/internal/enrichment"
+	"mochil/internal/statefile"
 )
 
 // Why a book is not being sent to Hardcover.

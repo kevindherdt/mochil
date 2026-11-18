@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 type ExecutionLocation string
@@ -113,7 +113,6 @@ func (s *Store) Get(account, titleID string) (Title, bool) {
 	title.Authors = append([]string(nil), title.Authors...)
 	return title, ok
 }
-
 
 func (s *Store) Put(account string, title Title) (Title, error) {
 	account = strings.TrimSpace(account)

@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestABookWithoutItsOwnCoverUsesTheImageBesideIt(t *testing.T) {

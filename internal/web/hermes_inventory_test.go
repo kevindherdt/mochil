@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 func TestHermesInventoryAddressFollowsTheHermesHost(t *testing.T) {

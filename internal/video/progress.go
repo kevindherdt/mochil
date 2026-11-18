@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 const maximumProgressStateBytes int64 = 64 << 20

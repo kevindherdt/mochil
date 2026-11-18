@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/enrichment"
+	"mochil/internal/enrichment"
 )
 
 // ratingHardcover plays Hardcover with every book on the shelf; it remembers the rating it was last given, and the

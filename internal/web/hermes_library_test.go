@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/appconfig"
-	"opdshelf/internal/audio"
+	"mochil/internal/appconfig"
+	"mochil/internal/audio"
 )
 
 func TestHermesPlayWordsOnlyForLibraryPlayRequests(t *testing.T) {

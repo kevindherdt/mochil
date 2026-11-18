@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 // serveKoReaderStatus lets a device park a book the same way the web UI does. Without it the

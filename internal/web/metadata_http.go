@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/metadata"
+	"mochil/internal/catalog"
+	"mochil/internal/metadata"
 )
 
 func (m *multiServer) apiMetadataIssues(w http.ResponseWriter, r *http.Request) {

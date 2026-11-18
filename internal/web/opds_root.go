@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func (m *multiServer) catalog(w http.ResponseWriter, r *http.Request) {

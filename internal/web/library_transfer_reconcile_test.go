@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/customcolumns"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	"mochil/internal/customcolumns"
+	"mochil/internal/reading"
 )
 
 // journalTransferServer is the usual transfer fixture with a journal file of its

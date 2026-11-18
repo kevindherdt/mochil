@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/podcast"
+	"mochil/internal/audio"
+	"mochil/internal/podcast"
 )
 
 // apiAudioProgress owns resumable listening state independently from catalogue

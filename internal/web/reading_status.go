@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	"mochil/internal/reading"
 )
 
 // apiReadingStatus sets a reader's own label for one book: unread, reading, read, on_hold or dropped.

@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestAudiobookSeriesSummariesAndPagedGroup(t *testing.T) {
@@ -33,7 +33,7 @@ func TestAudiobookSeriesSummariesAndPagedGroup(t *testing.T) {
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "audiobooks", Name: "Audiobooks", Kind: "audiobooks", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "audiobooks", Name: "Audiobooks", Kind: "audiobooks", Audio: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

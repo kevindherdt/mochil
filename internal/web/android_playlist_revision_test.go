@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestAndroidPlaylistRevisionSurvivesAuthenticatedForwarding(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func (m *multiServer) apiMusicQuality(w http.ResponseWriter, r *http.Request) {

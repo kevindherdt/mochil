@@ -3,8 +3,8 @@ package web
 import (
 	"sort"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/catalog"
+	"mochil/internal/audio"
+	"mochil/internal/catalog"
 )
 
 // Prepare title keys only for title-ordered views. Date/artist/series views keep

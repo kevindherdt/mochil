@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type testBackend struct {

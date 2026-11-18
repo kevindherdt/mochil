@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"testing"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/catalog"
+	"mochil/internal/audio"
+	"mochil/internal/catalog"
 )
 
 func TestAudioNavigationMatchesGroupedPagination(t *testing.T) {

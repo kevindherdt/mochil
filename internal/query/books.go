@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func (s *Service) Books(request BooksRequest) BooksResult {

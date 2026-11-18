@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // A forwarded "http" must not be believed: it would downgrade a link the server is serving over TLS.

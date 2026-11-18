@@ -3,7 +3,7 @@ package booktext
 import (
 	"io"
 
-	"opdshelf/internal/webpub"
+	"mochil/internal/webpub"
 )
 
 // Chapter is one entry of a book's reading order.

@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/ingest"
+	"mochil/internal/catalog"
+	"mochil/internal/ingest"
 )
 
 type cachedIngestPreview struct {

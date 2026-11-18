@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/catalog"
+	"mochil/internal/accounts"
+	"mochil/internal/catalog"
 )
 
 func TestWebUsesSessionLoginWithoutBasicChallenge(t *testing.T) {

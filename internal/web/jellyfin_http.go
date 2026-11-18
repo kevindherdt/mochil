@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/audio"
-	"opdshelf/internal/jellyfin"
-	"opdshelf/internal/video"
+	"mochil/internal/accounts"
+	"mochil/internal/audio"
+	"mochil/internal/jellyfin"
+	"mochil/internal/video"
 )
 
 func isJellyfinPath(value string) bool {

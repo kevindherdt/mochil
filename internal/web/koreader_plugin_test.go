@@ -15,16 +15,16 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/acquisition"
-	"opdshelf/internal/annotations"
+	"mochil/internal/accounts"
+	"mochil/internal/acquisition"
+	"mochil/internal/annotations"
 	"strings"
 	"testing"
 	"time"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/reading"
-	"opdshelf/internal/wiki"
+	"mochil/internal/catalog"
+	"mochil/internal/reading"
+	"mochil/internal/wiki"
 )
 
 func TestKoReaderDeviceTokensSupportMultipleDevicesAndPersistence(t *testing.T) {

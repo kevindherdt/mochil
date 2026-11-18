@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/transcode"
+	"mochil/internal/jobs"
+	"mochil/internal/transcode"
 )
 
 const audioHLSSegmentSeconds = 2

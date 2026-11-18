@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestCommitReviewPersistsOverridesAndAppliedState(t *testing.T) {

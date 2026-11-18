@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/video"
+	"mochil/internal/video"
 )
 
 type hlsStopProbe struct{}

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/enrichment"
+	"mochil/internal/enrichment"
 )
 
 func (m *multiServer) apiProviderConnection(w http.ResponseWriter, r *http.Request) {

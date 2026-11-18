@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 // The avatar module draws a Live2D character beside the Hermes chat. Models are folders you place in the avatar

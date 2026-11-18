@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/acquisition"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/webpub"
+	"mochil/internal/acquisition"
+	"mochil/internal/catalog"
+	"mochil/internal/webpub"
 )
 
 const readiumEntryPolicy = "sandbox; script-src 'none'; object-src 'none'"

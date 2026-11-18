@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/ingest"
+	"mochil/internal/catalog"
+	"mochil/internal/ingest"
 )
 
 // Import statuses: what an incoming book is compared with in the library it would join.

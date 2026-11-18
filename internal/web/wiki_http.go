@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/wiki"
+	"mochil/internal/wiki"
 )
 
 type wikiRequest struct {

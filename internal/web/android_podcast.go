@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // androidPodcastShows exposes only bounded subscription summaries. Episode

@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"opdshelf/internal/transfer"
+	"mochil/internal/transfer"
 )
 
 // transferStep is one part of a library transfer. apply returns the action that

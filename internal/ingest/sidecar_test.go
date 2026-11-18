@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/opf"
+	"mochil/internal/opf"
 )
 
 func TestSidecarsAreWrittenOnlyForBooksInsideTheManagedLibrary(t *testing.T) {

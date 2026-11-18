@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestMusicNamesSuggestsFromTagsAndNeverTouchesAFile(t *testing.T) {

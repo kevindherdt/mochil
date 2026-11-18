@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/filefacts"
-	"opdshelf/internal/isbn"
+	"mochil/internal/filefacts"
+	"mochil/internal/isbn"
 )
 
 // epubWithCopyrightPage is an EPUB whose copyright page prints an ISBN (and a later page lists another volume's).

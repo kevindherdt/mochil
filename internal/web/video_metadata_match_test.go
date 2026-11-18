@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/video"
+	"mochil/internal/video"
 )
 
 // A matching run resumed from an offset past the end of the target list must
@@ -25,7 +25,7 @@ func TestVideoMetadataMatchClampsHugeOffset(t *testing.T) {
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
+	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		TMDBToken:          "private-token",
 		VideoMetadataState: filepath.Join(t.TempDir(), "metadata.json"),
 	}, []Library{{ID: "movies", Name: "Movies", Kind: "movies", MetadataProvider: "tmdb", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))

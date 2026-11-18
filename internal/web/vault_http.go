@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"strings"
 
-	"opdshelf/internal/document"
-	"opdshelf/internal/vaultwriter"
+	"mochil/internal/document"
+	"mochil/internal/vaultwriter"
 )
 
 type vaultMutationRequest struct {

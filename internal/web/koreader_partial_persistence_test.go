@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 // The reading store acknowledges progress in memory and writes it in the

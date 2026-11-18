@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 // matchAskServer has Neuromancer (n1) found by title with two near-equal candidates, and a helper model that gives reply.

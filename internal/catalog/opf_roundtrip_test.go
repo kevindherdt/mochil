@@ -4,7 +4,7 @@ import (
 	"encoding/xml"
 	"testing"
 
-	"opdshelf/internal/opf"
+	"mochil/internal/opf"
 )
 
 // What the sidecar writer produces must read back, through the catalogue's own reader, as the same book.

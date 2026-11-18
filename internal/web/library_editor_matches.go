@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/isbn"
-	"opdshelf/internal/jobs"
+	"mochil/internal/catalog"
+	"mochil/internal/enrichment"
+	"mochil/internal/isbn"
+	"mochil/internal/jobs"
 )
 
 func hardcoverMatchKey(library string) string { return "hardcover-match:" + library }

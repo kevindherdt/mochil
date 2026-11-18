@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 type webAnalysisStub struct{}

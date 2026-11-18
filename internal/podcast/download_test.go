@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/jobs"
+	"mochil/internal/jobs"
 )
 
 // eofGateBody deliberately ignores request cancellation. It exposes the point

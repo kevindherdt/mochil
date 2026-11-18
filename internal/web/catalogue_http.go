@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/catalog"
-	catalogquery "opdshelf/internal/query"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	catalogquery "mochil/internal/query"
+	"mochil/internal/reading"
 )
 
 type libraryView struct {

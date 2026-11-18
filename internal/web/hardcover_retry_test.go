@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/reading"
+	"mochil/internal/enrichment"
+	"mochil/internal/reading"
 )
 
 func TestARetryComesAroundLaterEachTimeAndThenStops(t *testing.T) {

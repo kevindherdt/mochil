@@ -5,10 +5,10 @@ import (
 
 	"bytes"
 	"encoding/json"
+	"mochil/internal/catalog"
+	"mochil/internal/reading"
 	"net/http"
 	"net/http/httptest"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/reading"
 	"testing"
 )
 

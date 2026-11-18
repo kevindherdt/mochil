@@ -3,7 +3,7 @@ package isbn
 import (
 	"strings"
 
-	"opdshelf/internal/epubread"
+	"mochil/internal/epubread"
 )
 
 // FrontMatterRunes limits the page text kept for a person or helper to read.

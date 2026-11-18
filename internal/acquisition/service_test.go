@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type backend struct{ acquisition catalog.Acquisition }

@@ -14,9 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/ingest"
-	"opdshelf/internal/statefile"
+	"mochil/internal/catalog"
+	"mochil/internal/ingest"
+	"mochil/internal/statefile"
 )
 
 const jobFileVersion = 1

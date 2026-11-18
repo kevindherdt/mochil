@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/jobs"
+	"mochil/internal/jobs"
 )
 
 type failingCloseGate struct {

@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestBookCursorBindsViewAndExpiresWithCatalogue(t *testing.T) {
 	backend := &versionedTestBackend{}
 	backend.replace([]catalog.Book{{ID: "a", Title: "Alpha"}, {ID: "b", Title: "Beta"}, {ID: "c", Title: "Gamma"}})
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestRecentBookCursorIsOrderedAndCannotReplayIntoTitleView(t *testing.T) {
 	backend := &versionedTestBackend{}
 	base := time.Unix(1_700_000_000, 0)
 	backend.replace([]catalog.Book{{ID: "old", Title: "Alpha", Modified: base}, {ID: "new", Title: "Zulu", Modified: base.Add(time.Hour)}})
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestRecentBookCursorIsOrderedAndCannotReplayIntoTitleView(t *testing.T) {
 func TestSeriesCursorContinuesByStableLibraryAndName(t *testing.T) {
 	backend := &versionedTestBackend{}
 	backend.replace([]catalog.Book{{ID: "a", Title: "One", Series: "Alpha"}, {ID: "b", Title: "Two", Series: "Beta"}, {ID: "c", Title: "Three", Series: "Gamma"}})
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestSeriesCursorContinuesByStableLibraryAndName(t *testing.T) {
 func TestAuthorCursorAndBookFilterRemainBoundToAuthorView(t *testing.T) {
 	backend := &versionedTestBackend{}
 	backend.replace([]catalog.Book{{ID: "a", Title: "Alpha", Authors: []string{"Ada"}}, {ID: "b", Title: "Beta", Authors: []string{"Bea"}}})
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: backend}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,9 +3,9 @@ package web
 import (
 	"io"
 	"log/slog"
+	"mochil/internal/changelog"
 	"net/http"
 	"net/http/httptest"
-	"opdshelf/internal/changelog"
 	"os"
 	"path/filepath"
 	"strconv"

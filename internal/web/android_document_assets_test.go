@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	"opdshelf/internal/document"
+	"mochil/internal/document"
 )
 
 func TestAndroidVaultPDFAttachmentRequiresDeviceAndServesExactBytes(t *testing.T) {

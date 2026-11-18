@@ -15,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/annotations"
-	"opdshelf/internal/audio"
-	"opdshelf/internal/externallibrary"
-	"opdshelf/internal/reading"
-	"opdshelf/internal/video"
-	"opdshelf/internal/wiki"
+	"mochil/internal/accounts"
+	"mochil/internal/annotations"
+	"mochil/internal/audio"
+	"mochil/internal/externallibrary"
+	"mochil/internal/reading"
+	"mochil/internal/video"
+	"mochil/internal/wiki"
 )
 
 func TestAdministratorAccountAPIKeepsPasswordsWriteOnly(t *testing.T) {

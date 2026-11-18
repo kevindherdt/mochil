@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/ingest"
-	settingssvc "opdshelf/internal/settings"
+	"mochil/internal/catalog"
+	"mochil/internal/ingest"
+	settingssvc "mochil/internal/settings"
 )
 
 const importScanPages = 60

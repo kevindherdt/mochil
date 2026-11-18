@@ -3,8 +3,8 @@ package web
 import (
 	"testing"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/ingest"
+	"mochil/internal/catalog"
+	"mochil/internal/ingest"
 )
 
 func TestIncomingBooksAreComparedWithTheLibrary(t *testing.T) {

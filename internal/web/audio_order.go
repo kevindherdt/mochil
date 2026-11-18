@@ -3,8 +3,8 @@ package web
 import (
 	"strings"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/catalog"
+	"mochil/internal/audio"
+	"mochil/internal/catalog"
 )
 
 func audioItemLess(a, b audio.Item, sortOrder, libraryKind string) bool {

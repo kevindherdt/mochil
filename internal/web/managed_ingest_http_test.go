@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/ingest"
-	"opdshelf/internal/jobs"
+	"mochil/internal/ingest"
+	"mochil/internal/jobs"
 )
 
 func TestManagedIngestStatusIsQuietlyDisabled(t *testing.T) {

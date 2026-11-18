@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestAudioItemLessOrdersAudiobookSeriesAndVolumesNaturally(t *testing.T) {

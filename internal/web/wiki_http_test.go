@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/wiki"
+	"mochil/internal/wiki"
 )
 
 func TestWikiAPIConflictTrashHistoryAndExport(t *testing.T) {

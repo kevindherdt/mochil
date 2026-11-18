@@ -3,9 +3,9 @@ package web
 import (
 	"net/http"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/health"
-	"opdshelf/internal/jobs"
+	"mochil/internal/catalog"
+	"mochil/internal/health"
+	"mochil/internal/jobs"
 )
 
 // multiServer.bookCounts (library id -> bookCountAt) remembers how many books each library had at a catalogue version. Counting by asking for the books

@@ -3,7 +3,7 @@ package web
 import (
 	"testing"
 
-	"opdshelf/internal/podcast"
+	"mochil/internal/podcast"
 )
 
 func TestPodcastFeedSummaryOmitsEpisodes(t *testing.T) {

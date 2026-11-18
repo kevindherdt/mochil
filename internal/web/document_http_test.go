@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/document"
+	"mochil/internal/document"
 )
 
 func TestDocumentCataloguePagesSearchesAndServesFiles(t *testing.T) {
@@ -32,7 +32,7 @@ func TestDocumentCataloguePagesSearchesAndServesFiles(t *testing.T) {
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "notes", Name: "Notes", Kind: "documents", Documents: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "notes", Name: "Notes", Kind: "documents", Documents: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestVaultTreeReturnsCompleteReadOnlyHierarchy(t *testing.T) {
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "vault", Name: "Vault", Kind: "vault", Documents: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "vault", Name: "Vault", Kind: "vault", Documents: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

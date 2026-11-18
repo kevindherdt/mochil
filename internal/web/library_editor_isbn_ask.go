@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/isbn"
-	"opdshelf/internal/jobs"
+	"mochil/internal/catalog"
+	"mochil/internal/isbn"
+	"mochil/internal/jobs"
 )
 
 // Asking Hermes settles the close calls of "Find ISBNs": books whose ISBN the automatic search could not decide on, or

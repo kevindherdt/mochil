@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/opf"
+	"mochil/internal/opf"
 )
 
 // A small archive can carry an entry that expands to gigabytes. The rewrite used

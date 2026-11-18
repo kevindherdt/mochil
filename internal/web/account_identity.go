@@ -4,7 +4,7 @@ import (
 	"crypto/subtle"
 	"net/http"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 func (m *multiServer) authenticateAccount(username, password string) (accounts.Identity, bool) {

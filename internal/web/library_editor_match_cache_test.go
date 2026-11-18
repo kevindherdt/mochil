@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/filefacts"
+	"mochil/internal/filefacts"
 )
 
 func TestEditorForgetsCachedMatchesWhenMatchInputsChange(t *testing.T) {

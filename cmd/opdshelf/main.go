@@ -17,14 +17,14 @@ import (
 	"syscall"
 	"time"
 
-	"opdshelf/internal/appconfig"
-	"opdshelf/internal/audio"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/document"
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/vaultwriter"
-	"opdshelf/internal/video"
-	"opdshelf/internal/web"
+	"mochil/internal/appconfig"
+	"mochil/internal/audio"
+	"mochil/internal/catalog"
+	"mochil/internal/document"
+	"mochil/internal/jobs"
+	"mochil/internal/vaultwriter"
+	"mochil/internal/video"
+	"mochil/internal/web"
 )
 
 type runtimeConfig struct {

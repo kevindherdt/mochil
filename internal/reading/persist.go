@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 // persistInterval bounds how often the background writer may replace the state

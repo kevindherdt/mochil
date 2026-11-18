@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 func hardcoverIgnoreCall(server *multiServer, path, body string) *httptest.ResponseRecorder {

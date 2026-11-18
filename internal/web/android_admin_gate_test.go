@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 // The website refuses server-wide changes to ordinary accounts; the Android routes reach the same handlers and must refuse

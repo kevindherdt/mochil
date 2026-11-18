@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
+	"mochil/internal/changelog"
 	"net/http"
-	"opdshelf/internal/changelog"
 	"os"
 	"path/filepath"
 )

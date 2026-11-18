@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	catalogquery "opdshelf/internal/query"
+	catalogquery "mochil/internal/query"
 )
 
 // koReaderHomeBook is one line of "Continue reading" on the plugin's home page.

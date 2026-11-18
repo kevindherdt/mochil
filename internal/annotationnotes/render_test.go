@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/annotations"
+	"mochil/internal/annotations"
 )
 
 func TestRenderCreatesReadableMarkdownAndOmitsTombstones(t *testing.T) {

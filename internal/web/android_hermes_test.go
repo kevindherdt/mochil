@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/appconfig"
+	"mochil/internal/accounts"
+	"mochil/internal/appconfig"
 )
 
 func TestAndroidHermesIsForAdministratorDevicesOnly(t *testing.T) {

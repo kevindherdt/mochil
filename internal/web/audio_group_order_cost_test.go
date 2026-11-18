@@ -3,7 +3,7 @@ package web
 import (
 	"fmt"
 	"math/rand"
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 	"reflect"
 	"sort"
 	"testing"

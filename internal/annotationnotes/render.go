@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"opdshelf/internal/annotations"
+	"mochil/internal/annotations"
 )
 
 const MaximumContentBytes = 2 << 20

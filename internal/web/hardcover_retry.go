@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 // A request to Hardcover that failed (the network was down, Hardcover was busy) is tried again a few times, later each
@@ -81,4 +81,3 @@ func (r *hardcoverRetries) due(now time.Time) []hardcoverJob {
 	}
 	return ready
 }
-

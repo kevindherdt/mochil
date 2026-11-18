@@ -8,7 +8,7 @@ import (
 	"path"
 	"strings"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 type readingPosition = reading.Position

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/narration"
+	"mochil/internal/narration"
 )
 
 // narrationPresets are the voices that ship with Pocket TTS.

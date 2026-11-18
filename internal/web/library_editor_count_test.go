@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/bookcheck"
-	"opdshelf/internal/bookstats"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/jobs"
+	"mochil/internal/bookcheck"
+	"mochil/internal/bookstats"
+	"mochil/internal/catalog"
+	"mochil/internal/jobs"
 )
 
 func epubBytes(t *testing.T, words string) []byte {

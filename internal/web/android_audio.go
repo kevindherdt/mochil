@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/catalog"
+	"mochil/internal/audio"
+	"mochil/internal/catalog"
 )
 
 type androidAudioGroup struct {

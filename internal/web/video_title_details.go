@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/enrichment"
+	"mochil/internal/enrichment"
 )
 
 // apiVideoDetails answers with the genres, runtime, age rating and score TMDB has for one matched show (?show=) or movie (?item=).

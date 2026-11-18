@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"opdshelf/internal/ingest"
+	"mochil/internal/ingest"
 )
 
 // importable reports whether books can be copied straight into a library: an ordinary folder library of books that

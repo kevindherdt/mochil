@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 const (

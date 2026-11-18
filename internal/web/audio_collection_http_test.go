@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func newAudioCollectionTestServer(t *testing.T) *multiServer {

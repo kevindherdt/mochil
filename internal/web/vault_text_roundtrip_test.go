@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/document"
-	"opdshelf/internal/vaultwriter"
+	"mochil/internal/document"
+	"mochil/internal/vaultwriter"
 )
 
 func TestVaultTextRevisionPreservesOriginalEncoding(t *testing.T) {
@@ -34,7 +34,7 @@ func TestVaultTextRevisionPreservesOriginalEncoding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "vault", Name: "Vault", Kind: "vault", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "vault", Name: "Vault", Kind: "vault", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,7 +82,7 @@ func TestVaultMarkdownExtensionIsEditableInTheWikiEditor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "vault", Name: "Vault", Kind: "vault", SourceType: "filesystem", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "vault", Name: "Vault", Kind: "vault", SourceType: "filesystem", Documents: store, VaultWriter: writer}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

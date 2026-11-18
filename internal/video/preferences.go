@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 const maximumPreferenceStateBytes int64 = 4 << 20

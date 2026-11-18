@@ -1,6 +1,6 @@
 package web
 
-import "opdshelf/internal/accounts"
+import "mochil/internal/accounts"
 
 // StoreSet is the mutable security state of the process: who exists, which
 // devices may talk to the server, and which KOReader devices are registered.

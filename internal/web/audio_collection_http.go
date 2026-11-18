@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func (m *multiServer) apiAudioQueue(w http.ResponseWriter, r *http.Request) {

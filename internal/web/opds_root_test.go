@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // TestOPDSRootClonesEachLibraryOnlyOnce guards against opds_root.go's catalog
@@ -18,7 +18,7 @@ import (
 func TestOPDSRootClonesEachLibraryOnlyOnce(t *testing.T) {
 	books := &versionedStaticBackend{staticBackend: staticBackend{books: []catalog.Book{{ID: "one", Title: "One"}}}, version: 1}
 	manga := &versionedStaticBackend{staticBackend: staticBackend{books: []catalog.Book{{ID: "two", Title: "Two"}}}, version: 1}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{
 		{ID: "books", Name: "Books", Kind: "books", Store: books},
 		{ID: "manga", Name: "Manga", Kind: "manga", Store: manga},
 	}, slog.New(slog.NewTextHandler(io.Discard, nil)))

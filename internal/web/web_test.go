@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestEmptyCatalogIsValidAtom(t *testing.T) {
@@ -112,7 +112,9 @@ type countingBooksBackend struct {
 	reads int
 }
 
-func (b *countingBooksBackend) Scan() (catalog.Stats, error) { return catalog.Stats{Books: len(b.books)}, nil }
+func (b *countingBooksBackend) Scan() (catalog.Stats, error) {
+	return catalog.Stats{Books: len(b.books)}, nil
+}
 func (b *countingBooksBackend) Books() []catalog.Book {
 	b.reads++
 	return append([]catalog.Book(nil), b.books...)

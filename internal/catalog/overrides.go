@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 const overrideFileVersion = 1

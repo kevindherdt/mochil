@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func writeTestEPUB(t *testing.T, path string, chapters ...string) {
@@ -61,7 +61,7 @@ func TestStockKoSyncPositionsRoundTripThroughWebReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	book := store.Books()[0]
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
+	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
 	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -160,7 +160,7 @@ func TestChapterLevelKoSyncPositionReplacesTheWebPosition(t *testing.T) {
 		t.Fatal(err)
 	}
 	book := store.Books()[0]
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, 
+	handler, err := NewMulti(MultiConfig{AllowOpen: true,
 		KoSyncEnabled: true, KoSyncDatabase: filepath.Join(t.TempDir(), "kosync.json"), KoSyncUsername: "reader", KoSyncPassword: "secret",
 		ReadingState: filepath.Join(t.TempDir(), "reading.json"),
 	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))

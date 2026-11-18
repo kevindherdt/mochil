@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/jobs"
+	"mochil/internal/jobs"
 )
 
 type Download struct {

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/transfer"
+	"mochil/internal/catalog"
+	"mochil/internal/transfer"
 )
 
 const transferMaximumBooks = 500

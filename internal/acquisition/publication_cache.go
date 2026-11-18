@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type PublicationCache struct {

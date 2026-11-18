@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 func avatarFixture(t *testing.T) (*multiServer, string) {

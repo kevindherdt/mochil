@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 // Includes identity construction, compilation merging, query filtering and

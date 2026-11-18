@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 const koSyncMediaType = "application/vnd.koreader.v1+json"

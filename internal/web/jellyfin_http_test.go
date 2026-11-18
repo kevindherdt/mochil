@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/jellyfin"
-	"opdshelf/internal/video"
+	"mochil/internal/accounts"
+	"mochil/internal/jellyfin"
+	"mochil/internal/video"
 )
 
 func jellyfinLogin(t *testing.T, handler http.Handler, username, password string) string {

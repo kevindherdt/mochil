@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/annotationnotes"
-	"opdshelf/internal/annotations"
+	"mochil/internal/annotationnotes"
+	"mochil/internal/annotations"
 )
 
 const maximumAnnotationRequestBytes = 4 << 20

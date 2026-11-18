@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 func statusRequest(server *multiServer, method, path, token, body string) *httptest.ResponseRecorder {

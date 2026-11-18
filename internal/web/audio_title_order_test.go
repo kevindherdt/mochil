@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestPreparedAudioTitlesPreserveAllSortModes(t *testing.T) {

@@ -2,20 +2,20 @@ package web
 
 import (
 	"encoding/json"
+	"mochil/internal/customcolumns"
+	"mochil/internal/enrichment"
+	"mochil/internal/ingest"
+	"mochil/internal/reading"
+	settingssvc "mochil/internal/settings"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"opdshelf/internal/customcolumns"
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/ingest"
-	"opdshelf/internal/reading"
-	settingssvc "opdshelf/internal/settings"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func editorTestServer(t *testing.T) *multiServer {

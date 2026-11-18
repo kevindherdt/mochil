@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 // koReaderStatsRow is one book in the device's statistics panel.

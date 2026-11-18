@@ -7,8 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mochil/internal/narration"
 	"net/http"
-	"opdshelf/internal/narration"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,13 +16,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/ingest"
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/reading"
-	"opdshelf/internal/safely"
-	"opdshelf/internal/video"
-	"opdshelf/internal/web"
+	"mochil/internal/audio"
+	"mochil/internal/ingest"
+	"mochil/internal/jobs"
+	"mochil/internal/reading"
+	"mochil/internal/safely"
+	"mochil/internal/video"
+	"mochil/internal/web"
 )
 
 // liveApplication owns the process-level runtime boundary. A candidate is

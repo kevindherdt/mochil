@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/jobs"
+	"mochil/internal/catalog"
+	"mochil/internal/jobs"
 )
 
 func bookCheckKey(library string) string { return "book-check:" + library }

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // hardcoverFacts is what the Hardcover sync knows about the books, read once for a whole editor list.

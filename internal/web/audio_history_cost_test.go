@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func audioHistoryFixture(t testing.TB, kind string, history int) *multiServer {

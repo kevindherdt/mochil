@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type ApplyCapabilities struct {

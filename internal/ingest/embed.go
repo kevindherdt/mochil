@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/opf"
+	"mochil/internal/opf"
 )
 
 const (

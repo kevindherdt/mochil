@@ -3,7 +3,7 @@ package web
 import (
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestMatchesPlayedFilter(t *testing.T) {

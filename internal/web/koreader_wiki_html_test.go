@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/wiki"
+	"mochil/internal/wiki"
 )
 
 func TestKoReaderWikiHTMLRendersEveryPageAsReadableHTML(t *testing.T) {

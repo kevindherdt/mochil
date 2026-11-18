@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 // sessionStore keeps "Remember me" sessions across restarts and redeploys. Only

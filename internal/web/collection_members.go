@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func (s *collectionStore) createWithMembers(account, name, libraryID string, bookIDs []string) (savedCollection, int, error) {

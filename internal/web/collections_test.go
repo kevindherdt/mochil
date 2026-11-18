@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestCollectionStoreRejectsMalformedState(t *testing.T) {

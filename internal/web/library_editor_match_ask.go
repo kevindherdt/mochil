@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/matchask"
+	"mochil/internal/catalog"
+	"mochil/internal/jobs"
+	"mochil/internal/matchask"
 )
 
 func matchAskKey(library string) string { return "match-ask:" + library }

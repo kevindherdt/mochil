@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/appconfig"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/web"
+	"mochil/internal/appconfig"
+	"mochil/internal/catalog"
+	"mochil/internal/jobs"
+	"mochil/internal/web"
 )
 
 type blockingCloseBackend struct {

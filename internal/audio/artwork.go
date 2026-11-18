@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"opdshelf/internal/artwork"
+	"mochil/internal/artwork"
 )
 
 type ArtworkStore struct{ generator *artwork.Generator }

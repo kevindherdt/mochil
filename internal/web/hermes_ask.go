@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 var (

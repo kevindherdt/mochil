@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type SeriesRequest struct {

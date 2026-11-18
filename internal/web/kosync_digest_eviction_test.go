@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // removableBackend is a catalogue whose books can disappear between digest

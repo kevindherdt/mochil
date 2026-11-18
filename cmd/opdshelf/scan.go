@@ -6,8 +6,8 @@ import (
 	"runtime/debug"
 	"time"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/web"
+	"mochil/internal/catalog"
+	"mochil/internal/web"
 )
 
 func scanLibrary(logger *slog.Logger, library web.Library) bool {

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 func basicClientAuth(t *testing.T, authenticate func(string, string) (accounts.Identity, bool)) (*sessionAuth, http.Handler) {

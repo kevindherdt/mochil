@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/video"
+	"mochil/internal/video"
 )
 
 func TestVideoProgressRejectsCheckpointForReplacedMedia(t *testing.T) {

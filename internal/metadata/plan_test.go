@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type planBackend struct{ books []catalog.Book }

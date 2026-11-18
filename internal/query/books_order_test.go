@@ -3,7 +3,7 @@ package query
 import (
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestSortBooksByAuthorAndSeries(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/podcast"
+	"mochil/internal/podcast"
 )
 
 func TestPodcastMediaRepairsLegacySourceBeforeStreaming(t *testing.T) {

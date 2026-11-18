@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/enrichment"
+	"mochil/internal/enrichment"
 )
 
 func TestTMDBPortraitBrowserSession(t *testing.T) {

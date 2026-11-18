@@ -9,7 +9,7 @@ import (
 	"io"
 	"net/http"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type Service struct {

@@ -4,9 +4,9 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/catalog"
-	catalogquery "opdshelf/internal/query"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	catalogquery "mochil/internal/query"
+	"mochil/internal/reading"
 )
 
 // Reading states a smart collection can ask for. They are the person's own: someone else's progress never counts.

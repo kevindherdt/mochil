@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/document"
+	"mochil/internal/document"
 )
 
 func vaultLibrary(t *testing.T, id, name string) Library {

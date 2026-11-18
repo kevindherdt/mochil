@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/query"
+	"mochil/internal/catalog"
+	"mochil/internal/query"
 )
 
 func TestWarmIndexRefreshesAfterFilesystemScan(t *testing.T) {

@@ -17,8 +17,8 @@ import (
 	"strings"
 	"sync"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	"mochil/internal/reading"
 )
 
 type koReaderDeviceStore struct {

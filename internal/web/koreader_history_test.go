@@ -9,8 +9,8 @@ import (
 	"reflect"
 	"testing"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	"mochil/internal/reading"
 )
 
 func TestKoReaderContinuePagination(t *testing.T) {

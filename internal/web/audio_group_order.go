@@ -3,7 +3,7 @@ package web
 import (
 	"sort"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // A map's iteration order must not reorder equal-named editions between requests.

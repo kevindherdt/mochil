@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 type albumDownloadProber map[string]audio.Metadata

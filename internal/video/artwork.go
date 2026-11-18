@@ -6,7 +6,7 @@ import (
 	"os"
 	"strconv"
 
-	"opdshelf/internal/artwork"
+	"mochil/internal/artwork"
 )
 
 // ArtworkStore generates bounded, disposable video posters. Provider metadata

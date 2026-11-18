@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/appconfig"
-	"opdshelf/internal/document"
-	"opdshelf/internal/vaultwriter"
+	"mochil/internal/appconfig"
+	"mochil/internal/document"
+	"mochil/internal/vaultwriter"
 )
 
 func polishServer(t *testing.T, note string, reply string, features map[string]bool) (*multiServer, string, *string, string) {

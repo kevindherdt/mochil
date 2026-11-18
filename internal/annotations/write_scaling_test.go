@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 // seedUnrelatedAccounts populates the store with n accounts, each with one

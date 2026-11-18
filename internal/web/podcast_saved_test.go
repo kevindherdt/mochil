@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/podcast"
+	"mochil/internal/podcast"
 )
 
 func TestAnEpisodeTheServerDownloadedIsMarkedAsSavedOnTheServer(t *testing.T) {

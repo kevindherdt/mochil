@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/customcolumns"
+	"mochil/internal/catalog"
+	"mochil/internal/customcolumns"
 )
 
 const (

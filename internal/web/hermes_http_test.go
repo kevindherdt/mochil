@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 func TestHermesChatRelaysTheStreamWithTheKeyAndNamespacedSession(t *testing.T) {

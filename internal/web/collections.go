@@ -16,10 +16,10 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/catalog"
-	catalogquery "opdshelf/internal/query"
-	"opdshelf/internal/reading"
-	"opdshelf/internal/statefile"
+	"mochil/internal/catalog"
+	catalogquery "mochil/internal/query"
+	"mochil/internal/reading"
+	"mochil/internal/statefile"
 )
 
 type collectionMember struct {

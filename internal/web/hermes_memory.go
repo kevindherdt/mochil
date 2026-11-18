@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 // What she remembers lives in Hindsight, a separate memory server that Hermes writes to after each turn. The chat only

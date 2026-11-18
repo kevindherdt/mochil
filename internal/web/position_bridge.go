@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/acquisition"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/readpos"
+	"mochil/internal/acquisition"
+	"mochil/internal/catalog"
+	"mochil/internal/readpos"
 )
 
 const (

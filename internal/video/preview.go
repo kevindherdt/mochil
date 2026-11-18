@@ -7,7 +7,7 @@ import (
 	"os"
 	"strconv"
 
-	"opdshelf/internal/artwork"
+	"mochil/internal/artwork"
 )
 
 const PreviewIntervalSeconds = 10

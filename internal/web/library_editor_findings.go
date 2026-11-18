@@ -1,6 +1,6 @@
 package web
 
-import "opdshelf/internal/catalog"
+import "mochil/internal/catalog"
 
 // findingIssues are the labels the editor's background tools (quality check, ISBN search, Hardcover lookups) put on a
 // book. They only describe what was found: nothing here changes a book.

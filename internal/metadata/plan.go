@@ -4,7 +4,7 @@ import (
 	"errors"
 	"sort"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // BookChanges is the storage-independent result of a resolved review. Storage

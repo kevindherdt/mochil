@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/health"
+	"mochil/internal/catalog"
+	"mochil/internal/health"
 )
 
 func TestDetailedHealthIsReadOnlyAndDoesNotExposePaths(t *testing.T) {

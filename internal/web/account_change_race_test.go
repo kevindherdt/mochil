@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 // createFirstRunInstall makes a server that has just been through /setup, i.e.

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	"mochil/internal/reading"
 )
 
 // koReaderPageTestServer builds a minimal multiServer wired for the koReaderPlugin handler

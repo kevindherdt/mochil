@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"io"
 
-	"opdshelf/internal/acquisition"
-	"opdshelf/internal/catalog"
+	"mochil/internal/acquisition"
+	"mochil/internal/catalog"
 )
 
 // koSyncPartialMD5 is KOReader's default "binary" document id: the MD5 of twelve

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"opdshelf/internal/video"
+	"mochil/internal/video"
 )
 
 func (m *multiServer) apiVideoQuality(w http.ResponseWriter, r *http.Request) {

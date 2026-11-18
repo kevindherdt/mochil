@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 // moduleOn reports whether an optional module is running. A nil module map

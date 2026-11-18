@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"opdshelf/internal/reading"
+	"mochil/internal/reading"
 )
 
 const (

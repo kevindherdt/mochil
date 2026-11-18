@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/catalog"
-	catalogquery "opdshelf/internal/query"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	catalogquery "mochil/internal/query"
+	"mochil/internal/reading"
 )
 
 // The plugin lists a small page at a time: an e-reader on a slow link reads a screenful, not a catalogue.

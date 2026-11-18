@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // The device could see a series name and a volume number but had no way to ask what came next, so

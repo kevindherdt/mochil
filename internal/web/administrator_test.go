@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 func TestAdministratorOnlyPolicySeparatesGlobalAndPersonalMutations(t *testing.T) {

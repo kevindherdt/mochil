@@ -8,10 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mochil/internal/catalog"
+	"mochil/internal/webpub"
 	"net/http"
 	"net/url"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/webpub"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 const androidMaximumDevices = 16

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"opdshelf/internal/podcast"
+	"mochil/internal/podcast"
 )
 
 func TestPodcastViewInvalidDurationRemainsJSONEncodable(t *testing.T) {

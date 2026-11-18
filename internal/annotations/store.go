@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 const maximumStateBytes int64 = 256 << 20
@@ -259,5 +259,3 @@ func cloneAnnotation(annotation Annotation) Annotation {
 	}
 	return annotation
 }
-
-

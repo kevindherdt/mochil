@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"opdshelf/internal/jobs"
-	settingssvc "opdshelf/internal/settings"
+	"mochil/internal/jobs"
+	settingssvc "mochil/internal/settings"
 )
 
 func (m *multiServer) settings(w http.ResponseWriter, r *http.Request) {

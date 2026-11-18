@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/video"
+	"mochil/internal/video"
 )
 
 func (m *multiServer) apiVideoMetadata(w http.ResponseWriter, r *http.Request) {

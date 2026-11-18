@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 const (

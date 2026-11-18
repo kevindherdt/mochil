@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 // The Hermes module is a thin, administrator-only pass-through to a Hermes Agent API server. The key lives in the

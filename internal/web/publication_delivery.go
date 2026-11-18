@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/acquisition"
-	"opdshelf/internal/artwork"
-	"opdshelf/internal/catalog"
+	"mochil/internal/acquisition"
+	"mochil/internal/artwork"
+	"mochil/internal/catalog"
 )
 
 func (m *multiServer) readBook(w http.ResponseWriter, r *http.Request) {

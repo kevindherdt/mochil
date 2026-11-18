@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/jobs"
+	"mochil/internal/jobs"
 )
 
 // Generator owns bounded FFmpeg image jobs and a disposable LRU cache. Media

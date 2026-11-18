@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestReadiumEntriesAreServedInertWhenOpenedDirectly(t *testing.T) {

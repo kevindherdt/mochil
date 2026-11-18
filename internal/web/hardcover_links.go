@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/reading"
-	"opdshelf/internal/statefile"
+	"mochil/internal/enrichment"
+	"mochil/internal/reading"
+	"mochil/internal/statefile"
 )
 
 // hardcoverLinkStore remembers which Hardcover book a library book is, for the ones the sync could not match by

@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"opdshelf/internal/enrichment"
+	"mochil/internal/enrichment"
 )
 
 // ratedBooks lists the books whose rating an edit touched: set, cleared, or sent back to what the files say.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type publicationIdentityEvidence struct {

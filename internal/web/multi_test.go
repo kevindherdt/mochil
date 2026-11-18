@@ -22,12 +22,12 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/metadata"
-	"opdshelf/internal/reading"
-	"opdshelf/internal/video"
+	"mochil/internal/accounts"
+	"mochil/internal/catalog"
+	"mochil/internal/enrichment"
+	"mochil/internal/metadata"
+	"mochil/internal/reading"
+	"mochil/internal/video"
 )
 
 type staticBackend struct{ books []catalog.Book }

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/statefile"
+	"mochil/internal/enrichment"
+	"mochil/internal/statefile"
 )
 
 const maximumMetadataStateBytes int64 = 16 << 20

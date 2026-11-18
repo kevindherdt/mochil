@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"opdshelf/internal/bookstats"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/jobs"
+	"mochil/internal/bookstats"
+	"mochil/internal/catalog"
+	"mochil/internal/jobs"
 )
 
 func bookStatsKey(library string) string { return "book-stats:" + library }

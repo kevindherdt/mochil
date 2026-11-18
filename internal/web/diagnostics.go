@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/safely"
+	"mochil/internal/safely"
 )
 
 const (

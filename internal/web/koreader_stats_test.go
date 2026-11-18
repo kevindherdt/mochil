@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	"mochil/internal/reading"
 )
 
 // The device's own statistics database only sees what was read on that reader, so books finished on the phone and

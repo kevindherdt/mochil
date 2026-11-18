@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/ingest"
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/opf"
+	"mochil/internal/ingest"
+	"mochil/internal/jobs"
+	"mochil/internal/opf"
 )
 
 func (m *multiServer) apiManagedIngest(w http.ResponseWriter, r *http.Request) {

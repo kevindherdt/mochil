@@ -17,7 +17,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 const (

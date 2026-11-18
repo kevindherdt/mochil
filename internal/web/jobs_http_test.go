@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/jobs"
+	"mochil/internal/jobs"
 )
 
 func TestJobsAPIReportsBoundedBackgroundWork(t *testing.T) {

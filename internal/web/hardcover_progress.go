@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/enrichment"
+	"mochil/internal/enrichment"
 )
 
 const hardcoverProgressStep = 0.01 // how far the reader must have moved since the last progress sent

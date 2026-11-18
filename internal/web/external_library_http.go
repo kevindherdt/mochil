@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"opdshelf/internal/externallibrary"
+	"mochil/internal/externallibrary"
 )
 
 const maximumExternalLibraryRequestBytes = 32 << 10

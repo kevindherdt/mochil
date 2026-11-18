@@ -3,8 +3,8 @@ package web
 import (
 	"testing"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/podcast"
+	"mochil/internal/audio"
+	"mochil/internal/podcast"
 )
 
 func TestMatchLocalPodcastEpisodesUsesUniqueNormalizedShowAndTitle(t *testing.T) {

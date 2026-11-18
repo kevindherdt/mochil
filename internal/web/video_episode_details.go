@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/video"
+	"mochil/internal/enrichment"
+	"mochil/internal/video"
 )
 
 // episodeDetail is TMDB's name, story and still for one episode of a matched show, when there is one.

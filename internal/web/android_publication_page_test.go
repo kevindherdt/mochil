@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestAndroidPublicationPageRequiresDeviceTokenAndServesPageBytes(t *testing.T) {

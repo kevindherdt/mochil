@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // derivedCache keeps the JSON the Readium routes build from an EPUB (manifest,

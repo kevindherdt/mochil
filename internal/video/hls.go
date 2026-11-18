@@ -14,9 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/safely"
-	"opdshelf/internal/transcode"
+	"mochil/internal/jobs"
+	"mochil/internal/safely"
+	"mochil/internal/transcode"
 )
 
 var hlsSegmentName = transcode.SegmentName

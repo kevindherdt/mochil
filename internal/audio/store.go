@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 const cacheVersion = 3

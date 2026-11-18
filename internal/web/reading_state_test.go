@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/reading"
+	"mochil/internal/accounts"
+	"mochil/internal/catalog"
+	"mochil/internal/reading"
 )
 
 func TestKoSyncProgressResolvesStableAccountWithoutCrossAccountReplay(t *testing.T) {

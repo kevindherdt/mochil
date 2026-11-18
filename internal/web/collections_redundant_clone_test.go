@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // TestResolveCollectionClonesEachLibraryOnceRegardlessOfMemberCount guards

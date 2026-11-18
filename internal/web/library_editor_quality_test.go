@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"encoding/json"
+	"mochil/internal/catalog"
 	"net/http"
-	"opdshelf/internal/catalog"
 	"testing"
 	"time"
 )

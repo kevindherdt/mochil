@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/externallibrary"
+	"mochil/internal/externallibrary"
 )
 
 func TestExternalLibraryMembershipAndProgressAPI(t *testing.T) {

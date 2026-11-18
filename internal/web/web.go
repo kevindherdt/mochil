@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type Config struct {

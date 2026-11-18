@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"opdshelf/internal/customcolumns"
-	"opdshelf/internal/enrichment"
+	"mochil/internal/customcolumns"
+	"mochil/internal/enrichment"
 )
 
 type matchCandidate struct {

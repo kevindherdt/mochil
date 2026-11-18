@@ -14,8 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/safely"
+	"mochil/internal/jobs"
+	"mochil/internal/safely"
 )
 
 type Arguments func(startSegment int, directory string) []string

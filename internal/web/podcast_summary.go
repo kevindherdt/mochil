@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"time"
 
-	"opdshelf/internal/podcast"
+	"mochil/internal/podcast"
 )
 
 // podcastFeedSummary keeps the subscription screen independent from the

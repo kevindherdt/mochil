@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/podcast"
+	"mochil/internal/podcast"
 )
 
 type admissionTransport func(*http.Request) (*http.Response, error)

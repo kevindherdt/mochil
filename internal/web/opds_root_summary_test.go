@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // summaryBackend serves the cheap accessors and counts any full-catalogue copy,

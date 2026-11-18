@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/document"
-	catalogquery "opdshelf/internal/query"
-	"opdshelf/internal/vaultwriter"
+	"mochil/internal/document"
+	catalogquery "mochil/internal/query"
+	"mochil/internal/vaultwriter"
 )
 
 type documentView struct {

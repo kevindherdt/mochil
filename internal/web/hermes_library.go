@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"opdshelf/internal/appconfig"
-	"opdshelf/internal/audio"
+	"mochil/internal/appconfig"
+	"mochil/internal/audio"
 )
 
 // When you ask the assistant to play something ("play Lilac by IU"), the server looks in your own audio libraries,

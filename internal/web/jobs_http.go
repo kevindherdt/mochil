@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"opdshelf/internal/jobs"
+	"mochil/internal/jobs"
 )
 
 type jobView struct {

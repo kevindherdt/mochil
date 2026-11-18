@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	"time"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 // Basic-auth clients (OPDS readers, e-readers, video players) repeat their

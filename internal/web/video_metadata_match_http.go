@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/video"
+	"mochil/internal/enrichment"
+	"mochil/internal/video"
 )
 
 // maximumMatchesPerRequest keeps one request within TMDB's pace; the caller continues from next_offset.

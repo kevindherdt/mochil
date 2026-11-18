@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/appconfig"
+	"mochil/internal/appconfig"
 )
 
 // epubWithTwoEqualNumbers prints two ISBNs on the copyright page with nothing to tell them apart, so the automatic

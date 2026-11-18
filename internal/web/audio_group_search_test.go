@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestAudioGroupSearchPreservesCompleteCompilation(t *testing.T) {

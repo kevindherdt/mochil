@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // sortBooksByName orders a result by author or by series. Books with nothing in the chosen field come last, and equal

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	"mochil/internal/reading"
 )
 
 func transferServer(t *testing.T) (*multiServer, string, string) {

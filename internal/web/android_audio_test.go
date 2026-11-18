@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 func TestAndroidAudioGroupIdentityUsesAlbumArtistFallbacks(t *testing.T) {

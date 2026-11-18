@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/opf"
+	"mochil/internal/opf"
 )
 
 const epub3Package = `<?xml version="1.0" encoding="utf-8"?>

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	"opdshelf/internal/document"
+	"mochil/internal/document"
 )
 
 var (

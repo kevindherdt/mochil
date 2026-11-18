@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/narration"
-	"opdshelf/internal/narration/booktext"
-	"opdshelf/internal/webpub"
+	"mochil/internal/narration"
+	"mochil/internal/narration/booktext"
+	"mochil/internal/webpub"
 )
 
 // How many sentences are made ahead of the one being played.

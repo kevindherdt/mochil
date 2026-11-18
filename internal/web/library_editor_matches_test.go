@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/filefacts"
-	"opdshelf/internal/jobs"
+	"mochil/internal/catalog"
+	"mochil/internal/enrichment"
+	"mochil/internal/filefacts"
+	"mochil/internal/jobs"
 )
 
 // matchHardcover plays Hardcover: ISBN 9780306406157 is Dune (book 5); a title search finds Dune Messiah (book 6)

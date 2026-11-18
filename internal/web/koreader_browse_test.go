@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"opdshelf/internal/catalog"
-	catalogquery "opdshelf/internal/query"
-	"opdshelf/internal/reading"
+	"mochil/internal/catalog"
+	catalogquery "mochil/internal/query"
+	"mochil/internal/reading"
 )
 
 func ptr(value float64) *float64 { return &value }

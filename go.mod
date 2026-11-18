@@ -1,4 +1,4 @@
-module opdshelf
+module mochil
 
 go 1.26.0
 

@@ -1,6 +1,6 @@
 package web
 
-import "opdshelf/internal/catalog"
+import "mochil/internal/catalog"
 
 type metadataApplyEffects struct {
 	Scanned int

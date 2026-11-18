@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/musicnames"
+	"mochil/internal/musicnames"
 )
 
 // Move is one file: its path relative to the library folder before and after, and the track ids that go with them.

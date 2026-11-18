@@ -10,7 +10,7 @@ import (
 
 	"github.com/yuin/goldmark"
 
-	"opdshelf/internal/document"
+	"mochil/internal/document"
 )
 
 // koReaderVaultHTML renders every Markdown note in one vault-kind library into a single, self-contained

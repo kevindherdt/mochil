@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 const (

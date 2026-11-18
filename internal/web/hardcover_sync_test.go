@@ -3,10 +3,10 @@ package web
 import (
 	"encoding/json"
 	"io"
+	"mochil/internal/accounts"
+	"mochil/internal/catalog"
 	"net/http"
 	"net/http/httptest"
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/catalog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/reading"
+	"mochil/internal/enrichment"
+	"mochil/internal/reading"
 )
 
 type shelfRecorder struct {

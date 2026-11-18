@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/appconfig"
-	"opdshelf/internal/document"
-	"opdshelf/internal/notepolish"
-	"opdshelf/internal/vaultwriter"
+	"mochil/internal/appconfig"
+	"mochil/internal/document"
+	"mochil/internal/notepolish"
+	"mochil/internal/vaultwriter"
 )
 
 // Polishing a note is a job on the server, not one long request: a small local model can take minutes, and a phone

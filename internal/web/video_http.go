@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/video"
+	"mochil/internal/video"
 )
 
 var videoHLSSegment = regexp.MustCompile(`^seg([0-9]{5})\.ts$`)

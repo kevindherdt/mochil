@@ -1,6 +1,6 @@
 package web
 
-import "opdshelf/internal/audio"
+import "mochil/internal/audio"
 
 // Keep collection and detail responses consistent when library files disappear.
 func (m *multiServer) playlistView(account string, list audio.Playlist) audioPlaylistView {

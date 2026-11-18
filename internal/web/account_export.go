@@ -7,12 +7,12 @@ import (
 	"sort"
 	"time"
 
-	"opdshelf/internal/accounts"
-	"opdshelf/internal/audio"
-	"opdshelf/internal/externallibrary"
-	"opdshelf/internal/reading"
-	"opdshelf/internal/statefile"
-	"opdshelf/internal/video"
+	"mochil/internal/accounts"
+	"mochil/internal/audio"
+	"mochil/internal/externallibrary"
+	"mochil/internal/reading"
+	"mochil/internal/statefile"
+	"mochil/internal/video"
 )
 
 const maximumAccountExportBytes int64 = 128 << 20

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"opdshelf/internal/opf"
+	"mochil/internal/opf"
 )
 
 // WriteSidecar writes the Calibre-style sidecar for a book that is already inside the managed library. Only the managed

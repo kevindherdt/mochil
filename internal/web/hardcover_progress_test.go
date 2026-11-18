@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"opdshelf/internal/enrichment"
-	"opdshelf/internal/reading"
+	"mochil/internal/enrichment"
+	"mochil/internal/reading"
 	"testing"
 	"time"
 )

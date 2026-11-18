@@ -4,8 +4,8 @@ import (
 	"strings"
 	"unicode"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/podcast"
+	"mochil/internal/audio"
+	"mochil/internal/podcast"
 )
 
 // matchLocalPodcastEpisodes links RSS metadata to existing server-local files

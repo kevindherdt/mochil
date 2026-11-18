@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestDerivedCacheEvictsOldestAndIgnoresHugeBodies(t *testing.T) {

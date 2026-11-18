@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/epubread"
+	"mochil/internal/epubread"
 )
 
 var ErrUnsupported = errors.New("this format cannot be searched for an ISBN")

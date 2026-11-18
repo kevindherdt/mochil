@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 type CommitRequest struct {

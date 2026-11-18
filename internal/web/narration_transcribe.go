@@ -5,7 +5,7 @@ import (
 	"io"
 	"net/http"
 
-	"opdshelf/internal/narration"
+	"mochil/internal/narration"
 )
 
 // One recording is recognised at a time; speech recognition and speech synthesis share the same few CPU cores.

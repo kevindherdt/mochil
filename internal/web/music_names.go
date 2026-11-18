@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/musicnames"
-	"opdshelf/internal/musicrename"
+	"mochil/internal/audio"
+	"mochil/internal/musicnames"
+	"mochil/internal/musicrename"
 )
 
 // The File names tool for music albums (administrators). It renames files inside their own folder from their tags,

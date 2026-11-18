@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 func (m *multiServer) accountAPI(w http.ResponseWriter, r *http.Request) {

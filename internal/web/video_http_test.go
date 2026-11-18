@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/video"
+	"mochil/internal/video"
 )
 
 type subtitleProbe struct{}
@@ -102,7 +102,7 @@ func TestVideoShowsGroupSeasonsAndKeepUnmatchedFiles(t *testing.T) {
 	if _, err := store.Scan(); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewMulti(MultiConfig{AllowOpen: true, }, []Library{{ID: "tv", Name: "TV", Kind: "tv", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, []Library{{ID: "tv", Name: "TV", Kind: "tv", Video: store}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"opdshelf/internal/statefile"
+	"mochil/internal/statefile"
 )
 
 // transferJournalMaximumBytes bounds the journal file. A transfer holds at most

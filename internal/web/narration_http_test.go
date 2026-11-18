@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"opdshelf/internal/narration"
+	"mochil/internal/narration"
 )
 
 // A stand-in for the Pocket runtime: an "interpreter" that ignores the worker

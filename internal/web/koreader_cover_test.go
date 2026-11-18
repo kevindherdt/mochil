@@ -21,7 +21,7 @@ func TestKoReaderCoverRequiresADeviceToken(t *testing.T) {
 func TestKoReaderCoverIsScopedToKnownBooks(t *testing.T) {
 	server, token := browseTestServer(t)
 	for _, path := range []string{
-		"/api/koreader/v1/cover/books/a1",       // real book, no artwork in the fake store
+		"/api/koreader/v1/cover/books/a1", // real book, no artwork in the fake store
 		"/api/koreader/v1/cover/books/does-not-exist",
 		"/api/koreader/v1/cover/removed/a1",
 	} {

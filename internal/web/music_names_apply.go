@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/musicrename"
+	"mochil/internal/audio"
+	"mochil/internal/musicrename"
 )
 
 type musicNamesApplyRequest struct {

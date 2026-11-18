@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/catalog"
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/podcast"
+	"mochil/internal/audio"
+	"mochil/internal/catalog"
+	"mochil/internal/jobs"
+	"mochil/internal/podcast"
 )
 
 type audioView struct {

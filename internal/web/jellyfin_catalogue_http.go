@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/audio"
-	"opdshelf/internal/jellyfin"
-	"opdshelf/internal/video"
+	"mochil/internal/audio"
+	"mochil/internal/jellyfin"
+	"mochil/internal/video"
 )
 
 func (m *multiServer) jellyfinLibraries() []map[string]any {

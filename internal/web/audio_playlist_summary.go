@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"slices"
 
-	"opdshelf/internal/audio"
+	"mochil/internal/audio"
 )
 
 type audioPlaylistSummary struct {

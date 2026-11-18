@@ -3,7 +3,7 @@ package web
 import (
 	"time"
 
-	"opdshelf/internal/accounts"
+	"mochil/internal/accounts"
 )
 
 // Session issuance, revocation and persistence live here so the request flow in

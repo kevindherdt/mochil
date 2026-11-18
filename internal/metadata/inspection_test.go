@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 func TestInspectExplainsMissingPDFAuthor(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"opdshelf/internal/catalog"
+	"mochil/internal/catalog"
 )
 
 // TestConcurrentReadersAfterAVersionBumpBuildTheIndexOnce is the point of the

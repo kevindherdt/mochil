@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"opdshelf/internal/catalog"
-	catalogquery "opdshelf/internal/query"
-	"opdshelf/internal/video"
+	"mochil/internal/catalog"
+	catalogquery "mochil/internal/query"
+	"mochil/internal/video"
 )
 
 type videoView struct {

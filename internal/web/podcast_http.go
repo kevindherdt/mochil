@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"opdshelf/internal/jobs"
-	"opdshelf/internal/podcast"
+	"mochil/internal/jobs"
+	"mochil/internal/podcast"
 )
 
 var podcastPublicClient = podcast.NewPublicHTTPClient(0)
