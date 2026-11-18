@@ -47,6 +47,8 @@ fun LoginScreen(
     onPasswordChange: (String) -> Unit,
     onLogin: () -> Unit,
     onBack: (() -> Unit)? = null,
+    crashReport: String? = null,
+    onDismissCrashReport: () -> Unit = {},
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -110,6 +112,29 @@ fun LoginScreen(
                 supportingText = state.error?.let { message -> { Text(message) } },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
+            crashReport?.let { report ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text("Mochil closed unexpectedly last time", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            report.lineSequence().take(14).joinToString("\n"),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                        Text(
+                            "Copy this text when reporting the problem.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                        androidx.compose.material3.TextButton(onClick = onDismissCrashReport) { Text("Dismiss") }
+                    }
+                }
+            }
             Button(
                 onClick = onLogin,
                 enabled = !state.loading,

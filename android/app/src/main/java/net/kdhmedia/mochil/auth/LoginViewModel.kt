@@ -79,10 +79,14 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    client.login(current.serverUrl, current.username, current.password, Build.MODEL.ifBlank { "Android device" })
+                    val credential = client.login(current.serverUrl, current.username, current.password, Build.MODEL.ifBlank { "Android device" })
+                    // Encrypting with the platform Keystore is disk and CPU work, and it can fail on a
+                    // device whose key was invalidated. Doing it here keeps it off the main thread and
+                    // inside the failure path instead of crashing the app after a successful sign-in.
+                    store.save(credential)
+                    credential
                 }
             }.onSuccess { credential ->
-                store.save(credential)
                 DeviceSessionEvents.connected()
                 sessionVersion += 1
                 mutableState.value = LoginState(connected = true, sessionVersion = sessionVersion)

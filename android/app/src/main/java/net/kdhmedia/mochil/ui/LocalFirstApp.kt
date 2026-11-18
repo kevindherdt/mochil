@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,6 +56,10 @@ fun LocalFirstApp(
     localSources: LocalSourceViewModel = viewModel(),
     playbackViewModel: PlaybackViewModel = viewModel(),
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // A crash while signed out leaves the person on this screen, so the report has to be readable
+    // here: the settings screen that normally shows it is behind a sign-in that just crashed.
+    var pendingCrash by remember { mutableStateOf(runCatching { net.kdhmedia.mochil.diagnostics.CrashReportStore(context).pending() }.getOrNull()) }
     var connectingServer by rememberSaveable { mutableStateOf(false) }
     var opdsCatalogues by rememberSaveable { mutableStateOf(false) }
     var webDavLibraries by rememberSaveable { mutableStateOf(false) }
@@ -64,7 +69,19 @@ fun LocalFirstApp(
     val sourceState by localSources.state.collectAsStateWithLifecycle()
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree(), localSources::add)
     if (connectingServer) {
-        LoginScreen(state, onServerChange, onUsernameChange, onPasswordChange, onLogin) { connectingServer = false }
+        LoginScreen(
+            state = state,
+            onServerChange = onServerChange,
+            onUsernameChange = onUsernameChange,
+            onPasswordChange = onPasswordChange,
+            onLogin = onLogin,
+            onBack = { connectingServer = false },
+            crashReport = pendingCrash,
+            onDismissCrashReport = {
+                net.kdhmedia.mochil.diagnostics.CrashReportStore(context).clear()
+                pendingCrash = null
+            },
+        )
         return
     }
     if (opdsCatalogues) {

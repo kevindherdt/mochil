@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.5",
+   "date": "2026-11-18",
+   "changes": [
+    "Signing in no longer closes the app. The device token was encrypted on the main thread right after a successful sign-in, outside the error handling, so a Keystore failure there took the process down.",
+    "If the app does close unexpectedly, the next launch shows the crash report on the sign-in screen, where it can be copied. It used to be reachable only from Settings, which needs the sign-in that just failed."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.4",
    "date": "2026-11-18",
