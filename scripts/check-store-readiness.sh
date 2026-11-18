@@ -139,11 +139,16 @@ find_aapt2() {
     command -v aapt2
     return
   fi
-  local sdk_root
-  for sdk_root in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}" /opt/android-sdk /opt/android; do
-    [[ -n "$sdk_root" && -d "$sdk_root/build-tools" ]] || continue
-    find "$sdk_root/build-tools" -mindepth 2 -maxdepth 2 -type f -name aapt2 2>/dev/null | sort -V | tail -n 1
-    return
+  # CI images ship the SDK with build-tools entries that may be symlinks, and the first root that
+  # exists is not necessarily the one with aapt2 in it, so search every candidate and accept links.
+  local sdk_root found
+  for sdk_root in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}" /opt/android-sdk /opt/android /usr/local/lib/android/sdk "$HOME/Android/Sdk"; do
+    [[ -n "$sdk_root" && -d "$sdk_root" ]] || continue
+    found=$(find "$sdk_root/build-tools" -mindepth 2 -maxdepth 2 \( -type f -o -type l \) -name aapt2 2>/dev/null | sort -V | tail -n 1)
+    if [[ -n "$found" ]]; then
+      printf '%s\n' "$found"
+      return
+    fi
   done
   return 1
 }
@@ -204,7 +209,7 @@ for artifact in "${packaged_artifacts[@]}"; do
   fi
   if [[ "$artifact" == *.apk ]] && is_store_artifact "$artifact"; then
     if ! aapt2_bin=$(find_aapt2) || [[ -z "$aapt2_bin" ]]; then
-      echo "Cannot inspect store APK permissions because aapt2 is unavailable" >&2
+      echo "Cannot inspect store APK permissions because aapt2 is unavailable (ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset} ANDROID_HOME=${ANDROID_HOME:-unset} PATH=${PATH})" >&2
       failed=1
     else
       permission_dump=$("$aapt2_bin" dump permissions "$artifact")
