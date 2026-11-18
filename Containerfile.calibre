@@ -4,7 +4,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go run ./cmd/assetbuild
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/opdshelf ./cmd/opdshelf
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mochil ./cmd/mochil
 
 FROM debian:bookworm-slim
 RUN apt-get update \
@@ -12,7 +12,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /data/.config/calibre \
     && chown -R 65532:65532 /data
-COPY --from=build /out/opdshelf /opdshelf
+COPY --from=build /out/mochil /mochil
 COPY --chmod=0755 deployment/container-entrypoint.sh /container-entrypoint.sh
 ENV HOME=/data XDG_CONFIG_HOME=/data/.config
 EXPOSE 8080

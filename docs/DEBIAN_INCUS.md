@@ -28,7 +28,7 @@ apt install -y ca-certificates golang-go
 cd /path/to/opdshelf
 go test ./...
 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' \
-  -o /usr/local/bin/opdshelf ./cmd/opdshelf
+  -o /usr/local/bin/mochil ./cmd/mochil
 adduser --system --group --home /var/lib/opdshelf opdshelf
 install -d -o root -g opdshelf -m 0750 /etc/opdshelf
 install -o root -g root -m 0644 packaging/systemd/opdshelf.service \

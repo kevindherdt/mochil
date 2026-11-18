@@ -48,9 +48,9 @@ in {
         StateDirectory = "opdshelf";
         WorkingDirectory = "/var/lib/opdshelf";
         ExecStart = if cfg.configFile != null then
-          "${cfg.package}/bin/opdshelf -config ${lib.escapeShellArg (toString cfg.configFile)}"
+          "${cfg.package}/bin/mochil -config ${lib.escapeShellArg (toString cfg.configFile)}"
         else lib.concatStringsSep " " [
-          "${cfg.package}/bin/opdshelf"
+          "${cfg.package}/bin/mochil"
           "-library" (lib.escapeShellArg cfg.library)
           "-cache /var/lib/opdshelf/catalog.json"
           "-listen" (lib.escapeShellArg cfg.listen)

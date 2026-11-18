@@ -10,7 +10,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go run ./cmd/assetbuild
-RUN GOMAXPROCS=1 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/opdshelf ./cmd/opdshelf \
+RUN GOMAXPROCS=1 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mochil ./cmd/mochil \
     && mkdir -p /out/data \
     && chown 65532:65532 /out/data
 
@@ -28,7 +28,7 @@ RUN python -m venv /opt/voice \
 RUN /opt/voice/bin/pip install --no-cache-dir 'faster-whisper==1.2.1'
 # The compose health check uses wget, which Alpine has built in and Debian does not.
 RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
-COPY --from=build /out/opdshelf /opdshelf
+COPY --from=build /out/mochil /mochil
 COPY --from=build --chown=65532:65532 /out/data /data
 COPY --chmod=0755 deployment/container-entrypoint.sh /container-entrypoint.sh
 EXPOSE 8080
