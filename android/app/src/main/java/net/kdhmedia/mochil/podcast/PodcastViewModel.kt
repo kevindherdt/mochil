@@ -384,7 +384,7 @@ class PodcastViewModel(
     // even indirectly through the MutableStateFlow initializer or a synchronous PodcastState rebuild.
     private fun refreshDownloadedIds() {
         viewModelScope.launch {
-            val ids = withContext(Dispatchers.IO) { downloads.ids() }
+            val ids = withContext(io) { downloads.ids() }
             mutableState.value = mutableState.value.copy(downloadedIds = ids)
         }
     }

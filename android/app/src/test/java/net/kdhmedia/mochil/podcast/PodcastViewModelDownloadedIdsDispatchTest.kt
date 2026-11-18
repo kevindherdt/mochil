@@ -38,6 +38,7 @@ private class PumpDispatcher : kotlinx.coroutines.CoroutineDispatcher() {
     override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
         synchronized(queued) { queued.addLast(block) }
     }
+    fun queuedCount(): Int = synchronized(queued) { queued.size }
     fun pump() {
         while (true) {
             val next = synchronized(queued) { queued.removeFirstOrNull() } ?: return
@@ -63,41 +64,43 @@ class PodcastViewModelDownloadedIdsDispatchTest {
     @Test fun constructingTheViewModelDoesNotBlockOnDownloadedIdsBeforeTheMainLooperIdles() {
         seedOneOfflineEpisode()
         val vm = PodcastViewModel(RuntimeEnvironment.getApplication(), io)
+        // The lookup must be *dispatched*, not run on the calling (main) thread. Let the main looper
+        // deliver the launch, then look at what it queued instead of sampling state.value, which only
+        // says who won a race.
+        shadowOf(Looper.getMainLooper()).idle()
         assertTrue(
-            "downloadedIds must not be computed synchronously during construction -- that would mean " +
-                "downloads.ids() (a disk/Binder call) ran on the calling (main) thread",
-            vm.state.value.downloadedIds.isEmpty(),
+            "construction must queue the download lookup off the calling thread, not compute it inline",
+            io.queuedCount() > 0,
         )
-        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
-        while (vm.state.value.downloadedIds.isEmpty() && System.nanoTime() < deadline) {
-            io.pump()
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
+        assertTrue("the lookup is queued, so nothing can be known yet", vm.state.value.downloadedIds.isEmpty())
+        waitForIds(vm)
         assertEquals(setOf("seeded-episode"), vm.state.value.downloadedIds)
     }
 
     @Test fun openingALibraryDoesNotBlockOnDownloadedIdsBeforeTheMainLooperIdles() {
         seedOneOfflineEpisode()
         val vm = PodcastViewModel(RuntimeEnvironment.getApplication(), io)
-        fun waitForIds() {
-            val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
-            while (vm.state.value.downloadedIds.isEmpty() && System.nanoTime() < deadline) {
-                io.pump()
-                shadowOf(Looper.getMainLooper()).idle()
-                Thread.sleep(10)
-            }
-        }
-        waitForIds()
+        waitForIds(vm)
         assertEquals(setOf("seeded-episode"), vm.state.value.downloadedIds)
 
+        val queuedBefore = io.queuedCount()
         vm.open("library-2")
+        shadowOf(Looper.getMainLooper()).idle()
         assertTrue(
-            "open() must reset downloadedIds to empty and refresh it asynchronously, never inline",
-            vm.state.value.downloadedIds.isEmpty(),
+            "open() must queue the download lookup off the calling thread instead of computing it inline",
+            io.queuedCount() > queuedBefore,
         )
-        waitForIds()
+        waitForIds(vm)
         assertEquals(setOf("seeded-episode"), vm.state.value.downloadedIds)
+    }
+
+    private fun waitForIds(vm: PodcastViewModel) {
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+        while (vm.state.value.downloadedIds.isEmpty() && System.nanoTime() < deadline) {
+            io.pump()
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
     }
 
     // playbackUrl() is now a suspend fun so it can withContext(Dispatchers.IO) the same disk/Binder
