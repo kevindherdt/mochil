@@ -61,7 +61,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      # The runner image already ships an Android SDK; the setup action tried to install the
+      # `tools` package, which no longer exists in the SDK repository, and failed the job. Install
+      # exactly what the build needs instead.
+      - name: Android SDK packages
+        run: |
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$(ls -d "$sdk_root"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)"
+          test -x "$sdkmanager" || { echo "no sdkmanager under $sdk_root" >&2; exit 1; }
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v4
       # Verification only: never import the private installation/update key.
       # These ephemeral-key APKs are not uploaded or published by this job.
