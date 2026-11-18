@@ -15,7 +15,12 @@ import net.kdhmedia.mochil.audio.identityKey
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
 import net.kdhmedia.mochil.diagnostics.PerformanceDiagnostics
 
-class PodcastViewModel(application: Application) : AndroidViewModel(application) {
+class PodcastViewModel(
+    application: Application,
+    // The downloaded-ids lookup does a disk/Binder round trip; tests inject a dispatcher they can
+    // pump so the "never computed inline" guarantee is asserted instead of sampled.
+    private val io: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO,
+) : AndroidViewModel(application) {
     private val credential = DeviceCredentialStore(application).load()
     private val client = PodcastClient()
     private val downloads = PodcastDownloadCoordinator(application, client, credential)

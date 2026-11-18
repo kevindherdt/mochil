@@ -27,9 +27,30 @@ class PodcastViewModelCredentialStoreShadow {
  * trip for externally-stored episodes -- it must never run synchronously on the thread that
  * constructs or re-opens the ViewModel (that thread is the UI main thread in production).
  */
+
+/**
+ * Runs work only when the test pumps it, so "the lookup did not happen inline" is observed rather
+ * than sampled. Real IO dispatchers complete whenever they feel like it, which is how the old
+ * assertion passed locally and failed on a loaded CI runner.
+ */
+private class PumpDispatcher : kotlinx.coroutines.CoroutineDispatcher() {
+    private val queued = ArrayDeque<Runnable>()
+    override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+        synchronized(queued) { queued.addLast(block) }
+    }
+    fun pump() {
+        while (true) {
+            val next = synchronized(queued) { queued.removeFirstOrNull() } ?: return
+            next.run()
+        }
+    }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], shadows = [PodcastViewModelCredentialStoreShadow::class])
 class PodcastViewModelDownloadedIdsDispatchTest {
+    private val io = PumpDispatcher()
+
     private fun seedOneOfflineEpisode() {
         val app = RuntimeEnvironment.getApplication()
         val dir = File(app.filesDir, "music").apply { mkdirs() }
@@ -41,7 +62,7 @@ class PodcastViewModelDownloadedIdsDispatchTest {
 
     @Test fun constructingTheViewModelDoesNotBlockOnDownloadedIdsBeforeTheMainLooperIdles() {
         seedOneOfflineEpisode()
-        val vm = PodcastViewModel(RuntimeEnvironment.getApplication())
+        val vm = PodcastViewModel(RuntimeEnvironment.getApplication(), io)
         assertTrue(
             "downloadedIds must not be computed synchronously during construction -- that would mean " +
                 "downloads.ids() (a disk/Binder call) ran on the calling (main) thread",
@@ -49,6 +70,7 @@ class PodcastViewModelDownloadedIdsDispatchTest {
         )
         val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
         while (vm.state.value.downloadedIds.isEmpty() && System.nanoTime() < deadline) {
+            io.pump()
             shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(10)
         }
@@ -57,10 +79,11 @@ class PodcastViewModelDownloadedIdsDispatchTest {
 
     @Test fun openingALibraryDoesNotBlockOnDownloadedIdsBeforeTheMainLooperIdles() {
         seedOneOfflineEpisode()
-        val vm = PodcastViewModel(RuntimeEnvironment.getApplication())
+        val vm = PodcastViewModel(RuntimeEnvironment.getApplication(), io)
         fun waitForIds() {
             val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
             while (vm.state.value.downloadedIds.isEmpty() && System.nanoTime() < deadline) {
+                io.pump()
                 shadowOf(Looper.getMainLooper()).idle()
                 Thread.sleep(10)
             }
