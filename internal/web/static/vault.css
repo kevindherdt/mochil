@@ -1,5 +1,7 @@
 body.vault-reading{overflow:hidden}
-body.vault-reading main{height:calc(var(--visible-height,100dvh) - var(--masthead-height,62px));padding-bottom:0}
+/* The note pane is a <main> too, so this has to name the page's own main or the pane takes a
+   full-window height inside the workspace and its last 20px hangs past the bottom edge. */
+body.vault-reading>main{height:calc(var(--visible-height,100dvh) - var(--masthead-height,62px));padding-bottom:0}
 .vault-library-view{height:100%;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr)}
 .vault-browser{width:calc(100vw - 2 * clamp(18px,5vw,84px));height:100%;min-height:0;margin-inline:calc(50% - 50vw + clamp(18px,5vw,84px));border-top:1px solid var(--line);overflow:hidden}
 .vault-workspace{position:relative;height:100%;min-height:0;display:grid;grid-template-columns:272px minmax(0,1fr);overflow:hidden}
@@ -44,7 +46,7 @@ body.vault-reading{position:fixed;inset:0;width:100%}
 
 /* The wiki is edge to edge: the page has no side padding while it is open, so the panel is exactly the screen wide
    (the earlier "100vw minus margins" arithmetic was off by the page padding and clipped the sidebar's left edge). */
-body.vault-reading main{padding-inline:0}
+body.vault-reading>main{padding-inline:0}
 body.vault-reading .vault-library-view .vault-browser{width:100%;margin-inline:0}
 body.vault-reading #document-index{padding-inline:0}
 .vault-properties a.vault-prop{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted)}
