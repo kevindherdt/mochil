@@ -473,7 +473,7 @@ test("executable updates are never fetched over plain http", function()
     local plugin = H.newPlugin()
     offer("9.9.9")
     local config = require("bobobooks_config")
-    config.server_url = "http://192.168.1.20:8099"
+    config.server_url = "http://192.0.2.10:8099"
     plugin:checkForUpdate(true)
     eq(#H.requests, 0, "a local network does not authenticate executable code")
     eq(plugin.updatesAllowed("http://localhost"), false)
