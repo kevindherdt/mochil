@@ -46,6 +46,24 @@ of an outage. Keep `org.gradle.workers.max=1` and `org.gradle.priority=low` in
 `android/gradle.properties` for the same reason, and do not run the frontend
 suite alongside a Gradle build — that pair is what wedged it the first time.
 
+## The CI loop, now that `gh` is authenticated here
+
+`gh` is logged in as kevindherdt with `repo`, `workflow`, `read:org` and `gist`. Use it instead of
+asking anyone to paste logs:
+
+- `gh run list -L 6` — what is queued/running/red. `gh run view <id> --json jobs --jq ...` for per-job
+  status; a run's logs only become readable with `--log-failed`/`--job <job-id> --log` **after the run
+  completes**, so poll `gh run view <id>` rather than assuming the log is missing.
+- Order of work: read the failing step → reproduce in a **pristine clone of the export**
+  (`/mnt/data/DEV/mochil`), never in this tree → fix here → `scripts/export-public.sh --gates --git` →
+  push `main` → report → and move the release tag only when asked. An unattended loop that re-tags on
+  its own already shipped two bad states today.
+- Workflow-only fixes can be checked locally first with `act -j server` / `act -j frontend`
+  (`-P ubuntu-latest=catthehacker/ubuntu:act-latest`). act's Android image differs from the real
+  runner, so `-j android` there proves nothing.
+- The android job is verification only and never gates the image: the Release workflow is
+  `verify → binaries → container`. A red android job means the app, not the release.
+
 ## Deploy
 
 ```sh

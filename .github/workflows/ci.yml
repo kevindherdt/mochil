@@ -115,8 +115,21 @@ jobs:
           yes | "$sdkmanager" --licenses > /dev/null
           "$sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
       - uses: gradle/actions/setup-gradle@v6
+      # The optimized variants assert on a signing key at configuration time, so lint needs the same
+      # ephemeral CI identity as the build job -- without it Gradle fails before linting anything.
+      - name: Create temporary CI-only signing identity
+        env:
+          CI_SIGNING_KEY: ${{ runner.temp }}/bobobooks-ci.keystore
+        run: |
+          test ! -e "$CI_SIGNING_KEY"
+          umask 077
+          keytool -genkeypair -noprompt -keystore "$CI_SIGNING_KEY" \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=BoboBooks CI verification only"
       - name: Lint both flavours
         working-directory: android
         env:
+          BOBOBOOKS_OPTIMIZED_KEYSTORE_PATH: ${{ runner.temp }}/bobobooks-ci.keystore
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3g -Dkotlin.daemon.jvm.options=-Xmx1g"
         run: ./gradlew --no-daemon lintDirectOptimized lintStoreOptimized
