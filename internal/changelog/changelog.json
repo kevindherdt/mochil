@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.11",
+   "date": "2026-11-19",
+   "changes": [
+    "The app no longer asks for your server address every time you open it. A crash report used to keep it on the sign-in screen for good; it now steps aside after the first start, once you have had the report in front of you."
+   ]
+  },
+  {
    "component": "server",
    "version": "0.1.10",
    "date": "2026-11-19",

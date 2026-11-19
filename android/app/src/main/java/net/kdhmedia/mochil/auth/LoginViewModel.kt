@@ -33,10 +33,11 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
     // launch crashed, resuming would reproduce that crash before anyone could read the report, so a
     // pending crash report parks the app signed out: the sign-in screen shows the stack, and the
     // person can decide to dismiss it and try again.
+    private val crashes = net.kdhmedia.mochil.diagnostics.CrashReportStore(application)
     private val mutableState = MutableStateFlow(
         LoginState(
             connected = store.load() != null &&
-                !runCatching { net.kdhmedia.mochil.diagnostics.CrashReportStore(application).hasPending() }.getOrDefault(false),
+                !runCatching { crashes.aFreshCrashShouldStartSignedOut() }.getOrDefault(false),
         ),
     )
     val state: StateFlow<LoginState> = mutableState.asStateFlow()
