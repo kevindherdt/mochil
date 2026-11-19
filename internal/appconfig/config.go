@@ -95,7 +95,13 @@ func (h Hermes) Feature(name string) bool {
 
 // bundledVoicePython is where the narration image installs the voice runtime. It is a variable only
 // so the detection can be tested on a machine that does not have that image.
-var bundledVoicePython = "/opt/voice/bin/python"
+var (
+	bundledVoicePython = "/opt/voice/bin/python"
+	// bundledVoiceData is where the image mounts its data volume; the model cache belongs under it so
+	// a recreate does not download the weights again. A variable for the same reason as the python
+	// path: the test has to be able to move it somewhere it is allowed to write.
+	bundledVoiceData = "/data"
+)
 
 // Narration points at an installed runtime; see docs/NARRATION.md.
 type Narration struct {
@@ -286,8 +292,8 @@ func applyDefaults(cfg *Config, configDir string) {
 			cfg.Narration.Python = bundledVoicePython
 			// Its model cache belongs on the volume, or every recreate re-downloads the weights.
 			if cfg.Narration.Cache == "" {
-				if info, err := os.Stat("/data"); err == nil && info.IsDir() {
-					cfg.Narration.Cache = "/data/voice"
+				if info, err := os.Stat(bundledVoiceData); err == nil && info.IsDir() {
+					cfg.Narration.Cache = filepath.Join(bundledVoiceData, "voice")
 				}
 			}
 		}

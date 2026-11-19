@@ -24,9 +24,9 @@ func TestTheBundledVoiceRuntimeIsUsedWhenNoneIsConfigured(t *testing.T) {
 	if err := os.WriteFile(runtime, []byte("#!/bin/sh\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	restore := bundledVoicePython
-	bundledVoicePython = runtime
-	t.Cleanup(func() { bundledVoicePython = restore })
+	restore, restoreData := bundledVoicePython, bundledVoiceData
+	bundledVoicePython, bundledVoiceData = runtime, dir
+	t.Cleanup(func() { bundledVoicePython, bundledVoiceData = restore, restoreData })
 
 	cfg, err := Decode(strings.NewReader(`{"libraries":[]}`), t.TempDir())
 	if err != nil {
@@ -35,8 +35,8 @@ func TestTheBundledVoiceRuntimeIsUsedWhenNoneIsConfigured(t *testing.T) {
 	if cfg.Narration.Python != runtime {
 		t.Fatalf("bundled runtime present but not detected: %q", cfg.Narration.Python)
 	}
-	if cfg.Narration.Cache != "/data/voice" {
-		t.Fatalf("bundled runtime should cache on the volume, got %q", cfg.Narration.Cache)
+	if cfg.Narration.Cache != filepath.Join(dir, "voice") {
+		t.Fatalf("bundled runtime should cache on the data volume, got %q", cfg.Narration.Cache)
 	}
 
 	// And with nothing installed, nothing is invented.

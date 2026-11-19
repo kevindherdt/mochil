@@ -30,6 +30,7 @@ const (
 var narrationQueue = make(chan struct{}, narrationQueueLimit)
 
 type narrationStatus struct {
+	Enabled   bool `json:"enabled"`
 	Available bool             `json:"available"`
 	Loaded    bool             `json:"loaded"`
 	Voice     string           `json:"voice"`
@@ -63,6 +64,7 @@ func (m *multiServer) narrationAPI(w http.ResponseWriter, r *http.Request) {
 	case rest == "status" && r.Method == http.MethodGet:
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, narrationStatus{
+			Enabled:   m.narrationEnabled(),
 			Available: m.narration != nil && m.narration.Available(),
 			Loaded:    m.narration != nil && m.narration.Loaded(),
 			Voice:     m.narrationDefaultVoice(), Voices: m.narrationVoiceList(), Listen: m.narration != nil && m.narration.CanTranscribe(),

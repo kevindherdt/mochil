@@ -523,3 +523,7 @@ func serveRewritten(handler http.Handler, w http.ResponseWriter, r *http.Request
 	clone.URL = &clonedURL
 	handler.ServeHTTP(w, clone)
 }
+
+// narrationEnabled reports the switch, not the runtime: "off" and "no runtime installed" are
+// different problems for the person reading the settings page, and one of them is a two-tap fix.
+func (m *multiServer) narrationEnabled() bool { return m.moduleOn("narration") }

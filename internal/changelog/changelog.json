@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.46",
+   "date": "2026-11-19",
+   "changes": [
+    "Narration says which of its two requirements is missing. It needs the voice runtime and the module switched on, and it reported both as 'not set up' with the same paragraph about images -- so a server whose module was simply off was sent looking at its image. The panel now names the actual one."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.45",
    "date": "2026-11-19",
    "changes": [
