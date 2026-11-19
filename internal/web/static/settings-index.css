@@ -159,23 +159,22 @@
 @media (max-width: 760px) {
   .settings-nav.settings-index {
     grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 16px 0 20px;
   }
 
-  #settings-view .settings-nav.settings-index button:nth-child(2) {
-    border-top: 0;
-  }
-
+  /* Keep the card. These rules used to strip it back to a bare row — no border, no hint, an empty
+     third column — which turned the one screen that explains what each area is for into a list of
+     names on a phone. Only the size changes here; the layout stays the desktop one. */
   #settings-view .settings-nav.settings-index button {
-    grid-template-columns: 20px minmax(0, 1fr) 14px;
-    padding: 0 2px;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 12px;
+    padding: 15px 16px 16px;
   }
 
-  #settings-view > .settings-nav.settings-index button::after {
-    display: none;
-  }
-
-  #settings-view > .settings-nav.settings-index button::before {
-    grid-column: 3;
+  #settings-view .settings-nav.settings-index button svg {
+    width: 20px;
+    height: 20px;
   }
 
   #settings-view .settings-head {

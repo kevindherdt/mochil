@@ -12,13 +12,14 @@ test('there is no Background picker: the controller is gone and nothing mounts #
   }
 })
 
-test('the one automatic backdrop is the glow on Espresso and Kiln, and never on Paper or e-ink', async () => {
+test('the one automatic backdrop is the glow on every palette but Paper and e-ink', async () => {
   const css = await read('backdrops.css')
   assert.doesNotMatch(css, /data-backdrop/, 'no per-choice selectors remain')
   for (const dropped of ['aurora', 'dawn', 'mist', 'spines']) assert.doesNotMatch(css, new RegExp(dropped), dropped)
   const rule = css.match(/([^{}]*)body::before\{[^}]*background:/)?.[1] || ''
-  assert.match(rule, /data-palette=mochil/)
-  assert.match(rule, /data-palette=kiln/)
+  // The phone gives every palette but e-ink a glow of its own accent, so the web has to as well:
+  // leaving Magenta Cream out made that theme read flat and darker here than in the app.
+  for (const palette of ['mochil', 'kiln', 'magenta-cream']) assert.match(rule, new RegExp(`data-palette=${palette}`), palette)
   assert.doesNotMatch(rule, /paper|eink/)
   assert.doesNotMatch(css, /animation/, 'no motion in the backdrop')
 })

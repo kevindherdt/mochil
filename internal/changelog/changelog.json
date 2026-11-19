@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.32",
+   "date": "2026-11-19",
+   "changes": [
+    "Settings on a phone now uses the same card menu as the desktop: icon, name and the line explaining what the page is for, instead of a bare list of names. On a narrow screen the cards used to lose their border and their description, which left the one screen that explains each area as a list of unexplained labels.",
+    "The background glow now follows every theme, not just two of them. Magenta Cream had it on the phone but not on the web, which is why the same theme looked flatter and darker in the browser than in the app."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.31",
    "date": "2026-11-19",
    "changes": [
