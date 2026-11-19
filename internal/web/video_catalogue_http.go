@@ -15,7 +15,7 @@ import (
 
 type videoView struct {
 	video.Item
-	LibraryName string                  `json:"library_name"`
+	LibraryName string `json:"library_name"`
 	// LibraryKind drives the Home "jump back in" rail's icon (kindIconSVG falls back to the
 	// book glyph for anything it does not recognize): without this, every movie and TV show
 	// on Home showed a book badge, because audioView already carried it and videoView never did.
