@@ -137,6 +137,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.apiAudioFavorites(w, r)
 	case r.URL.Path == "/api/podcast-feeds":
 		m.apiPodcastFeeds(w, r)
+	case r.URL.Path == "/api/podcast-opml":
+		m.apiPodcastOPML(w, r)
 	case r.URL.Path == "/api/podcast-search":
 		m.apiPodcastSearch(w, r)
 	case r.URL.Path == "/api/podcast-search-artwork":

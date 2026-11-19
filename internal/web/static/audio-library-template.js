@@ -38,6 +38,14 @@ export const audioLibraryHTML = `
         <form id="podcast-search"><input id="podcast-query" type="search" required placeholder="Title or creator" aria-label="Search podcast directory" /><button type="submit" aria-label="Search podcast directory" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg></button></form>
         <div id="podcast-results"></div>
         <details><summary>Add an RSS feed</summary><form id="podcast-add"><input id="podcast-url" type="url" required placeholder="https://example.com/feed.xml" aria-label="Podcast feed URL" /><button type="submit">Add</button></form></details>
+        <details class="podcast-opml"><summary>Import or export subscriptions (OPML)</summary>
+          <p>OPML is the file every podcast app uses to move subscriptions between apps. Export a file here to bring your shows into another app, or import one from somewhere else to subscribe to all of its shows at once.</p>
+          <div class="podcast-opml-actions">
+            <a id="podcast-opml-export" href="/api/podcast-opml" download="mochil-podcasts.opml">Export OPML</a>
+            <label class="podcast-opml-import">Import OPML<input id="podcast-opml-file" type="file" accept=".opml,.xml,text/x-opml,text/xml" /></label>
+          </div>
+          <p id="podcast-opml-status" role="status"></p>
+        </details>
         <p id="podcast-status" role="status"></p>
         <details class="podcast-current-feeds"><summary>Subscribed shows</summary><div id="podcast-feeds"></div></details>
       </div>

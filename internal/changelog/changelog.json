@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.27",
+   "date": "2026-11-19",
+   "changes": [
+    "Podcasts: subscriptions can now move in and out of Mochil via OPML, the format every podcast app already reads and writes. Settings for podcasts (Find a show -> Import or export subscriptions) can export the current subscription list as a file, or import one from another app to subscribe to everything in it at once; each feed in an import is attempted independently and reported separately, so one dead feed in a large file does not block the rest."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.26",
    "date": "2026-11-19",
    "changes": [

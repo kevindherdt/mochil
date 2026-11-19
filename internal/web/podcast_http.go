@@ -111,6 +111,43 @@ func (m *multiServer) apiPodcastFeeds(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// apiPodcastOPML exports every subscription as an OPML 2.0 file (GET) or
+// subscribes to every feed named in an uploaded one (POST) -- the format
+// every major podcast app (Apple Podcasts, Overcast, AntennaPod, Pocket
+// Casts, ...) already reads and writes, so moving subscriptions in or out of
+// Mochil needs no special-casing on either side.
+func (m *multiServer) apiPodcastOPML(w http.ResponseWriter, r *http.Request) {
+	if m.podcasts == nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		w.Header().Set("Content-Type", "text/x-opml; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="mochil-podcasts.opml"`)
+		w.Write(m.podcasts.ExportOPML())
+	case http.MethodPost:
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+		if err != nil {
+			http.Error(w, "OPML file is too large or could not be read", http.StatusBadRequest)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+		defer cancel()
+		result, err := m.podcasts.ImportOPML(ctx, body)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		for _, feed := range m.podcasts.Feeds() {
+			m.reconcilePodcastFeed(feed)
+		}
+		writeJSON(w, http.StatusOK, result)
+	default:
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
 func (m *multiServer) schedulePodcastRefresh() {
 	if m.podcasts == nil || m.backgroundJobs == nil {
 		return

@@ -137,6 +137,26 @@ export function createPodcastManager({ $, escapeHTML, requestJSON, onChanged }) 
     event.preventDefault()
     subscribe($('#podcast-url').value.trim(), event.submitter).then(() => { $('#podcast-url').value = '' })
   }
+  $('#podcast-opml-file').onchange = async event => {
+    const input = event.target, file = input.files?.[0]
+    if (!file) return
+    const status = $('#podcast-opml-status')
+    status.textContent = `Importing ${file.name}…`
+    try {
+      const { data } = await requestJSON('/api/podcast-opml', { method: 'POST', body: file })
+      const parts = []
+      if (data.subscribed) parts.push(`${data.subscribed} ${data.subscribed === 1 ? 'show' : 'shows'} added`)
+      if (data.already_subscribed) parts.push(`${data.already_subscribed} already subscribed`)
+      if (data.failed?.length) parts.push(`${data.failed.length} could not be added`)
+      status.textContent = parts.join(' · ') || 'Nothing to import.'
+      await load()
+      onChanged(feeds)
+    } catch (error) {
+      status.textContent = error.message
+    } finally {
+      input.value = ''
+    }
+  }
 
   return { load, get feeds() { return feeds } }
 }
