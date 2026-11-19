@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.15",
+   "date": "2026-11-19",
+   "changes": [
+    "An upgraded server now reaches a browser that had the app open before: the offline shell is cached under a name that changes with each build, so the old page cannot be served back, and the app reloads itself once when a new version takes over."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.14",
    "date": "2026-11-19",
    "changes": [

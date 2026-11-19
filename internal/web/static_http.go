@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"embed"
 	"encoding/json"
@@ -10,6 +11,8 @@ import (
 	"path"
 	"strings"
 	"sync"
+
+	"mochil/internal/version"
 )
 
 //go:embed static
@@ -130,6 +133,13 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 		value, _ = staticAssetCache.LoadOrStore(name, staticAsset{data: b, contentType: mime.TypeByExtension(path.Ext(name)), etag: fmt.Sprintf("\"%x\"", sum[:12])})
 	}
 	asset := value.(staticAsset)
+	if name == "static/sw.js" {
+		// The worker's shell cache is named after the build it serves, so an upgrade retires the old
+		// index.html instead of keeping it (and the script it points at) forever.
+		asset.data = bytes.ReplaceAll(asset.data, []byte("__BUILD__"), []byte(m.buildStamp()))
+		sum := sha256.Sum256(asset.data)
+		asset.etag = fmt.Sprintf("\"%x\"", sum[:12])
+	}
 	if asset.contentType != "" {
 		w.Header().Set("Content-Type", asset.contentType)
 	}
@@ -181,4 +191,21 @@ func (m *multiServer) pwaFile(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/manifest+json")
 	}
 	m.serveStatic(w, r, "static"+r.URL.Path)
+}
+
+// buildStamp names the build the service worker should cache the shell under: the entry bundle's hash
+// when the shell is bundled, otherwise the server version, which still changes every release.
+func (m *multiServer) buildStamp() string {
+	if manifestJSON, err := staticFiles.ReadFile("static/dist/manifest.json"); err == nil {
+		var manifest assetManifest
+		if json.Unmarshal(manifestJSON, &manifest) == nil && manifest.Script != "" {
+			if base := path.Base(manifest.Script); base != "." && base != "/" {
+				return strings.NewReplacer(".", "-", "/", "-").Replace(base)
+			}
+		}
+	}
+	if stamp := version.Version; stamp != "" {
+		return strings.NewReplacer(".", "-").Replace(stamp)
+	}
+	return "dev"
 }
