@@ -20,8 +20,12 @@ export function mountModulesSettings(document) {
   if (editor) document.querySelector('[data-settings-panel="modules"]')?.append(editor);
 }
 
-// A module with no explicit setting follows its libraries.
+// A module's on/off state is decided authoritatively by the server (GET /api/modules'
+// `enabled` field, via moduleOn on the backend) so the toggle can never show a state
+// the server itself would not honour. The settings-based heuristic only remains as a
+// fallback for callers (and tests) that pass a bare module list without that field.
 export function effectiveModuleState(module, settings) {
+  if (typeof module?.enabled === "boolean") return module.enabled;
   const explicit = settings?.modules?.[module.id];
   if (typeof explicit === "boolean") return explicit;
   if (module.default_on) return true;

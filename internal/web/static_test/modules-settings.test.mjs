@@ -24,6 +24,17 @@ test("a module follows its libraries until the user decides", () => {
   assert.equal(moduleLibraryCount(video, { libraries: [{ kind: "tv" }, { kind: "movies" }, { kind: "books" }] }), 2);
 });
 
+test("the server's own enabled field wins over the client's recomputed guess", () => {
+  // GET /api/modules already computes enabled via the backend's authoritative
+  // moduleOn(); the settings-derived heuristic must never override it, even when
+  // settings.libraries/modules would otherwise disagree (e.g. a library added
+  // after /api/settings was cached, or a module forced on server-side).
+  const serverSaysOn = { ...video, enabled: true };
+  assert.equal(effectiveModuleState(serverSaysOn, { libraries: [] }), true);
+  const serverSaysOff = { ...audio, enabled: false };
+  assert.equal(effectiveModuleState(serverSaysOff, { libraries: [{ kind: "music" }], modules: { audio: true } }), false);
+});
+
 test("rows say what is affected and expose an accessible switch", () => {
   const off = moduleRowHTML(video, false, 2);
   assert.match(off, /2 libraries hidden while off/);

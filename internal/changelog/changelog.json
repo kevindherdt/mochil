@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.25",
+   "date": "2026-11-19",
+   "changes": [
+    "Settings → Modules could show a module as Off with \"No libraries use it yet\" even when it was actually running (gating itself was always correct server-side). The page recomputed on/off state from its own copy of settings.modules/settings.libraries instead of trusting the enabled field GET /api/modules already computes authoritatively -- two sources of the same fact that could drift apart. The toggle now always reflects what the server is actually enforcing."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.24",
    "date": "2026-11-19",
    "changes": [
