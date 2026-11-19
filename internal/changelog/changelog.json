@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.29",
+   "date": "2026-11-19",
+   "changes": [
+    "The sign-in page, first-run setup, TV pairing page, 404 page and both reader loading screens still showed the old BoboBooks 'B' tile instead of the Mochil mark. They now use the real app icon."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.12",
    "date": "2026-11-19",
