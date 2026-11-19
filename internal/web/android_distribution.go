@@ -15,8 +15,8 @@ import (
 // older version than the APK it was serving, so an installed app was told it was newer
 // than the file behind the download link.
 const (
-	androidAppVersion     = "0.1.14"
-	androidAppVersionCode = 438
+	androidAppVersion     = "0.1.15"
+	androidAppVersionCode = 439
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {

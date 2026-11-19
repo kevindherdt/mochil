@@ -2,6 +2,7 @@
 // The select stays in the page as the single source of truth (it is hidden from
 // view and assistive tech), so every existing handler keeps working unchanged.
 import { kindIconSVG } from "./kind-icons.js?v=2";
+import { isLibraryDestination, libraryHue } from "./library-identity.js?v=2";
 
 export function createLibraryMenu({ document, select }) {
   // The wrapper is what the layout styles, but a page rendered by an older shell can hand us a bare
@@ -51,6 +52,12 @@ export function createLibraryMenu({ document, select }) {
         item.dataset.kind = option.dataset.kind;
         item.insertAdjacentHTML("afterbegin", kindIconSVG(option.dataset.kind));
       }
+      // A library wears its own hue, so two libraries of the same kind are not the same colour.
+      // Home, Settings and the editor are destinations rather than libraries and stay neutral.
+      if (isLibraryDestination(option.value)) {
+        item.dataset.library = option.value;
+        item.style.setProperty("--kind-h", String(libraryHue(option.value)));
+      }
       item.append(name);
       if (option.dataset.count) {
         const count = document.createElement("small");
@@ -65,6 +72,14 @@ export function createLibraryMenu({ document, select }) {
     const current = select.selectedOptions[0];
     mark.innerHTML = current?.dataset.kind ? kindIconSVG(current.dataset.kind) : "";
     mark.dataset.kind = current?.dataset.kind || "";
+    // The button shows the same library, so it shows the same hue.
+    if (current && isLibraryDestination(current.value)) {
+      mark.dataset.library = current.value;
+      mark.style.setProperty("--kind-h", String(libraryHue(current.value)));
+    } else {
+      delete mark.dataset.library;
+      mark.style.removeProperty("--kind-h");
+    }
     button.setAttribute("aria-label", `${label.textContent}, change library`);
   }
 

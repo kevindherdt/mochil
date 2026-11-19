@@ -46,6 +46,21 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { download(saved.serverUrl, saved.token, path) } }
                 .onSuccess { apk ->
+                    // Nothing reached the installer without being checked first: the installer's own
+                    // failure is "App not installed" for a missing file, a downgrade and a wrong key
+                    // alike, which tells the reader nothing about which one it was.
+                    val app = getApplication<Application>()
+                    val problem = updateRejection(
+                        expectedPackage = app.packageName,
+                        installedVersionCode = BuildConfig.VERSION_CODE.toLong(),
+                        installedSignature = installedSignature(app.packageManager, app.packageName),
+                        downloaded = readDownloadedApk(app.packageManager, apk),
+                    )
+                    if (problem != null) {
+                        apk.delete()
+                        mutableState.value = AppUpdateState(message = problem)
+                        return@onSuccess
+                    }
                     mutableState.value = mutableState.value.copy(downloading = false, message = "Update downloaded. Continue in the Android installer.")
                     openInstaller(apk)
                 }

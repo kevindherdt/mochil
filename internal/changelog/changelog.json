@@ -2,6 +2,22 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.35",
+   "date": "2026-11-19",
+   "changes": [
+    "The library switcher no longer colours every library the same. Colour came from the kind of library, so books, manga, light novels, notes and test all arrived in one amber; each library now carries its own hue derived from its id, and the icon shape still says what kind it is."
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.1.15",
+   "date": "2026-11-19",
+   "changes": [
+    "An update that cannot be installed now says why. The app used to hand whatever it downloaded straight to the Android installer, which answers 'App not installed' for a missing file, an older build and a wrong signing key alike. It now reads the downloaded package first and names the cause -- the server sent something that is not an app, it sent an older build than the one installed, or it was signed with a different key -- instead of leaving it a mystery."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.34",
    "date": "2026-11-19",
    "changes": [
