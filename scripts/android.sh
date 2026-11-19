@@ -12,6 +12,15 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root/android"
 
+# A release keystore, when one is present, signs local builds too. Without this the same build made
+# here and made in CI would carry different keys, and an APK from either would refuse to install over
+# the other. The file is gitignored; CI gets the same key from repository secrets.
+if [ -f "$root/android/.signing/release.env" ]; then
+  set -a
+  . "$root/android/.signing/release.env"
+  set +a
+fi
+
 # Robolectric unpacks its native runtime (fonts, ICU, ~160 MB) plus a temp dir per test into
 # java.io.tmpdir, and Gradle/Kotlin daemons write scratch there too. On this box /tmp is a tmpfs, so all of
 # it is host RAM: ~250 leftover dirs once sat there and took part in a global OOM. Route it to the data disk

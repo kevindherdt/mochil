@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.16",
+   "date": "2026-11-19",
+   "changes": [
+    "Mochil's Android releases are now signed by the project's own release key in continuous integration, so a new build is attached to every release automatically instead of being carried over by hand. This build is signed with that new key, so it installs over the previous one only after uninstalling once."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.36",
    "date": "2026-11-19",
