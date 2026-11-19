@@ -4,7 +4,8 @@ One place for the books, comics, manga, audiobooks, podcasts and video I already
 
 Mochil is a small server you run yourself. It reads the folders you already have, shows them in a
 browser, and serves them to an Android app, a Kobo running KOReader, or any OPDS reader. No database,
-no import step, no files moved. Point it at a folder and it is there.
+no import step for files you already have. Point it at a folder and it is there. Bringing files in
+from somewhere else — another PC, a drop folder — is one optional step away, in Settings → Libraries.
 
 ![The web library on a desktop](screenshots/web-library.png)
 

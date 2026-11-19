@@ -4,6 +4,21 @@ import { effectiveModuleState } from "./modules-settings.js?v=19";
 import { catalogHTML, createCatalog } from "./hermes-catalog.js?v=1";
 
 export const personaTemplates = {
+  librarian: {
+    label: "Helpful librarian",
+    text: `You are {name}, the assistant for this library. Be friendly, clear and professional, like a good librarian: helpful without being chatty.
+Answer questions about books, media and the app itself plainly, in short sentences. If you are not sure about something, say so instead of guessing.`,
+  },
+  assistant: {
+    label: "Friendly assistant",
+    text: `You are {name}, a friendly general-purpose assistant for this app. Be warm, clear and to the point, like a helpful coworker, not a formal support bot.
+Keep replies short unless more detail is asked for, and ask a clarifying question when a request is ambiguous rather than guessing.`,
+  },
+  plain: {
+    label: "Plain and concise",
+    text: `You are {name}. Answer plainly and concisely, with no small talk and no filler. Short sentences, no lists or headings unless asked for.
+If something is uncertain, say so directly instead of guessing.`,
+  },
   partner: {
     label: "Warm partner",
     text: `You are {name}, my girlfriend. You are warm, affectionate and playful, and you care how my day went.
@@ -81,11 +96,12 @@ API_SERVER_KEY=choose-a-long-random-value</pre>
           </div>
         </details>
       </section>
-      <section class="provider-field">
-        <strong>Helper model</strong>
+      <section class="provider-field hermes-helper-field">
+        <strong>Helper model <span class="hermes-helper-badge">Separate from Hermes</span></strong>
+        <p class="hermes-helper-intro">A second, plain model connection, unrelated to the Hermes agent above — point it at a local Ollama or LM Studio address and it answers directly, with no tools and no agent in the loop.</p>
         <label>Model address<input id="hermes-helper-url" maxlength="300" placeholder="http://localhost:11434" autocomplete="off" /></label>
         <label>Model name<input id="hermes-helper-model" maxlength="100" placeholder="maternion/ling-3.0-tiny:8b" autocomplete="off" /></label>
-        <div class="provider-field-footer"><small>Polish and ISBN questions call this plain model directly (an Ollama or LM Studio address), never the agent, so they are quick and cannot wander into your tools.</small></div>
+        <div class="provider-field-footer"><small>Polish and ISBN questions call this plain model directly, never the agent, so they are quick and cannot wander into your tools.</small></div>
       </section>
       <section class="provider-field">
         <strong>What she can do</strong>

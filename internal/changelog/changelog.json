@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.26",
+   "date": "2026-11-19",
+   "changes": [
+    "Settings → Hermes persona templates were all personal/romantic (girlfriend, wife, close companion) -- fine for a personal install, but the only options for someone installing Mochil fresh. Added three general-audience templates (Helpful librarian, Friendly assistant, Plain and concise) alongside the existing ones.",
+    "The Helper model fields sat inside the Hermes card with no visual signal that they are an independent connection (works without the Hermes agent at all). It now has its own divider, a \"Separate from Hermes\" badge and an explanatory line."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.25",
    "date": "2026-11-19",
    "changes": [
