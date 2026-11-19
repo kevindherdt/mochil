@@ -16,11 +16,11 @@ class AppThemePreferencesTest {
     }
 
     @Test fun thereAreFivePalettes() =
-        assertEquals(listOf("Espresso", "Kiln", "Paper", "MagentaCream", "EInk"), AppPalette.entries.map { it.name })
+        assertEquals(listOf("Ember", "Tide", "Paper", "MagentaCream", "EInk"), AppPalette.entries.map { it.name })
 
-    @Test fun aSavedNocturneBecomesKilnAndKeepsTheOtherSettings() {
+    @Test fun aSavedNocturneBecomesTideAndKeepsTheOtherSettings() {
         val loaded = stored("Nocturne")
-        assertEquals(AppPalette.Kiln, loaded.palette)
+        assertEquals(AppPalette.Tide, loaded.palette)
         assertEquals(AppThemeMode.Dark, loaded.mode)
         assertEquals(true, loaded.reduceMotion)
     }
@@ -29,7 +29,13 @@ class AppThemePreferencesTest {
         assertEquals(AppPalette.Paper, stored("Paper").palette)
         assertEquals(AppPalette.EInk, stored("EInk").palette)
         assertEquals(AppPalette.MagentaCream, stored("MagentaCream").palette)
-        assertEquals(AppPalette.Espresso, stored(null).palette)
-        assertEquals(AppPalette.Espresso, stored("Garbage").palette)
+        assertEquals(AppPalette.Ember, stored(null).palette)
+        assertEquals(AppPalette.Ember, stored("Garbage").palette)
+    }
+
+    @Test fun namesSavedBeforeTheRenameStillResolve() {
+        // Espresso and Kiln were the enum names before the two families were reworked.
+        assertEquals(AppPalette.Ember, stored("Espresso").palette)
+        assertEquals(AppPalette.Tide, stored("Kiln").palette)
     }
 }

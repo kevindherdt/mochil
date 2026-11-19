@@ -1,31 +1,38 @@
-/* Mochil theme palettes: Espresso (dark) with its Parchment light twin, Kiln,
-   Paper, and the e-ink device palette. Espresso is the default.
-   Mode-agnostic themes carry no [data-theme=light] block, so they keep their values
-   whatever the OS reports; [data-theme] only raises specificity above app.css.
-   The selector lists also carry the ids saved by older builds: dusk/twilight/tide/
-   manjaro/material resolve to Kiln, ember/rosewood/ubuntu to Espresso. */
+/* Mochil theme palettes. Ember (warm orange) is the default, Tide (cyan) the
+   cool counterpart, then Magenta Cream, Paper and the e-ink device palette.
+   Ember, Tide and Magenta Cream each carry a dark and a light block so the
+   device's light/dark switch still means something; Paper is light-only and
+   e-ink overrides everything for e-ink screens.
+   [data-theme] only raises specificity above app.css.
+   The selector lists also carry the ids saved by older builds, so a saved
+   choice survives the rename: dusk/twilight/tide/manjaro/material -> kiln,
+   ember/rosewood/ubuntu -> mochil. */
 
+/* Ember: warm near-black with a genuinely vivid orange. Espresso's old peach
+   sat in the same hue band as its own brown background, which is why the
+   app read as one flat colour; the accent here is far enough away from the
+   surface to actually signal something. Follows light and dark. */
 :root[data-palette="mochil"][data-theme="dark"],
 :root[data-palette="ember"][data-theme="dark"],
 :root[data-palette="rosewood"][data-theme="dark"],
 :root[data-palette="ubuntu"][data-theme="dark"],
 [data-swatch][data-palette="mochil"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #171513;
-  --surface: #211e1b;
-  --raised: #2a2622;
-  --line: #3a342e;
-  --text: #f4eee6;
-  --muted: #b8aea3;
-  --accent: #f09a72;
-  --accent-ink: #2a1510;
-  --wash: #6b4a38;
-  --error: #f28b7b;
+  --bg: #1a1512;
+  --surface: #251e18;
+  --raised: #382c24;
+  --line: #5a4a38;
+  --text: #f7efe2;
+  --muted: #bfae99;
+  --accent: #ff7a34;
+  --accent-ink: #241005;
+  --wash: #a33c12;
+  --error: #ff8a6b;
   --accent-video: #b470f0;
   --accent-music: #70f0b8;
   --accent-podcast: #f070a5;
   --accent-comics: #f0e770;
-  --shadow: 0 16px 38px #0008;
+  --shadow: 0 16px 38px #0009;
 }
 
 :root[data-palette="mochil"][data-theme="light"],
@@ -34,46 +41,71 @@
 :root[data-palette="ubuntu"][data-theme="light"],
 [data-swatch][data-palette="mochil"][data-theme="light"] {
   color-scheme: light;
-  --bg: #f4ede3;
-  --surface: #fffbf4;
-  --raised: #eadfd1;
-  --line: #d8c9b8;
-  --text: #221c16;
-  --muted: #6a5e52;
-  --accent: #9c4522;
-  --accent-ink: #fff8f2;
-  --wash: #e0c6ae;
-  --error: #a4382c;
+  --bg: #fdf1e3;
+  --surface: #fffaf3;
+  --raised: #f6e2cd;
+  --line: #e0c6a8;
+  --text: #241608;
+  --muted: #6f5540;
+  --accent: #b8420a;
+  --accent-ink: #fff6ec;
+  --wash: #f7d7bb;
+  --error: #a3260b;
   --accent-video: #62229b;
   --accent-music: #1b7e58;
   --accent-podcast: #9b2266;
   --accent-comics: #79731a;
-  --shadow: 0 14px 35px #6b50351f;
+  --shadow: 0 14px 35px #6b3a151f;
 }
 
-:root[data-palette="kiln"][data-theme],
-:root[data-palette="dusk"][data-theme],
-:root[data-palette="twilight"][data-theme],
-:root[data-palette="tide"][data-theme],
-:root[data-palette="manjaro"][data-theme],
-:root[data-palette="material"][data-theme],
-[data-swatch][data-palette="kiln"][data-theme] {
+:root[data-palette="kiln"][data-theme="dark"],
+:root[data-palette="dusk"][data-theme="dark"],
+:root[data-palette="twilight"][data-theme="dark"],
+:root[data-palette="tide"][data-theme="dark"],
+:root[data-palette="manjaro"][data-theme="dark"],
+:root[data-palette="material"][data-theme="dark"],
+[data-swatch][data-palette="kiln"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #26262b;
-  --surface: #303037;
-  --raised: #3a3a43;
-  --line: #4a4a55;
-  --text: #ede7de;
-  --muted: #b0a79b;
-  --accent: #e0a458;
-  --accent-ink: #241c12;
-  --wash: #8a6440;
-  --error: #ff9a94;
-  --accent-video: #bb87e9;
-  --accent-music: #57e0a5;
-  --accent-podcast: #e67aac;
-  --accent-comics: #e0d757;
-  --shadow: 0 16px 38px #10101499;
+  --bg: #0d1618;
+  --surface: #142023;
+  --raised: #1c2b2f;
+  --line: #2f4247;
+  --text: #e9f6f7;
+  --muted: #a3bcc1;
+  --accent: #2fd6d0;
+  --accent-ink: #04211f;
+  --wash: #0f5f61;
+  --error: #ff8f9e;
+  --accent-video: #c084fc;
+  --accent-music: #fbbf24;
+  --accent-podcast: #fb7185;
+  --accent-comics: #a3e635;
+  --shadow: 0 16px 38px #000c;
+}
+
+:root[data-palette="kiln"][data-theme="light"],
+:root[data-palette="dusk"][data-theme="light"],
+:root[data-palette="twilight"][data-theme="light"],
+:root[data-palette="tide"][data-theme="light"],
+:root[data-palette="manjaro"][data-theme="light"],
+:root[data-palette="material"][data-theme="light"],
+[data-swatch][data-palette="kiln"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #eaf6f6;
+  --surface: #f9fdfd;
+  --raised: #d8eeef;
+  --line: #b3d6d8;
+  --text: #0d2426;
+  --muted: #4d6f73;
+  --accent: #0a7278;
+  --accent-ink: #ffffff;
+  --wash: #c9e9ea;
+  --error: #a3123a;
+  --accent-video: #6d28d9;
+  --accent-music: #a16207;
+  --accent-podcast: #9f1239;
+  --accent-comics: #4d7c0f;
+  --shadow: 0 14px 35px #0d3f401f;
 }
 
 :root[data-palette="paper"][data-theme],

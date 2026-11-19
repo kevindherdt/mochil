@@ -69,16 +69,17 @@ private fun light(primary: Long, background: Long, surface: Long, raised: Long, 
     )
 }
 
-// Mochil' own five. Espresso is the default and keeps a light twin (Oat) so the device
-// light/dark switch still means something; Kiln and Paper deliberately have ONE scheme
-// each, so they look the same whatever the device reports. Hexes match theme-tokens.css on the web.
-private val Espresso = dark(0xFFF09A72, 0xFF211D1A, 0xFF2A2521, 0xFF352F2A, muted = 0xFFC0B3A6)
-private val Oat = light(0xFFBD5232, 0xFFF1E8DC, 0xFFF8F0E6, 0xFFE6DACB)
-private val Kiln = dark(0xFFE0A458, 0xFF26262B, 0xFF303037, 0xFF3A3A43, 0xFFEDE7DE, 0xFFB0A79B)
+// Mochil' own palettes. Ember (warm) is the default and Tide (cool) is its counterpart;
+// both keep a light and a dark scheme so the device's switch still means something.
+// Paper deliberately has ONE scheme, so it looks the same whatever the device reports.
+// Hexes match theme-tokens.css on the web.
+private val Ember = dark(0xFFFF7A34, 0xFF1A1512, 0xFF251E18, 0xFF382C24, 0xFFF7EFE2, 0xFFBFAE99)
+private val EmberLight = light(0xFFB8420A, 0xFFFDF1E3, 0xFFFFFAF3, 0xFFF6E2CD, 0xFF241608, 0xFF6F5540)
+private val Tide = dark(0xFF2FD6D0, 0xFF0D1618, 0xFF142023, 0xFF1C2B2F, 0xFFE9F6F7, 0xFFA3BCC1)
+private val TideLight = light(0xFF0A7278, 0xFFEAF6F6, 0xFFF9FDFD, 0xFFD8EEEF, 0xFF0D2426, 0xFF4D6F73)
 private val Paper = light(0xFF1A1A18, 0xFFF7F7F5, 0xFFFFFFFF, 0xFFEDEDE9, 0xFF1A1A18, 0xFF5D5D57)
 // The mark's own colours (field #ff2e7e, pack #fff3e9, lid #8c003b), bolder than the rest on
-// purpose: Espresso's background/accent/progress hues sit close together, this leans into
-// contrast instead. Follows light and dark like Espresso does.
+// purpose: Ember and Tide lean into chroma where the old palettes stayed muted.
 private val MagentaCream = dark(0xFFFF2E7E, 0xFF15121A, 0xFF1E1A24, 0xFF282230, 0xFFFFF3E9, 0xFFB8A8AE)
 private val MagentaCreamLight = light(0xFFC81A5E, 0xFFFFF3E9, 0xFFFFFAF5, 0xFFFFE8DA, 0xFF2A0F1A, 0xFF7A5A60)
 private val EInkDark = dark(0xFFFFFFFF, 0xFF000000, 0xFF000000, 0xFF171717, 0xFFFFFFFF, 0xFFC9C9C9)
@@ -94,26 +95,26 @@ fun MochilTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cine
     val chosen = selection ?: remember(context) { AppThemePreferences(context).load() }
     val isDark = when (chosen.mode) { AppThemeMode.System -> isSystemInDarkTheme(); AppThemeMode.Dark -> true; AppThemeMode.Light -> false }
     val picked: ColorScheme = when (chosen.palette) {
-        AppPalette.Espresso -> if (isDark || cinema) Espresso else Oat
-        AppPalette.Kiln -> Kiln
+        AppPalette.Ember -> if (isDark || cinema) Ember else EmberLight
+        AppPalette.Tide -> if (isDark || cinema) Tide else TideLight
         AppPalette.Paper -> Paper
         AppPalette.MagentaCream -> if (isDark || cinema) MagentaCream else MagentaCreamLight
         AppPalette.EInk -> if (isDark || cinema) EInkDark else EInkLight
     }
-    val colors = if (cinema) picked.asCinema(if (chosen.palette == AppPalette.Kiln) Color(0xFFF0A35A) else null) else picked
+    val colors = if (cinema) picked.asCinema(if (chosen.palette == AppPalette.Tide) Color(0xFFF0A35A) else null) else picked
     CompositionLocalProvider(
         LocalReduceMotion provides chosen.reduceMotion,
         LocalEInkPalette provides (chosen.palette == AppPalette.EInk),
     ) {
         MaterialTheme(colorScheme = colors, typography = if (cinema) TvTypography else Typography()) {
-            // Every theme but e-ink wears a faint glow of its own accent, like the web (Kiln adds amber); it sits over the screen and never takes touches.
+            // Every theme but e-ink wears a faint glow of its own accent, like the web; it sits over the screen and never takes touches.
             // The Box is unconditional on purpose: the glow used to be added by wrapping the content, so
             // crossing the e-ink boundary moved the content to a different call site, disposed the whole
             // app shell and dropped its rememberSaveable state. Changing the palette must not rebuild the
             // screen, only recolour it.
             Box(Modifier.fillMaxSize()) {
                 content()
-                if (glow && chosen.palette != AppPalette.EInk) ThemeGlow(isDark, if (chosen.palette == AppPalette.Kiln) Color(0xFFF0A35A) else null)
+                if (glow && chosen.palette != AppPalette.EInk) ThemeGlow(isDark, if (chosen.palette == AppPalette.Tide) Color(0xFFF0A35A) else null)
             }
         }
     }
@@ -152,8 +153,8 @@ private fun ThemeGlow(dark: Boolean, secondary: Color?) {
 
 /** The colour a theme family is known by, for the little dot beside its name in Settings. */
 fun AppPalette.swatch(dark: Boolean): Color = when (this) {
-    AppPalette.Espresso -> if (dark) Espresso else Oat
-    AppPalette.Kiln -> Kiln
+    AppPalette.Ember -> if (dark) Ember else EmberLight
+    AppPalette.Tide -> if (dark) Tide else TideLight
     AppPalette.Paper -> Paper
     AppPalette.MagentaCream -> if (dark) MagentaCream else MagentaCreamLight
     AppPalette.EInk -> if (dark) EInkDark else EInkLight

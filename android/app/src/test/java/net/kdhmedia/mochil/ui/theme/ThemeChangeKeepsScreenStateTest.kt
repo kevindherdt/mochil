@@ -28,7 +28,7 @@ class ThemeChangeKeepsScreenStateTest {
     val compose = createComposeRule()
 
     private fun creationsAfterSwitchingTo(palette: AppPalette): Int {
-        val selection = mutableStateOf(AppThemeSelection(palette = AppPalette.Espresso, mode = AppThemeMode.Light))
+        val selection = mutableStateOf(AppThemeSelection(palette = AppPalette.Ember, mode = AppThemeMode.Light))
         var creations = 0
         compose.setContent {
             MochilTheme(selection = selection.value) {
@@ -55,6 +55,6 @@ class ThemeChangeKeepsScreenStateTest {
 
     @Test
     fun switchingToKilnKeepsTheScreenInPlace() {
-        assertEquals("Kiln rebuilt the screen instead of recolouring it", 1, creationsAfterSwitchingTo(AppPalette.Kiln))
+        assertEquals("Tide rebuilt the screen instead of recolouring it", 1, creationsAfterSwitchingTo(AppPalette.Tide))
     }
 }

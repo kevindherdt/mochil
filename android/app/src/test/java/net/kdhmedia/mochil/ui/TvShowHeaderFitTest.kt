@@ -51,7 +51,7 @@ class TvShowHeaderFitTest {
         val state = VideoState(libraryId = "tv", libraryKind = "tv", items = episodes, details = mapOf("show:Extracurricular" to VideoTitleDetails(cast = listOf(VideoCastMember("Actor One", "Hero")))))
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, font)) {
-                MochilTheme(selection = AppThemeSelection(AppPalette.Espresso, AppThemeMode.Dark), glow = false, cinema = true) {
+                MochilTheme(selection = AppThemeSelection(AppPalette.Ember, AppThemeMode.Dark), glow = false, cinema = true) {
                     Box(Modifier.fillMaxSize()) { TvShowDetail(show, state, null, { it }, {}, {}, { _, _ -> }, {}, {}) }
                 }
             }
@@ -77,7 +77,7 @@ class TvShowHeaderFitTest {
         val movie = VideoItem("m", "movies", "The Witch: Part 1. The Subversion", "", 2018, 0, 7560.0, "", "s", "", 0.35, emptyList(), overview = "Ja-yoon is a high school student who struggles with memory loss after she endured some unknown trauma during her childhood. ".repeat(2))
         val details = VideoTitleDetails(cast = List(4) { VideoCastMember("Actor $it", "Role $it") })
         compose.setContent {
-            MochilTheme(selection = AppThemeSelection(AppPalette.Espresso, AppThemeMode.Dark), glow = false, cinema = true) {
+            MochilTheme(selection = AppThemeSelection(AppPalette.Ember, AppThemeMode.Dark), glow = false, cinema = true) {
                 Box(Modifier.fillMaxSize()) { TvMovieDetail(movie, null, "poster", "backdrop", {}, {}, details = details) }
             }
         }

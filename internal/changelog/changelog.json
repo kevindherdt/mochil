@@ -1,6 +1,23 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.13",
+   "date": "2026-11-19",
+   "changes": [
+    "Ember (warm orange) and Tide (cool cyan) replace Espresso and Kiln, each with a light and a dark scheme so the phone's brightness switch applies to them too."
+   ]
+  },
+  {
+   "component": "web",
+   "version": "0.1.30",
+   "date": "2026-11-19",
+   "changes": [
+    "Reworked the two older palettes so they are actually colourful instead of two shades of the same warm mud. Espresso becomes Ember (warm near-black, genuinely vivid orange) and Kiln becomes Tide (deep teal, bright cyan); both now follow light and dark rather than pinning one brightness, so the device switch finally means something on every theme except Paper and e-ink.",
+    "A saved palette keeps working: the old ids still resolve to the family that replaced them, and the names stored by older Android builds map across too."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.29",
    "date": "2026-11-19",

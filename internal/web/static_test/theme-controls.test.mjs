@@ -7,23 +7,22 @@ test('native select menus inherit explicit theme colors', async () => {
   assert.match(css, /select (?:option\s*,\s*select optgroup|optgroup\s*,\s*select option)\s*\{\s*background:\s*var\(--surface\);\s*color:\s*var\(--text\)/)
 })
 
-test('default web palette is Espresso, with Parchment as its light twin', async () => {
+test('default web palette is Ember, with its own light twin', async () => {
   const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
   assert.match(css, /data-palette="mochil".*data-theme="dark"/)
-  assert.match(css, /--bg:\s*#171513/)
-  assert.match(css, /--surface:\s*#211e1b/)
+  assert.match(css, /--bg:\s*#1a1512/)
+  assert.match(css, /--surface:\s*#251e18/)
   assert.match(css, /data-palette="mochil".*data-theme="light"/)
-  assert.match(css, /--bg:\s*#f4ede3/)
-  assert.match(css, /--surface:\s*#fffbf4/)
-  assert.match(css, /--accent:\s*#9c4522/)
+  assert.match(css, /--bg:\s*#fdf1e3/)
+  assert.match(css, /--surface:\s*#fffaf3/)
+  assert.match(css, /--accent:\s*#b8420a/)
 })
 
-// Espresso ships a dark block and a light block; Magenta Cream does too (it
-// is the brand mark's own colours, deliberately bolder than the rest); Kiln
-// and Paper keep one set of values.
+// Ember, Tide and Magenta Cream each ship a dark block and a light block, so the
+// device's light/dark switch still means something; Paper keeps one set of values.
 const palettes = [
   { id: 'mochil', modes: ['dark', 'light'] },
-  { id: 'kiln', modes: ['any'] },
+  { id: 'kiln', modes: ['dark', 'light'] },
   { id: 'paper', modes: ['any'] },
   { id: 'magenta-cream', modes: ['dark', 'light'] },
 ]
