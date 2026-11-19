@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.43",
+   "date": "2026-11-19",
+   "changes": [
+    "The narration image now starts the same server as the standard one. It had been left with the old single-folder command, so it came up with no configuration at all -- no account and no libraries, just the 'create your account' page -- on top of a data directory that was completely intact. A test now fails if the two images differ in how they start."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.42",
    "date": "2026-11-19",
    "changes": [

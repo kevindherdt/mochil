@@ -31,7 +31,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf 
 COPY --from=build /out/mochil /mochil
 COPY --from=build --chown=65532:65532 /out/data /data
 COPY --chmod=0755 deployment/container-entrypoint.sh /container-entrypoint.sh
+# The same defaults as the standard image, because this is the same server: only the base image and
+# the voice runtime differ. This CMD was left at the old single-folder form, which meant the
+# narration image started with no config file -- no accounts and no libraries, just the "create your
+# account" page, while compose.yaml masked it because the compose file overrides the command.
+COPY deployment/bootstrap.json /bootstrap/config.json
 EXPOSE 8080
 VOLUME ["/books", "/config", "/data"]
 ENTRYPOINT ["/container-entrypoint.sh"]
-CMD ["-library", "/books", "-cache", "/data/catalog.json", "-listen", "0.0.0.0:8080"]
+CMD ["-config", "/config/config.json", "-config-template", "/bootstrap/config.json"]
