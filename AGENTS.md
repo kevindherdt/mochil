@@ -137,9 +137,16 @@ Use `scripts/publish-public.sh` (optionally `--tag <version>`), not `export-publ
 `publish-public.sh` exports to a scratch path and swaps it into place, so exactly one export exists
 and a failed export leaves the published tree alone.
 
-The public APK is attached to the release by hand, because signing needs
-`android/.signing/optimized.keystore`, which is gitignored and must never be exported or handed to
-CI. Two rules keep the download link stable:
+**Android builds are signed in CI now.** The key lives at `android/.signing/release.keystore` with its
+passphrase in `android/.signing/release.env` (both gitignored, 0600), and the same key is in repository
+secrets as `MOCHIL_KEYSTORE_BASE64` / `MOCHIL_KEYSTORE_PASSWORD` / `MOCHIL_KEY_ALIAS` /
+`MOCHIL_KEY_PASSWORD`. The release workflow builds, signs and attaches `mochil-android.apk` by itself,
+so no release needs a hand-carried APK. `scripts/android.sh` sources `release.env` when present, so a
+local build is signed with the same key and either installs over the other.
+
+This key replaced the old debug-alias keystore (`optimized.keystore`, password `android`) and cannot be
+reverted without breaking every existing install, so treat it as permanent: back it up somewhere
+outside the repository, and never let it reach the export. Two rules keep the download link stable:
 
 - The asset is always named **`mochil-android.apk`**, never the version, so
   `releases/latest/download/mochil-android.apk` is a permanent URL. Attach it under that name and
