@@ -24,7 +24,7 @@ const state = {
 // Where a book goes: its own choice, otherwise the page's default. The saved name is the layout's name inside that
 // library's folder.
 const destinationId = (row) => destinationOf(row, state.dest, state.into, state.destinations);
-const destinationName = (id) => (id ? (state.destinations.find((d) => d.id === id) || {}).name || id : state.managed.library ? state.managed.library.name : "Managed folder");
+const destinationName = (id) => (id ? (state.destinations.find((d) => d.id === id) || {}).name || id : state.managed.library ? state.managed.library.name : "Not sorted yet");
 const fullTarget = (row) => targetOf(row, state.targets);
 const destinationQuery = (id) => (id ? `?destination=${encodeURIComponent(id)}` : "");
 
@@ -74,9 +74,9 @@ function render() {
   $("#im-head").innerHTML = '<th class="ed-check"><input type="checkbox" id="im-all" aria-label="Select all shown"></th>' + heading("status", "Status") + heading("title", "Title") + heading("authors", "Author") + heading("series", "Series") + heading("series_index", "#", 'class="ed-num"') + '<th data-col-id="library">Library</th>' + heading("target", "Will be saved as") + heading("source", "From the drop folder");
   const where = state.managed.directory;
   const chosen = state.destinations.find((d) => d.id === state.into);
-  $("#im-into").innerHTML = `<option value="">${state.managed.library ? `Managed folder (${escapeHTML(state.managed.library.name)})` : "Managed folder (not a library)"}</option>` + state.destinations.map((d) => `<option value="${escapeHTML(d.id)}">${escapeHTML(d.name)}</option>`).join("") + '<option value="__new">New library…</option>';
+  $("#im-into").innerHTML = `<option value="">${state.managed.library ? escapeHTML(state.managed.library.name) : "Don't sort yet — just copy them"}</option>` + state.destinations.map((d) => `<option value="${escapeHTML(d.id)}">${escapeHTML(d.name)}</option>`).join("") + '<option value="__new">New library…</option>';
   $("#im-into").value = state.into;
-  $("#im-destination").textContent = !where ? "" : `By default books go to ${chosen ? `“${chosen.name}”` : state.managed.library ? `the managed folder (your “${state.managed.library.name}” library)` : "the managed folder, which is not a library yet"}. Pick a different library for some books with the Library column or Send to library…. Nothing is copied until you review and confirm.`;
+  $("#im-destination").textContent = !where ? "" : `By default, copied books go to ${chosen ? `“${chosen.name}”` : state.managed.library ? `“${state.managed.library.name}”` : "nowhere in particular — just the managed folder, so they won't show up in any library until you pick one"}. Pick a different library for some books with the Library column or Send to library…. Nothing is copied until you review and confirm.`;
   const selectable = state.rows.filter((row) => !state.copied.has(row.source_path));
   $("#im-all").checked = selectable.length > 0 && selectable.every((row) => state.selected.has(row.source_path));
   $("#im-all").onchange = (event) => { state.selected = event.target.checked ? new Set(selectable.map((row) => row.source_path)) : new Set(); render(); };
@@ -344,7 +344,7 @@ async function copyAll(ready, blocked) {
     (failures.length ? `<p class="ed-error">${failures.map(escapeHTML).join("<br>")}</p>` : "") +
     (failedSidecars.length ? list(failedSidecars, escapeHTML) : "") +
     (blocked.length ? `<p>${blocked.length} were skipped.</p>` : "") +
-    (touched.length ? `<p>${touched.length === 1 ? "That library is" : "Those libraries are"} rescanning, so the books appear there in a moment.</p>` : state.managed.library ? "" : "<p>The books are in the managed folder, which is not a library yet. Choose a library next time, or add the folder as a library in Settings.</p>");
+    (touched.length ? `<p>${touched.length === 1 ? "That library is" : "Those libraries are"} rescanning, so the books appear there in a moment.</p>` : state.managed.library ? "" : "<p>These books were copied but not sorted into any library yet, so they won't show up anywhere until you choose one. Use Send to library… above, or add the managed folder itself as a library in Settings → Libraries.</p>");
   return "keep";
 }
 
@@ -380,7 +380,7 @@ $("#im-into").addEventListener("change", async (event) => {
 $("#im-send").addEventListener("click", async () => {
   const chosen = state.rows.filter((row) => state.selected.has(row.source_path) && !state.copied.has(row.source_path));
   if (!chosen.length) return;
-  const options = [["", state.managed.library ? `${state.managed.library.name} (the managed folder)` : "The managed folder (not a library)"], ...state.destinations.map((d) => [d.id, d.name])];
+  const options = [["", state.managed.library ? state.managed.library.name : "Don't sort yet — just copy them"], ...state.destinations.map((d) => [d.id, d.name])];
   const body = `<p>Send ${chosen.length} ${chosen.length === 1 ? "book" : "books"} to:</p><div class="im-choices">${options.map(([id, name], i) => `<label><input type="radio" name="im-destination" value="${escapeHTML(id)}" ${i === 0 ? "checked" : ""}> ${escapeHTML(name)}</label>`).join("")}</div>`;
   const picked = await show("Send to library", body, "Send", async () => (document.querySelector('input[name="im-destination"]:checked') ? "" : "Pick a library."));
   if (!picked) return;

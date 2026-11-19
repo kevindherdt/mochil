@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.21",
+   "date": "2026-11-19",
+   "changes": [
+    "Clearer labels on the Import page: \"Compare with\" is now \"Check for duplicates against\", \"Default library\" is now \"Copy books into\", and \"Managed folder (not a library)\" — which read as unexplained jargon — is now \"Don't sort yet — just copy them\", with the explanation of what that actually means spelled out in plain language instead of a short code-y phrase."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.20",
    "date": "2026-11-19",
    "changes": [

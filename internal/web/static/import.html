@@ -16,9 +16,9 @@
     <a class="ed-back" href="/" aria-label="Back to Mochil">←</a>
     <h1>Import books</h1>
     <nav class="ed-tabs" aria-label="Editor pages"><a href="/editor">Library</a><a href="/editor/import" aria-current="page">Import</a></nav>
-    <label class="ed-library" title="Which library's books count as “already have this” on the right of this page."><abbr>Check for duplicates against</abbr> <select id="im-library"></select></label>
-    <label class="ed-library" title="Where the books actually get copied to when you review and confirm."><abbr>Copy books into</abbr> <select id="im-into"></select></label>
-    <label class="ed-library" title="The folder and file names Mochil writes when it copies a book."><abbr>Folder names</abbr> <select id="im-naming"><option value="default">Author / Series / Series - Vol 1</option><option value="kavita">Kavita: Series / Series - Vol 01</option><option value="calibre">Calibre: Author / Title / Title - Author</option></select></label>
+    <label class="ed-library" title="Which library's books count as “already have this” on the right of this page.">Check for duplicates against <select id="im-library"></select></label>
+    <label class="ed-library" title="Where the books actually get copied to when you review and confirm.">Copy books into <select id="im-into"></select></label>
+    <label class="ed-library" title="The folder and file names Mochil writes when it copies a book.">Folder names <select id="im-naming"><option value="default">Author / Series / Series - Vol 1</option><option value="kavita">Kavita: Series / Series - Vol 01</option><option value="calibre">Calibre: Author / Title / Title - Author</option></select></label>
   </header>
   <nav class="ed-filters" id="im-filters" aria-label="Show"></nav>
   <main>
@@ -57,6 +57,6 @@
     <button type="button" id="im-copy" class="ed-primary">Review &amp; copy</button>
   </footer>
   <dialog id="ed-dialog"><form method="dialog" id="ed-dialog-form"><h2 id="ed-dialog-title"></h2><div id="ed-dialog-body"></div><p class="ed-error" id="ed-dialog-error" role="alert"></p><div class="ed-dialog-actions"><button value="cancel" class="ed-quiet" id="ed-dialog-cancel">Cancel</button><button value="ok" class="ed-primary" id="ed-dialog-ok">OK</button></div></form></dialog>
-  <script type="module" src="/assets/import.js?v=15"></script>
+  <script type="module" src="/assets/import.js?v=16"></script>
 </body>
 </html>
