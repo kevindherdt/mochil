@@ -1,7 +1,6 @@
 package catalog
 
 import (
-	"slices"
 	"archive/zip"
 	"encoding/xml"
 	"errors"
@@ -9,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
