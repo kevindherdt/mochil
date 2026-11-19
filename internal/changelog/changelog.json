@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.28",
+   "date": "2026-11-19",
+   "changes": [
+    "New theme: Magenta Cream. Settings -> Appearance -> Theme family. Uses the mark's own colours (field #ff2e7e, pack #fff3e9, lid #8c003b) rather than a muted variant of the existing Espresso palette -- Espresso's background, accent and progress-bar hues sit close together, which reads as flat in places; Magenta Cream leans hard into contrast instead, with the accent genuinely standing apart from the background. Follows light and dark like Espresso does. Every colour pairing meets WCAG contrast (text 7:1+, accent on background 4.5:1+, text on accent 4.5:1+), matching the same bar the other themes hold."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.27",
    "date": "2026-11-19",
    "changes": [

@@ -9,6 +9,7 @@ const palettes = new Set([
   "kiln",
   "paper",
   "eink",
+  "magenta-cream",
 ]);
 // Ids saved by older builds. They wear the nearest of the four rather than being dropped.
 const legacyPalettes = {

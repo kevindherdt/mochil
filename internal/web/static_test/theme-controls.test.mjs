@@ -18,11 +18,14 @@ test('default web palette is Espresso, with Parchment as its light twin', async 
   assert.match(css, /--accent:\s*#9c4522/)
 })
 
-// Espresso ships a dark block and a light block; the other two keep one set of values.
+// Espresso ships a dark block and a light block; Magenta Cream does too (it
+// is the brand mark's own colours, deliberately bolder than the rest); Kiln
+// and Paper keep one set of values.
 const palettes = [
   { id: 'mochil', modes: ['dark', 'light'] },
   { id: 'kiln', modes: ['any'] },
   { id: 'paper', modes: ['any'] },
+  { id: 'magenta-cream', modes: ['dark', 'light'] },
 ]
 
 function luminance(hex) {
@@ -72,14 +75,14 @@ test('every theme is registered, readable, and never green', async () => {
   }
 })
 
-test('the Appearance picker offers only the four themes, and every one is defined in the shared token file', async () => {
+test('the Appearance picker offers only the five themes, and every one is defined in the shared token file', async () => {
   const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
   const controller = await readFile(new URL('../static/theme-controller.js', import.meta.url), 'utf8')
   const settings = await readFile(new URL('../static/theme-settings-template.js', import.meta.url), 'utf8')
-  const offered = [...controller.match(/const palettes = new Set\(\[([^\]]*)\]/)[1].matchAll(/"([a-z]+)"/g)].map(match => match[1])
+  const offered = [...controller.match(/const palettes = new Set\(\[([^\]]*)\]/)[1].matchAll(/"([a-z-]+)"/g)].map(match => match[1])
   // Offered order is the picker's own order, so compare the sorted set: "mochil" now sorts after
   // "kiln", where the old product name sorted first.
-  assert.deepEqual(offered.sort(), ['eink', 'kiln', 'mochil', 'paper'])
+  assert.deepEqual(offered.sort(), ['eink', 'kiln', 'magenta-cream', 'mochil', 'paper'])
   for (const palette of offered) {
     assert.match(settings, new RegExp(`value="${palette}"`), `${palette} is missing from the picker`)
     assert.match(css, new RegExp(`data-palette="${palette}"\\]\\[data-theme`), `${palette} is not in theme-tokens.css`)

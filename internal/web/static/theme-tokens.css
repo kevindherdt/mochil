@@ -135,3 +135,48 @@
   --error:#111;
   --shadow:none;
 }
+
+/* Magenta Cream: the real mark's colours (field #ff2e7e, pack #fff3e9, lid
+   #8c003b), used as a real theme rather than just icon/launcher assets. Bold
+   on purpose — this exists because the Espresso default reads as one brown
+   note throughout (background, accent and progress bar all close in hue);
+   this theme leans hard into contrast instead. */
+:root[data-palette="magenta-cream"][data-theme="dark"],
+[data-swatch][data-palette="magenta-cream"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15121a;
+  --surface: #1e1a24;
+  --raised: #282230;
+  --line: #3a323f;
+  --text: #fff3e9;
+  --muted: #b8a8ae;
+  --accent: #ff2e7e;
+  --accent-ink: #2a0f1a;
+  --wash: #8c003b;
+  --error: #ff5f7e;
+  --accent-video: #7a5cff;
+  --accent-music: #30e0a0;
+  --accent-podcast: #ffb020;
+  --accent-comics: #30c7f0;
+  --shadow: 0 16px 38px #0008;
+}
+
+:root[data-palette="magenta-cream"][data-theme="light"],
+[data-swatch][data-palette="magenta-cream"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #fff3e9;
+  --surface: #fffaf5;
+  --raised: #ffe8da;
+  --line: #e9c9b4;
+  --text: #2a0f1a;
+  --muted: #7a5a60;
+  --accent: #c81a5e;
+  --accent-ink: #fff3e9;
+  --wash: #ffd3e4;
+  --error: #a3003a;
+  --accent-video: #5a3fc0;
+  --accent-music: #0e8f5f;
+  --accent-podcast: #b06d00;
+  --accent-comics: #0e7fa0;
+  --shadow: 0 14px 35px #8c003b1f;
+}
