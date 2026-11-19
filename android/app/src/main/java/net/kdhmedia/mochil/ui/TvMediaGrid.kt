@@ -401,6 +401,9 @@ internal fun TvProgressBar(fraction: Float, modifier: Modifier = Modifier, heigh
     }
 }
 
-/** Frosted surface: a translucent dark pane with a hairline edge, so artwork behind it shows through softly. */
+/** Frosted surface: a translucent pane in the palette's own surface, with a hairline edge, so artwork
+    behind it shows through softly. It used to be a fixed navy, which kept the sheet blue whatever theme
+    was picked. @Composable because it now reads the scheme instead of a literal. */
+@Composable
 internal fun Modifier.tvGlass(shape: androidx.compose.ui.graphics.Shape, alpha: Float = .78f): Modifier =
-    this.background(Color(0xFF14161D).copy(alpha = alpha), shape).border(1.dp, Color.White.copy(alpha = .10f), shape)
+    this.background(MaterialTheme.colorScheme.surface.copy(alpha = alpha), shape).border(1.dp, Color.White.copy(alpha = .10f), shape)

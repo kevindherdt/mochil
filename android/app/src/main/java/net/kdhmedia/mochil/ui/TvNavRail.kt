@@ -158,7 +158,7 @@ internal fun TvNavRail(
         Column(
             Modifier.align(Alignment.CenterStart).width(width).heightIn(max = (maxHeight - 24.dp).coerceAtLeast(0.dp))
                 .padding(horizontal = 4.dp)
-                .background(androidx.compose.ui.graphics.Color(0xFF0C0D12).copy(alpha = .94f), RoundedCornerShape(18.dp))
+                .background(MaterialTheme.colorScheme.background.copy(alpha = .94f), RoundedCornerShape(18.dp))
                 .padding(horizontal = 2.dp, vertical = 4.dp)
                 .onFocusChanged { expanded = it.hasFocus }
                 .focusRequester(entry)
@@ -205,8 +205,11 @@ private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, s
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     val accent = MaterialTheme.colorScheme.primary
+    // The rail and the focused chip used to be one hardcoded navy, so on a TV the whole frame
+    // stayed navy whatever theme was chosen. Both follow the palette now; the chip stays white
+    // because a white block is the clearest focus signal at ten feet on any of them.
     val tint = when {
-        focused -> androidx.compose.ui.graphics.Color(0xFF0C0D12)
+        focused -> MaterialTheme.colorScheme.background
         else -> androidx.compose.ui.graphics.Color.White
     }
     Row(
@@ -224,7 +227,7 @@ private fun TvNavRailItem(label: String, icon: ImageVector, expanded: Boolean, s
         Icon(icon, contentDescription = if (expanded) null else label, Modifier.size(if (expanded) 20.dp else 18.dp), tint = tint)
         if (expanded) {
             Spacer(Modifier.width(10.dp))
-            Text(label, color = if (focused) androidx.compose.ui.graphics.Color(0xFF0C0D12) else androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, color = if (focused) MaterialTheme.colorScheme.background else androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.bodyMedium, fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

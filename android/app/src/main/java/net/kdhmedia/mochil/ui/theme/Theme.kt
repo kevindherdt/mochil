@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextStyle
@@ -94,14 +95,8 @@ fun MochilTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cine
     val context = LocalContext.current
     val chosen = selection ?: remember(context) { AppThemePreferences(context).load() }
     val isDark = when (chosen.mode) { AppThemeMode.System -> isSystemInDarkTheme(); AppThemeMode.Dark -> true; AppThemeMode.Light -> false }
-    val picked: ColorScheme = when (chosen.palette) {
-        AppPalette.Ember -> if (isDark || cinema) Ember else EmberLight
-        AppPalette.Tide -> if (isDark || cinema) Tide else TideLight
-        AppPalette.Paper -> Paper
-        AppPalette.MagentaCream -> if (isDark || cinema) MagentaCream else MagentaCreamLight
-        AppPalette.EInk -> if (isDark || cinema) EInkDark else EInkLight
-    }
-    val colors = if (cinema) picked.asCinema(if (chosen.palette == AppPalette.Tide) Color(0xFFF0A35A) else null) else picked
+    val picked = paletteScheme(chosen.palette, isDark || cinema)
+    val colors = if (cinema) picked.asCinema() else picked
     CompositionLocalProvider(
         LocalReduceMotion provides chosen.reduceMotion,
         LocalEInkPalette provides (chosen.palette == AppPalette.EInk),
@@ -114,28 +109,53 @@ fun MochilTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cine
             // screen, only recolour it.
             Box(Modifier.fillMaxSize()) {
                 content()
-                if (glow && chosen.palette != AppPalette.EInk) ThemeGlow(isDark, if (chosen.palette == AppPalette.Tide) Color(0xFFF0A35A) else null)
+                if (glow && chosen.palette != AppPalette.EInk) ThemeGlow(isDark, null)
             }
         }
     }
 }
 
 /** On a TV the room is dim and the artwork carries the colour, so the base goes near-black and keeps only the theme's accent. */
-private fun ColorScheme.asCinema(accentOverride: Color? = null): ColorScheme {
-    val primary = accentOverride ?: this.primary
-    val base = Color(0xFF0C0D12)
-    val card = Color(0xFF171921)
-    val raised = Color(0xFF232632)
+/** The scheme a palette resolves to before the TV treatment. Also the seam the TV tests assert on. */
+internal fun paletteScheme(palette: AppPalette, dark: Boolean): ColorScheme = when (palette) {
+    AppPalette.Ember -> if (dark) Ember else EmberLight
+    AppPalette.Tide -> if (dark) Tide else TideLight
+    AppPalette.Paper -> Paper
+    AppPalette.MagentaCream -> if (dark) MagentaCream else MagentaCreamLight
+    AppPalette.EInk -> if (dark) EInkDark else EInkLight
+}
+
+internal fun ColorScheme.asCinema(): ColorScheme {
+    // The ten-foot base used to be one fixed navy (#0C0D12) whatever theme was picked, so on a TV
+    // every palette differed only in its accent and the screen never looked like the theme at all.
+    // It now keeps the palette's own hue and pushes it down to near-black: a TV is watched in a dark
+    // room and the artwork should carry the colour, but the page still belongs to the theme.
+    // A light palette (Paper, e-ink) is pushed much further, because a light page at ten feet is
+    // simply blinding and nothing on screen can be read against it.
+    val dark = if (background.luminance() < .18f) background else lerp(background, Color.Black, .84f)
+    val base = lerp(dark, Color.Black, .48f)
+    // Cards and rails step up from the base rather than from the phone's surface, so the steps stay
+    // in the same hue and keep the same gaps as the old fixed values did.
+    val card = lerp(base, Color.White, .045f)
+    val raised = lerp(base, Color.White, .11f)
+    val primary = this.primary
+    val ink = lerp(base, Color.White, .94f)
+    val muted = lerp(base, Color.White, .64f)
     // Every palette needs its own tertiary: leaving it unset made all ten fall back to
     // Material's baseline pink (#EFB8C8), which is what the backdrop wash was painting.
-    val wash = accentOverride ?: primary.copy(alpha = .55f).compositeOver(base)
+    val wash = primary.copy(alpha = .55f).compositeOver(base)
     return copy(
         background = base, surface = card, surfaceVariant = raised, secondaryContainer = raised,
         tertiary = wash, onTertiary = base,
         primaryContainer = primary.copy(alpha = .22f).compositeOver(raised),
-        onBackground = Color(0xFFF3F4F8), onSurface = Color(0xFFF3F4F8), onPrimaryContainer = Color(0xFFFFFFFF),
-        onSurfaceVariant = Color(0xFFADB1C2), outline = Color(0xFFADB1C2),
-        primary = if (primary.luminance() < .35f) primary.copy(alpha = 1f).compositeOver(Color.White.copy(alpha = .35f)) else primary,
+        onBackground = ink, onSurface = ink, onPrimaryContainer = Color.White,
+        onSurfaceVariant = muted, outline = muted,
+        // A dark accent disappears against a dark base, so lift it toward white once here rather
+        // than overriding it per palette, which had drifted out of step with the palette list.
+        // This used to composite an *opaque* accent over a translucent white, which is just the
+        // accent again, so the lift never happened: Paper's near-black accent stayed invisible on a
+        // TV and its buttons read as blank.
+        primary = if (primary.luminance() < .35f) lerp(primary, Color.White, .5f) else primary,
         onPrimary = base,
     )
 }

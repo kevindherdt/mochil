@@ -13,6 +13,23 @@ from somewhere else — another PC, a drop folder — is one optional step away,
 |---|---|
 | ![Library on a phone](screenshots/web-mobile-library.png) | ![Settings](screenshots/web-settings.png) |
 
+### Themes
+
+Five themes, each with its own accent and background rather than five shades of the same brown. Two of
+them carry a dark and a light scheme that follows the device, and the phone app has the same set, so
+the library looks the same wherever you open it.
+
+| Tide | Magenta Cream |
+|---|---|
+| ![Tide, dark](screenshots/theme-tide.png) | ![Magenta Cream, dark](screenshots/theme-magenta-cream.png) |
+
+| Tide on a phone | Magenta Cream on a phone |
+|---|---|
+| ![Tide on a phone](screenshots/theme-tide-phone.png) | ![Magenta Cream on a phone](screenshots/theme-magenta-cream-phone.png) |
+
+The other three are Ember (warm, the default), Paper (one flat light scheme that never follows the
+device) and e-ink (pure black and white, for a Kobo or a matte screen).
+
 ## Why this exists
 
 I wanted one app instead of six. Calibre for books, something else for comics, another thing for

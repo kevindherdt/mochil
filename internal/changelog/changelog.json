@@ -1,6 +1,16 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.14",
+   "date": "2026-11-19",
+   "changes": [
+    "The TV now looks like the theme you picked. Every palette used one fixed navy background on a television, so Ember, Tide and Magenta Cream differed only in their accent; the screen now keeps the palette's own hue, pushed down to near-black so artwork still carries the colour. Paper and e-ink, being light palettes, are pushed further so the page is not a bright wall in a dark room.",
+    "A dark accent is now actually lifted for the TV. The old code composited an opaque accent over a translucent white, which returns the accent unchanged, so Paper's near-black accent was invisible on a TV and its focused buttons looked blank.",
+    "Tide no longer shows an amber accent on a television. That override belonged to Kiln, the amber theme it replaced, and was left pointing at the palette that took its place."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.32",
    "date": "2026-11-19",
