@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.18",
+   "date": "2026-11-19",
+   "changes": [
+    "Settings → Libraries now has a top-level \"Import…\" link to the existing Calibre-style import page — copy files from a drop folder straight into any writable library (Calibre libraries are correctly excluded as targets, since Mochil never writes to those). The page already existed but was hidden behind an unrelated \"Library editor\" module toggle that was off by default, so it was effectively undiscoverable."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.17",
    "date": "2026-11-19",
    "changes": [
