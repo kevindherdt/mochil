@@ -1,11 +1,21 @@
 name: CI
 
 on:
+  # Branches only, never tags: pushing a v* tag already runs the full gate set inside Release, and a
+  # private repository pays for every runner minute. `push:` with no filter ran this twice per
+  # release — once for the tag, once for Release — and that is what exhausted the monthly minutes.
   push:
+    branches: [main]
   pull_request:
   # So the edge image can depend on the same checks instead of duplicating them: a red commit must
   # never publish an installable tag.
   workflow_call:
+
+# A superseded commit's checks are worthless once a newer one exists, so cancel instead of paying
+# for both.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

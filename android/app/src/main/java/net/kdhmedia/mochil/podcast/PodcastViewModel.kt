@@ -15,7 +15,11 @@ import net.kdhmedia.mochil.audio.identityKey
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
 import net.kdhmedia.mochil.diagnostics.PerformanceDiagnostics
 
-class PodcastViewModel(
+// @JvmOverloads is load-bearing: MochilApp builds this with viewModel(), and the platform factory
+// reflects a constructor of exactly (Application). Without the generated overload the app throws
+// "Cannot create an instance of class PodcastViewModel" the first time the signed-in screen
+// composes. ViewModelFactoryContractTest asserts this for every view model the app creates.
+class PodcastViewModel @JvmOverloads constructor(
     application: Application,
     // The downloaded-ids lookup does a disk/Binder round trip; tests inject a dispatcher they can
     // pump so the "never computed inline" guarantee is asserted instead of sampled.

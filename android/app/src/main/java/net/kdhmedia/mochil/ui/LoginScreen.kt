@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -50,6 +52,7 @@ fun LoginScreen(
     crashReport: String? = null,
     onDismissCrashReport: () -> Unit = {},
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -121,17 +124,23 @@ fun LoginScreen(
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text("Mochil closed unexpectedly last time", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            report.lineSequence().take(14).joinToString("\n"),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                        Text(
-                            "Copy this text when reporting the problem.",
+                            "Send this to whoever looks after your server. It names the line that failed.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 6.dp),
+                            modifier = Modifier.padding(top = 4.dp),
                         )
-                        androidx.compose.material3.TextButton(onClick = onDismissCrashReport) { Text("Dismiss") }
+                        // Selectable, and shareable: the report is long and nobody is going to retype it.
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(
+                                report.lineSequence().take(40).joinToString("\n"),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 6.dp).heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                            )
+                        }
+                        Row {
+                            androidx.compose.material3.TextButton(onClick = { shareReport(context, report) }) { Text("Share") }
+                            androidx.compose.material3.TextButton(onClick = onDismissCrashReport) { Text("Dismiss") }
+                        }
                     }
                 }
             }
@@ -163,4 +172,13 @@ fun LoginScreen(
             )
         }
     }
+}
+
+private fun shareReport(context: android.content.Context, report: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_SUBJECT, "Mochil crash report")
+        putExtra(android.content.Intent.EXTRA_TEXT, report)
+    }
+    runCatching { context.startActivity(android.content.Intent.createChooser(intent, "Share crash report")) }
 }

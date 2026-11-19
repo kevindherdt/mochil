@@ -2,6 +2,23 @@
  "entries": [
   {
    "component": "android",
+   "version": "0.1.8",
+   "date": "2026-11-19",
+   "changes": [
+    "Signing in no longer closes the app. The podcasts screen was built by reflection through a constructor the app did not actually have, so the first signed-in screen threw \"Cannot create an instance of class PodcastViewModel\" and the process died.",
+    "A build-time check now fails if any screen's view model loses the constructor that reflection asks for, so this cannot come back unnoticed."
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.1.7",
+   "date": "2026-11-18",
+   "changes": [
+    "The crash report on the sign-in screen can now be shared (or selected and copied) instead of only read, so it can be sent on without retyping it."
+   ]
+  },
+  {
+   "component": "android",
    "version": "0.1.6",
    "date": "2026-11-18",
    "changes": [
