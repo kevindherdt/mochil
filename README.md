@@ -110,6 +110,46 @@ To let the server hand out app updates by itself, drop the APK into its data dir
 "Check for updates" then finds it, with the version the server was built against. Without a file
 there the check answers honestly that this server does not host app builds.
 
+## What Mochil is actually good at
+
+Not everything here is finished, but these parts are the ones I rely on daily and would miss:
+
+- **Your folders stay yours.** No import, no database owning your library. Delete every cache and it
+  rebuilds by scanning. Stop using Mochil and nothing has to be exported.
+- **One server for everything you already own** — books, comics, manga, audiobooks, music, podcasts,
+  video — instead of five apps with five logins and five ideas about your files.
+- **Reading that is really reading.** EPUB, PDF and CBZ in the browser, two engines to choose from,
+  themes that include a genuine e-ink palette rather than a grey theme.
+- **Progress that follows you.** The same book reopens where you left it on web, Android and a Kobo
+  running KOReader, and highlights travel with it.
+- **Comics and manga read the way they should** — right to left when they should be, vertical webtoon
+  scrolling when that is the format, with the fit mode remembered.
+- **It works offline where it matters.** The Android app keeps libraries downloaded for flights and
+  dead zones, and still syncs when it sees the network again.
+- **A small thing to run.** A single Go binary in a container, no database, no Java, no sidecars, no
+  plugin ecosystem to keep alive.
+- **Anything that speaks OPDS can use it**, so no device is locked out for lacking the Mochil app.
+- **E-ink is treated as a target, not an afterthought**: palettes, motion and contrast are chosen for
+  it rather than bolted on.
+
+## Where it is still thin
+
+Being honest about the other column, because you will find these before I fix them:
+
+- **Settings still have some sprawl.** I keep pruning it, but a few niche options are still louder
+  than they deserve to be.
+- **Metadata is good, not magical.** Matching is stronger than most self-hosted libraries, but an
+  odd folder or an unusual edition still needs a human.
+- **It is a personal library, not a sharing platform.** Accounts exist; fine-grained sharing and
+  per-user shelves are not the design goal.
+- **Distribution is the weak link.** There is no store presence: the app is an APK from the releases
+  page, installed by hand.
+- **Sync is last-writer in the hard cases.** Two devices offline for a week on the same book resolve
+  predictably, not cleverly.
+- **Documentation trails the code.** I write it when something is settled, which means the newest
+  corners are the least explained.
+- **One person, no support desk.** Bugs are fixed when I hit them or when they are reported well.
+
 ## How this was made
 
 Mochil was built with AI assistance. I designed it, chose how it behaves, tested it against my own
@@ -121,13 +161,43 @@ This is a proof of concept with a specific idea behind it: a lightweight, minima
 several apps I was paying for and maintaining, built to my taste and my library. If it is not to
 your taste, the files are still just folders and every other reader can open them.
 
-## Status
+## Status: alpha, and what to expect
 
-Early. Version 0.1.x is the first public line and it changes quickly. The web app, the Android app
-and the reading plugin share the same version number. Back up `/config` and `/data/catalogs` before
-upgrading.
+This is a **proof of concept in alpha**, even though it has quietly been my own daily driver for a
+long time. Version 0.1.x means what it says: it is early, it moves, and the API, settings and storage
+layout can still change. The web app, the Android app and the reading plugin share one version number.
 
 Release notes for every version are on the [releases page](https://github.com/kevindherdt/mochil/releases).
+
+What to expect from me:
+
+- **Frequent change.** I am not easily satisfied with my own results, so polish lands continuously
+  and features get rewritten when the first version is merely fine.
+- **A long-term commitment.** This is not a weekend project I will abandon; it is the app I use to
+  read every day, and it replaces a stack of paid apps for me.
+- **Suggestions are welcome, decisions are mine.** Issues and ideas genuinely shape it, but I filter
+  them through one philosophy: a minimalistic core that feels calm and personal, extended by modules
+  rather than by adding settings to the middle of it. If an addition does not fit that, I will say so
+  rather than ship it half-heartedly.
+- **Prefer clarity over compatibility.** When something is wrong, I would rather change it than
+  preserve it because it shipped that way once.
+
+## No warranty — back up your data
+
+Mochil comes with **no warranty of any kind** and I am **not responsible for data loss, corruption,
+downtime, or anything else that goes wrong** if you run it. That is what the licence says, and it is
+also just true: this is alpha software written by one person, and you are running it against files
+you presumably care about.
+
+Concretely, before you point it at anything:
+
+- **Back up `/config` and `/data/catalogs`** before every upgrade. Those hold your libraries, accounts
+  and reading progress.
+- **Test on a copy first**, especially if you enable anything that writes — metadata edits, renaming,
+  or library transfers. Those are the features that touch your files.
+- **Keep your media source of truth outside Mochil.** It is designed to read your folders, not to
+  own them, so your files should still make sense with Mochil uninstalled.
+- Treat any feature that writes as "know where your backups are" territory, not "it will be fine".
 
 ## Licence
 
