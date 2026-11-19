@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.19",
+   "date": "2026-11-19",
+   "changes": [
+    "The Storage choice (Local folder / Calibre library) in the library editor is now only shown for kinds where it actually means something — books, comics, manga, mixed. Movies, TV, anime, audiobooks, podcasts and music never offered a real choice (Calibre is a book format), so the dropdown is gone for those and the model self-heals to Local folder if it was ever saved otherwise."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.18",
    "date": "2026-11-19",
    "changes": [

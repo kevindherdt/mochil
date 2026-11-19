@@ -28,6 +28,20 @@ export {
   libraryNameFromPath,
 } from "./library-inspect.js?v=1";
 
+// Calibre is a book-library format; it has no meaning for anything that isn't
+// a publication (movies, TV, music, etc. are never "a Calibre library"), so the
+// Storage choice itself is hidden for these kinds rather than merely narrowed.
+export const MEDIA_KINDS = [
+  "movies",
+  "tv",
+  "anime",
+  "audiobooks",
+  "podcasts",
+  "music",
+  "documents",
+  "vault",
+];
+
 export function applyLibraryKind(library, kind) {
   const previousKind = library.kind;
   const previousFormats = [...(library.preferred_formats || [])];
@@ -40,10 +54,7 @@ export function applyLibraryKind(library, kind) {
   delete library.metadata_provider;
   if (kind === "manga" && library.inference.folder_layout === "auto")
     library.inference.folder_layout = "series";
-  if (
-    ["documents", "vault"].includes(kind) &&
-    library.source.type === "calibre"
-  )
+  if (MEDIA_KINDS.includes(kind) && library.source.type === "calibre")
     library.source.type = "filesystem";
 }
 
@@ -106,17 +117,19 @@ function renderAdvancedGroup(card) {
 }
 
 function renderContentKind(card, kind, library) {
-  const media = [
-    "movies",
-    "tv",
-    "anime",
-    "audiobooks",
-    "podcasts",
-    "music",
-    "documents",
-    "vault",
-  ].includes(kind);
+  const media = MEDIA_KINDS.includes(kind);
   const storage = card.querySelector('[data-field="source.type"]');
+  // Media kinds have exactly one valid storage: there is nothing to choose,
+  // so normalize the model and hide the control rather than show a dropdown
+  // with a disabled option that can never actually be picked.
+  const storageField = storage.closest("label");
+  storageField.hidden = media;
+  storage.disabled = media;
+  if (media && library.source.type === "calibre") {
+    library.source.type = "filesystem";
+    storage.value = "filesystem";
+    renderSource(card, "filesystem");
+  }
   for (const option of storage.options)
     option.disabled =
       (["documents", "vault"].includes(kind) &&

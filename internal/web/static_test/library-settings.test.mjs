@@ -51,6 +51,30 @@ test("kind changes migrate only untouched defaults and enforce compatible storag
   assert.deepEqual(documents.preferred_formats, ["custom"]);
 });
 
+// Calibre is a book-library format; Storage choice must not even be offered for
+// movies, TV, anime, audiobooks, podcasts or music, so a saved "calibre" value
+// (however it got there) has to self-heal to filesystem for every one of them,
+// not just documents/vault.
+test("every media kind enforces filesystem storage, not just documents and vault", () => {
+  for (const kind of [
+    "movies",
+    "tv",
+    "anime",
+    "audiobooks",
+    "podcasts",
+    "music",
+  ]) {
+    const library = newLibrary(1);
+    library.source.type = "calibre";
+    applyLibraryKind(library, kind);
+    assert.equal(
+      library.source.type,
+      "filesystem",
+      `${kind} should not keep a calibre storage type`,
+    );
+  }
+});
+
 // Changing Content used to be able to strand a saved provider that no longer
 // fitted the kind. The select that cleared it is gone, and the whole settings
 // save is validated, so leaving that value behind made every later save fail
