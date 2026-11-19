@@ -58,7 +58,11 @@ in {
           "-public-url" (lib.escapeShellArg cfg.publicURL)
         ];
         EnvironmentFile = lib.optional (cfg.environmentFile != null) cfg.environmentFile;
-        Restart = "on-failure";
+        # The app's own /api/restart sends itself a clean exit when asked to restart (self-exec
+        # on Linux now, see cmd/mochil/process_signal_unix.go — but this stays as a safety net for
+        # whatever that call falls back to). "on-failure" treats a clean exit as success and never
+        # restarts the unit, which is how a requested restart went dark forever before.
+        Restart = "always";
         RestartSec = 2;
         NoNewPrivileges = true;
         PrivateTmp = true;

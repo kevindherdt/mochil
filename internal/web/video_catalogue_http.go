@@ -16,6 +16,10 @@ import (
 type videoView struct {
 	video.Item
 	LibraryName string                  `json:"library_name"`
+	// LibraryKind drives the Home "jump back in" rail's icon (kindIconSVG falls back to the
+	// book glyph for anything it does not recognize): without this, every movie and TV show
+	// on Home showed a book badge, because audioView already carried it and videoView never did.
+	LibraryKind string                  `json:"library_kind"`
 	StreamURL   string                  `json:"stream_url,omitempty"`
 	HLSURL      string                  `json:"hls_url,omitempty"`
 	Progress    *video.Progress         `json:"progress,omitempty"`
@@ -301,7 +305,7 @@ func (m *multiServer) videoView(account string, library Library, item video.Item
 			}
 		}
 	}
-	view := videoView{Item: item, LibraryName: library.Name, StreamURL: streamURL, HLSURL: hlsURL, Progress: progress, ArtworkURL: artworkURL, BackdropURL: backdropURL, Metadata: override}
+	view := videoView{Item: item, LibraryName: library.Name, LibraryKind: library.Kind, StreamURL: streamURL, HLSURL: hlsURL, Progress: progress, ArtworkURL: artworkURL, BackdropURL: backdropURL, Metadata: override}
 	if override != nil {
 		view.Year, view.Overview = override.Year, override.Overview
 	}

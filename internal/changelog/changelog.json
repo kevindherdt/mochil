@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "component": "server",
+   "version": "0.1.16",
+   "date": "2026-11-19",
+   "changes": [
+    "A requested server restart now replaces the running process in place instead of asking the container or systemd unit to notice it died and start a new one — a restart policy of \"on-failure\" never restarted it after a clean shutdown, which could leave the server down until someone started it by hand.",
+    "Movies and TV shows on Home now show their own icon instead of a book badge: the server was never telling the page what kind of library a watched item belonged to."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.15",
    "date": "2026-11-19",
