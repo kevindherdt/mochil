@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.34",
+   "date": "2026-11-19",
+   "changes": [
+    "Libraries can be put in the order you want in the switcher. Settings -> Libraries now opens with an 'Order in the menu' panel: drag a row, or use the arrows, and save. Home is not one of the libraries, so it stays first on its own."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.14",
    "date": "2026-11-19",
