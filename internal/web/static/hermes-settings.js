@@ -63,6 +63,23 @@ export const hermesPanelHTML = `
         <label>API key<input id="hermes-key" type="password" maxlength="300" autocomplete="new-password" placeholder="Not set" /></label>
         <label>Model name<input id="hermes-model" maxlength="100" placeholder="hermes-agent" autocomplete="off" /></label>
         <div class="provider-field-footer"><small id="hermes-status" role="status">Leave the key blank to keep the saved one.</small><button type="button" id="hermes-test">Test connection</button></div>
+        <details class="hermes-help">
+          <summary>Where do I get this?</summary>
+          <div class="hermes-help-body">
+            <p>These three fields connect to <strong>Hermes's own built-in API server</strong> — a setting you turn on in Hermes, not something Mochil creates for you.</p>
+            <ol>
+              <li>On the machine running Hermes, open <code>~/.hermes/.env</code> (or <code>~/.hermes/profiles/&lt;name&gt;/.env</code> for a profile other than the default one) and set:
+                <pre>API_SERVER_ENABLED=true
+API_SERVER_KEY=choose-a-long-random-value</pre>
+              </li>
+              <li>Restart Hermes (<code>hermes gateway</code>, or however you normally start it) so the key takes effect.</li>
+              <li><strong>Hermes address</strong> is that machine's address plus the port Hermes listens on (<code>8642</code> by default) — for example <code>http://192.0.2.10:8642</code>. If you have several profiles sharing one Hermes and want a specific one, add <code>/p/&lt;profile name&gt;</code> to the end, as in the example above.</li>
+              <li><strong>API key</strong> is exactly the value you set for <code>API_SERVER_KEY</code> in that profile's own <code>.env</code> file — each profile needs its own key; a named profile with no key of its own can't be reached this way.</li>
+              <li><strong>Model name</strong> only matters if Hermes is also talking to several other models through the same server; leave it as <code>hermes-agent</code> unless Hermes told you otherwise.</li>
+            </ol>
+            <p>Full reference: <a href="https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server" target="_blank" rel="noopener">hermes-agent.nousresearch.com → API Server</a>.</p>
+          </div>
+        </details>
       </section>
       <section class="provider-field">
         <strong>Helper model</strong>

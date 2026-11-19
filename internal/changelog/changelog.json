@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.23",
+   "date": "2026-11-19",
+   "changes": [
+    "Settings → Hermes now explains where the Hermes address, API key and model name actually come from: turning on Hermes's own built-in API server (API_SERVER_ENABLED / API_SERVER_KEY in Hermes's .env, port 8642 by default, optionally /p/<profile> for a specific profile), with a link to Hermes's own docs. Previously the fields just sat there with no hint anyone not already running their own Hermes server would understand."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.22",
    "date": "2026-11-19",
    "changes": [
