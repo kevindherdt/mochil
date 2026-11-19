@@ -187,7 +187,20 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
+      # The runner image ships an Android SDK; the setup-android action fails on it ("Wrong version
+      # in preinstalled sdkmanager", then `sdkmanager "tools"` exit 1), so the SDK is used where the
+      # image already put it and only the platform this project compiles against is added if missing.
+      - name: Android SDK
+        run: |
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$sdkmanager" ] || sdkmanager=$(find "$sdk/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -1)
+          if [ ! -d "$sdk/platforms/android-37" ]; then
+            yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
+            "$sdkmanager" "platforms;android-37" "build-tools;37.0.0"
+          fi
       # The key never lives in the repository. It is a secret because a leaked signing key lets
       # anyone publish an update that installs over everyone's app; keeping it out of CI entirely is
       # what forced every release's APK to be carried over by hand, and a stale file there is

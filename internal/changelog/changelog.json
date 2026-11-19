@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.39",
+   "date": "2026-11-19",
+   "changes": [
+    "The release build uses the Android SDK already present on the build runner instead of installing another one, which failed on the runner's own tooling before the app was ever compiled."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.38",
    "date": "2026-11-19",
    "changes": [
