@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "component": "server",
+   "version": "0.1.12",
+   "date": "2026-11-19",
+   "changes": [
+    "Updating the server no longer leaves a browser showing the app unstyled until a hard refresh: a page still asking for the previous build's stylesheet or script is answered with the current one instead of a 404.",
+    "A server finds an app build in its data volume as well as its cache directory, so dropping mochil-android.apk in /data is enough for the in-app update check to work."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.11",
    "date": "2026-11-19",

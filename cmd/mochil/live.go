@@ -522,9 +522,16 @@ func androidAPKPath(dataDir string) string {
 	if configured := env("MOCHIL_ANDROID_APK", ""); configured != "" {
 		return configured
 	}
-	candidate := filepath.Join(dataDir, "mochil-android.apk")
-	if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
-		return candidate
+	// The data volume comes first because that is the one worth backing up, but a container's cache
+	// directory lives under /config, so both are tried: an install that drops the build in either
+	// place should not need to know which one the server happens to call its data directory.
+	for _, candidate := range []string{
+		filepath.Join(dataDir, "mochil-android.apk"),
+		filepath.Join(env("MOCHIL_DATA_DIR", "/data"), "mochil-android.apk"),
+	} {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate
+		}
 	}
 	return ""
 }

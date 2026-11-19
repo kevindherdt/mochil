@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"crypto/sha256"
 	"embed"
 	"fmt"
@@ -45,6 +46,43 @@ func (m *multiServer) notFoundPage(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(b)
 }
 
+// currentBundle maps a superseded bundle name to the one this build ships. Only the content-hashed
+// files under static/dist qualify: their names change with every build, so a miss means "old build
+// asked", not "typo".
+func currentBundle(missing string, manifestJSON []byte) (string, bool) {
+	if !strings.HasPrefix(missing, "static/dist/") || missing == "static/dist/manifest.json" {
+		return "", false
+	}
+	var manifest assetManifest
+	if json.Unmarshal(manifestJSON, &manifest) != nil {
+		return "", false
+	}
+	switch path.Ext(missing) {
+	case ".css":
+		if manifest.Style != "" {
+			return "static/" + manifest.Style, true
+		}
+	case ".js", ".mjs":
+		if manifest.Script != "" {
+			return "static/" + manifest.Script, true
+		}
+	}
+	return "", false
+}
+
+func (m *multiServer) serveBundleFallback(w http.ResponseWriter, r *http.Request, name string) {
+	b, err := staticFiles.ReadFile(name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if contentType := mime.TypeByExtension(path.Ext(name)); contentType != "" {
+		w.Header().Set("Content-Type", contentType)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(b)
+}
+
 func (m *multiServer) assets(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/assets/")
 	if name == "" || strings.Contains(name, "..") {
@@ -71,6 +109,15 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 	if !ok {
 		b, err := staticFiles.ReadFile(name)
 		if err != nil {
+			// A browser that still holds the previous shell asks for a bundle hash this build does
+			// not have. Answering 404 is what left the app unstyled and apparently broken until a
+			// hard refresh, so serve the current bundle of the same kind instead — the page is then
+			// merely the wrong build rather than no build, and the next load corrects it.
+			manifestJSON, _ := staticFiles.ReadFile("static/dist/manifest.json")
+			if current, mangled := currentBundle(name, manifestJSON); mangled {
+				m.serveBundleFallback(w, r, current)
+				return
+			}
 			http.NotFound(w, r)
 			return
 		}

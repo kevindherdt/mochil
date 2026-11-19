@@ -16,6 +16,7 @@ func TestAndroidAPKIsFoundInTheDataDirectoryWithoutConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("MOCHIL_ANDROID_APK", "")
+	t.Setenv("MOCHIL_DATA_DIR", t.TempDir())
 	if got := androidAPKPath(dir); got != apk {
 		t.Fatalf("want %q, got %q", apk, got)
 	}
@@ -23,6 +24,7 @@ func TestAndroidAPKIsFoundInTheDataDirectoryWithoutConfiguration(t *testing.T) {
 
 func TestAndroidAPKIsEmptyWhenNothingIsHosted(t *testing.T) {
 	t.Setenv("MOCHIL_ANDROID_APK", "")
+	t.Setenv("MOCHIL_DATA_DIR", t.TempDir())
 	if got := androidAPKPath(t.TempDir()); got != "" {
 		t.Fatalf("want no app, got %q", got)
 	}
@@ -34,6 +36,7 @@ func TestConfiguredAndroidAPKWins(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("MOCHIL_ANDROID_APK", "/srv/custom.apk")
+	t.Setenv("MOCHIL_DATA_DIR", t.TempDir())
 	if got := androidAPKPath(dir); got != "/srv/custom.apk" {
 		t.Fatalf("want the configured path, got %q", got)
 	}
@@ -45,7 +48,22 @@ func TestADirectoryIsNotAnApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("MOCHIL_ANDROID_APK", "")
+	t.Setenv("MOCHIL_DATA_DIR", t.TempDir())
 	if got := androidAPKPath(dir); got != "" {
 		t.Fatalf("a directory must not be served as the app, got %q", got)
+	}
+}
+
+// The container's data volume is /data while its cache directory lives under /config, and a build
+// dropped in either place must be found: "put the file somewhere sensible" is the whole point.
+func TestAndroidAPKIsFoundInTheDataVolume(t *testing.T) {
+	volume := t.TempDir()
+	if err := os.WriteFile(filepath.Join(volume, "mochil-android.apk"), []byte("apk"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MOCHIL_ANDROID_APK", "")
+	t.Setenv("MOCHIL_DATA_DIR", volume)
+	if got := androidAPKPath(t.TempDir()); got != filepath.Join(volume, "mochil-android.apk") {
+		t.Fatalf("want the build from the data volume, got %q", got)
 	}
 }

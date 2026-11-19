@@ -105,6 +105,11 @@ The app pairs with your server once and then keeps its libraries offline for fli
 It talks to the server over your own network or Tailscale, so a plain http address is fine at home.
 A reverse proxy with https is only needed if you expose it to the internet.
 
+To let the server hand out app updates by itself, drop the APK into its data directory as
+`mochil-android.apk` (in the container that is `/data`, and `/config/cache` works too). The app's
+"Check for updates" then finds it, with the version the server was built against. Without a file
+there the check answers honestly that this server does not host app builds.
+
 ## How this was made
 
 Mochil was built with AI assistance. I designed it, chose how it behaves, tested it against my own
