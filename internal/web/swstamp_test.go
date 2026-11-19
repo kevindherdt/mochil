@@ -17,10 +17,17 @@ func TestServiceWorkerNamesItsShellAfterTheBuild(t *testing.T) {
 		t.Fatalf("status %d", recorder.Code)
 	}
 	body := recorder.Body.String()
-	if strings.Contains(body, "__BUILD__") {
-		t.Fatal("the placeholder was served unstamped")
+	if strings.Contains(body, "__MOCHIL_SHELL_NAME__") {
+		t.Fatal("the marker was served unstamped")
 	}
-	if !strings.Contains(body, `const SHELL = "mochil-shell-`) {
-		t.Fatalf("no versioned shell cache in:\n%s", body[:200])
+	line := ""
+	for _, candidate := range strings.Split(body, "\n") {
+		if strings.Contains(candidate, "const SHELL =") {
+			line = candidate
+			break
+		}
+	}
+	if !strings.HasPrefix(strings.TrimSpace(line), `const SHELL = "mochil-shell-`) || strings.Contains(line, "mochil-shell-v1") {
+		t.Fatalf("the shell cache is not named after this build: %q", line)
 	}
 }

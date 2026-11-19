@@ -136,7 +136,9 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 	if name == "static/sw.js" {
 		// The worker's shell cache is named after the build it serves, so an upgrade retires the old
 		// index.html instead of keeping it (and the script it points at) forever.
-		asset.data = bytes.ReplaceAll(asset.data, []byte("__BUILD__"), []byte(m.buildStamp()))
+		asset.data = bytes.ReplaceAll(asset.data,
+			[]byte(`const SHELL = "mochil-shell-v1"; // __MOCHIL_SHELL_NAME__`),
+			[]byte(`const SHELL = "mochil-shell-`+m.buildStamp()+`";`))
 		sum := sha256.Sum256(asset.data)
 		asset.etag = fmt.Sprintf("\"%x\"", sum[:12])
 	}

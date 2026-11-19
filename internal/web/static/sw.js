@@ -2,10 +2,9 @@
 // itself when the server can't be reached. It never caches API responses, book
 // files or anything personal.
 // The shell cache is versioned per build: a fixed name kept an old index.html (and therefore the old
-// script it pointed at) alive across upgrades. The server replaces __BUILD__ when it serves this file;
-// running the source unstamped (tests) keeps the old fixed name.
-const BUILD = "__BUILD__";
-const SHELL = BUILD === "__BUILD__" ? "mochil-shell-v1" : `mochil-shell-${BUILD}`;
+// script it pointed at) alive across upgrades. The server rewrites the marked line below when it
+// serves this file, so the source keeps a stable name for the tests.
+const SHELL = "mochil-shell-v1"; // __MOCHIL_SHELL_NAME__
 const ASSETS = "mochil-assets-v1";
 
 const offlinePage = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Offline · Mochil</title><style>
