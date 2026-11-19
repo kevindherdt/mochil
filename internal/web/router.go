@@ -174,7 +174,11 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/api/metadata/suggestions":
 		m.apiMetadataSuggestions(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/metadata/editor/"):
-		if !m.moduleOn("editor") {
+		// Import is a basic need, not the optional spreadsheet editor the rest of
+		// this prefix belongs to; only the spreadsheet's own routes stay gated.
+		route := strings.TrimPrefix(r.URL.Path, "/api/metadata/editor/")
+		importRoute := route == "import" || route == "import-names" || route == "import-library"
+		if !importRoute && !m.moduleOn("editor") {
 			http.NotFound(w, r)
 			return
 		}

@@ -257,7 +257,14 @@ func applyDefaults(cfg *Config, configDir string) {
 		if !filepath.IsAbs(cfg.ManagedIngest.IncomingDirectory) {
 			cfg.ManagedIngest.IncomingDirectory = filepath.Join(configDir, cfg.ManagedIngest.IncomingDirectory)
 		}
-		if !filepath.IsAbs(cfg.ManagedIngest.ManagedDirectory) {
+		// The managed folder is not something a reader should have to think about:
+		// it only ever holds Mochil's own verified copies, never anything a person
+		// browses to directly, so picking the incoming folder is enough on its own.
+		// It lives under CacheDirectory, which despite its name is the precious,
+		// backed-up zone (see bootstrap.json: cache_directory is /data/catalogs).
+		if cfg.ManagedIngest.ManagedDirectory == "" {
+			cfg.ManagedIngest.ManagedDirectory = filepath.Join(cfg.CacheDirectory, "managed-ingest")
+		} else if !filepath.IsAbs(cfg.ManagedIngest.ManagedDirectory) {
 			cfg.ManagedIngest.ManagedDirectory = filepath.Join(configDir, cfg.ManagedIngest.ManagedDirectory)
 		}
 		cfg.ManagedIngest.IncomingDirectory = filepath.Clean(cfg.ManagedIngest.IncomingDirectory)

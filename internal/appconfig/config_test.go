@@ -95,6 +95,27 @@ func TestDecodeResolvesManagedIngestRootsAndDefaultLimit(t *testing.T) {
 	}
 }
 
+// Picking a drop folder is the whole setup step a reader should need: the managed
+// folder only ever holds Mochil's own verified copies, so it is derived rather
+// than asked for. It must land under cache_directory (the precious, backed-up
+// zone despite the name — see bootstrap.json) and never inside the drop folder
+// itself, or a copy already made would look like a new file to copy again.
+func TestDecodeDerivesTheManagedFolderWhenOnlyTheDropFolderIsSet(t *testing.T) {
+	cfg, err := Decode(strings.NewReader(`{"cache_directory":"/data/catalogs","managed_ingest":{"incoming_directory":"/media/incoming"},"libraries":[{"id":"books","source":{"type":"filesystem","path":"/books"}}]}`), "/config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ManagedIngest.IncomingDirectory != "/media/incoming" {
+		t.Fatalf("incoming directory changed unexpectedly: %q", cfg.ManagedIngest.IncomingDirectory)
+	}
+	if cfg.ManagedIngest.ManagedDirectory != "/data/catalogs/managed-ingest" {
+		t.Fatalf("managed directory = %q, want it derived under cache_directory", cfg.ManagedIngest.ManagedDirectory)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("derived managed_ingest should validate cleanly: %v", err)
+	}
+}
+
 func TestValidateManagedIngestRequiresSeparateCompleteRoots(t *testing.T) {
 	base := Config{ScanEvery: "1m", Libraries: []Library{{ID: "books", Kind: "books", Source: Source{Type: "filesystem", Path: "/books"}, Inference: Inference{FolderLayout: "auto"}}}}
 	for name, managed := range map[string]ManagedIngest{

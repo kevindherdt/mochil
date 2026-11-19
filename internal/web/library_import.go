@@ -80,7 +80,7 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		next = items[limit-1].SourcePath
 		items = items[:limit]
 	}
-	reply := map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned, "managed_directory": m.managedIngest.TargetRoot(), "destinations": m.importDestinations()}
+	reply := map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned, "incoming_directory": m.managedIngest.SourceRoot(), "managed_directory": m.managedIngest.TargetRoot(), "destinations": m.importDestinations()}
 	if library, found := m.libraryHolding(m.managedIngest.TargetRoot()); found {
 		reply["managed_library"] = map[string]string{"id": library.ID, "name": library.Name}
 	}

@@ -439,6 +439,10 @@ func journalWithRoom(transactions []Transaction, maximumExisting int) []Transact
 // TargetRoot is the managed folder that verified copies are committed below.
 func (e *Executor) TargetRoot() string { return e.targetRoot }
 
+// SourceRoot reports the drop folder this executor watches, so the browser can
+// show readers where "import" is actually reading from and offer to change it.
+func (e *Executor) SourceRoot() string { return e.sourceRoot }
+
 // ForTarget returns an executor that copies from the same incoming folder, with the same limits, into another
 // existing folder (a library's own). It keeps its own journal, so each destination recovers independently.
 func (e *Executor) ForTarget(targetRoot string) (*Executor, error) {

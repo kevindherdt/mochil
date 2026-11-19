@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.20",
+   "date": "2026-11-19",
+   "changes": [
+    "Import now actually works. It needed a drop folder (managed_ingest.incoming_directory) that previously only existed as a config.json field to hand-edit, with no picker and no feedback beyond a message telling you to edit the configuration. The Import page now has a real folder picker for it — the managed folder it also needed is derived automatically, so picking one folder is the whole setup. The drop folder can be changed any time from the same page.",
+    "Fixed a second, deeper cause of the same symptom: the Import API itself (/api/metadata/editor/import and friends) was still gated behind the unrelated \"Library editor\" module even after 0.1.18 un-gated the page that calls it, so the page loaded but every request against it 404'd unless that module happened to be on."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.19",
    "date": "2026-11-19",
    "changes": [

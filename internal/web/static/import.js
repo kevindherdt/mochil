@@ -1,4 +1,6 @@
 import { destinationOf, groupByDestination, tally, readyRows, STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, nextSort, rangeBetween, sortRows, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=6";
+import { createFolderPicker, attachFolderBrowse } from "./folder-picker.js?v=2";
+import { requestJSON } from "./http-json.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
 const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
@@ -15,7 +17,7 @@ root.dataset.theme = mode === "system" ? (matchMedia("(prefers-color-scheme: lig
 
 const state = {
   libraries: [], library: "", naming: recall("mochil-import-naming") || "default", into: recall("mochil-import-into") || "", destinations: [], dest: {}, hideCopied: recall("mochil-import-hide-copied") === "1", filter: "fresh",
-  rows: [], cursor: "", scanned: 0, enabled: true, loading: false,
+  rows: [], cursor: "", scanned: 0, enabled: true, loading: false, incoming: "", setupOpen: false,
   sort: { key: "", dir: "asc" }, managed: { directory: "", library: null }, selected: new Set(), anchor: "", edits: {}, targets: {}, copied: new Set(), focus: { row: 0, col: 0 }, editing: false,
 };
 
@@ -43,6 +45,7 @@ async function load(append = false) {
     if (append && state.cursor) query.set("cursor", state.cursor);
     const reply = await api(`/api/metadata/editor/import?${query}`);
     state.enabled = reply.enabled !== false;
+    state.incoming = reply.incoming_directory || "";
     const known = new Set(state.rows.map((row) => row.source_path));
     const start = append ? state.rows.length : 0;
     const fresh = (append ? reply.items.filter((row) => !known.has(row.source_path)) : reply.items).map((row, i) => ({ ...row, order: start + i }));
@@ -99,11 +102,27 @@ function render() {
   $("#im-more").hidden = !state.cursor;
   $("#im-everything").hidden = !state.cursor;
   $("#im-more").textContent = "Load more";
-  if (!state.enabled) status("Import is not set up. Add an incoming and a managed folder under managed_ingest in the configuration.");
-  else if (!state.loading) status(state.rows.length ? `${state.rows.length} books shown${state.cursor ? " so far. Sorting only covers these; use Load everything to include the rest." : ""}` : "Nothing here.");
+  if (!state.loading) status(state.rows.length ? `${state.rows.length} books shown${state.cursor ? " so far. Sorting only covers these; use Load everything to include the rest." : ""}` : "Nothing here.");
   const count = state.selected.size;
   $("#im-bar").hidden = count === 0;
   $("#im-bar-text").textContent = `${count} selected to copy`;
+  renderSetup();
+}
+
+// Picking a drop folder is the whole setup step: no incoming/managed_ingest
+// config to hand-edit, just a folder a reader already has mounted. Shown
+// whenever Import has not been pointed at one yet, or the reader asks to
+// change it, and otherwise collapsed to a one-line "Importing from …".
+function renderSetup() {
+  const needsSetup = !state.enabled || state.setupOpen;
+  $("#im-setup").hidden = !needsSetup;
+  $("#im-source").hidden = needsSetup || !state.incoming;
+  $("#im-content").hidden = needsSetup;
+  $("#im-filters").hidden = needsSetup;
+  $("#im-destination").hidden = needsSetup;
+  $("#im-bar").hidden = needsSetup || state.selected.size === 0;
+  if (needsSetup) $("#im-setup-incoming").value = $("#im-setup-incoming").value || state.incoming;
+  else $("#im-source-path").textContent = state.incoming;
 }
 
 // ---- editing a cell ------------------------------------------------------------------------------------------
@@ -398,6 +417,41 @@ $("#im-naming").addEventListener("change", (event) => {
   state.naming = event.target.value; remember("mochil-import-naming", state.naming); state.targets = {}; state.rows = []; state.cursor = ""; load();
 });
 window.addEventListener("beforeunload", (event) => { if (Object.keys(state.edits).length) event.preventDefault(); });
+
+const folderPicker = createFolderPicker({ document, requestJSON });
+attachFolderBrowse($("#im-setup-incoming"), folderPicker);
+
+$("#im-source-change").addEventListener("click", () => {
+  state.setupOpen = true;
+  $("#im-setup-incoming").value = state.incoming;
+  $("#im-setup-status").textContent = "";
+  renderSetup();
+  $("#im-setup-incoming").focus();
+});
+
+$("#im-setup-save").addEventListener("click", async () => {
+  const path = $("#im-setup-incoming").value.trim();
+  const button = $("#im-setup-save");
+  const setupStatus = $("#im-setup-status");
+  if (!path) { setupStatus.textContent = "Choose a folder first."; return; }
+  button.disabled = true;
+  setupStatus.textContent = "Saving…";
+  try {
+    // The managed folder is never asked for: it is derived under the server's
+    // own data directory the moment a drop folder is saved without one.
+    const { data: settings } = await requestJSON("/api/settings");
+    settings.managed_ingest = { ...(settings.managed_ingest || {}), incoming_directory: path };
+    await requestJSON("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings) });
+    state.setupOpen = false;
+    setupStatus.textContent = "";
+    state.rows = []; state.cursor = "";
+    await load();
+  } catch (error) {
+    setupStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 async function start() {
   $("#im-naming").value = state.naming;
