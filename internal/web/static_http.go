@@ -1,9 +1,9 @@
 package web
 
 import (
-	"encoding/json"
 	"crypto/sha256"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"mime"
 	"net/http"

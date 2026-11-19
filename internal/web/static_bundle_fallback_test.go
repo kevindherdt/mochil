@@ -26,8 +26,8 @@ func TestASupersededBundleGetsTheCurrentScript(t *testing.T) {
 func TestOnlyHashedBundlesAreRedirected(t *testing.T) {
 	manifest := []byte(`{"script":"dist/index-aaa111.js","style":"dist/index-bbb222.css"}`)
 	cases := []string{
-		"static/app.css",                  // source stylesheet, a real 404 if missing
-		"static/dist/manifest.json",       // the manifest itself
+		"static/app.css",                   // source stylesheet, a real 404 if missing
+		"static/dist/manifest.json",        // the manifest itself
 		"static/dist/index-aaa111.css.map", // no same-kind replacement
 		"static/index.html",
 	}
