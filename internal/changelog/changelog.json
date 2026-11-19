@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.31",
+   "date": "2026-11-19",
+   "changes": [
+    "The server was still offering 0.1.11 as the Android download after 0.1.13 had shipped, so a phone already on the newer build was told there was nothing to install while a fresh download handed out a file newer than advertised. The advertised version now matches the app that is actually built, and a test fails the gate if the two ever drift apart again."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.13",
    "date": "2026-11-19",

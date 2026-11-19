@@ -10,9 +10,13 @@ import (
 	"path/filepath"
 )
 
+// What the download screen offers. Kept in step with android/app/build.gradle.kts by
+// TestAndroidAppInfoMatchesTheAppThatIsActuallyBuilt: the server used to advertise an
+// older version than the APK it was serving, so an installed app was told it was newer
+// than the file behind the download link.
 const (
-	androidAppVersion     = "0.1.11"
-	androidAppVersionCode = 435
+	androidAppVersion     = "0.1.13"
+	androidAppVersionCode = 437
 )
 
 func (m *multiServer) androidAppInfo(w http.ResponseWriter, r *http.Request) {

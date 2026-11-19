@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -69,5 +70,34 @@ func TestAndroidAppInfo(t *testing.T) {
 		if !strings.Contains(response.Body.String(), strings.ReplaceAll(strings.ReplaceAll(note, `"`, `\"`), "<", `\u003c`)) {
 			t.Fatalf("release notes are missing %q: %s", note, response.Body.String())
 		}
+	}
+}
+
+// The download screen and the in-app update check both answer from the constants in
+// android_distribution.go, while the file people actually install is built from
+// android/app/build.gradle.kts. Those drifted once: the server kept advertising 0.1.11
+// after 0.1.13 had shipped, so a phone already on 0.1.13 was offered nothing while a
+// fresh install from the same server got a newer file than the one advertised.
+// Bumping the Gradle version is now a gate failure until this matches.
+func TestAndroidAppInfoMatchesTheAppThatIsActuallyBuilt(t *testing.T) {
+	path := filepath.Join("..", "..", "android", "app", "build.gradle.kts")
+	gradle, err := os.ReadFile(path)
+	if err != nil {
+		t.Skipf("android build file not present (%v); the public export may exclude it", err)
+	}
+	code := regexp.MustCompile(`versionCode\s*=\s*(\d+)`).FindSubmatch(gradle)
+	name := regexp.MustCompile(`versionName\s*=\s*"([^"]+)"`).FindSubmatch(gradle)
+	if code == nil || name == nil {
+		t.Fatalf("could not read versionCode/versionName from %s", path)
+	}
+	wantCode, err := strconv.Atoi(string(code[1]))
+	if err != nil {
+		t.Fatalf("versionCode in %s is not a number: %q", path, code[1])
+	}
+	if wantCode != androidAppVersionCode {
+		t.Errorf("versionCode: build.gradle.kts says %d, android_distribution.go advertises %d", wantCode, androidAppVersionCode)
+	}
+	if wantName := string(name[1]); wantName != androidAppVersion {
+		t.Errorf("versionName: build.gradle.kts says %q, android_distribution.go advertises %q", wantName, androidAppVersion)
 	}
 }
