@@ -18,7 +18,12 @@ internal class EncryptedPayloadStore(
 ) {
     init { require(maxPlaintextBytes >= 0) }
     private val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
-    private val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    // Opening the keystore used to happen here, in the field initialiser, so any store that was
+    // constructed took the risk: a locked, corrupted or missing keystore threw out of the constructor
+    // and whatever was building the object -- a view model created during composition, for example --
+    // took the whole app down. Nothing is read until a payload is actually loaded or saved now, and
+    // every caller of those already handles failure.
+    private val keyStore by lazy { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
 
     fun save(plaintext: ByteArray): Boolean {
         if (plaintext.size > maxPlaintextBytes) return false

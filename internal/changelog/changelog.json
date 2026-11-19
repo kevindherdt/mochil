@@ -2,6 +2,22 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.41",
+   "date": "2026-11-19",
+   "changes": [
+    "Narration now comes as a published image: ghcr.io/kevindherdt/mochil:narration carries the voice runtime, so a server chooses it by changing one line instead of building Python and PyTorch by hand. Settings -> Narration says so when the runtime is missing, rather than pointing at a document."
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.1.17",
+   "date": "2026-11-19",
+   "changes": [
+    "Adding an OPDS catalogue no longer closes the app when a source store cannot open. Each store opened the Android keystore the moment it was constructed -- during composition, for the OPDS screen -- so a locked or unreadable keystore ended the process instead of showing a message. Nothing is read until a payload is actually loaded or saved."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.40",
    "date": "2026-11-19",
    "changes": [

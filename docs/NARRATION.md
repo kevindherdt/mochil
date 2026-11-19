@@ -28,6 +28,32 @@ read-along button; this module is for every other book.
 Narration needs Python 3.13 with `pocket-tts` and a CPU build of PyTorch. The
 runtime is not part of the normal image.
 
+**The easy way: use the published narration image.** It is the same server with the
+voice runtime already inside it, so nothing is installed on the host:
+
+```yaml
+image: ghcr.io/kevindherdt/mochil:narration    # instead of :latest or :0.1.x
+```
+
+Keep the model cache on a volume, otherwise the weights are downloaded again after every
+recreate (they live in `/data/voice`):
+
+```yaml
+volumes:
+  - /mnt/data/containers/mochil/data:/data      # the cache lands in /data/voice
+```
+
+On NixOS the same thing is one line in the service definition:
+
+```nix
+virtualisation.oci-containers.containers.mochil.image = "ghcr.io/kevindherdt/mochil:narration";
+```
+
+The first start downloads the model, which takes a few minutes and a few hundred
+megabytes of disk; after that it runs on the CPU with no network.
+
+**The manual way**, if you would rather not change image:
+
 ```sh
 uv venv --python python3.13 /opt/mochil-voice
 uv pip install --python /opt/mochil-voice/bin/python \

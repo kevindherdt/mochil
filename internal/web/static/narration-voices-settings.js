@@ -95,7 +95,7 @@ export function createNarrationVoices({ document, $, fetchImpl = fetch, mediaDev
     const status = await response.json()
     root.hidden = false
     if (!status.available) {
-      root.innerHTML = '<summary><span><strong>Narration voices</strong><small>Not available</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body"><p class="nv-empty">The voice runtime is not installed on this server yet, so there is nothing to read with. See docs/NARRATION.md.</p></div>'
+      root.innerHTML = '<summary><span><strong>Narration voices</strong><small>Not available</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" /></svg></summary><div class="settings-accordion-body"><p class="nv-empty">Narration is not set up on this server yet, so there is nothing to read with. It needs the narration build of the app: change the image to the one ending in <code>:narration</code> (ghcr.io/kevindherdt/mochil:narration) and restart. The first run downloads the voice model, which is a few hundred megabytes.</p></div>'
       return
     }
     voices = status.voices || []
