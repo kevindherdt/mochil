@@ -53,5 +53,5 @@ git push --force origin main 2>&1 | tail -1
 if [[ -n $tag ]]; then
   git tag -a "v$tag" -m "Mochil $tag"
   git push --force origin "v$tag" 2>&1 | tail -1
-  echo "tagged v$tag; attach the APK once the Release workflow finishes"
+  echo "tagged v$tag; the release workflow builds and attaches the APK itself"
 fi

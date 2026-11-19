@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.42",
+   "date": "2026-11-19",
+   "changes": [
+    "The narration image is published for both architectures. The job that combines them read the version from a checkout it did not have, so it failed after both images had already been pushed."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.41",
    "date": "2026-11-19",
    "changes": [
