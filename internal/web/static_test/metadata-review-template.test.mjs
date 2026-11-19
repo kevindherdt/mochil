@@ -5,7 +5,7 @@ import {
   mountMetadataReview,
 } from "../static/metadata-review-template.js";
 
-test("metadata review template retains inspection and managed-ingest contracts", () => {
+test("metadata review template retains inspection contracts, not the retired managed-ingest workflow", () => {
   for (const id of [
     "metadata-intro",
     "metadata-library",
@@ -19,29 +19,6 @@ test("metadata review template retains inspection and managed-ingest contracts",
     "ingest-preview-results",
     "ingest-preview-sentinel",
     "ingest-preview-more",
-    "managed-ingest-workflow",
-    "managed-ingest-kind",
-    "managed-ingest-discover",
-    "managed-ingest-discovery-status",
-    "managed-ingest-discovery-results",
-    "managed-ingest-discovery-more",
-    "managed-ingest-batch-actions",
-    "managed-ingest-batch-count",
-    "managed-ingest-batch-preview",
-    "managed-ingest-batch-clear",
-    "managed-ingest-batch-review",
-    "managed-ingest-batch-status",
-    "managed-ingest-batch-entries",
-    "managed-ingest-batch-plan",
-    "managed-ingest-source",
-    "managed-ingest-destination",
-    "managed-ingest-plan",
-    "managed-ingest-status",
-    "managed-ingest-review",
-    "managed-ingest-review-paths",
-    "managed-ingest-confirmation",
-    "managed-ingest-execute",
-    "managed-ingest-discard",
     "metadata-status",
     "metadata-summary",
     "metadata-issues",
@@ -55,8 +32,12 @@ test("metadata review template retains inspection and managed-ingest contracts",
     metadataReviewHTML,
     /Nothing changes until you review\s+and confirm it/,
   );
-  assert.match(metadataReviewHTML, /Incoming files are never moved or deleted/);
-  assert.ok((metadataReviewHTML.match(/role="status"/g) || []).length >= 5);
+  // The old manual-path-typing copy workflow was retired once the Import page
+  // (0.1.18-0.1.20) made the same job a real folder picker; it must not come back.
+  assert.doesNotMatch(metadataReviewHTML, /managed-ingest-workflow/);
+  assert.doesNotMatch(metadataReviewHTML, />Import preview</, "renamed to avoid colliding with the Import feature");
+  assert.match(metadataReviewHTML, />Metadata path preview</);
+  assert.ok((metadataReviewHTML.match(/role="status"/g) || []).length >= 2);
 });
 
 test("metadata review mounts once, inside the Libraries panel", () => {

@@ -2,6 +2,17 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.22",
+   "date": "2026-11-19",
+   "changes": [
+    "Fixed a real bug: Settings → Libraries → Advanced had its own, separate Incoming/Managed folder fields for the exact same thing the new Import page's drop-folder picker sets. Saving Settings for any unrelated reason silently wiped the drop folder Import had just set, which is why \"New library…\" on the Import page could fail with \"managed ingest...is not available\" even right after setting it up. Those duplicate fields are gone; Import owns its drop folder exclusively now.",
+    "The folder picker on the Import page was completely unstyled (missing stylesheet) — fixed, and it now matches the rest of the app.",
+    "Folder pickers everywhere can create a new folder in place, so picking a destination that doesn't exist yet no longer needs a shell.",
+    "Retired the old manual relative-path-typing \"Managed ingest\" workflow from Settings → Libraries → Metadata, fully superseded by the Import page. \"Import preview\" renamed to \"Metadata path preview\" to stop colliding with the unrelated new Import feature — it previews folder-structure metadata guesses for books already in a library, not file copying."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.21",
    "date": "2026-11-19",
    "changes": [

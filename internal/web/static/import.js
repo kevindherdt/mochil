@@ -1,5 +1,5 @@
 import { destinationOf, groupByDestination, tally, readyRows, STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, nextSort, rangeBetween, sortRows, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=6";
-import { createFolderPicker, attachFolderBrowse } from "./folder-picker.js?v=2";
+import { createFolderPicker, attachFolderBrowse } from "./folder-picker.js?v=3";
 import { requestJSON } from "./http-json.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);
@@ -391,7 +391,14 @@ $("#im-send").addEventListener("click", async () => {
 async function newLibrary() {
   let created = null;
   await show("New library", '<label>Name<input type="text" id="im-new-name" maxlength="60" autocomplete="off" placeholder="Books 2"></label><p>An empty library is made inside the managed folder and added to your settings. It is ready straight away.</p>', "Create", async () => {
-    try { created = await api("/api/metadata/editor/import-library", { method: "POST", body: { name: $("#im-new-name").value } }); return ""; } catch (error) { return error.message; }
+    try { created = await api("/api/metadata/editor/import-library", { method: "POST", body: { name: $("#im-new-name").value } }); return ""; }
+    catch (error) {
+      // The server reports this as a 409 when the drop folder isn't set up (or was
+      // unset between visits); say what to actually do, not just that it failed.
+      return /managed ingest|config file is not available/i.test(error.message)
+        ? "Set a drop folder first — use Change… next to “Importing from” above, then try New library again."
+        : error.message;
+    }
   });
   if (!created) return;
   remember("mochil-import-into", created.id);

@@ -17,7 +17,13 @@ export function createFolderPicker({ document, requestJSON }) {
       <p class="folder-picker-path" data-path></p>
       <p class="folder-picker-status" role="status" data-status></p>
       <ul class="folder-picker-list" data-list></ul>
+      <form class="folder-picker-create" data-create hidden>
+        <label>New folder here<input type="text" data-create-name maxlength="255" placeholder="Name" autocomplete="off" /></label>
+        <button type="submit" data-create-confirm>Create</button>
+        <button type="button" data-create-cancel>Cancel</button>
+      </form>
       <div class="dialog-actions">
+        <button type="button" data-new-folder>New folder…</button>
         <button type="button" data-cancel>Cancel</button>
         <button type="button" class="primary" data-choose>Use this folder</button>
       </div>`;
@@ -31,11 +37,20 @@ export function createFolderPicker({ document, requestJSON }) {
     const pathLabel = host.querySelector("[data-path]");
     const status = host.querySelector("[data-status]");
     const choose = host.querySelector("[data-choose]");
+    const newFolder = host.querySelector("[data-new-folder]");
+    const create = host.querySelector("[data-create]");
+    const createName = host.querySelector("[data-create-name]");
     let current = "";
     let token = 0;
 
+    function closeCreate() {
+      create.hidden = true;
+      createName.value = "";
+    }
+
     async function open(path) {
       const mine = ++token;
+      closeCreate();
       status.textContent = "Loading…";
       let listing;
       try {
@@ -53,6 +68,9 @@ export function createFolderPicker({ document, requestJSON }) {
         lastOutcome = "empty";
       pathLabel.textContent = current || "Locations";
       choose.disabled = !current;
+      // A new folder needs somewhere to go inside; the root list is a choice
+      // between locations, not a folder of its own.
+      newFolder.disabled = !current;
       status.textContent = listing.directories.length
         ? listing.truncated
           ? "Showing the first folders only. Type a path to go deeper."
@@ -84,6 +102,30 @@ export function createFolderPicker({ document, requestJSON }) {
       return item;
     }
 
+    async function createFolder(event) {
+      event.preventDefault();
+      const name = createName.value.trim();
+      if (!name) return;
+      const confirmButton = host.querySelector("[data-create-confirm]");
+      confirmButton.disabled = true;
+      status.textContent = "Creating…";
+      try {
+        const folder = (
+          await requestJSON("/api/folders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: current, name }),
+          })
+        ).data;
+        await open(current);
+        status.textContent = `“${folder.name}” created.`;
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        confirmButton.disabled = false;
+      }
+    }
+
     lastOutcome = "cancel";
     return new Promise((resolve) => {
       const finish = (value) => {
@@ -91,6 +133,12 @@ export function createFolderPicker({ document, requestJSON }) {
         resolve(value);
       };
       host.querySelector("[data-cancel]").onclick = () => finish(null);
+      newFolder.onclick = () => {
+        create.hidden = false;
+        createName.focus();
+      };
+      host.querySelector("[data-create-cancel]").onclick = () => closeCreate();
+      create.onsubmit = createFolder;
       choose.onclick = () => {
         lastOutcome = "chosen";
         finish(current || null);

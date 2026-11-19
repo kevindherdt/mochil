@@ -6,25 +6,14 @@ import {
   storageSettingsHTML,
 } from "../static/storage-settings-template.js";
 
-test("storage template retains cache, ingest, and accessibility contracts", () => {
-  for (const id of [
-    "scan-every",
-    "scan-help",
-    "cover-cache-mib",
-    "cover-cache-help",
-    "managed-ingest-incoming",
-    "managed-ingest-help",
-    "managed-ingest-target",
-    "managed-ingest-target-help",
-    "managed-ingest-gib",
-    "managed-ingest-limit-help",
-  ])
+test("storage template retains cache and accessibility contracts", () => {
+  for (const id of ["scan-every", "scan-help", "cover-cache-mib", "cover-cache-help"])
     assert.match(storageSettingsHTML, new RegExp(`id="${id}"`));
   assert.doesNotMatch(storageSettingsHTML, /reading-cache|remote books/);
-  assert.match(
-    storageSettingsHTML,
-    /never deletes incoming files or replaces managed files/,
-  );
+  // The drop folder for Import now lives entirely on the Import page's own
+  // picker (0.1.20); this card must never offer a second, conflicting way to
+  // set the same two fields.
+  assert.doesNotMatch(storageSettingsHTML, /managed-ingest/);
 });
 
 test("storage settings mount once inside the Libraries panel", () => {
@@ -54,11 +43,9 @@ test("storage settings mount once inside the Libraries panel", () => {
   ]);
 });
 
-test("storage controller owns dependent validation and preserves cache policy fields", () => {
+test("storage controller reads and writes only cache policy fields, leaving managed_ingest untouched", () => {
   const field = () => ({
     value: "",
-    required: false,
-    disabled: false,
     listeners: {},
     addEventListener(type, handler) {
       (this.listeners[type] ||= []).push(handler);
@@ -70,9 +57,6 @@ test("storage controller owns dependent validation and preserves cache policy fi
   const elements = {
     "#scan-every": field(),
     "#cover-cache-mib": field(),
-    "#managed-ingest-incoming": field(),
-    "#managed-ingest-target": field(),
-    "#managed-ingest-gib": field(),
   };
   let dirty = 0;
   const controller = createStorageSettings({
@@ -86,27 +70,28 @@ test("storage controller owns dependent validation and preserves cache policy fi
     page_cache: { maximum_bytes: 2147483648, custom: "kept" },
   });
   assert.equal(elements["#cover-cache-mib"].value, 256);
-  assert.equal(elements["#managed-ingest-gib"].disabled, true);
   controller.bind();
-  elements["#managed-ingest-incoming"].value = " /incoming ";
-  elements["#managed-ingest-target"].value = " /library ";
-  elements["#managed-ingest-gib"].value = "12";
-  elements["#managed-ingest-incoming"].dispatch("input");
+  elements["#scan-every"].dispatch("input");
   assert.equal(dirty, 1);
-  assert.equal(elements["#managed-ingest-incoming"].required, true);
-  assert.equal(elements["#managed-ingest-target"].required, true);
-  assert.equal(elements["#managed-ingest-gib"].disabled, false);
+  // A library whose drop folder was set from the Import page, with no trace
+  // of managed_ingest in this card's own fields, must survive a Settings
+  // save untouched -- this is the exact bug that silently deleted it before.
   const settings = {
     cover_cache: { custom: "kept" },
     page_cache: { custom: "kept" },
+    managed_ingest: {
+      incoming_directory: "/media/incoming",
+      managed_directory: "/data/catalogs/managed-ingest",
+      maximum_file_bytes: 8589934592,
+    },
   };
   controller.write(settings);
   assert.equal(settings.scan_every, "30m");
   assert.equal(settings.cover_cache.custom, "kept");
   assert.equal(settings.page_cache.custom, "kept");
   assert.deepEqual(settings.managed_ingest, {
-    incoming_directory: "/incoming",
-    managed_directory: "/library",
-    maximum_file_bytes: 12884901888,
+    incoming_directory: "/media/incoming",
+    managed_directory: "/data/catalogs/managed-ingest",
+    maximum_file_bytes: 8589934592,
   });
 });

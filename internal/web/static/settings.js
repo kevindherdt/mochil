@@ -6,7 +6,6 @@ import { createAvatarSettings } from "./avatar-settings.js?v=7";
 import { offerRestart } from "./restart-prompt.js?v=1";
 import { createNarrationVoices } from "./narration-voices-settings.js?v=22";
 import { mountDiagnostics } from "./diagnostics-panel.js?v=4";
-import { createManagedIngestUI } from "./managed-ingest-ui.js?v=1";
 import { createLibrarySettings } from "./library-settings.js?v=27";
 import { createPlaybackSettings } from "./playback-settings.js?v=13";
 import { createMetadataProviderSettings } from "./metadata-provider-settings.js?v=13";
@@ -14,10 +13,7 @@ import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=14";
 import { createReadingSyncSettings } from "./reading-sync-settings.js?v=12";
 import { settingsTabFor } from "./settings-tab-aliases.js?v=1";
 import { createStorageSettings } from "./storage-settings.js?v=13";
-import {
-  attachFolderBrowse,
-  createFolderPicker,
-} from "./folder-picker.js?v=2";
+import { createFolderPicker } from "./folder-picker.js?v=3";
 
 export function firstInvalidGlobalSetting(inputs) {
   return [...inputs].find(
@@ -48,7 +44,6 @@ export function createSettings({
   let persistedLibraryIDs = new Set();
   const folderPicker = createFolderPicker({ document, requestJSON });
   const accountsSettings = createAccountsSettings({ document, $, requestJSON });
-  const managedIngestUI = createManagedIngestUI({ $, requestJSON });
   const playbackSettings = createPlaybackSettings({
     document,
     $,
@@ -135,7 +130,6 @@ export function createSettings({
       $("#settings-status").textContent = "";
       renderSettings();
       readingSyncSettings.checkAndroidDownload();
-      await managedIngestUI.load();
       await accountsSettings.load();
     } catch (error) {
       $("#settings-status").textContent = error.message;
@@ -148,7 +142,6 @@ export function createSettings({
 
   function bind() {
     accountsSettings.bind();
-    managedIngestUI.bind();
     playbackSettings.bind();
     metadataProviderSettings.bind();
     hardcoverShelf.bind();
@@ -158,8 +151,6 @@ export function createSettings({
     hermesSettings.bind();
     editorSettings.bind();
     avatarSettings.bind();
-    for (const id of ["#managed-ingest-incoming", "#managed-ingest-target"])
-      attachFolderBrowse($(id), folderPicker);
     librarySettings.bind();
     // Settings opens on its index: one card per page, and a page replaces the
     // index rather than sitting under a tab strip on an endless scroll.
@@ -266,7 +257,6 @@ export function createSettings({
           settings.libraries.map((library) => library.id),
         );
         await onSaved?.(result);
-        await managedIngestUI.load();
         if (modulesChanged) offerRestart({ document, status });
         else status.textContent = result.restart_required?.length
           ? `Saved and applied. Restart only to change ${result.restart_required.join(", ")}.`
