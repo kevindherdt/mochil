@@ -138,6 +138,9 @@ CI. Two rules keep the download link stable:
 - The asset is always named **`mochil-android.apk`**, never the version, so
   `releases/latest/download/mochil-android.apk` is a permanent URL. Attach it under that name and
   keep `SHA256SUMS` in step (the hash must match the attached bytes).
+- Attach it to **every** release, including web-only ones — `latest/` follows the newest release, so
+  a release without the APK silently breaks that URL. The CDN can also serve its earlier 404 for a
+  few minutes after the upload: verify with a cache-busting query, not the bare URL.
 - Upload **after** the Release workflow finishes. `gh release upload` immediately after pushing the
   tag races the workflow that creates the release object and fails with `release not found`.
 
