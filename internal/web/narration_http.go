@@ -30,7 +30,7 @@ const (
 var narrationQueue = make(chan struct{}, narrationQueueLimit)
 
 type narrationStatus struct {
-	Enabled   bool `json:"enabled"`
+	Enabled   bool             `json:"enabled"`
 	Available bool             `json:"available"`
 	Loaded    bool             `json:"loaded"`
 	Voice     string           `json:"voice"`

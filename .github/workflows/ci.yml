@@ -30,6 +30,9 @@ jobs:
           go-version-file: go.mod
       - run: go test -race ./...
       - run: go vet ./...
+      # Formatting is a gate, not a preference: an unformatted file went out in a release because the
+      # only thing that looked at gofmt printed its output and carried on.
+      - run: test -z "$(gofmt -l internal cmd)" || { gofmt -l internal cmd; echo "run: gofmt -w internal cmd"; exit 1; }
       - run: ./scripts/check-store-readiness.sh
       - run: ./scripts/check-module-sizes.sh
       - run: CGO_ENABLED=0 go build -trimpath ./...
