@@ -4,12 +4,21 @@
 import { kindIconSVG } from "./kind-icons.js?v=2";
 
 export function createLibraryMenu({ document, select }) {
-  const host = select.closest(".shelf-switcher");
+  // The wrapper is what the layout styles, but a page rendered by an older shell can hand us a bare
+  // select: falling back to its parent keeps the enhancement working instead of silently leaving the
+  // browser's own grey popup in place, which is what a stale shell looked like.
+  const host = select.closest(".shelf-switcher") || select.parentElement;
   if (!host || host.dataset.menu) return null;
   host.dataset.menu = "ready";
   host.classList.add("library-menu-enhanced");
   select.tabIndex = -1;
   select.setAttribute("aria-hidden", "true");
+  // Hidden here as well as in library-menu.css: the stylesheet rule needs the class above, so a page
+  // that loads an older stylesheet would otherwise show the native select on top of the themed one.
+  select.style.position = "absolute";
+  select.style.inset = "0";
+  select.style.opacity = "0";
+  select.style.pointerEvents = "none";
 
   const button = document.createElement("button");
   button.type = "button";

@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.14",
+   "date": "2026-11-19",
+   "changes": [
+    "The library switcher no longer falls back to the browser's own grey dropdown. A page served by an older shell handed the script a switcher without its wrapper, the themed menu was skipped, and the plain select showed through; it now works either way and hides the system control itself."
+   ]
+  },
+  {
    "component": "server",
    "version": "0.1.13",
    "date": "2026-11-19",
