@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.18",
+   "date": "2026-11-19",
+   "changes": [
+    "Updates no longer dead-end when the server's copy of the app build is stale. If the server offers a newer version but the file it serves is missing or older than that, the app falls back once to the published release, checks it the same way (package name, version, signing key) and installs it. Before, the only symptom was 'the update file on the server is out of date' with nowhere to go."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.43",
    "date": "2026-11-19",

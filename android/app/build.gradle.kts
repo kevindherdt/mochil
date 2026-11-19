@@ -51,14 +51,24 @@ android {
         applicationId = "net.kdhmedia.mochil"
         minSdk = 26
         targetSdk = 37
-        versionCode = 441
-        versionName = "0.1.17"
+        versionCode = 442
+        versionName = "0.1.18"
     }
     flavorDimensions += "distribution"
     productFlavors {
         create("direct") {
             dimension = "distribution"
             buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
+            // The published release asset, under the constant name so the URL survives releases.
+            // Used only when the paired server offers an update but the file it serves is missing or
+            // older than what it advertises -- a self-hosted copy of the APK is the one part of an
+            // update that goes stale without anyone noticing. The downloaded package is validated
+            // (package name, version, signing key) before the installer sees it either way.
+            buildConfigField(
+                "String",
+                "RELEASE_APK_URL",
+                "\"https://github.com/kevindherdt/mochil/releases/latest/download/mochil-android.apk\"",
+            )
         }
         create("store") {
             dimension = "distribution"

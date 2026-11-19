@@ -49,20 +49,37 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
                     // Nothing reached the installer without being checked first: the installer's own
                     // failure is "App not installed" for a missing file, a downgrade and a wrong key
                     // alike, which tells the reader nothing about which one it was.
-                    val app = getApplication<Application>()
-                    val problem = updateRejection(
-                        expectedPackage = app.packageName,
-                        installedVersionCode = BuildConfig.VERSION_CODE.toLong(),
-                        installedSignature = installedSignature(app.packageManager, app.packageName),
-                        downloaded = readDownloadedApk(app.packageManager, apk),
-                    )
-                    if (problem != null) {
-                        apk.delete()
-                        mutableState.value = AppUpdateState(message = problem)
+                    val problem = rejection(apk)
+                    if (problem == null) {
+                        mutableState.value = mutableState.value.copy(downloading = false, message = "Update downloaded. Continue in the Android installer.")
+                        openInstaller(apk)
                         return@onSuccess
                     }
-                    mutableState.value = mutableState.value.copy(downloading = false, message = "Update downloaded. Continue in the Android installer.")
-                    openInstaller(apk)
+                    // The server offered this update, so the file it served should have been usable.
+                    // A self-hosted copy of the APK is the one piece of an update that goes stale
+                    // silently, so fall back once to the published release instead of dead-ending
+                    // the reader on a message about their server's file.
+                    apk.delete()
+                    mutableState.value = mutableState.value.copy(message = "The server's update file is out of date. Trying the published release…")
+                    runCatching { withContext(Dispatchers.IO) { downloadPublished(apk) } }
+                        .onSuccess {
+                            val publishedProblem = rejection(apk)
+                            if (publishedProblem != null) {
+                                apk.delete()
+                                mutableState.value = AppUpdateState(message = "$problem The published release could not be used either: $publishedProblem")
+                                return@onSuccess
+                            }
+                            mutableState.value = mutableState.value.copy(
+                                downloading = false,
+                                message = "Update downloaded from the published release. Continue in the Android installer.",
+                            )
+                            openInstaller(apk)
+                        }
+                        .onFailure { failure ->
+                            mutableState.value = AppUpdateState(
+                                message = "$problem The published release could not be reached either: ${failure.message ?: "no connection"}.",
+                            )
+                        }
                 }
                 .onFailure { mutableState.value = mutableState.value.copy(downloading = false, message = it.message ?: "Could not download the update.") }
         }
@@ -79,14 +96,43 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    /** Null when the file can be installed, otherwise the reason it cannot. */
+    private fun rejection(apk: File): String? {
+        val app = getApplication<Application>()
+        return updateRejection(
+            expectedPackage = app.packageName,
+            installedVersionCode = BuildConfig.VERSION_CODE.toLong(),
+            installedSignature = installedSignature(app.packageManager, app.packageName),
+            downloaded = readDownloadedApk(app.packageManager, apk),
+        )
+    }
+
+    /** The published release asset, for when the paired server cannot produce a usable build. */
+    private fun downloadPublished(apk: File): File = downloadTo(BuildConfig.RELEASE_APK_URL, BuildConfig.RELEASE_APK_URL, apk, token = null)
+
     private fun download(serverUrl: String, token: String, path: String): File {
         val origin = URI(serverUrl)
         val target = origin.resolve(path)
         require(sameOrigin(origin, target)) { "The server returned an invalid update address." }
-        val connection = open(serverUrl, target.rawPath, token)
+        return downloadTo(serverUrl, target.rawPath, null, token)
+    }
+
+    private fun downloadTo(baseUrl: String, path: String, existing: File?, token: String?): File {
+        val connection = if (token == null) {
+            // The published release redirects to its asset host, so the anonymous download follows
+            // redirects. The server download never does: it carries the device token, and following a
+            // redirect would hand that token to whatever host the response names.
+            (URI(path).toURL().openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 60_000
+                instanceFollowRedirects = true
+            }
+        } else {
+            open(baseUrl, path, token)
+        }
         val directory = File(getApplication<Application>().cacheDir, "updates").apply { mkdirs() }
         val temporary = File(directory, "mochil-update.apk.part")
-        val apk = File(directory, "mochil-update.apk")
+        val apk = existing ?: File(directory, "mochil-update.apk")
         try {
             connection.useResponseStream { input -> temporary.outputStream().use(input::copyTo) }
             require(temporary.length() > 0) { "The downloaded update is empty." }
@@ -95,6 +141,7 @@ class AppUpdateViewModel(application: Application) : AndroidViewModel(applicatio
             return apk
         } finally {
             temporary.delete()
+            connection.disconnect()
         }
     }
 
