@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.17",
+   "date": "2026-11-19",
+   "changes": [
+    "Manga, comics and light novel cards on the Discover and All grids now name their series under the title, so a grid mixing several series no longer reads as an unlabeled wall of chapter numbers."
+   ]
+  },
+  {
    "component": "server",
    "version": "0.1.16",
    "date": "2026-11-19",

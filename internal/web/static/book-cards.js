@@ -97,6 +97,17 @@ function listColumns(book, inSeries) {
   return `<span class="book-list-col book-list-creator">${escapeHTML(author(book))}</span><span class="book-list-col book-list-series" aria-label="${escapeHTML(seriesLabel)}">${where ? escapeHTML(where) : '<em aria-hidden="true">—</em>'}</span><span class="book-list-col book-list-meter" aria-label="${escapeHTML(progressLabel)}">${meter}</span>`
 }
 
+// Chapter-based kinds show the chapter as the title ("Chapter 122"), so on a grid mixing
+// several series (Discover, All) there was no way to tell which series a card belonged to
+// without opening it. Series libraries where the title already names the work (regular books)
+// don't need this: it would just repeat what "Series" already groups by.
+const SERIES_NAME_KINDS = new Set(['manga', 'comics', 'lightnovels', 'light-novels'])
+
+function seriesLine(book) {
+  if (!book.series || !SERIES_NAME_KINDS.has(book.library_kind)) return ''
+  return `<small class="book-series">${escapeHTML(book.series)}</small>`
+}
+
 function bookMarkup(book, layout = 'covers', showListAuthor = true) {
   if (layout === 'list') return `
     <article class="book book-list-item" data-bucket="${escapeHTML(book.bucket || '#')}" data-library="${escapeHTML(book.library_id)}" data-book="${escapeHTML(book.id)}">
@@ -116,6 +127,7 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
         <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${book.format ? `<span class="cover-tag">${escapeHTML(book.format.toUpperCase())}</span>` : ''}${readAlongMarkup(book, 'cover')}${progressMarkup(book, 'cover')}</span>
         <strong>${escapeHTML(book.title)}</strong>
       </a>
+      ${seriesLine(book)}
       <div class="book-meta"><small>${escapeHTML(author(book))}</small>${progressMarkup(book, 'label')}</div>
     </article>`
 }
