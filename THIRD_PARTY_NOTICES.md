@@ -31,13 +31,14 @@ server binary with the corresponding assets.
 The video player bundles hls.js (Apache-2.0); the license text is in
 `internal/web/static/vendor/hls.js/LICENSE`.
 
-The optional avatar module bundles PixiJS 6.5.10 (MIT), `pixi-live2d-display`
-(MIT, Copyright (c) 2020 Guan), and the Live2D Cubism Core library in
-`internal/web/static/vendor/avatar/cubism4.min.js`. License texts for PixiJS and
-pixi-live2d-display are beside them.
+The optional avatar module bundles PixiJS 6.5.10 (MIT) and the Cubism 4 build of
+`pixi-live2d-display` (MIT, Copyright (c) 2020 Guan), both in
+`internal/web/static/vendor/avatar/`, with their license texts beside them.
 
-Live2D Cubism Core is **not** open source: it is distributed by Live2D Inc. under
-its own proprietary license, and the Mochil license does not grant any rights to
-it. It is included because the avatar feature needs it at runtime. If you fork
-Mochil and redistribute it, check whether Live2D's terms cover your use, or ship
-your build without `internal/web/static/vendor/avatar/` and the avatar module.
+Mochil does **not** include the Live2D Cubism Core runtime. That library is
+distributed by Live2D Inc. under its own proprietary license, so it is left out
+of this repository on purpose. The avatar module expects an administrator to put
+it in the avatar folder as `_runtime/live2dcubismcore.min.js`, where the server
+serves it to that installation only; without it the module reports that the core
+is missing and the rest of the app is unaffected. If you enable avatars, Live2D's
+terms are between you and Live2D Inc.
