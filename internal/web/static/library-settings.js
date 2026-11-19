@@ -10,6 +10,7 @@ import {
 } from "./library-form-model.js?v=1";
 import { metadataLineText } from "./library-metadata.js?v=1";
 import { inspectFolderLibrary } from "./library-inspect.js?v=1";
+import { createLibraryOrderPanel } from "./library-order.js?v=1";
 
 // Re-exported so the settings page and its tests keep importing one module.
 export {
@@ -284,107 +285,24 @@ export function createLibrarySettings({
   // The switcher lists libraries in the order they appear in the settings, and Home is not one of
   // them, so it is always first for free. Reordering the array here is the whole feature: the save
   // sends the array in this order and the server keeps it.
-  let orderDrag = null;
-
-  function orderRow(library, index) {
-    const row = document.createElement("li");
-    row.className = "library-order-row";
-    row.draggable = true;
-    row.dataset.id = library.id;
-    const handle = document.createElement("span");
-    handle.className = "library-order-handle";
-    handle.setAttribute("aria-hidden", "true");
-    handle.textContent = "⠿";
-    const icon = document.createElement("span");
-    icon.className = "library-order-icon";
-    icon.dataset.icon = iconForKind(library.kind);
-    const name = document.createElement("span");
-    name.className = "library-order-name";
-    name.textContent = library.name || "New library";
-    const up = document.createElement("button");
-    up.type = "button";
-    up.className = "library-order-move";
-    up.textContent = "↑";
-    up.disabled = index === 0;
-    up.setAttribute("aria-label", `Move ${name.textContent} up`);
-    const down = document.createElement("button");
-    down.type = "button";
-    down.className = "library-order-move";
-    down.textContent = "↓";
-    down.disabled = index === libraries.length - 1;
-    down.setAttribute("aria-label", `Move ${name.textContent} down`);
-
-    up.onclick = () => moveLibrary(index, index - 1);
-    down.onclick = () => moveLibrary(index, index + 1);
-
-    // Dragging: the row that is being dragged is remembered, and whichever row it is dropped on
-    // decides the new position. Dragging is a shortcut, never the only way: the arrows do the same
-    // thing on a touch screen and from the keyboard.
-    row.ondragstart = (event) => {
-      orderDrag = index;
-      row.classList.add("dragging");
-      event.dataTransfer.effectAllowed = "move";
-      // Firefox refuses to start a drag without payload.
-      event.dataTransfer.setData("text/plain", library.id);
-    };
-    row.ondragend = () => {
-      orderDrag = null;
-      row.classList.remove("dragging");
-      host().querySelectorAll(".library-order-row").forEach((other) => other.classList.remove("drop-before", "drop-after"));
-    };
-    row.ondragover = (event) => {
-      if (orderDrag === null || orderDrag === index) return;
-      event.preventDefault();
-      const rect = row.getBoundingClientRect();
-      const after = event.clientY > rect.top + rect.height / 2;
-      row.classList.toggle("drop-after", after);
-      row.classList.toggle("drop-before", !after);
-    };
-    row.ondragleave = () => row.classList.remove("drop-before", "drop-after");
-    row.ondrop = (event) => {
-      event.preventDefault();
-      if (orderDrag === null) return;
-      const rect = row.getBoundingClientRect();
-      const after = event.clientY > rect.top + rect.height / 2;
-      const target = index + (after ? 1 : 0);
-      const from = orderDrag;
-      orderDrag = null;
-      moveLibrary(from, from < target ? target - 1 : target);
-    };
-    row.append(handle, icon, name, up, down);
-    return row;
-  }
-
-  function host() {
-    return $("#library-settings");
+  function renderOrder() {
+    const panel = createLibraryOrderPanel({
+      libraries,
+      iconForKind,
+      onChange: moveLibrary,
+    });
+    if (panel) $("#library-settings").append(panel);
   }
 
   function moveLibrary(from, to) {
-    if (to < 0 || to >= libraries.length || from === to) return;
+    if (from === to || to < 0 || to >= libraries.length) return;
     const [moved] = libraries.splice(from, 1);
     libraries.splice(to, 0, moved);
     onDirty();
     render();
-    // Keep the row you just moved in view and focused, so a keyboard or a thumb can move it again.
-    const row = host().querySelector(`.library-order-row[data-id="${moved.id}"]`);
+    // Keep the row you just moved in reach, so a keyboard or a thumb can move it again.
+    const row = $(`#library-settings .library-order-row[data-id="${moved.id}"]`);
     row?.querySelector(".library-order-move:not(:disabled)")?.focus({ preventScroll: true });
-  }
-
-  function renderOrder() {
-    if (libraries.length < 2) return;
-    const panel = document.createElement("section");
-    panel.className = "library-order";
-    const title = document.createElement("h3");
-    title.textContent = "Order in the menu";
-    const hint = document.createElement("p");
-    hint.className = "library-order-hint";
-    hint.textContent =
-      "Home always comes first. Drag a row, or use the arrows, to change the order of your libraries.";
-    const list = document.createElement("ol");
-    list.className = "library-order-list";
-    libraries.forEach((library, index) => list.append(orderRow(library, index)));
-    panel.append(title, hint, list);
-    host().append(panel);
   }
 
   function render() {
