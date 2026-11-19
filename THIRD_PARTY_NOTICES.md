@@ -27,3 +27,17 @@ The interface embeds Newsreader Variable 5.2.8 and Source Sans 3 Variable
 5.2.8, both under the SIL Open Font License 1.1. Complete license texts are in
 `internal/web/static/vendor/licenses/` and are embedded in the distributed
 server binary with the corresponding assets.
+
+The video player bundles hls.js (Apache-2.0); the license text is in
+`internal/web/static/vendor/hls.js/LICENSE`.
+
+The optional avatar module bundles PixiJS 6.5.10 (MIT), `pixi-live2d-display`
+(MIT, Copyright (c) 2020 Guan), and the Live2D Cubism Core library in
+`internal/web/static/vendor/avatar/cubism4.min.js`. License texts for PixiJS and
+pixi-live2d-display are beside them.
+
+Live2D Cubism Core is **not** open source: it is distributed by Live2D Inc. under
+its own proprietary license, and the Mochil license does not grant any rights to
+it. It is included because the avatar feature needs it at runtime. If you fork
+Mochil and redistribute it, check whether Live2D's terms cover your use, or ship
+your build without `internal/web/static/vendor/avatar/` and the avatar module.
