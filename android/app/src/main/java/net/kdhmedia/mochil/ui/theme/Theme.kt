@@ -69,13 +69,18 @@ private fun light(primary: Long, background: Long, surface: Long, raised: Long, 
     )
 }
 
-// Mochil' own four. Espresso is the default and keeps a light twin (Oat) so the device
+// Mochil' own five. Espresso is the default and keeps a light twin (Oat) so the device
 // light/dark switch still means something; Kiln and Paper deliberately have ONE scheme
 // each, so they look the same whatever the device reports. Hexes match theme-tokens.css on the web.
 private val Espresso = dark(0xFFF09A72, 0xFF211D1A, 0xFF2A2521, 0xFF352F2A, muted = 0xFFC0B3A6)
 private val Oat = light(0xFFBD5232, 0xFFF1E8DC, 0xFFF8F0E6, 0xFFE6DACB)
 private val Kiln = dark(0xFFE0A458, 0xFF26262B, 0xFF303037, 0xFF3A3A43, 0xFFEDE7DE, 0xFFB0A79B)
 private val Paper = light(0xFF1A1A18, 0xFFF7F7F5, 0xFFFFFFFF, 0xFFEDEDE9, 0xFF1A1A18, 0xFF5D5D57)
+// The mark's own colours (field #ff2e7e, pack #fff3e9, lid #8c003b), bolder than the rest on
+// purpose: Espresso's background/accent/progress hues sit close together, this leans into
+// contrast instead. Follows light and dark like Espresso does.
+private val MagentaCream = dark(0xFFFF2E7E, 0xFF15121A, 0xFF1E1A24, 0xFF282230, 0xFFFFF3E9, 0xFFB8A8AE)
+private val MagentaCreamLight = light(0xFFC81A5E, 0xFFFFF3E9, 0xFFFFFAF5, 0xFFFFE8DA, 0xFF2A0F1A, 0xFF7A5A60)
 private val EInkDark = dark(0xFFFFFFFF, 0xFF000000, 0xFF000000, 0xFF171717, 0xFFFFFFFF, 0xFFC9C9C9)
 private val EInkLight = light(0xFF111111, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFEEEEEE, 0xFF111111, 0xFF4A4A4A)
 
@@ -92,6 +97,7 @@ fun MochilTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cine
         AppPalette.Espresso -> if (isDark || cinema) Espresso else Oat
         AppPalette.Kiln -> Kiln
         AppPalette.Paper -> Paper
+        AppPalette.MagentaCream -> if (isDark || cinema) MagentaCream else MagentaCreamLight
         AppPalette.EInk -> if (isDark || cinema) EInkDark else EInkLight
     }
     val colors = if (cinema) picked.asCinema(if (chosen.palette == AppPalette.Kiln) Color(0xFFF0A35A) else null) else picked
@@ -149,6 +155,7 @@ fun AppPalette.swatch(dark: Boolean): Color = when (this) {
     AppPalette.Espresso -> if (dark) Espresso else Oat
     AppPalette.Kiln -> Kiln
     AppPalette.Paper -> Paper
+    AppPalette.MagentaCream -> if (dark) MagentaCream else MagentaCreamLight
     AppPalette.EInk -> if (dark) EInkDark else EInkLight
 }.primary
 

@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.12",
+   "date": "2026-11-19",
+   "changes": [
+    "Magenta Cream now exists on Android too, matching the web theme added in 0.1.28 -- same colours, same light/dark behaviour."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.28",
    "date": "2026-11-19",

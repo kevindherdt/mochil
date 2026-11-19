@@ -15,8 +15,8 @@ class AppThemePreferencesTest {
         AppThemePreferences(context).load()
     }
 
-    @Test fun thereAreFourPalettes() =
-        assertEquals(listOf("Espresso", "Kiln", "Paper", "EInk"), AppPalette.entries.map { it.name })
+    @Test fun thereAreFivePalettes() =
+        assertEquals(listOf("Espresso", "Kiln", "Paper", "MagentaCream", "EInk"), AppPalette.entries.map { it.name })
 
     @Test fun aSavedNocturneBecomesKilnAndKeepsTheOtherSettings() {
         val loaded = stored("Nocturne")
@@ -28,6 +28,7 @@ class AppThemePreferencesTest {
     @Test fun otherPalettesAndMissingValuesAreUnchanged() {
         assertEquals(AppPalette.Paper, stored("Paper").palette)
         assertEquals(AppPalette.EInk, stored("EInk").palette)
+        assertEquals(AppPalette.MagentaCream, stored("MagentaCream").palette)
         assertEquals(AppPalette.Espresso, stored(null).palette)
         assertEquals(AppPalette.Espresso, stored("Garbage").palette)
     }

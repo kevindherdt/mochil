@@ -4,7 +4,7 @@ import android.content.Context
 import net.kdhmedia.mochil.catalogue.ClientDeviceClass
 import net.kdhmedia.mochil.catalogue.detectClientDeviceClass
 
-enum class AppPalette(val label: String) { Espresso("Espresso"), Kiln("Kiln"), Paper("Paper"), EInk("E-ink") }
+enum class AppPalette(val label: String) { Espresso("Espresso"), Kiln("Kiln"), Paper("Paper"), MagentaCream("Magenta Cream"), EInk("E-ink") }
 enum class AppThemeMode(val label: String) { System("Device"), Light("Light"), Dark("Dark") }
 data class AppThemeSelection(val palette: AppPalette = AppPalette.Espresso, val mode: AppThemeMode = AppThemeMode.System, val reduceMotion: Boolean = false)
 
