@@ -52,7 +52,8 @@ Books, Light Novels, Manga, Comics, or mixed collections.
 
 ## Brand Commitments
 
-The product name is Mochil, named for the owner's dog Bobo. The interface should be minimalistic, calm, and
+The product name is Mochil, named for the owner's cat Mochi. (Its predecessor,
+BoboBooks, was named for the dog, Bobo.) The interface should be minimalistic, calm, and
 well-crafted, with the practical clarity of a personal library rather than the
 density of a media-server control panel. Calibre is a functional reference for
 cover browsing, not a visual template.

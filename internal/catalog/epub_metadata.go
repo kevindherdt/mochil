@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"slices"
 	"archive/zip"
 	"encoding/xml"
 	"errors"
@@ -68,12 +69,12 @@ func epubReadAlong(pkg packageXML) bool {
 }
 
 func epubCreators(pkg packageXML) ([]string, []string) {
-	roles, refinedSort := map[string]string{}, map[string]string{}
+	roles, refinedSort := map[string][]string{}, map[string]string{}
 	for _, meta := range pkg.Metadata.Metas {
 		id := strings.TrimPrefix(meta.Refines, "#")
 		switch strings.ToLower(meta.Property) {
 		case "role":
-			roles[id] = strings.ToLower(clean(meta.Value))
+			roles[id] = append(roles[id], strings.ToLower(clean(meta.Value)))
 		case "file-as":
 			refinedSort[id] = clean(meta.Value)
 		}
@@ -81,7 +82,9 @@ func epubCreators(pkg packageXML) ([]string, []string) {
 	authors := make([]string, 0, len(pkg.Metadata.Creators))
 	authorSort := make([]string, 0, len(pkg.Metadata.Creators))
 	for _, creator := range pkg.Metadata.Creators {
-		if role := roles[creator.ID]; role != "" && role != "aut" {
+		// An element can carry several roles — a Standard Ebooks author is marked aut, dto and wpr —
+		// so the creator counts as an author if any role says so, not if the last one says so.
+		if declared := roles[creator.ID]; len(declared) > 0 && !slices.Contains(declared, "aut") {
 			continue
 		}
 		name := clean(creator.Name)
