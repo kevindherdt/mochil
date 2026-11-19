@@ -197,9 +197,14 @@ jobs:
           echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
           sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$sdkmanager" ] || sdkmanager=$(find "$sdk/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -1)
-          if [ ! -d "$sdk/platforms/android-37" ]; then
+          # compileSdk 37 is the package "platforms;android-37.0" -- there is no plain android-37,
+          # which is what made the first attempt fail with "Failed to find package". Build tools are
+          # matched to the same major version.
+          installed=$(ls "$sdk/platforms" 2>/dev/null | tr '\n' ' ')
+          echo "platforms present: ${installed:-none}"
+          if ! ls -d "$sdk"/platforms/android-37* > /dev/null 2>&1; then
             yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
-            "$sdkmanager" "platforms;android-37" "build-tools;37.0.0"
+            "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
           fi
       # The key never lives in the repository. It is a secret because a leaked signing key lets
       # anyone publish an update that installs over everyone's app; keeping it out of CI entirely is

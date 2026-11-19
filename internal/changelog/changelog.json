@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.40",
+   "date": "2026-11-19",
+   "changes": [
+    "The release build installs the Android platform under the name it is actually published as. It is 'android-37.0', not 'android-37', so the build runner failed with 'Failed to find package' before compiling anything."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.39",
    "date": "2026-11-19",
    "changes": [
