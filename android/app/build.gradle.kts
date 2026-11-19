@@ -90,9 +90,13 @@ android {
     signingConfigs {
         if (optimizedSigningReady) create("optimizedPersistent") {
             storeFile = optimizedStoreFile
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            // The alias and password were the debug keystore's, spelled out here, so pointing
+            // MOCHIL_OPTIMIZED_KEYSTORE_PATH at a real release key failed with "keystore password was
+            // incorrect" no matter what the environment said. They follow the environment now and
+            // fall back to the old values so an existing debug-alias keystore still builds.
+            storePassword = releaseStorePassword ?: "android"
+            keyAlias = releaseKeyAlias ?: "androiddebugkey"
+            keyPassword = releaseKeyPassword ?: "android"
         }
         if (releaseSigningReady) create("release") {
             storeFile = file(requireNotNull(releaseStoreFile))

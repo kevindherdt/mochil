@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.38",
+   "date": "2026-11-19",
+   "changes": [
+    "The Android release build now signs with the project's own release key. The optimized signing configuration had the old debug key's alias and password spelled out inside it, so pointing it at a real key failed with 'keystore password was incorrect' whatever the environment said."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.16",
    "date": "2026-11-19",
