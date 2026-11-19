@@ -1,6 +1,22 @@
 {
  "entries": [
   {
+   "component": "server",
+   "version": "0.1.10",
+   "date": "2026-11-19",
+   "changes": [
+    "A server now serves an app build dropped into its data directory as mochil-android.apk, so an install that hosts the app does not need an environment variable to answer the update check. Servers that host nothing still answer plainly that no app is configured."
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.1.9",
+   "date": "2026-11-19",
+   "changes": [
+    "Choosing a palette no longer throws you out of Settings. Crossing into (or out of) e-ink rebuilt the whole screen instead of recolouring it, so the app forgot which screen was open and fell back to Home."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.8",
    "date": "2026-11-19",

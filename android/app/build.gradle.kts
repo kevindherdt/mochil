@@ -51,8 +51,8 @@ android {
         applicationId = "net.kdhmedia.mochil"
         minSdk = 26
         targetSdk = 37
-        versionCode = 433
-        versionName = "0.1.8"
+        versionCode = 434
+        versionName = "0.1.9"
     }
     flavorDimensions += "distribution"
     productFlavors {

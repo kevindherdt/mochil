@@ -101,7 +101,14 @@ fun MochilTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cine
     ) {
         MaterialTheme(colorScheme = colors, typography = if (cinema) TvTypography else Typography()) {
             // Every theme but e-ink wears a faint glow of its own accent, like the web (Kiln adds amber); it sits over the screen and never takes touches.
-            if (glow && chosen.palette != AppPalette.EInk) Box(Modifier.fillMaxSize()) { content(); ThemeGlow(isDark, if (chosen.palette == AppPalette.Kiln) Color(0xFFF0A35A) else null) } else content()
+            // The Box is unconditional on purpose: the glow used to be added by wrapping the content, so
+            // crossing the e-ink boundary moved the content to a different call site, disposed the whole
+            // app shell and dropped its rememberSaveable state. Changing the palette must not rebuild the
+            // screen, only recolour it.
+            Box(Modifier.fillMaxSize()) {
+                content()
+                if (glow && chosen.palette != AppPalette.EInk) ThemeGlow(isDark, if (chosen.palette == AppPalette.Kiln) Color(0xFFF0A35A) else null)
+            }
         }
     }
 }

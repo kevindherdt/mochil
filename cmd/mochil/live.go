@@ -231,7 +231,7 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		MetadataReviewState:          filepath.Join(runtime.cacheDirectory, "metadata-reviews.json"),
 		MetadataBackupDirectory:      filepath.Join(runtime.cacheDirectory, "metadata-backups"),
 		CalibreDBCommand:             env("MOCHIL_CALIBREDB", "calibredb"),
-		AndroidAPK:                   env("MOCHIL_ANDROID_APK", ""),
+		AndroidAPK:                   androidAPKPath(runtime.cacheDirectory),
 	}, runtime.libraries, a.logger)
 	if err != nil {
 		if hls != nil {
@@ -512,4 +512,19 @@ func browseRoots() []string {
 		}
 	}
 	return roots
+}
+
+// androidAPKPath answers where the installable app lives. MOCHIL_ANDROID_APK wins; otherwise a build
+// dropped into the data directory under this name is served. A self-hosted server that hosts the app
+// then needs nothing but the file, and one that does not still answers "not configured" instead of
+// pretending an update exists.
+func androidAPKPath(dataDir string) string {
+	if configured := env("MOCHIL_ANDROID_APK", ""); configured != "" {
+		return configured
+	}
+	candidate := filepath.Join(dataDir, "mochil-android.apk")
+	if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+		return candidate
+	}
+	return ""
 }
