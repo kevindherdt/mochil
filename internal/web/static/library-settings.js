@@ -1,5 +1,5 @@
 import { mountLibraryFormTemplate } from "./library-form-template.js?v=8";
-import { attachFolderBrowse } from "./folder-picker.js?v=2";
+import { attachFolderBrowse } from "./folder-picker.js?v=4";
 import { iconForKind } from "./settings-icons.js?v=1";
 import {
   defaultPreferredFormats,

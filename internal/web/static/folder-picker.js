@@ -18,7 +18,7 @@ export function createFolderPicker({ document, requestJSON }) {
       <p class="folder-picker-status" role="status" data-status></p>
       <ul class="folder-picker-list" data-list></ul>
       <form class="folder-picker-create" data-create hidden>
-        <label>New folder here<input type="text" data-create-name maxlength="255" placeholder="Name" autocomplete="off" /></label>
+        <label>New folder in <code data-create-in></code><input type="text" data-create-name maxlength="255" placeholder="Name" autocomplete="off" /></label>
         <button type="submit" data-create-confirm>Create</button>
         <button type="button" data-create-cancel>Cancel</button>
       </form>
@@ -40,6 +40,7 @@ export function createFolderPicker({ document, requestJSON }) {
     const newFolder = host.querySelector("[data-new-folder]");
     const create = host.querySelector("[data-create]");
     const createName = host.querySelector("[data-create-name]");
+    const createIn = host.querySelector("[data-create-in]");
     let current = "";
     let token = 0;
 
@@ -67,6 +68,7 @@ export function createFolderPicker({ document, requestJSON }) {
       if (!current && !listing.parent && !listing.directories.length)
         lastOutcome = "empty";
       pathLabel.textContent = current || "Locations";
+      createIn.textContent = current;
       choose.disabled = !current;
       // A new folder needs somewhere to go inside; the root list is a choice
       // between locations, not a folder of its own.

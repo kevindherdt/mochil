@@ -1,5 +1,5 @@
 import { destinationOf, groupByDestination, tally, readyRows, STATUS_FILTERS, STATUS_TEXT, chunk, entriesFor, fieldText, parseEdit, sidecarFor, splitPreview, statusesFor, nextSort, rangeBetween, sortRows, targetOf, validateEdit, view, withoutRepeatedTargets } from "./import-model.js?v=6";
-import { createFolderPicker, attachFolderBrowse } from "./folder-picker.js?v=3";
+import { createFolderPicker, attachFolderBrowse } from "./folder-picker.js?v=4";
 import { requestJSON } from "./http-json.js?v=2";
 
 const $ = (selector) => document.querySelector(selector);

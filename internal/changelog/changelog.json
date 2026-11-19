@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.24",
+   "date": "2026-11-19",
+   "changes": [
+    "The Import setup card (the Drop folder field) used plain unstyled browser input/button styling instead of matching the rest of the app -- a CSS specificity bug meant the app's underline-input style never applied here, and the Browse button got pushed onto its own row instead of sitting beside the field. Fixed to match every other settings form.",
+    "The folder picker's \"New folder here\" didn't actually say where \"here\" was -- confusing when it worked correctly (creates inside whatever folder you're currently browsing) but gave no visible confirmation of that. Now reads \"New folder in /the/actual/path\"."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.23",
    "date": "2026-11-19",
    "changes": [

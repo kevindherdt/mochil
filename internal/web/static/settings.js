@@ -13,7 +13,7 @@ import { createHardcoverShelf } from "./hardcover-shelf-settings.js?v=14";
 import { createReadingSyncSettings } from "./reading-sync-settings.js?v=12";
 import { settingsTabFor } from "./settings-tab-aliases.js?v=1";
 import { createStorageSettings } from "./storage-settings.js?v=13";
-import { createFolderPicker } from "./folder-picker.js?v=3";
+import { createFolderPicker } from "./folder-picker.js?v=4";
 
 export function firstInvalidGlobalSetting(inputs) {
   return [...inputs].find(
