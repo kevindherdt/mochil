@@ -93,6 +93,10 @@ func (h Hermes) Feature(name string) bool {
 	return !(name == "library_play" && h.NoLibraryPlay)
 }
 
+// bundledVoicePython is where the narration image installs the voice runtime. It is a variable only
+// so the detection can be tested on a machine that does not have that image.
+var bundledVoicePython = "/opt/voice/bin/python"
+
 // Narration points at an installed runtime; see docs/NARRATION.md.
 type Narration struct {
 	Python      string `json:"python,omitempty"`
@@ -271,6 +275,21 @@ func applyDefaults(cfg *Config, configDir string) {
 		cfg.ManagedIngest.ManagedDirectory = filepath.Clean(cfg.ManagedIngest.ManagedDirectory)
 		if cfg.ManagedIngest.MaximumFileBytes == 0 {
 			cfg.ManagedIngest.MaximumFileBytes = 8 << 30
+		}
+	}
+	// The narration image carries the voice runtime at a known path, so choosing that image should be
+	// enough: without this, an install running exactly the image built for narration still reported
+	// "narration is not set up" because nothing had written the interpreter's path into the config.
+	// An explicit setting always wins, so a hand-installed runtime keeps working.
+	if cfg.Narration.Python == "" {
+		if info, err := os.Stat(bundledVoicePython); err == nil && !info.IsDir() {
+			cfg.Narration.Python = bundledVoicePython
+			// Its model cache belongs on the volume, or every recreate re-downloads the weights.
+			if cfg.Narration.Cache == "" {
+				if info, err := os.Stat("/data"); err == nil && info.IsDir() {
+					cfg.Narration.Cache = "/data/voice"
+				}
+			}
 		}
 	}
 	if cfg.Narration.VoiceDirectory == "" {

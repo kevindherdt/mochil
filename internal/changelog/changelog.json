@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.45",
+   "date": "2026-11-19",
+   "changes": [
+    "Running the narration image is now enough to have narration. The server looks for the voice runtime where that image installs it and uses it, instead of reporting 'not set up' because nothing had written the interpreter's path into the config. An explicit setting still wins, and the model caches on the volume at /data/voice so a recreate does not download it again."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.18",
    "date": "2026-11-19",
