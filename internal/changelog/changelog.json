@@ -2,6 +2,16 @@
  "entries": [
   {
    "component": "server",
+   "version": "0.1.13",
+   "date": "2026-11-19",
+   "changes": [
+    "An updated server no longer leaves an open tab showing the app unstyled: a page asking for the previous build's stylesheet or script is answered with the current one instead of a 404.",
+    "The in-app update check finds mochil-android.apk in the data volume as well as the cache directory, so hosting the app needs nothing but the file.",
+    "The README screenshots are now taken on a demo library of public-domain titles with generated covers, built by scripts/demo-library.py."
+   ]
+  },
+  {
+   "component": "server",
    "version": "0.1.12",
    "date": "2026-11-19",
    "changes": [
