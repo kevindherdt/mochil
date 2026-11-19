@@ -126,7 +126,20 @@ An Android release bumps **two** files, and forgetting the second is silent: `an
 is what the server advertises, `android/app/build.gradle.kts` (`versionCode`/`versionName`) is what is
 *inside* the APK. Bump only the first and the freshly built APK still installs as the old version, so
 a device that checks and installs sees no change. Verify the artifact, not the build log:
-`aapt2 dump badging <apk> | head -1` must show the new code and name.
+`aapt2 dump badging <apk> | head -1` must show the new code and name. `TestAndroidAppInfoMatchesTheAppThatIsActuallyBuilt`
+now fails the gate when the two disagree.
+
+### Publishing the APK to GitHub
+
+The public APK is attached to the release by hand, because signing needs
+`android/.signing/optimized.keystore`, which is gitignored and must never be exported or handed to
+CI. Two rules keep the download link stable:
+
+- The asset is always named **`mochil-android.apk`**, never the version, so
+  `releases/latest/download/mochil-android.apk` is a permanent URL. Attach it under that name and
+  keep `SHA256SUMS` in step (the hash must match the attached bytes).
+- Upload **after** the Release workflow finishes. `gh release upload` immediately after pushing the
+  tag races the workflow that creates the release object and fails with `release not found`.
 
 Any change under `internal/` needs `up -d --build`. Verify the *binary*, not just the mount:
 `docker exec opds-mochil-1 grep -ac "<new version>" /mochil` must be non-zero.
