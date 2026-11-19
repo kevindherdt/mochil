@@ -2,6 +2,17 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.36",
+   "date": "2026-11-19",
+   "changes": [
+    "Library order now applies to every kind of library. A video, music or notes shelf was always listed below every book shelf however it was arranged, because the list was built from the book libraries first and the others appended. One pass in configured order now decides it.",
+    "Order in the menu collapsed to a single row that states the current order, and opens when you want to change it. Ten rows of arrows permanently open above the library cards pushed the libraries themselves off the first screen.",
+    "A library's icon in Settings wears the same colour as that library in the switcher.",
+    "The Metadata section on the Libraries page has a divider and rows of one width; the scan and cache row used to draw wider than the metadata rows with nothing separating the two."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.35",
    "date": "2026-11-19",
    "changes": [

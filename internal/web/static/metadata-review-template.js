@@ -8,7 +8,7 @@ export const metadataReviewHTML = `
             </p>
           </header>
           <div class="metadata-toolbar">
-            <label>Shelf<select id="metadata-library"></select></label
+            <label>Library<select id="metadata-library"></select></label
             ><label id="metadata-filter-wrap" hidden
               >Show<select id="metadata-filter">
                 <option value="pending">Needs review</option>

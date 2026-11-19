@@ -11,10 +11,18 @@ export function createLibraryOrderPanel({ libraries, iconForKind, onChange }) {
 
   let dragFrom = null;
 
-  const panel = document.createElement("section");
+  // A closed disclosure rather than ten rows of arrows sitting open above every library card: the
+  // setting is real but rarely touched, and an always-open list pushed the actual libraries off the
+  // first screen. The summary still states the current order, so the answer is readable closed.
+  const panel = document.createElement("details");
   panel.className = "library-order";
-  const title = document.createElement("h3");
+  const summary = document.createElement("summary");
+  const title = document.createElement("strong");
   title.textContent = "Order in the menu";
+  const preview = document.createElement("span");
+  preview.className = "library-order-preview";
+  preview.textContent = libraries.map((library) => library.name || "New library").join(" › ");
+  summary.append(title, preview);
   const hint = document.createElement("p");
   hint.className = "library-order-hint";
   hint.textContent =
@@ -23,7 +31,7 @@ export function createLibraryOrderPanel({ libraries, iconForKind, onChange }) {
   list.className = "library-order-list";
 
   libraries.forEach((library, index) => list.append(row(library, index)));
-  panel.append(title, hint, list);
+  panel.append(summary, hint, list);
   return panel;
 
   function row(library, index) {

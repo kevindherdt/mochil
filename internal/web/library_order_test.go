@@ -5,7 +5,11 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"mochil/internal/audio"
 )
 
 // Settings -> Libraries lets you drag libraries into the order you want them in the switcher, and
@@ -52,6 +56,52 @@ func TestLibrariesAreListedInTheConfiguredOrder(t *testing.T) {
 	for i := range want {
 		if order[i] != want[i] {
 			t.Fatalf("libraries were reordered: got %v, want %v", order, want)
+		}
+	}
+}
+
+// A music, video or notes library used to be forced below every book library however the order was
+// set, because they were appended after the publications rather than listed with them. The drag
+// worked, the save worked, and the shelf still sat at the bottom.
+func TestAnAudioLibraryKeepsItsPlaceAmongTheBookLibraries(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "Track.mp3"), []byte("synthetic audio"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := audio.NewStore("music", root, "")
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+
+	libraries := []Library{
+		{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}},
+		{ID: "music", Name: "Music", Kind: "music", Audio: store},
+		{ID: "notes", Name: "Notes", Kind: "documents", Store: staticBackend{}},
+	}
+	handler, err := NewMulti(MultiConfig{AllowOpen: true}, libraries, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest("GET", "/api/libraries", nil))
+	if response.Code != 200 {
+		t.Fatalf("libraries: %d %s", response.Code, response.Body.String())
+	}
+	var listed []struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &listed); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	want := []string{"books", "music", "notes"}
+	if len(listed) != len(want) {
+		t.Fatalf("listed %d libraries, want %d", len(listed), len(want))
+	}
+	for i, id := range want {
+		if listed[i].ID != id {
+			t.Fatalf("order is %v, want %v", listed, want)
 		}
 	}
 }

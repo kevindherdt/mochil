@@ -75,20 +75,27 @@ func (m *multiServer) apiLibraries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	results := m.query.Libraries()
-	out := make([]libraryView, 0, len(m.libraries))
-	for _, library := range results {
-		configured, _ := m.library(library.ID)
-		out = append(out, libraryView{ID: library.ID, Name: library.Name, Kind: library.Kind, Count: library.Count, MetadataProvider: configured.MetadataProvider})
+	// One pass over the configured libraries, in configured order. This used to list every
+	// publication first and then append the video, audio and document shelves, so a video or notes
+	// library was always pushed below all the book libraries no matter where it had been put in
+	// Settings -> Libraries -> Order in the menu: the drag worked, the save worked, and the shelf
+	// still sat at the bottom.
+	counts := make(map[string]int, len(m.libraries))
+	for _, library := range m.query.Libraries() {
+		counts[library.ID] = library.Count
 	}
+	out := make([]libraryView, 0, len(m.libraries))
 	for _, library := range m.libraries {
-		if library.Video != nil {
-			out = append(out, libraryView{ID: library.ID, Name: library.Name, Kind: library.Kind, Count: library.Video.Count(), MetadataProvider: library.MetadataProvider})
-		} else if library.Audio != nil {
-			out = append(out, libraryView{ID: library.ID, Name: library.Name, Kind: library.Kind, Count: library.Audio.Count(), MetadataProvider: library.MetadataProvider})
-		} else if library.Documents != nil {
-			out = append(out, libraryView{ID: library.ID, Name: library.Name, Kind: library.Kind, Count: library.Documents.Count(), MetadataProvider: library.MetadataProvider})
+		count := counts[library.ID]
+		switch {
+		case library.Video != nil:
+			count = library.Video.Count()
+		case library.Audio != nil:
+			count = library.Audio.Count()
+		case library.Documents != nil:
+			count = library.Documents.Count()
 		}
+		out = append(out, libraryView{ID: library.ID, Name: library.Name, Kind: library.Kind, Count: count, MetadataProvider: library.MetadataProvider})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

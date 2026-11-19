@@ -131,6 +131,12 @@ now fails the gate when the two disagree.
 
 ### Publishing the APK to GitHub
 
+Use `scripts/publish-public.sh` (optionally `--tag <version>`), not `export-public.sh` by hand.
+`export-public.sh` refuses an existing destination, and moving the old tree aside each time leaves
+`mochil-prev*` copies that pile up — one afternoon of releases produced fifty directories and 2.7 GB.
+`publish-public.sh` exports to a scratch path and swaps it into place, so exactly one export exists
+and a failed export leaves the published tree alone.
+
 The public APK is attached to the release by hand, because signing needs
 `android/.signing/optimized.keystore`, which is gitignored and must never be exported or handed to
 CI. Two rules keep the download link stable:

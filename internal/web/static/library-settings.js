@@ -11,6 +11,7 @@ import {
 import { metadataLineText } from "./library-metadata.js?v=1";
 import { inspectFolderLibrary } from "./library-inspect.js?v=1";
 import { createLibraryOrderPanel } from "./library-order.js?v=1";
+import { libraryHue } from "./library-identity.js?v=2";
 
 // Re-exported so the settings page and its tests keep importing one module.
 export {
@@ -325,7 +326,12 @@ export function createLibrarySettings({
       const updateSummary = () => {
         card.querySelector(".library-name").textContent =
           library.name || "New library";
-        card.querySelector(".library-icon").dataset.icon = iconForKind(library.kind);
+        // The icon shape says what kind of library it is; the colour is the library's own hue, the
+        // same one the switcher paints it with, so one shelf is one colour everywhere it appears.
+        const icon = card.querySelector(".library-icon");
+        icon.dataset.icon = iconForKind(library.kind);
+        icon.dataset.library = library.id;
+        icon.style.setProperty("--kind-h", String(libraryHue(library.id)));
         const items = visibility.count(library.id);
         card.querySelector(".library-summary-meta").textContent =
           [kindLabel(library.kind), storageLabel(library.source.type), Number.isFinite(items) ? `${items.toLocaleString()} items` : ""].filter(Boolean).join(" · ");
