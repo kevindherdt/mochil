@@ -519,19 +519,16 @@ func TestOpenDropsAnAnchorThatDisagreesWithThePercentage(t *testing.T) {
 	}
 }
 
-// Marking a book unread (or clearing its progress over the API) is meant to forget the place. It
-// used to forget only the current one, so the reader's "Recent positions" list still offered the
-// old places and every Restore answered 404 -- a row that existed only to fail.
-func TestForgettingAPlaceAlsoForgetsItsHistory(t *testing.T) {
+// Deleting a book's progress forgets the place and the recent positions saved for it. It used to
+// forget only the current place, so the reader's "Recent positions" list still offered the old ones
+// and every Restore answered 404 -- a row that existed only to fail. Marking a book unread is not a
+// deletion: it labels the book and keeps the place (see unread_keeps_place_test.go).
+func TestDeletingAPlaceAlsoForgetsItsHistory(t *testing.T) {
 	forgetful := []struct {
 		name   string
 		forget func(*Store) error
 	}{
 		{"delete", func(store *Store) error { return store.Delete("reader", "books", "one") }},
-		{"unread", func(store *Store) error {
-			_, err := store.SetStatus("reader", "books", "one", "unread")
-			return err
-		}},
 	}
 	for _, reset := range forgetful {
 		t.Run(reset.name, func(t *testing.T) {
