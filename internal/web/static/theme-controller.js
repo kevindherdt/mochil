@@ -4,22 +4,19 @@ import { mountVaultSettings } from "./vault-settings-template.js?v=1";
 import { mountReaderEngine } from "./reader-engine.js?v=3";
 import { motionReduced } from "./motion-preference.js?v=1";
 
-// One palette that follows the device's light or dark setting, plus the two that are about the screen rather
-// than a mood: Paper keeps one brightness, and e-ink strips shadows for an e-ink panel. Everything else that
-// ever existed was an extreme of the same idea, so it maps here instead of being offered again.
-const palettes = new Set(["mochil", "paper", "eink"]);
+// Every family still carries its own dark and light block: the plan is one theme that fits both modes, but each
+// is being brought up out of the near-black separately first, so they stay separate while that is tested.
+const palettes = new Set(["mochil", "kiln", "paper", "eink", "magenta-cream"]);
 const legacyPalettes = {
-  dusk: "mochil",
-  twilight: "mochil",
-  tide: "mochil",
-  manjaro: "mochil",
-  material: "mochil",
-  nocturne: "mochil",
+  dusk: "kiln",
+  twilight: "kiln",
+  tide: "kiln",
+  manjaro: "kiln",
+  material: "kiln",
+  nocturne: "kiln",
   ember: "mochil",
   rosewood: "mochil",
   ubuntu: "mochil",
-  kiln: "mochil",
-  "magenta-cream": "mochil",
 };
 const canonicalPalette = (value) =>
   palettes.has(value) ? value : legacyPalettes[value] || "mochil";

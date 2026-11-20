@@ -17,8 +17,9 @@ test('the one automatic backdrop is the glow on every palette but Paper and e-in
   assert.doesNotMatch(css, /data-backdrop/, 'no per-choice selectors remain')
   for (const dropped of ['aurora', 'dawn', 'mist', 'spines']) assert.doesNotMatch(css, new RegExp(dropped), dropped)
   const rule = css.match(/([^{}]*)body::before\{[^}]*background:/)?.[1] || ''
-  // One palette follows the device now, so there is one glow to paint: the default's.
-  assert.match(rule, /data-palette=mochil/)
+  // The phone gives every palette but e-ink a glow of its own accent, so the web has to as well:
+  // leaving Magenta Cream out made that theme read flat and darker here than in the app.
+  for (const palette of ['mochil', 'kiln', 'magenta-cream']) assert.match(rule, new RegExp(`data-palette=${palette}`), palette)
   assert.doesNotMatch(rule, /paper|eink/)
   assert.doesNotMatch(css, /animation/, 'no motion in the backdrop')
 })

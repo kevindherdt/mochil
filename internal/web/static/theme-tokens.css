@@ -18,14 +18,14 @@
 :root[data-palette="ubuntu"][data-theme="dark"],
 [data-swatch][data-palette="mochil"][data-theme="dark"] {
   color-scheme: dark;
-  /* A neutral mid, not a near-black: the page sits at the middle of the light/dark range so the same palette
-     works when the device asks for either, and the warmth lives in the accent rather than in the base. */
-  --bg: #333e42;
-  --surface: #3e4b50;
-  --raised: #4a595f;
-  --line: #61777e;
-  --text: #eef6f7;
-  --muted: #b6c7cb;
+  /* Mid rather than near-black: the whole set is being walked up the range a step at a time, so each theme can
+     be tried on its own before any of them has to work in both modes at once. */
+  --bg: #3b342d;
+  --surface: #47403a;
+  --raised: #544b44;
+  --line: #6d5f52;
+  --text: #f7f1e9;
+  --muted: #cbbdac;
   --accent: #ffa06b;
   --accent-ink: #26150b;
   --wash: #a33c12;
@@ -68,13 +68,13 @@
 :root[data-palette="material"][data-theme="dark"],
 [data-swatch][data-palette="kiln"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #141f22;
-  --surface: #1c292d;
-  --raised: #26373c;
-  --line: #3a5057;
-  --text: #e9f6f7;
-  --muted: #a3bcc1;
-  --accent: #2fd6d0;
+  --bg: #334246;
+  --surface: #3e4e53;
+  --raised: #4a5c63;
+  --line: #5f7980;
+  --text: #eef7f8;
+  --muted: #b3c8cc;
+  --accent: #45dcd4;
   --accent-ink: #04211f;
   --wash: #0f5f61;
   --error: #ff8f9e;
@@ -178,13 +178,13 @@
 :root[data-palette="magenta-cream"][data-theme="dark"],
 [data-swatch][data-palette="magenta-cream"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1f1a26;
-  --surface: #292330;
-  --raised: #342c3d;
-  --line: #4a4152;
-  --text: #fff3e9;
-  --muted: #b8a8ae;
-  --accent: #ff2e7e;
+  --bg: #2e2735;
+  --surface: #393141;
+  --raised: #453b4e;
+  --line: #5d5069;
+  --text: #fdf1e9;
+  --muted: #c3b0bd;
+  --accent: #ff5c96;
   --accent-ink: #2a0f1a;
   --wash: #8c003b;
   --error: #ff5f7e;
