@@ -221,3 +221,22 @@ is "opened to look", not "being read".
   keep the old sheet. Bump the number in every page that references it, then run
   `RECORD_ASSET_VERSIONS=1 node --test internal/web/static_test/asset-versions.test.mjs` and commit the
   updated `static_test/asset-versions.json`; `npm run test:frontend` fails until both are done.
+
+## Release cadence: batch, then ask
+
+- **Do not publish a release for every fix.** Work accumulates in this tree; commit locally as changes
+  land, run the full gate, and deploy the local container so Kevin can click through it. Publish and tag
+  (`scripts/publish-public.sh --tag <version>`) only when he has looked at the build and said it is good —
+  he asked for this after a run of one-release-per-fix left dozens of tags. A release is a checkpoint he
+  has approved, not a log line.
+- Version bumps follow the same rule: bump `VERSION` once for the batch, at the point it is going out,
+  together with the changelog entries for everything in it.
+
+## Looking at the interface
+
+- `scripts/ui-demo.sh` boots a disposable instance with six invented books in two libraries (nothing real,
+  removed by `--stop`); `node scripts/browser-ui-sweep.mjs` walks every page at desktop/tablet/phone in
+  both themes, writes screenshots plus a `report.json` of measured defects (overflow, small targets,
+  unlabelled controls, clipped text, low contrast) to `/tmp/mochil-ui-sweep`. Read the report, then LOOK at
+  the screenshots — the measurements find only what can be measured, and the pages that look wrong are
+  often visually wrong for reasons no rule catches.
