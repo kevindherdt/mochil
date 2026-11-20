@@ -1332,6 +1332,63 @@ func TestSeriesAPIGroupingBucketsAndOrdering(t *testing.T) {
 	}
 }
 
+// The settings page reported the public_url it found in the config file even when MOCHIL_PUBLIC_URL had
+// replaced it, so a server announcing https://mochil.example.net in every plugin it built still showed a
+// LAN address on its own page and looked like the change had not taken.
+func TestSettingsReportThePublicAddressInForce(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	config := []byte(`{"public_url":"http://192.168.50.14:8099","libraries":[]}`)
+	handler, err := NewMulti(MultiConfig{
+		AllowOpen:                true,
+		PublicURL:                "https://mochil.example.net",
+		PublicURLFromEnvironment: true,
+		ConfigJSON:               func() ([]byte, error) { return config, nil },
+		SaveConfig:               func(data []byte) error { config = append([]byte(nil), data...); return nil },
+	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/settings", nil))
+	var document map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &document); err != nil {
+		t.Fatalf("settings were not JSON: %v %s", err, response.Body.String())
+	}
+	if document["public_url"] != "https://mochil.example.net" {
+		t.Fatalf("the page reported the file's address instead of the one in force: %v", document["public_url"])
+	}
+	if document["public_url_source"] != "environment" {
+		t.Fatalf("the page cannot say the address is owned by the environment: %v", document["public_url_source"])
+	}
+}
+
+// Without the environment variable the file's value is the one in force, and nothing claims otherwise.
+func TestSettingsReportTheFileAddressWhenNothingOverridesIt(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	config := []byte(`{"public_url":"https://books.example","libraries":[]}`)
+	handler, err := NewMulti(MultiConfig{
+		AllowOpen:  true,
+		PublicURL:  "https://books.example",
+		ConfigJSON: func() ([]byte, error) { return config, nil },
+		SaveConfig: func(data []byte) error { config = append([]byte(nil), data...); return nil },
+	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/settings", nil))
+	var document map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &document); err != nil {
+		t.Fatal(err)
+	}
+	if document["public_url"] != "https://books.example" {
+		t.Fatalf("public_url: %v", document["public_url"])
+	}
+	if _, claimed := document["public_url_source"]; claimed {
+		t.Fatalf("nothing overrides the file, so no source should be claimed: %v", document["public_url_source"])
+	}
+}
+
 func TestSettingsRedactsAndPreservesKoSyncPassword(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	config := []byte(`{"kosync":{"provider":"external","server_url":"https://sync.example","username":"reader","password":"secret"},"libraries":[]}`)

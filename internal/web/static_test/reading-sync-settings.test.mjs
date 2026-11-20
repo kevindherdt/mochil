@@ -48,6 +48,7 @@ test("reading sync template retains sync, plugin, app, and accessibility contrac
     "plugin-setup",
     "download-plugin",
     "plugin-status",
+    "plugin-server-note",
     "android-setup",
     "download-android",
     "android-version",
@@ -109,6 +110,7 @@ test("reading sync controller owns dependent state and non-destructive serializa
     "#plugin-setup": field(),
     "#download-plugin": field(),
     "#plugin-status": field({ textContent: "" }),
+    "#plugin-server-note": field({ textContent: "" }),
     "#download-android": field(),
     "#android-version": field(),
     "#android-status": field(),
@@ -188,4 +190,39 @@ test("Android download check exposes the current build or a recoverable unavaila
   });
   await failure.checkAndroidDownload();
   assert.equal(base["#download-android"].attributes["aria-disabled"], "true");
+});
+
+test("the sync panel says when MOCHIL_PUBLIC_URL owns the address", () => {
+  // An address supplied by the environment is the one in force, but the page used to show the config
+  // file's copy, so a rebuild looked like it had changed nothing.
+  const field = (extra = {}) => ({ value: "", checked: false, disabled: false, hidden: false, required: false, dataset: {}, addEventListener() {}, ...extra });
+  const elements = {
+    "#kosync-provider": field(),
+    "#kosync-webreader-bridge": field(),
+    "#kosync-server-url": field(),
+    "#kosync-username": field(),
+    "#kosync-password": field(),
+    "#kosync-external-fields": field(),
+    "#kosync-credentials": field(),
+    "#kosync-local-help": field({ textContent: "" }),
+    "#kosync-account-help": field({ textContent: "" }),
+    "#kosync-admin-help": field({ textContent: "" }),
+    "#plugin-setup": field(),
+    "#download-plugin": field(),
+    "#plugin-status": field({ textContent: "" }),
+    "#plugin-server-note": field({ textContent: "" }),
+    "#download-android": field(),
+    "#android-version": field(),
+    "#android-status": field(),
+  };
+  const controller = createReadingSyncSettings({
+    document: { querySelector: () => ({}) },
+    $: (selector) => elements[selector],
+    origin: "https://local.test",
+  });
+  controller.load({ provider: "built-in" }, "https://mochil.test", "environment");
+  assert.equal(elements["#plugin-server-note"].hidden, false);
+  assert.match(elements["#plugin-server-note"].textContent, /MOCHIL_PUBLIC_URL/);
+  controller.load({ provider: "built-in" }, "https://mochil.test");
+  assert.equal(elements["#plugin-server-note"].hidden, true);
 });

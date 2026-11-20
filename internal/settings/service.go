@@ -26,6 +26,14 @@ type Service struct {
 	ApplySource        func([]byte) (ApplyResult, error)
 	EffectiveUser      string
 	PasswordConfigured bool
+	// EffectivePublicURL is the address this server is actually reached at, which is what a device is
+	// handed when it pairs, downloads a plugin or asks for a sync URL. It can come from the environment
+	// and therefore differ from the copy in the config file; reporting the file's copy made the settings
+	// page show an address the server was not using.
+	EffectivePublicURL string
+	// PublicURLFromEnvironment marks the address as owned by the environment. The page says so, because
+	// editing public_url in the file would otherwise look like it did something and change nothing.
+	PublicURLFromEnvironment bool
 }
 
 func (s Service) Available() bool {
@@ -55,6 +63,15 @@ func (s Service) Read() ([]byte, error) {
 	}
 	redactProviderSecrets(document)
 	redactHermesKey(document)
+	// Report the address devices are actually handed, not the file's copy: with public_url in the
+	// environment the two can differ, and the page is where someone goes to find out what their
+	// server is called.
+	if effective := strings.TrimRight(strings.TrimSpace(s.EffectivePublicURL), "/"); effective != "" {
+		document["public_url"] = effective
+		if s.PublicURLFromEnvironment {
+			document["public_url_source"] = "environment"
+		}
+	}
 	// Executable manga sources were retired. Do not expose legacy connection
 	// details through the browser; a later settings save removes the stale block.
 	delete(document, "external_sources")

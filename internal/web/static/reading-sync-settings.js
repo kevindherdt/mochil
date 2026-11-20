@@ -99,8 +99,14 @@ export function createReadingSyncSettings({
       fields.provider.addEventListener("change", render);
       $("#download-plugin").onclick = downloadPlugin;
     },
-    load(value = {}, valuePublicURL = "") {
+    load(value = {}, valuePublicURL = "", valuePublicURLSource = "") {
       publicURL = valuePublicURL;
+      // An address supplied by MOCHIL_PUBLIC_URL wins over the one in the config file, so saying where
+      // it came from is the difference between "this is my address" and "someone else decides this".
+      const setByEnvironment = valuePublicURLSource === "environment";
+      $("#plugin-server-note").hidden = !setByEnvironment;
+      if (setByEnvironment)
+        $("#plugin-server-note").textContent = `This address comes from MOCHIL_PUBLIC_URL on the server; editing public_url in the settings file will not change it.`;
       fields.provider.value = value.provider || "built-in";
       fields.bridge.checked = value.web_reader_bridge !== false;
       fields.serverURL.value =

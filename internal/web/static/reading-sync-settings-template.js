@@ -9,6 +9,7 @@ export const readingSyncSettingsHTML = `
         <label class="setting-toggle"><input id="kosync-webreader-bridge" type="checkbox" /><span><strong>Cross-reader precision sync</strong><small>Share text-anchored positions between KOReader, Android, and the web reader. KoSync percentages remain the fallback.</small></span></label>
         <div id="kosync-external-fields" hidden><label>External server URL<input id="kosync-server-url" type="url" placeholder="https://sync.koreader.rocks" aria-describedby="kosync-url-help" /></label><small id="kosync-url-help">Enter the same base URL in KOReader.</small></div>
         <p class="sync-address" id="kosync-local-help">Use this Mochil address in KOReader.</p>
+        <small id="plugin-server-note" hidden></small>
         <div class="kosync-credentials" id="kosync-credentials" hidden>
           <label>Sync username<input id="kosync-username" autocomplete="username" aria-describedby="kosync-account-help" /></label>
           <label>Sync password<input id="kosync-password" type="password" autocomplete="new-password" aria-describedby="kosync-account-help" /></label>

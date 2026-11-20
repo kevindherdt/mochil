@@ -109,7 +109,7 @@ export function createSettings({
     avatarSettings.load(settings, moduleList);
     narrationVoices.load(moduleList).catch(() => {});
     playbackSettings.load(settings.playback);
-    readingSyncSettings.load(settings.kosync, settings.public_url);
+    readingSyncSettings.load(settings.kosync, settings.public_url, settings.public_url_source);
     metadataProviderSettings.load(
       settings.metadata_providers,
       settings.libraries,

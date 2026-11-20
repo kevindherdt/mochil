@@ -162,7 +162,8 @@ func (a *liveApplication) build(runtime runtimeConfig) (http.Handler, error) {
 		saveConfigJSON = func(data []byte) error { return saveConfig(a.configPath, data) }
 	}
 	handler, err := web.NewMulti(web.MultiConfig{
-		PublicURL: runtime.publicURL,
+		PublicURL:                runtime.publicURL,
+		PublicURLFromEnvironment: env("MOCHIL_PUBLIC_URL", "") != "",
 		// MOCHIL_ALLOW_OPEN=1 serves the library with no sign-in, for installs that are deliberately
 		// behind their own proxy. Without it a fresh install asks for its first account.
 		AllowOpen:                    env("MOCHIL_ALLOW_OPEN", "") == "1" || env("MOCHIL_ALLOW_OPEN", "") == "true",

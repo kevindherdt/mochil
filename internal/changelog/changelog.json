@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.50",
+   "date": "2026-11-20",
+   "changes": [
+    "Settings now show the public address this server is actually using. With MOCHIL_PUBLIC_URL set, every plugin package and pairing link already carried that address while the reading-sync panel kept echoing public_url from the config file, so a rebuild looked like it had changed nothing. The panel reports the address in force and says when the environment owns it, because editing the file would then have no effect."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.49",
    "date": "2026-11-20",
    "changes": [

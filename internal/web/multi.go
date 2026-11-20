@@ -57,8 +57,11 @@ type Library struct {
 
 type MultiConfig struct {
 	PublicURL string
-	Username  string
-	Password  string
+	// PublicURLFromEnvironment says MOCHIL_PUBLIC_URL supplied PublicURL, so the settings page can say
+	// that the file's copy is not the one in force.
+	PublicURLFromEnvironment bool
+	Username                 string
+	Password                 string
 	// AllowOpen serves the library without a sign-in. It exists for installs that sit behind their
 	// own proxy or on a machine only the owner reaches; a fresh install that leaves it off asks for
 	// its first account instead of publishing itself to whoever finds the port.
@@ -339,7 +342,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 		effectiveUsername = cfg.Username
 		passwordConfigured = cfg.Password != ""
 	}
-	m.settingsService = settingssvc.Service{ReadSource: cfg.ConfigJSON, SaveSource: cfg.SaveConfig, ApplySource: cfg.ApplyConfig, EffectiveUser: effectiveUsername, PasswordConfigured: passwordConfigured}
+	m.settingsService = settingssvc.Service{ReadSource: cfg.ConfigJSON, SaveSource: cfg.SaveConfig, ApplySource: cfg.ApplyConfig, EffectiveUser: effectiveUsername, PasswordConfigured: passwordConfigured, EffectivePublicURL: cfg.PublicURL, PublicURLFromEnvironment: cfg.PublicURLFromEnvironment}
 	if command, err := metadata.FindCalibreCommand(cfg.CalibreDBCommand); err != nil {
 		m.calibreError = err.Error()
 	} else {
