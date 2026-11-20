@@ -1,6 +1,24 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.20",
+   "date": "2026-11-20",
+   "changes": [
+    "The phone's dark themes match the browser's: Ember, Tide and Magenta Cream each moved up out of the near-black, keeping their own hue, so the same theme no longer looks like a different one depending on which screen you open it on."
+   ]
+  },
+  {
+   "component": "web",
+   "version": "0.1.58",
+   "date": "2026-11-20",
+   "changes": [
+    "The page no longer repaints itself under you. A service worker taking over fires controllerchange, and the app answered it by reloading -- so a first visit painted twice, and every new build reloaded an open tab mid-sentence. It is not reloaded now: a new version appears as \"A new version is ready - Reload\" and you decide when.",
+    "Ember's dark half moved one more step, to sit at the same lightness as Tide's: a warm brown at the same value looks darker than a cool slate, so the three were not actually level. Tide and Magenta Cream also moved up out of the near-black, each keeping its own hue.",
+    "The Android app wears the same values, so the phone and the browser no longer disagree about how dark a theme is."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.57",
    "date": "2026-11-20",

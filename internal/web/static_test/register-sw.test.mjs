@@ -25,19 +25,14 @@ test("browsers without service workers and failed registrations are harmless", a
   await onLoad();
 });
 
-// A first install claims the page it is already running in, which fires controllerchange. Reloading on that
-// is the "it loads, and then loads again" flicker at first paint; only a worker replacing a live one is worth
-// a reload.
-function fixture({ controller = null } = {}) {
-  const listeners = {};
+// The page must never repaint itself because a worker took over: a first install claims the page it is
+// running in, and a new build replaces a live worker, and both fire controllerchange.
+function fixture() {
   const reloads = [];
-  const worker = {
-    controller,
-    register: async () => {},
-    addEventListener: (type, fn) => { listeners[type] = fn; },
-  };
+  const registrations = [];
+  const listeners = {};
   const win = {
-    navigator: { serviceWorker: worker },
+    navigator: { serviceWorker: { controller: {}, register: (...args) => { registrations.push(args); return Promise.resolve(); }, addEventListener() {} } },
     location: { reload: () => reloads.push(1) },
     addEventListener: (type, fn) => { listeners[`win:${type}`] = fn; },
     setInterval: () => 0,
@@ -47,18 +42,11 @@ function fixture({ controller = null } = {}) {
   };
   registerServiceWorker(win);
   listeners["win:load"]();
-  return { listeners, reloads };
+  return { reloads, registrations };
 }
 
-test("a first install does not reload the page it just took over", () => {
-  const { listeners, reloads } = fixture({ controller: null });
-  listeners.controllerchange?.();
-  assert.equal(reloads.length, 0);
-});
-
-test("a worker replacing a live one reloads exactly once", () => {
-  const { listeners, reloads } = fixture({ controller: {} });
-  listeners.controllerchange?.();
-  listeners.controllerchange?.();
-  assert.equal(reloads.length, 1);
+test("a worker taking over never reloads the page underneath the reader", () => {
+  const { reloads, registrations } = fixture();
+  assert.equal(registrations.length, 1, "the worker is still registered on load");
+  assert.deepEqual(reloads, [], "a new build is offered with the update bar, not forced");
 });
