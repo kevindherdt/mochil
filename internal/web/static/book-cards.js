@@ -108,6 +108,26 @@ function seriesLine(book) {
   return `<small class="book-series">${escapeHTML(book.series)}</small>`
 }
 
+// What the card says under its cover in one word, mirroring the app's card: state or format, never a
+// claim about the software. The mock-ups this follows print "AI Whispersync ready" on every cover.
+function bookCardTag(book) {
+  // The foot of the cover already says where the reader is, so the pill says the one thing it cannot: this
+  // book carries its own recording. Repeating the state twice on a card is noise, not information.
+  if (book?.read_along) return 'Narrated'
+  const status = book?.reading_progress?.status
+  if (status === 'on_hold') return 'On hold'
+  if (status === 'dropped') return 'Dropped'
+  return ''
+}
+
+// The foot of a cover: the reading state in a word and a bar, printed over the artwork so the grid stays a
+// wall of covers. A book with no progress gets no foot at all.
+function coverFoot(book) {
+  const state = bookReadingState(book)
+  if (!state.label) return ''
+  return `<span class="cover-foot"><span class="cover-foot-label">${escapeHTML(state.label)}</span><i class="cover-foot-bar${state.finished ? ' is-finished' : ''}" style="--progress:${state.percentage}%"></i></span>`
+}
+
 function bookMarkup(book, layout = 'covers', showListAuthor = true) {
   if (layout === 'list') return `
     <article class="book book-list-item" data-bucket="${escapeHTML(book.bucket || '#')}" data-library="${escapeHTML(book.library_id)}" data-book="${escapeHTML(book.id)}">
@@ -124,14 +144,15 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
       <span class="book-check" aria-hidden="true">${selectIcon}</span>
       ${bookMenu(book, true)}
       <a class="book-open" href="${book.read_url}" aria-label="Read ${escapeHTML(book.title)}">
-        <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${book.format ? `<span class="cover-tag">${escapeHTML(book.format.toUpperCase())}</span>` : ''}${readAlongMarkup(book, 'cover')}${progressMarkup(book, 'cover')}</span>
+        <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${readAlongMarkup(book, 'cover')}${coverFoot(book)}</span>
         <strong>${escapeHTML(book.title)}</strong>
       </a>
       ${seriesLine(book)}
-      <div class="book-meta"><small>${escapeHTML(author(book))}</small>${progressMarkup(book, 'label')}</div>
+      <div class="book-meta"><small>${escapeHTML(author(book))}</small></div>
+      ${bookCardTag(book) ? `<span class="book-tag">${escapeHTML(bookCardTag(book))}</span>` : ''}
     </article>`
 }
 
 
-return { author, bookmarkIcon, bookMarkup, installCoverFallbacks, releaseCovers }
+return { author, bookmarkIcon, bookCardTag, bookMarkup, installCoverFallbacks, releaseCovers }
 }

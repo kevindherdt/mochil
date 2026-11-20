@@ -142,12 +142,11 @@ internal fun BookList(books: List<BookSummary>, coverUrl: (BookSummary) -> Strin
  * ups this card follows had an "AI Whispersync ready" badge on everything.
  */
 internal fun bookCardTag(book: BookSummary): String = when {
+    // The foot of the cover already says where the reader is, so the pill carries the one fact it cannot.
     book.readAlong -> "Narrated"
-    book.finished -> "Read"
     book.status == "on_hold" -> "On hold"
     book.status == "dropped" -> "Dropped"
-    (book.readingFraction ?: 0.0) > 0 -> "In progress"
-    else -> "To read"
+    else -> ""
 }
 
 /** The line printed over the artwork's foot: what fraction is read, or that the book is finished. */
@@ -187,7 +186,8 @@ private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRe
         }
         Text(book.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(book.authors.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        CardTagPill(bookCardTag(book))
+        val tag = bookCardTag(book)
+        if (tag.isNotEmpty()) CardTagPill(tag)
     }
 }
 

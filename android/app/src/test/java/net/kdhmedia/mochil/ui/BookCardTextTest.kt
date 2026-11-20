@@ -23,9 +23,10 @@ class BookCardTextTest {
         description = "", size = 1, readingFraction = fraction, finished = finished, readAlong = readAlong, status = status,
     )
 
+    /** The foot says where the reader is; a card with nothing else to add gets no pill at all. */
     @Test
-    fun `an untouched book says it is still to read`() {
-        assertEquals("To read", bookCardTag(book()))
+    fun `an untouched book carries no pill`() {
+        assertEquals("", bookCardTag(book()))
         assertNull(bookProgressLabel(book()))
     }
 
@@ -34,17 +35,18 @@ class BookCardTextTest {
         assertEquals("Narrated", bookCardTag(book(readAlong = true, fraction = .3)))
     }
 
+    /** Progress lives on the artwork; repeating it as "In progress" was the same fact twice. */
     @Test
-    fun `progress is printed over the artwork as a whole percentage`() {
+    fun `progress is printed over the artwork and not repeated in a pill`() {
         val reading = book(fraction = .72)
         assertEquals("72% read", bookProgressLabel(reading))
-        assertEquals("In progress", bookCardTag(reading))
+        assertEquals("", bookCardTag(reading))
     }
 
     @Test
-    fun `a finished book is complete on both lines`() {
+    fun `a finished book is complete on the artwork`() {
         assertEquals("Read", bookProgressLabel(book(fraction = .98, finished = true)))
-        assertEquals("Read", bookCardTag(book(fraction = .98, finished = true)))
+        assertEquals("", bookCardTag(book(fraction = .98, finished = true)))
     }
 
     @Test
@@ -56,7 +58,7 @@ class BookCardTextTest {
     /** A file extension is not something a reader scans for; the pill stays in the reader's words. */
     @Test
     fun `a comic is still just something to read`() {
-        assertEquals("To read", bookCardTag(book(format = "cbz")))
-        assertEquals("To read", bookCardTag(book(format = "")))
+        assertEquals("", bookCardTag(book(format = "cbz")))
+        assertEquals("", bookCardTag(book(format = "")))
     }
 }

@@ -1,0 +1,76 @@
+/* The card's own surfaces: the foot printed over the artwork, and the one-word pill under the title.
+   Colours come from the palette tokens, so every theme (Ember, Tide, Magenta Cream, e-ink) keeps its own
+   character; only the geometry is shared with the 10-foot and phone mockups. */
+
+.book .cover-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-16, 16px);
+}
+
+/* A scrim only as tall as the two lines it carries, so cover art stays the subject of the card. */
+.book .cover-foot {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 5px;
+  padding: 18px 10px 9px;
+  background: linear-gradient(to top, #000000c8 0%, #0000008a 55%, #00000000 100%);
+  color: #fff;
+  pointer-events: none;
+}
+
+.book .cover-foot-label {
+  font: 600 var(--fs-12, 12px)/1.2 "Source Sans", "Segoe UI", sans-serif;
+  letter-spacing: .01em;
+}
+
+.book .cover-foot-bar {
+  display: block;
+  height: 3px;
+  border-radius: 3px;
+  background: #ffffff3d;
+  overflow: hidden;
+}
+
+.book .cover-foot-bar::after {
+  content: "";
+  display: block;
+  width: var(--progress, 0%);
+  height: 100%;
+  background: var(--accent);
+}
+
+.book .cover-foot-bar.is-finished::after {
+  background: #ffffffd0;
+}
+
+/* The pill names the book's state. Outlined rather than filled: on a wall of covers, a filled pill is a
+   second accent colour competing with the artwork. */
+.book .book-tag {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--text) 40%, transparent);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  border-radius: var(--r-pill, 999px);
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+  font: 600 var(--fs-11, 11px)/1.25 "Source Sans", "Segoe UI", sans-serif;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+
+/* The list layout keeps its own denser rhythm; the pill would only add a line there. */
+.book-list-item .book-tag {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .book .cover-foot {
+    padding: 14px 8px 7px;
+  }
+
+  .book .book-tag {
+    font-size: var(--fs-11, 11px);
+  }
+}
