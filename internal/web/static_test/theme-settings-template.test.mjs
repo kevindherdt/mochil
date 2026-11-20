@@ -11,7 +11,6 @@ test("appearance template retains palette, brightness, and settings contracts", 
   assert.match(themeSettingsHTML, /id="theme-mode"/);
   for (const value of [
     "mochil",
-    "kiln",
     "paper",
     "eink",
     "system",
@@ -19,10 +18,11 @@ test("appearance template retains palette, brightness, and settings contracts", 
     "dark",
   ])
     assert.match(themeSettingsHTML, new RegExp(`value="${value}"`));
-  for (const gone of ["dusk", "twilight", "tide", "rosewood", "ember", "manjaro", "ubuntu", "material"])
+  for (const gone of ["dusk", "twilight", "tide", "rosewood", "ember", "manjaro", "ubuntu", "material", "kiln", "magenta-cream"])
     assert.doesNotMatch(themeSettingsHTML, new RegExp(`value="${gone}"`));
   assert.match(themeSettingsHTML, /E-ink removes shadows/);
-  assert.equal((themeSettingsHTML.match(/<option value="(?:mochil|kiln|paper|eink)"/g) || []).length, 4);
+  // Three families: one that follows the device, and the two that are about the screen rather than a mood.
+  assert.equal((themeSettingsHTML.match(/<option value="(?:mochil|paper|eink)"/g) || []).length, 3);
   assert.doesNotMatch(themeSettingsHTML, /nocturne/i);
 });
 

@@ -50,15 +50,17 @@ test("theme controller validates stored values and follows the device", () => {
 
 test("palettes dropped from the picker keep their settings by moving to the nearest theme", () => {
   for (const [saved, expected] of [
-    ["dusk", "kiln"],
-    ["twilight", "kiln"],
-    ["tide", "kiln"],
-    ["manjaro", "kiln"],
-    ["material", "kiln"],
+    ["dusk", "mochil"],
+    ["twilight", "mochil"],
+    ["tide", "mochil"],
+    ["manjaro", "mochil"],
+    ["material", "mochil"],
     ["ember", "mochil"],
     ["rosewood", "mochil"],
     ["ubuntu", "mochil"],
-    ["nocturne", "kiln"],
+    ["nocturne", "mochil"],
+    ["kiln", "mochil"],
+    ["magenta-cream", "mochil"],
   ]) {
     const state = fixture({ "mochil-palette": saved });
     assert.equal(state.root.dataset.palette, expected, `${saved} should wear ${expected}`);

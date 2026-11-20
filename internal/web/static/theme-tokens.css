@@ -18,14 +18,16 @@
 :root[data-palette="ubuntu"][data-theme="dark"],
 [data-swatch][data-palette="mochil"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #241c17;
-  --surface: #2f2620;
-  --raised: #3d3129;
-  --line: #5f4d3b;
-  --text: #f7efe2;
-  --muted: #bfae99;
-  --accent: #ff7a34;
-  --accent-ink: #241005;
+  /* A neutral mid, not a near-black: the page sits at the middle of the light/dark range so the same palette
+     works when the device asks for either, and the warmth lives in the accent rather than in the base. */
+  --bg: #333e42;
+  --surface: #3e4b50;
+  --raised: #4a595f;
+  --line: #61777e;
+  --text: #eef6f7;
+  --muted: #b6c7cb;
+  --accent: #ffa06b;
+  --accent-ink: #26150b;
   --wash: #a33c12;
   --error: #ff8a6b;
   --accent-video: #b470f0;

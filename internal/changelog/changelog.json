@@ -2,6 +2,16 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.57",
+   "date": "2026-11-20",
+   "changes": [
+    "Themes stop being extremes. The dark palette was a near-black, and raising it barely showed because a 40%-black vignette was painted over every page - the corner stayed a black hole whatever the palette said. The vignette is a quarter now, and the default palette sits in the middle of the range (a neutral slate with the warm Ember accent), so one palette reads well whether the device asks for light or dark.",
+    "The Appearance picker offers three themes instead of five: the one that follows the device, Paper (one brightness), and e-ink (shadows off, maximum contrast). Tide, Magenta Cream and the older ids keep their saved settings by moving to the default rather than being dropped, so nobody's stored choice breaks.",
+    "The editor's failure badge was rebuilt on the one danger ink rather than a fixed red of its own, which is what let it fall to 4.42:1 on the new, lighter surface."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.56",
    "date": "2026-11-20",
    "changes": [
