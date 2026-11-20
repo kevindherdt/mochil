@@ -143,3 +143,53 @@
   flex: 0 0 auto;
   white-space: nowrap;
 }
+
+/* The top row had the chips pressed against the view menu. The chips keep their own space and the menu keeps
+   its distance, so the active pill never reads as clipped. */
+.library-tools .browse-controls {
+  padding-right: 6px;
+}
+
+.library-tools > .icon-button,
+.library-tools > .view-menu {
+  margin-left: 6px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 760px) {
+  .library-tools { gap: 10px; }
+  .library-tools .browse-controls > button { padding-inline: 10px; }
+}
+
+/* The browse chips truncated a long label ("Collections" showed as "Collect"). They scroll instead: the row
+   never shrinks its children, and a label is never cut with an ellipsis. */
+.library-tools .browse-controls > button,
+.library-tools .browse-controls > a {
+  flex: 0 0 auto;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+/* The letter rail is horizontally scrollable but looked simply cut off at the right edge. A soft fade says
+   "there is more this way" without adding a control. */
+.alphabet {
+  position: relative;
+}
+
+.alphabet::after {
+  content: "";
+  position: sticky;
+  right: 0;
+  align-self: stretch;
+  flex: 0 0 24px;
+  margin-left: -24px;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--bg));
+}
+
+@media (min-width: 900px) {
+  /* On a wide screen the rail is fixed and fully visible; no fade is needed there. */
+  .alphabet::after { display: none; }
+}
