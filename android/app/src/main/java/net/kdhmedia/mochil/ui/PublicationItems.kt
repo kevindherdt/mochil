@@ -1,5 +1,6 @@
 package net.kdhmedia.mochil.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -134,21 +136,74 @@ internal fun BookList(books: List<BookSummary>, coverUrl: (BookSummary) -> Strin
     }
 }
 
+/**
+ * What a card says under its cover, in the one or two words a reader scans for. It names the state or the
+ * format, never a feature: "Narrated" is true of exactly those books that carry a recording, where the mock
+ * ups this card follows had an "AI Whispersync ready" badge on everything.
+ */
+internal fun bookCardTag(book: BookSummary): String = when {
+    book.readAlong -> "Narrated"
+    book.finished -> "Read"
+    book.status == "on_hold" -> "On hold"
+    book.status == "dropped" -> "Dropped"
+    (book.readingFraction ?: 0.0) > 0 -> "In progress"
+    else -> "To read"
+}
+
+/** The line printed over the artwork's foot: what fraction is read, or that the book is finished. */
+internal fun bookProgressLabel(book: BookSummary): String? = when {
+    book.finished -> "Read"
+    (book.readingFraction ?: 0.0) > 0 -> "${((book.readingFraction ?: 0.0) * 100).toInt()}% read"
+    else -> null
+}
+
 @Composable
 private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit) {
-    Column(Modifier.gridCard().combinedClickable(onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) }, onLongClickLabel = "Add ${book.title} to collection", onLongClick = { onCollect(book) }).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box {
-            PublicationArtwork(coverUrl, header, "Cover of ${book.title}", Modifier.fillMaxWidth().aspectRatio(0.67f))
-            if (book.readAlong) ReadAlongBadge(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp))
-            CollectButton("Add ${book.title} to a collection", { onCollect(book) }, Modifier.align(Alignment.TopEnd).padding(6.dp))
-            if (book.readingFraction != null || book.finished) ThinProgress(
-                progress = { if (book.finished) 1f else book.readingFraction?.toFloat() ?: 0f },
-                modifier = Modifier.fillMaxWidth().height(4.dp).align(Alignment.BottomCenter),
-            )
+    val fraction = if (book.finished) 1f else (book.readingFraction ?: 0.0).toFloat()
+    val progressLabel = bookProgressLabel(book)
+    Column(
+        Modifier.gridCard().combinedClickable(onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) }, onLongClickLabel = "Add ${book.title} to collection", onLongClick = { onCollect(book) }).padding(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(0.67f).clip(RoundedCornerShape(16.dp))) {
+            PublicationArtwork(coverUrl, header, "Cover of ${book.title}", Modifier.fillMaxSize())
+            Row(Modifier.align(Alignment.TopEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (book.readAlong) ReadAlongBadge()
+                CollectButton("Add ${book.title} to a collection", { onCollect(book) })
+            }
+            // The foot of the artwork carries the progress, so the grid stays a wall of covers rather than a
+            // wall of covers with a second column of text under each one.
+            if (progressLabel != null) {
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .78f))))
+                        .padding(start = 10.dp, end = 10.dp, top = 18.dp, bottom = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(progressLabel, style = MaterialTheme.typography.labelMedium, color = Color.White)
+                    ThinProgress(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp))
+                }
+            }
         }
-        Text(book.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(book.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(book.authors.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CardTagPill(bookCardTag(book))
     }
+}
+
+/** The small outlined pill under a card: state or format in one word, never a claim about the software. */
+@Composable
+private fun CardTagPill(label: String) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 /** The words "Read-along" with the headphones, for rows where there is no cover corner to mark. */
