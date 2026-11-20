@@ -154,6 +154,17 @@ export function createModulesSettings({ document, $, onDirty = () => {} }) {
     },
     // True when a switch has been moved since the settings were loaded.
     changed() { return touched.size > 0; },
+    // Called once the settings have been saved. The moved switches have been written, and the restart
+    // prompt has been offered for them; keeping the set meant every later save in the same visit
+    // claimed a module had just changed and asked for a restart again, over a change that was already
+    // applied.
+    saved() {
+      touched.clear();
+      // The switches just written are now the saved values, so a later comparison starts from them
+      // rather than from what was loaded when the page opened.
+      settings = { ...(settings || {}), modules: { ...(settings?.modules || {}) } };
+      for (const module of modules) settings.modules[module.id] = state[module.id];
+    },
     // Only switches the user actually moved become explicit settings; the rest
     // keep following their libraries.
     write(target) {

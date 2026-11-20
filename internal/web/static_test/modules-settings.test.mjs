@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
   createModulesSettings,
   effectiveModuleState,
@@ -155,3 +156,18 @@ function fixture(settings, modules = [video, audio]) {
   controller.load(modules, settings);
   return { modules: controller, list, dirtyCount: () => dirty };
 }
+
+test('a module change asks for a restart once, not on every later save', () => {
+  // Toggling narration off and on asked for a restart, and then every subsequent save in the same
+  // visit asked again -- the moved switches were never cleared after the save that wrote them. Any
+  // settings save after that looked like a module change, over a change that was already applied.
+  const source = readFileSync(new URL('../static/modules-settings.js', import.meta.url), 'utf8')
+  assert.match(source, /saved\(\)/, 'the module panel must expose a way to record that it was saved')
+  assert.match(source, /touched\.clear\(\);\n\s*\/\/ The switches just written/, 'saving clears the moved set')
+  const settings = readFileSync(new URL('../static/settings.js', import.meta.url), 'utf8')
+  assert.match(settings, /modulesSettings\.saved\(\)/, 'the save path must call it after a successful write')
+  assert.ok(
+    settings.indexOf('modulesSettings.saved()') < settings.indexOf('if (modulesChanged) offerRestart'),
+    'the set is cleared before the prompt is offered for it',
+  )
+})

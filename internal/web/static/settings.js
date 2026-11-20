@@ -252,6 +252,7 @@ export function createSettings({
         ).data;
         settingsDirty = false;
         $("#discard").hidden = true;
+        modulesSettings.saved();
         onLibraryActivated(addedLibraryIDs);
         persistedLibraryIDs = new Set(
           settings.libraries.map((library) => library.id),

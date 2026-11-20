@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.47",
+   "date": "2026-11-20",
+   "changes": [
+    "Saving settings asks for a restart once, not on every save afterwards. A module switch that had been moved stayed 'changed' for the rest of the visit, so every later save claimed a module had just been switched and offered a restart again, for a change already applied."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.46",
    "date": "2026-11-19",
    "changes": [
