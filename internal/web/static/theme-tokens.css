@@ -18,10 +18,10 @@
 :root[data-palette="ubuntu"][data-theme="dark"],
 [data-swatch][data-palette="mochil"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1a1512;
-  --surface: #251e18;
-  --raised: #382c24;
-  --line: #5a4a38;
+  --bg: #241c17;
+  --surface: #2f2620;
+  --raised: #3d3129;
+  --line: #5f4d3b;
   --text: #f7efe2;
   --muted: #bfae99;
   --accent: #ff7a34;
@@ -66,10 +66,10 @@
 :root[data-palette="material"][data-theme="dark"],
 [data-swatch][data-palette="kiln"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d1618;
-  --surface: #142023;
-  --raised: #1c2b2f;
-  --line: #2f4247;
+  --bg: #141f22;
+  --surface: #1c292d;
+  --raised: #26373c;
+  --line: #3a5057;
   --text: #e9f6f7;
   --muted: #a3bcc1;
   --accent: #2fd6d0;
@@ -176,10 +176,10 @@
 :root[data-palette="magenta-cream"][data-theme="dark"],
 [data-swatch][data-palette="magenta-cream"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #15121a;
-  --surface: #1e1a24;
-  --raised: #282230;
-  --line: #3a323f;
+  --bg: #1f1a26;
+  --surface: #292330;
+  --raised: #342c3d;
+  --line: #4a4152;
   --text: #fff3e9;
   --muted: #b8a8ae;
   --accent: #ff2e7e;

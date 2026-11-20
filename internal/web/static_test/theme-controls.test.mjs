@@ -10,8 +10,8 @@ test('native select menus inherit explicit theme colors', async () => {
 test('default web palette is Ember, with its own light twin', async () => {
   const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
   assert.match(css, /data-palette="mochil".*data-theme="dark"/)
-  assert.match(css, /--bg:\s*#1a1512/)
-  assert.match(css, /--surface:\s*#251e18/)
+  assert.match(css, /--bg:\s*#241c17/)
+  assert.match(css, /--surface:\s*#2f2620/)
   assert.match(css, /data-palette="mochil".*data-theme="light"/)
   assert.match(css, /--bg:\s*#fdf1e3/)
   assert.match(css, /--surface:\s*#fffaf3/)

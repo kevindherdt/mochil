@@ -2,6 +2,17 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.56",
+   "date": "2026-11-20",
+   "changes": [
+    "The top bar no longer paints a strip of its own: it is transparent, so a page's background runs under it and the app reads as one surface. Once content scrolls beneath it, it frosts instead of turning opaque.",
+    "The dark themes moved off the near-black end. Ember, Tide and Magenta Cream each sat so close to black that the only alternative was a very bright light theme; every dark background and surface is lifted to a softer middle ground, and the light themes are untouched.",
+    "A first visit no longer loads the page twice. Installing the service worker claims the page it is running in, which fires controllerchange, and the app answered that by reloading itself - the second paint of a page the reader had just watched arrive. Only a worker replacing a live one reloads now.",
+    "The Settings → Editor page is gone. It held one switch, 'show the editor in the menu on this device'; the editor is a normal page in the menu, like Hermes, offered whenever the server says this person may use it."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.55",
    "date": "2026-11-20",
    "changes": [

@@ -24,3 +24,41 @@ test("browsers without service workers and failed registrations are harmless", a
   });
   await onLoad();
 });
+
+// A first install claims the page it is already running in, which fires controllerchange. Reloading on that
+// is the "it loads, and then loads again" flicker at first paint; only a worker replacing a live one is worth
+// a reload.
+function fixture({ controller = null } = {}) {
+  const listeners = {};
+  const reloads = [];
+  const worker = {
+    controller,
+    register: async () => {},
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+  };
+  const win = {
+    navigator: { serviceWorker: worker },
+    location: { reload: () => reloads.push(1) },
+    addEventListener: (type, fn) => { listeners[`win:${type}`] = fn; },
+    setInterval: () => 0,
+    clearInterval: () => {},
+    document: { querySelectorAll: () => [], addEventListener() {}, visibilityState: "visible", createElement: () => ({ style: {} }) },
+    fetch: async () => ({ ok: false }),
+  };
+  registerServiceWorker(win);
+  listeners["win:load"]();
+  return { listeners, reloads };
+}
+
+test("a first install does not reload the page it just took over", () => {
+  const { listeners, reloads } = fixture({ controller: null });
+  listeners.controllerchange?.();
+  assert.equal(reloads.length, 0);
+});
+
+test("a worker replacing a live one reloads exactly once", () => {
+  const { listeners, reloads } = fixture({ controller: {} });
+  listeners.controllerchange?.();
+  listeners.controllerchange?.();
+  assert.equal(reloads.length, 1);
+});
