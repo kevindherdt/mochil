@@ -193,3 +193,24 @@
   /* On a wide screen the rail is fixed and fully visible; no fade is needed there. */
   .alphabet::after { display: none; }
 }
+
+/* On a phone the browse row never fits: the last chip is cut by the viewport edge, which reads as a clipped
+   label rather than as something to scroll. The mock-up answers this with two chip rows, so the row wraps
+   instead of scrolling -- every word stays whole and visible at once. */
+@media (max-width: 760px) {
+  .library-tools {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .library-tools .browse-controls {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .library-tools .browse-controls > button,
+  .library-tools .browse-controls > a {
+    margin-block: 2px;
+  }
+}
