@@ -46,3 +46,8 @@ test('a number that is the title is not an index', () => {
   assert.equal(seriesIndex({ title: '1984' }), 0)
   assert.equal(seriesIndexLabel({ title: '1984' }), '')
 })
+
+test('a series named after the book is not a series', () => {
+  assert.equal(seriesIndex({ title: '1984', series: '1984', series_index: 1 }), 0)
+  assert.equal(seriesIndexLabel({ title: '1984', series: '1984', series_index: 1 }), '')
+})

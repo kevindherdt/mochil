@@ -106,7 +106,10 @@ const SERIES_NAME_KINDS = new Set(['manga', 'comics', 'lightnovels', 'light-nove
 function seriesLine(book) {
   // The card shows where the book sits in its series, not just which series it is: "The Change · Book 1".
   // An index on its own is still worth a line, because that is the position a reader is looking for.
-  const name = book.series && SERIES_NAME_KINDS.has(book.library_kind) ? book.series : ''
+  // Older rows carry a series named after the book itself (a per-book folder read as a series); that is not a
+  // series, so it prints nothing even before the catalogue is rescanned.
+  const sameAsTitle = String(book.series || '').trim().toLowerCase() === String(book.title || '').trim().toLowerCase()
+  const name = book.series && !sameAsTitle && SERIES_NAME_KINDS.has(book.library_kind) ? book.series : ''
   const index = seriesIndexLabel(book)
   const parts = [name, index].filter(Boolean)
   if (!parts.length) return ''
@@ -158,7 +161,9 @@ function seriesIndex(book) {
   // Every book row carries a series_index of 1 by default, so the stored number only means something when the
   // book actually belongs to a series. Without a series name it is noise, and 1984 is not "Book 1".
   const stored = Number(book?.series_index ?? book?.seriesIndex ?? 0)
-  const inSeries = Boolean(String(book?.series || '').trim())
+  const seriesName = String(book?.series || '').trim()
+  const sameAsTitle = seriesName.toLowerCase() === String(book?.title || '').trim().toLowerCase()
+  const inSeries = seriesName !== '' && !sameAsTitle
   if (inSeries && Number.isFinite(stored) && stored > 0) return stored
   const prefixed = String(book?.title || '').match(/^0(\d{1,2})\s*[-–—:.]?\s+(?=\S)/)
   return prefixed ? Number(prefixed[1]) : 0
