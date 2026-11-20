@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.1.19",
+   "date": "2026-11-20",
+   "changes": [
+    "Finding a phrase in a book no longer fails because of punctuation. Searching 'want to kill me?' found nothing in a book whose page reads 'He want to kill me, Julie?' -- the words are there, the question mark is not, and the search matched the text exactly. A miss is now retried once with punctuation treated as a word break; a real match is never replaced, because the retry only runs when the literal search found nothing."
+   ]
+  },
+  {
    "component": "web",
    "version": "0.1.47",
    "date": "2026-11-20",
