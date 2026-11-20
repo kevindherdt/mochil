@@ -4,6 +4,7 @@ import { createCollections } from "./collections.js?v=22";
 import { createJumpBackIn } from "./jump-back-in.js?v=24";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=20";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
+import { mountDashboard } from "./dashboard-template.js?v=12";
 import { createDeferredRouteControllers } from "./deferred-route-controllers.js?v=122";
 import { createContinuousPager } from "./continuous-pager.js?v=4";
 import { createLibraryViewRouter } from "./library-view-router.js?v=6";
@@ -107,6 +108,12 @@ const videoLibrary = createDeferredVideoController({
     if (!$("#video-index").hidden) mediaNavigator.show(...args);
   },
 });
+// Home's rails live in a template, and the controllers below bind to elements inside it at construction.
+// Mounting it used to be a side effect of the reading dashboard; with that gone, a page reached those
+// controllers on a document with no rails, threw on the first null, and never loaded anything -- a blank
+// library under a "Opening the shelves…" line. Mount it before anything binds to it.
+mountDashboard(document);
+
 const audioLibrary = createDeferredAudioController({
   document,
   $,
