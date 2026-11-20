@@ -12,7 +12,7 @@ import (
 
 // koReaderPluginVersion changes whenever main.lua does, so devices can tell
 // which build they run.
-const koReaderPluginVersion = "1.27.0"
+const koReaderPluginVersion = "1.28.0"
 
 // main.lua is a small loader that rarely changes; the plugin itself is the core, which a paired device can
 // replace from inside KOReader (see koReaderPluginManifest).
@@ -48,7 +48,7 @@ return { fullname = _("Mochil Sync"), description = _("Accurate reading-position
 		{"mochil.koplugin/mochil_config.lua", fmt.Sprintf("return { server_url = %q, token = %q }\n", serverURL, token)},
 		{"mochil.koplugin/main.lua", koReaderLoaderLua},
 		{"mochil.koplugin/mochil_core.lua", koReaderCoreLua},
-		{"mochil.koplugin/README.txt", "Mochil Sync\n\nExtract the mochil.koplugin folder into koreader/plugins/ and restart KOReader. The plugin is already paired with your server and synchronizes reading positions and highlights. You can generate and install separate packages on your Kobo, Boox, phone, and tablet; existing devices remain paired.\n\nUpdates: open Tools, then Mochil Sync, then Check for plugin update. The plugin updates itself and keeps your pairing, so you only need to install it by hand once.\n"},
+		{"mochil.koplugin/README.txt", "Mochil Sync\n\nExtract the mochil.koplugin folder into koreader/plugins/ and restart KOReader. The plugin is already paired with your server and synchronizes reading positions and highlights. You can generate and install separate packages on your Kobo, Boox, phone, and tablet; existing devices remain paired.\n\nUpdates: open Tools, then Mochil Sync, then Check for plugin update. The plugin updates itself and keeps your pairing, so you only need to install it by hand once.\n\nAddress: this package points at the address it was downloaded from. If that address stops being the right one -- the server moved to a domain, a new port or a new IP -- open Tools, then Mochil Sync, tap the Server line and type the new address. Nothing needs reinstalling, and emptying the field returns to the address above.\n"},
 	}
 	for _, file := range files {
 		f, err := zw.CreateHeader(&zip.FileHeader{Name: file.name, Method: zip.Deflate, Modified: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})

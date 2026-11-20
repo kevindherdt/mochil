@@ -2944,6 +2944,64 @@ test("deleting a bookmark tells the other device which page it was on", function
     assert(tombstone.locators and H.decode(tombstone.locators.koreader).page == 7, "the deletion did not say which page")
 end)
 
+test("the address in the downloaded plugin is used until the device changes it", function()
+    G_reader_settings:saveSetting("mochil_server_url", "")
+    local plugin = H.newPlugin()
+    H.respond = function() return 200, H.encode{connected = true, account = "kevin"} end
+    eq(plugin.serverURL(), "https://books.test")
+    plugin:request("GET", nil, true, "status")
+    eq(H.requests[#H.requests].url, "https://books.test/api/koreader/v1/status")
+end)
+
+test("a device can point itself at a new address without reinstalling the plugin", function()
+    -- The server moved to a domain: every request now has to follow, or the device silently syncs nothing.
+    G_reader_settings:saveSetting("mochil_server_url", "")
+    local plugin = H.newPlugin()
+    eq(plugin.setServerURL("https://mochil.example.net"), true)
+    eq(plugin.serverURL(), "https://mochil.example.net")
+    H.respond = function() return 200, H.encode{connected = true} end
+    plugin:request("GET", nil, true, "status")
+    eq(H.requests[#H.requests].url, "https://mochil.example.net/api/koreader/v1/status")
+end)
+
+test("a trailing slash or stray spaces do not double up in the path", function()
+    G_reader_settings:saveSetting("mochil_server_url", "")
+    local plugin = H.newPlugin()
+    eq(plugin.setServerURL("  http://192.168.50.14:8099/  "), true)
+    eq(plugin.serverURL(), "http://192.168.50.14:8099")
+    H.respond = function() return 200, H.encode{connected = true} end
+    plugin:request("GET", nil, true, "status")
+    eq(H.requests[#H.requests].url, "http://192.168.50.14:8099/api/koreader/v1/status")
+end)
+
+test("clearing the address goes back to the one the plugin was downloaded with", function()
+    G_reader_settings:saveSetting("mochil_server_url", "")
+    local plugin = H.newPlugin()
+    plugin.setServerURL("https://mochil.example.net")
+    eq(plugin.setServerURL(""), true)
+    eq(plugin.serverURL(), "https://books.test")
+end)
+
+test("an address that is not a web address is refused and nothing is stored", function()
+    G_reader_settings:saveSetting("mochil_server_url", "")
+    local plugin = H.newPlugin()
+    eq(plugin.setServerURL("mochil.example.net"), false, "a bare host was accepted")
+    eq(plugin.setServerURL("ftp://example.net"), false, "a non-web scheme was accepted")
+    eq(plugin.setServerURL("https://"), false, "a scheme with no host was accepted")
+    eq(plugin.serverURL(), "https://books.test")
+end)
+
+test("the server row in the menu is editable, not a label", function()
+    G_reader_settings:saveSetting("mochil_server_url", "")
+    local plugin = H.newPlugin()
+    local row
+    for _, entry in ipairs(plugin:menuEntries()) do
+        if entry.text_func and tostring(entry.text_func()):find("https://books.test", 1, true) then row = entry end
+    end
+    assert(row, "the menu no longer states which server it talks to")
+    eq(type(row.callback), "function", "the server row cannot be edited")
+end)
+
 io.write(string.format("%d passed, %d failed\n", passed, #failures))
 for _, failure in ipairs(failures) do io.write("FAIL: " .. failure .. "\n") end
 os.exit(#failures == 0 and 0 or 1)

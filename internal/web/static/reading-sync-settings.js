@@ -83,7 +83,7 @@ export function createReadingSyncSettings({
       link.click();
       setTimeout(() => URL.revokeObjectURL(href), 30000);
       status.textContent =
-        "Plugin ready. Extract it into koreader/plugins, then restart KOReader.";
+        "Plugin ready. Extract it into koreader/plugins, then restart KOReader. If the server address ever changes, edit the Server line in the plugin's menu - no reinstall needed.";
     } catch (error) {
       status.textContent = `Could not create plugin: ${error.message}`;
     } finally {

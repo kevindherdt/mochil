@@ -20,7 +20,47 @@ local loader = ... or {}
 local Mochil = WidgetContainer:extend{name = "mochil", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-Mochil.release = "1.27.0"
+Mochil.release = "1.28.0"
+
+-- A paired plugin carries the address it was built with, and that address stops being the right one the moment the
+-- server moves to a domain, a new port or a new IP. Re-downloading and reinstalling the plugin on every device
+-- because a config line changed is not acceptable, so the device owns the address: the value in mochil_config.lua is
+-- only the starting point, and the plugin's own menu can replace it (or clear the replacement to go back to it).
+local function storedServerURL()
+    local ok, settings = pcall(function() return G_reader_settings end)
+    if not ok or not settings then return nil end
+    local read, value = pcall(function() return settings:readSetting("mochil_server_url") end)
+    if read and type(value) == "string" then
+        local trimmed = value:match("^%s*(.-)%s*$")
+        if trimmed ~= "" then return trimmed end
+    end
+    return nil
+end
+
+-- One rule for an address: a scheme and a host, no surrounding spaces, and no trailing slash to double up when a
+-- path is appended. Anything else is refused rather than stored, so a typo cannot leave the device unable to sync.
+local function tidyAddress(value)
+    local address = tostring(value or ""):match("^%s*(.-)%s*$")
+    if address == "" then return nil end
+    if not address:match("^https?://[^%s/]+") then return nil end
+    return (address:gsub("/+$", ""))
+end
+
+function Mochil.serverURL() return storedServerURL() or config.server_url end
+
+-- Empty clears the override and returns to the address the plugin was downloaded with; an invalid address is
+-- refused and reported so the menu can say so.
+function Mochil.setServerURL(value)
+    local ok, settings = pcall(function() return G_reader_settings end)
+    if not ok or not settings then return false end
+    local empty = tostring(value or ""):match("^%s*$") ~= nil
+    local address = tidyAddress(value)
+    if not empty and not address then return false end
+    pcall(function() settings:saveSetting("mochil_server_url", address or "") end)
+    if settings.flush then pcall(function() settings:flush() end) end
+    return true
+end
+
 local ANNOTATION_REVISION_CURSOR_VERSION = 1
 
 -- Unseeded math.random repeats across devices, so read real entropy when the OS has it.
@@ -115,7 +155,7 @@ function Mochil:request(method, body, status_only, resource, quick, since)
     end
     local path = status_only and ("/api/koreader/v1/" .. (resource or "status")) or ("/api/koreader/v1/" .. (resource or "progress") .. "/" .. digest)
     if since ~= nil then path = path .. "?since=" .. tostring(math.max(0, math.floor(tonumber(since) or 0))) end
-    local req = {url=config.server_url .. path, method=method, sink=push, headers={Authorization="Bearer " .. config.token, Accept="application/json"}}
+    local req = {url=Mochil.serverURL() .. path, method=method, sink=push, headers={Authorization="Bearer " .. config.token, Accept="application/json"}}
     if payload then req.source=ltn12.source.string(payload); req.headers["Content-Type"]="application/json"; req.headers["Content-Length"]=#payload end
     if quick then
         local block, total = 3, 5
@@ -174,7 +214,7 @@ function Mochil:testConnection()
             if called and body and body.connected then text=_("Connected to Mochil as ") .. tostring(body.account) .. "."
             elseif called and err == "expired" then text=_("This pairing has expired. Download and install a new plugin from Mochil Settings.")
             else
-                text=_("Could not reach Mochil at ") .. config.server_url .. "\n" .. Mochil.describeFailure(called and self.last_error or body)
+                text=_("Could not reach Mochil at ") .. Mochil.serverURL() .. "\n" .. Mochil.describeFailure(called and self.last_error or body)
             end
             UIManager:show(InfoMessage:new{text=text,timeout=8})
         end)
@@ -788,7 +828,7 @@ function Mochil:exportHighlightsToNotes(interactive)
     local sink, payload = {}, "{}"
     socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT)
     local called, reply, answer = pcall(http.request, {
-        url = config.server_url .. "/api/koreader/v1/annotations/" .. digest .. "/notes",
+        url = Mochil.serverURL() .. "/api/koreader/v1/annotations/" .. digest .. "/notes",
         method = "POST", sink = ltn12.sink.table(sink), source = ltn12.source.string(payload),
         headers = {Authorization = "Bearer " .. config.token, ["Content-Type"] = "application/json", ["Content-Length"] = tostring(#payload)},
     })
@@ -1028,7 +1068,7 @@ function Mochil:fetchRaw(path, maximum, quick)
         sink[#sink + 1] = chunk
         return 1
     end
-    local req = {url=config.server_url .. path, method="GET", redirect=false, sink=bounded_sink, headers={Authorization="Bearer " .. config.token}}
+    local req = {url=Mochil.serverURL() .. path, method="GET", redirect=false, sink=bounded_sink, headers={Authorization="Bearer " .. config.token}}
     local block, total = 10, 30
     if quick then
         block, total = 4, 8
@@ -1116,7 +1156,7 @@ end
 
 function Mochil:checkForUpdate(interactive)
     local function say(text, timeout) if interactive then UIManager:show(InfoMessage:new{text=text, timeout=timeout or 5}) end end
-    if not Mochil.updatesAllowed(config.server_url) then say(_("Updates need an https:// server address.")); return end
+    if not Mochil.updatesAllowed(Mochil.serverURL()) then say(_("Updates need an https:// server address.")); return end
     local raw, err = self:fetchRaw("/api/koreader/v1/plugin/manifest", 4096, not interactive)
     if not raw then
         say(err == "expired" and _("Pairing expired. Install a newly downloaded Mochil plugin.") or _("Could not check for a plugin update."))
@@ -1224,7 +1264,7 @@ function Mochil:menuEntries()
     local has_book = function() return self.ui and self.ui.document ~= nil end
     return {
         {text=_("Test connection"),callback=function() self:testConnection() end},
-        {text=_("Server: ") .. config.server_url, enabled_func=function() return false end},
+        {text_func=function() return _("Server: ") .. Mochil.serverURL() end, callback=function() self:editServerURL() end},
         {text=_("Automatic push"),sub_item_table={
             {text=_("When closing"),radio=true,checked_func=function() return self:syncPolicy()=="close" end,callback=function() self:setSyncPolicy("close") end},
             {text=_("After changing chapter"),radio=true,checked_func=function() return self:syncPolicy()=="chapter" end,callback=function() self:setSyncPolicy("chapter") end},
@@ -1424,7 +1464,7 @@ function Mochil:showContinue(home, library, library_name)
 end
 
 function Mochil:subtitleFor(home, failure)
-    local server = tostring(config.server_url):gsub("^https?://", "")
+    local server = tostring(Mochil.serverURL()):gsub("^https?://", "")
     if failure or not home then return server end
     return tostring(home.account or "") .. "  ·  " .. server
 end
@@ -1755,7 +1795,7 @@ end
 
 -- Legacy/unowned files cannot be attributed safely to a server; leave them untouched.
 local function downloadIdentity(book)
-    return sha2.md5(tostring(config.server_url or "")) .. "\0" .. tostring(book.library) .. "\0" .. tostring(book.id)
+    return sha2.md5(tostring(Mochil.serverURL() or "")) .. "\0" .. tostring(book.library) .. "\0" .. tostring(book.id)
 end
 
 function Mochil:downloadTarget(book)
@@ -1877,7 +1917,7 @@ function Mochil:downloadBook(book, done, onProgress, onFailure)
                 end
             end
             local called, reply, answer = pcall(http.request, {
-                url = config.server_url .. "/api/koreader/v1/download/" .. url_encode(book.library) .. "/" .. url_encode(book.id),
+                url = Mochil.serverURL() .. "/api/koreader/v1/download/" .. url_encode(book.library) .. "/" .. url_encode(book.id),
                 method = "GET", sink = sink, headers = {Authorization = "Bearer " .. config.token},
             })
             socketutil:reset_timeout()
@@ -2140,7 +2180,7 @@ function Mochil:coverFile(book, fetch)
     -- for a minute before an unreadable cover is given up on.
     socketutil:set_timeout(3, 6)
     local called, reply, answer = pcall(http.request, {
-        url = config.server_url .. "/api/koreader/v1/cover/" .. url_encode(book.library) .. "/" .. url_encode(book.id),
+        url = Mochil.serverURL() .. "/api/koreader/v1/cover/" .. url_encode(book.library) .. "/" .. url_encode(book.id),
         method = "GET", sink = ltn12.sink.file(file), headers = {Authorization = "Bearer " .. config.token},
     })
     socketutil:reset_timeout()
@@ -2387,7 +2427,7 @@ end
 -- ui/widget/imageviewer paginates through that table with its usual tap/swipe gestures.
 function Mochil:streamBook(book)
     local RenderImage = require("ui/renderimage")
-    local base = config.server_url .. "/api/koreader/v1/pages/" .. url_encode(book.library) .. "/" .. url_encode(book.id) .. "/"
+    local base = Mochil.serverURL() .. "/api/koreader/v1/pages/" .. url_encode(book.library) .. "/" .. url_encode(book.id) .. "/"
     local count = tonumber(book.page_count) or 0
     local page_table = {image_disposable = true}
     local notified_failures = {}
@@ -2450,6 +2490,50 @@ function Mochil.whileLoading(text, work)
     UIManager:close(message)
     if not results[1] then error(results[2], 0) end
     return table.unpack(results, 2, results.n)
+end
+
+-- The address this device talks to, editable on the device. A server that moves to a domain or a new IP used to mean
+-- re-downloading and reinstalling the plugin everywhere; now the packaged address is only a default and the device
+-- can point itself somewhere else, or point back.
+function Mochil:editServerURL()
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    local function report(text)
+        UIManager:show(InfoMessage:new{text=text, timeout=6})
+    end
+    local function usePackaged()
+        Mochil.setServerURL("")
+        UIManager:close(dialog)
+        report(_("This device will use ") .. config.server_url .. _(", the address the plugin was downloaded with."))
+    end
+    dialog = InputDialog:new{
+        title = _("Mochil server address"),
+        description = _("The address this device talks to, for example https://mochil.example.net. Leave it empty to go back to the address the plugin was downloaded with.") ..
+            "\n\n" .. _("Downloaded with: ") .. config.server_url,
+        input = Mochil.serverURL(),
+        input_hint = "https://mochil.example.net",
+        buttons = {{
+            {text = _("Cancel"), id = "close", callback = function() UIManager:close(dialog) end},
+            {text = _("Downloaded address"), callback = usePackaged},
+            {text = _("Save"), is_enter_default = true, callback = function()
+                local text = tostring(dialog:getInputText() or "")
+                if text:match("^%s*$") then usePackaged(); return end
+                local address = tidyAddress(text)
+                if not address then
+                    report(_("That is not a web address. It needs to start with http:// or https:// and name a host."))
+                    return
+                end
+                if not Mochil.setServerURL(address) then
+                    report(_("The address could not be saved."))
+                    return
+                end
+                UIManager:close(dialog)
+                report(_("This device will use ") .. address .. _(". Test the connection to make sure it works."))
+            end},
+        }},
+    }
+    UIManager:show(dialog)
+    if dialog.onShowKeyboard then dialog:onShowKeyboard() end
 end
 
 -- One search across every library: the Search row inside a browse list only searches the list it sits in.
@@ -2674,7 +2758,7 @@ function Mochil:settingsItems(refresh)
     local function heading(text) items[#items + 1] = {text = text, bold = true, select_enabled = false} end
     local function has_book() return self.ui and self.ui.document ~= nil end
     local function setSyncPolicy(policy) return function() self:setSyncPolicy(policy) end end
-    local server = tostring(config.server_url):gsub("^https?://", "")
+    local server = tostring(Mochil.serverURL()):gsub("^https?://", "")
 
     heading(_("Syncing"))
     local function policyChoice(value, label)

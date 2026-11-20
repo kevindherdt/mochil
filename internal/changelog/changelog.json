@@ -1,6 +1,14 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.49",
+   "date": "2026-11-20",
+   "changes": [
+    "KOReader plugin 1.28.0: the server address is a setting on the device. A paired plugin used to carry the address it was downloaded with, so moving the server to a domain or a new IP meant downloading and reinstalling the plugin on every device, and a download made through the public address still pointed at the LAN IP when public_url said so. Tap the Server line in the plugin menu to type a new address, or empty it to go back to the address the package came with."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.19",
    "date": "2026-11-20",
