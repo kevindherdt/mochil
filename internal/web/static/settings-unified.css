@@ -12,8 +12,8 @@
 #settings-view :is(button,.download-action):disabled{opacity:.5;cursor:default}
 #settings-view :is(button.primary,.download-action.primary){border-color:transparent;background:var(--accent);color:var(--accent-ink,#211d1a)}
 #settings-view :is(button.primary,.download-action.primary):hover:not(:disabled){color:var(--accent-ink,#211d1a);filter:brightness(1.06)}
-#settings-view :is(.remove,.text-danger){border-color:transparent;color:#e06b5d}
-#settings-view :is(.remove,.text-danger):hover{border-color:#e06b5d;color:#e06b5d}
+#settings-view :is(.remove,.text-danger){border-color:transparent;color:var(--danger-ink)}
+#settings-view :is(.remove,.text-danger):hover{border-color:var(--danger-ink);color:var(--danger-ink)}
 #settings-view label.path-field{position:relative}
 #settings-view label.path-field>input{padding-right:92px}
 #settings-view label.path-field .browse-folder{position:absolute;right:0;bottom:5px;min-height:34px;margin:0;padding:0 12px;border-color:transparent;color:var(--accent);font-size:var(--fs-14)}
@@ -221,6 +221,3 @@
 #settings-view .module-row small{margin:2px 0 0}
 #settings-view .settings-accordion .system-card{padding:var(--sp-16) var(--sp-16) var(--sp-24);border:0;border-radius:0;background:transparent}
 #settings-view .settings-accordion[open]>summary{border-bottom:1px solid var(--line)}
-/* The delete colour was chosen against the dark surface. On the light theme the same red sits at 3.14:1,
-   under the 4.5:1 that body text needs; the error token is the red that was measured for this background. */
-:root[data-theme=light] .remove{color:var(--error)}

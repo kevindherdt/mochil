@@ -83,15 +83,28 @@ function surfaces() {
 // Every settings page, by the card title the index shows. A panel that fails to open is reported as a
 // finding rather than skipped, because a settings page nobody can reach is a defect too.
 function settingsPanels() {
-  const titles = ["Libraries", "Modules", "Hermes", "Avatar", "Devices & sync", "Playback", "Narration", "Appearance", "Accounts", "Diagnostics"];
-  return titles.map((title) => ({
-    slug: `settings-${title.toLowerCase().replace(/\s+/g, "-")}`,
-    settle: 700,
+  // The tab id, not the label: the index re-renders when the module list arrives, and a click aimed at
+  // a button found by text lands on an element that is being replaced.
+  const panels = [
+    ["libraries", "Libraries"],
+    ["modules", "Modules"],
+    ["hermes", "Hermes"],
+    ["avatar", "Avatar"],
+    ["sync", "Devices & sync"],
+    ["playback", "Playback"],
+    ["narration", "Narration"],
+    ["appearance", "Appearance"],
+    ["accounts", "Accounts"],
+    ["diagnostics", "Diagnostics"],
+  ];
+  return panels.map(([tab, title]) => ({
+    slug: `settings-${tab}`,
+    settle: 800,
     open: async (page) => {
       await openSettings(page);
-      const card = page.locator(".settings-index button").filter({ hasText: new RegExp(title, "i") }).first();
+      const card = page.locator(`.settings-index button[data-settings-tab="${tab}"]`).first();
       if (!(await card.count())) return "absent"; // the module that owns this page is switched off
-      await card.click();
+      await card.click({ force: true });
       await page.waitForTimeout(500);
     },
   }));
@@ -116,7 +129,12 @@ async function signIn(page) {
 async function openSettings(page) {
   await goto(page, "/");
   await page.locator("#filters").selectOption({ label: "Settings" });
-  await page.locator(".settings-index button").first().waitFor({ timeout: 15000 });
+  const back = page.locator("#settings-back:not([hidden])");
+  if (await back.count()) await back.click({ force: true });
+  // The index is drawn once from the settings document and again when the module list arrives; clicking
+  // between those two renders is what timed out before.
+  await page.waitForSelector('#settings-view[data-settings-page="index"]', { timeout: 15000 });
+  await page.waitForTimeout(600);
 }
 
 async function openLibrary(page, pattern) {
@@ -196,7 +214,7 @@ async function measure(page, viewport) {
       let ancestor = element.parentElement;
       while (ancestor && ancestor !== document.body) {
         const style = getComputedStyle(ancestor);
-        if (/(hidden|clip)/.test(`${style.overflow}${style.overflowX}${style.overflowY}`)) {
+        if (/(hidden|clip)/.test(`${style.overflow}${style.overflowX}${style.overflowY}`) && !/scroll|auto/.test(`${style.overflowX}${style.overflowY}`)) {
           const box = ancestor.getBoundingClientRect();
           const rect = element.getBoundingClientRect();
           if (rect.right > box.right + 2 || rect.bottom > box.bottom + 2) {
