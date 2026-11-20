@@ -29,12 +29,12 @@ const maximumKoSyncStateBytes int64 = 64 << 20
 var koSyncDocumentID = regexp.MustCompile(`^[a-fA-F0-9]{32}$`)
 
 type koSyncProgress struct {
-	Document   string         `json:"document"`
-	Progress   string         `json:"progress"`
-	Percentage float64        `json:"percentage"`
-	Device     string         `json:"device"`
-	DeviceID   string         `json:"device_id"`
-	Timestamp  int64          `json:"timestamp"`
+	Document   string  `json:"document"`
+	Progress   string  `json:"progress"`
+	Percentage float64 `json:"percentage"`
+	Device     string  `json:"device"`
+	DeviceID   string  `json:"device_id"`
+	Timestamp  int64   `json:"timestamp"`
 	// SeenAt is when this server received the save, in its own clock. The device stamp above cannot be
 	// used to judge how recent a position is: it is whatever that device's clock says.
 	SeenAt   int64          `json:"seen_at,omitempty"`

@@ -59,6 +59,7 @@ func SyncMatchKind(candidate, linked, filename string) string {
 	}
 	return "binary"
 }
+
 // ShouldOfferCandidate reports whether another reader's position is worth offering as "sync to here".
 //
 // The two questions it asks come from different clocks, so each is asked of the clock that can answer it.

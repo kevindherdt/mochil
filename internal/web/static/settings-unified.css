@@ -225,3 +225,11 @@
    the same height and a quiet outline, so the two read as two actions of different weight. */
 #settings-view .libraries-head-actions .add-secondary{min-height:44px;display:inline-flex;align-items:center;margin:0;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-10);color:var(--text);font-weight:600;text-decoration:none}
 #settings-view .libraries-head-actions .add-secondary:hover{border-color:var(--accent);color:var(--accent)}
+/* Hardcover shelf at scale: a summary line, one filter, and rows only where something is wrong. */
+.hardcover-summary{margin:10px 0;color:var(--muted);font-size:var(--fs-13);font-variant-numeric:tabular-nums}
+.hardcover-quiet{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;color:var(--muted);font-size:var(--fs-13)}
+.hardcover-quiet .hardcover-more{margin-left:auto}
+#hardcover-shelf-filter{width:100%;min-height:44px;margin:4px 0 8px}
+.hardcover-more{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-10);background:transparent;color:var(--text);font-weight:600;font-size:var(--fs-13)}
+.hardcover-more:hover{border-color:var(--accent);color:var(--accent)}
+#settings-view .hardcover-shelf h3 small{font-weight:400;color:var(--muted)}
