@@ -111,14 +111,15 @@ function seriesLine(book) {
 // What the card says under its cover in one word, mirroring the app's card: state or format, never a
 // claim about the software. The mock-ups this follows print "AI Whispersync ready" on every cover.
 function bookCardTag(book) {
-  // Every card carries one pill, as the mock-up does: the foot of the cover shows how far in you are, the pill
-  // says what the card is -- a recording, a parked book, or simply something still to read.
+  // Every card carries one pill, as the mock-up does, and it reads the same state as the foot of the cover:
+  // two places deciding "started or not" is how a card ends up saying "Started" above "To read".
   if (book?.read_along) return 'Narrated'
   const status = book?.reading_progress?.status
   if (status === 'on_hold') return 'On hold'
   if (status === 'dropped') return 'Dropped'
-  if (book?.reading_progress?.finished) return 'Read'
-  if ((book?.reading_progress?.fraction || 0) > 0) return 'In progress'
+  const state = bookReadingState(book)
+  if (state.finished) return 'Read'
+  if (state.percentage > 0 || state.label === 'Started') return 'In progress'
   return 'To read'
 }
 
