@@ -61,12 +61,15 @@ func (s *Store) update(account, libraryID, bookID string, change func(*Position)
 	return clonePosition(position), nil
 }
 
-// clear forgets the place and every label: the book is unread again.
+// clear forgets the place and every label: the book is unread again. The recent
+// positions saved for the book go with it -- they describe a place that no longer
+// exists, and the reader's history list would offer restores that cannot work.
 func (s *Store) clear(account, libraryID, bookID string) (Position, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	positions := s.data.Accounts[account]
-	delete(positions, readingKey(libraryID, bookID))
+	key := readingKey(libraryID, bookID)
+	delete(s.data.Accounts[account], key)
+	delete(s.data.History[account], key)
 	s.markDirtyLocked()
 	return Position{LibraryID: libraryID, BookID: bookID}, nil
 }
