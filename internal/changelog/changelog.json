@@ -15,7 +15,8 @@
    "changes": [
     "The page no longer repaints itself under you. A service worker taking over fires controllerchange, and the app answered it by reloading -- so a first visit painted twice, and every new build reloaded an open tab mid-sentence. It is not reloaded now: a new version appears as \"A new version is ready - Reload\" and you decide when.",
     "Ember's dark half moved one more step, to sit at the same lightness as Tide's: a warm brown at the same value looks darker than a cool slate, so the three were not actually level. Tide and Magenta Cream also moved up out of the near-black, each keeping its own hue.",
-    "The Android app wears the same values, so the phone and the browser no longer disagree about how dark a theme is."
+    "The Android app wears the same values, so the phone and the browser no longer disagree about how dark a theme is.",
+    "Paper is gone. It was a light-only palette within about 3% of e-ink's light half, with the same near-black accent - the only difference was that it kept its shadows - so the picker now offers four: Ember, Tide, Magenta Cream and e-ink. A saved Paper moves to e-ink rather than resetting, on the web and the phone."
    ]
   },
   {

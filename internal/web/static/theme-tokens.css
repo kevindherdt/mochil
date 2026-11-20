@@ -110,26 +110,6 @@
   --shadow: 0 14px 35px #0d3f401f;
 }
 
-:root[data-palette="paper"][data-theme],
-[data-swatch][data-palette="paper"][data-theme] {
-  color-scheme: light;
-  --bg: #f7f7f5;
-  --surface: #ffffff;
-  --raised: #edede9;
-  --line: #c9c9c3;
-  --text: #1a1a18;
-  --muted: #5d5d57;
-  --accent: #1a1a18;
-  --accent-ink: #ffffff;
-  --wash: #dadad4;
-  --error: #a73535;
-  --accent-video: #7e43b1;
-  --accent-music: #307e73;
-  --accent-podcast: #b1436c;
-  --accent-comics: #856f32;
-  --shadow: 0 14px 35px #2a2a241c;
-}
-
 :root[data-palette="eink"][data-theme="dark"],
 [data-swatch][data-palette="eink"][data-theme="dark"] {
   --bg:#000;
