@@ -136,13 +136,24 @@ function coverFoot(book) {
   return `<span class="cover-foot"><span class="cover-foot-label">${escapeHTML(state.label)}</span>${bar}</span>`
 }
 
+// A series index is sometimes baked into the title as a zero-padded prefix ("01 Dies the Fire"), which then
+// reads as part of the name and sorts the shelf by a number. Only a zero-padded integer is treated as an index:
+// "1984" and "127 Hours" are titles, "01 Dies the Fire" is not.
+function displayTitle(book) {
+  const raw = String(book?.title || '').trim() || 'Untitled'
+  const prefixed = raw.match(/^0\d{1,2}\s*[-–—:.]?\s+(?=\S)/)
+  if (!prefixed) return raw
+  const rest = raw.slice(prefixed[0].length).trim()
+  return rest.length >= 2 ? rest : raw
+}
+
 function bookMarkup(book, layout = 'covers', showListAuthor = true) {
   if (layout === 'list') return `
     <article class="book book-list-item" data-bucket="${escapeHTML(book.bucket || '#')}" data-library="${escapeHTML(book.library_id)}" data-book="${escapeHTML(book.id)}">
       <span class="book-check" aria-hidden="true">${selectIcon}</span>
       <a class="book-open" href="${book.read_url}">
         <span class="book-list-cover"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt=""></span>
-        <span class="book-list-copy${showListAuthor ? '' : ' book-list-copy--title-only'}"><strong>${escapeHTML(book.title)}</strong>${showListAuthor ? `<small>${escapeHTML(author(book))}</small>` : ''}${readAlongMarkup(book, 'label')}${progressMarkup(book, 'label')}</span>
+        <span class="book-list-copy${showListAuthor ? '' : ' book-list-copy--title-only'}"><strong>${escapeHTML(displayTitle(book))}</strong>${showListAuthor ? `<small>${escapeHTML(author(book))}</small>` : ''}${readAlongMarkup(book, 'label')}${progressMarkup(book, 'label')}</span>
         ${listColumns(book, !showListAuthor)}
       </a>
       ${bookMenu(book)}
@@ -151,9 +162,9 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
     <article class="book" data-bucket="${escapeHTML(book.bucket || '#')}" data-library="${escapeHTML(book.library_id)}" data-book="${escapeHTML(book.id)}">
       <span class="book-check" aria-hidden="true">${selectIcon}</span>
       ${bookMenu(book, true)}
-      <a class="book-open" href="${book.read_url}" aria-label="Read ${escapeHTML(book.title)}">
+      <a class="book-open" href="${book.read_url}" aria-label="Read ${escapeHTML(displayTitle(book))}">
         <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${readAlongMarkup(book, 'cover')}${coverFoot(book)}</span>
-        <strong>${escapeHTML(book.title)}</strong>
+        <strong>${escapeHTML(displayTitle(book))}</strong>
       </a>
       ${seriesLine(book)}
       <div class="book-meta"><small>${escapeHTML(author(book))}</small></div>
@@ -162,5 +173,5 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
 }
 
 
-return { author, bookmarkIcon, bookCardTag, bookMarkup, installCoverFallbacks, releaseCovers }
+return { author, bookmarkIcon, bookCardTag, bookMarkup, displayTitle, installCoverFallbacks, releaseCovers }
 }
