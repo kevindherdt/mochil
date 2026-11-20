@@ -16,7 +16,7 @@ export const hardcoverShelfHTML = `
 export function mountHardcoverShelf(document) {
   if (document.querySelector("[data-hardcover-shelf]")) return;
   document
-    .querySelector('[data-settings-panel="metadata"]')
+    .querySelector('[data-settings-panel="libraries"]')
     .insertAdjacentHTML("beforeend", hardcoverShelfHTML);
 }
 

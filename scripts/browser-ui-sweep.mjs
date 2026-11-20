@@ -40,16 +40,24 @@ try {
         await signIn(page);
         for (const surface of surfaces()) {
           const name = `${viewport.name}-${theme}-${surface.slug}`;
+          let surfacePage = page;
+          if (surface.fresh) {
+            surfacePage = await context.newPage();
+            surfacePage.setDefaultTimeout(6000);
+            await surfacePage.goto(baseURL, { waitUntil: "networkidle" });
+          }
           try {
-            if ((await surface.open(page)) === "absent") {
+            if ((await surface.open(surfacePage)) === "absent") {
               report.surfaces.push({ name, theme, viewport: viewport.name, surface: surface.slug, absent: true });
               continue;
             }
-            await page.waitForTimeout(surface.settle ?? 400);
-            await page.screenshot({ path: `${out}/${name}.png`, fullPage: false });
-            report.surfaces.push({ name, theme, viewport: viewport.name, surface: surface.slug, ...(await measure(page, viewport)) });
+            await surfacePage.waitForTimeout(surface.settle ?? 400);
+            await surfacePage.screenshot({ path: `${out}/${name}.png`, fullPage: false });
+            report.surfaces.push({ name, theme, viewport: viewport.name, surface: surface.slug, ...(await measure(surfacePage, viewport)) });
           } catch (error) {
             report.surfaces.push({ name, theme, viewport: viewport.name, surface: surface.slug, failed: error.message });
+          } finally {
+            if (surface.fresh && surfacePage !== page) await surfacePage.close();
           }
         }
       } finally {
@@ -72,7 +80,7 @@ function surfaces() {
     { slug: "library-books", open: (page) => openLibrary(page, /library/i) },
     { slug: "library-comics", open: (page) => openLibrary(page, /comics/i) },
     { slug: "search", open: async (page) => { await goto(page, "/"); await runSearch(page, "salt"); } },
-    { slug: "settings-index", open: (page) => openSettings(page), settle: 900 },
+    { slug: "settings-index", open: (page) => goto(page, "/#/settings"), settle: 1000 },
     ...settingsPanels(),
     { slug: "import", open: (page) => goto(page, "/import"), settle: 900 },
     { slug: "reader", open: openReader, settle: 1400 },
@@ -100,11 +108,15 @@ function settingsPanels() {
   return panels.map(([tab, title]) => ({
     slug: `settings-${tab}`,
     settle: 800,
+    fresh: true,
     open: async (page) => {
-      await openSettings(page);
+      // A full load at /#/settings is the only entry that reliably shows the index: reaching Settings
+      // through the library switcher opens the first panel instead, and the index stays hidden.
+      await goto(page, "/#/settings");
+      await page.waitForTimeout(600);
       const card = page.locator(`.settings-index button[data-settings-tab="${tab}"]`).first();
       if (!(await card.count())) return "absent"; // the module that owns this page is switched off
-      await card.click({ force: true });
+      await card.click();
       await page.waitForTimeout(500);
     },
   }));
@@ -124,17 +136,6 @@ async function signIn(page) {
     page.locator('button[type="submit"]').click(),
   ]);
   await page.waitForLoadState("networkidle");
-}
-
-async function openSettings(page) {
-  await goto(page, "/");
-  await page.locator("#filters").selectOption({ label: "Settings" });
-  const back = page.locator("#settings-back:not([hidden])");
-  if (await back.count()) await back.click({ force: true });
-  // The index is drawn once from the settings document and again when the module list arrives; clicking
-  // between those two renders is what timed out before.
-  await page.waitForSelector('#settings-view[data-settings-page="index"]', { timeout: 15000 });
-  await page.waitForTimeout(600);
 }
 
 async function openLibrary(page, pattern) {
