@@ -216,3 +216,8 @@ is "opened to look", not "being read".
   values (`password_configured`, `effective_username`, `public_url_source`); the browser sends the whole document
   back and the config decoder is strict, so anything added there without a matching `delete` in `Update()` makes
   every save fail with `unknown field`, not just the one being edited.
+- **Changing a stylesheet means bumping its `?v=` and re-recording.** `file.css?v=N` is served
+  `immutable` for a year, so the URL is the cache key: edit the CSS without bumping and returning visitors
+  keep the old sheet. Bump the number in every page that references it, then run
+  `RECORD_ASSET_VERSIONS=1 node --test internal/web/static_test/asset-versions.test.mjs` and commit the
+  updated `static_test/asset-versions.json`; `npm run test:frontend` fails until both are done.
