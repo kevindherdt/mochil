@@ -107,6 +107,15 @@ func (s Service) Update(data []byte) (ApplyResult, error) {
 	preserveProviderSecrets(incoming, s.ReadSource)
 	preserveHermesKey(incoming, s.ReadSource)
 	delete(incoming, "external_sources")
+	// Read() adds fields the page displays; they are not settings, and the config decoder is strict,
+	// so a page that saves back what it was shown must not write them into the file.
+	delete(incoming, "public_url_source")
+	// While the environment owns the address, the page is showing that value rather than the file's.
+	// Writing it back would quietly rewrite the file to match a variable that is already in charge, and
+	// the file would then claim an address nobody chose.
+	if s.PublicURLFromEnvironment {
+		s.restoreStoredPublicURL(incoming)
+	}
 	normalized, err := json.MarshalIndent(incoming, "", "  ")
 	if err != nil {
 		return ApplyResult{}, err
@@ -118,6 +127,26 @@ func (s Service) Update(data []byte) (ApplyResult, error) {
 		return ApplyResult{}, err
 	}
 	return ApplyResult{Saved: true, RestartRequired: []string{"application"}}, nil
+}
+
+// restoreStoredPublicURL puts back whatever the file itself says, so a save made while the environment
+// supplies the address neither invents a value nor drops one the file had.
+func (s Service) restoreStoredPublicURL(incoming map[string]any) {
+	data, err := s.ReadSource()
+	if err != nil {
+		delete(incoming, "public_url")
+		return
+	}
+	document, err := decode(data)
+	if err != nil {
+		delete(incoming, "public_url")
+		return
+	}
+	if stored, ok := document["public_url"].(string); ok && strings.TrimSpace(stored) != "" {
+		incoming["public_url"] = stored
+		return
+	}
+	delete(incoming, "public_url")
 }
 
 func redactProviderSecrets(document map[string]any) {

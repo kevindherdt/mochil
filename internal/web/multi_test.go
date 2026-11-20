@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mochil/internal/appconfig"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -1386,6 +1387,66 @@ func TestSettingsReportTheFileAddressWhenNothingOverridesIt(t *testing.T) {
 	}
 	if _, claimed := document["public_url_source"]; claimed {
 		t.Fatalf("nothing overrides the file, so no source should be claimed: %v", document["public_url_source"])
+	}
+}
+
+// Saving the settings page sends back what the page was shown. The page shows public_url_source when the
+// environment owns the address, and the config decoder is strict: saving appearance in that state failed
+// with `unknown field "public_url_source"` and nothing could be saved at all.
+func TestSavingBackWhatSettingsShowedDoesNotFail(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	config := []byte(`{"public_url":"http://192.168.50.14:8099","scan_every":"0","libraries":[]}`)
+	handler, err := NewMulti(MultiConfig{
+		AllowOpen:                true,
+		PublicURL:                "https://mochil.example.net",
+		PublicURLFromEnvironment: true,
+		ConfigJSON:               func() ([]byte, error) { return config, nil },
+		SaveConfig:               func(data []byte) error { config = append([]byte(nil), data...); return nil },
+		// The real install decodes strictly on apply, which is where the browser's document was
+		// rejected: `decode config: json: unknown field "public_url_source"`.
+		ApplyConfig: func(data []byte) (SettingsApplyResult, error) {
+			if _, err := appconfig.Decode(bytes.NewReader(data), ""); err != nil {
+				return SettingsApplyResult{}, err
+			}
+			config = append([]byte(nil), data...)
+			return SettingsApplyResult{Saved: true, Applied: true}, nil
+		},
+	}, []Library{{ID: "books", Name: "Books", Kind: "books", Store: staticBackend{}}}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := httptest.NewRecorder()
+	handler.ServeHTTP(shown, httptest.NewRequest(http.MethodGet, "/api/settings", nil))
+	if !strings.Contains(shown.Body.String(), "public_url_source") {
+		t.Fatalf("the page was not told the address comes from the environment: %s", shown.Body.String())
+	}
+	// Changing a setting and saving, exactly as the browser does: the whole document goes back.
+	var document map[string]any
+	if err := json.Unmarshal(shown.Body.Bytes(), &document); err != nil {
+		t.Fatal(err)
+	}
+	document["scan_every"] = "30m"
+	payload, err := json.Marshal(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := httptest.NewRecorder()
+	handler.ServeHTTP(saved, httptest.NewRequest(http.MethodPut, "/api/settings", bytes.NewReader(payload)))
+	if saved.Code != http.StatusOK {
+		t.Fatalf("saving what the page was shown failed: %d %s", saved.Code, saved.Body.String())
+	}
+	var stored map[string]any
+	if err := json.Unmarshal(config, &stored); err != nil {
+		t.Fatalf("the saved config is not JSON: %v %s", err, config)
+	}
+	if stored["scan_every"] != "30m" {
+		t.Fatalf("the change was not saved: %s", config)
+	}
+	if stored["public_url"] != "http://192.168.50.14:8099" {
+		t.Fatalf("the file was rewritten to the environment's address: %v", stored["public_url"])
+	}
+	if _, leaked := stored["public_url_source"]; leaked {
+		t.Fatalf("a display-only field was written into the config: %s", config)
 	}
 }
 

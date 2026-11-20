@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.52",
+   "date": "2026-11-20",
+   "changes": [
+    "Saving any setting no longer fails while the environment supplies the public address. The page was shown public_url_source, sent it back with everything else, and the strict config decoder rejected the whole save with `unknown field \"public_url_source\"` - so changing appearance, or anything else, was impossible. Display-only fields are now dropped before the save, and a save made in that state cannot rewrite the file's own public_url to the environment's value."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.51",
    "date": "2026-11-20",
    "changes": [

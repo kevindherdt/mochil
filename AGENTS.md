@@ -210,3 +210,9 @@ is "opened to look", not "being read".
   about what the code used to do.
 - Machine/service map and cross-project notes:
   `/mnt/data/media/resilio/data/obsidian/notes/Agent/default/map.md`.
+
+## Traps
+- **A field the settings page is shown must be dropped before saving.** `settings.Read()` adds display-only
+  values (`password_configured`, `effective_username`, `public_url_source`); the browser sends the whole document
+  back and the config decoder is strict, so anything added there without a matching `delete` in `Update()` makes
+  every save fail with `unknown field`, not just the one being edited.
