@@ -1,4 +1,4 @@
-import { createBookCards } from "./book-cards.js?v=32";
+import { createBookCards } from "./book-cards.js?v=33";
 import { openSettingsWhenEmpty } from "./first-run.js?v=1";
 import { createCollections } from "./collections.js?v=22";
 import { createJumpBackIn } from "./jump-back-in.js?v=24";

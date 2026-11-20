@@ -155,8 +155,11 @@ function displayTitle(book) {
 // The index that a title may carry as a zero-padded prefix ("01 Dies the Fire") is kept, not thrown away: it
 // moves to its own label on the card, so the series position is still readable but no longer part of the name.
 function seriesIndex(book) {
+  // Every book row carries a series_index of 1 by default, so the stored number only means something when the
+  // book actually belongs to a series. Without a series name it is noise, and 1984 is not "Book 1".
   const stored = Number(book?.series_index ?? book?.seriesIndex ?? 0)
-  if (Number.isFinite(stored) && stored > 0) return stored
+  const inSeries = Boolean(String(book?.series || '').trim())
+  if (inSeries && Number.isFinite(stored) && stored > 0) return stored
   const prefixed = String(book?.title || '').match(/^0(\d{1,2})\s*[-–—:.]?\s+(?=\S)/)
   return prefixed ? Number(prefixed[1]) : 0
 }

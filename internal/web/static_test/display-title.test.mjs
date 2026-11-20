@@ -33,8 +33,13 @@ test('the index is kept, and shown on its own label', () => {
 })
 
 test('a stored series index wins over one guessed from the title', () => {
-  assert.equal(seriesIndex({ title: 'Dies the Fire', series_index: 3 }), 3)
-  assert.equal(seriesIndexLabel({ title: 'Dies the Fire', series_index: 3 }), 'Book 3')
+  assert.equal(seriesIndex({ title: 'Dies the Fire', series: 'The Change', series_index: 3 }), 3)
+  assert.equal(seriesIndexLabel({ title: 'Dies the Fire', series: 'The Change', series_index: 3 }), 'Book 3')
+})
+
+test('a stored index without a series is noise, not a position', () => {
+  assert.equal(seriesIndex({ title: '1984', series_index: 1 }), 0)
+  assert.equal(seriesIndexLabel({ title: '1984', series_index: 1 }), '')
 })
 
 test('a number that is the title is not an index', () => {
