@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -134,7 +135,9 @@ type hardcoverMatch struct {
 	At    int64  `json:"at"`
 }
 
-const maximumHardcoverMatches = 500
+// A shelf is a reading history, so it grows without limit in principle. The cap is a guard against a runaway
+// file, not a product limit: at 500 a reader with a few thousand books silently lost the oldest matches.
+const maximumHardcoverMatches = 20000
 
 // hardcoverMatches keeps the newest matches, newest first.
 type hardcoverMatches struct {
@@ -277,6 +280,58 @@ func (s *hardcoverSkipped) list() []skippedBook {
 	return append([]skippedBook{}, s.items...)
 }
 
+// hardcoverPage reads the window a list request asks for. A shelf can hold thousands of books, so a list is
+// never sent whole: the caller pages through it and filters by title, author or the matched Hardcover title.
+type hardcoverPage struct {
+	query  string
+	limit  int
+	offset int
+}
+
+func readHardcoverPage(r *http.Request) hardcoverPage {
+	page := hardcoverPage{limit: 50}
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if value, err := strconv.Atoi(raw); err == nil && value > 0 && value <= 200 {
+			page.limit = value
+		}
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("offset")); raw != "" {
+		if value, err := strconv.Atoi(raw); err == nil && value > 0 {
+			page.offset = value
+		}
+	}
+	page.query = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	if len(page.query) > 200 {
+		page.query = page.query[:200]
+	}
+	return page
+}
+
+func hardcoverMatchesQuery(page hardcoverPage, fields ...string) bool {
+	if page.query == "" {
+		return true
+	}
+	for _, field := range fields {
+		if strings.Contains(strings.ToLower(field), page.query) {
+			return true
+		}
+	}
+	return false
+}
+
+// window returns the slice of items a page asks for, and how many matched in total.
+func window[T any](items []T, page hardcoverPage) ([]T, int) {
+	total := len(items)
+	if page.offset >= total {
+		return []T{}, total
+	}
+	end := page.offset + page.limit
+	if end > total {
+		end = total
+	}
+	return items[page.offset:end], total
+}
+
 // apiHardcover serves the "link a skipped book" screen: /api/metadata/hardcover/{skipped,search,link}. It lives under
 // /api/metadata/, so only administrators reach it.
 func (m *multiServer) apiHardcover(w http.ResponseWriter, r *http.Request) {
@@ -287,8 +342,15 @@ func (m *multiServer) apiHardcover(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		items := m.hardcoverSkipped.list()
-		writeJSON(w, http.StatusOK, map[string]any{"enabled": m.hardcoverEnqueue != nil, "items": items})
+		page := readHardcoverPage(r)
+		all := []skippedBook{}
+		for _, item := range m.hardcoverSkipped.list() {
+			if hardcoverMatchesQuery(page, item.Title, strings.Join(item.Authors, " ")) {
+				all = append(all, item)
+			}
+		}
+		items, total := window(all, page)
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": m.hardcoverEnqueue != nil, "items": items, "total": total, "offset": page.offset, "limit": page.limit})
 	case "search":
 		if r.Method != http.MethodGet {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -315,7 +377,24 @@ func (m *multiServer) apiHardcover(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		m.recordLinkedMatches(r.Context(), "", "")
-		writeJSON(w, http.StatusOK, map[string]any{"enabled": m.hardcoverEnqueue != nil, "items": m.hardcoverMatches.list()})
+		page := readHardcoverPage(r)
+		// "Check these" (a match worth a second look) and the rest are counted and paged apart, because the
+		// page needs an honest total for each and never holds the whole shelf in memory.
+		wantDoubt := r.URL.Query().Get("doubt")
+		all := []hardcoverMatch{}
+		for _, item := range m.hardcoverMatches.list() {
+			if wantDoubt == "1" && item.Doubt == "" {
+				continue
+			}
+			if wantDoubt == "0" && item.Doubt != "" {
+				continue
+			}
+			if hardcoverMatchesQuery(page, item.Title, strings.Join(item.Authors, " "), item.HardcoverTitle) {
+				all = append(all, item)
+			}
+		}
+		items, total := window(all, page)
+		writeJSON(w, http.StatusOK, map[string]any{"enabled": m.hardcoverEnqueue != nil, "items": items, "total": total, "offset": page.offset, "limit": page.limit})
 	case "match":
 		if r.Method != http.MethodGet {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
