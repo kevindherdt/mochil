@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.51",
+   "date": "2026-11-20",
+   "changes": [
+    "A KOReader position is no longer judged against the server's clock. Pushes were compared with a timestamp this server had stamped on whatever the phone last saved, so an e-reader running even a minute behind had every push discarded in silence: the phone's older position stayed, and the e-reader later pulled that wrong place back. A push is now judged against the last push accepted, from the same clock, and is only ignored when it would change nothing at all."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.50",
    "date": "2026-11-20",
    "changes": [

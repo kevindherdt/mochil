@@ -3,9 +3,11 @@ package reading
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestOpenRejectsMalformedAndOversizedState(t *testing.T) {
@@ -439,6 +441,53 @@ func TestKoSyncUpdateWithoutTextDropsTheOldPlace(t *testing.T) {
 	}, exact)
 	if err != nil || got.WebAnchor == nil || got.WebAnchor.Exact != "the new place" {
 		t.Fatalf("text anchor not stored: %#v %v", got, err)
+	}
+}
+
+// A push from KOReader is judged against the last push accepted, not against this server's clock.
+// The two are different clocks, and comparing them dropped real reading: an e-reader whose clock runs
+// a minute behind sent a moment that looked older than the server time stamped on whatever the phone
+// had saved, so the phone's position stayed and the e-reader's page was silently discarded.
+func TestAKoSyncPushFromASlowClockIsStillAccepted(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "reading.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Put("reader", Position{LibraryID: "books", BookID: "one", Fraction: .10}, 0); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.RecordKoSync("reader", "books", "one", SyncProgress{
+		Document: "doc", Progress: "/body/DocFragment[2]/body/p[3]/text().0", Percentage: .42,
+		Device: "boox", Timestamp: time.Now().Unix() - 120,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(got.Fraction-.42) > 1e-9 {
+		t.Fatalf("a device running two minutes behind was ignored: fraction %.3f", got.Fraction)
+	}
+}
+
+// The same push arriving twice does not move the record: a reader that re-sends its position on every
+// open must not keep bumping the revision other devices compare against.
+func TestARepeatedKoSyncPushChangesNothing(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "reading.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Put("reader", Position{LibraryID: "books", BookID: "one", Fraction: .10}, 0); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.RecordKoSync("reader", "books", "one", SyncProgress{Percentage: .42, Device: "boox", Timestamp: 5000}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := s.RecordKoSync("reader", "books", "one", SyncProgress{Percentage: .42, Device: "boox", Timestamp: 5000}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Revision != first.Revision || math.Abs(again.Fraction-.42) > 1e-9 {
+		t.Fatalf("a repeated push moved the record: revision %d -> %d", first.Revision, again.Revision)
 	}
 }
 

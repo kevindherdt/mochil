@@ -312,11 +312,21 @@ func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncPro
 	key := readingKey(libraryID, bookID)
 	before := positions[key]
 	position := clonePosition(before)
-	updatedAt := progress.Timestamp * 1000
-	// KoSync timestamps have one-second precision. Do not replace a genuinely
-	// newer browser location that was saved later in the same sync cycle.
-	if position.UpdatedAt > updatedAt+999 {
-		return clonePosition(position), nil
+	// A push is judged against the last push accepted, never against this server's clock. The two are
+	// different clocks: comparing them meant an e-reader running a minute behind had every push
+	// discarded, because the moment it reported looked older than the server time stamped on whatever
+	// the phone had saved. The reading was lost silently, the phone's position stayed, and the e-reader
+	// later pulled that wrong place back. Only a push that would change nothing at all is ignored -- it
+	// carries no new information, and accepting it would keep bumping the revision other devices
+	// compare against.
+	if progress.Timestamp <= before.KoSyncSeenAt &&
+		math.Abs(before.Fraction-progress.Percentage) <= 0.002 &&
+		before.Finished == (progress.Percentage >= .98) {
+		return clonePosition(before), nil
+	}
+	updatedAt := time.Now().UnixMilli()
+	if progress.Timestamp > position.KoSyncSeenAt {
+		position.KoSyncSeenAt = progress.Timestamp
 	}
 	position.LibraryID, position.BookID = libraryID, bookID
 	position.Fraction = progress.Percentage
