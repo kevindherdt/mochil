@@ -104,8 +104,13 @@ function listColumns(book, inSeries) {
 const SERIES_NAME_KINDS = new Set(['manga', 'comics', 'lightnovels', 'light-novels'])
 
 function seriesLine(book) {
-  if (!book.series || !SERIES_NAME_KINDS.has(book.library_kind)) return ''
-  return `<small class="book-series">${escapeHTML(book.series)}</small>`
+  // The card shows where the book sits in its series, not just which series it is: "The Change · Book 1".
+  // An index on its own is still worth a line, because that is the position a reader is looking for.
+  const name = book.series && SERIES_NAME_KINDS.has(book.library_kind) ? book.series : ''
+  const index = seriesIndexLabel(book)
+  const parts = [name, index].filter(Boolean)
+  if (!parts.length) return ''
+  return `<small class="book-series">${escapeHTML(parts.join(' · '))}</small>`
 }
 
 // What the card says under its cover in one word, mirroring the app's card: state or format, never a
@@ -147,6 +152,20 @@ function displayTitle(book) {
   return rest.length >= 2 ? rest : raw
 }
 
+// The index that a title may carry as a zero-padded prefix ("01 Dies the Fire") is kept, not thrown away: it
+// moves to its own label on the card, so the series position is still readable but no longer part of the name.
+function seriesIndex(book) {
+  const stored = Number(book?.series_index ?? book?.seriesIndex ?? 0)
+  if (Number.isFinite(stored) && stored > 0) return stored
+  const prefixed = String(book?.title || '').match(/^0(\d{1,2})\s*[-–—:.]?\s+(?=\S)/)
+  return prefixed ? Number(prefixed[1]) : 0
+}
+
+function seriesIndexLabel(book) {
+  const index = seriesIndex(book)
+  return index > 0 ? `Book ${index}` : ''
+}
+
 function bookMarkup(book, layout = 'covers', showListAuthor = true) {
   if (layout === 'list') return `
     <article class="book book-list-item" data-bucket="${escapeHTML(book.bucket || '#')}" data-library="${escapeHTML(book.library_id)}" data-book="${escapeHTML(book.id)}">
@@ -173,5 +192,5 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
 }
 
 
-return { author, bookmarkIcon, bookCardTag, bookMarkup, displayTitle, installCoverFallbacks, releaseCovers }
+return { author, bookmarkIcon, bookCardTag, bookMarkup, displayTitle, seriesIndex, seriesIndexLabel, installCoverFallbacks, releaseCovers }
 }
