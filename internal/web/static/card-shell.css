@@ -27,10 +27,12 @@
 
 .book .cover-foot-bar {
   display: block;
-  height: 3px;
+  height: 5px;
   border-radius: 3px;
-  background: #ffffff3d;
+  background: #ffffff52;
   overflow: hidden;
+  /* The artwork behind a foot can be as bright as the bar, so the track carries a hairline of its own. */
+  box-shadow: 0 0 0 1px #00000059;
 }
 
 .book .cover-foot-bar::after {
@@ -73,4 +75,71 @@
   .book .book-tag {
     font-size: var(--fs-11, 11px);
   }
+}
+
+/* Series cards are what a bookshelf actually shows when its titles belong to series, so they carry the same
+   language as the single-book card: the same corner radius, and the count as a quiet pill instead of a loose
+   line of small text. No progress foot here -- a series has no reading position of its own. */
+.series-card .cover-frame {
+  border-radius: var(--r-16, 16px);
+}
+
+.series-card p {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--text) 40%, transparent);
+  border-radius: var(--r-pill, 999px);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+  font: 600 var(--fs-11, 11px)/1.25 "Source Sans", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The menu on a cover is an action, not the subject: at full size it is the loudest thing on the card and it
+   sits on the artwork. Smaller, quieter until touched, still a 44dp target. */
+.book .cover-frame ~ .book-more,
+.book > .book-more {
+  opacity: .72;
+  transition: opacity .16s ease;
+}
+
+.book:hover > .book-more,
+.book:focus-within > .book-more {
+  opacity: 1;
+}
+
+.book > .book-more > summary {
+  background: color-mix(in srgb, #000 34%, transparent);
+  color: #fff;
+  backdrop-filter: blur(6px);
+}
+
+@media (hover: none) {
+  .book > .book-more { opacity: .92; }
+}
+
+/* The browse chips ran out of room on a phone: the selected label clipped to "Al" and the menu icon crowded it.
+   They scroll on their own line instead of squeezing, and the menu keeps its own space. */
+.library-tools,
+.browse-controls {
+  min-width: 0;
+}
+
+.library-tools .browse-controls {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  gap: 4px;
+  padding-block: 2px;
+  scroll-padding-inline: 4px;
+}
+
+.library-tools .browse-controls::-webkit-scrollbar {
+  display: none;
+}
+
+.library-tools .browse-controls > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }

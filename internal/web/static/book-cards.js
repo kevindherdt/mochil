@@ -111,13 +111,15 @@ function seriesLine(book) {
 // What the card says under its cover in one word, mirroring the app's card: state or format, never a
 // claim about the software. The mock-ups this follows print "AI Whispersync ready" on every cover.
 function bookCardTag(book) {
-  // The foot of the cover already says where the reader is, so the pill says the one thing it cannot: this
-  // book carries its own recording. Repeating the state twice on a card is noise, not information.
+  // Every card carries one pill, as the mock-up does: the foot of the cover shows how far in you are, the pill
+  // says what the card is -- a recording, a parked book, or simply something still to read.
   if (book?.read_along) return 'Narrated'
   const status = book?.reading_progress?.status
   if (status === 'on_hold') return 'On hold'
   if (status === 'dropped') return 'Dropped'
-  return ''
+  if (book?.reading_progress?.finished) return 'Read'
+  if ((book?.reading_progress?.fraction || 0) > 0) return 'In progress'
+  return 'To read'
 }
 
 // The foot of a cover: the reading state in a word and a bar, printed over the artwork so the grid stays a
@@ -125,7 +127,12 @@ function bookCardTag(book) {
 function coverFoot(book) {
   const state = bookReadingState(book)
   if (!state.label) return ''
-  return `<span class="cover-foot"><span class="cover-foot-label">${escapeHTML(state.label)}</span><i class="cover-foot-bar${state.finished ? ' is-finished' : ''}" style="--progress:${state.percentage}%"></i></span>`
+  // A book opened once sits at a fraction of a percent; a bar drawn at that width is a 1px sliver that reads as
+  // a rendering fault. Under one percent the foot says "Started" and shows no bar, which is the truth.
+  const bar = state.percentage >= 1
+    ? `<i class="cover-foot-bar${state.finished ? ' is-finished' : ''}" style="--progress:${state.percentage}%"></i>`
+    : ''
+  return `<span class="cover-foot"><span class="cover-foot-label">${escapeHTML(state.label)}</span>${bar}</span>`
 }
 
 function bookMarkup(book, layout = 'covers', showListAuthor = true) {
