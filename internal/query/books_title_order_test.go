@@ -74,8 +74,9 @@ func TestSortBooksByNameCountsNumbersAsNumbers(t *testing.T) {
 		{LibraryID: "l", Book: catalog.Book{ID: "ten", Title: "Ten", Authors: []string{"Author 10"}}},
 		{LibraryID: "l", Book: catalog.Book{ID: "two", Title: "Two", Authors: []string{"Author 2"}}},
 	}
-	sortBooksByName(items, "author")
-	if items[0].Book.ID != "two" || items[1].Book.ID != "ten" {
-		t.Fatalf("author order = %s%s, want two then ten", items[0].Book.ID, items[1].Book.ID)
+	matched := nameFixture(items)
+	sortBooksByName(matched, "author")
+	if got := fixtureIDs(matched); got != "twoten" {
+		t.Fatalf("author order = %s, want two then ten", got)
 	}
 }
