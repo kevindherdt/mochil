@@ -106,8 +106,12 @@ func (s *Service) Books(request BooksRequest) BooksResult {
 			} else if *x != *y {
 				return *x < *y
 			}
-			if a.Book.Title != b.Book.Title {
-				return a.Book.Title < b.Book.Title
+			// Two volumes of one series can share an index (or carry none at all), and the
+			// reader still expects volume 2 before volume 10. The per-library index sorts
+			// titles naturally, so a byte comparison here made the same books come out in
+			// a different order depending on which list asked.
+			if left, right := catalog.SortKey(a.Book.Title), catalog.SortKey(b.Book.Title); left != right {
+				return catalog.NaturalKeyLess(left, right)
 			}
 			if a.LibraryID != b.LibraryID {
 				return a.LibraryID < b.LibraryID
@@ -139,7 +143,9 @@ func (s *Service) Books(request BooksRequest) BooksResult {
 			}
 			left, right := catalog.SortKey(items[i].Book.Title), catalog.SortKey(items[j].Book.Title)
 			if left != right {
-				return left < right
+				// Natural order, so a shelf spanning several libraries lists the same books
+				// in the same order one library does.
+				return catalog.NaturalKeyLess(left, right)
 			}
 			if items[i].LibraryID != items[j].LibraryID {
 				return items[i].LibraryID < items[j].LibraryID
@@ -219,7 +225,9 @@ func (s *Service) BookNavigation(libraryID, queryValue string) []BookNavigationR
 		sort.SliceStable(items, func(i, j int) bool {
 			left, right := catalog.SortKey(items[i].Book.Title), catalog.SortKey(items[j].Book.Title)
 			if left != right {
-				return left < right
+				// The letter offsets below are read as positions in this same order, so it
+				// has to be the order the shelf itself is rendered in.
+				return catalog.NaturalKeyLess(left, right)
 			}
 			if items[i].LibraryID != items[j].LibraryID {
 				return items[i].LibraryID < items[j].LibraryID

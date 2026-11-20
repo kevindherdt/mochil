@@ -31,14 +31,16 @@ func sortBooksByName(items []BookResult, name string) {
 			return right == ""
 		}
 		if left != right {
-			return left < right
+			// The keys are already normalized, so this only has to treat digit runs as
+			// numbers: an author or series called "2" belongs before "10".
+			return catalog.NaturalKeyLess(left, right)
 		}
 		if name == "author" {
 			if sa, sb := seriesKey(a), seriesKey(b); sa != sb {
 				if sa == "" || sb == "" {
 					return sb == ""
 				}
-				return sa < sb
+				return catalog.NaturalKeyLess(sa, sb)
 			}
 		}
 		if a.Series == b.Series && a.Series != "" {
