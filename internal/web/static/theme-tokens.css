@@ -20,12 +20,12 @@
   color-scheme: dark;
   /* Mid rather than near-black: the whole set is being walked up the range a step at a time, so each theme can
      be tried on its own before any of them has to work in both modes at once. */
-  --bg: #3b342d;
-  --surface: #47403a;
-  --raised: #544b44;
-  --line: #6d5f52;
-  --text: #f7f1e9;
-  --muted: #cbbdac;
+  --bg: #443c34;
+  --surface: #504740;
+  --raised: #5c5149;
+  --line: #78695a;
+  --text: #f9f4ec;
+  --muted: #d3c5b4;
   --accent: #ffa06b;
   --accent-ink: #26150b;
   --wash: #a33c12;

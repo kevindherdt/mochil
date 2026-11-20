@@ -11,8 +11,8 @@ test('the default palette sits in the middle of the range, with its own light tw
   const css = await readFile(new URL('../static/theme-tokens.css', import.meta.url), 'utf8')
   assert.match(css, /data-palette="mochil".*data-theme="dark"/)
   // A neutral mid rather than a near-black: the page must keep working when the device asks for either mode.
-  assert.match(css, /--bg:\s*#3b342d/)
-  assert.match(css, /--surface:\s*#47403a/)
+  assert.match(css, /--bg:\s*#443c34/)
+  assert.match(css, /--surface:\s*#504740/)
   assert.match(css, /data-palette="mochil".*data-theme="light"/)
   assert.match(css, /--bg:\s*#fdf1e3/)
   assert.match(css, /--surface:\s*#fffaf3/)

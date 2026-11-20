@@ -1,6 +1,6 @@
 {
   "activity-panel.css?v=4": "d3eda818bccd4768",
-  "app.css?v=117": "450f6abe3ed05df7",
+  "app.css?v=118": "5d119eabe6762d02",
   "audio-library.css?v=2": "edec79f26ac30cb8",
   "audio-player-wide.css?v=3": "9838eba5f632dc6e",
   "audio-player.css?v=28": "879234c5216c218d",
@@ -47,7 +47,7 @@
   "settings-unified.css?v=33": "cf86c5e09d08050e",
   "smart-collection.css?v=5": "162bc0c1e9297fe2",
   "sticky-shell.css?v=17": "95c71ea5e094d1a1",
-  "theme-tokens.css?v=16": "5c94488a25d8a919",
+  "theme-tokens.css?v=17": "2b785b1dbeb6a21e",
   "ui-polish.css?v=39": "77800fa9a6525b88",
   "vault-editor.css?v=30": "605033b300e9384c",
   "vault-home.css?v=2": "8065b2a5bc6f810e",
