@@ -13,6 +13,7 @@
 
   #library-view .book-foot {
     display: block;
+    align-self: end;
   }
 
   #library-view .book-foot .cover-foot {
@@ -45,5 +46,32 @@
   #library-view .book-tag {
     justify-self: start;
     margin-top: 2px;
+  }
+}
+
+/* The mock-ups put the volume or number on the cover's top-right corner, as a small opaque plate. */
+@media (max-width: 760px) {
+  #library-view .cover-frame {
+    position: relative;
+  }
+
+  #library-view .cover-vol {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 2;
+    padding: 3px 8px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    color: var(--text);
+    font: 650 var(--fs-11, 11px) / 1.4 "Source Sans", "Segoe UI", sans-serif;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* Five children now (cover, title, series, meta, foot): the foot absorbs the slack, so the state line sits on
+     the same baseline in every card of a row instead of drifting down on cards that also have a series line. */
+  #library-view .book-grid .book:not(.book-list-item) {
+    grid-template-rows: auto auto auto auto 1fr;
   }
 }

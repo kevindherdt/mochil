@@ -194,7 +194,7 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
       <span class="book-check" aria-hidden="true">${selectIcon}</span>
       ${bookMenu(book, true)}
       <a class="book-open" href="${book.read_url}" aria-label="Read ${escapeHTML(displayTitle(book))}">
-        <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${readAlongMarkup(book, 'cover')}${coverFoot(book)}</span>
+        <span class="cover-frame"><img class="cover" decoding="async" fetchpriority="low" data-src="${escapeHTML(book.cover_url)}" data-title="${escapeHTML(book.title)}" alt="Cover of ${escapeHTML(book.title)}">${seriesIndex(book) ? `<span class="cover-vol">Vol. ${escapeHTML(String(seriesIndex(book)))}</span>` : ''}${readAlongMarkup(book, 'cover')}${coverFoot(book)}</span>
         <strong>${escapeHTML(displayTitle(book))}</strong>
       </a>
       ${seriesLine(book)}
