@@ -1,0 +1,34 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "ignoreFiles": ["src/styles/tokens.css", "src/features/__lint_fixtures__/**"],
+  "rules": {
+    "custom-property-pattern": null,
+    "selector-class-pattern": null,
+    "no-descending-specificity": null,
+    "color-hex-length": null
+  },
+  "overrides": [
+    {
+      "files": ["src/features/**/*.css", "src/ui/**/*.css"],
+      "rules": {
+        "declaration-property-value-disallowed-list": [
+          {
+            "position": ["/^(fixed|sticky)$/"],
+            "height": ["/vh$|dvh$|svh$|lvh$/"],
+            "min-height": ["/vh$|dvh$|svh$|lvh$/"],
+            "max-height": ["/vh$|dvh$|svh$|lvh$/"]
+          },
+          {
+            "message": "L1 (docs/rewrite-plan.md §4.2): only shell/ may use position:fixed/sticky or vh/dvh/svh/lvh units — everything else flows or reads --vvh."
+          }
+        ],
+        "at-rule-disallowed-list": [
+          ["media"],
+          {
+            "message": "L7: @media is banned outside shell/ and ui/ — primitives respond via container queries, not per-screen breakpoints."
+          }
+        ]
+      }
+    }
+  ]
+}

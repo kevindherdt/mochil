@@ -20,7 +20,7 @@
 
 .dock {
   position: sticky;
-  bottom: var(--dock-bottom, 0px);
+  bottom: var(--dock-bottom, 0);
   flex: 0 0 auto;
   height: var(--chrome-dock-height-phone);
   background: var(--color-surface);

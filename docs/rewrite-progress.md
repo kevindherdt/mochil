@@ -5,25 +5,23 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Next action
 
-**Phase 1 is underway** (scaffold + shell skeleton + /next/ serving done, see the evidence log entry below for
-exactly what that means and doesn't mean yet). Next:
+**Phase 1 is underway** (scaffold + shell skeleton + lint laws + /next/ serving done, see the evidence log
+entries below for exactly what that means and doesn't mean yet). Next:
 
-1. Enforce lint laws L1–L7 for real: stylelint + eslint config with the exact rules from plan §4.2, plus a test
-   per rule that deliberately violates it and confirms the linter catches it — not written yet, and the biggest
-   gap right now (nothing stops a screen from importing a `.module.css` today).
-2. Build the primitive set v1 (plan §4.3): start with `Page`, `Stack`, `Inline`, `Grid`/`MediaGrid`, `Button`,
+1. Build the primitive set v1 (plan §4.3): start with `Page`, `Stack`, `Inline`, `Grid`/`MediaGrid`, `Button`,
    `Card`, `Async`/`Skeleton`/`EmptyState`/`ErrorState` — the ones every later screen needs first. Add each one to
-   `/__gallery` in the same commit that adds it.
-3. `lib/http` exists; still needs the session-expiry path exercised against a real 401 (currently untested) and a
+   `/__gallery` in the same commit that adds it. Apply law L3 (raw numbers banned) to `ui/` once there's a real
+   primitive to apply it to.
+2. `lib/http` exists; still needs the session-expiry path exercised against a real 401 (currently untested) and a
    `useSession`/auth hook feature screens can read.
-4. Build the real `Dock`/`Sidebar`/`PlayerSlot` content (today `AppShell` takes `nav`/`player` as opaque slots with
+3. Build the real `Dock`/`Sidebar`/`PlayerSlot` content (today `AppShell` takes `nav`/`player` as opaque slots with
    nothing in them) and wire `ShellVariantProvider` + `useVisibleViewport` together at the app root (today they're
    separate pieces, not yet composed into one working phone/desktop switch a human can see).
-5. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists; nothing has taken
+4. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists; nothing has taken
    the baseline shots yet).
-6. First two real screens: **login** and **Settings → About** (proves auth, theme, shell, data end to end).
-7. Write `docs/rewrite-parity.md` (plan §12).
-8. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
+5. First two real screens: **login** and **Settings → About** (proves auth, theme, shell, data end to end).
+6. Write `docs/rewrite-parity.md` (plan §12).
+7. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -49,7 +47,9 @@ exactly what that means and doesn't mean yet). Next:
 
 ### Phase 1 — Skeleton and design review
 - [x] `web/` scaffold: Vite, React 19, TS strict, TanStack Router/Query/Virtual, Zustand, Radix, Lucide
-- [ ] Lint laws L1–L7 enforced (stylelint + eslint rules, with tests that the rules actually fail on a violation)
+- [x] Lint laws L1/L2/L5/L7 enforced (eslint.config.js + .stylelintrc.json), with `lint:fixtures` proving each
+      rule actually fires on a deliberate violation — [ ] L3 (raw numbers banned) waits on real `ui/` primitives
+      to apply it to; L6 already covered by `contrast-check.mjs`; L8 waits on real screens for `layout-gate.mjs`
 - [~] `shell/`: `AppShell`/`ShellVariantProvider`/`useVisibleViewport` exist and compile; `Dock`/`Sidebar`/
       `PlayerSlot` are still opaque slots with no real content, and nothing composes them at the app root yet
 - [ ] Theme switcher driven by tokens (4 themes + e-ink mode) — palette attributes exist in generated CSS, no UI yet
@@ -92,6 +92,41 @@ exactly what that means and doesn't mean yet). Next:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Lint laws L1/L2/L5/L7 enforced, with fixtures that prove each rule fires.** Added
+  `web/eslint.config.js` (flat config, eslint 10 + typescript-eslint) and `web/.stylelintrc.json`
+  (stylelint-config-standard + overrides). L1 (only `shell/` reads viewport size): eslint bans
+  `window.innerHeight`/`window.visualViewport`/`matchMedia` outside `shell/` and `lib/useVisibleViewport.ts`;
+  stylelint bans `position:fixed/sticky` and `vh/dvh/svh/lvh` units in `features/**`/`ui/**`. L2 (screens own no
+  layout): eslint's `no-restricted-imports` bans `*.module.css` imports under `features/**/screens/**`. L5 (every
+  async view uses `<Async>`): eslint bans a bare `something.isLoading ? … : …` ternary in a screen. L7 (no
+  per-screen `@media`): stylelint bans the `@media` at-rule in `features/**`/`ui/**`.
+  **Proven, not just configured:** `src/features/__lint_fixtures__/` holds one deliberately-violating snippet per
+  rule (globally ignored by both configs so they never fail the app's own `npm run lint`); new
+  `scripts/check-lint-fixtures.mjs` (`npm run lint:fixtures`) lints each one with that one ignore overridden and
+  fails loudly if a fixture does *not* produce the exact rule id it's supposed to. All 5 checks (3 eslint, 2
+  stylelint) pass.
+  **Two real bugs found and fixed while building this, not just in the laws being tested:** (1) the L5 selector
+  `ConditionalExpression > MemberExpression[...]` silently never matched anything — esquery's child combinator
+  doesn't work the way that read; fixed by selecting on the explicit `test.type`/`test.property.name` path
+  instead, and the fixture-proof script is exactly what caught this before it shipped as a rule that looked
+  configured but did nothing. (2) `scripts/gen-tokens.mjs`'s generated `web/src/styles/tokens.css` itself failed
+  stylelint-config-standard's generic rules (an empty placeholder block, a duplicate selector, hex-length
+  shorthand) — rather than hand-editing generated output (never allowed) or loosening the laws that matter,
+  excluded that one generated file via `ignoreFiles` (it already has its own source-of-truth gate, `tokens:check`)
+  and dropped the one cosmetic rule (`color-hex-length`) project-wide since it isn't one of the plan's actual laws.
+  **Toolchain note for whoever resumes this:** this sandbox runs Node 20; `typescript-eslint` hard-refuses to run
+  under TypeScript 7 ("typescript-eslint does not support TS 7.0") and `stylelint` 18.x calls `Set.prototype.union`
+  (Node ≥22 only) internally — both are upstream-tool limitations, not bugs in this repo. Pinned `web/`'s
+  `typescript` devDependency to `6.0.3` (still strict-mode clean, builds identically) so eslint can parse the
+  project at all; stylelint itself still needs Node ≥22 to run, which this sandbox doesn't have, so local
+  verification here used `npx node@22 <binary>` as a one-off wrapper — **CI and the Containerfile's `webbuild`
+  stage already run Node 22 natively, so neither problem exists there.** `npm install` in this sandbox needs
+  `--legacy-peer-deps` for anything touching `typescript-eslint` until it or TypeScript 7 catches up; CI's `npm ci`
+  reads the already-resolved `package-lock.json`, so this does not block CI either.
+  New CI steps: `npm run lint` and `npm run lint:fixtures` added to the `web` job, right after `typecheck`.
+  **All gates still green:** `go build`/`vet`/`gofmt`, size gate, `tokens:check`, web's own `typecheck`/`build`
+  (both re-verified after the TypeScript downgrade).
 
 - **22 Nov 2026 — Phase 1 begins: `web/` scaffold, shell skeleton, served at `/next/`.** Scaffolded `web/` with
   Vite + React 19 + TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` also on) via

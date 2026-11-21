@@ -13,6 +13,9 @@ function variantFor(width: number): ShellVariant {
 
 const ShellVariantContext = createContext<ShellVariant>("phone");
 
+// react-refresh/only-export-components would rather this hook lived in its own file; co-locating a context's
+// provider with its one reader is the more common React pattern and not worth a second file for two lines.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useShellVariant(): ShellVariant {
   return useContext(ShellVariantContext);
 }
