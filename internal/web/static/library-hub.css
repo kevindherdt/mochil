@@ -409,3 +409,45 @@ body.library-hub-open #library-view > * {
     background: var(--bg);
   }
 }
+
+@media (max-width: 760px) {
+  /* The document must not scroll on a phone. When it does, Chrome hides and re-shows its own toolbar, which drags a
+     fixed dock down out of view on scroll-up and pulls sticky chrome up with it. So the shell is a fixed frame:
+     body is the column, the bar sits at the top, the dock sits at the bottom in normal flow, and only main scrolls.
+     A fixed-position dock is no longer needed at all -- nothing can move it, because nothing moves the page. */
+  html:has(body:not(.vault-reading)) {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body:not(.vault-reading) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body:not(.vault-reading) > .masthead {
+    position: relative;
+    top: auto;
+    flex: 0 0 auto;
+  }
+
+  body:not(.vault-reading) > main {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    /* The dock is in flow now, so the old clearance for a floating bar would leave a dead band. */
+    padding-bottom: 12px;
+  }
+
+  body:not(.vault-reading) > .dock {
+    position: static;
+    flex: 0 0 auto;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+}
