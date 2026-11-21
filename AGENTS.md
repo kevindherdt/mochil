@@ -206,6 +206,9 @@ is "opened to look", not "being read".
 
 - One changelog note per day under `mochil changelog/YYYY-MM-DD.md` in the
   Obsidian vault, and a matching entry in `internal/changelog/changelog.json`.
+- **UI work starts at `docs/ui-overhaul-plan.md`**, and the mock-ups in
+  `/mnt/data/DEV/app mockups/mochil/mobile mockups/` outrank it: their filenames carry rulings
+  (`dont take the genre showing or ai sorted`, `except for that flac lossless pill`).
 - Trust verified behaviour over comments: several packages carry stale comments
   about what the code used to do.
 - Machine/service map and cross-project notes:
