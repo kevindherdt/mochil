@@ -58,3 +58,25 @@ export function createDock({ document: doc = globalThis.document, onPlace, getVi
   measure()
   return { sync, setVisible, measure }
 }
+
+/**
+ * Wire the dock to the app: what each place does, and when it should exist at all. Keeping this here means
+ * app.js grows by one call instead of by a dozen lines every time a place is added.
+ */
+export function mountDock({ getView, getLibrary, go, openSettings, activity, window: win = globalThis.window }) {
+  const dock = createDock({
+    getView,
+    getLibrary,
+    onPlace: (place) => {
+      if (place === "home") go("dashboard")
+      else if (place === "library") go("library")
+      else if (place === "settings") openSettings()
+      else if (place === "activity") activity()?.click()
+      dock.sync()
+    },
+  })
+  const phones = win.matchMedia("(max-width: 760px)")
+  dock.setVisible(phones.matches)
+  phones.addEventListener("change", (event) => dock.setVisible(event.matches))
+  return dock
+}

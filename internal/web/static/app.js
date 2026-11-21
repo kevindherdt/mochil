@@ -26,7 +26,7 @@ import { createSearchController } from "./search-controller.js?v=3";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
 import { createAppViewController } from "./app-view-controller.js?v=10";
-import { createDock } from "./dock.js?v=2";
+import { mountDock } from "./dock.js?v=3";
 import { createViewRoute } from "./view-route.js?v=6";
 import { registerServiceWorker } from "./register-sw.js?v=2";
 import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
@@ -61,13 +61,7 @@ let seriesCatalogue, authorCatalogue, continueCatalogue;
 createActivityMonitor({ document, $, escapeHTML, requestJSON });
 installViewportActionMenus({ document, window }); followKeyboard(window);
 
-const {
-  author,
-  bookmarkIcon,
-  bookMarkup,
-  installCoverFallbacks,
-  releaseCovers,
-} = createBookCards({ escapeHTML });
+const { author, bookmarkIcon, bookMarkup, installCoverFallbacks, releaseCovers } = createBookCards({ escapeHTML });
 const collectionsController = createCollections({
   document, $, $$, escapeHTML, requestJSON, bookMarkup, installCoverFallbacks, releaseCovers,
   createBoundedWindow, createContinuousPager,
@@ -100,15 +94,9 @@ const homeRequests = createRequestCache(requestJSON), homeRails = createHomeRail
 createCardTint({ root: document.body });
 const jumpBackIn = homeRails.jumpBackIn;
 const mediaNavigator = createMediaSectionNavigator($("#media-alphabet"));
-const videoLibrary = createDeferredVideoController({
-  document,
-  $,
-  escapeHTML,
-  requestJSON: homeRequests.json,
+const videoLibrary = createDeferredVideoController({ document, $, escapeHTML, requestJSON: homeRequests.json,
   isLibraryVisible: libraryVisibility.isVisible,
-  setNavigation: (...args) => {
-    if (!$("#video-index").hidden) mediaNavigator.show(...args);
-  },
+  setNavigation: (...args) => { if (!$("#video-index").hidden) mediaNavigator.show(...args); },
 });
 // Home's rails live in a template, and the controllers below bind to elements inside it at construction.
 // Mounting it used to be a side effect of the reading dashboard; with that gone, a page reached those
@@ -116,15 +104,9 @@ const videoLibrary = createDeferredVideoController({
 // library under a "Opening the shelves…" line. Mount it before anything binds to it.
 mountDashboard(document);
 
-const audioLibrary = createDeferredAudioController({
-  document,
-  $,
-  escapeHTML,
-  requestJSON: homeRequests.json,
+const audioLibrary = createDeferredAudioController({ document, $, escapeHTML, requestJSON: homeRequests.json,
   isLibraryVisible: libraryVisibility.isVisible,
-  setNavigation: (...args) => {
-    if (!$("#audio-index").hidden) mediaNavigator.show(...args);
-  },
+  setNavigation: (...args) => { if (!$("#audio-index").hidden) mediaNavigator.show(...args); },
 });
 const deferredRoutes = createDeferredRouteControllers({
   document, $, $$, escapeHTML, requestJSON, libraryVisibility,
@@ -253,20 +235,14 @@ const viewController = createAppViewController({
 });
 viewController.bind();
 
-// The dock is the phone's version of the masthead: Home, Library, Activity, Settings, always at thumb height.
-const dock = createDock({
+// The dock is the phone's version of the masthead: Home, Library, Activity, Settings, at thumb height.
+const dock = mountDock({
   getView: () => viewController.current(),
   getLibrary: () => libraryState.selected(),
-  onPlace: (place) => {
-    if (place === 'home') viewController.show("dashboard");
-    else if (place === 'library') viewController.show("library");
-    else if (place === 'settings') deferredRoutes.openSettings();
-    else if (place === 'activity') $("#activity-toggle")?.click();
-    dock.sync();
-  },
+  go: (view) => viewController.show(view),
+  openSettings: () => deferredRoutes.openSettings(),
+  activity: () => $("#activity-toggle"),
 });
-dock.setVisible(window.matchMedia("(max-width: 760px)").matches);
-window.matchMedia("(max-width: 760px)").addEventListener("change", (event) => dock.setVisible(event.matches));
 viewRoute = createViewRoute({
   window,
   getView: () => viewController.current(),
