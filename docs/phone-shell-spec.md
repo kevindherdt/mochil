@@ -53,3 +53,35 @@ and the code disagree; the PDF is only used for things this file does not cover.
 - Whether `#/` lands on Library (with a Continue row) instead of the dashboard. The mock-ups have no Home.
 - What the heading says on a plain library page, where the pill already names it.
 - `?status=` on the library endpoint, so `In Progress · Unread · Audio Synced` can be real.
+
+## Where the last session stopped (21 Nov, 0.1.66)
+
+Done and deployed, measured at 390x844 unless noted:
+
+- Dock is `Library · Discover · Lyana AI · Notes · Settings`; Home is gone and Library is the landing page
+  (`#/` opens the last shelf, never the notes vault).
+- The document no longer scrolls: `body` is a `100dvh` flex column, the bar is row one, the dock is the last row
+  in normal flow, only `main` scrolls. Nothing is `position: fixed`, so the dock cannot move and Chrome's toolbar
+  cannot drag it off screen. Notes (`body.vault-reading`) keeps document scrolling on purpose.
+- Bar: pills row one, shelf name + search/sort/AI cluster row two. 131px -> 79px of chrome.
+- Pills sit in the bar (`#library-pills` is a child of `.masthead`, grid rows), one scrolling line; browse chips
+  and the A-Z index are one scrolling line each.
+- The bar's title/back are hidden on Home/Settings/Lyana (they were naming the last shelf you visited).
+- Cards and dock tightened: dock 50px with 20px glyphs and 10px labels.
+- `Match everything with TMDB` no longer renders on a shelf (gated behind `body[data-metadata-tools="1"]`).
+- No `N shows` count pill: `#status` carries messages only.
+
+Open, in the order worth doing:
+
+1. **Blank rounded strip between the A-Z row and the first card** (~130px). A real element, not padding. Find the
+   node (a `#library-tools` child or the status line) with `getBoundingClientRect` before changing any CSS.
+2. **Title-to-author gap inside cards still ~30px.** `min-height: 0` on the title/author did not land on the node
+   that holds the height; find the meta wrapper.
+3. **Status chips** `All · In Progress · Unread · Audio Synced · Light Novels` need `?status=` on the library
+   endpoint. Backend feature, not paint.
+4. **Cover status strip** (`72% read`, `FLAC`, `4K HDR · Direct Play`) is missing on our cards.
+5. TMDB bulk matching needs its Settings -> Library / metadata home.
+
+Trap found twice: `$("#shelf-title")`-style guards returning early skipped `libraryPills.render()` and left the
+pill row stale, and an edit that removed the `inHub` line threw `ReferenceError` inside the shelf change handler,
+which silently killed navigation. Both were caught by reading the browser console, not by the test suite.
