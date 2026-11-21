@@ -68,8 +68,14 @@ the sheet's height; still only while playing.
 **B6 — Reader settings sheet + Settings/Server (sheet 3, 6).** Tabs, rows, swatches; the settings sections as cards.
 *Check:* screenshots per tab.
 
-**B7 — Desktop pass** (sheets in `/mnt/data/DEV/app mockups/mochil/desktop web mockups/`, four images).
-Desktop is a *different shell*, not the phone shell widened:
+**B8 — Android TV** (sheets in `/mnt/data/DEV/app mockups/mochil/tv mockups/`, five images). Not started and not
+covered by this plan yet: the TV shell is Compose (`ui/Tv*.kt`), so it gets its own pass after the web shells — focus
+rings, 10-foot type sizes, poster wall density and the playback dock are the known pressure points there. Read those
+sheets before writing anything down; the plan gets its B8 section then.
+
+**B7 — Desktop web pass** (sheets in `/mnt/data/DEV/app mockups/mochil/desktop web mockups/`, four images).
+This is the desktop *web* version, not a desktop application: same server, same browser, a different shell because a
+mouse and 1440px of width are a different medium. It is a different shell, not the phone shell widened:
 
 - **Fixed left sidebar, ~196px**, dark teal, hairline divider: brand, then `Library · Discover · Lyana AI · Notes ·
   Settings / Server`, each an icon + label, the active one a teal pill with a left accent bar, and
