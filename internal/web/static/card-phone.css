@@ -1,0 +1,49 @@
+/* The card itself: boxed surface, inset cover, footer with progress and a status pill. */
+/* The mock-up keeps progress in the card body: a line of text, a thin bar, then a quiet pill. On a phone the
+   scrim over the artwork is wrong -- it covers the cover and hides the title art -- so the same foot is drawn
+   below it instead. */
+.book-foot {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  #library-view .cover-frame .cover-foot {
+    display: none;
+  }
+
+  #library-view .book-foot {
+    display: block;
+  }
+
+  #library-view .book-foot .cover-foot {
+    position: static;
+    inset: auto;
+    display: grid;
+    gap: 5px;
+    padding: 0;
+    background: none;
+    color: var(--text);
+  }
+
+  #library-view .book-foot .cover-foot-label {
+    color: var(--muted);
+    font: 400 var(--fs-12) / 1.25 "Source Sans", "Segoe UI", sans-serif;
+  }
+
+  #library-view .book-foot .cover-foot-bar {
+    height: 3px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--line) 70%, transparent);
+    box-shadow: none;
+  }
+
+  #library-view .book-foot .cover-foot-bar::after {
+    background: var(--accent);
+  }
+
+  /* The card closes with the type/state pill, as the mock-ups draw it. */
+  #library-view .book-tag {
+    justify-self: start;
+    margin-top: 2px;
+  }
+}
