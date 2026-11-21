@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.76",
+   "date": "2026-11-21",
+   "changes": [
+    "The Notes button opens a notes shelf again. It recognised one by its library id alone, so a vault saved under any other name (obsidian, journal, notes-2026) was not a note shelf: the tap did nothing, silently. The library kind decides now, and a tap with no notes shelf says so instead of leaving you looking at the same screen."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.75",
    "date": "2026-11-21",
    "changes": [

@@ -47,3 +47,12 @@ test('the dock gets live getters, so a shelf added later is seen', () => {
   visible = [{ id: 'books', name: 'Books' }]
   assert.deepEqual(places.notesShelves(), [])
 })
+
+// The Notes button used to look at the library's id only, so a vault whose id was "obsidian" (or "journal") was not
+// a note shelf at all: the tap opened "", nothing happened, and the dock never lit up. The kind decides.
+test('a vault is a note shelf whatever its id is called', () => {
+  assert.equal(isNotesShelf({ id: 'obsidian', kind: 'vault' }), true)
+  assert.equal(isNotesShelf({ id: 'journal', kind: 'documents' }), true)
+  assert.equal(isNotesShelf({ id: 'books', kind: 'books' }), false)
+  assert.deepEqual(noteShelves([{ id: 'obsidian', kind: 'vault', name: 'Obsidian' }, { id: 'books', kind: 'books' }]), [['obsidian', 'Obsidian']])
+})

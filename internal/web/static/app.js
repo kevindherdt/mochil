@@ -1,4 +1,4 @@
-import { dockShelves } from "./shelf-targets.js?v=1";
+import { dockShelves } from "./shelf-targets.js?v=2";
 import { createBookCards } from "./book-cards.js?v=43";
 import { openSettingsWhenEmpty } from "./first-run.js?v=1";
 import { createCollections } from "./collections.js?v=22";

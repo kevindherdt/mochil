@@ -1,7 +1,7 @@
 // The design's top row is a line of library pills -- Books, Audiobooks, TV & Movies, Music, Manga -- with the
 // active one filled and no chevron anywhere. The dropdown we shipped is the old button, so on a phone the
 // libraries become pills instead of a menu.
-import { isNotesShelf } from './shelf-targets.js?v=1'
+import { isNotesShelf } from './shelf-targets.js?v=2'
 
 const KIND_ICON = {
   books: '<path d="M5 5h4v14H5zM11 5h4v14h-4zM17 6l3 13-3 1-3-13z" />',

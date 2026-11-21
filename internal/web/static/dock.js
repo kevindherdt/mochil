@@ -62,7 +62,14 @@ export function createDock({ document: doc = globalThis.document, window: win = 
     // A second tap closes the list; it must not also open the first vault behind it.
     if (existing) { existing.remove(); return }
     if (shelves.length <= 1) {
-      open(shelves[0]?.[0] || notesLibrary() || '')
+      const target = shelves[0]?.[0] || notesLibrary() || ''
+      // A tap that opens nothing is the worst answer: say why instead of leaving the screen where it was.
+      if (!target) {
+        const status = doc.getElementById('status')
+        if (status) status.textContent = 'No notes shelf is set up yet. Add one in Settings, Libraries.'
+        return
+      }
+      open(target)
       return
     }
     const picker = doc.createElement('div')
