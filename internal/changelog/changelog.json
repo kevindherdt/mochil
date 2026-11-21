@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.83",
+   "date": "2026-11-21",
+   "changes": [
+    "A card now shows reading two ways only: the strip on the cover while you are part-way in, and one small green tick once the book is finished. The To read and In progress pills are gone from under the author, because a shelf where almost every card is unread was carrying a pill that said the same thing on every one.",
+    "An unfinished book that was parked or dropped still says so under the author, since the cover has no way to show that."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.82",
    "date": "2026-11-21",
    "changes": [

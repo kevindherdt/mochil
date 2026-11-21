@@ -4,17 +4,24 @@ import { readFile } from 'node:fs/promises'
 
 const source = await readFile(new URL('../static/book-cards.js', import.meta.url), 'utf8')
 
-// The card follows the mock-up: the foot of the cover says how far in you are, and the pill under the author
-// carries only what the cover cannot -- a recording, or "To read" for a book nobody has opened. The state is
-// never printed twice (the card used to say "Started" on the cover and "In progress" underneath it). The rule is
-// read from the source because importing the module needs the browser factory it is wrapped in.
-test('every card carries a pill, and the cover carries the percentage', async () => {
-  // The sheet has a pill on every card: a row where some cards have one reads as a rendering fault. The cover
-  // strip keeps the reading position ("72% read"), the pill keeps one word.
+// The card shows a reading state two ways, and only two: the strip on the cover while you are part-way in, and a
+// small green tick once the book is finished. Nothing is printed for "nobody has opened this" -- that is the
+// default state of a shelf, and a pill on every unread card is noise (his ruling, 21 Nov). The rule is read from
+// the source because importing the module needs the browser factory it is wrapped in.
+test('a card words the states the cover cannot show, and stays quiet otherwise', async () => {
   assert.match(source, /if \(book\?\.read_along\) return 'Narrated'/)
-  assert.match(source, /if \(state\.finished\) return 'Read'/)
-  assert.match(source, /if \(state\.label\) return 'In progress'/)
-  assert.match(source, /return 'To read'/)
+  assert.match(source, /if \(status === 'on_hold'\) return 'On hold'/)
+  assert.match(source, /if \(status === 'dropped'\) return 'Dropped'/)
+  assert.doesNotMatch(source, /return 'To read'/)
+  assert.doesNotMatch(source, /return 'In progress'/)
+  assert.doesNotMatch(source, /return 'Read'/)
+  assert.doesNotMatch(source, /return 'Unread'/)
+})
+
+test('a finished book carries one small tick instead of a full-width strip', async () => {
+  assert.match(source, /function finishedMark\(book\)/) // eslint-disable-line no-useless-escape
+  assert.match(source, /if \(state\.finished\) return ''/)
+  assert.match(source, /aria-label="Finished"/)
 })
 
 // A book opened once sits at a fraction of a percent; a bar at that width is a sliver that reads as a bug.
@@ -33,4 +40,10 @@ test('series cards use the same card language as single books', async () => {
   const css = await readFile(new URL('../static/card-shell.css', import.meta.url), 'utf8')
   assert.match(css, /\.series-card \.cover-frame\s*\{[^}]*border-radius/)
   assert.match(css, /\.series-card p\s*\{[^}]*border-radius: var\(--r-pill/)
+})
+test('the finished tick is small, round and out of the progress strip', async () => {
+  const css = await readFile(new URL('../static/card-surface.css', import.meta.url), 'utf8')
+  assert.match(css, /\.cover-done\s*\{/)
+  assert.match(css, /width: 18px/)
+  assert.match(css, /border-radius: 50%/)
 })
