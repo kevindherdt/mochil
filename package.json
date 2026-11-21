@@ -6,6 +6,7 @@
   "scripts": {
     "tokens:gen": "node scripts/gen-tokens.mjs",
     "tokens:check": "node scripts/gen-tokens.mjs --check",
+    "test:layout-gate": "node scripts/layout-gate.mjs",
     "test:frontend": "node --test internal/web/static_test/*.test.mjs",
     "test:browser": "node scripts/browser-smoke.mjs",
     "test:browser:playlists": "node scripts/browser-playlist-smoke.mjs",

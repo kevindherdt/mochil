@@ -5,19 +5,20 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Next action
 
-**Phase 0.2 — Playwright × 3 engines + the cross-engine layout gate against legacy.**
-1. `npx playwright install --with-deps chromium firefox webkit` in this sandbox (currently empty —
-   `~/.cache/ms-playwright` had nothing on 21 Nov 2026).
-2. Write a Playwright spec (e.g. `scripts/layout-gate.spec.mjs` or under a new `e2e/` dir) against the **legacy** UI on
-   the dev box (`http://192.168.50.13:8099`, vault `mochil local account`): dock flush at 390×844 in all three
-   engines (the Firefox regression from 0.1.86 is the regression test), header height at the hub, first-cover offset,
-   nothing clipped on `#/settings`. Run it in Chromium, Firefox and WebKit.
-3. Wire it into `.github/workflows/ci.yml` as its own step/job, `playwright install --with-deps chromium firefox
-   webkit`.
-4. Tick 0.2, move to 0.3 (Go contract fixtures).
+**Phase 0.3 — Go contract fixtures for the 10 most-used endpoints.**
+1. Write a Go test helper that seeds `internal/*` stores with fixture data and calls the real HTTP handlers, writing
+   the JSON response to `contracts/api/<endpoint>.json` (extends the existing `contracts/` dir pattern, e.g.
+   `contracts/annotation_interop.json`).
+2. Cover: `/api/books`, `/api/authors`, `/api/collections`, `/api/audio`, `/api/video-details`, `/api/reading`,
+   `/api/accounts`, `/api/version`, library list, modules.
+3. These fixtures are what let Phase 1's web tests validate zod schemas against real server shapes without a live
+   server, and what lets `layout-gate.mjs`'s header-height/first-cover checks run with real data in CI (currently
+   skipped there — see 0.2's evidence below).
+4. Tick 0.3, move to 0.4 (contrast checker) or 0.5 (palette migration table — likely trivial now, see 0.2 log: the
+   alias table was already captured verbatim into `design/tokens.json.legacyPaletteMap` during 0.1, so 0.5 may just
+   need a one-line confirmation + checkbox, not new work).
 
-0.1 is done (see log below) — do not redo it. If you need to retune a theme colour or the scale, edit
-`design/tokens.json` and run `npm run tokens:gen`, then `npm run tokens:check` before committing.
+0.1 and 0.2 are done (see log below) — do not redo them.
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -32,8 +33,8 @@ same commit as every slice. Newest information at the top of each section.
 
 ### Phase 0 — Foundations (legacy still ships)
 - [x] 0.1 tokens.json + generator; legacy CSS and Kotlin themes generated from it
-- [ ] 0.2 Playwright chromium + firefox + webkit installed in this sandbox
-- [ ] 0.2 Layout gate written against legacy: dock flush at 390×844, header height, first-cover offset, nothing clipped
+- [x] 0.2 Playwright chromium + firefox + webkit installed in this sandbox
+- [x] 0.2 Layout gate written against legacy: dock flush at 390×844, header height, first-cover offset, nothing clipped
 - [ ] 0.3 Go contract fixtures for the 10 most-used endpoints (`/api/books`, `/api/authors`, `/api/collections`,
       `/api/audio`, `/api/video-*`, `/api/reading`, `/api/accounts`, `/api/version`, libraries, modules)
 - [ ] 0.4 `scripts/contrast-check.mjs` (WCAG AA for every theme)
@@ -84,6 +85,29 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Slice evidence log (newest first)
 
+- **21 Nov 2026 — Phase 0.2, `scripts/layout-gate.mjs` + CI `layout-gate` job.** Installed Playwright's Chromium,
+  Firefox and WebKit in this sandbox (`~/.cache/ms-playwright` was empty before). Wrote one script with two kinds of
+  check: a **mechanism** check that replaces `window.visualViewport` with a fake (height 780) via `addInitScript`
+  before any app script runs, then asserts the phone frame's body height and the dock's position follow it — this is
+  a deterministic, engine-independent regression test for the exact shape of the 0.1.86 Firefox bug (law L8), since
+  Playwright cannot emulate Firefox Android's real bottom-bar chrome; and a **visible** check against the real,
+  unmocked viewport (dock flush with the bottom, Settings heading not clipped above the header or below the dock).
+  Header-height/first-cover checks run only when a library pill exists, skip cleanly otherwise.
+  **Verified against the real dev box** (`http://192.168.50.13:8099`, session cookie from the vault login rather than
+  a password in a shell var — `MOCHIL_SESSION_COOKIE` is a supported auth mode now, alongside `OPDSHELF_USERNAME`/
+  `OPDSHELF_PASSWORD`): all three engines OK, including the header-height check against the real library (no SKIP).
+  **Bug found and fixed in the gate itself before it was trustworthy:** the Settings-not-clipped check first reported
+  false failures in all three engines — `document.querySelector("#settings-back")` returns the element even while it
+  carries the `hidden` attribute (outside a sub-panel), so `||` never fell through to the real heading; fixed by
+  picking the first *visible* candidate (non-zero `getBoundingClientRect`) instead of the first DOM match.
+  **CI wiring reproduced locally end to end**, not just written and hoped: built `mochil:layout-gate`, booted it on
+  ephemeral volumes exactly like `install-smoke.sh`, created an account via the real `/setup` CSRF flow, ran
+  `node scripts/layout-gate.mjs` against it — all three engines OK, header/first-cover SKIP (no library on a fresh
+  install, as expected and documented). Added the `layout-gate` CI job (own job, builds the image, boots it, creates
+  the account, runs all three engines) and `npm run test:layout-gate`. Not yet done: this CI job has not seen a real
+  GitHub Actions run (only reproduced locally); header/first-cover coverage in CI needs Phase 0.3's fixtures or a
+  seeded library step.
+
 - **21 Nov 2026 — Phase 0.1, `design/tokens.json` + `scripts/gen-tokens.mjs`.** Extracted real values from
   `theme-tokens.css` (4 canonical themes: `mochil`/Ember, `kiln`/Deep Teal (reference), `magenta-cream`, `eink`, each
   dark+light) and the legacy alias table from `theme-controller.js` (dusk/twilight/tide/manjaro/material/nocturne →
@@ -97,9 +121,9 @@ same commit as every slice. Newest information at the top of each section.
   asset-versions hash bump for `design-tokens.css?v=3→4` across all 7 HTML entry points, re-recorded); Android
   `:app:compileDirectDebugKotlin` BUILD SUCCESSFUL. No container deploy needed — `design-tokens.css`'s generated
   bytes are functionally identical to what 0.1.86 already serves, and the Kotlin change isn't shipped until the next
-  Android release. Not yet done: the gallery, the 3-engine layout gate, and the TV theme file (TV reuses
-  `MochilTheme`/`asCinema()`, confirmed no separate `TvTheme.kt` exists, so Phase 5 A0 has nothing extra to parity
-  here — only B8's own TV-scale tokens are new work).
+  Android release. Not yet done: the gallery, and the TV theme file (TV reuses `MochilTheme`/`asCinema()`, confirmed
+  no separate `TvTheme.kt` exists, so Phase 5 A0 has nothing extra to parity here — only B8's own TV-scale tokens are
+  new work).
 
 ## Later (ideas that must not interrupt the current slice)
 
