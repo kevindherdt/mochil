@@ -212,35 +212,43 @@ body.library-hub-open #library-view > * {
     margin: 8px 2px 2px;
   }
 
-  /* The grid/list switch belongs beside the shelf's name, where the sheet puts its controls -- inside the chip row
-     it scrolled away with the chips and read as one more destination. */
-  #library-view .shelf-actions {
-    grid-column: 2;
-    grid-row: 1 / span 2;
+  /* One layout switch, not two: tapping it shows the other layout, and it carries the glyph of the one you are in.
+     It sits in the bar with the search icon, in the order the sheet uses -- search, layout, then AI. */
+  #view-menu {
     display: flex;
-    align-items: center;
-    gap: 2px;
   }
 
-  #library-view .shelf-actions .layout-toggle {
-    display: flex;
-    gap: 2px;
-  }
-
-  #library-view .shelf-actions .layout-toggle button {
-    width: 40px;
-    height: 40px;
+  #view-menu > button {
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
     border: 0;
     border-radius: var(--r-10);
     background: 0 0;
     color: var(--muted);
+    cursor: pointer;
   }
 
-  #library-view .shelf-actions .layout-toggle button[aria-pressed="true"] {
-    background: var(--raised);
-    color: var(--text);
+  #view-menu > button[aria-pressed="true"] {
+    color: var(--accent);
+  }
+
+  #view-menu .glyph-list {
+    display: none;
+  }
+
+  #view-menu > button[aria-pressed="true"] .glyph-covers {
+    display: none;
+  }
+
+  #view-menu > button[aria-pressed="true"] .glyph-list {
+    display: block;
+  }
+
+  /* The grid/list switch used to live beside the shelf's name; that slot is empty now. */
+  #library-view .shelf-actions {
+    display: none;
   }
 
   #library-view .shelf-title {

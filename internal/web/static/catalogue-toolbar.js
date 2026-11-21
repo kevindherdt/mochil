@@ -46,11 +46,20 @@ export function createCatalogueToolbar({
     $("#series-layout").value = getSeriesLayout();
     $("#item-layout").value = getItemLayout();
     const layout = activeLayout();
-    $("#view-menu")
-      .querySelectorAll("[data-layout]")
-      .forEach((button) =>
-        button.setAttribute("aria-pressed", String(button.dataset.layout === layout)),
-      );
+    const buttons = $("#view-menu").querySelectorAll("[data-layout]");
+    // One switch: the button names the layout it would give you, and shows the glyph of the one you are in. The
+    // two-button group this replaced is kept working for anything still mounting that shape.
+    if (buttons.length === 1) {
+      const [toggle] = buttons;
+      const target = layout === "list" ? "covers" : "list";
+      toggle.dataset.layout = target;
+      toggle.setAttribute("aria-pressed", String(layout === "list"));
+      toggle.setAttribute("aria-label", target === "list" ? "Show as list" : "Show covers");
+      return;
+    }
+    buttons.forEach((button) =>
+      button.setAttribute("aria-pressed", String(button.dataset.layout === layout)),
+    );
   }
 
   function chooseLayout(value) {

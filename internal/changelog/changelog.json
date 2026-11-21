@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.71",
+   "date": "2026-11-21",
+   "changes": [
+    "Grid and list are one button again, in the bar beside search, in the order the design uses: search, layout, then the activity dot. It shows the layout you are in and swapping it is a single tap; the two-button group it replaces read as two settings instead of one switch."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.70",
    "date": "2026-11-21",
    "changes": [
