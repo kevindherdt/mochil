@@ -40,10 +40,21 @@ export function createDock({ document: doc = globalThis.document, onPlace, getVi
     if (library) library.setAttribute('aria-label', shelf ? `Library, ${shelf}` : 'Library')
   }
 
-  function setVisible(visible) {
-    nav.hidden = !visible
+  // The player bar is placed on the dock's top edge, so the dock publishes its own height rather than anyone
+  // guessing a number that drifts the moment the safe-area inset changes.
+  function measure() {
+    const height = nav.hidden ? 0 : Math.round(nav.getBoundingClientRect().height)
+    doc.documentElement.style.setProperty('--dock-h', `${height}px`)
   }
 
+  function setVisible(visible) {
+    nav.hidden = !visible
+    measure()
+  }
+
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measure).observe(nav)
+
   sync()
-  return { sync, setVisible }
+  measure()
+  return { sync, setVisible, measure }
 }
