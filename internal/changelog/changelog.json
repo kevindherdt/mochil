@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.86",
+   "date": "2026-11-21",
+   "changes": [
+    "The dock no longer sits half behind the browser on Firefox. Firefox for Android keeps its own navigation bar at the bottom of the screen and lays the page out behind it, so a screen-sized frame built from 100dvh ran on underneath the browser and pushed the dock down with it. The frame now takes its height from the visual viewport, which is the only height both engines agree on, and the dock steps up by any strip the browser covers."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.85",
    "date": "2026-11-21",
    "changes": [

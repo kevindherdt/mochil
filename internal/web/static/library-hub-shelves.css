@@ -222,7 +222,9 @@
   body:not(.vault-reading) {
     display: flex;
     flex-direction: column;
-    height: 100dvh;
+    /* The visible height, published by dock.js from the visual viewport, with 100dvh as the pre-script fallback.
+       dvh alone put the dock behind Firefox Android's bottom navigation bar while Chrome drew it cleanly. */
+    height: var(--visible-height, 100dvh);
     min-height: 0;
     overflow: hidden;
   }

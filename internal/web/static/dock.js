@@ -134,6 +134,24 @@ export function createDock({ document: doc = globalThis.document, window: win = 
   function measure() {
     const height = nav.hidden ? 0 : Math.round(nav.getBoundingClientRect().height)
     doc.documentElement.style.setProperty('--dock-h', `${height}px`)
+    measureHiddenBottom()
+  }
+
+  // How much of the visible page the browser's own furniture covers at the bottom. Firefox Android puts its
+  // navigation bar at the bottom of the screen and lays out the page behind it, so a dock pinned to `bottom: 0`
+  // ends up half under the browser chrome while Chrome (toolbar at the top, gesture bar in the safe area) draws it
+  // clean. The visual viewport knows the real visible edge in both; the layout viewport does not.
+  function measureHiddenBottom() {
+    const viewport = window.visualViewport
+    const hidden = viewport
+      ? Math.max(0, Math.round(window.innerHeight - (viewport.offsetTop + viewport.height)))
+      : 0
+    doc.documentElement.style.setProperty('--dock-bottom', `${hidden}px`)
+    // The phone shell is a fixed frame exactly one screen tall, and `100dvh` is not the same number in every
+    // browser: Firefox Android keeps its navigation bar at the bottom and reports the large viewport, so the frame
+    // ran on behind the browser's own toolbar and the dock surfaced half-covered while the top of the page got
+    // clipped. The visual viewport is the only measurement both engines agree on.
+    if (viewport) doc.documentElement.style.setProperty('--visible-height', `${Math.round(viewport.height)}px`)
   }
 
   function setVisible(visible) {
@@ -142,6 +160,10 @@ export function createDock({ document: doc = globalThis.document, window: win = 
   }
 
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measure).observe(nav)
+  // The hidden strip changes as the browser's bar slides away on scroll, so follow the visual viewport too.
+  window.visualViewport?.addEventListener('resize', measureHiddenBottom)
+  window.visualViewport?.addEventListener('scroll', measureHiddenBottom)
+  window.addEventListener('resize', measureHiddenBottom)
 
 
   /** A module can be switched on after boot (the availability check is a request), so the places can change. */

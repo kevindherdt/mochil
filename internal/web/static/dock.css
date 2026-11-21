@@ -5,7 +5,11 @@
   z-index: 70;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* Not `bottom: 0`: on a browser whose own toolbar sits at the bottom of the screen (Firefox Android draws its
+     navigation bar there), the layout viewport is taller than the visible page, so a fixed bar at 0 lands under the
+     browser's furniture. dock.js publishes how much of the viewport is hidden and the bar steps up by exactly that;
+     in a browser that overlays nothing the value is 0 and nothing moves. */
+  bottom: var(--dock-bottom, 0px);
   display: flex;
   align-items: stretch;
   gap: 2px;
@@ -61,7 +65,7 @@ body:has(.dock:not([hidden])) main {
    its rounded corners, instead of stacking two separate floating bars at the bottom of a phone. */
 @media (max-width: 760px) {
   body:has(.dock:not([hidden])) .audio-player:not([hidden]):not(.expanded) {
-    bottom: var(--dock-h, 72px);
+    bottom: calc(var(--dock-bottom, 0px) + var(--dock-h, 72px));
     border-radius: var(--r-16) var(--r-16) 0 0;
     box-shadow: 0 -12px 26px #0003;
   }
@@ -82,7 +86,7 @@ body:has(.dock:not([hidden])) main {
   position: fixed;
   z-index: 71;
   right: 8px;
-  bottom: calc(var(--dock-h, 72px) + 8px);
+  bottom: calc(var(--dock-bottom, 0px) + var(--dock-h, 72px) + 8px);
   display: grid;
   gap: 2px;
   min-width: 180px;
