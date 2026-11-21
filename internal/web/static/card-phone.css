@@ -76,9 +76,29 @@
     pointer-events: none;
   }
 
-  /* Five children now (cover, title, series, meta, foot): the foot absorbs the slack, so the state line sits on
-     the same baseline in every card of a row instead of drifting down on cards that also have a series line. */
+  /* Nothing absorbs slack any more: the card ends where the pill ends. The 1fr row that used to swallow the
+     leftover height is what left a band of card under the pill. */
   #library-view .book-grid .book:not(.book-list-item) {
-    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-rows: none;
+    row-gap: 3px;
+  }
+
+  /* One pill height on every card, so a row of cards reads as a row. */
+  #library-view .book-tag {
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 8px;
+    font-size: 11px;
+    line-height: 1;
+  }
+
+  /* A title is two lines, never more: a long name clamps instead of pushing the author and the pill down. */
+  #library-view .book-grid .book strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    min-height: 0;
   }
 }

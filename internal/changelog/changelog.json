@@ -2,6 +2,16 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.79",
+   "date": "2026-11-21",
+   "changes": [
+    "A card ends where its pill ends: the spare row of height that used to sit under the badge is gone.",
+    "Every card carries the same pill height, so a row of them lines up.",
+    "A title is two lines at most: a long name clamps instead of pushing the author and the pill down the card."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.78",
    "date": "2026-11-21",
    "changes": [
