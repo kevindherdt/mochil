@@ -30,7 +30,15 @@ in this file, it is not part of the overhaul.
 4. **Header, phone.** Row 1: pills, 34px tall, 8px gaps, one scrolling line, active = filled accent.
    Row 2: title + count on the left, `search` then `layout` then `AI` on the right, all 38px targets. The pill row
    and this row together must fit in 96px (measured: 43 + 48 today — 9px to lose).
-5. **Card anatomy.** Cover (2:3, radius 12) → title → author → one pill. On the artwork: reading strip only
+5. **Card families — three, not nine** (his ruling, 21 Nov):
+   - **Book family** (Books, Light Novels, Manga, Comics, Storyteller, Texts/Testbooks, Audiobooks): cover 2:3 →
+     title → author → one pill. Audiobooks use the same card as books; Storyteller *is* audiobooks, not a separate
+     design.
+   - **Video family** (Movies, TV Series): the same anatomy with a 16:9 still and the format strip on the artwork
+     (`1080p · Direct Play`), then title and one metadata line. Movies and series share one card.
+   - **Music** (Music, Podcasts): its own card, because album art is square and rarely exists at 2:3 — square art,
+     title, artist, and the format strip (`FLAC`) on the artwork. No 2:3 crop, ever.
+   Card anatomy, in detail: cover (2:3, radius 12) → title → author → one pill. On the artwork: reading strip only
    (`72% read` + 3px bar) or format strip (`FLAC`, `4K · Direct Play`). `Vol. N` plate top-right when the book has a
    series index. No `⋯` on the artwork (list layout keeps it). Every card in a row: same text block height, so the
    pill is on one line.
