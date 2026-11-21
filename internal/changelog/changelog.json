@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.69",
+   "date": "2026-11-21",
+   "changes": [
+    "The phone's shelf opens with its name and its size, the way the design sheet does: 'Library', then '6 items', then the sort control. The heading was switched off at phone width because the pill row also names the library, which left the top of the page as an unlabelled stack of chip rows.",
+    "The bar no longer repeats that name. There is one heading instead of two."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.68",
    "date": "2026-11-21",
    "changes": [
