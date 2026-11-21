@@ -1,6 +1,7 @@
 // Home is what is next: Jump back in, what you are on hold for, and the two continue rails.
 // Finished books are one button away on Continue reading, and the library filters them properly.
 export const dashboardHTML = `
+  <section class="home-hero" id="home-hero" hidden></section>
   <section class="jump-rail" id="jump-rail" hidden>
     <header><h2>Jump back in</h2><b class="rail-count" id="jump-count"></b></header>
     <div class="jump-track" id="jump-track"></div>
