@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.74",
+   "date": "2026-11-21",
+   "changes": [
+    "The teal palette is the one on the sheets now: a nearly-black teal ground, cards a shade above it, and a cyan that glows against both, replacing the slate greys.",
+    "Bars and dividers are gone as hard lines. The screen is one continuous gradient from the top of the page to the dock, and the top bar and dock are transparent over it, so nothing cuts a seam across the background. Hairlines on lists stay, but as a hint of teal rather than a drawn line."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.73",
    "date": "2026-11-21",
    "changes": [
