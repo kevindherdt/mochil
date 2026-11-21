@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { dismissRequest, kindFamily, kindIcon, jumpCardHTML, jumpDetail, jumpItemHTML, kindLabel, mergeJumpItems } from '../static/jump-back-in.js'
+import { dismissRequest, kindFamily, kindIcon, jumpCardHTML, jumpDetail, jumpItemHTML, kindLabel, mergeJumpItems, progressRows } from '../static/jump-back-in.js'
 
 const escapeHTML = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
 const book = (id, at, extra = {}) => ({ id, library_id: 'b', library_kind: 'books', title: id, authors: ['A'], cover_url: '/c', read_url: '/r/' + id, fraction: 0.5, updated_at: at, ...extra })
@@ -194,4 +194,13 @@ test('every kind of library has its own icon and a strong colour whose text read
   const icons = new Set()
   for (const kind of ['books', 'lightnovels', 'manga', 'comics', 'movies', 'tv', 'anime', 'music', 'audiobooks', 'podcasts']) icons.add(kindIcon({ library_kind: kind }))
   assert.equal(icons.size, 10)
+})
+
+// Bug: /api/reading answers a bare array while the video and audio endpoints answer { data: [...] }. Reading
+// only .data threw away every book, so Home said "nothing to jump back into" on a shelf of started books.
+test('progress rows are read whether the endpoint wraps them or not', () => {
+  assert.deepEqual(progressRows([{ id: 'a' }, { id: 'b' }]).map(r => r.id), ['a', 'b'])
+  assert.deepEqual(progressRows({ data: [{ id: 'c' }] }).map(r => r.id), ['c'])
+  assert.deepEqual(progressRows(null), [])
+  assert.deepEqual(progressRows({ error: 'nope' }), [])
 })

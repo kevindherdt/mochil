@@ -88,6 +88,16 @@ export function jumpItemHTML(entry, escapeHTML) {
 }
 
 /** The row on Home that mixes everything in progress. Opening a video or audio card presses the matching card in the lanes below, which already know how to start it. */
+/**
+ * The rows a progress endpoint handed back. Most of them answer `{ data: [...] }`, but /api/reading answers a
+ * bare array — reading only `.data` silently turned "three books in progress" into "nothing to continue",
+ * which is why Home looked empty on a shelf full of started books.
+ */
+export function progressRows(result) {
+  if (Array.isArray(result)) return result
+  return Array.isArray(result?.data) ? result.data : []
+}
+
 export function createJumpBackIn({ document, $, escapeHTML, requestJSON, isLibraryVisible, releaseCovers, installCoverFallbacks }) {
   let request = 0, undoTimer
   let shown = new Map()
@@ -108,7 +118,7 @@ export function createJumpBackIn({ document, $, escapeHTML, requestJSON, isLibra
     const mine = ++request
     const section = $('#jump-rail'), track = $('#jump-track')
     if (!section || !track) return
-    const get = url => requestJSON(url).then(result => (Array.isArray(result?.data) ? result.data : []), () => [])
+    const get = url => requestJSON(url).then(progressRows, () => [])
     const [books, videos, audios] = await Promise.all([
       get('/api/reading?limit=6'), get('/api/video-progress'), get('/api/audio-progress'),
     ])

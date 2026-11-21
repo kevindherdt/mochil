@@ -1,7 +1,7 @@
 import { createBookCards } from "./book-cards.js?v=37";
 import { openSettingsWhenEmpty } from "./first-run.js?v=1";
 import { createCollections } from "./collections.js?v=22";
-import { createJumpBackIn } from "./jump-back-in.js?v=24";
+import { createJumpBackIn } from "./jump-back-in.js?v=25";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=20";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
 import { mountDashboard } from "./dashboard-template.js?v=12";
@@ -234,6 +234,10 @@ const viewController = createAppViewController({
   updateLayout: () => shellLayout.updateStickyMetrics(),
 });
 viewController.bind();
+
+// The view controller loads Home's rails when the view *changes*. A reader who opened the app on Home saw an
+// empty page until they navigated away and back, because nothing loaded them for the first render.
+if (viewController.current() === "dashboard") homeRails.load();
 
 // The dock is the phone's version of the masthead: Home, Library, Activity, Settings, at thumb height.
 const dock = mountDock({
