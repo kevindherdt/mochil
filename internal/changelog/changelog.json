@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.81",
+   "date": "2026-11-21",
+   "changes": [
+    "The shelf name, its count, the sort control and the two icons are one line again. The sort dropdown had its own row under the count, which on a phone made the heading 114px tall and pushed the first cover down by 70px."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.80",
    "date": "2026-11-21",
    "changes": [
