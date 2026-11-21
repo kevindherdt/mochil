@@ -112,33 +112,17 @@ export function createCatalogueToolbar({
   if (backButton) backButton.onclick = () => libraryHub.show();
 
   function syncMasthead() {
-    // Five stylesheets have opinions about this row. Inline styles end the argument: title grows, actions sit right.
-    const bar = globalThis.document?.querySelector?.(".masthead");
-    const actions = bar?.querySelector?.(".masthead-actions");
-    const title = mastheadTitle;
-    // The bar was shrink-wrapping to its contents (~143px of a 390px screen), which is why auto margins had
-    // nothing to push against: everything sat in a narrow strip on the left.
-    if (bar) {
-      bar.style.width = "100%";
-      bar.style.justifyContent = "flex-start";
-      // Without wrapping, the chips could not leave the bar's single line no matter what basis they asked for.
-      bar.style.flexWrap = "wrap";
-    }
-    // The context row was 231px of the 390px bar even with nothing in it, so the actions could never reach the
-    // edge. An empty context row is not rendered at all.
-    const context = bar?.querySelector?.(".shell-context");
-    if (context) {
-      const empty = !(context.textContent || "").trim() && !context.querySelector?.("img, button:not([hidden])");
-      context.style.display = empty ? "none" : "";
-      // The chips row sat on the same flex line as the actions, so the auto margin could only push the search
-      // as far as the chips. The design puts the chips on their own line under the bar.
-      context.style.flexBasis = "100%";
-      context.style.order = "5";
-    }
-    if (actions) { actions.style.marginLeft = "auto"; actions.style.flex = "0 0 auto"; }
-    if (title) { title.style.flex = "1 1 auto"; title.style.minWidth = "0"; }
     const inHub = libraryHub.isOpen() || !libraryState.selected();
     if (backButton) backButton.hidden = inHub;
+    // The pill row is the library switcher, so it belongs to shelves only: on Home, Settings and Lyana there is
+    // nothing to switch between and the row was just a band of buttons floating over unrelated pages.
+    const pillsNav = globalThis.document?.getElementById?.("library-pills");
+    const view = getActiveView();
+    if (pillsNav) {
+      const offShelf = view === "dashboard" || view === "settings" || view === "hermes";
+      const tooFew = (pillsNav.querySelectorAll?.(".library-pill")?.length || 0) < 2;
+      pillsNav.hidden = offShelf || tooFew;
+    }
     if (mastheadTitle) {
       const shelf = libraryState.visible().find((library) => library.id === libraryState.selected());
       mastheadTitle.textContent = inHub ? "Library" : String(shelf?.name || "").trim();
@@ -147,6 +131,10 @@ export function createCatalogueToolbar({
 
   function renderShelfHead() {
     // The toolbar is exercised headless in the tests, where there is no document: go through the injected $.
+    // Both of these belong to the bar and the pill row, not to this heading. Rendering them after the guard meant
+    // any view without #shelf-title (video, audio, the hub) kept whatever the pills said last time.
+    libraryPills.render();
+    syncMasthead();
     const title = $("#shelf-title");
     const meta = $("#shelf-meta");
     if (!title || !meta) return;
@@ -156,8 +144,6 @@ export function createCatalogueToolbar({
     const name = view === "dashboard" ? "Home" : view === "settings" ? "Settings" : (option?.textContent || "").trim();
     title.textContent = name;
     // The menu knows how many items a shelf holds; the catalogue replaces this with the exact total once loaded.
-    libraryPills.render();
-    syncMasthead();
     const count = Number(option?.dataset?.count);
     meta.textContent = Number.isFinite(count) && count > 0 ? `${count} ${count === 1 ? "item" : "items"}` : "";
   }

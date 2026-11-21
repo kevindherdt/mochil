@@ -133,74 +133,250 @@ body.library-hub-open #library-view > * {
   }
 }
 
-/* The bar became a grid with named areas for the old selector, so the new title landed on the wrong side. On a
-   phone it is simply a flex row: back, name, then the actions. The shelf's big heading is gone below the bar
-   because the bar already names the shelf -- that heading was both a duplicate and an extra 47px of chrome. */
+/* The bar is a grid, not a flex row: three stylesheets had opinions about flex on these elements and the title kept
+   being squeezed to its ellipsis ("B...", "Lib..."), which is what made the phone's bar look nothing like the
+   design. A grid with explicit placement cannot be argued with by order/flex rules, and the chips get their own
+   row beneath the bar, exactly as the pill row appears in the design. */
 @media (max-width: 760px) {
   .masthead,
-  .masthead:not(.searching) {
-    display: flex;
+  .masthead:not(.searching),
+  .masthead.searching {
+    display: grid !important;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-auto-rows: auto;
     align-items: center;
-    gap: 6px;
+    column-gap: 8px;
+    row-gap: 0;
+    padding: 6px 10px;
   }
 
-  .masthead .masthead-title {
-    order: 1;
+  .masthead > .masthead-back {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
   }
 
-  .masthead .masthead-actions {
-    order: 3;
-    margin-left: auto;
+  .masthead > .masthead-title {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    max-width: none;
+    width: auto;
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .masthead .shell-context {
-    order: 4;
+  .masthead > .masthead-actions {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+    justify-self: end;
+    flex: 0 0 auto;
+  }
+
+  /* The bar's destination switcher is replaced by the pill row on a phone. */
+  .masthead > .shelf-switcher {
+    display: none;
+  }
+
+  /* Chips under the bar, full width -- the design's second row, not something squeezed into the bar. */
+  .masthead > .shell-context {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 2px 0 0;
+    padding: 0;
+  }
+
+  .masthead > .shell-context:not(:has(> :not([hidden]))) {
+    display: none;
   }
 
   body:has(#library-view:not([hidden])):not(.library-hub-open) #library-view .shelf-head {
     display: none;
   }
+
+  /* The hub replaced the catalogue; a still-mounted catalogue underneath it was leaving ~250px of empty band. */
+  body.library-hub-open #library-view {
+    display: none !important;
+  }
 }
 
 @media (max-width: 760px) {
-  /* The title takes the slack so the actions sit on the right edge, as the design's bar does. */
-  .masthead .masthead-title {
-    flex: 1 1 0%;
-    width: auto;
-    margin: 0 0 0 6px;
+  /* The active pill already says which library you are in, so the back arrow and the bar's copy of the name are
+     two ways of saying it a third and fourth time. Both go whenever the pill row is on screen. */
+  body:has(#library-pills:not([hidden])) .masthead > .masthead-back,
+  body:has(#library-pills:not([hidden])) .masthead > .masthead-title {
+    display: none;
   }
 
-  .masthead .masthead-actions {
+  /* With only the actions left the bar is a thin row instead of a 48px band with nothing in it. */
+  body:has(#library-pills:not([hidden])) .masthead {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    padding: 0 10px;
+    min-height: 40px;
+  }
+
+  body:has(#library-pills:not([hidden])) .masthead > .masthead-actions {
+    grid-column: 2;
+  }
+
+  /* The pill row is the switcher: one line, scrolled sideways, never wrapped into a stack of rows. */
+  .library-pills {
+    display: flex !important;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .library-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .library-pill {
     flex: 0 0 auto;
-    margin-left: 0;
+  }
+
+  /* Every chip group -- Discover/Series/Authors, All/Collections, the A-Z index -- is one scrolling line. They were
+     stacking into three rows of vertical space. */
+  .masthead > .shell-context,
+  .shell-context {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+
+  .shell-context::-webkit-scrollbar {
+    display: none;
+  }
+
+  .shell-context > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 }
 
 @media (max-width: 760px) {
-  /* The older grid rules for .masthead-actions kept winning the alignment; this selector outranks them, and the
-     title keeps its natural width so the actions are pushed to the right edge. */
-  .masthead.masthead > .masthead-title {
-    flex: 0 1 auto;
-    min-width: 0;
+  /* The row's display rule is important so it cannot be un-set by older stylesheets; that also defeated the
+     hidden attribute, which is how the app says "no pills on this page". */
+  .library-pills[hidden] {
+    display: none !important;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Three rows, top to bottom, in the order the design reads: the bar, the library pills, then the browse chips.
+     As separate containers they overlapped and drifted; as grid rows in one bar they stack predictably. */
+  .masthead > .library-pills {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 6px 0 2px;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
   }
 
-  .masthead.masthead > .masthead-actions {
+  .masthead > .library-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .masthead > .library-pills[hidden] {
+    display: none !important;
+  }
+
+  .masthead > .shell-context {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  /* The bar is no longer a fixed 48px strip: it grows to whatever rows it holds, so no row is clipped. */
+  body:has(.masthead > .library-pills:not([hidden])) .masthead {
+    height: auto !important;
+    min-height: 0;
+    max-height: none;
+    padding: 6px 10px 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Every browse chip -- Discover, Series, Authors, All, Collections -- is one scrolling line instead of two or
+     three stacked rows that ate the top third of the screen. */
+  .browse-controls {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+    padding: 0;
+  }
+
+  .browse-controls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .browse-controls > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* The bar reserved a second row for a context strip that holds only the audio head, which is empty on a book
+     shelf: 44px of blank bar. The browse chips have their own row in the page, so the strip is not needed. */
+  .masthead > .shell-context {
+    display: none !important;
+  }
+
+  /* Same treatment for the A-Z index: one slim scrolling line, not a block. */
+  .alphabet,
+  #library-view .alphabet {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    height: 30px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .alphabet::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  /* The chips live inside a destination rail that wraps them into rows; flattening the rail puts Discover, Series,
+     Authors, All and Collections on one scrolling line. */
+  .browse-controls > .publication-destinations,
+  .browse-controls > .destination-rail {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    gap: 8px;
+    overflow: visible;
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  .browse-controls > .publication-destinations > *,
+  .browse-controls > .destination-rail > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* The layout toggle is two icon buttons; it goes to the end of the same line rather than a row of its own. */
+  .browse-controls > .layout-toggle {
+    flex: 0 0 auto;
     margin-left: auto;
-    justify-self: end;
-  }
-}
-
-@media (max-width: 760px) {
-  /* Three separate stylesheets set flex/margin on these two elements and each won in turn. The bar's layout is
-     decided here, once, with the weight to make it stick: title grows, actions sit at the far edge. */
-  .masthead.masthead > .masthead-title {
-    flex: 1 1 auto !important;
-    min-width: 0;
-    margin-right: 8px;
-  }
-
-  .masthead.masthead > .masthead-actions {
-    flex: 0 0 auto !important;
-    margin-left: 0 !important;
   }
 }
