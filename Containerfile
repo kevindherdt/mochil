@@ -1,9 +1,17 @@
+FROM node:22-alpine AS webbuild
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
 FROM golang:1.26-alpine AS build
 WORKDIR /src
 RUN apk add --no-cache ca-certificates
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
+COPY --from=webbuild /internal/web/static/next ./internal/web/static/next
 # Bundle the web shell (hashed script + stylesheet); the server falls back to
 # the plain sources when this output is absent.
 RUN CGO_ENABLED=0 go run ./cmd/assetbuild

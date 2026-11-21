@@ -5,26 +5,25 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Next action
 
-**Phase 0 is closed** (see "Phase 0 closed" note at the top of the evidence log for the honest summary of what
-exists and what's explicitly deferred). **Start Phase 1** — read plan §4 and §9 first, this is the first slice that
-creates new user-facing surface, however small:
+**Phase 1 is underway** (scaffold + shell skeleton + /next/ serving done, see the evidence log entry below for
+exactly what that means and doesn't mean yet). Next:
 
-1. Scaffold `web/`: Vite, React 19, TypeScript strict, TanStack Router/Query/Virtual, Zustand, Radix UI, CSS Modules,
-   Lucide icons. No feature code yet — just the toolchain, building to `internal/web/static/next/` (gitignored).
-2. Wire the Node build stage into the three Containerfiles; serve `/next/` from the existing Go server (SPA
-   fallback, hashed-asset cache headers, `index.html` no-store).
-3. Enforce lint laws L1–L7 (stylelint + eslint rules) from the start, with a test that each rule actually fails on a
-   deliberate violation — a lint rule nobody has seen fail is not proven to work.
-4. Build `shell/`: `AppShell`, `PhoneShell`, `DesktopShell`, `Dock`, `Sidebar`, `PlayerSlot`, and
-   `useVisibleViewport` (the hook version of what `dock.js` does today — this is the thing `layout-gate.mjs`
-   already knows how to test, so port that test to the new app once the hook exists).
-5. Primitive set v1 (plan §4.3) and `/__gallery` with baseline screenshots in all three engines.
-6. First two real screens: **login** and **Settings → About** — chosen because they exercise auth, theming, the
-   shell and real data end to end with the smallest possible surface.
-7. Write `docs/rewrite-parity.md` (plan §12): inventory every user-visible legacy feature, grouped by screen, each
-   with the legacy test that covers it.
-8. **Stop before building any further feature screen and get Kevin to review the gallery on his phone** — this is
-   the cheapest point to change the primitives, before screens start depending on them.
+1. Enforce lint laws L1–L7 for real: stylelint + eslint config with the exact rules from plan §4.2, plus a test
+   per rule that deliberately violates it and confirms the linter catches it — not written yet, and the biggest
+   gap right now (nothing stops a screen from importing a `.module.css` today).
+2. Build the primitive set v1 (plan §4.3): start with `Page`, `Stack`, `Inline`, `Grid`/`MediaGrid`, `Button`,
+   `Card`, `Async`/`Skeleton`/`EmptyState`/`ErrorState` — the ones every later screen needs first. Add each one to
+   `/__gallery` in the same commit that adds it.
+3. `lib/http` exists; still needs the session-expiry path exercised against a real 401 (currently untested) and a
+   `useSession`/auth hook feature screens can read.
+4. Build the real `Dock`/`Sidebar`/`PlayerSlot` content (today `AppShell` takes `nav`/`player` as opaque slots with
+   nothing in them) and wire `ShellVariantProvider` + `useVisibleViewport` together at the app root (today they're
+   separate pieces, not yet composed into one working phone/desktop switch a human can see).
+5. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists; nothing has taken
+   the baseline shots yet).
+6. First two real screens: **login** and **Settings → About** (proves auth, theme, shell, data end to end).
+7. Write `docs/rewrite-parity.md` (plan §12).
+8. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -49,15 +48,17 @@ creates new user-facing surface, however small:
 - [x] 0.6 Kotlin card adopts the single-pill law (`PublicationItems.kt`, `BookCardTextTest.kt`)
 
 ### Phase 1 — Skeleton and design review
-- [ ] `web/` scaffold: Vite, React 19, TS strict, TanStack Router/Query/Virtual, Zustand, Radix, CSS Modules, Lucide
+- [x] `web/` scaffold: Vite, React 19, TS strict, TanStack Router/Query/Virtual, Zustand, Radix, Lucide
 - [ ] Lint laws L1–L7 enforced (stylelint + eslint rules, with tests that the rules actually fail on a violation)
-- [ ] `shell/`: AppShell, PhoneShell, DesktopShell, Dock, Sidebar, PlayerSlot, `useVisibleViewport`
-- [ ] Theme switcher driven by tokens (4 themes + e-ink mode)
-- [ ] Primitive set v1 (plan §4.3)
-- [ ] `/__gallery` + baseline screenshots (3 engines × 4 themes × 2 viewports)
-- [ ] `lib/http`, auth/session, Query client, typed router
+- [~] `shell/`: `AppShell`/`ShellVariantProvider`/`useVisibleViewport` exist and compile; `Dock`/`Sidebar`/
+      `PlayerSlot` are still opaque slots with no real content, and nothing composes them at the app root yet
+- [ ] Theme switcher driven by tokens (4 themes + e-ink mode) — palette attributes exist in generated CSS, no UI yet
+- [ ] Primitive set v1 (plan §4.3) — none built yet beyond the gallery's own inline swatches
+- [x] `/__gallery` route exists (tokens + type scale only so far) — [ ] baseline screenshots (3 engines × 4 themes × 2 viewports)
+- [x] `lib/http` (CSRF, 401→login redirect) — [ ] exercised against a real 401, no `useSession` hook yet
 - [ ] Service worker (build-keyed) + legacy-SW kill-switch
-- [ ] Node build stage in the three Containerfiles; served at `/next/`; SPA fallback + cache headers
+- [x] Node build stage in the three Containerfiles; served at `/next/`; SPA fallback + cache headers — built and
+      booted the real image, verified live (see evidence log)
 - [ ] First real screens: login, Settings → About
 - [ ] `docs/rewrite-parity.md` inventory written
 - [ ] **Design review: Kevin approves the gallery on his phone before any feature screen is built**
@@ -91,6 +92,60 @@ creates new user-facing surface, however small:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Phase 1 begins: `web/` scaffold, shell skeleton, served at `/next/`.** Scaffolded `web/` with
+  Vite + React 19 + TypeScript strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` also on) via
+  `npm create vite@latest`, then added the rest of the plan's stack: TanStack Router/Query/Virtual, Zustand, Radix
+  UI, Lucide, zod, vitest/testing-library/jsdom, Playwright, stylelint. `npx tsc -b --noEmit` is clean.
+  **Tokens pipeline extended, not duplicated:** `scripts/gen-tokens.mjs` now also writes `web/src/styles/tokens.css`
+  (the full scale + chrome sizes + all 4 themes × 2 modes as `[data-palette][data-theme]`-scoped CSS vars — the
+  legacy `design-tokens.css` only ever had the scale, colours stayed hand-written) and `web/src/lib/tokenMeta.ts`
+  (theme ids + font-size keys, so the gallery can't list a theme or size that doesn't exist, without importing
+  `design/tokens.json` across the Vite project root, which the dev server refuses by default). Caught and fixed two
+  real bugs in the generator before trusting it: the chrome-sizing loop appended `px` to a prose comment string
+  (`tokens.chrome.note`) that isn't a dimension, and colour variable names kept their JSON camelCase
+  (`--color-accentInk`) instead of being kebab-cased like every other var. `--check` passes clean.
+  **Shell skeleton:** `useVisibleViewport` (the hook version of the `dock.js` fix from 0.1.86 — same
+  `visualViewport`-vs-`innerHeight` logic, now the one place in `web/` allowed to read either), `ShellVariantProvider`
+  (phone <1100px / desktop ≥1100px, the plan's one responsive switch), and `AppShell` (phone: main + player + dock;
+  desktop: fixed sidebar + main + player). `Dock`/`Sidebar`/`PlayerSlot` are accepted as opaque `nav`/`player` props
+  for now — building their real content is next, not this slice.
+  **`lib/http`** (CSRF header on mutations, 401 → `/login?return=`) and **`lib/router.tsx`** (code-based TanStack
+  Router, not file-based — avoids needing the codegen Vite plugin for two routes) wired into `app/App.tsx`
+  (QueryClientProvider → ShellVariantProvider → RouterProvider).
+  **`/__gallery`** exists and renders the colour-role swatches and type scale for whichever theme/mode is selected
+  — intentionally thin; every primitive gets added here in the same commit that builds it.
+  **Served for real, not just built:** `vite.config.ts` sets `base: "/next/"` and `outDir:
+  "../internal/web/static/next"` (gitignored, picked up by the existing `//go:embed static`). New
+  `internal/web/next_app.go` (a dedicated file, not reusing legacy `serveStatic`'s bundle-fallback/sw-renaming
+  logic that doesn't apply here) serves built files as-is and falls back to `index.html` for any other path under
+  `/next/` (SPA routing), with `Cache-Control: immutable` on content-hashed assets and `no-store` on `index.html`.
+  Added `/next/` to the session wall's public-path allowlist in `multi.go` — discovered along the way that the new
+  app's login screen lives inside the same bundle as everything else (unlike legacy's server-rendered `/login`), so
+  the shell itself must load before any auth decision is made. `internal/web/next_app_test.go` pins SPA fallback,
+  asset cache headers, and reachability with no session; skips cleanly (with a stated reason) on a checkout where
+  `web/` hasn't been built, and `TestNextAppFallsBackToIndexWhenUnbuilt` is specifically exercised by temporarily
+  moving the built directory aside to prove that skip path is real, not just always-true.
+  **Verified end to end, not just unit-tested:** built the real multi-stage `Containerfile` (new `webbuild` stage,
+  `node:22-alpine`, `npm ci && npm run build`, `COPY --from=webbuild` into the Go build stage) and it succeeded;
+  booted the resulting image and `curl`'d it for real — `/next/`, `/next/__gallery`, and an arbitrary
+  `/next/library/books` (client-side route) all returned 200 with the real `index.html`, legacy `/` was unaffected
+  (still 303 first-run redirect, same as before this slice). Ported the same two Containerfile changes to
+  `Containerfile.narration` and `Containerfile.calibre` (not independently docker-built this slice — same two-line
+  shape as the verified one).
+  **Found and fixed a real module-size-gate false positive:** the gate was scanning the gitignored, Vite-built
+  `internal/web/static/next/assets/*.js` bundle (322 KB, obviously over any hand-written-module budget) because it
+  had never needed to exclude a `static/next` the way it already excluded `static/dist`; added both exclusions.
+  **All gates green:** `go build`/`vet`/`gofmt`, `go test -race ./internal/web/...` (92.4s), size gate,
+  `tokens:check`, `tokens:contrast` (56/56), `test:frontend` (1388/1388), `web`'s own `tsc -b --noEmit` and
+  `npm run build` (bundle: 102.56 KB gz — under the plan's 150 KB shell+library budget, though this is shell +
+  router + query + gallery only, not yet a real library screen, so that number will move). New CI job `web`
+  (typecheck + build) added, reproduced locally in the same shape it will run in (`cd web && npm ci && npm run
+  typecheck && npm run build`) but not yet run inside real GitHub Actions.
+  **Deliberately not done this slice, so Phase 1's checklist stays honest:** lint laws L1–L7 (nothing stops a
+  screen from importing a `.module.css` today — the single biggest gap); the primitive set beyond the gallery's own
+  inline swatches; `Dock`/`Sidebar`/`PlayerSlot` real content; gallery baseline screenshots; the two first real
+  screens (login, Settings → About); `docs/rewrite-parity.md`.
 
 - **22 Nov 2026 — Phase 0.3 completed: all 6 remaining contract fixtures.** Added `authors` and `modules` (free —
   same server as `books`/`libraries`, just a different path), then four endpoints each needing their own server

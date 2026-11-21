@@ -36,6 +36,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.pwaFile(w, r)
 	case strings.HasPrefix(r.URL.Path, "/assets/"):
 		m.assets(w, r)
+	case strings.HasPrefix(r.URL.Path, "/next/") || r.URL.Path == "/next":
+		m.nextApp(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/readium/"):
 		m.readiumBook(w, r)
 	case r.URL.Path == "/editor/import":

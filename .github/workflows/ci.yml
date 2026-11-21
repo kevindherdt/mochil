@@ -99,6 +99,25 @@ jobs:
         if: failure()
         run: docker logs layout-gate
 
+  web:
+    # Phase 1 (docs/rewrite-plan.md §8): the new React/TypeScript app, served at /next/ until cutover (§11).
+    # Typecheck + build only for now — lint laws L1-L7 and the vitest/playwright suites land as the primitives
+    # and screens that need them are built (see docs/rewrite-progress.md Phase 1 "Next action").
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
   frontend:
     runs-on: ubuntu-latest
     steps:
