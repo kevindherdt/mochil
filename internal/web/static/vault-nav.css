@@ -152,3 +152,29 @@ a.vault-tag:hover{text-decoration:underline}
 .vault-notebar .vault-page-actions>.vault-graph-note{min-width:0;min-height:0;padding:0 8px;background:transparent}
 .vault-notebar .vault-graph-modes>button{display:block;width:auto;height:32px;min-width:0;min-height:0;padding:0 12px;white-space:nowrap}
 @media (hover:none){.vault-folder-rename{min-width:40px;min-height:40px}}
+
+/* On a phone the vault is one column, so the page scrolls and nothing is a fixed-height box. The workspace used
+   to stay 559px tall with overflow hidden while the pane inside it was 969px, and the body was locked too --
+   the notes home simply could not move. */
+@media (max-width: 760px) {
+  body.vault-reading {
+    overflow: auto;
+  }
+
+  html:has(body.vault-reading) {
+    overflow: auto;
+    overscroll-behavior: auto;
+  }
+
+  body.vault-reading .vault-workspace {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  body.vault-reading .vault-pane {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+}

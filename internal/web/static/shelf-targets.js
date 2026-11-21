@@ -34,5 +34,6 @@ export function dockShelves(visible, selected) {
     getLibrary: () => libraryTarget(visible(), selected()),
     notesLibrary: () => notesShelf(visible()),
     notesShelves: () => noteShelves(visible()),
+    isNotes: () => isNotesShelf(selected()),
   }
 }
