@@ -311,8 +311,9 @@ body.library-hub-open #library-view > * {
 
 @media (max-width: 760px) {
   /* Every browse chip -- Discover, Series, Authors, All, Collections -- is one scrolling line instead of two or
-     three stacked rows that ate the top third of the screen. */
-  .browse-controls {
+     three stacked rows that ate the top third of the screen. :not([hidden]) keeps the row honest when the app
+     hides it -- an !important display would otherwise paint an empty 44px row. */
+  .browse-controls:not([hidden]) {
     display: flex !important;
     flex-wrap: nowrap !important;
     align-items: center;
@@ -339,9 +340,11 @@ body.library-hub-open #library-view > * {
     display: none !important;
   }
 
-  /* Same treatment for the A-Z index: one slim scrolling line, not a block. */
-  .alphabet,
-  #library-view .alphabet {
+  /* Same treatment for the A-Z index: one slim scrolling line, not a block. Written as :not([hidden]) because the
+     display rule has to be !important, and an !important display also defeats the hidden attribute -- the media
+     jump nav on a book shelf is empty but was still painting a blank 30px rounded strip under the letters. */
+  .alphabet:not([hidden]),
+  #library-view .alphabet:not([hidden]) {
     display: flex !important;
     flex-wrap: nowrap !important;
     height: 30px;

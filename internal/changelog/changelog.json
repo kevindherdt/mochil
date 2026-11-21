@@ -1,6 +1,21 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.1.67",
+   "date": "2026-11-21",
+   "new": [
+    "Matching a video library against TMDB is now a Settings job: Settings -> Libraries has one row per film or show library with its own preview-then-save action, and nothing is written until you press Save. It used to sit on the shelf as one button that could rewrite a whole wall of titles in a tap."
+   ],
+   "fixed": [
+    "The blank rounded strip under the A-Z row on a phone is gone. The jump nav for audio, video and notes was hidden but still painting: the layout rule that keeps the A-Z index on one line used !important, which also defeats the hidden attribute, so a hidden nav left a 30px empty bar behind."
+   ],
+   "changes": [
+    "The card's author line sits on the text baseline of the state pill beside it instead of being centred in a taller row, so it keeps closer to the title above it.",
+    "The phone bar's browse chips and A-Z index no longer paint an empty row when the app hides them, for the same reason as the strip above."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.1.66",
    "date": "2026-11-21",

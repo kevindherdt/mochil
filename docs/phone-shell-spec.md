@@ -73,15 +73,40 @@ Done and deployed, measured at 390x844 unless noted:
 
 Open, in the order worth doing:
 
-1. **Blank rounded strip between the A-Z row and the first card** (~130px). A real element, not padding. Find the
-   node (a `#library-tools` child or the status line) with `getBoundingClientRect` before changing any CSS.
-2. **Title-to-author gap inside cards still ~30px.** `min-height: 0` on the title/author did not land on the node
-   that holds the height; find the meta wrapper.
+1. ~~**Blank rounded strip between the A-Z row and the first card.**~~ Fixed in 0.1.67. It was `#media-alphabet`,
+   `hidden` but still painted: `library-hub.css` forces `.alphabet{display:flex!important}` for the one-line A-Z row,
+   and `!important` beats `app.css`'s `[hidden]{display:none!important}`. Both that rule and the browse-chips rule
+   now carry `:not([hidden])`. Measured at 390x844: nav height 30px -> 0, A-Z bottom 177 -> first card 189.
+2. ~~**Title-to-author gap inside cards.**~~ Measured 10px (no tag) and 14px (tag pill present) at 390x844, not 30px;
+   an earlier pass already removed the reserved second title line. The node that held the height was `.book-meta`
+   with `align-items:center` — the 24px pill centred a 15px author line 6px lower. Now `align-items:baseline`.
+   **Still Kevin's call:** `docs` says "no tag pills on cards ... card = cover, title, subtitle", while
+   `card-phone.css`/`phone-shell.css` say the pill is "as the mock-ups draw it". One of those comments is stale.
 3. **Status chips** `All · In Progress · Unread · Audio Synced · Light Novels` need `?status=` on the library
-   endpoint. Backend feature, not paint.
-4. **Cover status strip** (`72% read`, `FLAC`, `4K HDR · Direct Play`) is missing on our cards.
-5. TMDB bulk matching needs its Settings -> Library / metadata home.
+   endpoint. Backend feature, not paint — and a design question first: the shell already has a browse-chip row
+   (Discover/Series/Authors/All/Collections) in that slot, so a second row costs 44px of a phone screen. Doing this
+   means choosing whether the two axes share one row or the browse chips move.
+4. **Format line** (`FLAC`, `4K HDR · Direct Play`) is still missing from audio and video cards. Books are covered:
+   a book with a position prints `72% read` and a bar — in the card body, not on the artwork, which was a later
+   decision (`f93e754`) superseding the mock-up's cover strip.
+5. ~~**TMDB bulk matching needs its Settings home.**~~ Done in 0.1.67: Settings -> Libraries carries
+   "Match a video library with TMDB", one row per movies/tv/anime library, preview then save. The shelf no longer
+   mounts it and the `body[data-metadata-tools="1"]` gate is gone.
 
 Trap found twice: `$("#shelf-title")`-style guards returning early skipped `libraryPills.render()` and left the
 pill row stale, and an edit that removed the `inHub` line threw `ReferenceError` inside the shelf change handler,
 which silently killed navigation. Both were caught by reading the browser console, not by the test suite.
+
+## Where this session stopped (21 Nov, 0.1.67)
+
+- **A `display: … !important` in this stylesheet defeats the `hidden` attribute.** That is the blank strip, and the
+  same shape was already recorded above for `.library-pills`. When a rule has to be important, write
+  `:not([hidden])` into the selector instead of adding a second important rule later — the media jump nav cost a
+  whole investigation because the element was correctly hidden and still on screen.
+- **Measure the phone with the phone emulation actually applied.** `browser_exec` lost its
+  `Emulation.setDeviceMetricsOverride` between calls and reported `innerWidth: 780`: a card measured 37px of
+  reserved title height and a 0px gap, because every `@media (max-width: 760px)` rule was off. `matchMedia` and
+  `innerWidth` first, numbers second.
+- Developer verification: the demo instance (`scripts/ui-demo.sh`) got a third, empty `movies` library by hand to
+  show the new Settings row; `--stop` removes it. Frontend 1384 tests, `go test -race ./...`, `go vet`,
+  `check-module-sizes.sh` and `gofmt` all clean before the commit.

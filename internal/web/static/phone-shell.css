@@ -382,11 +382,12 @@
 }
 
 /* The type tag belongs in the card's meta row, not over the artwork: on the sheet it reads as a pill beside the
-   author ("Narrated / Whispsync"), while ours sat on the cover title. */
+   author ("Narrated / Whispersync"), while ours sat on the cover title. The row aligns on the text baseline rather
+   than centring, so the taller pill does not push the author 6px further from the title above it. */
 @media (max-width: 760px) {
   #library-view .book-meta {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 8px;
     min-width: 0;
   }
