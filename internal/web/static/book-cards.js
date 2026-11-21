@@ -111,7 +111,11 @@ function seriesLine(book) {
   const sameAsTitle = String(book.series || '').trim().toLowerCase() === String(book.title || '').trim().toLowerCase()
   const name = book.series && !sameAsTitle && SERIES_NAME_KINDS.has(book.library_kind) ? book.series : ''
   const index = seriesIndexLabel(book)
-  const parts = [name, index].filter(Boolean)
+  // On the books grid the series *name* is not repeated under the title (the shelf already groups by series);
+  // only the position is new information there. Manga and the like keep the name, because a chapter called
+  // "Chapter 122" is unreadable without it.
+  const nameIsNews = SERIES_NAME_KINDS.has(book.library_kind)
+  const parts = [nameIsNews ? name : '', index].filter(Boolean)
   if (!parts.length) return ''
   return `<small class="book-series">${escapeHTML(parts.join(' · '))}</small>`
 }

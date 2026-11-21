@@ -1,4 +1,4 @@
-import { createBookCards } from "./book-cards.js?v=35";
+import { createBookCards } from "./book-cards.js?v=37";
 import { openSettingsWhenEmpty } from "./first-run.js?v=1";
 import { createCollections } from "./collections.js?v=22";
 import { createJumpBackIn } from "./jump-back-in.js?v=24";
@@ -37,7 +37,7 @@ import { createSpatialNavigation } from "./spatial-navigation.js?v=1";
 import { createStatusToast } from "./status-toast.js?v=1";
 import { createLibraryMenu } from "./library-menu.js?v=7";
 import { createAlphabetPeek } from "./alphabet-peek.js?v=1";
-import { createPublicationDestinations } from "./publication-destinations.js?v=9";
+import { createPublicationDestinations } from "./publication-destinations.js?v=10";
 import { escapeHTML } from "./html.js?v=1";
 import { installViewportActionMenus } from "./viewport-action-menus.js?v=2";
 import { createEditorMenu } from "./editor-link.js?v=7";

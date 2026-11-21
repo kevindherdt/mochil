@@ -214,3 +214,45 @@
     margin-block: 2px;
   }
 }
+
+
+/* The page names itself: a quiet title over the shelf name, then what is on it and how it is ordered. */
+.shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 6px 2px 14px; min-width: 0; }
+.shelf-head .book-sort { margin-left: auto; }
+.shelf-head .book-sort select {
+  max-width: 46vw;
+  padding: 2px 0;
+  border: 0;
+  background: 0 0;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  cursor: pointer;
+}
+.shelf-title { flex: 1 0 100%; order: -1;
+  margin: 0;
+  font: 580 clamp(26px, 4.4vw, 34px) / 1.05 Newsreader, Georgia, serif;
+  letter-spacing: -.022em;
+  color: var(--text);
+}
+.shelf-title:empty { display: none; }
+.shelf-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  font-variant-numeric: tabular-nums;
+}
+.shelf-meta:empty { display: none; }
+
+/* The browse chips live in the masthead, which has a fixed height at phone width: wrapping there pushed them
+   under the page title. They scroll instead, with a soft edge so a half-seen chip reads as "there is more". */
+@media (max-width: 760px) {
+  /* The masthead had a fixed height, so wrapped chips spilled over the page title. Let it grow instead and
+     keep every chip whole: a read-able "Collections" is worth two rows. */
+  /* The chips row is one line inside the masthead's fixed 44px context row; wrapping there pushed a second row
+     over the page title. It scrolls instead, and the fade only appears when it really is cut off. A row that can
+     wrap needs to move out of the masthead, which is a layout change of its own. */
+  .publication-destinations.is-scrollable {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
