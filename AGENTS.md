@@ -67,7 +67,11 @@ asking anyone to paste logs:
 ## Deploy
 
 ```sh
-docker compose -f compose.yaml -f compose.override.yaml -f compose.narration.yaml up -d --build
+MOCHIL_VERSION=$(cat VERSION) MOCHIL_COMMIT=$(git rev-parse --short HEAD) \
+  docker compose -f compose.yaml -f compose.override.yaml -f compose.narration.yaml up -d --build
+
+# The two variables are not optional: without them the binary reports "local" and the About panel can no longer
+# tell one build from another, which is the whole point of it. Check with: curl -s http://127.0.0.1:8099/about
 ```
 
 Host port `8099` → container `8080`. Verify with `docker inspect` health plus

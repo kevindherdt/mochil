@@ -8,8 +8,9 @@ COPY . .
 # the plain sources when this output is absent.
 RUN CGO_ENABLED=0 go run ./cmd/assetbuild
 ARG VERSION=0.0.0-dev
+ARG COMMIT=
 RUN GOMAXPROCS=1 CGO_ENABLED=0 go build -trimpath \
-      -ldflags="-s -w -X mochil/internal/version.Version=${VERSION}" -o /out/mochil ./cmd/mochil \
+      -ldflags="-s -w -X mochil/internal/version.Version=${VERSION} -X mochil/internal/version.Commit=${COMMIT}" -o /out/mochil ./cmd/mochil \
     && mkdir -p /out/data \
     && chown 65532:65532 /out/data
 

@@ -2,6 +2,14 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.85",
+   "date": "2026-11-21",
+   "changes": [
+    "About now names the real build. The image used to be compiled without the version, so the panel could only say \"local\" - which is exactly the ambiguity it exists to remove. Versions and commit are stamped in at build time now, and the deploy command in AGENTS.md carries them."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.84",
    "date": "2026-11-21",
    "changes": [
