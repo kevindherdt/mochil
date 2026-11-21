@@ -25,7 +25,7 @@ import { createThemeController } from "./theme-controller.js?v=17";
 import { createSearchController } from "./search-controller.js?v=3";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
-import { createAppViewController } from "./app-view-controller.js?v=2";
+import { createAppViewController } from "./app-view-controller.js?v=10";
 import { createViewRoute } from "./view-route.js?v=6";
 import { registerServiceWorker } from "./register-sw.js?v=2";
 import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
@@ -45,7 +45,8 @@ import { followKeyboard } from "./keyboard-viewport.js?v=1";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-$("#shell-context").append($(".library-tools"));
+// The browse chips used to be lifted into the masthead, whose context row is a fixed 44px: a second chip row
+// there spilled over the page title. They stay in the page now, where they can wrap freely.
 
 const libraryState = createLibraryState();
 let browseMode = localStorage.getItem("mochil-browse-by") || "series";

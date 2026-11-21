@@ -256,3 +256,9 @@
     mask-image: none;
   }
 }
+
+/* The chips belong to the page, not the masthead: two rows of whole words beat one row cut at the edge. */
+#library-view .library-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; height: auto; margin: 0 0 10px; }
+#library-view .library-tools .browse-controls { flex: 1 1 100%; min-width: 0; }
+#library-view .publication-destinations { flex-wrap: wrap; overflow: visible; min-width: 0; }
+#library-view .publication-destinations > button { flex: 0 0 auto; }
