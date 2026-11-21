@@ -26,6 +26,7 @@ import { createSearchController } from "./search-controller.js?v=3";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
 import { createAppViewController } from "./app-view-controller.js?v=10";
+import { createDock } from "./dock.js?v=1";
 import { createViewRoute } from "./view-route.js?v=6";
 import { registerServiceWorker } from "./register-sw.js?v=2";
 import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
@@ -247,10 +248,25 @@ const viewController = createAppViewController({
     videoLibrary.loadContinue?.();
     audioLibrary.loadContinue?.();
   },
-  onViewChanged: () => { catalogueToolbar?.render(); viewRoute?.write(); },
+  onViewChanged: () => { catalogueToolbar?.render(); viewRoute?.write(); dock?.sync(); },
   updateLayout: () => shellLayout.updateStickyMetrics(),
 });
 viewController.bind();
+
+// The dock is the phone's version of the masthead: Home, Library, Activity, Settings, always at thumb height.
+const dock = createDock({
+  getView: () => viewController.current(),
+  getLibrary: () => libraryState.selected(),
+  onPlace: (place) => {
+    if (place === 'home') viewController.show("dashboard");
+    else if (place === 'library') viewController.show("library");
+    else if (place === 'settings') deferredRoutes.openSettings();
+    else if (place === 'activity') $("#activity-toggle")?.click();
+    dock.sync();
+  },
+});
+dock.setVisible(window.matchMedia("(max-width: 760px)").matches);
+window.matchMedia("(max-width: 760px)").addEventListener("change", (event) => dock.setVisible(event.matches));
 viewRoute = createViewRoute({
   window,
   getView: () => viewController.current(),
