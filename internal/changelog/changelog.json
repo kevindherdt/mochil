@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.68",
+   "date": "2026-11-21",
+   "changes": [
+    "A book's reading state is back on the cover it belongs to: a short scrim at the bottom edge with '72% read' and a thin bar, as the design sheet draws it. The card body keeps the title, the author and the type pill, which say something else ('Narrated', 'To read').",
+    "Every card carries its type pill again, including the ones with progress on the cover. Only one of those two lines used to be allowed at a time, so a book you were in the middle of lost the word that told you it was narrated."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.67",
    "date": "2026-11-21",
    "new": [

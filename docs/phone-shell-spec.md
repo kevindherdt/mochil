@@ -80,8 +80,9 @@ Open, in the order worth doing:
 2. ~~**Title-to-author gap inside cards.**~~ Measured 10px (no tag) and 14px (tag pill present) at 390x844, not 30px;
    an earlier pass already removed the reserved second title line. The node that held the height was `.book-meta`
    with `align-items:center` — the 24px pill centred a 15px author line 6px lower. Now `align-items:baseline`.
-   **Still Kevin's call:** `docs` says "no tag pills on cards ... card = cover, title, subtitle", while
-   `card-phone.css`/`phone-shell.css` say the pill is "as the mock-ups draw it". One of those comments is stale.
+   **Settled by the 21 Nov mock-ups:** the type pill stays (`Narrated / Whispersync`, `To Read`, `Light Novel`), and
+   the reading state goes back onto the cover — a short scrim at the bottom edge with `72% read` and a thin bar.
+   The two say different things, so a card shows both. Done in 0.1.68.
 3. **Status chips** `All · In Progress · Unread · Audio Synced · Light Novels` need `?status=` on the library
    endpoint. Backend feature, not paint — and a design question first: the shell already has a browse-chip row
    (Discover/Series/Authors/All/Collections) in that slot, so a second row costs 44px of a phone screen. Doing this
