@@ -2,7 +2,7 @@
    lines. The gradient is on the body and the bars are transparent, because a bar painted flat over a gradient is
    exactly where a hard seam appears. */
 :root:is([data-palette="tide"], [data-palette="kiln"], [data-palette="manjaro"], [data-palette="material"])[data-theme="dark"] body {
-  background: linear-gradient(180deg, #123a3b 0%, #0d3031 38%, #0a2728 100%) fixed;
+  background: linear-gradient(180deg, #17494a 0%, #103839 30%, #0b2b2c 62%, #082021 100%) fixed;
 }
 
 :root:is([data-palette="tide"], [data-palette="kiln"], [data-palette="manjaro"], [data-palette="material"])[data-theme="dark"] .masthead,

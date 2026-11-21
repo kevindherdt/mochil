@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.75",
+   "date": "2026-11-21",
+   "changes": [
+    "The phone header is four compact bands instead of five: the A-Z rail is gone from the shelf (the design does not show it), the pills, the name and the chips are tighter, and the first cover starts about 60px higher.",
+    "The teal gradient is stronger, so the top of the screen is visibly lighter than the bottom instead of reading as one flat colour."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.74",
    "date": "2026-11-21",
    "changes": [
