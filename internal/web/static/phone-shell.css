@@ -271,3 +271,36 @@
     overflow: visible;
   }
 }
+
+/* The design's rail header carries the count on the right, and its progress line is a 3px rule on the cover's
+   bottom edge rather than a labelled bar with a heavy scrim. */
+@media (max-width: 760px) {
+  .reading-rail header,
+  .jump-rail header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .rail-count {
+    color: var(--muted);
+    font: 600 var(--fs-12) / 1 "Source Sans", "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #library-view .book .cover-foot {
+    padding: 12px 8px 7px;
+    gap: 4px;
+    background: linear-gradient(to top, #00000099 0%, #00000000 100%);
+  }
+
+  #library-view .book .cover-foot-label {
+    font-size: var(--fs-11, 11px);
+  }
+
+  #library-view .book .cover-foot-bar {
+    height: 3px;
+    border-radius: 2px;
+  }
+}

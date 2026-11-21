@@ -11,6 +11,7 @@ export function watchedLabel(progress) {
 }
 
 import { cleanVideoTitle } from './video-title.js?v=1'
+import { setRailCount } from './rail-count.js?v=1'
 
 export function visibleVideoContinuations(items, isLibraryVisible, limit = 4) {
   return (Array.isArray(items) ? items : [])
@@ -29,6 +30,7 @@ export function createVideoContinueRail({ $, requestJSON, escapeHTML, isLibraryV
       const active = visibleVideoContinuations(result.data, isLibraryVisible)
       const rail = $('#video-reading-rail')
       rail.hidden = active.length === 0
+      setRailCount(globalThis.document, 'video-reading-count', active.length)
       $('#video-reading-track').innerHTML = active.map(item => {
         const fraction = item.progress.duration_seconds > 0
           ? Math.min(100, item.progress.position_seconds / item.progress.duration_seconds * 100)

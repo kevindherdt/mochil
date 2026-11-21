@@ -1,4 +1,5 @@
 import { cleanVideoTitle } from './video-title.js?v=1'
+import { setRailCount } from './rail-count.js?v=1'
 
 import { headphones, readAlongMarkup } from './read-along-badge.js?v=2'
 import { dashboardReadingTitle } from './reading-dashboard.js?v=18'
@@ -127,6 +128,7 @@ export function createJumpBackIn({ document, $, escapeHTML, requestJSON, isLibra
     if (mine !== request) return
     const entries = mergeJumpItems({ books }, isLibraryVisible)
     section.hidden = entries.length < 1
+    setRailCount(globalThis.document, 'jump-count', entries.length)
     const empty = $('#dashboard-empty')
     if (empty) {
       empty.hidden = !section.hidden
