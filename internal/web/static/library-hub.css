@@ -396,3 +396,16 @@ body.library-hub-open #library-view > * {
     margin: 0 !important;
   }
 }
+
+@media (max-width: 760px) {
+  /* The bar -- pills, icons, chips -- is chrome, so it stays put while the shelf scrolls under it. It was scrolling
+     away with the content, which is the "upper pills move off the screen" report. */
+  .masthead,
+  .masthead:not(.searching),
+  .masthead.searching {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: var(--bg);
+  }
+}

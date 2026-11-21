@@ -253,8 +253,8 @@ export function createVideoLibrary({
         signal: current.signal,
       });
       if (request !== current) return;
-      $("#status").textContent =
-        `${result.data.length.toLocaleString()} ${result.data.length === 1 ? "show" : "shows"}`;
+      // No count pill: the heading already says how many there are, and this floated over the list.
+      $("#status").textContent = "";
       $("#videos").innerHTML =
         result.data
           .map(
@@ -347,7 +347,9 @@ export function createVideoLibrary({
     activeSearch = search || "";
     activeKind = libraryKind;
     activeMetadataProvider = metadataProvider;
-    if (reset && metadataProvider === "tmdb")
+    // "Match everything with TMDB" is a library-wide maintenance action, not a control for the shelf: it belongs in
+    // Settings (Library / metadata), where it will be moved next. It must not sit among the browse chips.
+    if (reset && metadataProvider === "tmdb" && $("body")?.dataset?.metadataTools === "1")
       mountVideoMetadataMatch({
         host: $("#videos"),
         libraryID,
