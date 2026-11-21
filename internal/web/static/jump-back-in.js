@@ -44,14 +44,17 @@ export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibra
   const newestByBook = new Map()
   for (const entry of entries) {
     if (entry.type !== 'book') continue
-    const key = `${entry.item.library_id}/${entry.item.id}`
+    // The pair lives in two libraries -- the ebook in "books", its recording in the narration library -- so the
+    // identity that matters is the work itself: title and author, not row id.
+    const key = `${(entry.item.title || '').trim().toLowerCase()}/${((entry.item.authors || [])[0] || '').trim().toLowerCase()}`
     const kept = newestByBook.get(key)
     // The richer entry wins a tie: the one that carries its own recording.
     if (!kept || (entry.at > kept.at) || (entry.at === kept.at && entry.item.read_along && !kept.item.read_along)) {
       newestByBook.set(key, entry)
     }
   }
-  const deduped = entries.filter(entry => entry.type !== 'book' || newestByBook.get(`${entry.item.library_id}/${entry.item.id}`) === entry)
+  const deduped = entries.filter(entry => entry.type !== 'book'
+    || newestByBook.get(`${(entry.item.title || '').trim().toLowerCase()}/${((entry.item.authors || [])[0] || '').trim().toLowerCase()}`) === entry)
 
   // No kind may crowd out the others: keep the newest few of each, then order them together.
   const taken = { book: 0, video: 0, audio: 0 }

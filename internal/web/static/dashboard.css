@@ -92,6 +92,9 @@
    filled the screen. A rail scrolling sideways is what a phone Home is for: several covers in view, one swipe
    through them. */
 @media(max-width:760px){
+  /* The Continue watching cards had no flex basis, so each shrank to its own content: one card 75px wide next
+     to one 271px wide in the same rail. */
+  .video-reading-card{flex:0 0 min(84%,320px);scroll-snap-align:start}
   .jump-track{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;padding:2px 0 6px;scrollbar-width:none}
   .jump-track::-webkit-scrollbar{display:none}
   .jump-item{flex:0 0 62%;max-width:250px}
