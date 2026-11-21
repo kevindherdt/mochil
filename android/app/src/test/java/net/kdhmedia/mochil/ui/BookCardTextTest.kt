@@ -12,14 +12,17 @@ import org.junit.Test
  */
 class BookCardTextTest {
     private fun book(
+        title: String = "Neuromancer",
+        series: String = "",
+        seriesIndex: Double? = null,
         format: String = "epub",
         fraction: Double? = null,
         finished: Boolean = false,
         readAlong: Boolean = false,
         status: String = "",
     ) = BookSummary(
-        id = "one", libraryId = "books", title = "Neuromancer", authors = listOf("William Gibson"),
-        series = "", seriesIndex = null, format = format, mediaType = "application/epub+zip", language = "en",
+        id = "one", libraryId = "books", title = title, authors = listOf("William Gibson"),
+        series = series, seriesIndex = seriesIndex, format = format, mediaType = "application/epub+zip", language = "en",
         description = "", size = 1, readingFraction = fraction, finished = finished, readAlong = readAlong, status = status,
     )
 
@@ -60,5 +63,27 @@ class BookCardTextTest {
     fun `a comic is still just something to read`() {
         assertEquals("", bookCardTag(book(format = "cbz")))
         assertEquals("", bookCardTag(book(format = "")))
+    }
+
+    @Test
+    fun `a book in a series says where it sits`() {
+        assertEquals("Book 3", bookSeriesLabel(book(series = "The Expanse", seriesIndex = 3.0)))
+    }
+
+    @Test
+    fun `a stored index without a series is noise`() {
+        // Every row carries a 1 by default, so 1984 must not claim to be Book 1 of nothing.
+        assertEquals("", bookSeriesLabel(book(title = "1984", seriesIndex = 1.0)))
+    }
+
+    @Test
+    fun `a series that only repeats the title is not a series`() {
+        assertEquals("", bookSeriesLabel(book(title = "1984", series = "1984", seriesIndex = 1.0)))
+    }
+
+    @Test
+    fun `a zero padded title prefix gives a position`() {
+        assertEquals("Book 1", bookSeriesLabel(book(title = "01 Dies the Fire")))
+        assertEquals("", bookSeriesLabel(book(title = "127 Hours")))
     }
 }

@@ -156,6 +156,17 @@ internal fun bookProgressLabel(book: BookSummary): String? = when {
     else -> null
 }
 
+/** Where the book sits in its series, and nothing else: "Book 3". The stored index only counts when the book
+ *  actually belongs to a series (every row carries a 1 by default), otherwise a zero-padded title prefix is the
+ *  only honest source. A number that is the title ("1984") is never a position. */
+internal fun bookSeriesLabel(book: BookSummary): String {
+    val stored = book.seriesIndex ?: 0.0
+    val inSeries = book.series.trim().isNotEmpty() && !book.series.trim().equals(book.title.trim(), ignoreCase = true)
+    if (inSeries && stored > 0 && stored % 1.0 == 0.0) return "Book ${stored.toInt()}"
+    val match = Regex("""^0(\d{1,2})\s*[-–—:.]?\s+""").find(book.title) ?: return ""
+    return "Book ${match.groupValues[1].toInt()}"
+}
+
 @Composable
 private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit) {
     val fraction = if (book.finished) 1f else (book.readingFraction ?: 0.0).toFloat()
@@ -185,6 +196,10 @@ private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRe
             }
         }
         Text(book.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val series = bookSeriesLabel(book)
+        if (series.isNotEmpty()) {
+            Text(series, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        }
         Text(book.authors.joinToString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val tag = bookCardTag(book)
         if (tag.isNotEmpty()) CardTagPill(tag)
