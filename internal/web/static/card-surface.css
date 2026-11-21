@@ -32,7 +32,8 @@
   padding: var(--card-pad);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
-  background: radial-gradient(120% 78% at 4% 0%, color-mix(in srgb, var(--art-tint, var(--accent)) 15%, transparent), transparent 62%), var(--card-bg);
+  /* Flat: the artwork wash was a gradient over every card, and it read as the page gradient coming back. */
+  background: var(--card-bg);
   box-shadow: var(--card-edge);
   transition: background-color .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
 }

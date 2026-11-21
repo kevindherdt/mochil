@@ -2,6 +2,17 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.80",
+   "date": "2026-11-21",
+   "changes": [
+    "Every card carries its pill again, always one word and always the same height, so a row lines up. The cover keeps the percentage.",
+    "The text under a cover is a fixed block -- two lines of title, one of author, one pill -- so the pill sits on the same line in every card instead of drifting with the title.",
+    "Cards are flat: the artwork wash that tinted every card was reading as the page gradient coming back.",
+    "The library hub says its name once; the bar above it no longer repeats it."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.79",
    "date": "2026-11-21",
    "changes": [

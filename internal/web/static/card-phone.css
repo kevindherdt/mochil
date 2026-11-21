@@ -93,6 +93,16 @@
     line-height: 1;
   }
 
+  /* The text under the cover is a fixed block -- two lines of title, one of author, one pill -- so the pill lands
+     on the same line in every card of a row instead of drifting with the title's length. */
+  #library-view .book-grid .book strong {
+    min-height: 2.5em;
+  }
+
+  #library-view .book-meta {
+    min-height: 22px;
+  }
+
   /* A title is two lines, never more: a long name clamps instead of pushing the author and the pill down. */
   #library-view .book-grid .book strong {
     display: -webkit-box;

@@ -196,7 +196,8 @@ body.library-hub-open #library-view > * {
 
   /* The shelf head now names the shelf, so the bar's copy of the same word is a second heading for the same
      thing -- the sheet has exactly one. */
-  body:has(#library-view:not([hidden])):not(.library-hub-open) .masthead > .masthead-title {
+  body:has(#library-view:not([hidden])):not(.library-hub-open) .masthead > .masthead-title,
+  body:has(#library-hub:not([hidden])) .masthead > .masthead-title {
     display: none;
   }
 

@@ -8,13 +8,13 @@ const source = await readFile(new URL('../static/book-cards.js', import.meta.url
 // carries only what the cover cannot -- a recording, or "To read" for a book nobody has opened. The state is
 // never printed twice (the card used to say "Started" on the cover and "In progress" underneath it). The rule is
 // read from the source because importing the module needs the browser factory it is wrapped in.
-test('the pill carries the recording or "To read", never a state the cover already shows', async () => {
+test('every card carries a pill, and the cover carries the percentage', async () => {
+  // The sheet has a pill on every card: a row where some cards have one reads as a rendering fault. The cover
+  // strip keeps the reading position ("72% read"), the pill keeps one word.
   assert.match(source, /if \(book\?\.read_along\) return 'Narrated'/)
-  assert.match(source, /const state = bookReadingState\(book\)\s*\n\s*if \(state\.label\) return ''/)
+  assert.match(source, /if \(state\.finished\) return 'Read'/)
+  assert.match(source, /if \(state\.label\) return 'In progress'/)
   assert.match(source, /return 'To read'/)
-  // The dedupe is the law: a status word under the author would repeat the strip.
-  assert.doesNotMatch(source, /return 'On hold'/)
-  assert.doesNotMatch(source, /return 'In progress'/)
 })
 
 // A book opened once sits at a fraction of a percent; a bar at that width is a sliver that reads as a bug.

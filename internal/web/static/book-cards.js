@@ -125,9 +125,15 @@ function seriesLine(book) {
 // "In progress" -- one fact, two lines, both competing for the same glance.
 function bookCardTag(book) {
   if (book?.read_along) return 'Narrated'
-  // Anything the strip already says -- a percentage, Started, Read, On hold, Dropped, Unread -- is not repeated.
+  // Every card carries a pill, and it is always the same height: a row where some cards have one and some do not
+  // reads as a rendering fault, not as information. The cover strip carries the percentage; this carries the state.
+  const status = book?.reading_progress?.status
+  if (status === 'on_hold') return 'On hold'
+  if (status === 'dropped') return 'Dropped'
+  if (status === 'unread') return 'Unread'
   const state = bookReadingState(book)
-  if (state.label) return ''
+  if (state.finished) return 'Read'
+  if (state.label) return 'In progress'
   return 'To read'
 }
 
