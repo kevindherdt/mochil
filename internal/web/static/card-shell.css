@@ -377,3 +377,157 @@
     top: auto;
   }
 }
+
+/* Four things a phone showed that the desktop never did. */
+@media (max-width: 760px) {
+  /* The bar was transparent and only frosted once scrolled, so content smeared through it and at the top it
+     looked like an empty floating rectangle. A phone bar is opaque, with a hairline only when content is under it. */
+  .masthead,
+  .masthead:not(.searching) {
+    background: var(--bg);
+    backdrop-filter: none;
+    border-bottom-color: transparent;
+  }
+
+  .shell-scrolled .masthead {
+    background: var(--bg);
+    backdrop-filter: none;
+    border-bottom-color: var(--line);
+  }
+
+  /* Settings has nothing to switch between, so the shelf selector has no business sitting there. */
+  body:has(#settings-view:not([hidden])) .masthead-destination {
+    display: none;
+  }
+
+  /* The chat page has its own composer at the bottom; the dock sat on top of the message box. */
+  body:has(.hm-shell) #dock,
+  body:has(.hm-shell) .dock-picker {
+    display: none;
+  }
+
+  /* Title, then the author — the author pill was pinned 44px lower, leaving a hole in every card. */
+  .book-meta {
+    min-height: 0;
+    margin-top: 4px;
+  }
+}
+
+/* A one-line title reserved a second line of empty space, which is the hole above the author name. */
+@media (max-width: 760px) {
+  .series-card h2,
+  .book-grid .book strong,
+  .series-books .book strong {
+    min-height: 0;
+  }
+}
+
+/* The specification's grid is cover-first: no card box, no outline, a rounded poster, the title underneath and one
+   muted metadata line. Only the focused tile gets a ring, so browsing reads as a shelf rather than a set of panels. */
+@media (max-width: 760px) {
+  #library-view .book-grid .book:not(.book-list-item),
+  #library-view .series-cover-grid .series-card,
+  #library-view .series-books .grid .book,
+  #library-view .series-focus-books .grid .book,
+  #library-view .collection-index > .grid .book {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  #library-view .book-grid .book:not(.book-list-item):hover,
+  #library-view .series-cover-grid .series-card:hover:not(:focus-visible) {
+    border: 0;
+    background: none;
+  }
+
+  #library-view .book-grid .book:not(.book-list-item) .cover-frame,
+  #library-view .series-cover-grid .series-card .cover-frame,
+  #library-view .series-books .grid .book .cover-frame,
+  #library-view .series-focus-books .grid .book .cover-frame {
+    border-radius: var(--r-12);
+    box-shadow: 0 8px 20px #0006;
+  }
+
+  /* One ring on the whole tile, the way the design marks focus, instead of a border on every card. */
+  #library-view .book-grid .book:not(.book-list-item):focus-within .cover-frame,
+  #library-view .series-cover-grid .series-card:focus-within .cover-frame {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  #library-view .book-grid .book strong,
+  #library-view .series-books .book strong,
+  #library-view .series-focus-books .grid .book strong,
+  #library-view .series-cover-grid .series-card h2 {
+    margin-top: 8px;
+    font: 600 var(--fs-14) / 1.25 "Source Sans", "Segoe UI", sans-serif;
+    color: var(--text);
+  }
+
+  #library-view .book-grid .book-meta small,
+  #library-view .series-cover-grid .series-card p,
+  #library-view .series-books .book-meta small {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: var(--fs-12);
+    line-height: 1.2;
+  }
+
+  /* The author was drawn as an outlined pill inside every card; the design keeps it as quiet text. */
+  #library-view .series-cover-grid .series-card p,
+  #library-view .series-books .book-meta small {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+}
+
+/* The design's browse row is a line of pills on the page, not a tray: each chip its own pill, the active one filled,
+   and no panel behind them. */
+@media (max-width: 760px) {
+  #library-view .publication-destinations {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  #library-view .publication-destinations > button {
+    min-height: 32px;
+    padding-inline: 13px;
+    border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--surface) 50%, transparent);
+    color: var(--muted);
+    font-size: var(--fs-13);
+  }
+
+  #library-view .publication-destinations > button.active {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 650;
+  }
+
+  #library-view .publication-destinations > button svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+/* app.css's phone rule set `main { padding: ... max(40px, safe-area) }` with the shorthand, which overwrote the
+   dock's own bottom padding: the last section of every page sat under the bar (the persona box, Continue
+   listening). This is spelled out again with a specificity the shorthand cannot beat. */
+@media (max-width: 760px) {
+  body:has(#dock:not([hidden])) > main,
+  body:has(#dock:not([hidden])) #library-view,
+  body:has(#dock:not([hidden])) #settings-view,
+  body:has(#dock:not([hidden])) #dashboard-view {
+    padding-bottom: calc(var(--dock-h, 60px) + 28px + env(safe-area-inset-bottom, 0px));
+  }
+}

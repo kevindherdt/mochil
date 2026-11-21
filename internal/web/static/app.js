@@ -1,3 +1,4 @@
+import { dockShelves } from "./shelf-targets.js?v=1";
 import { createBookCards } from "./book-cards.js?v=37";
 import { openSettingsWhenEmpty } from "./first-run.js?v=1";
 import { createCollections } from "./collections.js?v=22";
@@ -162,8 +163,6 @@ const catalogAlphabet = createCatalogAlphabet({
   },
 });
 
-
-
 const publicationCatalogues = createPublicationCatalogues({
   $, document, escapeHTML, requestJSON, createBoundedWindow, createContinuousPager,
   cards: { markup: bookMarkup, bookmarkIcon, installCoverFallbacks, releaseCovers },
@@ -240,26 +239,9 @@ viewController.bind();
 // empty page until they navigated away and back, because nothing loaded them for the first render.
 if (viewController.current() === "dashboard") homeRails.load();
 
-// The dock is the phone's version of the masthead: Home, Library, [Lyana], Notes, Settings, at thumb height.
-// Lyana only appears when the module is on and there is a chat page to open.
-const notesShelf = () => (libraryState.visible().some((library) => library.id === "wiki") ? "wiki"
-  : libraryState.visible().some((library) => library.id === "documents") ? "documents" : "");
-// Notes has its own button, so the Library button must never land on a notes vault: opening it after reading
-// notes put you right back in the notes, which is what "Library opens the notes too" was.
-const isNotesShelf = (id) => /wiki|documents|vault|notes/i.test(id || "");
-const libraryTarget = () => {
-  const visible = libraryState.visible();
-  const selected = libraryState.selected();
-  if (selected && !isNotesShelf(selected)) return selected;
-  const shelf = visible.find((library) => !isNotesShelf(library.id));
-  return shelf ? shelf.id : visible[0]?.id || "books";
-};
-const dock = mountDock({
-  getView: () => viewController.current(),
-  getLibrary: libraryTarget,
-  notesLibrary: notesShelf,
-  notesShelves: () => libraryState.visible().filter((library) => isNotesShelf(library.id)).map((library) => [library.id, library.name]),
-});
+// The dock is the phone's masthead: Home, Library, [Lyana], Notes, Settings -- Lyana only with the module on.
+const dock = mountDock({ window, getView: () => viewController.current(),
+  ...dockShelves(() => libraryState.visible(), () => libraryState.selected()) });
 // hermesAvailable wants a real fetch: it reads the /api/modules body itself, and handing it the JSON wrapper
 // (which returns parsed data) made the check throw and quietly report "no module".
 void hermesAvailable(globalThis.fetch).then((available) => {
