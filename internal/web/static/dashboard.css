@@ -64,8 +64,10 @@
 .jump-dismiss svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .jump-item:hover .jump-dismiss,.jump-item:focus-within .jump-dismiss{opacity:1}
 @media(hover:none){.jump-dismiss{opacity:.85}}
-/* Home is the Jump back in row (and Recently added). The three continue lanes stay in the page, hidden: video and audio cards start playback by pressing their lane card. */
-.dashboard-lanes{display:none}
+/* Home shows one rail per medium: books in Jump back in, then Continue watching and Continue listening. They
+   were hidden while the jump rail carried every kind, which put a landscape still and a portrait cover in the
+   same row and stretched both to one height. */
+.dashboard-lanes{display:block}
 .jump-card{display:grid;gap:3px;min-width:0;padding:12px;border:1px solid var(--card-border);border-radius:var(--r-16);background:radial-gradient(120% 78% at 4% 0%,color-mix(in srgb,var(--art-tint,var(--accent)) 15%,transparent),transparent 62%),var(--card-bg);box-shadow:var(--card-edge);color:var(--text);font:inherit;text-align:left;text-decoration:none;cursor:pointer;scroll-snap-align:start;transition:background-color .18s ease,transform .18s ease}
 .jump-art{position:relative;display:block;aspect-ratio:16/10;overflow:hidden;isolation:isolate;border-radius:var(--r-12);background:var(--raised)}
 .jump-art::before{content:"";position:absolute;inset:-24px;z-index:-1;background:var(--art) center/cover;filter:blur(20px) saturate(1.15);opacity:.6}

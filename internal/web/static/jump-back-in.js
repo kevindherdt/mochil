@@ -119,11 +119,11 @@ export function createJumpBackIn({ document, $, escapeHTML, requestJSON, isLibra
     const section = $('#jump-rail'), track = $('#jump-track')
     if (!section || !track) return
     const get = url => requestJSON(url).then(progressRows, () => [])
-    const [books, videos, audios] = await Promise.all([
-      get('/api/reading?limit=6'), get('/api/video-progress'), get('/api/audio-progress'),
-    ])
+    // Books only: Continue watching and Continue listening are their own rails now, so a video in both places
+    // would be the same row twice.
+    const books = await get('/api/reading?limit=6')
     if (mine !== request) return
-    const entries = mergeJumpItems({ books, videos, audios }, isLibraryVisible)
+    const entries = mergeJumpItems({ books }, isLibraryVisible)
     section.hidden = entries.length < 1
     const empty = $('#dashboard-empty')
     if (empty) {
