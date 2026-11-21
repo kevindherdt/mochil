@@ -1,8 +1,29 @@
 # Phone shell — the design contract
 
-Seven mock-ups: Books library, Music library, TV & Movies, Now Playing, Reader + settings sheet,
-Lyana AI, Settings / Server. They agree on one shell. This file is the authority when a screenshot
-and the code disagree; the PDF is only used for things this file does not cover.
+**The mock-ups are the spec.** `/mnt/data/DEV/app mockups/mochil/mobile mockups/` holds eight sheets, and the
+filenames carry rulings that outrank anything written below:
+
+| Sheet | Ruling in the name |
+|---|---|
+| `1 Library tab and its pills` | the pill row, the heading with its count, the icons beside it |
+| `2 music player big` | the expanded player |
+| `3 Reader and its settings` | reader chrome + the settings sheet |
+| `4 lyana ai look dont take all pills from this tho` | her header and body; **not** every pill in it |
+| `5 music library, pretty good except for that flac lossless pill` | music grid; **drop** the `FLAC Lossless` chip |
+| `6 settings page and also the small music player look` | settings sections; the mini player |
+| `7 tv and music page but dont take the genre showing or ai sorted it takes too much space away` | TV/music grid; **no genre line, no "AI Sorted"** |
+| `Gemini_Generated_Image_*` | palette reference: deep teal ground, cyan accent, flat (no gradient) |
+
+Anything implemented before these sheets arrived that contradicts them is void. Specifically:
+
+- **Tag pills are IN.** Cards end with one pill under the author (`Narrated / Whispersync`, `Book & Audiobook`,
+  `To Read`, `Light Novel`). The earlier "card = cover, title, subtitle, nothing else" rule is withdrawn.
+- **The reading state stays on the cover** as a short scrim (`72% read` + bar), and the pill under the author says
+  what the cover cannot. The same word twice is still wrong.
+- **Flat ground.** Deep teal `#0b2b2c`, cyan `#38e0c6`, no gradient.
+- **No `AI Sorted`, no genre subtitle, no FLAC Lossless chip** — the three the filenames single out as wasting space.
+- Pills row, then heading + count with search and the layout switch tight beside it, then the chips, then cards.
+
 
 ## The shell, top to bottom
 
