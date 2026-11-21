@@ -249,21 +249,37 @@ body.library-hub-open #library-view > * {
 
   /* The heading carries the name, the count and the icon cluster on ONE line, the way the sheet draws it. The bar
      above it keeps only the pills, so the empty band that used to sit beside two icons is gone. */
-  /* Three columns on one line: name + count, the sort control, then the icon cluster. The sort dropdown used to be
-     a third grid ROW under the count, which alone made the heading 114px tall on a 390px screen. */
+  /* No page title and no item count: the highlighted pill, or the dock, already says which shelf you are on, so
+     both were clutter. The heading keeps its text for screen readers only and stops occupying a row, which leaves
+     one line — the sort control and the icon cluster — at 44px instead of the 114px the title, count and sort row
+     used to stack to. */
   #library-view .shelf-head {
     grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: 0;
+  }
+
+  #library-view #shelf-title,
+  #library-view #shelf-meta {
+    position: absolute;
+    width: 1px;
+    height: 1px
+    ;margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   #library-view .shelf-head .book-sort {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1;
     align-self: center;
   }
 
   #library-view .shelf-actions {
     grid-column: 3;
-    grid-row: 1 / span 2;
+    grid-row: 1;
     display: flex;
     align-items: center;
     gap: 2px;

@@ -108,6 +108,29 @@ mouse and 1440px of width are a different medium. It is a different shell, not t
 Desktop inherits the primitives (palette, type scale, card anatomy) and the four swatches replace the current palette
 picker — that is a smaller list than today, which is the point.
 
+
+## Rulings from Kevin (21 Nov, after B1 started)
+
+These settle every open question in the sheets. Where a sheet contradicts this list, this list wins.
+
+- **No page title, no item count.** Not on phone, not on desktop. The highlighted pill or the dock already says
+  which shelf you are on; a heading that repeats it is clutter. The heading element stays in the DOM, visually
+  hidden, so screen readers and the browser tab still name the shelf.
+- **Lyana's subtitle carries nothing.** No "Connected to …", no Whispersync, no invented brand names — that was
+  a mock-up overreach, and a name we don't own is a licensing risk besides. The chat bar says *Lyana AI* and
+  nothing else; her state shows only when it is genuinely wrong (model unreachable).
+- **Empty and error states are not in the sheets** — design them, don't ask. One line of muted text plus the one
+  action that resolves it ("No books in this shelf yet" + how to add; "This shelf didn't answer" + Retry). Same
+  type scale, no illustrations, no exclamation.
+- **The sheets are not internally consistent** — different icon sets, slightly different paddings and card
+  measurements between images. Normalise: one icon set (the existing stroke set), one spacing scale (4/8/12/16/24),
+  one card per family. Pick the reading that appears most often, not the outlier.
+- **Priority order of the whole overhaul:** dock → settings → pills → cards → theme colours. Everything else
+  (rails, hero, players, detail pages) follows those five.
+- **Tide is the reference palette.** Every other theme (\`kiln\`, \`manjaro\`, \`material\`, \`sepia\`, \`paper\`, e-ink)
+  must be built to the same *style* with its own colours — same surfaces, same hairlines, same one-gradient-or-none
+  rule, same contrast steps. A theme is a token set, never a different layout.
+
 ## Traps that have already cost time
 
 - A `display: … !important` beats `[hidden]`. Write `:not([hidden])` into the selector that must be important.

@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.82",
+   "date": "2026-11-21",
+   "changes": [
+    "The shelf no longer repeats its own name and how many items it holds above the covers. The highlighted pill, or the dock, already says which shelf you are on, so the heading is now for screen readers only and the first cover sits 70px higher.",
+    "The sort control and the search, layout and AI icons now share that one 44px line."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.81",
    "date": "2026-11-21",
    "changes": [
