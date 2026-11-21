@@ -42,6 +42,19 @@ export function createDock({ document: doc = globalThis.document, window: win = 
     return true
   }
 
+  /** Any navigation closes the vault list: it was staying on screen over the library grid. */
+  function closeNotesPicker() {
+    doc.getElementById('dock-notes-picker')?.remove()
+  }
+
+  doc.addEventListener('click', (event) => {
+    if (event.target.closest?.('#dock-notes-picker')) return
+    if (event.target.closest?.('[data-dock="notes"]')) return
+    closeNotesPicker()
+  })
+
+  win?.addEventListener?.('hashchange', closeNotesPicker)
+
   /** Notes, when there is more than one vault to choose from: a short list rather than a guess. */
   function openNotes() {
     const shelves = notesShelves() || []
@@ -60,8 +73,8 @@ export function createDock({ document: doc = globalThis.document, window: win = 
     picker.addEventListener('click', (event) => {
       const choice = event.target.closest('[data-shelf]')
       if (!choice) return
+      closeNotesPicker()
       open(choice.dataset.shelf)
-      picker.remove()
       sync()
     })
     nav.before(picker)
@@ -73,8 +86,14 @@ export function createDock({ document: doc = globalThis.document, window: win = 
     const place = current.find(([id]) => id === button.dataset.dock)
     if (!place) return
     if (button.dataset.dock === 'notes') { openNotes(); return }
+    closeNotesPicker()
     let value = place[2]
-    if (button.dataset.dock === 'library') value = getLibrary?.() || 'books'
+    if (button.dataset.dock === 'library') {
+      // Straight to the hub: the shelves are one row of pills there, so no guessing which one you meant.
+      // Same event target the toolbar listens on: a CustomEvent fired at window never reaches document.
+      doc?.dispatchEvent?.(new (win?.CustomEvent || CustomEvent)('mochil:library-hub'))
+      value = getLibrary?.() || 'books'
+    }
     if (open(value)) sync()
   })
 

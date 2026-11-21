@@ -1,0 +1,88 @@
+/* The Library hub. */
+/* The Library hub: pills choose the shelf, cards show each format at a glance. Same language as the rest of the
+   phone -- quiet surfaces, one accent, nothing boxed twice. */
+@media (max-width: 760px) {
+  #library-hub {
+    display: grid;
+    gap: 14px;
+    padding: 6px 0 8px;
+  }
+
+  #library-hub[hidden] {
+    display: none;
+  }
+
+  .hub-title {
+    margin: 0;
+    font: 600 30px / 1.05 Newsreader, Georgia, serif;
+    letter-spacing: -.025em;
+  }
+
+  .hub-heading {
+    margin: 2px 0 -4px;
+    color: var(--muted);
+    font: 700 var(--fs-11, 11px) / 1 "Source Sans", "Segoe UI", sans-serif;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+
+  .hub-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .hub-card {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    align-items: center;
+    gap: 11px;
+    min-height: 74px;
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--line) 40%, transparent);
+    border-radius: var(--r-14);
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .hub-card-mark {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--r-10);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+  }
+
+  .hub-card-mark svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .hub-card-copy {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .hub-card-copy strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 650 var(--fs-14) / 1.2 "Source Sans", "Segoe UI", sans-serif;
+  }
+
+  .hub-card-copy small {
+    color: var(--muted);
+    font-size: var(--fs-12);
+  }
+}
+
+/* While the hub is open the catalogue underneath stays mounted but invisible, so stepping into a shelf and back
+   costs nothing and no re-render can pull the hub apart. */
+body.library-hub-open #library-view > * {
+  display: none;
+}

@@ -305,87 +305,6 @@
   }
 }
 
-/* Home's hero, per the design: one large continuation card above the rails -- kicker, title, meta, and a filled
-   Resume button. It only exists when something is actually in progress. */
-@media (max-width: 760px) {
-  .home-hero {
-    margin: 4px 0 18px;
-    border-radius: 14px;
-    overflow: hidden;
-    background: var(--surface);
-  }
-
-  .home-hero[hidden] {
-    display: none;
-  }
-
-  .hero-inner {
-    position: relative;
-    display: grid;
-    gap: 0;
-  }
-
-  .hero-art {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    background: var(--raised);
-  }
-
-  .hero-copy {
-    position: absolute;
-    inset: auto 0 0;
-    display: grid;
-    gap: 6px;
-    padding: 44px 14px 14px;
-    background: linear-gradient(to top, #000000f2 0%, #000000a6 48%, #00000000 100%);
-    color: #fff;
-  }
-
-  .hero-kicker {
-    margin: 0;
-    color: var(--accent);
-    font: 700 var(--fs-11, 11px) / 1 "Source Sans", "Segoe UI", sans-serif;
-    letter-spacing: .09em;
-    text-transform: uppercase;
-  }
-
-  .hero-title {
-    margin: 0;
-    font: 600 26px / 1.1 Newsreader, Georgia, serif;
-    letter-spacing: -.02em;
-  }
-
-  .hero-meta {
-    margin: 0;
-    color: #ffffffc4;
-    font-size: var(--fs-12);
-  }
-
-  .hero-resume {
-    justify-self: start;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 38px;
-    margin-top: 4px;
-    padding: 0 16px 0 12px;
-    border: 0;
-    border-radius: var(--r-pill);
-    background: var(--accent);
-    color: var(--accent-ink);
-    font: 700 var(--fs-14) / 1 "Source Sans", "Segoe UI", sans-serif;
-    cursor: pointer;
-  }
-
-  .hero-resume svg {
-    width: 17px;
-    height: 17px;
-    fill: currentColor;
-    stroke: none;
-  }
-}
 
 /* The library switcher as the design draws it: a scrolling row of pills, the active one filled, each with the
    shelf's own icon and name. The dropdown stays for wide screens where the row would be a toolbar of its own. */
@@ -492,5 +411,54 @@
 
   #library-view .series-card p .book-tag {
     display: none;
+  }
+}
+
+
+/* The search field kept its 200px while closed, squeezing the library pills into a 101px window. Closed means
+   gone; open means it takes the row and the pills step aside. */
+@media (max-width: 760px) {
+  .masthead:not(.searching) .search {
+    display: none;
+  }
+
+  .masthead.searching .search {
+    display: flex;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .masthead.searching .library-pills {
+    display: none;
+  }
+}
+
+/* The music/audiobook toolbar was pinned to a sticky offset meant for the old 116px bar, so it floated over the
+   shelf's own title on a phone. It scrolls with the page now, like the browse chips. */
+@media (max-width: 760px) {
+  .audio-toolbar,
+  #library-view .audio-toolbar {
+    position: static;
+    top: auto;
+    margin: 4px 0 10px;
+    background: none;
+    backdrop-filter: none;
+  }
+}
+
+/* When a shelf puts its own controls in the bar's second row (music, audiobooks), that row must be as tall as the
+   controls: 40px held a 44px toolbar, which spilled 36px down onto the shelf title. */
+@media (max-width: 760px) {
+  .masthead:has(.shell-context > :not([hidden])):not(.searching) {
+    height: auto;
+    grid-template-rows: 44px 44px;
+    row-gap: 2px;
+    padding-bottom: 2px;
+  }
+
+  .masthead .shell-context {
+    min-height: 44px;
+    overflow: visible;
   }
 }

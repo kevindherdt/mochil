@@ -1,3 +1,4 @@
+import { mountLibraryHub } from "./library-hub.js?v=1";
 import { mountLibraryPills } from "./library-pills.js?v=1";
 import { captureCataloguePlace, restoreCataloguePlace } from "./catalogue-place.js?v=1";
 
@@ -79,12 +80,31 @@ export function createCatalogueToolbar({
     escapeHTML,
     libraries: () => libraryState.visible().filter((library) => !/wiki|documents|vault|notes/i.test(library.id || '')),
     selected: () => libraryState.selected(),
-    onPick: (id) => {
-      if (!id || id === libraryState.selected()) return;
-      libraryState.select(id);
-      loadCurrentView();
-    },
+    onPick: (id) => { if (id && id !== libraryState.selected()) openShelf(id); },
   });
+
+  const libraryHub = mountLibraryHub({
+    document: globalThis.document,
+    escapeHTML,
+    libraries: () => libraryState.visible(),
+    onPick: (id) => openShelf(id),
+  });
+
+  /** Opening a shelf goes through the shelf menu's own change handler, which also rewrites the route. */
+  function openShelf(id) {
+    libraryHub.hide();
+    const select = $("#filters");
+    if (select) {
+      select.value = id;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+    libraryState.select(id);
+    loadCurrentView();
+  }
+
+  // The dock's Library button asks for the hub rather than the last shelf.
+  globalThis.document?.addEventListener?.("mochil:library-hub", () => libraryHub.show());
 
   function renderShelfHead() {
     // The toolbar is exercised headless in the tests, where there is no document: go through the injected $.
