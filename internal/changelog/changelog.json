@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.72",
+   "date": "2026-11-21",
+   "changes": [
+    "The card lost the ⋯ menu over its artwork: the tile already opens on tap, and the menu sat on the cover's subject. The same actions are in list layout and on the book's own page.",
+    "One badge per fact. The volume plate on the cover corner is gone (the series position is printed under the title), and the pill under the author no longer repeats the word the cover strip already says -- 'Started' over 'In progress' was one fact on two lines. What is left is what the cover cannot say: a recording ('Narrated') or 'To read'."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.71",
    "date": "2026-11-21",
    "changes": [

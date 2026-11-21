@@ -4,14 +4,17 @@ import { readFile } from 'node:fs/promises'
 
 const source = await readFile(new URL('../static/book-cards.js', import.meta.url), 'utf8')
 
-// The card follows the mock-up: the foot of the cover says how far in you are, and one pill under the author
-// says what the card is. Importing the module needs the browser factory it is wrapped in, so the rule is read
-// from the source -- a shape check, and it is what stops the pill silently disappearing again.
-test('every card carries one pill, and a recording outranks the reading state', async () => {
+// The card follows the mock-up: the foot of the cover says how far in you are, and the pill under the author
+// carries only what the cover cannot -- a recording, or "To read" for a book nobody has opened. The state is
+// never printed twice (the card used to say "Started" on the cover and "In progress" underneath it). The rule is
+// read from the source because importing the module needs the browser factory it is wrapped in.
+test('the pill carries the recording or "To read", never a state the cover already shows', async () => {
   assert.match(source, /if \(book\?\.read_along\) return 'Narrated'/)
-  assert.match(source, /if \(status === 'on_hold'\) return 'On hold'/)
-  assert.match(source, /if \(status === 'dropped'\) return 'Dropped'/)
+  assert.match(source, /const state = bookReadingState\(book\)\s*\n\s*if \(state\.label\) return ''/)
   assert.match(source, /return 'To read'/)
+  // The dedupe is the law: a status word under the author would repeat the strip.
+  assert.doesNotMatch(source, /return 'On hold'/)
+  assert.doesNotMatch(source, /return 'In progress'/)
 })
 
 // A book opened once sits at a fraction of a percent; a bar at that width is a sliver that reads as a bug.

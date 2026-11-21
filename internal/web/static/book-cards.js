@@ -120,18 +120,14 @@ function seriesLine(book) {
   return `<small class="book-series">${escapeHTML(parts.join(' · '))}</small>`
 }
 
-// What the card says under its cover in one word, mirroring the app's card: state or format, never a
-// claim about the software. The mock-ups this follows print "AI Whispersync ready" on every cover.
+// What the card says under its cover in one word: the format or a state the cover cannot show. The cover already
+// prints the reading state and the bar, so repeating it here is how a card ended up saying "Started" above
+// "In progress" -- one fact, two lines, both competing for the same glance.
 function bookCardTag(book) {
-  // Every card carries one pill, as the mock-up does, and it reads the same state as the foot of the cover:
-  // two places deciding "started or not" is how a card ends up saying "Started" above "To read".
   if (book?.read_along) return 'Narrated'
-  const status = book?.reading_progress?.status
-  if (status === 'on_hold') return 'On hold'
-  if (status === 'dropped') return 'Dropped'
+  // Anything the strip already says -- a percentage, Started, Read, On hold, Dropped, Unread -- is not repeated.
   const state = bookReadingState(book)
-  if (state.finished) return 'Read'
-  if (state.percentage > 0 || state.label === 'Started') return 'In progress'
+  if (state.label) return ''
   return 'To read'
 }
 
@@ -198,7 +194,7 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
         <strong>${escapeHTML(displayTitle(book))}</strong>
       </a>
       ${seriesLine(book)}
-      <div class="book-meta"><small>${escapeHTML(author(book))}</small><span class="book-tag">${escapeHTML(bookCardTag(book))}</span></div>
+      <div class="book-meta"><small>${escapeHTML(author(book))}</small>${bookCardTag(book) ? `<span class="book-tag">${escapeHTML(bookCardTag(book))}</span>` : ''}</div>
       <div class="book-foot">${coverFoot(book)}</div>
     </article>`
 }

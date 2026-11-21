@@ -1,4 +1,19 @@
 /* The card itself: cover, title, type pill, and the reading state drawn on the artwork's bottom edge. */
+/* The mock-up's card carries a bookmark, not an overflow menu: the ⋯ over the artwork is a third control on a
+   tile that already opens on tap, and it sits where the cover's subject is. Actions stay reachable in list
+   layout and from the book's own page. */
+@media (max-width: 760px) {
+  #library-view .book-more--overlay {
+    display: none;
+  }
+
+  /* One badge per fact: the volume plate on the corner competed with the reading strip for the same edge, and
+     the series position is already printed under the title. */
+  #library-view .cover-vol {
+    display: none;
+  }
+}
+
 /* The body copy of the state exists for the list layout; on a card the one over the artwork is the truth. */
 .book-foot {
   display: none;
