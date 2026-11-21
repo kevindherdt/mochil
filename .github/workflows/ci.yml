@@ -110,6 +110,8 @@ jobs:
       - run: npm ci
       - name: Generated design tokens must match design/tokens.json
         run: npm run tokens:check
+      - name: Every theme must clear WCAG 2.1 AA contrast
+        run: npm run tokens:contrast
       - run: npm run test:frontend
       - name: Install browser for isolated interaction checks
         run: npx playwright install --with-deps chromium

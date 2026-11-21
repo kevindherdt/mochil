@@ -5,23 +5,22 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Next action
 
-**Phase 0.4 — `scripts/contrast-check.mjs` (WCAG AA for every theme).**
-1. Read `design/tokens.json`, compute contrast ratios for `text`/`bg`, `text`/`surface`, `muted`/`bg`, `accent`/`bg`
-   (as a UI-component ratio ≥3:1), for every theme × mode.
-2. Fail with a clear message naming the theme, mode and pair that's under threshold (4.5:1 body text, 3:1 large
-   text/UI components, per WCAG AA).
-3. Wire into CI (`npm run tokens:check`'s job, or its own step) and into `package.json` as `tokens:contrast`.
-4. Tick 0.4. 0.5 (legacy palette migration table) is effectively already done — the alias table lives in
-   `design/tokens.json.legacyPaletteMap`, read verbatim from `theme-controller.js` during 0.1 — so just tick it with
-   a one-line confirmation unless new aliases surface. 0.6 (Kotlin card single-pill law) is real remaining work: read
-   `PublicationItems.kt` and `BookCardTextTest.kt`, compare against the web's `bookCardTag` rule in `book-cards.js`
-   (0.1.83: no pill for unread, tick for finished, pill only for on-hold/dropped/narrated), and bring Android in line.
+**Phase 0.5 / 0.6 — close out Phase 0.**
+1. **0.5 (near-free):** confirm `design/tokens.json.legacyPaletteMap` is still complete against the live
+   `theme-controller.js` (it was captured verbatim in 0.1 — `dusk/twilight/tide/manjaro/material/nocturne → kiln`,
+   `paper → eink`, `ember/rosewood/ubuntu → mochil`). Re-read `theme-controller.js`, diff against the map, tick 0.5.
+2. **0.6 (real work):** read `android/.../ui/PublicationItems.kt` and `BookCardTextTest.kt`. The web's rule (0.1.83,
+   `bookCardTag` in `book-cards.js`) is: no pill for unread (default state), a green tick for finished (not a pill),
+   a pill only for `on_hold`/`dropped`, `Narrated` for read-along. Bring the Kotlin card to the same rule, update/add
+   the Kotlin test, verify `:app:compileDirectDebugKotlin` (and ideally `testDirectDebugUnitTest`) still pass.
+3. Once both are ticked, **Phase 0 is done.** Write a short "Phase 0 closed" note at the top of the evidence log
+   summarising what exists (tokens pipeline, 3-engine layout gate, partial contract fixtures, contrast checker,
+   palette migration, Android pill parity) and what's explicitly deferred (full contract-fixture coverage, the
+   gallery — that's Phase 1). Then move to **Phase 1**: scaffold `web/` (Vite + React 19 + TS strict), the shell,
+   `useVisibleViewport`, the primitive set, `/__gallery`, and the two first real screens (login, Settings → About).
+   Read plan §4 and §9 before starting — this is the first slice that creates new user-facing surface, however small.
 
-0.1, 0.2, 0.3 are done (see log below) — do not redo them. 0.3's scope note matters: `/api/version` was tried and
-dropped from the fixture approach (its `started`/`uptime`/`pid` fields are never stable — proven by running the
-check twice and watching it fail on its own output). Only `books` and `libraries` have fixtures so far; `/api/audio`,
-`/api/video-details`, `/api/accounts`, `/api/collections`, modules are real remaining work for a later pass through
-0.3, not yet done despite the plan originally naming "10 endpoints".
+0.1, 0.2, 0.3 (partial), 0.4 are done (see log below) — do not redo them.
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -41,7 +40,7 @@ check twice and watching it fail on its own output). Only `books` and `libraries
 - [~] 0.3 Go contract fixtures — PARTIAL: `books`, `libraries` done; `/api/authors`, `/api/collections`,
       `/api/audio`, `/api/video-*`, `/api/reading`, `/api/accounts`, `/api/version` (tried, dropped — not
       deterministic), modules still need a fixture or a documented reason not to
-- [ ] 0.4 `scripts/contrast-check.mjs` (WCAG AA for every theme)
+- [x] 0.4 `scripts/contrast-check.mjs` (WCAG AA for every theme)
 - [ ] 0.5 Legacy palette migration table (read from `theme-controller.js`)
 - [ ] 0.6 Kotlin card adopts the single-pill law (`PublicationItems.kt`, `BookCardTextTest.kt`)
 
@@ -88,6 +87,19 @@ check twice and watching it fail on its own output). Only `books` and `libraries
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **21 Nov 2026 — Phase 0.4, `scripts/contrast-check.mjs`.** Pure-stdlib WCAG 2.1 relative-luminance/contrast-ratio
+  implementation, no dependency. Checks 7 pairs per theme × mode (56 total across the 4 canonical themes): `text`/
+  `muted` against both `bg` and `surface` at 4.5:1 (normal text), `accentInk` on `accent` at 4.5:1 (a button's
+  label), `error` on `bg` at 4.5:1, `accent` on `bg` at 3:1 (non-text UI components — borders, icons, focus rings).
+  **Real result, not rubber-stamped:** every one of the 56 pairs in the current token set clears AA on the first run
+  — a genuine pass, not a threshold tuned to make it pass. **Verified the checker actually checks**, the same way as
+  0.3's fixture gate: temporarily set Ember-dark's `muted` to a value close to its `bg`, confirmed the tool failed
+  with the precise ratio (1.22:1 and 1.03:1, both named against their 4.5:1 requirement) and the exact theme/mode/pair,
+  restored the real file, confirmed `git diff design/tokens.json` was clean before moving on. Wired into
+  `package.json` (`tokens:contrast`) and CI (own step, right after `tokens:check`, before `test:frontend`, same job).
+  Full gate: `tokens:check` unchanged, `tokens:contrast` passes, frontend 1388/1388, `check-module-sizes.sh`
+  SIZES_OK, `go build`/`vet`/`gofmt` clean (no Go touched this slice).
 
 - **21 Nov 2026 — Phase 0.3 (partial), Go contract fixtures.** `internal/web/contract_fixtures_test.go` constructs a
   real `multiServer` via `NewMulti(MultiConfig{AllowOpen: true}, ...)` with a fixed `staticBackend` of two books (the
