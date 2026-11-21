@@ -69,6 +69,24 @@ export function createCatalogueToolbar({
     restorePlace(place);
   }
 
+
+  // The page names itself on every browse mode, not only when the flat book catalogue happens to render: the
+  // Series and Authors views showed a bare page with no title at all.
+  function renderShelfHead() {
+    // The toolbar is exercised headless in the tests, where there is no document: go through the injected $.
+    const title = $("#shelf-title");
+    const meta = $("#shelf-meta");
+    if (!title || !meta) return;
+    const selector = $("#filters");
+    const option = selector?.selectedOptions?.[0];
+    const view = getActiveView();
+    const name = view === "dashboard" ? "Home" : view === "settings" ? "Settings" : (option?.textContent || "").trim();
+    title.textContent = name;
+    // The menu knows how many items a shelf holds; the catalogue replaces this with the exact total once loaded.
+    const count = Number(option?.dataset?.count);
+    meta.textContent = Number.isFinite(count) && count > 0 ? `${count} ${count === 1 ? "item" : "items"}` : "";
+  }
+
   function render() {
     const libraries = libraryState.visible();
     // Settings and the editor are pages in this menu rather than icons in the top bar.
@@ -81,6 +99,7 @@ export function createCatalogueToolbar({
       )
       .join("");
     selector.value = getActiveView() === 'dashboard' ? '__home__' : getActiveView() === 'settings' ? '__settings__' : libraryState.selected();
+    renderShelfHead();
     const videoShelf = isVideoLibrary();
     const audioShelf = isAudioLibrary();
     const documentShelf = isDocumentLibrary();
