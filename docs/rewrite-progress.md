@@ -5,22 +5,26 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Next action
 
-**Phase 0.5 / 0.6 — close out Phase 0.**
-1. **0.5 (near-free):** confirm `design/tokens.json.legacyPaletteMap` is still complete against the live
-   `theme-controller.js` (it was captured verbatim in 0.1 — `dusk/twilight/tide/manjaro/material/nocturne → kiln`,
-   `paper → eink`, `ember/rosewood/ubuntu → mochil`). Re-read `theme-controller.js`, diff against the map, tick 0.5.
-2. **0.6 (real work):** read `android/.../ui/PublicationItems.kt` and `BookCardTextTest.kt`. The web's rule (0.1.83,
-   `bookCardTag` in `book-cards.js`) is: no pill for unread (default state), a green tick for finished (not a pill),
-   a pill only for `on_hold`/`dropped`, `Narrated` for read-along. Bring the Kotlin card to the same rule, update/add
-   the Kotlin test, verify `:app:compileDirectDebugKotlin` (and ideally `testDirectDebugUnitTest`) still pass.
-3. Once both are ticked, **Phase 0 is done.** Write a short "Phase 0 closed" note at the top of the evidence log
-   summarising what exists (tokens pipeline, 3-engine layout gate, partial contract fixtures, contrast checker,
-   palette migration, Android pill parity) and what's explicitly deferred (full contract-fixture coverage, the
-   gallery — that's Phase 1). Then move to **Phase 1**: scaffold `web/` (Vite + React 19 + TS strict), the shell,
-   `useVisibleViewport`, the primitive set, `/__gallery`, and the two first real screens (login, Settings → About).
-   Read plan §4 and §9 before starting — this is the first slice that creates new user-facing surface, however small.
+**Phase 0 is closed** (see "Phase 0 closed" note at the top of the evidence log for the honest summary of what
+exists and what's explicitly deferred). **Start Phase 1** — read plan §4 and §9 first, this is the first slice that
+creates new user-facing surface, however small:
 
-0.1, 0.2, 0.3 (partial), 0.4 are done (see log below) — do not redo them.
+1. Scaffold `web/`: Vite, React 19, TypeScript strict, TanStack Router/Query/Virtual, Zustand, Radix UI, CSS Modules,
+   Lucide icons. No feature code yet — just the toolchain, building to `internal/web/static/next/` (gitignored).
+2. Wire the Node build stage into the three Containerfiles; serve `/next/` from the existing Go server (SPA
+   fallback, hashed-asset cache headers, `index.html` no-store).
+3. Enforce lint laws L1–L7 (stylelint + eslint rules) from the start, with a test that each rule actually fails on a
+   deliberate violation — a lint rule nobody has seen fail is not proven to work.
+4. Build `shell/`: `AppShell`, `PhoneShell`, `DesktopShell`, `Dock`, `Sidebar`, `PlayerSlot`, and
+   `useVisibleViewport` (the hook version of what `dock.js` does today — this is the thing `layout-gate.mjs`
+   already knows how to test, so port that test to the new app once the hook exists).
+5. Primitive set v1 (plan §4.3) and `/__gallery` with baseline screenshots in all three engines.
+6. First two real screens: **login** and **Settings → About** — chosen because they exercise auth, theming, the
+   shell and real data end to end with the smallest possible surface.
+7. Write `docs/rewrite-parity.md` (plan §12): inventory every user-visible legacy feature, grouped by screen, each
+   with the legacy test that covers it.
+8. **Stop before building any further feature screen and get Kevin to review the gallery on his phone** — this is
+   the cheapest point to change the primitives, before screens start depending on them.
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -41,8 +45,8 @@ same commit as every slice. Newest information at the top of each section.
       `/api/audio`, `/api/video-*`, `/api/reading`, `/api/accounts`, `/api/version` (tried, dropped — not
       deterministic), modules still need a fixture or a documented reason not to
 - [x] 0.4 `scripts/contrast-check.mjs` (WCAG AA for every theme)
-- [ ] 0.5 Legacy palette migration table (read from `theme-controller.js`)
-- [ ] 0.6 Kotlin card adopts the single-pill law (`PublicationItems.kt`, `BookCardTextTest.kt`)
+- [x] 0.5 Legacy palette migration table (read from `theme-controller.js`)
+- [x] 0.6 Kotlin card adopts the single-pill law (`PublicationItems.kt`, `BookCardTextTest.kt`)
 
 ### Phase 1 — Skeleton and design review
 - [ ] `web/` scaffold: Vite, React 19, TS strict, TanStack Router/Query/Virtual, Zustand, Radix, CSS Modules, Lucide
@@ -87,6 +91,39 @@ same commit as every slice. Newest information at the top of each section.
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **21 Nov 2026 — Phase 0 closed.** Everything below this line through "Phase 0.1" is Phase 0. Honest summary:
+  **Built and verified:** generated design tokens (web CSS + Kotlin, one source, caught a real colour-drift bug);
+  a 3-engine (Chromium/Firefox/WebKit) layout gate proven against both the real dev box and a disposable CI-shaped
+  container, with a found-and-fixed bug in the gate itself; a Go→JSON contract-fixture mechanism proven to catch
+  real drift, covering 2 of the originally-named 10 endpoints; a WCAG AA contrast checker covering all 4 themes,
+  proven to catch a real violation; confirmed the legacy palette alias table has zero drift since it was captured;
+  brought the Android grid card's finished-state to the same "tick, not a strip" rule as the web (0.1.83), with a
+  real compile and a real Kotlin unit-test run (11/11) as proof, not just a code read.
+  **Explicitly deferred, not forgotten:** full contract-fixture coverage (8 endpoints remain — authors, collections,
+  audio, video-*, reading, accounts, modules — each needs more than a one-line `staticBackend`); the `/__gallery`
+  and its baseline screenshots (Phase 1 work, needs `web/` to exist first); CI has not yet run the real
+  `layout-gate` job on GitHub Actions (only reproduced locally, twice, in the exact shape CI will run it).
+  **No VERSION bump / no container deploy this phase** — every slice was either invisible infrastructure (tokens,
+  test gates) or Android source that ships with the next ordinary Android release, consistent with how 0.1's
+  Theme.kt change was handled.
+
+- **21 Nov 2026 — Phase 0.6, Android grid card adopts the single-pill law.** Read `PublicationItems.kt`: the pill
+  rule (`bookCardTag`) already matched the web exactly (no pill for unread, `Narrated`/`On hold`/`Dropped` only) —
+  a prior pass had already aligned it. The real gap was the *progress strip*: a finished book still printed a
+  full-width "Read" label with a 100%-filled 3dp bar over the artwork, the same clutter the web removed at 0.1.83.
+  Fixed: `bookProgressLabel`/`bookProgressBarShown` now return `null`/`false` for a finished book (no strip at all),
+  and a new `BookFinishedBadge` composable draws an 18dp solid green circle with a white check icon in the cover's
+  top-left corner (opposite the read-along/collect cluster), mirroring the web's `.cover-done`. The list-row variant
+  (`BookListRow.kt`) already used a plain "✓" glyph for finished and needed no change. Updated
+  `BookCardTextTest.kt`'s two affected assertions. **Verified, not assumed:** `:app:compileDirectDebugKotlin` BUILD
+  SUCCESSFUL; `:app:testDirectDebugUnitTest --tests BookCardTextTest` — 11/11 passed, 0 failures (confirmed via the
+  JUnit XML report, not just the Gradle summary line).
+
+- **21 Nov 2026 — Phase 0.5, legacy palette migration table confirmed.** Re-read the live `legacyPalettes` object in
+  `theme-controller.js` and diff'd it against `design/tokens.json.legacyPaletteMap` byte-for-byte: identical
+  (`dusk/twilight/tide/manjaro/material/nocturne → kiln`, `paper → eink`, `ember/rosewood/ubuntu → mochil`). No code
+  change needed — the table was captured correctly in 0.1 and has not drifted.
 
 - **21 Nov 2026 — Phase 0.4, `scripts/contrast-check.mjs`.** Pure-stdlib WCAG 2.1 relative-luminance/contrast-ratio
   implementation, no dependency. Checks 7 pairs per theme × mode (56 total across the 4 canonical themes): `text`/
