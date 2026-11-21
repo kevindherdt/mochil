@@ -61,6 +61,8 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - name: Generated design tokens must match design/tokens.json
+        run: npm run tokens:check
       - run: npm run test:frontend
       - name: Install browser for isolated interaction checks
         run: npx playwright install --with-deps chromium

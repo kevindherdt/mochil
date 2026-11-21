@@ -5,15 +5,19 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Next action
 
-**Phase 0.1 — `design/tokens.json` + `scripts/gen-tokens.mjs`.**
-1. Read `internal/web/static/theme-tokens.css`, `deep-teal.css`, `theme-controller.js` and
-   `android/app/src/main/java/net/kdhmedia/mochil/ui/theme/Theme.kt` (+ the TV theme) to extract today's real values.
-2. Write `design/tokens.json` with the Tide values already settled (`--bg #0b2b2c`, card `#103638`, raised `#164445`,
-   hairline `#1e4f50`, accent `#38e0c6`, ink `#04211f`, gradient `#123a3b → #0d3031 → #0a2728`) and the other three
-   themes from the desktop mock-up swatches.
-3. Generate `web/src/styles/tokens.css` (path may not exist yet — create `web/` minimal), `GeneratedTokens.kt`,
-   `docs/design-tokens.md`; regenerate legacy `theme-tokens.css` from it so legacy benefits immediately.
-4. Add the "regenerate and diff" check to CI.
+**Phase 0.2 — Playwright × 3 engines + the cross-engine layout gate against legacy.**
+1. `npx playwright install --with-deps chromium firefox webkit` in this sandbox (currently empty —
+   `~/.cache/ms-playwright` had nothing on 21 Nov 2026).
+2. Write a Playwright spec (e.g. `scripts/layout-gate.spec.mjs` or under a new `e2e/` dir) against the **legacy** UI on
+   the dev box (`http://192.168.50.13:8099`, vault `mochil local account`): dock flush at 390×844 in all three
+   engines (the Firefox regression from 0.1.86 is the regression test), header height at the hub, first-cover offset,
+   nothing clipped on `#/settings`. Run it in Chromium, Firefox and WebKit.
+3. Wire it into `.github/workflows/ci.yml` as its own step/job, `playwright install --with-deps chromium firefox
+   webkit`.
+4. Tick 0.2, move to 0.3 (Go contract fixtures).
+
+0.1 is done (see log below) — do not redo it. If you need to retune a theme colour or the scale, edit
+`design/tokens.json` and run `npm run tokens:gen`, then `npm run tokens:check` before committing.
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -27,7 +31,7 @@ same commit as every slice. Newest information at the top of each section.
 ## Phase checklist
 
 ### Phase 0 — Foundations (legacy still ships)
-- [ ] 0.1 tokens.json + generator; legacy CSS and Kotlin themes generated from it
+- [x] 0.1 tokens.json + generator; legacy CSS and Kotlin themes generated from it
 - [ ] 0.2 Playwright chromium + firefox + webkit installed in this sandbox
 - [ ] 0.2 Layout gate written against legacy: dock flush at 390×844, header height, first-cover offset, nothing clipped
 - [ ] 0.3 Go contract fixtures for the 10 most-used endpoints (`/api/books`, `/api/authors`, `/api/collections`,
@@ -80,7 +84,22 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Slice evidence log (newest first)
 
-_Nothing built yet. Each slice adds a line: date · slice · build (`/about`) · engines tested · evidence path._
+- **21 Nov 2026 — Phase 0.1, `design/tokens.json` + `scripts/gen-tokens.mjs`.** Extracted real values from
+  `theme-tokens.css` (4 canonical themes: `mochil`/Ember, `kiln`/Deep Teal (reference), `magenta-cream`, `eink`, each
+  dark+light) and the legacy alias table from `theme-controller.js` (dusk/twilight/tide/manjaro/material/nocturne →
+  kiln; paper → eink; ember/rosewood/ubuntu → mochil). Generator writes `internal/web/static/design-tokens.css`
+  (first generation diffed identical except `.15s`→`0.15s` formatting — proves the extraction is correct),
+  `android/.../ui/theme/GeneratedTokens.kt`, `docs/design-tokens.md`. Wired `Theme.kt` to read `GeneratedTokens`
+  instead of literal hex — **found and fixed a real drift bug**: Compose's "Tide" was `#45DCD4`/`#334246`, the web's
+  Tide/kiln is `#38e0c6`/`#0b2b2c` — two different colours under the same name, because nothing enforced they match.
+  `npm run tokens:check` added and wired into CI before `test:frontend`. Gates: `go build ./...` / `go vet ./...` /
+  `gofmt` clean (no Go touched); `./scripts/check-module-sizes.sh` SIZES_OK; `npm run test:frontend` 1388/1388 (one
+  asset-versions hash bump for `design-tokens.css?v=3→4` across all 7 HTML entry points, re-recorded); Android
+  `:app:compileDirectDebugKotlin` BUILD SUCCESSFUL. No container deploy needed — `design-tokens.css`'s generated
+  bytes are functionally identical to what 0.1.86 already serves, and the Kotlin change isn't shipped until the next
+  Android release. Not yet done: the gallery, the 3-engine layout gate, and the TV theme file (TV reuses
+  `MochilTheme`/`asCinema()`, confirmed no separate `TvTheme.kt` exists, so Phase 5 A0 has nothing extra to parity
+  here — only B8's own TV-scale tokens are new work).
 
 ## Later (ideas that must not interrupt the current slice)
 
