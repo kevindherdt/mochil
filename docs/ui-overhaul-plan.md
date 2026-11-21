@@ -68,7 +68,31 @@ the sheet's height; still only while playing.
 **B6 — Reader settings sheet + Settings/Server (sheet 3, 6).** Tabs, rows, swatches; the settings sections as cards.
 *Check:* screenshots per tab.
 
-**B7 — Desktop pass.** The mock-ups are mobile only. Decision needed (see below) before any desktop work.
+**B7 — Desktop pass** (sheets in `/mnt/data/DEV/app mockups/mochil/desktop web mockups/`, four images).
+Desktop is a *different shell*, not the phone shell widened:
+
+- **Fixed left sidebar, ~196px**, dark teal, hairline divider: brand, then `Library · Discover · Lyana AI · Notes ·
+  Settings / Server`, each an icon + label, the active one a teal pill with a left accent bar, and
+  `Connected • 18ms` muted at the bottom. No counts or badges in it.
+- **Top of the content area:** the media-type tab row (`Books · Audiobooks · TV & Movies · Music · Manga`), one teal
+  outlined pill for the active tab, and `search` + `filter` icons at the far right. Under it the filter pill row
+  (`All · Movies · TV Series · Continue Watching · Anime` for a video shelf). **No page title and no item count** on
+  desktop — the opposite of the phone, which keeps both.
+- **Grid:** 4 columns at this width, 16–24px gutters, 24px content padding, poster radius ~12. Card anatomy matches
+  the phone: cover with bookmark top-right and a status badge on a bottom scrim (`4K HDR · Direct Play`), then title
+  in white and one muted metadata line (`Movie · Sci-Fi`). No `⋯` on the artwork.
+- **Persistent bottom player**, floating, spanning the content area (not the sidebar): art + title + `Playing on TV`,
+  transport with a big teal circular play, scrubber with times, and on the right `Queue · 14 songs` + volume +
+  fullscreen. On desktop it is *always* there (it is a player, not a mini-player), which is the one place the phone
+  rule ("only while playing") does not apply.
+- **Settings / Server** (first sheet): two-column grid of section cards — `SERVER CONNECTION` (status + latency,
+  server URL, Whispersync URL, Test connection), `PLAYBACK & STREAMING` (FLAC lossless toggle, transcode quality),
+  `LYANA AI & VOICE CLONE` (voice model + waveform, auto-sync, narration and highlighting rows), `APPEARANCE`
+  (four circular swatches: Dark Teal selected, True Black, Sepia, Warm White). Save lives at the bottom of the last
+  card, not a floating bar.
+
+Desktop inherits the primitives (palette, type scale, card anatomy) and the four swatches replace the current palette
+picker — that is a smaller list than today, which is the point.
 
 ## Traps that have already cost time
 
