@@ -86,3 +86,92 @@
 body.library-hub-open #library-view > * {
   display: none;
 }
+
+/* The bar: back arrow, the shelf's name, then search and sort. The pill row lives in the page beneath it, which is
+   what gives it the full width instead of clipping at the search icon. */
+@media (max-width: 760px) {
+  .masthead-back {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-8);
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .masthead-back[hidden] {
+    display: none;
+  }
+
+  .masthead-back svg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 2;
+  }
+
+  .masthead-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0 0 0 4px;
+    overflow: hidden;
+    color: var(--text);
+    font: 600 20px / 1.15 Newsreader, Georgia, serif;
+    letter-spacing: -.015em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The pill row sits under the bar, full width, and scrolls with the page. */
+  .library-pills {
+    padding: 2px 0 0;
+    margin: 2px 0 10px;
+  }
+}
+
+/* The bar became a grid with named areas for the old selector, so the new title landed on the wrong side. On a
+   phone it is simply a flex row: back, name, then the actions. The shelf's big heading is gone below the bar
+   because the bar already names the shelf -- that heading was both a duplicate and an extra 47px of chrome. */
+@media (max-width: 760px) {
+  .masthead,
+  .masthead:not(.searching) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .masthead .masthead-title {
+    order: 1;
+  }
+
+  .masthead .masthead-actions {
+    order: 3;
+    margin-left: auto;
+  }
+
+  .masthead .shell-context {
+    order: 4;
+  }
+
+  body:has(#library-view:not([hidden])):not(.library-hub-open) #library-view .shelf-head {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  /* The title takes the slack so the actions sit on the right edge, as the design's bar does. */
+  .masthead .masthead-title {
+    flex: 1 1 0%;
+    width: auto;
+    margin: 0 0 0 6px;
+  }
+
+  .masthead .masthead-actions {
+    flex: 0 0 auto;
+    margin-left: 0;
+  }
+}

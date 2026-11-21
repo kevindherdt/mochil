@@ -309,7 +309,7 @@
 /* The library switcher as the design draws it: a scrolling row of pills, the active one filled, each with the
    shelf's own icon and name. The dropdown stays for wide screens where the row would be a toolbar of its own. */
 @media (max-width: 760px) {
-  .masthead .library-pills {
+  .library-pills {
     display: flex;
     flex: 1 1 auto;
     min-width: 0;
@@ -369,7 +369,7 @@
 }
 
 @media (min-width: 761px) {
-  .masthead .library-pills {
+  .library-pills {
     display: none;
   }
 }

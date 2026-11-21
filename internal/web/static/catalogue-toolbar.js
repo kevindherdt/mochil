@@ -106,6 +106,20 @@ export function createCatalogueToolbar({
   // The dock's Library button asks for the hub rather than the last shelf.
   globalThis.document?.addEventListener?.("mochil:library-hub", () => libraryHub.show());
 
+  // The bar names where you are and offers the way back, as the design's sub-screens do.
+  const backButton = $("#masthead-back");
+  const mastheadTitle = $("#masthead-title");
+  if (backButton) backButton.onclick = () => libraryHub.show();
+
+  function syncMasthead() {
+    const inHub = libraryHub.isOpen() || !libraryState.selected();
+    if (backButton) backButton.hidden = inHub;
+    if (mastheadTitle) {
+      const shelf = libraryState.visible().find((library) => library.id === libraryState.selected());
+      mastheadTitle.textContent = inHub ? "Library" : String(shelf?.name || "").trim();
+    }
+  }
+
   function renderShelfHead() {
     // The toolbar is exercised headless in the tests, where there is no document: go through the injected $.
     const title = $("#shelf-title");
@@ -118,6 +132,7 @@ export function createCatalogueToolbar({
     title.textContent = name;
     // The menu knows how many items a shelf holds; the catalogue replaces this with the exact total once loaded.
     libraryPills.render();
+    syncMasthead();
     const count = Number(option?.dataset?.count);
     meta.textContent = Number.isFinite(count) && count > 0 ? `${count} ${count === 1 ? "item" : "items"}` : "";
   }
