@@ -175,3 +175,32 @@ body.library-hub-open #library-view > * {
     margin-left: 0;
   }
 }
+
+@media (max-width: 760px) {
+  /* The older grid rules for .masthead-actions kept winning the alignment; this selector outranks them, and the
+     title keeps its natural width so the actions are pushed to the right edge. */
+  .masthead.masthead > .masthead-title {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .masthead.masthead > .masthead-actions {
+    margin-left: auto;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Three separate stylesheets set flex/margin on these two elements and each won in turn. The bar's layout is
+     decided here, once, with the weight to make it stick: title grows, actions sit at the far edge. */
+  .masthead.masthead > .masthead-title {
+    flex: 1 1 auto !important;
+    min-width: 0;
+    margin-right: 8px;
+  }
+
+  .masthead.masthead > .masthead-actions {
+    flex: 0 0 auto !important;
+    margin-left: 0 !important;
+  }
+}
