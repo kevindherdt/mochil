@@ -61,7 +61,7 @@
 /* Phones: the video libraries' only tool is the layout menu, so it joins the selector row instead of getting a bar of its own. */
 @media (max-width:600px){
   :root:has(#video-index:not([hidden])){--catalog-sticky-top:64px}
-  body:has(#video-index:not([hidden])) nav.masthead.masthead:has(.shell-context:not([hidden])):not(.searching){height:56px;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:44px;grid-template-areas:"destination context actions"}
+  body:has(#video-index:not([hidden])) nav.masthead.masthead:has(.shell-context:has(> :not([hidden]))):not(.searching){height:56px;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:44px;grid-template-areas:"destination context actions"}
   body:has(#video-index:not([hidden])) .shell-context{width:auto;height:44px}
   body:has(#video-index:not([hidden])) .shell-context .library-tools{width:auto}
 }
