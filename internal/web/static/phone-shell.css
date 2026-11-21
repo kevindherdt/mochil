@@ -386,3 +386,78 @@
     stroke: none;
   }
 }
+
+/* The library switcher as the design draws it: a scrolling row of pills, the active one filled, each with the
+   shelf's own icon and name. The dropdown stays for wide screens where the row would be a toolbar of its own. */
+@media (max-width: 760px) {
+  .masthead .library-pills {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+    margin: 0 6px 0 0;
+    padding: 2px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-inline: contain;
+  }
+
+  .masthead .library-pills[hidden] {
+    display: none;
+  }
+
+  .masthead .library-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .library-pill {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 13px 0 10px;
+    border: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--surface) 42%, transparent);
+    color: var(--muted);
+    font: 650 var(--fs-13) / 1 "Source Sans", "Segoe UI", sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .library-pill svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+  }
+
+  .library-pill.is-active {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  /* With pills in the bar the old selector has no job; only the library view needs the row at all. */
+  .masthead .shelf-switcher {
+    display: none;
+  }
+
+  body:not(:has(#library-view:not([hidden]))) .masthead .library-pills {
+    display: none;
+  }
+}
+
+@media (min-width: 761px) {
+  .masthead .library-pills {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .masthead .shelf-switcher,
+  .masthead .shelf-switcher.library-menu-enhanced {
+    display: none;
+  }
+}

@@ -1,3 +1,4 @@
+import { mountLibraryPills } from "./library-pills.js?v=1";
 import { captureCataloguePlace, restoreCataloguePlace } from "./catalogue-place.js?v=1";
 
 export function createCatalogueToolbar({
@@ -72,6 +73,19 @@ export function createCatalogueToolbar({
 
   // The page names itself on every browse mode, not only when the flat book catalogue happens to render: the
   // Series and Authors views showed a bare page with no title at all.
+  // The design's library switcher is a row of pills, not a menu: the same list the dock and the shelf menu use.
+  const libraryPills = mountLibraryPills({
+    document: globalThis.document,
+    escapeHTML,
+    libraries: () => libraryState.visible().filter((library) => !/wiki|documents|vault|notes/i.test(library.id || '')),
+    selected: () => libraryState.selected(),
+    onPick: (id) => {
+      if (!id || id === libraryState.selected()) return;
+      libraryState.select(id);
+      loadCurrentView();
+    },
+  });
+
   function renderShelfHead() {
     // The toolbar is exercised headless in the tests, where there is no document: go through the injected $.
     const title = $("#shelf-title");
@@ -83,6 +97,7 @@ export function createCatalogueToolbar({
     const name = view === "dashboard" ? "Home" : view === "settings" ? "Settings" : (option?.textContent || "").trim();
     title.textContent = name;
     // The menu knows how many items a shelf holds; the catalogue replaces this with the exact total once loaded.
+    libraryPills.render();
     const count = Number(option?.dataset?.count);
     meta.textContent = Number.isFinite(count) && count > 0 ? `${count} ${count === 1 ? "item" : "items"}` : "";
   }
