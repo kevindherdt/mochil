@@ -10,9 +10,10 @@
   align-items: stretch;
   gap: 2px;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
-  backdrop-filter: blur(18px) saturate(1.1);
+  /* Opaque: a translucent bar let the page show through it, which on a phone reads as the dock coming loose
+     from the bottom of the screen rather than as glass. */
+  background: var(--surface);
+  border-top: 1px solid var(--line);
 }
 
 .dock-place {

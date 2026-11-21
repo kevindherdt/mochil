@@ -205,20 +205,16 @@ test('progress rows are read whether the endpoint wraps them or not', () => {
   assert.deepEqual(progressRows({ error: 'nope' }), [])
 })
 
-// A read-along book reports progress twice — once for the ebook, once for its recording — so the same cover
-// appeared twice with a different percentage under each copy. One card per book, and the richer entry wins.
-test('a book in progress appears once, even when its recording reports too', () => {
-  // Real shape: the ebook lives in "books" and its recording in the narration library, so ids and libraries
-  // differ while the work is the same.
-  const plain = book('ebook-row', 1, { title: 'Neuromancer', fraction: 0.06 })
-  const richer = book('narration-row', 2, { title: 'Neuromancer', fraction: 0.07, read_along: true, library_id: 'storyteller' })
-  const merged = mergeJumpItems({ books: [plain, richer] })
-  assert.equal(merged.length, 1)
-  assert.equal(merged[0].item.read_along, true)
-  assert.equal(jumpDetail(merged[0]), '7% read')
-})
-
 test('two different books are still two cards', () => {
   const merged = mergeJumpItems({ books: [book('a', 1), book('b', 2)] })
   assert.deepEqual(merged.map(entry => entry.item.id), ['b', 'a'])
+})
+
+// A whispersync book and the plain ebook are two real entries — one carries a recording — so both stay. This
+// was "fixed" once by merging them, which hid a legitimately different way to continue the same book.
+test('a read-along copy and its plain ebook are two entries, not a duplicate', () => {
+  const plain = book('ebook-row', 1, { title: 'Neuromancer', fraction: 0.06 })
+  const richer = book('narration-row', 2, { title: 'Neuromancer', fraction: 0.07, read_along: true, library_id: 'storyteller' })
+  const merged = mergeJumpItems({ books: [plain, richer] })
+  assert.equal(merged.length, 2)
 })

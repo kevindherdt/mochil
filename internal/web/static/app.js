@@ -26,7 +26,8 @@ import { createSearchController } from "./search-controller.js?v=3";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
 import { createAppViewController } from "./app-view-controller.js?v=10";
-import { mountDock } from "./dock.js?v=3";
+import { dockPlaces, mountDock } from "./dock.js?v=7";
+import { hermesAvailable } from "./hermes-link.js?v=2";
 import { createViewRoute } from "./view-route.js?v=6";
 import { registerServiceWorker } from "./register-sw.js?v=2";
 import { errorSpec, renderStatePanel } from "./state-panel.js?v=2";
@@ -239,13 +240,19 @@ viewController.bind();
 // empty page until they navigated away and back, because nothing loaded them for the first render.
 if (viewController.current() === "dashboard") homeRails.load();
 
-// The dock is the phone's version of the masthead: Home, Library, Activity, Settings, at thumb height.
+// The dock is the phone's version of the masthead: Home, Library, [Lyana], Notes, Settings, at thumb height.
+// Lyana only appears when the module is on and there is a chat page to open.
+const notesShelf = () => (libraryState.visible().some((library) => library.id === "wiki") ? "wiki"
+  : libraryState.visible().some((library) => library.id === "documents") ? "documents" : "");
 const dock = mountDock({
   getView: () => viewController.current(),
-  getLibrary: () => libraryState.selected(),
-  go: (view) => viewController.show(view),
-  openSettings: () => deferredRoutes.openSettings(),
-  activity: () => $("#activity-toggle"),
+  getLibrary: libraryState.selected,
+  notesLibrary: notesShelf,
+});
+// hermesAvailable wants a real fetch: it reads the /api/modules body itself, and handing it the JSON wrapper
+// (which returns parsed data) made the check throw and quietly report "no module".
+void hermesAvailable(globalThis.fetch).then((available) => {
+  if (available) dock.setPlaces(dockPlaces({ hermes: true }));
 });
 viewRoute = createViewRoute({
   window,

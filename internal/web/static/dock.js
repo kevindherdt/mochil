@@ -1,29 +1,56 @@
-// The dock: the phone's four places, always within thumb reach. It answers the same three questions the
-// masthead does — where am I, where can I go, what is playing — without spending a row at the top of the
-// screen on it.
+// The dock: a phone's places, always within thumb reach. It answers the same question the masthead does --
+// where am I, where can I go -- without spending a row at the top of a small screen on it.
+//
+// Navigation goes through the shelf menu (#filters) instead of calling four controllers: that menu already knows
+// how to open a library, Home, Settings, the wiki and the chat page, and it is the path the rest of the app has
+// always used. Calling controllers directly is how Settings and Activity ended up as dead buttons here.
 const PLACES = [
-  ['home', 'Home', '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />'],
-  ['library', 'Library', '<path d="M5 5h4v14H5zM11 5h4v14h-4zM17 6l3 13-3 1-3-13z" />'],
-  ['activity', 'Activity', '<path d="M12 7v5l3 2" /><circle cx="12" cy="12" r="8" />'],
-  ['settings', 'Settings', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" />'],
+  ['home', 'Home', '__home__', '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />'],
+  ['library', 'Library', '', '<path d="M5 5h4v14H5zM11 5h4v14h-4zM17 6l3 13-3 1-3-13z" />'],
+  ['hermes', 'Lyana', '__hermes__', '<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z" />'],
+  ['notes', 'Notes', '__notes__', '<path d="M6 3h9l4 4v14H6z" /><path d="M9 12h7M9 16h5" />'],
+  ['settings', 'Settings', '__settings__', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" />'],
 ]
 
-export function createDock({ document: doc = globalThis.document, onPlace, getView, getLibrary }) {
-  if (!doc) return { sync() {}, setVisible() {} }
-  const nav = doc.getElementById('dock')
-  if (!nav) return { sync() {}, setVisible() {} }
+/** Which places the dock has. Lyana is not part of the product: without the module (or without a chat page to
+ *  open) the dock stays four buttons and never advertises something that is not there. */
+export function dockPlaces({ hermes = false } = {}) {
+  return PLACES.filter(([id]) => id !== 'hermes' || hermes)
+}
 
-  nav.innerHTML = PLACES.map(([place, label, icon]) => `
-    <button type="button" class="dock-place" data-dock="${place}" aria-label="${label}">
+export function createDock({ document: doc = globalThis.document, places = dockPlaces(), getView, getLibrary, notesLibrary = () => '' }) {
+  if (!doc) return { sync() {}, setVisible() {}, measure() {}, setPlaces() {} }
+  const nav = doc.getElementById('dock')
+  if (!nav) return { sync() {}, setVisible() {}, measure() {}, setPlaces() {} }
+
+  let current = places
+  const markup = (list) => list.map(([id, label, , icon]) => `
+    <button type="button" class="dock-place" data-dock="${id}" aria-label="${label}">
       <svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>
       <span>${label}</span>
     </button>`
   ).join('')
 
+  nav.innerHTML = markup(current)
+
+  /** Open a place through the shelf menu, which owns every one of these routes. */
+  function open(value) {
+    const select = doc.getElementById('filters')
+    if (!select) return false
+    select.value = value
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }
+
   nav.addEventListener('click', (event) => {
     const button = event.target.closest('[data-dock]')
     if (!button) return
-    onPlace(button.dataset.dock)
+    const place = current.find(([id]) => id === button.dataset.dock)
+    if (!place) return
+    let value = place[2]
+    if (button.dataset.dock === 'library') value = getLibrary?.() || 'books'
+    if (button.dataset.dock === 'notes') value = notesLibrary() || value
+    if (open(value)) sync()
   })
 
   function sync() {
@@ -54,29 +81,24 @@ export function createDock({ document: doc = globalThis.document, onPlace, getVi
 
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measure).observe(nav)
 
+  /** A module can be switched on after boot (the availability check is a request), so the places can change. */
+  function setPlaces(list) {
+    current = list
+    nav.innerHTML = markup(current)
+    sync()
+    measure()
+  }
+
   sync()
   measure()
-  return { sync, setVisible, measure }
+  return { sync, setVisible, measure, setPlaces }
 }
 
-/**
- * Wire the dock to the app: what each place does, and when it should exist at all. Keeping this here means
- * app.js grows by one call instead of by a dozen lines every time a place is added.
- */
-export function mountDock({ getView, getLibrary, go, openSettings, activity, window: win = globalThis.window }) {
-  const dock = createDock({
-    getView,
-    getLibrary,
-    onPlace: (place) => {
-      if (place === "home") go("dashboard")
-      else if (place === "library") go("library")
-      else if (place === "settings") openSettings()
-      else if (place === "activity") activity()?.click()
-      dock.sync()
-    },
-  })
-  const phones = win.matchMedia("(max-width: 760px)")
+/** Wire the dock to the app: which places exist, and when a phone shows it at all. */
+export function mountDock({ hermes = false, notesLibrary, getView, getLibrary, window: win = globalThis.window }) {
+  const dock = createDock({ places: dockPlaces({ hermes }), getView, getLibrary, notesLibrary })
+  const phones = win.matchMedia('(max-width: 760px)')
   dock.setVisible(phones.matches)
-  phones.addEventListener("change", (event) => dock.setVisible(event.matches))
+  phones.addEventListener('change', (event) => dock.setVisible(event.matches))
   return dock
 }
