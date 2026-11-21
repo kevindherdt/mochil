@@ -26,7 +26,7 @@ import { createSearchController } from "./search-controller.js?v=3";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
 import { createAppViewController } from "./app-view-controller.js?v=10";
-import { dockPlaces, mountDock } from "./dock.js?v=7";
+import { dockPlaces, mountDock } from "./dock.js?v=9";
 import { hermesAvailable } from "./hermes-link.js?v=2";
 import { createViewRoute } from "./view-route.js?v=6";
 import { registerServiceWorker } from "./register-sw.js?v=2";
@@ -244,10 +244,21 @@ if (viewController.current() === "dashboard") homeRails.load();
 // Lyana only appears when the module is on and there is a chat page to open.
 const notesShelf = () => (libraryState.visible().some((library) => library.id === "wiki") ? "wiki"
   : libraryState.visible().some((library) => library.id === "documents") ? "documents" : "");
+// Notes has its own button, so the Library button must never land on a notes vault: opening it after reading
+// notes put you right back in the notes, which is what "Library opens the notes too" was.
+const isNotesShelf = (id) => /wiki|documents|vault|notes/i.test(id || "");
+const libraryTarget = () => {
+  const visible = libraryState.visible();
+  const selected = libraryState.selected();
+  if (selected && !isNotesShelf(selected)) return selected;
+  const shelf = visible.find((library) => !isNotesShelf(library.id));
+  return shelf ? shelf.id : visible[0]?.id || "books";
+};
 const dock = mountDock({
   getView: () => viewController.current(),
-  getLibrary: libraryState.selected,
+  getLibrary: libraryTarget,
   notesLibrary: notesShelf,
+  notesShelves: () => libraryState.visible().filter((library) => isNotesShelf(library.id)).map((library) => [library.id, library.name]),
 });
 // hermesAvailable wants a real fetch: it reads the /api/modules body itself, and handing it the JSON wrapper
 // (which returns parsed data) made the check throw and quietly report "no module".

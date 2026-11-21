@@ -76,3 +76,37 @@ body:has(.dock:not([hidden])) main {
     display: none;
   }
 }
+
+/* A short list of note vaults, sitting on the dock's top edge: only shown when there is more than one. */
+.dock-picker {
+  position: fixed;
+  z-index: 71;
+  right: 8px;
+  bottom: calc(var(--dock-h, 72px) + 8px);
+  display: grid;
+  gap: 2px;
+  min-width: 180px;
+  max-width: min(78vw, 320px);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-14);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.dock-picker button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-10);
+  background: 0 0;
+  color: var(--text);
+  font: 620 var(--fs-14) / 1.2 "Source Sans", "Segoe UI", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dock-picker button:hover,
+.dock-picker button:focus-visible {
+  background: var(--raised);
+}

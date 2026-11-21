@@ -18,7 +18,7 @@ export function dockPlaces({ hermes = false } = {}) {
   return PLACES.filter(([id]) => id !== 'hermes' || hermes)
 }
 
-export function createDock({ document: doc = globalThis.document, places = dockPlaces(), getView, getLibrary, notesLibrary = () => '' }) {
+export function createDock({ document: doc = globalThis.document, places = dockPlaces(), getView, getLibrary, notesLibrary = () => '', notesShelves = () => [] }) {
   if (!doc) return { sync() {}, setVisible() {}, measure() {}, setPlaces() {} }
   const nav = doc.getElementById('dock')
   if (!nav) return { sync() {}, setVisible() {}, measure() {}, setPlaces() {} }
@@ -42,14 +42,39 @@ export function createDock({ document: doc = globalThis.document, places = dockP
     return true
   }
 
+  /** Notes, when there is more than one vault to choose from: a short list rather than a guess. */
+  function openNotes() {
+    const shelves = notesShelves() || []
+    const existing = doc.getElementById('dock-notes-picker')
+    // A second tap closes the list; it must not also open the first vault behind it.
+    if (existing) { existing.remove(); return }
+    if (shelves.length <= 1) {
+      open(shelves[0]?.[0] || notesLibrary() || '')
+      return
+    }
+    const picker = doc.createElement('div')
+    picker.id = 'dock-notes-picker'
+    picker.className = 'dock-picker'
+    picker.setAttribute('role', 'menu')
+    picker.innerHTML = shelves.map(([id, name]) => `<button type="button" role="menuitem" data-shelf="${id}">${name}</button>`).join('')
+    picker.addEventListener('click', (event) => {
+      const choice = event.target.closest('[data-shelf]')
+      if (!choice) return
+      open(choice.dataset.shelf)
+      picker.remove()
+      sync()
+    })
+    nav.before(picker)
+  }
+
   nav.addEventListener('click', (event) => {
     const button = event.target.closest('[data-dock]')
     if (!button) return
     const place = current.find(([id]) => id === button.dataset.dock)
     if (!place) return
+    if (button.dataset.dock === 'notes') { openNotes(); return }
     let value = place[2]
     if (button.dataset.dock === 'library') value = getLibrary?.() || 'books'
-    if (button.dataset.dock === 'notes') value = notesLibrary() || value
     if (open(value)) sync()
   })
 
@@ -95,8 +120,8 @@ export function createDock({ document: doc = globalThis.document, places = dockP
 }
 
 /** Wire the dock to the app: which places exist, and when a phone shows it at all. */
-export function mountDock({ hermes = false, notesLibrary, getView, getLibrary, window: win = globalThis.window }) {
-  const dock = createDock({ places: dockPlaces({ hermes }), getView, getLibrary, notesLibrary })
+export function mountDock({ hermes = false, notesLibrary, notesShelves, getView, getLibrary, window: win = globalThis.window }) {
+  const dock = createDock({ places: dockPlaces({ hermes }), getView, getLibrary, notesLibrary, notesShelves })
   const phones = win.matchMedia('(max-width: 760px)')
   dock.setVisible(phones.matches)
   phones.addEventListener('change', (event) => dock.setVisible(event.matches))
