@@ -461,3 +461,36 @@
     display: none;
   }
 }
+
+/* The type tag belongs in the card's meta row, not over the artwork: on the sheet it reads as a pill beside the
+   author ("Narrated / Whispsync"), while ours sat on the cover title. */
+@media (max-width: 760px) {
+  #library-view .book-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  #library-view .book-meta small {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #library-view .book-tag {
+    position: static;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 2px 8px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    color: var(--muted);
+    font: 650 var(--fs-11, 11px) / 1.6 "Source Sans", "Segoe UI", sans-serif;
+  }
+
+  #library-view .series-card p .book-tag {
+    display: none;
+  }
+}
