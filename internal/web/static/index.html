@@ -60,7 +60,7 @@
     <link rel="stylesheet" href="/assets/collection-rows.css?v=3" />
     <link rel="stylesheet" href="/assets/phone-shell.css?v=23" />
     <link rel="stylesheet" href="/assets/card-phone.css?v=5" />
-    <link rel="stylesheet" href="/assets/library-hub.css?v=27" />
+    <link rel="stylesheet" href="/assets/library-hub.css?v=28" />
     <link rel="stylesheet" href="/assets/home-hero.css?v=1" />
   </head>
   <body>
@@ -86,23 +86,6 @@
             autocomplete="off"
         /></label>
         <button
-          class="icon-button"
-          id="search-toggle"
-          aria-label="Search books"
-          aria-expanded="false"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="m16 16 4 4" />
-          </svg>
-        </button>
-        <div class="layout-toggle" id="view-menu" role="group" aria-label="Layout">
-          <button type="button" data-layout="list" aria-label="Show as list" aria-pressed="false">
-            <svg class="glyph-covers" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" /></svg>
-            <svg class="glyph-list" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-          </button>
-        </div>
-        <button
           class="icon-button activity-toggle"
           id="activity-toggle"
           aria-label="Activity"
@@ -123,6 +106,17 @@
         <header class="shelf-head" id="shelf-head">
           <h1 class="shelf-title" id="shelf-title"></h1>
           <p class="shelf-meta" id="shelf-meta"></p>
+          <div class="shelf-actions">
+            <button type="button" class="icon-button" id="search-toggle" aria-label="Search books" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+            </button>
+            <div class="layout-toggle" id="view-menu" role="group" aria-label="Layout">
+              <button type="button" data-layout="list" aria-label="Show as list" aria-pressed="false">
+                <svg class="glyph-covers" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" /></svg>
+                <svg class="glyph-list" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+              </button>
+            </div>
+          </div>
         </header>
         <div class="library-tools">
           <div class="browse-controls">

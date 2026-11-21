@@ -246,9 +246,19 @@ body.library-hub-open #library-view > * {
     display: block;
   }
 
-  /* The grid/list switch used to live beside the shelf's name; that slot is empty now. */
+  /* The heading carries the name, the count and the icon cluster on ONE line, the way the sheet draws it. The bar
+     above it keeps only the pills, so the empty band that used to sit beside two icons is gone. */
   #library-view .shelf-actions {
-    display: none;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  #library-view .shelf-actions .icon-button {
+    width: 38px;
+    height: 38px;
   }
 
   #library-view .shelf-title {

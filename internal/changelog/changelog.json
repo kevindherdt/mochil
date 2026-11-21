@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.77",
+   "date": "2026-11-21",
+   "changes": [
+    "Search and the grid/list switch moved up beside the shelf name, on the heading line, the way the design draws them. The bar is one row of pills again instead of pills plus a half-empty icon band, and the first cover starts about 120px higher.",
+    "The bar no longer carries a row of icons with nothing to its left; the space that band used is now the cards."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.76",
    "date": "2026-11-21",
    "changes": [
