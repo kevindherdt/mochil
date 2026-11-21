@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.84",
+   "date": "2026-11-21",
+   "changes": [
+    "Settings now has an About panel that names the build you are looking at: version, commit, when the server started and how long it has been up.",
+    "The same facts answer at /about in plain text, so the build can be checked from a terminal in one request without signing in."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.83",
    "date": "2026-11-21",
    "changes": [
