@@ -5,20 +5,23 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Next action
 
-**Phase 0.3 — Go contract fixtures for the 10 most-used endpoints.**
-1. Write a Go test helper that seeds `internal/*` stores with fixture data and calls the real HTTP handlers, writing
-   the JSON response to `contracts/api/<endpoint>.json` (extends the existing `contracts/` dir pattern, e.g.
-   `contracts/annotation_interop.json`).
-2. Cover: `/api/books`, `/api/authors`, `/api/collections`, `/api/audio`, `/api/video-details`, `/api/reading`,
-   `/api/accounts`, `/api/version`, library list, modules.
-3. These fixtures are what let Phase 1's web tests validate zod schemas against real server shapes without a live
-   server, and what lets `layout-gate.mjs`'s header-height/first-cover checks run with real data in CI (currently
-   skipped there — see 0.2's evidence below).
-4. Tick 0.3, move to 0.4 (contrast checker) or 0.5 (palette migration table — likely trivial now, see 0.2 log: the
-   alias table was already captured verbatim into `design/tokens.json.legacyPaletteMap` during 0.1, so 0.5 may just
-   need a one-line confirmation + checkbox, not new work).
+**Phase 0.4 — `scripts/contrast-check.mjs` (WCAG AA for every theme).**
+1. Read `design/tokens.json`, compute contrast ratios for `text`/`bg`, `text`/`surface`, `muted`/`bg`, `accent`/`bg`
+   (as a UI-component ratio ≥3:1), for every theme × mode.
+2. Fail with a clear message naming the theme, mode and pair that's under threshold (4.5:1 body text, 3:1 large
+   text/UI components, per WCAG AA).
+3. Wire into CI (`npm run tokens:check`'s job, or its own step) and into `package.json` as `tokens:contrast`.
+4. Tick 0.4. 0.5 (legacy palette migration table) is effectively already done — the alias table lives in
+   `design/tokens.json.legacyPaletteMap`, read verbatim from `theme-controller.js` during 0.1 — so just tick it with
+   a one-line confirmation unless new aliases surface. 0.6 (Kotlin card single-pill law) is real remaining work: read
+   `PublicationItems.kt` and `BookCardTextTest.kt`, compare against the web's `bookCardTag` rule in `book-cards.js`
+   (0.1.83: no pill for unread, tick for finished, pill only for on-hold/dropped/narrated), and bring Android in line.
 
-0.1 and 0.2 are done (see log below) — do not redo them.
+0.1, 0.2, 0.3 are done (see log below) — do not redo them. 0.3's scope note matters: `/api/version` was tried and
+dropped from the fixture approach (its `started`/`uptime`/`pid` fields are never stable — proven by running the
+check twice and watching it fail on its own output). Only `books` and `libraries` have fixtures so far; `/api/audio`,
+`/api/video-details`, `/api/accounts`, `/api/collections`, modules are real remaining work for a later pass through
+0.3, not yet done despite the plan originally naming "10 endpoints".
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -35,8 +38,9 @@ same commit as every slice. Newest information at the top of each section.
 - [x] 0.1 tokens.json + generator; legacy CSS and Kotlin themes generated from it
 - [x] 0.2 Playwright chromium + firefox + webkit installed in this sandbox
 - [x] 0.2 Layout gate written against legacy: dock flush at 390×844, header height, first-cover offset, nothing clipped
-- [ ] 0.3 Go contract fixtures for the 10 most-used endpoints (`/api/books`, `/api/authors`, `/api/collections`,
-      `/api/audio`, `/api/video-*`, `/api/reading`, `/api/accounts`, `/api/version`, libraries, modules)
+- [~] 0.3 Go contract fixtures — PARTIAL: `books`, `libraries` done; `/api/authors`, `/api/collections`,
+      `/api/audio`, `/api/video-*`, `/api/reading`, `/api/accounts`, `/api/version` (tried, dropped — not
+      deterministic), modules still need a fixture or a documented reason not to
 - [ ] 0.4 `scripts/contrast-check.mjs` (WCAG AA for every theme)
 - [ ] 0.5 Legacy palette migration table (read from `theme-controller.js`)
 - [ ] 0.6 Kotlin card adopts the single-pill law (`PublicationItems.kt`, `BookCardTextTest.kt`)
@@ -84,6 +88,24 @@ same commit as every slice. Newest information at the top of each section.
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **21 Nov 2026 — Phase 0.3 (partial), Go contract fixtures.** `internal/web/contract_fixtures_test.go` constructs a
+  real `multiServer` via `NewMulti(MultiConfig{AllowOpen: true}, ...)` with a fixed `staticBackend` of two books (the
+  pattern already used throughout this package's own tests), calls the real handlers through `ServeHTTP`, and writes
+  the pretty-printed JSON response to `contracts/api/<name>.json`. `WRITE_CONTRACT_FIXTURES=1` re-records; without it,
+  the test fails if the live response no longer matches the committed file — same "regenerate and diff" shape as
+  `tokens:check`. **Covered:** `books`, `libraries`. **Tried and dropped:** `/api/version` — its `started`/`uptime`/
+  `pid` fields are never the same twice, so a frozen fixture for it drifts on every run and proves nothing; confirmed
+  by running the check twice and watching it fail against its own just-recorded output. That endpoint keeps its
+  existing behavioural tests in `about_http_test.go` instead. **Not yet done:** `/api/authors`, `/api/collections`,
+  `/api/audio`, `/api/video-*`, `/api/reading`, `/api/accounts`, modules — each needs more setup than a one-line
+  `staticBackend` (a live scan, a device token, or real media files) and is real remaining work, not an oversight.
+  **Verified the gate actually gates, not just writes:** tampered a committed fixture's title field by hand, ran the
+  check without the env var, watched it fail with the exact file and a re-record instruction; restored the real
+  fixture and confirmed it passes again. Full suite: `go build`/`go vet`/`gofmt` clean, `go test -race
+  ./internal/web/...` green (90s, includes the new test), `check-module-sizes.sh` SIZES_OK, `tokens:check` unchanged,
+  frontend 1388/1388. No CI wiring needed beyond what exists — `go test -race ./...` is already a gate in the
+  `server` job, and it runs this test in its default (checking, non-writing) mode.
 
 - **21 Nov 2026 — Phase 0.2, `scripts/layout-gate.mjs` + CI `layout-gate` job.** Installed Playwright's Chromium,
   Firefox and WebKit in this sandbox (`~/.cache/ms-playwright` was empty before). Wrote one script with two kinds of
