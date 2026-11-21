@@ -112,20 +112,23 @@ export function createCatalogueToolbar({
   if (backButton) backButton.onclick = () => libraryHub.show();
 
   function syncMasthead() {
+    // Home, Settings and Lyana are not shelves: the selected shelf is just whatever you looked at last, and it was
+    // being used to name the bar ("Anime") and to show a back arrow on the dashboard.
+    const view = getActiveView();
+    const offShelf = view === "dashboard" || view === "settings" || view === "hermes";
     const inHub = libraryHub.isOpen() || !libraryState.selected();
-    if (backButton) backButton.hidden = inHub;
+    if (backButton) backButton.hidden = inHub || offShelf;
     // The pill row is the library switcher, so it belongs to shelves only: on Home, Settings and Lyana there is
     // nothing to switch between and the row was just a band of buttons floating over unrelated pages.
     const pillsNav = globalThis.document?.getElementById?.("library-pills");
-    const view = getActiveView();
     if (pillsNav) {
-      const offShelf = view === "dashboard" || view === "settings" || view === "hermes";
       const tooFew = (pillsNav.querySelectorAll?.(".library-pill")?.length || 0) < 2;
       pillsNav.hidden = offShelf || tooFew;
     }
     if (mastheadTitle) {
       const shelf = libraryState.visible().find((library) => library.id === libraryState.selected());
-      mastheadTitle.textContent = inHub ? "Library" : String(shelf?.name || "").trim();
+      mastheadTitle.textContent = offShelf ? "" : inHub ? "Library" : String(shelf?.name || "").trim();
+      mastheadTitle.hidden = offShelf;
     }
   }
 
