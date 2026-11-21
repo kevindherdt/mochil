@@ -2,6 +2,16 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.78",
+   "date": "2026-11-21",
+   "changes": [
+    "The background is flat again: the gradient is gone, which is what the design has under its cards.",
+    "A card now reads title, author, then the type pill underneath them, instead of the pill floating on the author line.",
+    "The series position is a small plate on the cover corner again; the separate \"Book 1\" line under the title is gone, because it said the same thing twice."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.77",
    "date": "2026-11-21",
    "changes": [

@@ -7,9 +7,13 @@
     display: none;
   }
 
-  /* One badge per fact: the volume plate on the corner competed with the reading strip for the same edge, and
-     the series position is already printed under the title. */
+  /* The series position lives on the cover as a small plate. It used to be a "Book 1" line under the title as
+     well, which said the same thing twice on the one card. */
   #library-view .cover-vol {
+    display: block;
+  }
+
+  #library-view .book-series {
     display: none;
   }
 }
