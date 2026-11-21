@@ -5,6 +5,15 @@ KOReader plugin. Go module `mochil`, Go 1.26. The `OPDSHELF_*` environment varia
 `urn:opdshelf:*` feed ids are still read/produced on purpose: the first keeps old installs working,
 the second is client-visible identity. Everything a person reads says Mochil.
 
+## UI rewrite in progress — read this before touching any UI
+
+The web UI is being rebuilt in TypeScript + React on one generated design system, and the Android apps are being
+aligned to the same tokens. **Master plan: `docs/rewrite-plan.md`. Live tracker and the next action:
+`docs/rewrite-progress.md`.** Visual spec: `docs/ui-overhaul-plan.md` and the mock-ups. Until cutover, the legacy UI in
+`internal/web/static/` is frozen to real bug fixes (data loss, security, blocking); polish belongs in the new app at
+`/next/`. Screens own no layout, nothing uses a raw colour or size, and nothing is "done" without the evidence rule in
+plan §0.
+
 ## Layout
 
 | Path | What lives there |

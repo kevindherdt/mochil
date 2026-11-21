@@ -1,5 +1,10 @@
 # UI overhaul — the plan, from the mock-ups
 
+> **Scope note (21 Nov 2026):** this file is the *visual spec* — what every screen looks like and the rulings behind
+> it. *Where and how* those screens get built is `docs/rewrite-plan.md`: the web UI is being rebuilt in TypeScript +
+> React on generated design tokens, and batches B1–B8 below become the Phase 2/3/5 slices there. Do not keep polishing
+> the legacy vanilla UI for these batches; build them in the new app.
+
 The mock-ups in `/mnt/data/DEV/app mockups/mochil/mobile mockups/` are the spec. This file turns them into work:
 screen by screen, in the order it should be built, with the check that proves each one is done. If a change is not
 in this file, it is not part of the overhaul.
