@@ -44,6 +44,18 @@
   }
 }
 
+/* A card is as tall as what it says. The grid used to stretch every card in a row to the tallest one, so a
+   one-line author left a band of card background under the text -- the empty space under the titles. */
+@media (max-width: 760px) {
+  #library-view .book-grid,
+  #library-view .series-cover-grid,
+  #library-view .series-books .grid,
+  #library-view .series-focus-books .grid,
+  #library-view .collection-index > .grid {
+    align-items: start;
+  }
+}
+
 /* The specification's grid is cover-first: no card box, no outline, a rounded poster, the title underneath and one
    muted metadata line. Only the focused tile gets a ring, so browsing reads as a shelf rather than a set of panels. */
 @media (max-width: 760px) {

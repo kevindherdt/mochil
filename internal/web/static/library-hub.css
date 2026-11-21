@@ -204,10 +204,53 @@ body.library-hub-open #library-view > * {
      this says which shelf and how big it is, so it stays on the page instead of being suppressed -- hiding it
      left the phone with two rows of chips and no heading, which is the "top looks nothing like the design" gap. */
   body:has(#library-view:not([hidden])):not(.library-hub-open) #library-view .shelf-head {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+    align-items: center;
     margin: 8px 2px 2px;
+  }
+
+  /* The grid/list switch belongs beside the shelf's name, where the sheet puts its controls -- inside the chip row
+     it scrolled away with the chips and read as one more destination. */
+  #library-view .shelf-actions {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  #library-view .shelf-actions .layout-toggle {
+    display: flex;
+    gap: 2px;
+  }
+
+  #library-view .shelf-actions .layout-toggle button {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--r-10);
+    background: 0 0;
+    color: var(--muted);
+  }
+
+  #library-view .shelf-actions .layout-toggle button[aria-pressed="true"] {
+    background: var(--raised);
+    color: var(--text);
+  }
+
+  #library-view .shelf-title {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #library-view .shelf-meta {
+    grid-column: 1;
+    grid-row: 2;
   }
 
   #library-view .shelf-title {

@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.70",
+   "date": "2026-11-21",
+   "changes": [
+    "The grid/list switch moved up beside the shelf's name. It sat inside the chip row, so it scrolled away with the chips and read as one more destination instead of a way to change the layout.",
+    "A card is now as tall as what it says. The grid used to stretch every card in a row to the tallest one, which left a band of empty card under a one-line author -- the empty space under the titles."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.69",
    "date": "2026-11-21",
    "changes": [
