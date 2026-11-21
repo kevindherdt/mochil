@@ -150,10 +150,20 @@ internal fun bookCardTag(book: BookSummary): String = when {
 }
 
 /** The line printed over the artwork's foot: what fraction is read, or that the book is finished. */
-internal fun bookProgressLabel(book: BookSummary): String? = when {
-    book.finished -> "Read"
-    (book.readingFraction ?: 0.0) > 0 -> "${((book.readingFraction ?: 0.0) * 100).toInt()}% read"
-    else -> null
+internal fun bookProgressLabel(book: BookSummary): String? {
+    val fraction = book.readingFraction ?: 0.0
+    if (book.finished) return "Read"
+    if (fraction <= 0.0) return null
+    // A book opened once sits at a fraction of a percent; "0% read" is a number that says nothing, and a bar
+    // drawn at that width is a 1px sliver that reads as a fault. Under one percent the foot says "Started".
+    return if ((fraction * 100).toInt() < 1) "Started" else "${(fraction * 100).toInt()}% read"
+}
+
+/** The bar under the foot, only once there is a width worth drawing. */
+internal fun bookProgressBarShown(book: BookSummary): Boolean {
+    if (book.finished) return true
+    val fraction = book.readingFraction ?: 0.0
+    return fraction > 0.0 && (fraction * 100).toInt() >= 1
 }
 
 /** Where the book sits in its series, and nothing else: "Book 3". The stored index only counts when the book
@@ -191,7 +201,9 @@ private fun BookCard(book: BookSummary, coverUrl: String?, header: String?, onRe
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(progressLabel, style = MaterialTheme.typography.labelMedium, color = Color.White)
-                    ThinProgress(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp))
+                    if (bookProgressBarShown(book)) {
+                        ThinProgress(progress = { fraction }, modifier = Modifier.fillMaxWidth().height(3.dp))
+                    }
                 }
             }
         }

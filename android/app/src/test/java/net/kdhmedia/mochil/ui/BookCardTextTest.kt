@@ -86,4 +86,16 @@ class BookCardTextTest {
         assertEquals("Book 1", bookSeriesLabel(book(title = "01 Dies the Fire")))
         assertEquals("", bookSeriesLabel(book(title = "127 Hours")))
     }
+
+    /** One page in is "Started", not "0% read": a number that rounds to nothing says nothing. */
+    @Test
+    fun `a book opened once says started and draws no bar`() {
+        val barely = book(fraction = 0.004)
+        assertEquals("Started", bookProgressLabel(barely))
+        assertEquals(false, bookProgressBarShown(barely))
+        val opened = book(fraction = 0.42)
+        assertEquals("42% read", bookProgressLabel(opened))
+        assertEquals(true, bookProgressBarShown(opened))
+        assertEquals(true, bookProgressBarShown(book(finished = true)))
+    }
 }
