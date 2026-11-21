@@ -1,0 +1,98 @@
+# UI overhaul — the plan, from the mock-ups
+
+The mock-ups in `/mnt/data/DEV/app mockups/mochil/mobile mockups/` are the spec. This file turns them into work:
+screen by screen, in the order it should be built, with the check that proves each one is done. If a change is not
+in this file, it is not part of the overhaul.
+
+## What exists today, and what "done" means
+
+| Screen | Sheet | Now | Done when |
+|---|---|---|---|
+| Library (books/manga/comics) | 1 | close: pills → heading + count + search/layout → chips → cards | the chips are `All · In Progress · Unread`, the gap between pills and heading is the sheet's, cards match its anatomy exactly |
+| Music library | 5 | grid + browse chips, has a `FLAC Lossless` chip he does not want | no FLAC chip, album cards with a `FLAC` strip on the artwork, one pill under the title |
+| TV & Movies | 7 | video cards with a genre/`AI Sorted` line | no genre line, no `AI Sorted`, cover strip `4K · Direct Play` from the file's real height |
+| Discover | — | **no view**: the router has no branch, it reloads the catalogue | its own screen: Continue reading + Recently added rails, honest empty state |
+| Lyana AI | 4 | header done (0.1.73); body is a plain chat log | filter rows (minus the ones the filename excludes), message cards, recommendation card, suggestion chips, composer with `+` and mic |
+| Now Playing (big) | 2 | exists, unreviewed against the sheet | format line, quote card, controls, secondary row, queue sheet |
+| Mini player | 6 | exists above the dock, only while playing (correct) | matches the sheet's height and contents |
+| Reader + settings sheet | 3 | exists, unreviewed | tabs `Typography / Narration & AI / Display & Theme`, the sheet's rows |
+| Settings / Server | 6 | exists, unreviewed | section cards, rows, swatches at the bottom |
+| Library hub | (implied) | grid of library cards, title twice (fixed 0.1.80) | one heading, the counts, nothing else |
+
+## The shared primitives (do these once, then the screens follow)
+
+1. **Ground.** Flat `#0b2b2c`; `--surface #103638`, `--raised #164445`, `--line #1e4f50`, `--text #e7f6f3`,
+   `--muted #93b7b2`, `--accent #38e0c6`, `--accent-ink #04211f`. No gradient anywhere: not on the body, not on a
+   card (`card-surface.css` had a radial wash — removed in 0.1.80).
+2. **Spacing scale.** 4 / 8 / 12 / 16 / 24, nothing between. Phone gutter 12px (not 16), card gap 12px, row gap 14px.
+3. **Type scale.** Screen title 19/600, count line 12/400 muted, chips 12.5/600, card title 14/600 (2 lines max, fixed
+   block), author 12/400 muted, pill 11/600 in a 22px pill, dock label 10/600.
+4. **Header, phone.** Row 1: pills, 34px tall, 8px gaps, one scrolling line, active = filled accent.
+   Row 2: title + count on the left, `search` then `layout` then `AI` on the right, all 38px targets. The pill row
+   and this row together must fit in 96px (measured: 43 + 48 today — 9px to lose).
+5. **Card anatomy.** Cover (2:3, radius 12) → title → author → one pill. On the artwork: reading strip only
+   (`72% read` + 3px bar) or format strip (`FLAC`, `4K · Direct Play`). `Vol. N` plate top-right when the book has a
+   series index. No `⋯` on the artwork (list layout keeps it). Every card in a row: same text block height, so the
+   pill is on one line.
+6. **Chips.** The sheet's row is a *filter*, not navigation: `All · In Progress · Unread` (Audio Synced and Light
+   Novels are explicitly out). That needs `?status=` on `/api/books`; the Series/Authors/All *destinations* move
+   behind the `⋯` at the end of the pills row.
+7. **Dock.** Five places, icon over label, flat, no top border; the mini player only while playing.
+
+## Batches, in order
+
+**B1 — Header density + chips (phone).** Tighten rows 1–2 to 96px total; put the destinations behind `⋯`; add
+`?status=in_progress|unread|read` to `/api/books` (filter implemented in the query layer with a `Keep` predicate, the
+filter part of the cursor key) and render `All · In Progress · Unread`.
+*Check:* measured header height, chip click changes the count, empty state says "No books in progress".
+
+**B2 — Music + TV cards.** Drop the FLAC chip; album/track cards get a `FLAC` strip on the artwork; video cards get
+`<height>p · Direct Play` from the real item, never an invented `4K HDR`; no genre line, no `AI Sorted`.
+*Check:* three screenshots (music grid, album open, TV grid) at 390px.
+
+**B3 — Discover.** A real view: `Continue reading` (reuse `/api/reading`), `Recently added` (`/api/books?sort=recent`),
+both as rails with the same card; empty state for a fresh library. Router gets an explicit branch — the current
+fall-through to the plain catalogue is the bug.
+*Check:* screenshot with data and without.
+
+**B4 — Lyana body.** Filter rows (Books · Audiobooks · Music / All · Manga — *not* every pill in the sheet), message
+cards with the waveform avatar, the recommendation card (cover + "Recommended from your Server"), suggestion chips
+above the composer, composer with `+`, field, mic. Palette applies (fixed 0.1.73).
+*Check:* screenshot of a conversation with one answer and one suggestion chip row.
+
+**B5 — Now Playing (big) + mini player (sheet 2, 6).** Format line, quote card with `Read along / Open Book`,
+scrubber with times, main controls, secondary row (shuffle, sleep, AI, speed, queue), queue sheet. Mini player matches
+the sheet's height; still only while playing.
+*Check:* screenshots with and without a queue.
+
+**B6 — Reader settings sheet + Settings/Server (sheet 3, 6).** Tabs, rows, swatches; the settings sections as cards.
+*Check:* screenshots per tab.
+
+**B7 — Desktop pass.** The mock-ups are mobile only. Decision needed (see below) before any desktop work.
+
+## Traps that have already cost time
+
+- A `display: … !important` beats `[hidden]`. Write `:not([hidden])` into the selector that must be important.
+- The palette is stored as `kiln`; `tide`, `manjaro`, `material` are aliases of the same token block. Any rule for
+  "the teal palette" must match all four, or it silently does nothing.
+- The service worker serves a cached shell per build; a measurement taken without `Network.setBypassServiceWorker`
+  and a cache clear can report the previous build as fact.
+- `ui-demo.sh` leaves a server on 18399 if the pid file was overwritten; a second start silently fails and serves the
+  old binary. Check `ss -ltnp | grep 18399` before believing a measurement.
+- The demo has six books. Anything about density, long titles, many series or cover art must be judged on his library,
+  not on it.
+
+## What I need from him (three things, then this runs without questions)
+
+1. **A way to see his real shelves.** The demo's six books cannot tell me whether a card row, the header or the chips
+   work at 326 items with real covers. Either the reverse-proxied HTTPS hostname with credentials in the vault
+   (planned earlier), or a handful of screenshots per screen after each batch. Without one of the two, every batch
+   ends in another round of "still looks off".
+2. **Desktop scope.** The folder is mobile only. My recommendation: desktop keeps its own layout and only inherits the
+   palette, type scale and card anatomy; the phone gets the sheet's shell. The alternative — the phone shell widened —
+   throws away the multi-column desktop grid that works. Say which.
+3. **Landing screen.** `#/` today opens the last shelf. The sheets imply the hub (the grid of libraries). My
+   recommendation: hub on `#/`, last shelf remembered per library, dock Library → hub. Confirm or overrule.
+
+Everything else in this file is mine to decide and execute in order, each batch as its own commit with a screenshot
+before it is called done.
