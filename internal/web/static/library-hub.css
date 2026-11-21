@@ -380,3 +380,19 @@ body.library-hub-open #library-view > * {
     margin-left: auto;
   }
 }
+
+@media (max-width: 760px) {
+  /* The design reads top to bottom as pills, then the icon cluster (search, sort, AI) on the right. The pills take
+     row one across the full width and the actions drop to row two. */
+  .masthead > .library-pills {
+    grid-row: 1 !important;
+    margin: 0 0 2px;
+  }
+
+  .masthead > .masthead-actions {
+    grid-row: 2 !important;
+    grid-column: 1 / -1 !important;
+    justify-self: end;
+    margin: 0 !important;
+  }
+}

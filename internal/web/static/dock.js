@@ -5,9 +5,9 @@
 // how to open a library, Home, Settings, the wiki and the chat page, and it is the path the rest of the app has
 // always used. Calling controllers directly is how Settings and Activity ended up as dead buttons here.
 const PLACES = [
-  ['home', 'Home', '__home__', '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />'],
   ['library', 'Library', '', '<path d="M5 5h4v14H5zM11 5h4v14h-4zM17 6l3 13-3 1-3-13z" />'],
-  ['hermes', 'Lyana', '__hermes__', '<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z" />'],
+  ['discover', 'Discover', '__discover__', '<path d="M12 4a8 8 0 1 0 8 8" /><path d="M20 4l-8 8" /><path d="M20 4v5h-5" />'],
+  ['hermes', 'Lyana AI', '__hermes__', '<path d="M12 3l2.2 6.3L21 12l-6.8 2.7L12 21l-2.2-6.3L3 12l6.8-2.7z" />'],
   ['notes', 'Notes', '__notes__', '<path d="M6 3h9l4 4v14H6z" /><path d="M9 12h7M9 16h5" />'],
   ['settings', 'Settings', '__settings__', '<path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" />'],
 ]
@@ -88,6 +88,13 @@ export function createDock({ document: doc = globalThis.document, window: win = 
     if (button.dataset.dock === 'notes') { openNotes(); return }
     closeNotesPicker()
     let value = place[2]
+    if (button.dataset.dock === 'discover') {
+      // Discover is the same shelf ordered by what is new rather than by series. The chips own that choice, so the
+      // dock opens the shelf first and then presses Discover -- after the re-render, or it presses a stale node.
+      value = getLibrary?.() || 'books'
+      const press = () => doc.querySelector?.('[data-publication-destination="discover"]')?.click?.()
+      if (open(value)) { (win?.requestAnimationFrame || setTimeout)(press) ; sync(); return }
+    }
     if (button.dataset.dock === 'library') {
       // Straight to the hub: the shelves are one row of pills there, so no guessing which one you meant.
       // Same event target the toolbar listens on: a CustomEvent fired at window never reaches document.
@@ -100,7 +107,10 @@ export function createDock({ document: doc = globalThis.document, window: win = 
   function sync() {
     const view = getView?.() ?? 'dashboard'
     // A notes shelf is its own place: opening it from Notes must not light up Library.
-    const here = view === 'library' ? (isNotes() ? 'notes' : 'library') : view === 'settings' ? 'settings' : 'home'
+    const here = view === 'library' ? (isNotes() ? 'notes' : 'library')
+      : view === 'settings' ? 'settings'
+      : view === 'hermes' ? 'hermes'
+      : view === 'dashboard' ? '' : ''
     for (const button of nav.querySelectorAll('[data-dock]')) {
       const active = button.dataset.dock === here
       button.classList.toggle('is-current', active)
