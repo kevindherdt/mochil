@@ -462,3 +462,42 @@
     overflow: visible;
   }
 }
+
+/* The mock-ups draw the card as a surface with a hairline border and the cover inset inside it -- not a bare
+   poster floating on the page. The cover is a rounded plate with padding around it, the badge sits top-right,
+   the text starts under it, and a quiet pill closes the card. */
+@media (max-width: 760px) {
+  #library-view .book-grid .book:not(.book-list-item),
+  #library-view .series-cover-grid .series-card {
+    display: grid;
+    gap: 8px;
+    padding: 10px 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--line) 38%, transparent);
+    /* A literal radius: --r-14 is not defined, so the card was coming out square. */
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--surface) 52%, transparent);
+  }
+
+  #library-view .book-grid .book:not(.book-list-item) .cover-frame,
+  #library-view .series-cover-grid .series-card .cover-frame {
+    border-radius: var(--r-10);
+    box-shadow: none;
+  }
+
+  #library-view .book-grid .book strong,
+  #library-view .series-cover-grid .series-card h2 {
+    margin-top: 2px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Cards in a row share a height, so a book with a series line does not leave its neighbour short. */
+  #library-view .book-grid {
+    align-items: stretch;
+  }
+
+  #library-view .book-grid .book:not(.book-list-item) {
+    height: 100%;
+    grid-template-rows: auto auto auto 1fr;
+  }
+}
