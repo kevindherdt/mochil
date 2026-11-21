@@ -198,7 +198,7 @@ function bookMarkup(book, layout = 'covers', showListAuthor = true) {
         <strong>${escapeHTML(displayTitle(book))}</strong>
       </a>
       ${seriesLine(book)}
-      <div class="book-meta"><small>${escapeHTML(author(book))}</small>${coverFoot(book) ? '' : `<span class="book-tag">${escapeHTML(bookCardTag(book))}</span>`}</div>
+      <div class="book-meta"><small>${escapeHTML(author(book))}</small><span class="book-tag">${escapeHTML(bookCardTag(book))}</span></div>
       <div class="book-foot">${coverFoot(book)}</div>
     </article>`
 }
