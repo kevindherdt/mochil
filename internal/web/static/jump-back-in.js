@@ -39,9 +39,23 @@ export function mergeJumpItems({ books = [], videos = [], audios = [] }, isLibra
     const progress = item.progress
     if (progress && !progress.finished && !progress.dismissed && item.library_kind !== 'music' && isLibraryVisible(item.library_id)) entries.push({ type: 'audio', item, at: mediaAt(progress.updated_at) })
   }
+  // One card per book. A read-along book reports progress twice -- once for the ebook, once for its recording --
+  // so the rail showed the same cover side by side with a different percentage under each copy.
+  const newestByBook = new Map()
+  for (const entry of entries) {
+    if (entry.type !== 'book') continue
+    const key = `${entry.item.library_id}/${entry.item.id}`
+    const kept = newestByBook.get(key)
+    // The richer entry wins a tie: the one that carries its own recording.
+    if (!kept || (entry.at > kept.at) || (entry.at === kept.at && entry.item.read_along && !kept.item.read_along)) {
+      newestByBook.set(key, entry)
+    }
+  }
+  const deduped = entries.filter(entry => entry.type !== 'book' || newestByBook.get(`${entry.item.library_id}/${entry.item.id}`) === entry)
+
   // No kind may crowd out the others: keep the newest few of each, then order them together.
   const taken = { book: 0, video: 0, audio: 0 }
-  return entries.sort((a, b) => b.at - a.at).filter(entry => taken[entry.type]++ < perType).slice(0, limit)
+  return deduped.sort((a, b) => b.at - a.at).filter(entry => taken[entry.type]++ < perType).slice(0, limit)
 }
 
 /** How far along, in the words that fit the kind of thing it is. */

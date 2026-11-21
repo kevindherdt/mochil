@@ -1,7 +1,7 @@
 import { createBookCards } from "./book-cards.js?v=37";
 import { openSettingsWhenEmpty } from "./first-run.js?v=1";
 import { createCollections } from "./collections.js?v=22";
-import { createJumpBackIn } from "./jump-back-in.js?v=26";
+import { createJumpBackIn } from "./jump-back-in.js?v=27";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=20";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
 import { mountDashboard } from "./dashboard-template.js?v=12";

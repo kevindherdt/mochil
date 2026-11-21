@@ -204,3 +204,19 @@ test('progress rows are read whether the endpoint wraps them or not', () => {
   assert.deepEqual(progressRows(null), [])
   assert.deepEqual(progressRows({ error: 'nope' }), [])
 })
+
+// A read-along book reports progress twice — once for the ebook, once for its recording — so the same cover
+// appeared twice with a different percentage under each copy. One card per book, and the richer entry wins.
+test('a book in progress appears once, even when its recording reports too', () => {
+  const plain = book('x', 1, { fraction: 0.06 })
+  const richer = book('x', 2, { fraction: 0.07, read_along: true })
+  const merged = mergeJumpItems({ books: [plain, richer] })
+  assert.equal(merged.length, 1)
+  assert.equal(merged[0].item.read_along, true)
+  assert.equal(jumpDetail(merged[0]), '7% read')
+})
+
+test('two different books are still two cards', () => {
+  const merged = mergeJumpItems({ books: [book('a', 1), book('b', 2)] })
+  assert.deepEqual(merged.map(entry => entry.item.id), ['b', 'a'])
+})
