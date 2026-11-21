@@ -1,3 +1,5 @@
+import { cleanVideoTitle } from './video-title.js?v=1'
+
 import { headphones, readAlongMarkup } from './read-along-badge.js?v=2'
 import { dashboardReadingTitle } from './reading-dashboard.js?v=18'
 
@@ -54,7 +56,7 @@ export function jumpDetail({ type, item }) {
 
 export function jumpCardHTML(entry, escapeHTML) {
   const { type, item } = entry
-  const title = type === 'book' ? dashboardReadingTitle(item) : item.title || 'Untitled'
+  const title = type === 'book' ? dashboardReadingTitle(item) : cleanVideoTitle(item.title) || 'Untitled'
   const who = type === 'book' ? (item.authors || []).join(', ') : item.artist || item.series || ''
   const art = type === 'book'
     ? `<img class="cover" decoding="async" data-src="${escapeHTML(item.cover_url || '')}" data-title="${escapeHTML(title)}" alt="">`

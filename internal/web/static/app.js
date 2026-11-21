@@ -1,7 +1,7 @@
 import { createBookCards } from "./book-cards.js?v=37";
 import { openSettingsWhenEmpty } from "./first-run.js?v=1";
 import { createCollections } from "./collections.js?v=22";
-import { createJumpBackIn } from "./jump-back-in.js?v=28";
+import { createJumpBackIn } from "./jump-back-in.js?v=29";
 import { createDeferredVideoController } from "./deferred-video-controller.js?v=20";
 import { createDeferredAudioController } from "./deferred-audio-controller.js?v=70";
 import { mountDashboard } from "./dashboard-template.js?v=12";
@@ -26,7 +26,7 @@ import { createSearchController } from "./search-controller.js?v=3";
 import { bindPopupDismissal } from "./popup-controller.js?v=1";
 import { createShellLayout } from "./shell-layout.js?v=2";
 import { createAppViewController } from "./app-view-controller.js?v=10";
-import { dockPlaces, mountDock } from "./dock.js?v=9";
+import { dockPlaces, mountDock } from "./dock.js?v=11";
 import { hermesAvailable } from "./hermes-link.js?v=2";
 import { createViewRoute } from "./view-route.js?v=6";
 import { registerServiceWorker } from "./register-sw.js?v=2";

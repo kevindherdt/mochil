@@ -10,6 +10,8 @@ export function watchedLabel(progress) {
   return 'In progress'
 }
 
+import { cleanVideoTitle } from './video-title.js?v=1'
+
 export function visibleVideoContinuations(items, isLibraryVisible, limit = 4) {
   return (Array.isArray(items) ? items : [])
     .filter(item => isLibraryVisible(item.library_id) && (item.stream_url || item.hls_url)
@@ -31,7 +33,7 @@ export function createVideoContinueRail({ $, requestJSON, escapeHTML, isLibraryV
         const fraction = item.progress.duration_seconds > 0
           ? Math.min(100, item.progress.position_seconds / item.progress.duration_seconds * 100)
           : 0
-        return `<article class="video-reading-card"><button class="video-reading-item" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}"><span class="video-art" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5V7Z"/></svg></span><span><strong>${escapeHTML(item.title)}</strong><small>${watchedLabel(item.progress)}</small><i style="--progress:${fraction}%"></i></span></button><button class="video-reading-dismiss" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}" aria-label="Remove ${escapeHTML(item.title)} from Continue watching"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></article>`
+        return `<article class="video-reading-card"><button class="video-reading-item" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}"><span class="video-art" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 7 8 5-8 5V7Z"/></svg></span><span><strong>${escapeHTML(cleanVideoTitle(item.title))}</strong><small>${watchedLabel(item.progress)}</small><i style="--progress:${fraction}%"></i></span></button><button class="video-reading-dismiss" data-library="${escapeHTML(item.library_id)}" data-item="${escapeHTML(item.id)}" aria-label="Remove ${escapeHTML(item.title)} from Continue watching"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></article>`
       }).join('')
       const track = $('#video-reading-track')
       track.querySelectorAll('.video-art').forEach((art, index) => addArtwork(art, active[index]?.artwork_url))

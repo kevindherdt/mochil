@@ -18,7 +18,20 @@ export function dockPlaces({ hermes = false } = {}) {
   return PLACES.filter(([id]) => id !== 'hermes' || hermes)
 }
 
-export function createDock({ document: doc = globalThis.document, places = dockPlaces(), getView, getLibrary, notesLibrary = () => '', notesShelves = () => [] }) {
+/**
+ * How far the bottom of the layout viewport sits below what the reader can actually see. Chrome on Android keeps
+ * the toolbar outside the visual viewport, so a bar pinned to `bottom: 0` floats above the screen edge while the
+ * toolbar is showing and snaps to it once it collapses -- which reads as the dock "moving up" at the top of a page.
+ */
+export function dockLift(innerHeight, viewport) {
+  if (!viewport || typeof innerHeight !== 'number') return 0
+  const height = Number(viewport.height) || innerHeight
+  const offset = Number(viewport.offsetTop) || 0
+  const lift = innerHeight - (height + offset)
+  return lift > 0.5 ? Math.round(lift) : 0
+}
+
+export function createDock({ document: doc = globalThis.document, window: win = globalThis.window, places = dockPlaces(), getView, getLibrary, notesLibrary = () => '', notesShelves = () => [] }) {
   if (!doc) return { sync() {}, setVisible() {}, measure() {}, setPlaces() {} }
   const nav = doc.getElementById('dock')
   if (!nav) return { sync() {}, setVisible() {}, measure() {}, setPlaces() {} }
@@ -94,6 +107,13 @@ export function createDock({ document: doc = globalThis.document, places = dockP
 
   // The player bar is placed on the dock's top edge, so the dock publishes its own height rather than anyone
   // guessing a number that drifts the moment the safe-area inset changes.
+  function stickToViewport() {
+    const lift = dockLift(win.innerHeight, win.visualViewport)
+    nav.style.setProperty('--dock-lift', `${lift}px`)
+    // The player rests on the dock's top edge, so it needs the same lift.
+    doc.documentElement.style.setProperty('--dock-lift', `${lift}px`)
+  }
+
   function measure() {
     const height = nav.hidden ? 0 : Math.round(nav.getBoundingClientRect().height)
     doc.documentElement.style.setProperty('--dock-h', `${height}px`)
@@ -105,6 +125,12 @@ export function createDock({ document: doc = globalThis.document, places = dockP
   }
 
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(measure).observe(nav)
+
+  // Keep the bar on the visible bottom edge while the browser's toolbar slides in and out.
+  win?.visualViewport?.addEventListener('resize', stickToViewport)
+  win?.visualViewport?.addEventListener('scroll', stickToViewport)
+  win?.addEventListener('resize', stickToViewport)
+  stickToViewport()
 
   /** A module can be switched on after boot (the availability check is a request), so the places can change. */
   function setPlaces(list) {
@@ -121,7 +147,7 @@ export function createDock({ document: doc = globalThis.document, places = dockP
 
 /** Wire the dock to the app: which places exist, and when a phone shows it at all. */
 export function mountDock({ hermes = false, notesLibrary, notesShelves, getView, getLibrary, window: win = globalThis.window }) {
-  const dock = createDock({ places: dockPlaces({ hermes }), getView, getLibrary, notesLibrary, notesShelves })
+  const dock = createDock({ places: dockPlaces({ hermes }), getView, getLibrary, notesLibrary, notesShelves, window: win })
   const phones = win.matchMedia('(max-width: 760px)')
   dock.setVisible(phones.matches)
   phones.addEventListener('change', (event) => dock.setVisible(event.matches))

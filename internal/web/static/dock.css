@@ -5,7 +5,8 @@
   z-index: 70;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* The visible bottom: with the toolbar showing, `0` is below the screen and the bar floats above the edge. */
+  bottom: var(--dock-lift, 0px);
   display: flex;
   align-items: stretch;
   gap: 2px;
@@ -61,7 +62,7 @@ body:has(.dock:not([hidden])) main {
    its rounded corners, instead of stacking two separate floating bars at the bottom of a phone. */
 @media (max-width: 760px) {
   body:has(.dock:not([hidden])) .audio-player:not([hidden]):not(.expanded) {
-    bottom: var(--dock-h, 72px);
+    bottom: calc(var(--dock-lift, 0px) + var(--dock-h, 72px));
     border-radius: var(--r-16) var(--r-16) 0 0;
     box-shadow: 0 -12px 26px #0003;
   }
@@ -82,7 +83,7 @@ body:has(.dock:not([hidden])) main {
   position: fixed;
   z-index: 71;
   right: 8px;
-  bottom: calc(var(--dock-h, 72px) + 8px);
+  bottom: calc(var(--dock-lift, 0px) + var(--dock-h, 72px) + 8px);
   display: grid;
   gap: 2px;
   min-width: 180px;
