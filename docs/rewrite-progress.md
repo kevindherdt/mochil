@@ -23,7 +23,9 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
    content worth baselining — nothing has taken the shots yet).
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
    22 Nov 2026). Currently 160.53 kB.
-4. **Phase 2 is done** — every screen in the checklist now renders something real, including the Reader settings
+4. **Phase 2 is done** — every screen in the checklist now renders something real (2.8's Import is covered by
+   Settings → Libraries' folder browser + add + scan; pairing is the server's own `/pair` page, which is correct
+   for a TV code; activity and metadata review shipped 22 Nov), including the Reader settings
    sheet (2.5, 22 Nov: 5 tabs regrouped into 3 — Typography / Narration / Display & theme — matching the
    mock-up's structure; same real settings, no new features). Library editor depth (rename, kind change after
    creation, preferred formats, page streaming, scan intervals) is still open inside the Libraries panel. See
@@ -144,6 +146,37 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Notes rewritten onto the real vault; podcasts get pills, ordering and show stacking; audiobooks
+  get chapters; queue playback; Activity; Metadata review; a shell-wide 404.** Kevin, in one stretch: "I want to
+  get some obsidian feature parity", then "the podcast still has no podcast series stacking support ... playing,
+  unplayed, all pills ... by title, newest and oldest", then "for audiobooks ... show chapters". Six commits,
+  `dc4b0572` → `a41c9cad`.
+  **Notes was pointed at the wrong backend** — `/api/wiki` (a server-side wiki store, empty) instead of the vault
+  *library* the Obsidian folder is registered as. Now: folder tree (folders before notes, numeric-aware, counts on
+  collapsed rows, search flattens), read mode with Edit, an Obsidian-flavoured markdown renderer built from React
+  nodes (no `dangerouslySetInnerHTML`, no marked+DOMPurify against a 170 kB budget), `![[image.png|220]]` images
+  resolved through the document index, `[[wikilinks]]` that open in place, frontmatter stripped, saving against the
+  content hash (`edit_revision`, not the list's path+size+mtime fingerprint — that one made every save a bogus
+  conflict). `.svg` became a vault attachment format with a sandboxing CSP on direct navigation.
+  **Podcasts**: All/Playing/Unplayed/Played pills and Title/Newest/Oldest ordering — both were already server
+  parameters (`played=`, `sort=`) and simply never wired; filtering server-side matters at 1836 episodes. Shows
+  browse mode stacks subscriptions as GroupCards from `/api/podcast-feeds` (not `/api/audio-groups`, which only sees
+  downloaded files) and drills in via `feed=`.
+  **Audiobooks**: chapters from `audio.Item.Chapters` on the Now Playing screen, with an accent bar on the current
+  one and tap-to-seek (needed a new absolute `seekTo`; `skip` is relative). 66 of 410 audiobooks carry markers.
+  **Queue**: the player stopped dead at the end of every track. It now holds a queue + cursor, `onEnded` advances,
+  and an album drill-down has "Play all · N". Client-side on purpose: `/api/audio-queue` rejects non-music libraries.
+  **Activity** (Settings → Activity) reads `/api/jobs` as Failed / Running / Recently finished, polling 2 s while
+  work is in flight and 30 s when idle. **Metadata review** (Settings → Metadata → Review) triages
+  `/api/metadata/issues` per book library. **404**: a `$` catch-all inside the shell — `notFoundComponent` alone
+  never fires for a path matching no child at all.
+  **Budget**: these screens took the entry to 0.23 kB from the limit, so the two new ones are lazy routes; entry is
+  now 110.1 kB (59.9 kB headroom, the most since the budget was raised).
+  **Phase 3 measured, not yet closed**: at 1440×900 the sidebar is 195 px, the book grid is 5 columns (the sheet says
+  four — five fits 10 covers without crowding, so the auto-fill ladder is left alone), nothing clips, and Settings is
+  still a single 928 px column rather than the sheet's two-column layout. That two-column panel is the one Phase 3
+  item still genuinely open.
 
 - **22 Nov 2026 — Reader settings sheet (2.5): 5 tabs regrouped into 3, matching the mock-up.** Kevin: "Proceed"
   after Notes. Checked the mock-up first ("3 Reader and its settings") and found it mixes two different things:
