@@ -11,19 +11,19 @@ session-expiry path + `useSession` + the first three real screens (Settings → 
 /next/ serving done — see the evidence log entries below for exactly what that means and doesn't mean yet).
 Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes requested. Next:
 
-1. **Group by series / by authors** (Kevin, 22 Nov: "there is still a lot to be done ... like group by series or
-   authors") — new shelf groupings over the same `/api/books` data; the backend already supports
-   `?series=`/`?author=` and `/api/series` + `/api/authors` for the grouped lists, so this is mostly frontend.
+1. **Discover screen** (plan B3) — currently a stub; Kevin named it as a landing option, and it is the natural
+   "recently added / continue reading" surface the dock already advertises.
 2. `?status=in_progress|unread` on `/api/books` (backend: query package has no concept of reading progress today
    — it's per-account, in a separate `reading` subsystem — so this needs real design, not a quick param; see the
    evidence log). Unblocks wiring `FilterChips` into the real Library screen.
-3. Pagination past the first 120 items (the real server's `X-Next-Cursor` header isn't read anywhere yet).
-4. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
+3. Pagination past the first 120 books in a shelf (`X-Next-Cursor` still unread); the group lists already page.
+4. Remember the last shelf + view across visits (persistence, plan §5.1's "last library shelf").
+5. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
    endpoint to drive it; pointless to build media chrome against nothing.
-5. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
+6. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
-6. Write `docs/rewrite-parity.md` (plan §12).
-7. Video and music shelves (`VideoCard`/`MusicCard`) wired to real data — currently show a kind-appropriate
+7. Write `docs/rewrite-parity.md` (plan §12).
+8. Video and music shelves (`VideoCard`/`MusicCard`) wired to real data — currently show a kind-appropriate
    "isn't built yet" line for any non-book-family library.
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
@@ -140,6 +140,35 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Group by series and by author, and the landing-shelf fix.** Kevin: *"Proceed, not
+  sure if landing on notes by default is the best tho i would much prefer libraries and books as first or
+  discover"* — so the notes vault is now out of the library switcher entirely (`isNoteShelf`, matching the
+  legacy `library-pills.js`'s own `isNotesShelf` exclusion), and the default selection is the first *renderable*
+  shelf, which on his server is Books. `/` still redirects to `/library` (plan §5.1), so the app opens on Books.
+  **Grouping**, built on the server's existing endpoints rather than a new one: `/api/series` and `/api/authors`
+  are real browse lists with `count` and a representative `cover_url`, and `/api/books?series=` / `?author=`
+  already filter, so all three views are the same shelf reorganised:
+  - A `Select` in the pill row's trailing slot switches All books / Series / Authors. Native `<select>` on
+    purpose — one control, no popover JS, and the platform picker is what a phone user expects.
+  - `GroupCard` renders a series or author (representative cover, name, "N books"/"1 book"), using the same
+    cover→name→subtitle anatomy as `BookCard` so a grouped shelf still reads as the same library.
+  - Tapping a group drills into its books via `?series=`/`?author=`, with a `← All series` button back. Switching
+    shelf or view clears the drill-down ("Ancient Egypt" only means something inside Books → Series).
+  - Paging is real: `useGroups` is a `useInfiniteQuery` with a `Show more` button, because Light Novels alone has
+    **1083** series — fetching them all into the DOM was never an option.
+  **A real layout bug found while verifying at 390px:** `PillRow` put `trailing` inside its own scrolling box, so
+  the Select — the only way to reach Series/Authors — scrolled off the right edge with the pills and was
+  unreachable. Pills now scroll in an inner box and `trailing` is pinned outside it; measured at 390×844 the
+  Select sits at x=277..366 with no page overflow.
+  **Verified live, signed in, phone viewport**, against the real library, and every number matched the API:
+  switcher no longer lists `wiki`; Books opens with 120 covers; Series shows 78 cards (server: 78) starting
+  Ancient Egypt 7 / Arcane Ascension 3 / Arthurian Saga 5 / B&N Classics "1 book"; Authors shows 109 (server: 109);
+  drilling into Ancient Egypt returns exactly its 7 volumes in order (Vol. 1 River God … Vol. 7 The New Kingdom);
+  Light Novels → Series shows 120 then 240 after `Show more`; Anime hides the Select entirely and says "video
+  shelves get their own card next".
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test` (6 lint-fixture checks, 5 vitest tests). Bundle 141.4 KB gz.
 
 - **22 Nov 2026 — Cards lose the tag pill; Tide becomes the default theme.** Kevin's one objection to the
   Library screen: *"the only thing i dont like is the book pill under title and author instead of just a book

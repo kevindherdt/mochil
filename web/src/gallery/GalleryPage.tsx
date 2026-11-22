@@ -4,8 +4,8 @@
 import { useState } from "react";
 import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys, themeLabels } from "../lib/tokenMeta";
 import { useTheme } from "../lib/useTheme";
-import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, type AsyncQueryLike } from "../ui";
-import { BookOpen, Headphones, Clapperboard, Music2, BookImage, MoreHorizontal } from "lucide-react";
+import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, Select, GroupCard, type AsyncQueryLike } from "../ui";
+import { BookOpen, Headphones, Clapperboard, Music2, BookImage, MoreHorizontal, Layers, UserRound } from "lucide-react";
 
 /** A deterministic, offline placeholder cover — no network dependency, no asset pipeline needed yet, same output
     every render so Playwright screenshots of /__gallery don't flake on a CDN. Real screens read real cover URLs
@@ -192,6 +192,36 @@ export function GalleryPage() {
           <section data-gallery-section="filterchips">
             <Heading size="18">FilterChips — status filter (ui-overhaul-plan.md §6)</Heading>
             <FilterChips items={chipItems} activeId={activeChip} onSelect={setActiveChip} />
+          </section>
+
+          <section data-gallery-section="select">
+            <Heading size="18">Select — native control in the pill row's trailing slot</Heading>
+            <PillRow
+              items={pillItems}
+              activeId={activePill}
+              onSelect={setActivePill}
+              trailing={
+                <Select
+                  label="Browse by"
+                  value="books"
+                  options={[
+                    { value: "books", label: "All books" },
+                    { value: "series", label: "Series" },
+                    { value: "authors", label: "Authors" },
+                  ]}
+                  onChange={() => {}}
+                />
+              }
+            />
+          </section>
+
+          <section data-gallery-section="groupcard">
+            <Heading size="18">GroupCard — Series / Authors browse lists</Heading>
+            <MediaGrid>
+              <GroupCard name="Ancient Egypt" count={7} coverUrl={placeholderCover("Ancient Egypt", 35)} kindIcon={Layers} />
+              <GroupCard name="Arcane Ascension" count={3} coverUrl={placeholderCover("Arcane Ascension", 265)} kindIcon={Layers} />
+              <GroupCard name="Adam Nevill" count={1} coverUrl={placeholderCover("Adam Nevill", 130)} kindIcon={UserRound} />
+            </MediaGrid>
           </section>
 
           <section data-gallery-section="card">

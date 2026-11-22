@@ -1,6 +1,6 @@
 // features/library/api/books.ts — typed endpoint + zod schema for /api/books, one of the 8 contract-fixtured
-// endpoints. Only the fields BookCard actually needs are declared — the real response carries more (path,
-// size, modified, etc.) that this screen has no use for yet.
+// endpoints. Only the fields the cards actually need are declared — the real response carries more (path,
+// size, modified, etc.) that these screens have no use for yet.
 import { z } from "zod";
 import { request } from "../../../lib/http";
 
@@ -25,10 +25,19 @@ const bookSchema = z.object({
 
 export type BookInfo = z.infer<typeof bookSchema>;
 
+export interface BookFilter {
+  /** Only this series (drill-down from the series group list) — the server already supports `?series=`. */
+  series?: string;
+  /** Only this author (drill-down from the author group list) — `?author=`. */
+  author?: string;
+}
+
 /** First page only (up to `limit` items) — pagination (X-Next-Cursor) isn't wired yet; see
     docs/rewrite-progress.md's Next action list. */
-export async function fetchBooks(libraryId: string, limit = 120): Promise<BookInfo[]> {
+export async function fetchBooks(libraryId: string, filter: BookFilter = {}, limit = 120): Promise<BookInfo[]> {
   const params = new URLSearchParams({ library: libraryId, limit: String(limit) });
+  if (filter.series !== undefined) params.set("series", filter.series);
+  if (filter.author !== undefined) params.set("author", filter.author);
   const raw = await request<unknown>(`/api/books?${params}`);
   return z.array(bookSchema).parse(raw);
 }

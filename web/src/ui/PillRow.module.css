@@ -1,14 +1,25 @@
 /* PillRow — the top media-type switcher (ui-overhaul-plan.md §4 "Header, phone": 34px tall, 8px gaps, one
-   scrolling line, active = filled accent). Tokens only (L3). */
+   scrolling line, active = filled accent). Tokens only (L3).
+   The pills scroll; anything passed as `trailing` does not. A trailing control has to stay reachable — while the
+   pills and the Select shared one scrolling box, the Select (the only way to switch between books/series/authors)
+   scrolled off the right edge on a 390px phone and was effectively unreachable until you dragged the pill row. */
 .row {
   display: flex;
   align-items: center;
   gap: var(--space-8);
+  min-width: 0;
+}
+
+.scroll {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.row::-webkit-scrollbar {
+.scroll::-webkit-scrollbar {
   display: none;
 }
 

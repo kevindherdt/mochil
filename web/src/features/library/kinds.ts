@@ -37,6 +37,15 @@ export function isBookFamily(kind: string): boolean {
   return BOOK_FAMILY_KINDS.has(kind.toLowerCase());
 }
 
+/** A notes wiki/vault is not a shelf you browse for books. The legacy app's library pill row already excluded
+    these (library-pills.js's isNotesShelf) — the new switcher must match, or a vault landed as the first pill
+    and as the app's landing view. */
+const NOTE_KINDS = new Set(["vault", "notes", "wiki"]);
+
+export function isNoteShelf(kind: string): boolean {
+  return NOTE_KINDS.has(kind.toLowerCase());
+}
+
 /** Why a shelf this screen can't render yet is empty — the shelf's own kind, not one blanket sentence.
     ("video and music shelves get their own card type next" was wrong for this server's notes vault, which is
     what a visitor actually landed on before the default moved to a renderable shelf.) */

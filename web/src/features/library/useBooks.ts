@@ -1,13 +1,14 @@
-// features/library/useBooks.ts — the hook for a shelf's book grid. Keyed on libraryId so switching the PillRow
-// selection re-fetches (and React Query keeps the previous library's cache warm for a quick switch back).
+// features/library/useBooks.ts — the hook for a shelf's book grid. Keyed on library + drill-down filter so
+// switching the PillRow selection (or opening one series/author) re-fetches, while React Query keeps the
+// previous view's cache warm for a quick switch back.
 import { useQuery } from "@tanstack/react-query";
 import type { AsyncQueryLike } from "../../ui";
-import { fetchBooks, type BookInfo } from "./api/books";
+import { fetchBooks, type BookFilter, type BookInfo } from "./api/books";
 
-export function useBooks(libraryId: string | undefined): AsyncQueryLike<BookInfo[]> {
+export function useBooks(libraryId: string | undefined, filter: BookFilter = {}): AsyncQueryLike<BookInfo[]> {
   const query = useQuery({
-    queryKey: ["library", "books", libraryId],
-    queryFn: () => fetchBooks(libraryId!),
+    queryKey: ["library", "books", libraryId, filter.series ?? "", filter.author ?? ""],
+    queryFn: () => fetchBooks(libraryId!, filter),
     enabled: libraryId !== undefined,
     staleTime: 30_000,
   });
