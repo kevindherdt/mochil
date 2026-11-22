@@ -124,6 +124,9 @@ jobs:
       - run: npm run lint:fixtures
       - run: npm test
       - run: npm run build
+      # The bundle budget from docs/rewrite-plan.md §9 — now a real gate instead of a number re-measured by hand
+      # after each deploy, which is how three slices in a row landed within 1 kB of the limit unnoticed.
+      - run: npm run size
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
 
