@@ -24,11 +24,13 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
    22 Nov 2026). Currently 160.53 kB.
 4. **Phase 2.2 (Settings) is complete** — eleven real panels, no stubs left. What Phase 2 still has: the Reader
-   settings sheet (2.5), Notes — wiki/vault/documents/editor (2.7), Import/metadata review/pairing/setup (2.8).
-   Library editor depth (rename, kind change after creation, preferred formats, page streaming, scan intervals)
-   is still open inside the Libraries panel. **Lyana AI (2.6) is now real** (22 Nov) — see the evidence log for
-   what shipped and what's deliberately still left out (filter row, suggestion chips, step-by-step activity,
-   multi-chat).
+   settings sheet (2.5). Library editor depth (rename, kind change after creation, preferred formats, page
+   streaming, scan intervals) is still open inside the Libraries panel. **Lyana AI (2.6) is now real** (22 Nov) —
+   see the evidence log for what shipped and what's deliberately still left out (filter row, suggestion chips,
+   step-by-step activity, multi-chat). **Notes (2.7) is now real too** (22 Nov) — the last stub route in the
+   router; wiki pages only (trash/restore/history/backlinks and vault/documents browsing are real, documented
+   gaps — see the evidence log). Every screen in Phase 2's checklist now renders something real except the
+   Reader settings sheet.
 
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
@@ -145,6 +147,29 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Notes (2.7): real wiki pages, the last stub route in the router.** Kevin: "continue with the
+  rest" after the dock-keyboard fix. Checked for a mock-up first (`docs/ui-overhaul-plan.md` + the mockups
+  directory) — only the nav label exists, no visual spec for this screen, so this is a plain functional first
+  pass rather than a guess at an unspecified design.
+  **Now**: folders + pages against the real, already-shipped `/api/wiki` CRUD API
+  (`internal/web/wiki_http.go`) — list, create, open/edit/save, soft-delete with an inline confirm. One new
+  primitive, `ui/TextArea` (TextField's multi-line sibling — nothing in the control list covered a real
+  multi-line field before this).
+  **Left out on purpose, said so in the code** (`NotesScreen.tsx`'s own header comment): trash/restore/purge and
+  page history/backlinks — `/api/wiki` already supports all of this (`history`/`backlinks`/`restore`/`purge`/
+  `restore-version` routes), this slice's delete is the plain soft-delete only, with no Trash view to recover
+  from it. And "vault"/"documents" entirely: a different, read-only library kind with its own `/api/documents`
+  API for browsing already-imported files — a Library-screen concern (more BookCard/MediaGrid than editor), not
+  something this CRUD screen should grow a second mode to cover.
+  **Bug found and fixed before shipping**: `GET /api/wiki` (the list) answers with every page's `content`
+  stripped to `""` on purpose (`internal/wiki/query.go`'s `List()`) — opening a note for editing showed an empty
+  body. Added `getPage(id)` and fetch the full page by id on open instead of trusting the list item's (summary)
+  content field.
+  **Verified**: `tsc -b --noEmit` clean, `npm run lint` (eslint+stylelint) clean, vitest 14/14, `go build`/`go vet`
+  clean, bundle 161.55/170 kB gz (8.45 kB headroom). Live-tested a full round-trip against the real server:
+  created a note, confirmed it in the list, reopened it and confirmed the content-stripping bug was actually
+  fixed (content loaded, not blank), deleted it with the confirm step, confirmed the list returned to empty.
 
 - **22 Nov 2026 — Lyana AI (2.6): a real, working chat, not the stub it was.** Kevin: "proceed with the
   rebuild/migration etc" after a round of bug fixes — this is the next genuinely-open Phase 2 slice (`/lyana` was
