@@ -70,10 +70,22 @@
   border-right: 1px solid var(--color-line);
 }
 
+/* .desktopMain used to carry its own `overflow-y: auto` with no `display:flex`, so the mini player (a sibling of
+   `.main`, last in source order) was just the final block after whatever height the library grid's content came
+   to — on a large library (confirmed: 129 podcast episodes) that put the player ~6700px down the page, requiring
+   you to scroll the ENTIRE grid to ever see it, which from the viewport looks exactly like no player renders at
+   all (Kevin, 22 Nov: "the podcasts play music and show absolutely no controls or music player bar"). It worked
+   by accident for Library's own header+grid because the header portal stays visually pinned via `.header`'s own
+   flex-shrink: 0, but the player slot had nothing pinning it. Making this a flex column — the same shape the
+   phone shell already uses (`.shell`: header, `.main` flex:1 scroll, player, dock, all normal-flow siblings) —
+   lets `.main`'s own `flex: 1; overflow-y: auto` (below) do the scrolling instead, with header and player staying
+   outside that scroll area on both shells. */
 .desktopMain {
   flex: 1;
   margin-left: var(--chrome-sidebar-width);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* Chrome-free shell: the screen owns the whole visible viewport. No header band, no padding, no dock, no player
