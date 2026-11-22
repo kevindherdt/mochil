@@ -50,13 +50,33 @@ export function libraryIcon(kind: string, id: string): ComponentType<{ size?: nu
   return kindMeta(k).icon;
 }
 
-/** The "book family" (plan ui-overhaul-plan.md §4.3's "card families, three not nine") — kinds this screen
-    knows how to render with BookCard. Video and music libraries get their own screens later (they use
-    VideoCard/MusicCard, which need different real data shapes this slice doesn't fetch). */
+/** The three card families (plan ui-overhaul-plan.md §4.3: "card families, three not nine"):
+ *  - **book** — cover, title, author. Also audiobooks, manga and documents: same 2:3 card.
+ *  - **video** — movies/TV/anime. Same card as a book: a poster is 2:3 too, so nothing is gained by a second
+ *    component, and the mock-up draws Movies/TV exactly like Books.
+ *  - **music** — square artwork, no progress chrome (artwork scarcity, per the plan).
+ *  Anything else (a notes vault) isn't a shelf this screen browses. */
+export type CardFamily = "book" | "video" | "music" | "none";
+
 const BOOK_FAMILY_KINDS = new Set(["books", "audio", "audiobooks", "manga", "comics", "documents"]);
+const VIDEO_FAMILY_KINDS = new Set(["video", "movies", "tv", "anime"]);
+const MUSIC_FAMILY_KINDS = new Set(["music", "podcasts"]);
+
+export function cardFamily(kind: string): CardFamily {
+  const k = kind.toLowerCase();
+  if (BOOK_FAMILY_KINDS.has(k)) return "book";
+  if (VIDEO_FAMILY_KINDS.has(k)) return "video";
+  if (MUSIC_FAMILY_KINDS.has(k)) return "music";
+  return "none";
+}
 
 export function isBookFamily(kind: string): boolean {
-  return BOOK_FAMILY_KINDS.has(kind.toLowerCase());
+  return cardFamily(kind) === "book";
+}
+
+/** Whether this screen can browse the shelf at all (everything except a notes vault). */
+export function isShelvable(kind: string): boolean {
+  return cardFamily(kind) !== "none";
 }
 
 /** A notes wiki/vault is not a shelf you browse for books. The legacy app's library pill row already excluded
@@ -68,20 +88,14 @@ export function isNoteShelf(kind: string): boolean {
   return NOTE_KINDS.has(kind.toLowerCase());
 }
 
-/** Why a shelf this screen can't render yet is empty — the shelf's own kind, not one blanket sentence.
-    ("video and music shelves get their own card type next" was wrong for this server's notes vault, which is
-    what a visitor actually landed on before the default moved to a renderable shelf.) */
+/** Why a shelf this screen still can't render is empty — the shelf's own kind, not one blanket sentence. Only the
+    notes vault is left: books/audiobooks/manga share the book card, video shelves share it too (a poster is 2:3
+    like a cover), and music has the square MusicCard. */
 export function unbuiltReason(kind: string): string {
   switch (kind.toLowerCase()) {
-    case "video":
-    case "movies":
-    case "tv":
-    case "anime":
-      return "video shelves get their own card next";
-    case "music":
-    case "podcasts":
-      return "music shelves get their own card next";
     case "vault":
+    case "notes":
+    case "wiki":
       return "the notes vault gets its own screen";
     default:
       return "this shelf type isn't built yet";

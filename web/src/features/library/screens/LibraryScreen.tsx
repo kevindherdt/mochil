@@ -7,14 +7,14 @@
 // video/music card families, and remembering the last-viewed shelf and view.
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
+import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, MediaList, BookCard, MusicCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
 import { ScreenHeader } from "../../../shell/ScreenHeader";
 import { Layers, Search, Sparkles, UserRound, X } from "lucide-react";
 import { useLibraries } from "../useLibraries";
 import { useBooks } from "../useBooks";
 import { useGroups } from "../useGroups";
 import { useAiEnabled } from "../../../lib/useModules";
-import { kindMeta, libraryIcon, isBookFamily, isNoteShelf, unbuiltReason } from "../kinds";
+import { kindMeta, libraryIcon, cardFamily, isShelvable, isNoteShelf, unbuiltReason } from "../kinds";
 import { displayTitle, displaySeriesIndex } from "../titles";
 
 type ShelfView = "books" | "series" | "authors";
@@ -61,11 +61,17 @@ export function LibraryScreen() {
   // notes by default is the best tho i would much prefer libraries and books as first". So a notes shelf never
   // gets a pill at all, and the default selection is the first renderable shelf, which here is Books.
   const libraries = (librariesQuery.data ?? []).filter((library) => !isNoteShelf(library.kind));
-  const firstRenderable = libraries.find((library) => isBookFamily(library.kind));
+  const firstRenderable = libraries.find((library) => isShelvable(library.kind));
   const activeId = selectedId ?? firstRenderable?.id ?? libraries[0]?.id;
   const activeLibrary = libraries.find((library) => library.id === activeId);
-  const activeIsBookFamily = activeLibrary !== undefined && isBookFamily(activeLibrary.kind);
-  const grouped = view !== "books" && drill === undefined;
+  const family = activeLibrary === undefined ? "none" : cardFamily(activeLibrary.kind);
+  const activeIsShelvable = family !== "none";
+  /** Music shelves browse as one grid of square artwork — the series/author groupings are a book idea and the
+      endpoint would answer them for a music library with an empty list. */
+  const grouped = view !== "books" && drill === undefined && family !== "music";
+  /** What this shelf calls its items. A music shelf with "No books in this shelf yet." was telling a visible lie
+      about what the reader was looking at — the card family is already known here, so the sentence uses it. */
+  const noun = family === "music" ? "albums" : family === "video" ? "titles" : "books";
 
   const filter = {
     ...(drill?.view === "series" ? { series: drill.name } : {}),
@@ -73,9 +79,10 @@ export function LibraryScreen() {
     ...(searchQuery !== "" ? { q: searchQuery } : {}),
     ...(status !== "all" ? { status: status as "in_progress" | "unread" | "read" } : {}),
   };
-  const books = useBooks(activeIsBookFamily ? activeLibrary.id : undefined, filter);
-  const seriesQuery = useGroups("series", activeIsBookFamily && grouped && view === "series" ? activeLibrary.id : undefined);
-  const authorsQuery = useGroups("authors", activeIsBookFamily && grouped && view === "authors" ? activeLibrary.id : undefined);
+  const shelfId = activeLibrary !== undefined && activeIsShelvable ? activeLibrary.id : undefined;
+  const books = useBooks(shelfId, filter);
+  const seriesQuery = useGroups("series", grouped && view === "series" ? shelfId : undefined);
+  const authorsQuery = useGroups("authors", grouped && view === "authors" ? shelfId : undefined);
   const groups = view === "authors" ? authorsQuery : seriesQuery;
 
   // Switching shelf or view drops any open drill-down: "Ancient Egypt" only means something inside Books → Series.
@@ -114,7 +121,7 @@ export function LibraryScreen() {
               (mock-up: search, view, AI at the right edge; the chips row is stated as a filter, not navigation).
               The chips only exist for the plain book list — Series/Authors are groupings, not a reading state, and
               showing a status filter there would promise something the endpoint can't answer. */}
-          {activeIsBookFamily && (
+          {activeIsShelvable && (
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-8)" }}>
               {searchOpen ? (
                 <>
@@ -141,7 +148,7 @@ export function LibraryScreen() {
                   <Menu
                     label="Browse and layout"
                     icon={Layers}
-                    items={VIEW_MENU_ITEMS}
+                    items={family === "music" ? VIEW_MENU_ITEMS.filter((item) => item.section === "Layout") : VIEW_MENU_ITEMS}
                     activeIds={[view, layout]}
                     onSelect={selectBrowseOrLayout}
                   />
@@ -166,15 +173,42 @@ export function LibraryScreen() {
 
       <Page>
         <Stack gap={16}>
-          {activeLibrary && !activeIsBookFamily ? (
+          {activeLibrary && !activeIsShelvable ? (
             <Text muted>
               {activeLibrary.name} isn't built yet — {unbuiltReason(activeLibrary.kind)}.
             </Text>
         ) : !grouped ? (
           <Stack gap={16}>
-          <Async query={books.query} empty={(items) => items.length === 0} emptyMessage={drill ? "This group has no books." : searchQuery !== "" ? `No books match "${searchQuery}".` : status === "in_progress" ? "No books in progress." : status === "unread" ? "Every book here has been opened." : status === "read" ? "No finished books yet." : "No books in this shelf yet."}>
+          <Async query={books.query} empty={(items) => items.length === 0} emptyMessage={
+                (drill
+                  ? "This group has no books."
+                  : searchQuery !== ""
+                    ? `No ${noun} match "${searchQuery}".`
+                    : status === "in_progress"
+                      ? `No ${noun} in progress.`
+                      : status === "unread"
+                        ? `Every item here has been opened.`
+                        : status === "read"
+                          ? `No finished ${noun} yet.`
+                          : `No ${noun} in this shelf yet.`) as string
+              }>
             {(items) =>
-              layout === "grid" ? (
+              family === "music" ? (
+                /* Square artwork, no progress chrome, format strip (FLAC etc.) on the artwork — plan B2's music
+                   card. Same grid geometry as the shelf so the two shelves line up when switching pills. */
+                <MediaGrid>
+                  {items.map((book) => (
+                    <MusicCard
+                      key={book.id}
+                      title={displayTitle(book)}
+                      artist={book.authors.join(", ") || "Unknown artist"}
+                      coverUrl={book.cover_url}
+                      formatLabel={book.format === undefined || book.format === "" ? undefined : book.format.toUpperCase()}
+                      kindIcon={kindMeta(book.library_kind).icon}
+                    />
+                  ))}
+                </MediaGrid>
+              ) : layout === "grid" ? (
                 <MediaGrid>
                   {items.map((book) => (
                     <BookCard

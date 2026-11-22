@@ -141,6 +141,32 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — Video and music shelves browse too. "Isn't built yet" is down to the notes vault.** The library
+  screen knew one card family, so 5 of 12 configured shelves (Movies, TV Series, Anime, Music, Podcasts) rendered
+  "isn't built yet". Both card types already existed; what was missing was the rule that decides which one a shelf
+  gets.
+  **`kinds.ts` grew `cardFamily(kind): "book" | "video" | "music" | "none"`** — the plan's "three families, not
+  nine". Deliberate calls inside it:
+  - **video reuses the book card.** A poster is 2:3 like a cover, and the mock-up draws Movies/TV exactly like
+    Books, so a second component would be a copy that drifts. `VideoCard` stays for the gallery until a video shelf
+    needs something a book card genuinely can't show (runtime, resolution — data this server's `catalog.Book` does
+    not carry, so inventing it would be a lie).
+  - **podcasts map to the music family**, because they are audio with square art, not books with a play button.
+  - **Storyteller maps to `none` on kind and `book` in practice** — its *kind* is `books`; the id is what makes it
+    Storyteller, which `libraryIcon` already handles. A test pins that so a future "fix" doesn't quietly break the
+    shelf.
+  Since music is "artwork scarcity" (square art, no progress chrome, format strip), it renders `MusicCard` and drops
+  the Show section from the menu — series/authors groupings would answer an empty list for a music library.
+  **Also fixed a visible lie:** an empty shelf said "No books in this shelf yet." for every kind. The sentence now
+  follows the family (`No albums…`, `No titles…`), which doubles as live proof that the family is detected at
+  runtime rather than in a test.
+  **Verified live on the dev box**: Movies → "No titles in this shelf yet.", Music → "No albums in this shelf yet.",
+  Audiobooks → "No books…" (book family), Books and Manga still render their grids. **Honest gap:** those video and
+  music libraries are *empty on this box*, so the populated video/music grids were not exercised against real data —
+  the empty-state sentence proves the branch is live, `MusicCard`/`VideoCard` are proven in `/next/__gallery`, and
+  `kinds.test.ts` (14/14 with the envelope tests) pins the mapping.
+  **All gates green**: `go build`/`vet`, size gate, static suite 1388/1388, web typecheck/eslint/lint:fixtures/vitest.
+
 - **22 Nov 2026 — The book grid pages with the server's cursor. No 120-item ceiling.** The shelf had been silently
   capped at 120 covers since the slice that built it: Books showed 120 of 326, and Light Novels would have shown 120
   of 5430 with nothing on screen saying so.

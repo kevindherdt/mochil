@@ -11,7 +11,7 @@ export interface MusicCardProps {
   title: string;
   artist: string;
   coverUrl: string;
-  formatLabel?: string;
+  formatLabel?: string | undefined;
   /** The kind glyph on the artwork (Music2 for an album, ListMusic for a playlist). */
   kindIcon?: ComponentType<{ size?: number }> | undefined;
   onClick?: () => void;

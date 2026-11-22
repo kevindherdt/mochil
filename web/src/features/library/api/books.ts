@@ -19,6 +19,8 @@ const bookSchema = z.object({
   series_index: z.number().optional(),
   library_id: z.string(),
   library_kind: z.string(),
+  /** Container format ("epub", "cbz", "flac", "mkv"). Music cards print it on the artwork, so it has to be real. */
+  format: z.string().optional(),
   cover_url: z.string(),
   reading_progress: readingProgressSchema.optional(),
 });
