@@ -33,7 +33,12 @@ const reportSchema = z.looseObject({
   books_inspected: z.number(),
   issue_count: z.number(),
   counts: z.record(z.string(), z.number()).optional(),
-  issues: z.array(issueSchema),
+  // The server marshals a nil slice as `null` when a shelf has no issues at all (Go's json.Marshal), which is not
+  // the same thing as the field being absent — a bare z.array() rejects it and turned "no issues" into an error.
+  issues: z
+    .array(issueSchema)
+    .nullable()
+    .transform((value) => value ?? []),
 });
 
 type Issue = z.infer<typeof issueSchema>;
@@ -41,7 +46,9 @@ type Issue = z.infer<typeof issueSchema>;
 export function MetadataReviewScreen() {
   const search = useSearch({ strict: false }) as { lib?: string };
   const libraries = useLibraries();
-  const books = (libraries.data ?? []).filter((library) => library.kind === "books" || library.kind === "manga" || library.kind === "comics");
+  const books = (libraries.data ?? []).filter(
+    (library) => library.kind === "books" || library.kind === "manga" || library.kind === "comics" || library.kind === "audiobooks",
+  );
   const libraryId = search.lib ?? books[0]?.id;
 
   const query = useQuery({
