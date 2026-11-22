@@ -3,14 +3,16 @@
 // remaining Phase 2 panels land. Each row is a plain Link so it works with the browser's back button, middle-click
 // and keyboard focus without re-inventing navigation.
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Palette, Puzzle, Info, Users, LibraryBig } from "lucide-react";
+import { ChevronRight, Palette, Puzzle, Info, Users, LibraryBig, MonitorPlay, Activity } from "lucide-react";
 import { Page, Stack, Heading, Text, Card } from "../../../ui";
 
 const PANELS = [
   { to: "/settings/appearance", label: "Appearance", description: "Theme and light or dark mode.", icon: Palette },
   { to: "/settings/libraries", label: "Libraries", description: "Folders of books, comics, audio and video.", icon: LibraryBig },
+  { to: "/settings/playback", label: "Playback", description: "Streaming quality and default languages.", icon: MonitorPlay },
   { to: "/settings/modules", label: "Modules", description: "Turn optional features on or off.", icon: Puzzle },
   { to: "/settings/accounts", label: "Accounts", description: "Everyone who can sign in, and their role.", icon: Users },
+  { to: "/settings/diagnostics", label: "Diagnostics", description: "Uptime, memory and what has been failing.", icon: Activity },
   { to: "/settings/about", label: "About", description: "Build, version and the signed-in account.", icon: Info },
 ] as const;
 

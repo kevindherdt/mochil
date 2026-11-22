@@ -18,6 +18,8 @@ import { SettingsScreen } from "../features/settings/screens/SettingsScreen";
 import { ModulesScreen } from "../features/settings/screens/ModulesScreen";
 import { AccountsScreen } from "../features/settings/screens/AccountsScreen";
 import { LibrariesScreen } from "../features/settings/screens/LibrariesScreen";
+import { PlaybackScreen } from "../features/settings/screens/PlaybackScreen";
+import { DiagnosticsScreen } from "../features/settings/screens/DiagnosticsScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
 import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
@@ -165,6 +167,18 @@ const settingsLibrariesRoute = createRoute({
   component: LibrariesScreen,
 });
 
+const settingsPlaybackRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/playback",
+  component: PlaybackScreen,
+});
+
+const settingsDiagnosticsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/diagnostics",
+  component: DiagnosticsScreen,
+});
+
 const galleryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/__gallery",
@@ -197,6 +211,8 @@ const routeTree = rootRoute.addChildren([
       settingsModulesRoute,
       settingsAccountsRoute,
       settingsLibrariesRoute,
+      settingsPlaybackRoute,
+      settingsDiagnosticsRoute,
     ]),
   ]),
   galleryRoute,

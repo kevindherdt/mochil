@@ -46,6 +46,21 @@ export async function putSettings(document: SettingsDocument): Promise<SettingsA
   return saved as SettingsApplyResult;
 }
 
+/** Merges `patch` into one object section of the document (`playback`, `modules`, …) and saves.
+ *
+ *  Keys the panel doesn't know about inside the section survive, which matters for `playback` (a future setting) as
+ *  much as for `modules`. Read-then-write, for the reason above. */
+export async function updateSettingsSection(
+  section: string,
+  patch: Record<string, unknown>,
+): Promise<SettingsApplyResult> {
+  const document = await fetchSettings();
+  const current = document[section];
+  const existing =
+    typeof current === "object" && current !== null && !Array.isArray(current) ? (current as Record<string, unknown>) : {};
+  return putSettings({ ...document, [section]: { ...existing, ...patch } });
+}
+
 /** Switches exactly the given module ids, leaving every other field of the document untouched.
  *
  *  Read-then-write rather than write-then-patch: the server has no partial-update endpoint, and sending a document
@@ -53,14 +68,9 @@ export async function putSettings(document: SettingsDocument): Promise<SettingsA
  *  The extra GET is one small request and buys that correctness.
  */
 export async function saveModuleSwitches(switches: Record<string, boolean>): Promise<SettingsApplyResult> {
-  const document = await fetchSettings();
-  const modules = typeof document.modules === "object" && document.modules !== null && !Array.isArray(document.modules)
-    ? (document.modules as Record<string, unknown>)
-    : {};
   // Only ids the user actually moved become explicit; the rest keep following their libraries, exactly like the
   // legacy panel's `write()` (which sends `touched` and nothing else).
-  const nextModules: Record<string, unknown> = { ...modules, ...switches };
-  return putSettings({ ...document, modules: nextModules });
+  return updateSettingsSection("modules", switches);
 }
 
 /** POST /api/restart — a module that was switched off is still loaded until the process restarts, so the panel

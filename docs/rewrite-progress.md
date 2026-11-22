@@ -22,9 +22,9 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
-   22 Nov 2026). Currently 151.31 kB.
-4. Phase 2 proper has begun: Settings → **Modules**, **Accounts** and **Libraries** are real (22 Nov). Still
-   `StubScreen`/absent: metadata providers, playback, narration, diagnostics, reading sync; the Reader settings
+   22 Nov 2026). Currently 153.31 kB.
+4. Phase 2 proper has begun: Settings → **Modules**, **Accounts**, **Libraries**, **Playback** and **Diagnostics**
+   are real (22 Nov). Still `StubScreen`/absent: metadata providers, narration, reading sync; the Reader settings
    sheet, Lyana AI, Notes (wiki/vault/documents/editor), Import/metadata review/pairing/setup. Libraries still needs
    renaming, kind changes after creation, preferred formats, page streaming and scan intervals.
 
@@ -143,6 +143,30 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **23 Nov 2026 — Settings → Playback and Settings → Diagnostics; a data-loss bug in the first pass of the
+  Playback panel.**
+  **Playback** covers the `playback` section: Wi-Fi and mobile quality (the ceiling a player must stay under — the
+  panel also shows `GET /api/playback-policy`'s own answer next to the fields, so "what I typed" and "what players
+  are told" can be compared rather than assumed), plus audio and subtitle language defaults. The language text says
+  *default*, not *always*, because a per-show choice overrides it (`internal/video`'s PreferenceStore).
+  **The bug, and how it was caught**: the panel's draft was seeded from `PLAYBACK_DEFAULTS` on the first edit
+  instead of from the server's values, so moving the mobile-quality pill silently wrote
+  `subtitle_language: "english"` back to `""` — one field's edit wiping another field's stored value. It was found
+  by saving one field and diffing the whole document, which is now the habit for every settings panel here.
+  Fixed by building the patch on top of the server value; re-verified the same way — with the fix, changing one
+  quality changed **exactly one key** and the rest of the document was byte-identical. The wiped value was restored
+  through the fixed panel, so the dev box is back to its original document (checked equal to the pre-test snapshot).
+  **Diagnostics** is the administrator's read-only view of `GET /api/diagnostics`: uptime, request and failure
+  counts, memory, goroutines, library count, any background task that is failing (with its restart count), the
+  slowest recent requests and the recent failures — kept as separate cards because a failing background job and a
+  slow request are different problems. Refresh is a real refetch (verified: request count went 130 → 131 on the
+  refresh, because the refresh is itself a request).
+  Both panels are administrator-only, gated on the session's role from `GET /api/me` before any request is made.
+  Gate: tsc, eslint, stylelint, `lint:fixtures`, vitest 14/14, Playwright 15/15 ×3, `npm run size` 153.31 kB of
+  170 kB, `go test ./...` green.
+  **Still open in Phase 2.2**: metadata providers (tokens), narration (runtime + token), reading sync (KoSync), and
+  the library-editor fields listed in the Libraries entry.
 
 - **23 Nov 2026 — Settings → Libraries: list, add by walking folders, rescan, remove.**
   Fourth Phase 2.2 panel, and the one that needed a real understanding of what a save *does* rather than just what
