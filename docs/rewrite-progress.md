@@ -22,11 +22,12 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
-   22 Nov 2026). Currently 153.31 kB.
-4. Phase 2 proper has begun: Settings → **Modules**, **Accounts**, **Libraries**, **Playback** and **Diagnostics**
-   are real (22 Nov). Still `StubScreen`/absent: metadata providers, narration, reading sync; the Reader settings
-   sheet, Lyana AI, Notes (wiki/vault/documents/editor), Import/metadata review/pairing/setup. Libraries still needs
-   renaming, kind changes after creation, preferred formats, page streaming and scan intervals.
+   22 Nov 2026). Currently 154.98 kB.
+4. Phase 2.2 is nearly done: Settings → **Appearance**, **Libraries**, **Playback**, **Metadata**, **Reading sync**,
+   **Modules**, **Accounts**, **Diagnostics** and **About** are all real (22 Nov). Only **Narration** is left in
+   Settings. Still absent: the Reader settings sheet, Lyana AI, Notes (wiki/vault/documents/editor), Import/metadata
+   review/pairing/setup. Libraries still needs renaming, kind changes after creation, preferred formats, page
+   streaming and scan intervals.
 
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
@@ -143,6 +144,32 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **23 Nov 2026 — Settings → Reading sync and Settings → Metadata: the write-only-secret panels.**
+  Both sections hold secrets, and the server is explicit about it: GET replaces `kosync.password`,
+  `metadata_providers.*_token` (and `narration.token`) with `*_configured` markers, and the matching `preserve*`
+  functions in `internal/settings/service.go` put the stored value back when a save arrives without it. So these two
+  panels follow one rule, written down once in `api/secrets.ts`: **never render a secret, and only send one when it
+  was typed now** — don't send `""` and rely on "empty means keep", which is a property of those preserve functions
+  rather than a promise of the API.
+  **Reading sync** shows the provider as the real decision it is (This server / Another server / Off) instead of
+  adding a separate on/off switch on top of `kosync.enabled` — choosing Off *is* turning it off. The other-server
+  fields appear only for `external`, the password field renames itself to "saved — type a new one to replace it" once
+  one exists, and the server's own validation sentences are surfaced verbatim rather than re-worded.
+  **Metadata** shows whether each token is saved and deliberately offers no "remove" control: a save without the
+  field keeps the token, the server has no way to clear one, and a button that cannot work is worse than none. The
+  panel says so, and explains that a token only does anything once a library of the matching kind exists (the kind
+  picks the provider — Kevin's standing ruling).
+  Verified live with the diff-after-save habit this session settled into: toggling *allow registration* and saving
+  changed **exactly one key** in `kosync`, and `password_configured` stayed true — the panel never sent the password
+  and the saved one survived. Toggling it back restored the document **identical to the pre-test snapshot**. For the
+  provider tokens, where typing a value would have overwritten Kevin's real tokens, the same guarantee was checked
+  without touching them: a full-document save containing only the `*_configured` markers kept both tokens, and the
+  apply report came back `libraries_reused: 13` (nothing reopened or rescanned).
+  Gate: tsc, eslint, stylelint, `lint:fixtures`, vitest 14/14, Playwright 15/15 ×3, `npm run size` 154.98 kB of
+  170 kB, `go test ./...` green.
+  **Phase 2.2 is now down to one panel**: narration (voice runtime path, threads, offline mode and its Hugging Face
+  token). Everything else in Settings is real.
 
 - **23 Nov 2026 — Settings → Playback and Settings → Diagnostics; a data-loss bug in the first pass of the
   Playback panel.**

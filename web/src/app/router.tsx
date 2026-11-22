@@ -20,6 +20,8 @@ import { AccountsScreen } from "../features/settings/screens/AccountsScreen";
 import { LibrariesScreen } from "../features/settings/screens/LibrariesScreen";
 import { PlaybackScreen } from "../features/settings/screens/PlaybackScreen";
 import { DiagnosticsScreen } from "../features/settings/screens/DiagnosticsScreen";
+import { SyncScreen } from "../features/settings/screens/SyncScreen";
+import { MetadataProvidersScreen } from "../features/settings/screens/MetadataProvidersScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
 import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
@@ -179,6 +181,18 @@ const settingsDiagnosticsRoute = createRoute({
   component: DiagnosticsScreen,
 });
 
+const settingsSyncRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/sync",
+  component: SyncScreen,
+});
+
+const settingsMetadataRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/metadata",
+  component: MetadataProvidersScreen,
+});
+
 const galleryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/__gallery",
@@ -212,6 +226,8 @@ const routeTree = rootRoute.addChildren([
       settingsAccountsRoute,
       settingsLibrariesRoute,
       settingsPlaybackRoute,
+      settingsMetadataRoute,
+      settingsSyncRoute,
       settingsDiagnosticsRoute,
     ]),
   ]),
