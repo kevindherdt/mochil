@@ -141,6 +141,39 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — `?status=` on the backend, and the chips the plan called for.** The open question from two slices
+  back is now answered with a design rather than a workaround.
+  **Backend.** Reading progress is per account in the `reading` store; `internal/query` only ever sees catalogue
+  data. Rather than filter after paging (which would quietly break `X-Total-Count`, `HasMore` and the cursor anchor),
+  `BooksRequest` grew a `Keep func(libraryID, book) bool` predicate that runs **inside the scan, before totals and
+  paging** — exactly what plan B1 asked for ("a `Keep` predicate, the filter part of the cursor key"). The predicate
+  keeps `query` free of the reading store; the layer that owns the progress decides what "in progress" means.
+  Two things that would otherwise have bitten:
+  - `query.Books` has two fast paths (single library, no series/author) that bypass the match predicate. Both are now
+    gated on `Keep == nil` — a fast path that ignores the filter would count and page the whole library.
+  - The predicate takes **one snapshot** of the account's positions (`reading.Snapshot`, cloned under a single read
+    lock) instead of calling `reading.Get` per book: a shelf scan is thousands of books and a lock per book while the
+    query holds its own scan is both slow and pointless.
+  `status` is part of `publicationView`, so a cursor minted for one status is rejected by another (400) instead of
+  skipping or repeating books. Values: `in_progress | unread | read`; anything else is a 400, not a silent unfiltered
+  shelf. Definitions match the Continue shelf's own rules: in progress = started, not finished, not dismissed, not
+  parked; unread = never opened or explicitly dismissed.
+  **Frontend.** `FilterChips` finally has a real job: `All · In Progress · Unread` sits to the left of the icon
+  cluster in the same header row (chips are a filter, not navigation, per plan §6), and drives
+  `/api/books?status=`. It only appears for the plain book list — Series/Authors are groupings, and a status filter
+  there would promise something the endpoint can't answer. Empty states name the filter ("No books in progress",
+  "Every book here has been opened").
+  **Verified against the real library, not just fixtures**: `in_progress` 1, `unread` 325, `read` 0, unfiltered 326
+  — and 1 + 325 + 0 = 326, so the three views partition the shelf exactly. In the UI, tapping In Progress dropped the
+  grid from 120 covers to the one book actually being read (Neuromancer); Unread returned 120 of 325; All returned
+  to 120 of 326.
+  **Five new Go tests** pin the behaviour: the three views' membership (including that a *parked* book is neither in
+  progress nor unread), `X-Total-Count` matching the filtered set, a cross-status cursor being rejected, an unknown
+  status being a 400, and — because the predicate carries its own copy of the store's key format — a test asserting
+  that `readingKey` resolves against the store's real snapshot.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, `go test ./internal/web ./internal/query
+  ./internal/reading`, frontend tests (1388/1388), web's `typecheck`/`build`/`lint`/`lint:fixtures`/`test`.
+
 - **22 Nov 2026 — Card spacing pass, the dock's two-tone active state, and the legacy title rule.** Kevin: *"Do the
   card spacing pass and also like i said the dock and its icon size etc still need to be tightened up like in the
   mock ups"*.

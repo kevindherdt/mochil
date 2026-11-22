@@ -32,7 +32,11 @@ export interface BookFilter {
   author?: string;
   /** Free-text search across title/author — the server's own `?q=` matching, not a client-side filter. */
   q?: string;
+  /** Reading status, answered by the server from the account's own positions (see internal/web/reading_status_filter.go). */
+  status?: BookStatus;
 }
+
+export type BookStatus = "in_progress" | "unread" | "read";
 
 /** First page only (up to `limit` items) — pagination (X-Next-Cursor) isn't wired yet; see
     docs/rewrite-progress.md's Next action list. */
@@ -41,6 +45,7 @@ export async function fetchBooks(libraryId: string, filter: BookFilter = {}, lim
   if (filter.series !== undefined) params.set("series", filter.series);
   if (filter.author !== undefined) params.set("author", filter.author);
   if (filter.q !== undefined && filter.q !== "") params.set("q", filter.q);
+  if (filter.status !== undefined) params.set("status", filter.status);
   const raw = await request<unknown>(`/api/books?${params}`);
   return z.array(bookSchema).parse(raw);
 }

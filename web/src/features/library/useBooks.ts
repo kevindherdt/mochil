@@ -7,7 +7,7 @@ import { fetchBooks, type BookFilter, type BookInfo } from "./api/books";
 
 export function useBooks(libraryId: string | undefined, filter: BookFilter = {}): AsyncQueryLike<BookInfo[]> {
   const query = useQuery({
-    queryKey: ["library", "books", libraryId, filter.series ?? "", filter.author ?? "", filter.q ?? ""],
+    queryKey: ["library", "books", libraryId, filter.series ?? "", filter.author ?? "", filter.q ?? "", filter.status ?? ""],
     queryFn: () => fetchBooks(libraryId!, filter),
     enabled: libraryId !== undefined,
     staleTime: 30_000,

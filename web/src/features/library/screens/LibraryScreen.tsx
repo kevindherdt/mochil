@@ -7,7 +7,7 @@
 // video/music card families, and remembering the last-viewed shelf and view.
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, Async } from "../../../ui";
+import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
 import { ScreenHeader } from "../../../shell/ScreenHeader";
 import { Layers, Search, Sparkles, UserRound, X } from "lucide-react";
 import { useLibraries } from "../useLibraries";
@@ -19,6 +19,15 @@ import { displayTitle, displaySeriesIndex } from "../titles";
 
 type ShelfView = "books" | "series" | "authors";
 type GroupView = "series" | "authors";
+
+type StatusFilter = "all" | "in_progress" | "unread" | "read";
+
+/** The sheet's chip row, as the plan states it: a filter over the shelf, with Audio Synced / Light Novels left out. */
+const STATUS_CHIPS = [
+  { id: "all", label: "All" },
+  { id: "in_progress", label: "In Progress" },
+  { id: "unread", label: "Unread" },
+];
 
 const VIEW_MENU_ITEMS = [
   { id: "books", label: "All books", section: "Show" },
@@ -37,6 +46,7 @@ export function LibraryScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [status, setStatus] = useState<StatusFilter>("all");
   const aiEnabled = useAiEnabled();
   const navigate = useNavigate();
 
@@ -61,6 +71,7 @@ export function LibraryScreen() {
     ...(drill?.view === "series" ? { series: drill.name } : {}),
     ...(drill?.view === "authors" ? { author: drill.name } : {}),
     ...(searchQuery !== "" ? { q: searchQuery } : {}),
+    ...(status !== "all" ? { status: status as "in_progress" | "unread" | "read" } : {}),
   };
   const booksQuery = useBooks(activeIsBookFamily ? activeLibrary.id : undefined, filter);
   const seriesQuery = useGroups("series", activeIsBookFamily && grouped && view === "series" ? activeLibrary.id : undefined);
@@ -99,13 +110,12 @@ export function LibraryScreen() {
             )}
           </Async>
 
-          {/* The action row under the pills, right-aligned (mock-up: search, view, AI at the right edge). One menu
-              now carries both axes Kevin asked to merge — browse mode (All books / Series / Authors) and layout
-              (covers / list) — so the row is three icons, not four that looked alike. Search swaps the cluster for
-              the field so the row never grows; the AI button only exists when the chat module is enabled, because
-              offering a feature the server doesn't have is a promise the app can't keep. */}
+          {/* The action row under the pills: the reading-status filter on the left, the icon cluster on the right
+              (mock-up: search, view, AI at the right edge; the chips row is stated as a filter, not navigation).
+              The chips only exist for the plain book list — Series/Authors are groupings, not a reading state, and
+              showing a status filter there would promise something the endpoint can't answer. */}
           {activeIsBookFamily && (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-4)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-8)" }}>
               {searchOpen ? (
                 <>
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -122,6 +132,11 @@ export function LibraryScreen() {
                 </>
               ) : (
                 <>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    {view === "books" && !drill && (
+                      <FilterChips items={STATUS_CHIPS} activeId={status} onSelect={(id) => setStatus(id as StatusFilter)} />
+                    )}
+                  </div>
                   <IconButton icon={Search} label="Search" onClick={() => setSearchOpen(true)} />
                   <Menu
                     label="Browse and layout"
@@ -156,7 +171,7 @@ export function LibraryScreen() {
               {activeLibrary.name} isn't built yet — {unbuiltReason(activeLibrary.kind)}.
             </Text>
         ) : !grouped ? (
-          <Async query={booksQuery} empty={(items) => items.length === 0} emptyMessage={drill ? "This group has no books." : searchQuery !== "" ? `No books match "${searchQuery}".` : "No books in this shelf yet."}>
+          <Async query={booksQuery} empty={(items) => items.length === 0} emptyMessage={drill ? "This group has no books." : searchQuery !== "" ? `No books match "${searchQuery}".` : status === "in_progress" ? "No books in progress." : status === "unread" ? "Every book here has been opened." : status === "read" ? "No finished books yet." : "No books in this shelf yet."}>
             {(items) =>
               layout === "grid" ? (
                 <MediaGrid>
