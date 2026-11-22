@@ -9,8 +9,7 @@ import {
   Outlet,
 } from "@tanstack/react-router";
 import { z } from "zod";
-import { AppShell } from "../shell/AppShell";
-import { MiniPlayer } from "../features/player/MiniPlayer";
+import { ShellLayout } from "../shell/ShellLayout";
 import { GalleryPage } from "../gallery/GalleryPage";
 import { AboutScreen } from "../features/about/screens/AboutScreen";
 import { AppearanceScreen } from "../features/theme/screens/AppearanceScreen";
@@ -29,6 +28,7 @@ import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
 import { VideoDetailScreen } from "../features/library/screens/VideoDetailScreen";
 import { ShowDetailScreen } from "../features/library/screens/ShowDetailScreen";
 import { AudioDetailScreen } from "../features/library/screens/AudioDetailScreen";
+import { VideoPlayerScreen } from "../features/library/screens/VideoPlayerScreen";
 import { DiscoverScreen } from "../features/discover/screens/DiscoverScreen";
 import { StubScreen } from "./StubScreen";
 
@@ -41,11 +41,7 @@ const rootRoute = createRootRoute({
 const shellLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "shell",
-  component: () => (
-    <AppShell player={<MiniPlayer />}>
-      <Outlet />
-    </AppShell>
-  ),
+  component: ShellLayout,
 });
 
 const homeRoute = createRoute({
@@ -104,6 +100,17 @@ const audioDetailRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/library/audio/$libraryId/$itemId",
   component: AudioDetailScreen,
+});
+
+/** The full-screen player. A route of its own rather than a mode of the detail page: entering it is a navigation
+ *  (Back returns to the film, the browser's back button does the same thing, and the URL names what is playing), and
+ *  the shell hides its chrome for this path alone. */
+const playRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/play/$libraryId/$itemId",
+  // `?restart=1` is "from the start" — the detail page offers it next to Resume when there is a position to resume.
+  validateSearch: z.object({ restart: z.string().optional() }),
+  component: VideoPlayerScreen,
 });
 
 const discoverRoute = createRoute({
@@ -222,6 +229,7 @@ const routeTree = rootRoute.addChildren([
     videoDetailRoute,
     showDetailRoute,
     audioDetailRoute,
+    playRoute,
     discoverRoute,
     lyanaRoute,
     notesRoute,

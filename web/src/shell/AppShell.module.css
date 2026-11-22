@@ -72,3 +72,18 @@
   margin-left: var(--chrome-sidebar-width);
   overflow-y: auto;
 }
+
+/* Chrome-free shell: the screen owns the whole visible viewport. No header band, no padding, no dock, no player
+   slot — used by the full-screen video player, which is the one surface that must not share the screen with
+   navigation. `--vvh` is still what sizes it, so a phone's collapsing browser bar and the on-screen keyboard behave
+   exactly as they do for the docked shell. */
+.shellBare {
+  position: fixed;
+  top: var(--vv-offset-top, 0);
+  left: 0;
+  width: 100%;
+  height: var(--vvh, 100dvh);
+  background: #000;
+  color: var(--color-text);
+  overflow: hidden;
+}

@@ -28,3 +28,4 @@ export * from "./MediaList";
 export * from "./MiniPlayerBar";
 export * from "./PlaybackControls";
 export * from "./Switch";
+export * from "./VideoPlayerSurface";

@@ -20,18 +20,26 @@ export interface AppShellProps {
   hermes?: boolean;
   /** The mini player / now-playing bar — a fixed slot (plan §5.6: "shell slots, not per-screen"). */
   player?: ReactNode;
+  /** Chrome-free: no header band, no padding, no dock/sidebar, no player slot. For screens that own the whole
+   *  viewport on purpose — the full-screen video player. The shell still tracks the visible viewport, so `--vvh` is
+   *  published for those screens exactly as it is for every other (law L1: only shell/ reads viewport units). */
+  bare?: boolean;
 }
 
-export function AppShell({ children, hermes, player }: AppShellProps) {
+export function AppShell({ children, hermes, player, bare = false }: AppShellProps) {
   useVisibleViewport();
   const variant = useShellVariant();
-  // Lyana is conditional (legacy dock.js: without the module the nav stays four places). The real answer comes
+  // Lyana is conditional (legacy dock.js: without the module, the nav stays four places). The real answer comes
   // from /api/modules, not a hard-coded default — the mock-up shows five places because the server has the module.
   const aiEnabled = useAiEnabled();
   const showLyana = hermes === undefined ? aiEnabled : hermes;
   // State, not a ref: the slot element has to trigger a re-render once it exists, or a screen's portal would
   // find nothing to render into on the first pass and never retry.
   const [headerNode, setHeaderNode] = useState<HTMLDivElement | null>(null);
+
+  if (bare) {
+    return <div className={styles.shellBare}>{children}</div>;
+  }
 
   const header = <div className={styles.header} ref={setHeaderNode} />;
 

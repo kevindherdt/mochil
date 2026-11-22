@@ -22,7 +22,7 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
-   22 Nov 2026). Currently 157.65 kB.
+   22 Nov 2026). Currently 160.53 kB.
 4. **Phase 2.2 (Settings) is complete** — eleven real panels, no stubs left. What Phase 2 still has: the Reader
    settings sheet (2.5), Lyana AI (2.6), Notes — wiki/vault/documents/editor (2.7), Import/metadata
    review/pairing/setup (2.8). Library editor depth (rename, kind change after creation, preferred formats, page
@@ -143,6 +143,36 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **23 Nov 2026 — The video player is its own full-screen screen now, not a video embedded in a page.**
+  Kevin: *"it played the video but i prefer a bit more plex styled video playback compared to seeing embedded video on
+  the web browser like that"* — with a screenshot of the detail page holding an inline `<video>` under the poster and
+  above the dock. The playback plumbing from the previous slice was sound; the presentation was "a web page with a
+  video in it".
+  **Now**: the detail page has Play / "Resume from 12:34" / "From the start" buttons and no video element at all. Play
+  navigates to `/play/{library}/{item}`, and the shell renders that route **bare** — no header band, no dock, no mini
+  player (new `AppShell.bare` + `shell/ShellLayout.tsx`, which is the only place that decides what chrome a route
+  gets). The film fills the viewport; the chrome is ours: back, title, a painted scrubber with buffered and played
+  portions, elapsed/total, ±15 s, play/pause, fullscreen, and the audio/subtitle menus. Controls fade out after 3 s
+  **while playing** and never while paused, and any pointer movement, tap or key brings them back. Keyboard: space/k,
+  arrows, f, Escape. On Android the first tap also asks for landscape, so a 16:9 film is not letterboxed into a third
+  of a portrait screen (silently skipped on iOS, which has no orientation lock).
+  **Two lint laws did real work here, and were obeyed rather than argued with**: a *screen* may not import a CSS
+  module (L2), so the chrome is a new `ui/VideoPlayerSurface` primitive (presentation only, everything a prop) with the
+  feature component `features/library/VideoPlayback` wiring source, progress, tracks and menus to it; and the router
+  module may not export a component (fast refresh), so the layout moved to `shell/ShellLayout.tsx`. `border-radius:
+  50%` was also rejected by L3 — `--radius-pill` is the token for a circle here, and the player's blacks/whites are
+  declared as local custom properties rather than raw colours on a `background`, since a player's ground is black in
+  every palette.
+  **Verified live on the dev box**: `/play/tv-series/…` loads with `dockPresent: false`, the video element measures
+  390×844 at y=0, decoded 1920 wide; playback advanced (4 s → 13 s → 25 s); the idle class appeared ~3 s after the last
+  pointer movement and vanished on the next one; dragging the scrubber to 10:00 moved the playhead to 600 s and the
+  server stored 600 with the right revision; Back returned to the detail page with the dock restored and the button
+  reading "Resume from 10:00". Geometry checked by measurement, not by eye: top bar 76 px, bottom bar 717–844, scrubber
+  6 px at y=733, transport row 768–828, every control inside the viewport, no horizontal overflow. Test position reset
+  to 0 afterwards.
+  Gate: tsc, eslint, stylelint, `lint:fixtures`, vitest 14/14, Playwright 15/15 ×3, `npm run size` 160.53 kB of
+  170 kB, `go test ./...` green.
 
 - **23 Nov 2026 — Video playback in the browser: HLS, resume, and progress write-back.** Kevin asked "when will
   video playback start working too?" — the honest answer was *barely*: the detail screen only played `stream_url`,

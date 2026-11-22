@@ -4,10 +4,11 @@
 // decoder, plus a real player chrome (seek bar, resume-on-leave, subtitle tracks), is `PlayerSlot`'s job and is
 // tracked separately (docs/rewrite-progress.md's Blocked section) — this screen plays what it honestly can and
 // says so, rather than wiring something that silently fails on half the library.
-import { useParams, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, Clapperboard } from "lucide-react";
+import { useParams, useRouter, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, Clapperboard, Play } from "lucide-react";
 import {
   Async,
+  Button,
   CoverImage,
   Heading,
   IconButton,
@@ -18,7 +19,33 @@ import {
 } from "../../../ui";
 import { resolutionLabel } from "../api/media";
 import { useVideoDetail } from "../useMediaDetail";
-import { VideoPlayer } from "../VideoPlayer";
+
+const RESUME_THRESHOLD_S = 5;
+const RESUME_END_GUARD_S = 10;
+
+/** Where playback would start. Mirrors the player's own rule, so the button and the player cannot disagree about
+ *  whether this is a resume or a fresh start. */
+function resumeAt(item: { progress?: { position_seconds: number; duration_seconds: number } | undefined; duration_seconds?: number | undefined }): number {
+  const position = item.progress?.position_seconds ?? 0;
+  const duration = item.progress?.duration_seconds ?? item.duration_seconds ?? 0;
+  if (position <= RESUME_THRESHOLD_S) return 0;
+  if (duration > 0 && position >= duration - RESUME_END_GUARD_S) return 0;
+  return position;
+}
+
+function clock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+function resumeLabel(item: Parameters<typeof resumeAt>[0]): string {
+  const at = resumeAt(item);
+  return at > 0 ? `Resume from ${clock(at)}` : "Play";
+}
 
 export function VideoDetailScreen() {
   const { libraryId, itemId } = useParams({ strict: false }) as {
@@ -26,6 +53,7 @@ export function VideoDetailScreen() {
     itemId?: string;
   };
   const router = useRouter();
+  const navigate = useNavigate();
   const query = useVideoDetail(libraryId, itemId);
 
   return (
@@ -66,15 +94,37 @@ export function VideoDetailScreen() {
                   </Stack>
                 </Inline>
                 {item.stream_url !== undefined || item.hls_url !== undefined ? (
-                  <VideoPlayer
-                    libraryId={libraryId!}
-                    itemId={item.id}
-                    mediaRevision={item.revision}
-                    streamUrl={item.stream_url}
-                    hlsUrl={item.hls_url}
-                    positionSeconds={item.progress?.position_seconds ?? 0}
-                    durationSeconds={item.progress?.duration_seconds ?? item.duration_seconds ?? 0}
-                  />
+                  /* A play action, not an embedded video: the film opens the full-screen player at /play/…, which is
+                     what "Plex styled" meant here — the detail page is a page, the player is a player. Resume and
+                     restart are separate choices because "Play" on something half-watched is ambiguous otherwise. */
+                  <Inline gap={8}>
+                    <Button
+                      variant="primary"
+                      onClick={() =>
+                        void navigate({
+                          to: "/play/$libraryId/$itemId",
+                          params: { libraryId: libraryId!, itemId: item.id },
+                        })
+                      }
+                    >
+                      <Play size={16} aria-hidden="true" />
+                      {resumeLabel(item)}
+                    </Button>
+                    {resumeAt(item) > 0 && (
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          void navigate({
+                            to: "/play/$libraryId/$itemId",
+                            params: { libraryId: libraryId!, itemId: item.id },
+                            search: { restart: "1" },
+                          })
+                        }
+                      >
+                        From the start
+                      </Button>
+                    )}
+                  </Inline>
                 ) : (
                   <Text size="13" muted>
                     This file has no playable source — the server could not find a stream for it. Use the classic app

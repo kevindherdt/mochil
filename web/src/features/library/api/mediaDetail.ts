@@ -27,6 +27,22 @@ async function findInPages<T>(
 
 const videoStreamSchema = z.looseObject({ height: z.number().optional() });
 
+/** An audio or subtitle track, as the probe reported it. `text` is the one that decides whether a subtitle can be
+ *  offered at all: the server converts text tracks to WebVTT and 404s image-based ones (PGS), so listing those would
+ *  be offering a control that always fails. */
+export const mediaTrackSchema = z.looseObject({
+  index: z.number(),
+  codec: z.string().optional(),
+  language: z.string().optional(),
+  title: z.string().optional(),
+  channels: z.number().optional(),
+  default: z.boolean().optional(),
+  forced: z.boolean().optional(),
+  text: z.boolean().optional(),
+});
+
+export type MediaTrack = z.infer<typeof mediaTrackSchema>;
+
 const videoDetailSchema = z.looseObject({
   id: z.string(),
   title: z.string(),
@@ -40,6 +56,8 @@ const videoDetailSchema = z.looseObject({
   stream_url: z.string().optional(),
   hls_url: z.string().optional(),
   video_streams: z.array(videoStreamSchema).default([]),
+  audio_streams: z.array(mediaTrackSchema).default([]),
+  subtitle_streams: z.array(mediaTrackSchema).default([]),
   metadata_override: z
     .looseObject({ title: z.string().optional(), overview: z.string().optional(), artwork_url: z.string().optional(), year: z.number().optional() })
     .optional(),
