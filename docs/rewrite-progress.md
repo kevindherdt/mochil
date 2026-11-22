@@ -6,19 +6,19 @@ same commit as every slice. Newest information at the top of each section.
 ## Next action
 
 **Phase 1 is underway** (scaffold + shell skeleton + Dock/Sidebar composed at the app root + lint laws +
-primitive set v1 (incl. the 3 card types) + `lib/http`'s real session-expiry path + `useSession` + /next/ serving
-done — see the evidence log entries below for exactly what that means and doesn't mean yet). Next:
+primitive set v1 (incl. the 3 card types) + `lib/http`'s real session-expiry path + `useSession` + the first real
+screen (Settings → About) + /next/ serving done — see the evidence log entries below for exactly what that means
+and doesn't mean yet). Next:
 
-1. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
+1. Write a real React **login** screen (`features/auth/screens/LoginScreen.tsx`) — the legacy server-rendered
+   `/login` still works today (shared session cookie), so this isn't blocking anything, but it's the other half
+   of "login and Settings → About" and exercises `lib/http`'s POST path, which nothing has yet.
+2. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
    endpoint to drive it; pointless to build media chrome against nothing.
-2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
+3. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
-3. `PillRow`/`Pill`-in-nav (library switcher), `FilterChips` (the sheet-row-as-filter from B1) — needed before the
+4. `PillRow`/`Pill`-in-nav (library switcher), `FilterChips` (the sheet-row-as-filter from B1) — needed before the
    first real library screen can be built.
-4. First two real screens: **login** and **Settings → About** (proves auth, theme, shell, data end to end — and
-   `useSession()` already exists to drive About's "signed in as…" line). The Library/Discover/Lyana/Notes/
-   Settings stub screens already exist behind the real dock/sidebar — replacing a stub with a real screen is now
-   a self-contained slice, not a new route to wire.
 5. Write `docs/rewrite-parity.md` (plan §12).
 6. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
 
@@ -85,7 +85,11 @@ done — see the evidence log entries below for exactly what that means and does
 - [ ] Service worker (build-keyed) + legacy-SW kill-switch
 - [x] Node build stage in the three Containerfiles; served at `/next/`; SPA fallback + cache headers — built and
       booted the real image, verified live (see evidence log)
-- [ ] First real screens: login, Settings → About
+- [x] First real screen: **Settings → About** (`features/about/`) — reads `/api/version` and `/api/accounts`
+      through typed zod-validated endpoints, composed from `ui/` primitives only (law L2), verified live against
+      the dev box signed in with the real saved credentials. **Login screen still not built** — the legacy
+      server-rendered `/login` page still handles sign-in for now (its session cookie is shared, so `/next/`
+      works fine once signed in there) — [ ] write a real React login screen next.
 - [ ] `docs/rewrite-parity.md` inventory written
 - [ ] **Design review: Kevin approves the gallery on his phone before any feature screen is built**
 
@@ -118,6 +122,25 @@ done — see the evidence log entries below for exactly what that means and does
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Settings → About: the first real screen, proving auth, theme, shell and data end to end.**
+  Built `features/about/api/version.ts` (zod schema for `/api/version`, validated by hand against a live
+  `curl /api/version` since this endpoint is deliberately excluded from the contract-fixture mechanism —
+  `started`/`uptime`/`pid` can never be pinned to a deterministic fixture) and `features/about/useVersion.ts`
+  (same `AsyncQueryLike` shape as `useSession`, `staleTime: 0` to match `about_http.go`'s own "never cached"
+  rule). `AboutScreen` composes `Card`/`Async`/`Stack`/`Text` only — no CSS module, satisfying law L2 by
+  construction rather than by remembering not to violate it. Wired at `/settings/about`, linked from the
+  `/settings` stub, so the real dock/sidebar place Kevin clicks actually leads somewhere real now, not just
+  another "not built yet" page.
+  **Verified against the real dev box, signed in with the saved vault credentials**, not a mocked response:
+  loaded `/next/settings/about` and confirmed it rendered the live version string, commit, uptime and the real
+  signed-in account's username/role — both numbers matched a parallel `curl /api/version` / `fetch('/api/accounts')`
+  taken in the same session.
+  Noted, not yet acted on: the bundle is now 136 KB gzipped (up from 108 KB), mostly `zod`. Plan §5.3's budget is
+  150 KB gz for the shell + library route — still under, but the margin is thinner than it looks once Reader/
+  video/Lyana/wiki land as the lazy chunks the plan already calls for; worth watching, not a blocker today.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test` (still 6 lint-fixture checks, 5 vitest tests).
 
 - **22 Nov 2026 — `lib/http`'s session-expiry path turned out to be built on a wrong assumption; fixed against
   the live server, not reasoned about from the code.** Logged in to the real dev box with the saved vault

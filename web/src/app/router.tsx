@@ -1,9 +1,10 @@
 // app/router.tsx — code-based TanStack Router config (plan §5.1 names the full route list for Phase 2; this is
 // the shell skeleton Phase 1 needs: the five dock/sidebar places as stub screens inside AppShell, plus the
 // gallery as a separate, unwrapped route — it's a dev tool, not a real app screen, so it never shows the dock).
-import { createRootRoute, createRoute, createRouter, redirect, Outlet } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, redirect, Link, Outlet } from "@tanstack/react-router";
 import { AppShell } from "../shell/AppShell";
 import { GalleryPage } from "../gallery/GalleryPage";
+import { AboutScreen } from "../features/about/screens/AboutScreen";
 import { StubScreen } from "./StubScreen";
 
 const rootRoute = createRootRoute({
@@ -60,7 +61,17 @@ const notesRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/settings",
-  component: () => <StubScreen title="Settings" />,
+  component: () => (
+    <StubScreen title="Settings">
+      <Link to="/settings/about">About</Link>
+    </StubScreen>
+  ),
+});
+
+const settingsAboutRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/about",
+  component: AboutScreen,
 });
 
 const galleryRoute = createRoute({
@@ -70,7 +81,14 @@ const galleryRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-  shellLayoutRoute.addChildren([homeRoute, libraryRoute, discoverRoute, lyanaRoute, notesRoute, settingsRoute]),
+  shellLayoutRoute.addChildren([
+    homeRoute,
+    libraryRoute,
+    discoverRoute,
+    lyanaRoute,
+    notesRoute,
+    settingsRoute.addChildren([settingsAboutRoute]),
+  ]),
   galleryRoute,
 ]);
 
