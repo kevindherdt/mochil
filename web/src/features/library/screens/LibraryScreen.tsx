@@ -27,6 +27,7 @@ import type { AudioGroupKind } from "../api/audioGroups";
 import { useAiEnabled } from "../../../lib/useModules";
 import { kindMeta, libraryIcon, cardFamily, isShelvable, isNoteShelf, shelfSource, unbuiltReason } from "../kinds";
 import { displayTitle, displaySeriesIndex } from "../titles";
+import type { BookInfo } from "../api/books";
 
 type StatusFilter = "all" | "in_progress" | "unread" | "read";
 
@@ -67,6 +68,7 @@ const LAYOUT_ONLY_MENU_ITEMS = [
 ];
 
 const LAST_SHELF_KEY = "mochil:last-shelf";
+const LIBRARY_VIEW_KEY = "mochil:library-view";
 
 /** plan §5.1 "last library shelf": a visitor who closes the tab and comes back should land where they left off,
     not always on Books. `librarySearchSchema`'s URL state already answers the in-session back button; this is the
@@ -78,6 +80,33 @@ function readLastShelf(): { lib: string; view?: string; layout?: "grid" | "list"
     return raw ? (JSON.parse(raw) as { lib: string; view?: string; layout?: "grid" | "list" }) : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** Per-library "stack by" memory (Kevin, 22 Nov 2026: switching from Books->Series back to Light Novels shouldn't
+    reset Light Novels back to the flat list every time — each shelf keeps its own browse mode and layout, not just
+    whichever shelf happened to be visited last). Keyed separately from LAST_SHELF_KEY, which only ever answers
+    "which single shelf was open across visits" for the very first landing; this answers "what did THIS shelf show
+    last time", for every later switch within the session too. */
+function readLibraryView(libraryId: string): { view?: string; layout?: "grid" | "list" } | undefined {
+  try {
+    const raw = window.localStorage.getItem(LIBRARY_VIEW_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, { view?: string; layout?: "grid" | "list" }>) : {};
+    return map[libraryId];
+  } catch {
+    return undefined;
+  }
+}
+
+function writeLibraryView(libraryId: string, view: string, layout: "grid" | "list"): void {
+  try {
+    const raw = window.localStorage.getItem(LIBRARY_VIEW_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, { view?: string; layout?: "grid" | "list" }>) : {};
+    map[libraryId] = { view, layout };
+    window.localStorage.setItem(LIBRARY_VIEW_KEY, JSON.stringify(map));
+  } catch {
+    // Storage can be unavailable (private browsing, quota) — remembering the shelf is a convenience, not a
+    // requirement, so a write failure here must never break browsing.
   }
 }
 
@@ -133,7 +162,11 @@ export function LibraryScreen() {
   const audioGroupable = activeLibrary?.kind === "music" || activeLibrary?.kind === "audiobooks";
 
   const view = search.view ?? (catalogueShelf ? "books" : "tracks");
-  const grouped = view !== "books" && catalogueShelf;
+  // Drilled into one series/author: the *group list* is no longer what this screen is, its books are. This has to
+  // short-circuit `grouped`, because `grouped` also drives the render branch — with it still true, opening "Ancient
+  // Egypt" drew the whole series list again under an "← All series" header and the seven books never appeared.
+  const insideCatalogueGroup = catalogueShelf && search.group !== undefined;
+  const grouped = view !== "books" && catalogueShelf && !insideCatalogueGroup;
   const audioGroupType: AudioGroupKind | undefined = !audioGroupable
     ? undefined
     : activeLibrary?.kind === "music"
@@ -174,6 +207,9 @@ export function LibraryScreen() {
 
   // Written back whenever the shelf/view/layout actually settle on something real, so the *next* visit (not this
   // one) remembers it. Not `group`/`groupName` — a drilled-in album is session-local, not "the shelf I was on".
+  // Both keys are written: LAST_SHELF_KEY for "which single shelf to land on for a brand-new visit", LIBRARY_VIEW
+  // for "what THIS shelf specifically showed", so later switching back to it (same session or a future visit)
+  // restores its own view/layout rather than whatever shelf happened to be open last.
   useEffect(() => {
     if (activeId === undefined) return;
     try {
@@ -182,6 +218,7 @@ export function LibraryScreen() {
       // Storage can be unavailable (private browsing, quota) — remembering the shelf is a convenience, not a
       // requirement, so a write failure here must never break browsing.
     }
+    writeLibraryView(activeId, view, layout);
   }, [activeId, view, layout]);
 
 
@@ -193,6 +230,16 @@ export function LibraryScreen() {
   };
   const shelfId = activeLibrary !== undefined && activeIsShelvable ? activeLibrary.id : undefined;
   const books = useBooks(catalogueShelf ? shelfId : undefined, filter);
+
+  /** Inside a series or author, the shelf's own ordering is by title — which scatters "Vol. 2, Vol. 4, Vol. 3, Vol. 1"
+   *  across the grid and makes a series unreadable. Volume order is the whole point of the view, so it is applied
+   *  here; outside a group nothing is re-ordered. */
+  function inVolumeOrder(items: BookInfo[]): BookInfo[] {
+    if (!insideCatalogueGroup) return items;
+    const key = (item: BookInfo) =>
+      `${item.series ?? "\uffff"}\u0000${String(item.series_index ?? 9999).padStart(6, "0")}\u0000${item.title}`;
+    return [...items].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+  }
   const seriesQuery = useGroups("series", grouped && view === "series" ? shelfId : undefined);
   const authorsQuery = useGroups("authors", grouped && view === "authors" ? shelfId : undefined);
   const groups = view === "authors" ? authorsQuery : seriesQuery;
@@ -207,8 +254,12 @@ export function LibraryScreen() {
           : AUDIOBOOK_VIEW_MENU_ITEMS;
 
   // Switching shelf or view drops any open drill-down: "Ancient Egypt" only means something inside Books → Series.
+  // Each shelf keeps its OWN remembered view/layout (readLibraryView), not whichever shelf was visited last overall
+  // — switching libraries must not silently reset a shelf someone already set to Series/Authors back to the flat
+  // list the moment they look at something else and come back.
   function selectLibrary(id: string) {
-    updateSearch({ lib: id, view: undefined, group: undefined, groupName: undefined });
+    const remembered = readLibraryView(id);
+    updateSearch({ lib: id, view: remembered?.view, layout: remembered?.layout ?? layout, group: undefined, groupName: undefined });
   }
   function selectView(next: string) {
     updateSearch({ view: next, group: undefined, groupName: undefined });
@@ -283,7 +334,7 @@ export function LibraryScreen() {
         </Stack>
       </ScreenHeader>
 
-      <Page>
+      <Page wide>
         <Stack gap={16}>
           {activeLibrary && !activeIsShelvable ? (
             <Text muted>
@@ -341,8 +392,9 @@ export function LibraryScreen() {
                             : `No ${noun} in this shelf yet.`) as string
                 }
               >
-                {(items) =>
-                  layout === "grid" ? (
+                {(rawItems) => {
+                  const items = inVolumeOrder(rawItems);
+                  return layout === "grid" ? (
                     <MediaGrid>
                       {items.map((book) => (
                         <BookCard
@@ -370,8 +422,8 @@ export function LibraryScreen() {
                         onClick: () => void navigate({ to: "/library/book/$libraryId/$bookId", params: { libraryId: book.library_id, bookId: book.id } }),
                       }))}
                     />
-                  )
-                }
+                  );
+                }}
               </Async>
               {books.hasMore && (
                 /* Same control as the grouped lists: the shelf is paged by the server's cursor, so "Show more" is

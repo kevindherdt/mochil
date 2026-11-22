@@ -21,7 +21,7 @@ export function DiscoverScreen() {
   const bothEmpty = nothingToContinue && nothingRecent;
 
   return (
-    <Page>
+    <Page wide>
       <Stack gap={24}>
         {bothEmpty ? (
           <EmptyState

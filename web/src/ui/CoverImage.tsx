@@ -4,9 +4,10 @@
 // is reading progress it shows the progress bar line in the card, also if the book is read a tiny badge with a
 // green checkmark is enough and doesn't clutter the cards too much while keep it visible" — no percentage text,
 // no second line of overlay copy, just the bar or the badge).
-import type { ComponentType, ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import styles from "./CoverImage.module.css";
+import { Skeleton } from "./Skeleton";
 
 export interface CoverImageProps {
   src: string;
@@ -30,9 +31,26 @@ export interface CoverImageProps {
 
 export function CoverImage({ src, alt, ratio = "2x3", topRight, kindIcon: KindIcon, progress, finished, formatLabel, radius = "12" }: CoverImageProps) {
   const radiusClass = radius === "8" ? styles.radius8 : styles.radius12;
+  // Images arrive over the network and can render top-to-bottom for a moment on a slow connection or a large
+  // cover (Kevin, 22 Nov 2026: "I can literally sometimes see the cover loading like it's a static page line by
+  // line"). A shimmering placeholder covers that instead of exposing the raw partial decode; onError also clears
+  // it; a broken image must not pulse forever.
+  const [loaded, setLoaded] = useState(false);
   return (
     <div className={`${styles.cover} ${radiusClass} ${ratio === "2x3" ? styles.ratio2x3 : styles.ratio1x1}`}>
-      <img className={styles.image} src={src} alt={alt} loading="lazy" />
+      {!loaded && (
+        <div className={styles.skeletonLayer}>
+          <Skeleton width="100%" height="100%" />
+        </div>
+      )}
+      <img
+        className={`${styles.image} ${loaded ? styles.imageLoaded : styles.imageLoading}`}
+        src={src}
+        alt={alt}
+        loading="lazy"
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+      />
       {KindIcon && (
         <span className={styles.kindIcon} aria-hidden="true">
           <KindIcon size={13} />

@@ -30,6 +30,20 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: opacity var(--duration) var(--ease);
+}
+
+.imageLoading {
+  opacity: 0;
+}
+
+.imageLoaded {
+  opacity: 1;
+}
+
+.skeletonLayer {
+  position: absolute;
+  inset: 0;
 }
 
 .topRight {

@@ -67,7 +67,11 @@ export function BookDetailScreen() {
                   </Text>
                 </Stack>
               </Inline>
-              <a href={book.read_url} target="_blank" rel="noreferrer">
+              <a
+                href={`${book.read_url}?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
                 <Button variant="primary">Read</Button>
               </a>
               {book.description !== undefined && (

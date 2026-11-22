@@ -1,8 +1,16 @@
-/* Page — the outer padding/width constraint every screen's content sits inside (plan §4.3). Tokens only (L3). */
+/* Page — the outer padding/width constraint every screen's content sits inside (plan §4.3). Tokens only (L3).
+   960px is a reading-width cap, right for text/form screens (Settings, book detail) but wrong for a card grid on
+   a wide desktop monitor, where it caps the grid at far fewer/smaller cards than the available width allows
+   (Kevin, 22 Nov 2026, 1440px: Library/Discover used under half the content column). `.wide` drops the cap for
+   the screens that are a grid, not a reading column. */
 .page {
   box-sizing: border-box;
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
   padding: var(--space-16);
+}
+
+.wide {
+  max-width: none;
 }

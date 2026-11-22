@@ -2,6 +2,6 @@
 import type { ReactNode } from "react";
 import styles from "./Page.module.css";
 
-export function Page({ children }: { children: ReactNode }) {
-  return <div className={styles.page}>{children}</div>;
+export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
+  return <div className={wide ? `${styles.page} ${styles.wide}` : styles.page}>{children}</div>;
 }

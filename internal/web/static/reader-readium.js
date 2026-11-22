@@ -266,7 +266,11 @@ try {
     sync.cancelScheduled()
     const position = sync.latestPosition
     if (position) await Promise.race([sync.save(position, true).catch(() => {}), new Promise(resolve => setTimeout(resolve, 1500))])
-    location.href = '/'
+    // Opened from /next (BookDetailScreen passes ?return=<path>) goes back there instead of the legacy
+    // root — otherwise every book read from the rewrite dropped the reader back into the old UI (22 Nov 2026).
+    // Only ever a same-origin relative path: reject anything that isn't "/..." to close an open-redirect.
+    const back = new URLSearchParams(location.search).get('return')
+    location.href = back && back.startsWith('/') && !back.startsWith('//') ? back : '/'
   }
   $('#reader-back').addEventListener('click', leave)
   document.addEventListener('visibilitychange', () => {
