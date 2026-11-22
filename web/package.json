@@ -12,8 +12,10 @@
     "size": "node scripts/check-bundle-budget.mjs",
     "test": "vitest run",
     "preview": "vite preview",
-    "test:e2e": "playwright test",
-    "test:e2e:install": "playwright install --with-deps chromium firefox webkit"
+    "test:e2e": "playwright test --grep-invert @visual",
+    "test:e2e:install": "playwright install --with-deps chromium firefox webkit",
+    "test:visual": "playwright test e2e/gallery.spec.ts",
+    "test:visual:update": "playwright test e2e/gallery.spec.ts --update-snapshots"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",
