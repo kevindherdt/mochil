@@ -1,9 +1,9 @@
 // features/settings/screens/LibrariesScreen.tsx — Settings → Libraries (plan 2.2, the biggest panel).
 //
-// Shows what is configured, adds a library by walking the server's browsable folders, rescans one, and removes one.
-// Deliberately not built here, and not pretended to be: renaming, changing a library's kind after the fact,
-// preferred formats, page streaming, per-library scan intervals and Calibre/remote sources. The panel says so at
-// the bottom rather than offering half-working controls.
+// Shows what is configured, adds a library by walking the server's browsable folders, renames or re-kinds one,
+// rescans one, and removes one.
+// Deliberately not built here, and not pretended to be: preferred formats, page streaming, per-library scan
+// intervals and Calibre/remote sources. The panel says so at the bottom rather than offering half-working controls.
 //
 // Two decisions worth knowing:
 //   * the metadata provider is never asked for. The server derives it from the kind (appconfig's
@@ -249,8 +249,8 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
       )}
 
       <Text size="11" muted>
-        Not here yet: renaming a library, changing its kind afterwards, preferred formats, page streaming, per-library
-        scan intervals, and Calibre or remote sources. The legacy settings page still does those.
+        Not here yet: preferred formats, page streaming, per-library scan intervals, and Calibre or remote sources. The
+        legacy settings page still does those.
       </Text>
     </Stack>
   );
