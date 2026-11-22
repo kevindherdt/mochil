@@ -7,12 +7,16 @@ export interface TextProps {
   children: ReactNode;
   size?: FontSizeKey;
   muted?: boolean;
+  tone?: "default" | "error";
   as?: ElementType;
 }
 
-export function Text({ children, size = "14", muted, as: Tag = "p" }: TextProps) {
+export function Text({ children, size = "14", muted, tone = "default", as: Tag = "p" }: TextProps) {
+  const classes = [styles.text];
+  if (muted) classes.push(styles.muted);
+  if (tone === "error") classes.push(styles.error);
   return (
-    <Tag className={muted ? `${styles.text} ${styles.muted}` : styles.text} style={{ fontSize: `var(--font-size-${size})` }}>
+    <Tag className={classes.join(" ")} style={{ fontSize: `var(--font-size-${size})` }}>
       {children}
     </Tag>
   );

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys, themeLabels } from "../lib/tokenMeta";
 import { useTheme } from "../lib/useTheme";
-import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, type AsyncQueryLike } from "../ui";
+import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, type AsyncQueryLike } from "../ui";
 
 /** A deterministic, offline placeholder cover — no network dependency, no asset pipeline needed yet, same output
     every render so Playwright screenshots of /__gallery don't flake on a CDN. Real screens read real cover URLs
@@ -132,6 +132,16 @@ export function GalleryPage() {
               <Button variant="secondary">Secondary</Button>
               <Button variant="primary" disabled>Disabled</Button>
             </Inline>
+          </section>
+
+          <section data-gallery-section="textfield">
+            <Heading size="18">TextField</Heading>
+            <div style={{ maxWidth: "280px" }}>
+              <Stack gap={12}>
+                <TextField label="Username" autoComplete="username" />
+                <TextField label="Password" type="password" autoComplete="current-password" />
+              </Stack>
+            </div>
           </section>
 
           <section data-gallery-section="card">

@@ -5,6 +5,7 @@ import { createRootRoute, createRoute, createRouter, redirect, Link, Outlet } fr
 import { AppShell } from "../shell/AppShell";
 import { GalleryPage } from "../gallery/GalleryPage";
 import { AboutScreen } from "../features/about/screens/AboutScreen";
+import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { StubScreen } from "./StubScreen";
 
 const rootRoute = createRootRoute({
@@ -90,6 +91,14 @@ const galleryRoute = createRoute({
   component: GalleryPage,
 });
 
+/** Deliberately outside shellLayoutRoute (plan: a signed-out visitor has no dock/sidebar to show) — a sibling
+    of /__gallery, not a child of the authenticated shell. */
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/login",
+  component: LoginScreen,
+});
+
 const routeTree = rootRoute.addChildren([
   shellLayoutRoute.addChildren([
     homeRoute,
@@ -100,6 +109,7 @@ const routeTree = rootRoute.addChildren([
     settingsRoute.addChildren([settingsIndexRoute, settingsAboutRoute]),
   ]),
   galleryRoute,
+  loginRoute,
 ]);
 
 export const router = createRouter({

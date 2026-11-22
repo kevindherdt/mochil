@@ -6,21 +6,18 @@ same commit as every slice. Newest information at the top of each section.
 ## Next action
 
 **Phase 1 is underway** (scaffold + shell skeleton + Dock/Sidebar composed at the app root + lint laws +
-primitive set v1 (incl. the 3 card types) + `lib/http`'s real session-expiry path + `useSession` + the first real
-screen (Settings → About) + /next/ serving done — see the evidence log entries below for exactly what that means
-and doesn't mean yet). Next:
+primitive set v1 (incl. the 3 card types + `TextField`) + `lib/http`'s real session-expiry path + `useSession` +
+the first two real screens (Settings → About, Login) + /next/ serving done — see the evidence log entries below
+for exactly what that means and doesn't mean yet). Next:
 
-1. Write a real React **login** screen (`features/auth/screens/LoginScreen.tsx`) — the legacy server-rendered
-   `/login` still works today (shared session cookie), so this isn't blocking anything, but it's the other half
-   of "login and Settings → About" and exercises `lib/http`'s POST path, which nothing has yet.
-2. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
+1. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
    endpoint to drive it; pointless to build media chrome against nothing.
-3. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
+2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
-4. `PillRow`/`Pill`-in-nav (library switcher), `FilterChips` (the sheet-row-as-filter from B1) — needed before the
+3. `PillRow`/`Pill`-in-nav (library switcher), `FilterChips` (the sheet-row-as-filter from B1) — needed before the
    first real library screen can be built.
-5. Write `docs/rewrite-parity.md` (plan §12).
-6. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
+4. Write `docs/rewrite-parity.md` (plan §12).
+5. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -59,8 +56,10 @@ and doesn't mean yet). Next:
       `[data-palette]`/`[data-theme]` to `document.documentElement`; the real app now also calls it (`App.tsx`),
       not just `/__gallery` — found missing while verifying the Dock in a real browser (the app rendered
       unthemed black-on-white) — [ ] still no user-facing picker UI, just the one default theme applied
-- [x] Primitive set v1 (plan §4.3): `Page`, `Stack`, `Inline`, `Text`/`Heading`, `Button`, `Card`, `Skeleton`,
-      `EmptyState`, `ErrorState`, `Async`, `Pill`, `CoverImage`, `MediaGrid`, `BookCard`, `VideoCard`, `MusicCard`
+- [x] Primitive set v1 (plan §4.3): `Page`, `Stack`, `Inline`, `Text`/`Heading` (now with an `error` tone),
+      `Button`, `Card`, `Skeleton`, `EmptyState`, `ErrorState`, `Async`, `Pill`, `CoverImage`, `MediaGrid`,
+      `BookCard`, `VideoCard`, `MusicCard`, `TextField` (added for login — not in the plan's original control
+      list, but nothing else fit a plain text/password field)
       — each added to `/__gallery` in the same commit, verified rendering correctly in a real browser across all
       4 themes at both narrow and wide container widths. Card anatomy matched against the actual mobile mockups
       (not just the plan's prose): BookCard (books/audiobooks/light novels/Storyteller share one card — shelf-card
@@ -85,11 +84,13 @@ and doesn't mean yet). Next:
 - [ ] Service worker (build-keyed) + legacy-SW kill-switch
 - [x] Node build stage in the three Containerfiles; served at `/next/`; SPA fallback + cache headers — built and
       booted the real image, verified live (see evidence log)
-- [x] First real screen: **Settings → About** (`features/about/`) — reads `/api/version` and `/api/accounts`
-      through typed zod-validated endpoints, composed from `ui/` primitives only (law L2), verified live against
-      the dev box signed in with the real saved credentials. **Login screen still not built** — the legacy
-      server-rendered `/login` page still handles sign-in for now (its session cookie is shared, so `/next/`
-      works fine once signed in there) — [ ] write a real React login screen next.
+- [x] First real screens: **Settings → About** (`features/about/`) — reads `/api/version` and `/api/accounts`
+      through typed zod-validated endpoints — and **Login** (`features/auth/screens/LoginScreen.tsx`), both
+      composed from `ui/` primitives only (law L2), both verified live end to end against the dev box with real
+      saved credentials: a correct sign-in, a wrong-password failure showing the server's own message, and a
+      retry with the fresh single-use CSRF token the failure response carries — all three paths actually
+      exercised, not assumed. The legacy server-rendered `/login` keeps working too (shared session cookie); this
+      doesn't replace it yet, cutover is Phase 1's final step (§11), not this slice's.
 - [ ] `docs/rewrite-parity.md` inventory written
 - [ ] **Design review: Kevin approves the gallery on his phone before any feature screen is built**
 
@@ -122,6 +123,27 @@ and doesn't mean yet). Next:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Login: the second real screen, and a genuine exception to "one fetch wrapper".** Read the real
+  `/login` handler (`internal/web/session_auth.go`'s `login()`, `login_page.go`'s template) before writing any
+  client code: it's a classic server-rendered HTML form, not a JSON API — `application/x-www-form-urlencoded`
+  only, a single-use CSRF token that only exists scraped out of the GET response's HTML (no JSON endpoint hands
+  one out), and either a 303 redirect (success) or a fresh copy of the same HTML page with a new token and an
+  error message (failure). None of that fits `lib/http`'s `request<T>()`, so `features/auth/api/login.ts` talks
+  to `fetch()` directly — documented as a deliberate, bounded exception rather than bent to fit the general
+  wrapper or silently duplicated as a second JSON-shaped assumption.
+  Added a `TextField` primitive (label + input) — not in the plan's original control list, but nothing else fit
+  a plain text/password field, so it was built the same way every other primitive here was: because a real
+  screen needed it. Added an `error` tone to `Text` for the same reason.
+  **Verified all three real paths live against the dev box with the real saved credentials, not mocked:**
+  a correct sign-in (typed in the new form, landed on `/`, session cookie set and shared with the legacy app —
+  confirmed by then loading `/next/settings/about` and seeing the real signed-in account); a wrong password
+  (the real server's own "That username or password is not correct." rendered in the error tone); and a retry
+  immediately after that failure using the fresh single-use CSRF token the failure response carried, which
+  succeeded — proving `useLogin`'s "store the new token from a `LoginError` so the next attempt isn't spent
+  already" logic actually works, not just that it compiles.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test` (6 lint-fixture checks, 5 vitest tests).
 
 - **22 Nov 2026 — Settings → About: the first real screen, proving auth, theme, shell and data end to end.**
   Built `features/about/api/version.ts` (zod schema for `/api/version`, validated by hand against a live
