@@ -23,6 +23,8 @@ export interface ShelfMediaState {
 export interface ShelfAudioFilter {
   sort?: "title" | "recent" | "oldest" | undefined;
   played?: "played" | "unplayed" | "continue" | undefined;
+  /** Drill into one podcast show. */
+  feed?: string | undefined;
 }
 
 export function useShelfMedia(
@@ -33,10 +35,11 @@ export function useShelfMedia(
 ): ShelfMediaState {
   const sort = audio.sort ?? "title";
   const played = audio.played;
+  const feed = audio.feed;
   const query = useInfiniteQuery({
-    queryKey: ["library", "media", libraryId, source, q, sort, played ?? ""],
+    queryKey: ["library", "media", libraryId, source, q, sort, played ?? "", feed ?? ""],
     queryFn: ({ pageParam }) => {
-      const options = { q, offset: pageParam, limit: MEDIA_PAGE_SIZE, sort, played };
+      const options = { q, offset: pageParam, limit: MEDIA_PAGE_SIZE, sort, played, feed };
       if (source === "audio") return fetchAudioItems(libraryId!, options);
       return source === "shows" ? fetchShows(libraryId!, options) : fetchVideoItems(libraryId!, options);
     },

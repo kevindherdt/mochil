@@ -193,14 +193,17 @@ export interface AudioShelfOptions {
   limit?: number | undefined;
   sort?: "title" | "recent" | "oldest" | undefined;
   played?: "played" | "unplayed" | "continue" | undefined;
+  /** One podcast show's episodes (apiAudio's `feed` parameter). */
+  feed?: string | undefined;
 }
 
 export async function fetchAudioItems(libraryId: string, options: AudioShelfOptions = {}): Promise<ShelfPage> {
-  const { q, offset = 0, limit = 120, sort, played } = options;
+  const { q, offset = 0, limit = 120, sort, played, feed } = options;
   const params = new URLSearchParams({ library: libraryId, limit: String(limit), offset: String(offset) });
   if (q !== undefined && q !== "") params.set("q", q);
   if (sort !== undefined) params.set("sort", sort);
   if (played !== undefined) params.set("played", played);
+  if (feed !== undefined) params.set("feed", feed);
   const envelope = await requestEnvelope<unknown>(`/api/audio?${params}`);
   const items = z.array(audioItemSchema).parse(envelope.data).map(toShelfAudioItem);
   return { items, total: envelope.total };

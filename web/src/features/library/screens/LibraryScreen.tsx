@@ -23,6 +23,7 @@ import { MediaShelf } from "../MediaShelf";
 import { useGroups } from "../useGroups";
 import { AudioGroupList } from "../AudioGroupList";
 import { AudioGroupTracks } from "../AudioGroupTracks";
+import { PodcastShows } from "../PodcastShows";
 import type { AudioGroupKind } from "../api/audioGroups";
 import { useAiEnabled } from "../../../lib/useModules";
 import { kindMeta, libraryIcon, cardFamily, isShelvable, isNoteShelf, shelfSource, unbuiltReason } from "../kinds";
@@ -76,6 +77,15 @@ const AUDIOBOOK_VIEW_MENU_ITEMS = [
   { id: "tracks", label: "All audiobooks", section: "Show" },
   { id: "series", label: "Series", section: "Show" },
   { id: "authors", label: "Authors", section: "Show" },
+  { id: "grid", label: "Covers", section: "Layout" },
+  { id: "list", label: "List", section: "Layout" },
+];
+
+/** A podcast shelf has one real browse mode (Kevin: "podcast series stacking") plus the same layout and order
+ *  controls every audio shelf has. "tracks" is kept as the id so it matches every other audio shelf's flat view. */
+const PODCAST_VIEW_MENU_ITEMS = [
+  { id: "tracks", label: "All episodes", section: "Show" },
+  { id: "shows", label: "Shows", section: "Show" },
   { id: "grid", label: "Covers", section: "Layout" },
   { id: "list", label: "List", section: "Layout" },
 ];
@@ -269,13 +279,15 @@ export function LibraryScreen() {
   const authorsQuery = useGroups("authors", grouped && view === "authors" ? shelfId : undefined);
   const groups = view === "authors" ? authorsQuery : seriesQuery;
 
-  const browseMenuItems = !activeIsShelvable || !(catalogueShelf || audioGroupable)
+  const browseMenuItems = !activeIsShelvable || !(catalogueShelf || audioGroupable || isPodcasts)
     ? LAYOUT_ONLY_MENU_ITEMS
     : catalogueShelf
       ? BOOK_VIEW_MENU_ITEMS
-      : activeLibrary?.kind === "music"
-        ? MUSIC_VIEW_MENU_ITEMS
-        : AUDIOBOOK_VIEW_MENU_ITEMS;
+      : isPodcasts
+        ? PODCAST_VIEW_MENU_ITEMS
+        : activeLibrary?.kind === "music"
+          ? MUSIC_VIEW_MENU_ITEMS
+          : AUDIOBOOK_VIEW_MENU_ITEMS;
   // Ordering is offered where it changes something: every audio shelf, podcasts included (which have no browse
   // mode at all, so before this their menu was layout-only).
   const viewMenuItems = isAudioShelf ? [...browseMenuItems, ...AUDIO_SORT_ITEMS] : browseMenuItems;
@@ -346,7 +358,9 @@ export function LibraryScreen() {
                     {view === "books" && search.group === undefined && catalogueShelf && (
                       <FilterChips items={STATUS_CHIPS} activeId={status} onSelect={(id) => setStatus(id as StatusFilter)} />
                     )}
-                    {isPodcasts && search.group === undefined && (
+                    {/* Inside one show the pills matter most: that is exactly where "hide the ones I already
+                        heard" is the difference between a usable back catalogue and a wall of 400 rows. */}
+                    {isPodcasts && (
                       <FilterChips
                         items={PODCAST_STATUS_CHIPS}
                         activeId={podcastStatus}
@@ -362,10 +376,10 @@ export function LibraryScreen() {
             </div>
           )}
 
-          {catalogueShelf && search.group !== undefined && (
+          {(catalogueShelf || (isPodcasts && view === "shows")) && search.group !== undefined && (
             <Inline gap={8} align="center">
               <Button variant="secondary" onClick={() => updateSearch({ group: undefined })}>
-                ← All {view}
+                ← {isPodcasts ? "All shows" : `All ${view}`}
               </Button>
               <Text size="13" muted>{search.group}</Text>
             </Inline>
@@ -400,6 +414,8 @@ export function LibraryScreen() {
               layout={layout}
               onOpen={(groupId, groupName) => updateSearch({ group: groupId, groupName })}
             />
+          ) : isPodcasts && view === "shows" && search.group === undefined ? (
+            <PodcastShows layout={layout} onOpen={(id, title) => updateSearch({ group: id, groupName: title })} />
           ) : activeLibrary !== undefined && shelfSource(activeLibrary.kind) !== "catalogue" ? (
             /* Video and audio shelves: /api/videos, /api/video-shows and /api/audio. Their own component, because
                the catalogue endpoints count 0 for a 1388-track music library (see api/media.ts). */
@@ -411,7 +427,12 @@ export function LibraryScreen() {
               q={searchQuery}
               layout={layout}
               noun={noun}
-              audio={{ sort: audioSort, played: podcastStatus === "all" ? undefined : podcastStatus }}
+              audio={{
+                sort: audioSort,
+                played: podcastStatus === "all" ? undefined : podcastStatus,
+                // Drilled into one show: the same episode list, filtered by the show's feed id.
+                feed: isPodcasts && view === "shows" ? search.group : undefined,
+              }}
             />
           ) : !grouped ? (
             <Stack gap={16}>
