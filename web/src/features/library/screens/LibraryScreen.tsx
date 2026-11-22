@@ -24,6 +24,7 @@ import { useGroups } from "../useGroups";
 import { AudioGroupList } from "../AudioGroupList";
 import { AudioGroupTracks } from "../AudioGroupTracks";
 import { PodcastShows } from "../PodcastShows";
+import { CollectionBooks, CollectionsList } from "../CollectionsView";
 import type { AudioGroupKind } from "../api/audioGroups";
 import { useAiEnabled } from "../../../lib/useModules";
 import { kindMeta, libraryIcon, cardFamily, isShelvable, isNoteShelf, shelfSource, unbuiltReason } from "../kinds";
@@ -61,6 +62,7 @@ const BOOK_VIEW_MENU_ITEMS = [
   { id: "books", label: "All books", section: "Show" },
   { id: "series", label: "Series", section: "Show" },
   { id: "authors", label: "Authors", section: "Show" },
+  { id: "collections", label: "Collections", section: "Show" },
   { id: "grid", label: "Covers", section: "Layout" },
   { id: "list", label: "List", section: "Layout" },
 ];
@@ -201,7 +203,10 @@ export function LibraryScreen() {
   // short-circuit `grouped`, because `grouped` also drives the render branch — with it still true, opening "Ancient
   // Egypt" drew the whole series list again under an "← All series" header and the seven books never appeared.
   const insideCatalogueGroup = catalogueShelf && search.group !== undefined;
-  const grouped = view !== "books" && catalogueShelf && !insideCatalogueGroup;
+  // Collections are browsed like Series/Authors but do not come from /api/series or /api/authors — they have their
+  // own endpoints and their own drill-down, so they branch before `grouped` picks the series/author query.
+  const collectionsView = catalogueShelf && view === "collections";
+  const grouped = view !== "books" && catalogueShelf && !insideCatalogueGroup && !collectionsView;
   const audioGroupType: AudioGroupKind | undefined = !audioGroupable
     ? undefined
     : activeLibrary?.kind === "music"
@@ -376,7 +381,7 @@ export function LibraryScreen() {
             </div>
           )}
 
-          {(catalogueShelf || (isPodcasts && view === "shows")) && search.group !== undefined && (
+          {(catalogueShelf || (isPodcasts && view === "shows")) && search.group !== undefined && !collectionsView && (
             <Inline gap={8} align="center">
               <Button variant="secondary" onClick={() => updateSearch({ group: undefined })}>
                 ← {isPodcasts ? "All shows" : `All ${view}`}
@@ -434,6 +439,19 @@ export function LibraryScreen() {
                 // Drilled into one show: the same episode list, filtered by the show's feed id.
                 feed: isPodcasts && view === "shows" ? search.group : undefined,
               }}
+            />
+          ) : collectionsView && search.group !== undefined ? (
+            <CollectionBooks
+              collectionId={search.group}
+              layout={layout}
+              name={search.groupName ?? "Collection"}
+              onBack={() => updateSearch({ group: undefined, groupName: undefined })}
+            />
+          ) : collectionsView ? (
+            <CollectionsList
+              libraryId={activeLibrary?.id}
+              layout={layout}
+              onOpen={(id, name) => updateSearch({ group: id, groupName: name })}
             />
           ) : !grouped ? (
             <Stack gap={16}>
