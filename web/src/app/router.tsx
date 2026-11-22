@@ -16,6 +16,7 @@ import { AboutScreen } from "../features/about/screens/AboutScreen";
 import { AppearanceScreen } from "../features/theme/screens/AppearanceScreen";
 import { SettingsScreen } from "../features/settings/screens/SettingsScreen";
 import { ModulesScreen } from "../features/settings/screens/ModulesScreen";
+import { AccountsScreen } from "../features/settings/screens/AccountsScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
 import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
@@ -151,6 +152,12 @@ const settingsModulesRoute = createRoute({
   component: ModulesScreen,
 });
 
+const settingsAccountsRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/accounts",
+  component: AccountsScreen,
+});
+
 const galleryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/__gallery",
@@ -176,7 +183,13 @@ const routeTree = rootRoute.addChildren([
     discoverRoute,
     lyanaRoute,
     notesRoute,
-    settingsRoute.addChildren([settingsIndexRoute, settingsAboutRoute, settingsAppearanceRoute, settingsModulesRoute]),
+    settingsRoute.addChildren([
+      settingsIndexRoute,
+      settingsAboutRoute,
+      settingsAppearanceRoute,
+      settingsModulesRoute,
+      settingsAccountsRoute,
+    ]),
   ]),
   galleryRoute,
   loginRoute,

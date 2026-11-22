@@ -23,7 +23,7 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
    content worth baselining — nothing has taken the shots yet).
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
    22 Nov 2026). Currently 147.42 kB.
-4. Phase 2 proper has begun: Settings → **Modules** is real (22 Nov). Still `StubScreen`/absent: accounts,
+4. Phase 2 proper has begun: Settings → **Modules** and **Accounts** are real (22 Nov). Still `StubScreen`/absent:
    libraries (editor + scan), metadata providers, playback, narration, diagnostics, reading sync; the Reader
    settings sheet, Lyana AI, Notes (wiki/vault/documents/editor), Import/metadata review/pairing/setup.
 
@@ -142,6 +142,34 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **23 Nov 2026 — Settings → Accounts, and the server gap it exposed: `GET /api/me` now exists.**
+  Third Phase 2.2 panel. Lists accounts, creates one (username/password/role), disables or enables, resets a
+  password, and deletes — following the server's own rules rather than letting buttons fail: **Delete only
+  appears once an account is disabled** (the server refuses otherwise), and the confirm field must match the
+  username exactly before the button enables. Destructive actions open *in place*, under the row they belong to,
+  instead of in a dialog, so the account being acted on stays visible while you type its name.
+  **The real find**: `useSession` read "who am I" from `/api/accounts`, which is **administrator-only**. Signing in
+  as an ordinary user to test the role gate showed `No data. Try again` — the gate never got to run, because the
+  session read itself had 403'd. That was not a screen bug: an ordinary user had **no endpoint at all** to learn
+  their own identity. Fixed on the server — `internal/web/account_me.go`'s `GET /api/me` returns the caller's own
+  id/username/role and nothing else, deliberately narrow so it is safe outside the administrator gate — with
+  `TestMeAnswersTheCallersOwnIdentityForAnyAccount` pinning both halves (a non-administrator gets their identity;
+  the same account still cannot list accounts). The web session hook now calls `/api/me`; `/api/accounts` is only
+  ever used by the panel that needs the list.
+  Verified live in two separate browser sessions: as administrator, the full create → disable → delete lifecycle
+  through the UI (including that Delete is absent while the account is enabled and the confirm button stays
+  disabled until the exact username is typed); as the throwaway `user` account, the panel shows "Only an
+  administrator can see or change accounts on this server" **and the network log contains `/api/me` and
+  `/api/modules` only — never `/api/accounts`**, so no list is fetched or leaked. Both throwaway accounts deleted
+  afterwards; the dev box is back to exactly one account.
+  Also fixed while running the full Go suite: `internal/changelog/changelog.json` had **two identical
+  `web/0.1.73` entries**, which fails `TestEntriesAreWellFormedAndNewestFirst` — so `go test ./...` was red for
+  everyone before this slice. Removed the duplicate (kept the better-worded one). All Go tests now pass.
+  Gate: tsc, eslint, stylelint, `lint:fixtures`, vitest 14/14, Playwright 15/15 ×3, `npm run size` 149.11 kB of
+  170 kB, and `go test ./...` fully green.
+  **Still open in Phase 2.2**: libraries (editor + scan), metadata providers, playback, narration, diagnostics,
+  reading sync.
 
 - **23 Nov 2026 — Bundle budget made real (raised to 170 kB gz), and Phase 2 starts with Settings → Modules.**
   Kevin: "you can raise it if its ok to do so and proceed".

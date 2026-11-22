@@ -122,15 +122,6 @@
    "version": "0.1.73",
    "date": "2026-11-21",
    "changes": [
-    "The chat bar says what the screen is: Lyana AI with her connection state under it, then the settings and full-view icons. The library dropdown that shared that line is gone from the chat, and the conversation name lives in the sidebar list and the window title.",
-    "The chat page follows the palette you chose: it was the one page that never applied the saved theme on first paint, so it stayed on default colours while the library behind it was yours."
-   ]
-  },
-  {
-   "component": "web",
-   "version": "0.1.73",
-   "date": "2026-11-21",
-   "changes": [
     "The chat bar says what the screen is: 'Lyana AI' with her connection state under it, then the settings and full-view icons, the way the design draws it. The library dropdown that shared that line is gone from the chat, and the conversation's own name lives in the sidebar list and the window title.",
     "The chat page now follows the palette you chose. It was the one page that never applied the saved theme on first paint, so it stayed on the default colours while the library behind it was yours."
    ]
