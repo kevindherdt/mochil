@@ -1,0 +1,8 @@
+/* Page — the outer padding/width constraint every screen's content sits inside (plan §4.3). Tokens only (L3). */
+.page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-16);
+}

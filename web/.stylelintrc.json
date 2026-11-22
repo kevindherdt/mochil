@@ -1,5 +1,6 @@
 {
   "extends": ["stylelint-config-standard"],
+  "plugins": ["stylelint-declaration-strict-value"],
   "ignoreFiles": ["src/styles/tokens.css", "src/features/__lint_fixtures__/**"],
   "rules": {
     "custom-property-pattern": null,
@@ -26,6 +27,13 @@
           ["media"],
           {
             "message": "L7: @media is banned outside shell/ and ui/ — primitives respond via container queries, not per-screen breakpoints."
+          }
+        ],
+        "scale-unlimited/declaration-strict-value": [
+          ["/color$/", "/^background/", "border-radius", "box-shadow", "font-size", "gap", "padding", "margin", "transition-duration", "animation-duration", "transition-timing-function"],
+          {
+            "ignoreValues": ["inherit", "initial", "unset", "none", "auto", "transparent", "currentColor", "0", "100%", "max-content", "min-content", "fit-content"],
+            "message": "L3 (docs/rewrite-plan.md §4.2): colour, spacing, radius, font-size, shadow and duration come from tokens (var(--...)) only — no raw px/hex/ms in ui/ or features/."
           }
         ]
       }

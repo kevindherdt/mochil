@@ -30,27 +30,29 @@ for (const check of eslintChecks) {
   }
 }
 
-// --- stylelint: L1, L7 -------------------------------------------------------------------------------------
-const styleFile = "src/features/__lint_fixtures__/StyleViolation.module.css";
+// --- stylelint: L1, L3, L7 ----------------------------------------------------------------------------------
 const styleChecks = [
-  { rule: "declaration-property-value-disallowed-list", law: "L1" },
-  { rule: "at-rule-disallowed-list", law: "L7" },
+  { file: "src/features/__lint_fixtures__/StyleViolation.module.css", rule: "declaration-property-value-disallowed-list", law: "L1" },
+  { file: "src/features/__lint_fixtures__/StyleViolation.module.css", rule: "at-rule-disallowed-list", law: "L7" },
+  { file: "src/features/__lint_fixtures__/L3Violation.module.css", rule: "scale-unlimited/declaration-strict-value", law: "L3" },
 ];
 
-// stylelint's config `ignoreFiles` entry for this directory is what keeps the fixture out of the project's own
+// stylelint's config `ignoreFiles` entry for this directory is what keeps the fixtures out of the project's own
 // `npm run lint:css` — so it must be stripped here, on an explicitly-resolved copy of the real config, to prove
-// the *rules themselves* (not just the fact that the file is skipped) actually fire.
-const resolvedConfig = await stylelint.resolveConfig(styleFile);
+// the *rules themselves* (not just the fact that the files are skipped) actually fire.
+const styleFiles = [...new Set(styleChecks.map((c) => c.file))];
+const resolvedConfig = await stylelint.resolveConfig(styleFiles[0]);
 delete resolvedConfig.ignoreFiles;
-const styleResult = await stylelint.lint({ files: [styleFile], config: resolvedConfig });
-const styleWarnings = styleResult.results[0]?.warnings ?? [];
+const styleResult = await stylelint.lint({ files: styleFiles, config: resolvedConfig });
+const warningsByFile = new Map(styleResult.results.map((r) => [r.source, r.warnings]));
 for (const check of styleChecks) {
-  const matched = styleWarnings.filter((w) => w.rule === check.rule);
+  const warnings = [...warningsByFile.entries()].find(([source]) => source.endsWith(check.file))?.[1] ?? [];
+  const matched = warnings.filter((w) => w.rule === check.rule);
   if (matched.length === 0) {
     allOk = false;
-    console.error(`FAIL  ${check.law}: ${styleFile} did not trigger ${check.rule} — the rule does not work.`);
+    console.error(`FAIL  ${check.law}: ${check.file} did not trigger ${check.rule} — the rule does not work.`);
   } else {
-    console.log(`ok    ${check.law}: ${styleFile} correctly failed (${check.rule})`);
+    console.log(`ok    ${check.law}: ${check.file} correctly failed (${check.rule})`);
   }
 }
 

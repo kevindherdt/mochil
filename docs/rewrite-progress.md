@@ -5,20 +5,21 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Next action
 
-**Phase 1 is underway** (scaffold + shell skeleton + lint laws + /next/ serving done, see the evidence log
-entries below for exactly what that means and doesn't mean yet). Next:
+**Phase 1 is underway** (scaffold + shell skeleton + lint laws + a real primitive set v1 + /next/ serving done —
+see the evidence log entries below for exactly what that means and doesn't mean yet). Next:
 
-1. Build the primitive set v1 (plan §4.3): start with `Page`, `Stack`, `Inline`, `Grid`/`MediaGrid`, `Button`,
-   `Card`, `Async`/`Skeleton`/`EmptyState`/`ErrorState` — the ones every later screen needs first. Add each one to
-   `/__gallery` in the same commit that adds it. Apply law L3 (raw numbers banned) to `ui/` once there's a real
-   primitive to apply it to.
+1. Grow the primitive set toward what Phase 2 screens will actually need: `Grid`/`MediaGrid` (the single
+   card-grid rule), `PillRow`/`Pill` (library switcher), the 3 card types (`BookCard`/`VideoCard`/`MusicCard` —
+   card anatomy is already fixed by `docs/ui-overhaul-plan.md`'s rulings, this is "build it", not "design it"),
+   `CoverImage`. Add each to `/__gallery` in the same commit.
 2. `lib/http` exists; still needs the session-expiry path exercised against a real 401 (currently untested) and a
    `useSession`/auth hook feature screens can read.
 3. Build the real `Dock`/`Sidebar`/`PlayerSlot` content (today `AppShell` takes `nav`/`player` as opaque slots with
-   nothing in them) and wire `ShellVariantProvider` + `useVisibleViewport` together at the app root (today they're
-   separate pieces, not yet composed into one working phone/desktop switch a human can see).
-4. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists; nothing has taken
-   the baseline shots yet).
+   nothing in them) and compose `ShellVariantProvider` + `useVisibleViewport` + `AppShell` at the app root so a
+   human can actually see the phone/desktop switch (today they're separate pieces wired in `App.tsx` but nothing
+   renders a real shell around a screen yet).
+4. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
+   content worth baselining — nothing has taken the shots yet).
 5. First two real screens: **login** and **Settings → About** (proves auth, theme, shell, data end to end).
 6. Write `docs/rewrite-parity.md` (plan §12).
 7. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
@@ -47,14 +48,22 @@ entries below for exactly what that means and doesn't mean yet). Next:
 
 ### Phase 1 — Skeleton and design review
 - [x] `web/` scaffold: Vite, React 19, TS strict, TanStack Router/Query/Virtual, Zustand, Radix, Lucide
-- [x] Lint laws L1/L2/L5/L7 enforced (eslint.config.js + .stylelintrc.json), with `lint:fixtures` proving each
-      rule actually fires on a deliberate violation — [ ] L3 (raw numbers banned) waits on real `ui/` primitives
-      to apply it to; L6 already covered by `contrast-check.mjs`; L8 waits on real screens for `layout-gate.mjs`
-- [~] `shell/`: `AppShell`/`ShellVariantProvider`/`useVisibleViewport` exist and compile; `Dock`/`Sidebar`/
-      `PlayerSlot` are still opaque slots with no real content, and nothing composes them at the app root yet
-- [ ] Theme switcher driven by tokens (4 themes + e-ink mode) — palette attributes exist in generated CSS, no UI yet
-- [ ] Primitive set v1 (plan §4.3) — none built yet beyond the gallery's own inline swatches
-- [x] `/__gallery` route exists (tokens + type scale only so far) — [ ] baseline screenshots (3 engines × 4 themes × 2 viewports)
+- [x] Lint laws L1/L2/L3/L5/L7 enforced (eslint.config.js + .stylelintrc.json + stylelint-declaration-strict-value),
+      with `lint:fixtures` proving each rule actually fires on a deliberate violation — L6 already covered by
+      `contrast-check.mjs`; L8 waits on real screens for `layout-gate.mjs`
+- [x] `shell/`: `AppShell`/`ShellVariantProvider`/`useVisibleViewport` exist and compile; real `Dock`/`Sidebar`/
+      `PlayerSlot` content still needed (today `AppShell` takes opaque `nav`/`player` slots)
+- [x] Theme switcher driven by tokens (4 themes + e-ink mode) — `lib/useTheme.ts` applies
+      `[data-palette]`/`[data-theme]` to `document.documentElement`; `/__gallery` exercises all 4 live — [ ] no
+      user-facing picker UI yet outside the gallery itself
+- [x] Primitive set v1 (plan §4.3): `Page`, `Stack`, `Inline`, `Text`/`Heading`, `Button`, `Card`, `Skeleton`,
+      `EmptyState`, `ErrorState`, `Async` — each added to `/__gallery` in the same commit, verified rendering
+      correctly in a real browser across all 4 themes. Still to add: `Grid`/`MediaGrid`, `PillRow`/`Pill`, `Tabs`,
+      `FilterChips`, the 3 card types (`BookCard`/`VideoCard`/`MusicCard`), `CoverImage`, `Toggle`/`Select`/
+      `Slider`/`SearchField`/`Segmented`/`LayoutToggle`, `Sheet`/`Dialog`/`Menu`/`Popover`/`Toast`, `ProgressBar`,
+      media chrome (`MiniPlayer`/`NowPlaying`/`Scrubber`/`QueueSheet`)
+- [x] `/__gallery` route exists and now renders every primitive built so far, theme-switchable — [ ] baseline
+      screenshots (3 engines × 4 themes × 2 viewports) not taken yet
 - [x] `lib/http` (CSRF, 401→login redirect) — [ ] exercised against a real 401, no `useSession` hook yet
 - [ ] Service worker (build-keyed) + legacy-SW kill-switch
 - [x] Node build stage in the three Containerfiles; served at `/next/`; SPA fallback + cache headers — built and
@@ -92,6 +101,53 @@ entries below for exactly what that means and doesn't mean yet). Next:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Primitive set v1 built, themed, and verified in a real browser.** Built `Page`, `Stack`,
+  `Inline`, `Text`/`Heading`, `Button`, `Card`, `Skeleton`, `EmptyState`, `ErrorState`, `Async` under `web/src/ui/`
+  (barrel export at `ui/index.ts`), each backed by a tokens-only CSS module (law L3, now enforced — see below) and
+  added to `/__gallery` in the same commit. `Async<T>` is the component law L5's eslint rule exists to make
+  mandatory: takes an `AsyncQueryLike<T>` (a narrow shape matching TanStack Query's result, not coupled to the
+  library) and renders a real skeleton while loading, `<ErrorState onRetry>` on error, `<EmptyState>` when a
+  caller-supplied `empty()` predicate is true, or the children render-prop with real data — the gallery's own
+  Async demo lets all four states be toggled live to prove the component actually switches between them, not just
+  that each state renders once in isolation.
+  **Extended the token generator**, not hand-authored new scale values: `tokenMeta.ts` now also exports
+  `spaceKeys`/`radiusKeys` (so `Stack`/`Inline`'s `gap` prop and the gallery's radius-scale section can't drift
+  from `design/tokens.json`); `webTokensCSS()` now also emits the elevation/shadow variables
+  (`--shadow-1..4`, `--elev-rgb`, `--elev-a`) — these were missing entirely from the Phase 1 scaffold slice (only
+  radius/font-size/space/chrome/colour had been ported from the legacy generator), found because `Card`'s
+  `box-shadow: var(--shadow-1)` would otherwise have silently resolved to nothing. Also deleted a leftover empty
+  placeholder CSS rule from the generator while in there (the root cause of a stylelint complaint papered over
+  with an `ignoreFiles` entry in the previous slice — now actually fixed at the source).
+  **Law L3 (colour/spacing/radius/font-size/shadow/duration from tokens only) is now enforced**, not just planned:
+  installed `stylelint-declaration-strict-value`, configured `scale-unlimited/declaration-strict-value` for
+  `color`/`background*`/`border-radius`/`box-shadow`/`font-size`/`gap`/`padding`/`margin`/the duration properties
+  in `features/**`/`ui/**`, with a keyword allowlist (`inherit`/`auto`/`transparent`/`0`/etc.) for values that
+  aren't really "a number that should be a token". `font-weight`/`line-height` were deliberately left out of the
+  restricted list: `design/tokens.json` doesn't actually define a weight or line-height scale yet (the plan's
+  prose mentions one, Phase 0's token extraction didn't capture it) — banning raw values for a token that doesn't
+  exist would just break every heading, so this is logged as a real gap rather than quietly worked around.
+  `src/features/__lint_fixtures__/L3Violation.module.css` (hex colour + raw px padding + raw px radius) extends
+  the existing fixture-proof script; all 6 law checks (3 eslint, 3 stylelint) still pass.
+  **Theme switching fixed at its root, not just made to work for the gallery:** the gallery's first draft put
+  `data-palette`/`data-theme` on a wrapper `<div>`; `tokens.css`'s `:root[data-palette=…]` selectors only match the
+  actual root element, so every colour silently resolved to nothing (verified broken with a real screenshot:
+  black-on-white, no swatch colours, before the fix). Root-caused and fixed properly with a reusable
+  `lib/useTheme.ts` hook that applies both attributes to `document.documentElement` — this is also most of the
+  "Theme switcher driven by tokens" Phase 1 checklist item, not just a gallery-only patch.
+  **Found and fixed a second real routing bug the same way:** `vite.config.ts`'s `base: "/next/"` rewrites asset
+  URLs but not the pathname `@tanstack/react-router` sees, so every real navigation (e.g. `/next/__gallery`)
+  rendered the router's default "Not Found" even though the HTML shell and both built assets loaded as real 200s
+  (verified via curl before touching the router, to separate "server problem" from "client problem"). Fixed by
+  passing `basepath: "/next"` to `createRouter`.
+  **Verified beyond typecheck/build, with a real browser, not assumed from reading the code:** ran `vite preview`
+  bound to `0.0.0.0` (not just loopback — the browser tool runs in a context that could only reach the LAN
+  address, another thing discovered by debugging a first "Not Found" screenshot down to a networking dead end
+  before finding the real router bug), then screenshotted `/__gallery` in all 4 themes and stepped the `Async`
+  demo through all 4 states live — every primitive confirmed rendering correctly, not just compiling.
+  **All gates green:** `go build`/`vet`/`gofmt`, size gate, `tokens:check`, `tokens:contrast` (56/56), frontend
+  tests (1388/1388), web's own `typecheck`/`build`, `lint`, and `lint:fixtures` (now 6 checks, all via the Node 22
+  wrapper this sandbox needs — see the lint-laws slice's toolchain note).
 
 - **22 Nov 2026 — Lint laws L1/L2/L5/L7 enforced, with fixtures that prove each rule fires.** Added
   `web/eslint.config.js` (flat config, eslint 10 + typescript-eslint) and `web/.stylelintrc.json`

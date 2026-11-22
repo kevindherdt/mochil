@@ -2,3 +2,8 @@
 export const canonicalThemes = ["mochil", "kiln", "magenta-cream", "eink"] as const;
 export type CanonicalTheme = (typeof canonicalThemes)[number];
 export const fontSizeKeys = ["11", "12", "13", "14", "16", "18", "22", "26", "30"] as const;
+export type FontSizeKey = (typeof fontSizeKeys)[number];
+export const spaceKeys = [4, 8, 12, 16, 24, 32, 48] as const;
+export type SpaceKey = (typeof spaceKeys)[number];
+export const radiusKeys = ["4", "6", "8", "10", "12", "16", "24", "28", "pill"] as const;
+export type RadiusKey = (typeof radiusKeys)[number];
