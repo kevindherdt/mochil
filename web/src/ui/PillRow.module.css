@@ -1,0 +1,36 @@
+/* PillRow — the top media-type switcher (ui-overhaul-plan.md §4 "Header, phone": 34px tall, 8px gaps, one
+   scrolling line, active = filled accent). Tokens only (L3). */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--space-4);
+  height: 34px;
+  padding: 0 var(--space-12);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-raised);
+  color: var(--color-muted);
+  font-size: var(--font-size-13);
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.active {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}

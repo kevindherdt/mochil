@@ -18,3 +18,5 @@ export * from "./BookCard";
 export * from "./VideoCard";
 export * from "./MusicCard";
 export * from "./TextField";
+export * from "./PillRow";
+export * from "./FilterChips";

@@ -6,16 +6,17 @@ same commit as every slice. Newest information at the top of each section.
 ## Next action
 
 **Phase 1 is underway** (scaffold + shell skeleton + Dock/Sidebar composed at the app root + lint laws +
-primitive set v1 (incl. the 3 card types + `TextField`) + `lib/http`'s real session-expiry path + `useSession` +
-the first two real screens (Settings → About, Login) + /next/ serving done — see the evidence log entries below
-for exactly what that means and doesn't mean yet). Next:
+primitive set v1 (incl. the 3 card types + `TextField` + `PillRow`/`FilterChips`) + `lib/http`'s real
+session-expiry path + `useSession` + the first two real screens (Settings → About, Login) + /next/ serving
+done — see the evidence log entries below for exactly what that means and doesn't mean yet). Next:
 
-1. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
+1. The real **Library screen**, wiring `PillRow`/`FilterChips`/`MediaGrid`/`BookCard` to real data — this needs
+   `?status=in_progress|unread` on `/api/books` (backend work, not yet done: `PillRow`/`FilterChips` only exist
+   as presentational primitives in the gallery so far, no real shelf has them wired up).
+2. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
    endpoint to drive it; pointless to build media chrome against nothing.
-2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
+3. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
-3. `PillRow`/`Pill`-in-nav (library switcher), `FilterChips` (the sheet-row-as-filter from B1) — needed before the
-   first real library screen can be built.
 4. Write `docs/rewrite-parity.md` (plan §12).
 5. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
 
@@ -59,7 +60,9 @@ for exactly what that means and doesn't mean yet). Next:
 - [x] Primitive set v1 (plan §4.3): `Page`, `Stack`, `Inline`, `Text`/`Heading` (now with an `error` tone),
       `Button`, `Card`, `Skeleton`, `EmptyState`, `ErrorState`, `Async`, `Pill`, `CoverImage`, `MediaGrid`,
       `BookCard`, `VideoCard`, `MusicCard`, `TextField` (added for login — not in the plan's original control
-      list, but nothing else fit a plain text/password field)
+      list, but nothing else fit a plain text/password field), `PillRow`/`FilterChips` (added for the library
+      switcher + status filter, data-driven — real library ids and which chips exist per shelf kind are a
+      feature concern, not the primitive's)
       — each added to `/__gallery` in the same commit, verified rendering correctly in a real browser across all
       4 themes at both narrow and wide container widths. Card anatomy matched against the actual mobile mockups
       (not just the plan's prose): BookCard (books/audiobooks/light novels/Storyteller share one card — shelf-card
@@ -142,6 +145,23 @@ for exactly what that means and doesn't mean yet). Next:
   immediately after that failure using the fresh single-use CSRF token the failure response carried, which
   succeeded — proving `useLogin`'s "store the new token from a `LoginError` so the next attempt isn't spent
   already" logic actually works, not just that it compiles.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test` (6 lint-fixture checks, 5 vitest tests).
+
+- **22 Nov 2026 — `PillRow`/`FilterChips`: the library switcher and status filter, presentational only.** Read
+  the legacy `library-pills.js` first — pills are already data-driven from the real library list (id/name/kind),
+  not a fixed set of 5, so both new primitives take `items`/`activeId`/`onSelect` rather than hardcoding
+  Books/Audiobooks/TV & Movies/Music/Manga; that set only appears in the gallery's demo data. Matched
+  `ui-overhaul-plan.md` §4/§6 exactly: `PillRow` 34px tall pills, 8px gaps, one scrolling row, active = filled
+  accent, optional `trailing` slot for the `⋯` overflow button the plan moves Series/Authors/All destinations
+  behind; `FilterChips` smaller (28px), outlined when inactive, filled accent when active, for `All · In
+  Progress · Unread` (Audio Synced and Light Novels deliberately excluded per the plan's explicit ruling).
+  **Verified live on the dev box** at both phone (390×844) and desktop (1440×900) widths and in the Tide
+  (`kiln`) theme: selection state updates correctly via click, active styling and contrast hold at both sizes
+  and in a non-default theme, horizontal scroll has no visible scrollbar.
+  **Deliberately not wired to a real screen yet** — no shelf in the app reads `?status=` from `/api/books` (that
+  query param doesn't exist on the backend yet) and no real library list is fetched anywhere; building the real
+  Library screen is the next slice, now unblocked by these two primitives existing.
   **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
   `typecheck`/`build`/`lint`/`lint:fixtures`/`test` (6 lint-fixture checks, 5 vitest tests).
 

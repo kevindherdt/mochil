@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys, themeLabels } from "../lib/tokenMeta";
 import { useTheme } from "../lib/useTheme";
-import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, type AsyncQueryLike } from "../ui";
+import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, type AsyncQueryLike } from "../ui";
+import { BookOpen, Headphones, Clapperboard, Music2, BookImage, MoreHorizontal } from "lucide-react";
 
 /** A deterministic, offline placeholder cover — no network dependency, no asset pipeline needed yet, same output
     every render so Playwright screenshots of /__gallery don't flake on a CDN. Real screens read real cover URLs
@@ -52,6 +53,21 @@ function demoQuery(state: "loading" | "error" | "empty" | "loaded"): AsyncQueryL
 export function GalleryPage() {
   const { palette, mode, setPalette, setMode } = useTheme();
   const [asyncState, setAsyncState] = useState<"loading" | "error" | "empty" | "loaded">("loading");
+  const [activePill, setActivePill] = useState("books");
+  const [activeChip, setActiveChip] = useState("all");
+
+  const pillItems = [
+    { id: "books", label: "Books", icon: BookOpen },
+    { id: "audiobooks", label: "Audiobooks", icon: Headphones },
+    { id: "video", label: "TV & Movies", icon: Clapperboard },
+    { id: "music", label: "Music", icon: Music2 },
+    { id: "manga", label: "Manga", icon: BookImage },
+  ];
+  const chipItems = [
+    { id: "all", label: "All" },
+    { id: "in_progress", label: "In Progress" },
+    { id: "unread", label: "Unread" },
+  ];
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--color-bg)" }}>
@@ -142,6 +158,40 @@ export function GalleryPage() {
                 <TextField label="Password" type="password" autoComplete="current-password" />
               </Stack>
             </div>
+          </section>
+
+          <section data-gallery-section="pillrow">
+            <Heading size="18">PillRow — library switcher (ui-overhaul-plan.md §4)</Heading>
+            <PillRow
+              items={pillItems}
+              activeId={activePill}
+              onSelect={setActivePill}
+              trailing={
+                <button
+                  type="button"
+                  aria-label="More libraries"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                    width: 34,
+                    height: 34,
+                    border: "none",
+                    borderRadius: "var(--radius-pill)",
+                    background: "var(--color-raised)",
+                    color: "var(--color-muted)",
+                  }}
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+              }
+            />
+          </section>
+
+          <section data-gallery-section="filterchips">
+            <Heading size="18">FilterChips — status filter (ui-overhaul-plan.md §6)</Heading>
+            <FilterChips items={chipItems} activeId={activeChip} onSelect={setActiveChip} />
           </section>
 
           <section data-gallery-section="card">
