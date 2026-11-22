@@ -15,6 +15,7 @@ import { useBooks } from "../useBooks";
 import { useGroups } from "../useGroups";
 import { useAiEnabled } from "../../../lib/useModules";
 import { kindMeta, libraryIcon, isBookFamily, isNoteShelf, unbuiltReason } from "../kinds";
+import { displayTitle, displaySeriesIndex } from "../titles";
 
 type ShelfView = "books" | "series" | "authors";
 type GroupView = "series" | "authors";
@@ -162,11 +163,11 @@ export function LibraryScreen() {
                   {items.map((book) => (
                     <BookCard
                       key={book.id}
-                      title={book.title}
+                      title={displayTitle(book)}
                       author={book.authors.join(", ") || "Unknown author"}
                       coverUrl={book.cover_url}
                       kindIcon={kindMeta(book.library_kind).icon}
-                      seriesIndex={book.series_index}
+                      seriesIndex={displaySeriesIndex(book) || undefined}
                       progress={book.reading_progress?.finished ? undefined : book.reading_progress?.fraction}
                       finished={book.reading_progress?.finished}
                     />
@@ -176,7 +177,7 @@ export function LibraryScreen() {
                 <MediaList
                   items={items.map((book) => ({
                     id: book.id,
-                    title: book.title,
+                    title: displayTitle(book),
                     subtitle: book.authors.join(", ") || "Unknown author",
                     coverUrl: book.cover_url,
                     progress: book.reading_progress?.fraction,

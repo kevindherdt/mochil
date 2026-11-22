@@ -141,6 +141,26 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — Card spacing pass, the dock's two-tone active state, and the legacy title rule.** Kevin: *"Do the
+  card spacing pass and also like i said the dock and its icon size etc still need to be tightened up like in the
+  mock ups"*.
+  **Cards**, measured against the sheet rather than guessed: the text block carried its own `4px` horizontal padding
+  on top of the card's `8px`, so every title was indented *past* its own cover's left edge — the one thing that made
+  two cards of identical geometry look misaligned. That padding is gone (measured after: cover left 25px, title left
+  25px) and the card's bottom padding dropped `12` → `8` now that no tag pill lives there.
+  **Dock**, re-measured against the mock-up instead of nudged: it is `64px` with `20px` glyphs and `10px` **regular**
+  labels. The version this replaced was `56px`/`18px`/`10px`-at-medium — a glyph only marginally larger than its own
+  label, which is what read as cramped. The mock-up's active state is also **two colours**: mint glyph, white label.
+  Painting both mint (what this did) flattening that into one loud item was itself part of the "different" feeling.
+  **Title rule**, found by reading the rendered shelf rather than the code: every card in Books said `Vol. N` and the
+  first read "01 Dies the Fire". The server sends the raw catalogue title and defaults `series_index` to 1 for every
+  row; the legacy shelf fixed both at render time. Ported that rule verbatim into `features/library/titles.ts`
+  (`displayTitle`, `displaySeriesIndex`) and applied it to both layouts, so the two UIs served by one server can't
+  disagree about what a book is called. Verified live: "Dies the Fire" without the `01`, no `Vol.` plate on "1984",
+  and real series keep theirs (Abaddon's Gate Vol. 3, Academ's Fury Vol. 2 — both matching their own covers).
+  **All gates green**: `go build`/`vet`, size gate, frontend tests (1388/1388), web's
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test`.
+
 - **22 Nov 2026 — The font was the typography problem; then one measured step down on size.** Kevin: *"much better
   looking already … just need to tighten up the size of the dock and its icons and lettertypes, the top bar pills
   and the icons are also still a bit bigger than on the mockups, also on the cards still different sizings"*.
