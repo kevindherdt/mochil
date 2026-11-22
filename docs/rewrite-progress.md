@@ -151,6 +151,21 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 (evening) — visual baselines, library editing, and two stale-copy bugs.** The tracker's
+  "nothing has taken the gallery shots yet" is closed: **42 baselines** (7 shots × phone 390×844 and desktop
+  1440×900 × Chromium/Firefox/WebKit), tagged `@visual` and kept out of `npm run test:e2e` because baselines are
+  per-environment and CI's font stack would fail them for reasons unrelated to a change; `npm run test:visual`
+  runs them where they were taken and `test:visual:update` regenerates. Verified deterministic — 42/42 pass on a
+  clean re-run after writing, and the layout gate still runs in CI untouched (18/18).
+  **Libraries panel** gained Edit → rename + kind change, written through the settings document with every other
+  field on that entry preserved. Verified by renaming a real library and renaming it back (`documents` →
+  `documents-rename-test` → `documents`, confirmed in `/api/settings` each time). The kind picker explains itself,
+  because kind decides the scanner *and* the metadata provider.
+  **Two stale-copy bugs of the same shape**, both advertising an absence that had been filled: the Settings
+  footnote still said accounts/libraries/metadata/playback/narration "are still to come" (all shipped), and the
+  Libraries panel's footer still listed "renaming a library, changing its kind afterwards" as not built, three
+  lines under the new Edit button. Worth watching for: a panel's own copy goes stale faster than its code.
+
 - **22 Nov 2026 (later) — Phase 3 closed, plus Collections.** Settings was a single 928 px column of eleven cards
   inside a 1440 px window; it is now two columns via a new `ui/GridList` primitive (container queries: one column,
   two past 720 px of container, three past 1120), so phones are untouched. Verified at both widths: 2 cards per row
