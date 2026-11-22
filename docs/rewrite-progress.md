@@ -23,14 +23,11 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
    content worth baselining — nothing has taken the shots yet).
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
    22 Nov 2026). Currently 160.53 kB.
-4. **Phase 2.2 (Settings) is complete** — eleven real panels, no stubs left. What Phase 2 still has: the Reader
-   settings sheet (2.5). Library editor depth (rename, kind change after creation, preferred formats, page
-   streaming, scan intervals) is still open inside the Libraries panel. **Lyana AI (2.6) is now real** (22 Nov) —
-   see the evidence log for what shipped and what's deliberately still left out (filter row, suggestion chips,
-   step-by-step activity, multi-chat). **Notes (2.7) is now real too** (22 Nov) — the last stub route in the
-   router; wiki pages only (trash/restore/history/backlinks and vault/documents browsing are real, documented
-   gaps — see the evidence log). Every screen in Phase 2's checklist now renders something real except the
-   Reader settings sheet.
+4. **Phase 2 is done** — every screen in the checklist now renders something real, including the Reader settings
+   sheet (2.5, 22 Nov: 5 tabs regrouped into 3 — Typography / Narration / Display & theme — matching the
+   mock-up's structure; same real settings, no new features). Library editor depth (rename, kind change after
+   creation, preferred formats, page streaming, scan intervals) is still open inside the Libraries panel. See
+   the evidence log for Lyana AI (2.6) and Notes (2.7) and what's deliberately still left out of each.
 
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
@@ -147,6 +144,29 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Reader settings sheet (2.5): 5 tabs regrouped into 3, matching the mock-up.** Kevin: "Proceed"
+  after Notes. Checked the mock-up first ("3 Reader and its settings") and found it mixes two different things:
+  real, already-built settings (text size/font, theme, layout, margins, tap zones, read-aloud) and aspirational
+  ones with no backend at all — AI Voice Clone narration, Whispersync, "Ask Lyana about this page", "Summarize
+  Chapter" (confirmed by grep: zero voice-clone/whispersync code anywhere in the repo). Asked Kevin how to scope
+  it rather than guess; he chose: restyle/regroup the real settings only, skip the aspirational AI pieces
+  entirely for now.
+  **Now**: the existing legacy reader's in-page settings `<dialog>` (`internal/web/static/reader-readium.html` +
+  `reader-readium.js` — this is NOT part of the `/next` React rewrite; the reader itself is still the legacy
+  vanilla-JS page) had 5 tabs (Text, Layout, Appearance, Page turning, Read aloud) built on a fully generic
+  `data-rs-tab`/`data-rs-panel` matching mechanism with no other code referencing the old tab/panel ids (checked
+  — only `rs-tab-narration`/`narration-settings` are special, read by id from a separate file,
+  `readium-narration.js`, and were kept byte-identical). Regrouped into 3: **Typography** (size, font, custom
+  font upload, line spacing — unchanged), **Narration** (unchanged, still hidden until the narration module
+  reveals it), **Display & theme** (reader theme, warm filter, reading mode, pages-on-screen, page margins, tap
+  zones — the old Layout + Appearance + Page turning tabs merged). No new controls, no color/token changes — the
+  page already inherits the live app theme's CSS variables (`--accent`/`--raised`/`--line` etc. are defined
+  elsewhere, not hardcoded here), so this was a structural regroup, not a retheme.
+  **Verified**: `go build`/`go vet`/`go test ./internal/web/...` clean. Live-tested in the actual reader: settings
+  dialog opens to Typography, the two real tabs show their regrouped content fully intact (checked every row),
+  tab switching works, and a real control still functions end to end (clicked "larger text", readout went
+  100% → 110%).
 
 - **22 Nov 2026 — Notes (2.7): real wiki pages, the last stub route in the router.** Kevin: "continue with the
   rest" after the dock-keyboard fix. Checked for a mock-up first (`docs/ui-overhaul-plan.md` + the mockups

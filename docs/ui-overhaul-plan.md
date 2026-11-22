@@ -17,10 +17,10 @@ in this file, it is not part of the overhaul.
 | Music library | 5 | grid + browse chips, has a `FLAC Lossless` chip he does not want | no FLAC chip, album cards with a `FLAC` strip on the artwork, one pill under the title |
 | TV & Movies | 7 | video cards with a genre/`AI Sorted` line | no genre line, no `AI Sorted`, cover strip `4K · Direct Play` from the file's real height |
 | Discover | — | **no view**: the router has no branch, it reloads the catalogue | its own screen: Continue reading + Recently added rails, honest empty state |
-| Lyana AI | 4 | header done (0.1.73); body is a plain chat log | filter rows (minus the ones the filename excludes), message cards, recommendation card, suggestion chips, composer with `+` and mic |
+| Lyana AI | 4 | real streaming chat (22 Nov) | filter rows, suggestion chips, composer `+`/mic, step-by-step activity, multi-chat — all still left out, see rewrite-progress.md |
 | Now Playing (big) | 2 | exists, unreviewed against the sheet | format line, quote card, controls, secondary row, queue sheet |
 | Mini player | 6 | exists above the dock, only while playing (correct) | matches the sheet's height and contents |
-| Reader + settings sheet | 3 | exists, unreviewed | tabs `Typography / Narration & AI / Display & Theme`, the sheet's rows |
+| Reader + settings sheet | 3 | 3 tabs regrouped to match (Typography / Narration / Display & theme), 22 Nov — same real settings as before, just reorganized | the sheet's AI Voice Clone/Whispersync/Ask-Lyana/Summarize rows are aspirational — no backend exists for any of them (confirmed: no voice-clone/whispersync code anywhere), deliberately not built |
 | Settings / Server | 6 | exists, unreviewed | section cards, rows, swatches at the bottom |
 | Library hub | (implied) | grid of library cards, title twice (fixed 0.1.80) | one heading, the counts, nothing else |
 
