@@ -18,29 +18,29 @@ Reference theme: **kiln** (every other theme matches its style with its own colo
 
 Warm near-black default. Follows light/dark.
 
-- **Dark:** bg=#443c34, surface=#504740, raised=#5c5149, line=#78695a, text=#f9f4ec, muted=#d3c5b4, accent=#ffa06b, accentInk=#26150b, wash=#a33c12, error=#ff8a6b, accentVideo=#b470f0, accentMusic=#70f0b8, accentPodcast=#f070a5, accentComics=#f0e770
-- **Light:** bg=#fdf1e3, surface=#fffaf3, raised=#f6e2cd, line=#e0c6a8, text=#241608, muted=#6f5540, accent=#b8420a, accentInk=#fff6ec, wash=#f7d7bb, error=#a3260b, accentVideo=#62229b, accentMusic=#1b7e58, accentPodcast=#9b2266, accentComics=#79731a
+- **Dark:** bg=#443c34, surface=#504740, raised=#5c5149, line=#78695a, text=#f9f4ec, muted=#d3c5b4, accent=#ffa06b, accentInk=#26150b, wash=#a33c12, error=#ff8a6b, success=#5fd98a, accentVideo=#b470f0, accentMusic=#70f0b8, accentPodcast=#f070a5, accentComics=#f0e770
+- **Light:** bg=#fdf1e3, surface=#fffaf3, raised=#f6e2cd, line=#e0c6a8, text=#241608, muted=#6f5540, accent=#b8420a, accentInk=#fff6ec, wash=#f7d7bb, error=#a3260b, success=#1f7d45, accentVideo=#62229b, accentMusic=#1b7e58, accentPodcast=#9b2266, accentComics=#79731a
 
 ### Deep Teal (Tide) (`kiln`)
 
 The reference theme (plan §4.1): every other theme matches its style, not its colours. Nearly-black teal ground, cards a shade above it, a cyan accent that glows against both.
 
-- **Dark:** bg=#0b2b2c, surface=#103638, raised=#164445, line=#1e4f50, text=#e7f6f3, muted=#93b7b2, accent=#38e0c6, accentInk=#04211f, wash=#0d4a4a, error=#ff8f9e, accentVideo=#c084fc, accentMusic=#fbbf24, accentPodcast=#fb7185, accentComics=#a3e635
-- **Light:** bg=#eaf6f6, surface=#f9fdfd, raised=#d8eeef, line=#b3d6d8, text=#0d2426, muted=#4d6f73, accent=#0a7278, accentInk=#ffffff, wash=#c9e9ea, error=#a3123a, accentVideo=#6d28d9, accentMusic=#a16207, accentPodcast=#9f1239, accentComics=#4d7c0f
+- **Dark:** bg=#0b2b2c, surface=#103638, raised=#164445, line=#1e4f50, text=#e7f6f3, muted=#93b7b2, accent=#38e0c6, accentInk=#04211f, wash=#0d4a4a, error=#ff8f9e, success=#4ce0a0, accentVideo=#c084fc, accentMusic=#fbbf24, accentPodcast=#fb7185, accentComics=#a3e635
+- **Light:** bg=#eaf6f6, surface=#f9fdfd, raised=#d8eeef, line=#b3d6d8, text=#0d2426, muted=#4d6f73, accent=#0a7278, accentInk=#ffffff, wash=#c9e9ea, error=#a3123a, success=#0e7a52, accentVideo=#6d28d9, accentMusic=#a16207, accentPodcast=#9f1239, accentComics=#4d7c0f
 
 ### Magenta Cream (`magenta-cream`)
 
 The brand mark's own colours (field #ff2e7e, pack #fff3e9, lid #8c003b), used as a real theme.
 
-- **Dark:** bg=#2e2735, surface=#393141, raised=#453b4e, line=#5d5069, text=#fdf1e9, muted=#c3b0bd, accent=#ff5c96, accentInk=#2a0f1a, wash=#8c003b, error=#ff5f7e, accentVideo=#7a5cff, accentMusic=#30e0a0, accentPodcast=#ffb020, accentComics=#30c7f0
-- **Light:** bg=#fff3e9, surface=#fffaf5, raised=#ffe8da, line=#e9c9b4, text=#2a0f1a, muted=#7a5a60, accent=#c81a5e, accentInk=#fff3e9, wash=#ffd3e4, error=#a3003a, accentVideo=#5a3fc0, accentMusic=#0e8f5f, accentPodcast=#b06d00, accentComics=#0e7fa0
+- **Dark:** bg=#2e2735, surface=#393141, raised=#453b4e, line=#5d5069, text=#fdf1e9, muted=#c3b0bd, accent=#ff5c96, accentInk=#2a0f1a, wash=#8c003b, error=#ff5f7e, success=#5fe0a0, accentVideo=#7a5cff, accentMusic=#30e0a0, accentPodcast=#ffb020, accentComics=#30c7f0
+- **Light:** bg=#fff3e9, surface=#fffaf5, raised=#ffe8da, line=#e9c9b4, text=#2a0f1a, muted=#7a5a60, accent=#c81a5e, accentInk=#fff3e9, wash=#ffd3e4, error=#a3003a, success=#117a4e, accentVideo=#5a3fc0, accentMusic=#0e8f5f, accentPodcast=#b06d00, accentComics=#0e7fa0
 
 ### E-ink (`eink`)
 
 A device mode, not a colour choice (plan §4.1): no gradients, no transitions, opaque badges, hard contrast. Mirrors dark/light of the device.
 
-- **Dark:** bg=#000000, surface=#000000, raised=#171717, line=#8a8a8a, text=#ffffff, muted=#c9c9c9, accent=#ffffff, accentInk=#000000, wash=#171717, error=#ffffff, accentVideo=#ffffff, accentMusic=#ffffff, accentPodcast=#ffffff, accentComics=#ffffff
-- **Light:** bg=#ffffff, surface=#ffffff, raised=#eeeeee, line=#767676, text=#111111, muted=#4a4a4a, accent=#111111, accentInk=#ffffff, wash=#eeeeee, error=#111111, accentVideo=#111111, accentMusic=#111111, accentPodcast=#111111, accentComics=#111111
+- **Dark:** bg=#000000, surface=#000000, raised=#171717, line=#8a8a8a, text=#ffffff, muted=#c9c9c9, accent=#ffffff, accentInk=#000000, wash=#171717, error=#ffffff, success=#ffffff, accentVideo=#ffffff, accentMusic=#ffffff, accentPodcast=#ffffff, accentComics=#ffffff
+- **Light:** bg=#ffffff, surface=#ffffff, raised=#eeeeee, line=#767676, text=#111111, muted=#4a4a4a, accent=#111111, accentInk=#ffffff, wash=#eeeeee, error=#111111, success=#111111, accentVideo=#111111, accentMusic=#111111, accentPodcast=#111111, accentComics=#111111
 
 
 ## Legacy palette migration

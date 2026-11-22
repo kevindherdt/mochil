@@ -109,7 +109,7 @@ ${paletteBlocks}
 // different colours under the same name, because nothing enforced they match).
 // ---------------------------------------------------------------------------------------------------------------
 const kotlinIdentifier = (id) => id.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
-const roleOrder = ["bg", "surface", "raised", "line", "text", "muted", "accent", "accentInk", "wash", "error", "accentVideo", "accentMusic", "accentPodcast", "accentComics"];
+const roleOrder = ["bg", "surface", "raised", "line", "text", "muted", "accent", "accentInk", "wash", "error", "success", "accentVideo", "accentMusic", "accentPodcast", "accentComics"];
 
 function generatedTokensKt() {
   const themeObjects = tokens.canonicalThemes.map((id) => {

@@ -4,7 +4,18 @@
 import { useState } from "react";
 import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys } from "../lib/tokenMeta";
 import { useTheme } from "../lib/useTheme";
-import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, type AsyncQueryLike } from "../ui";
+import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, type AsyncQueryLike } from "../ui";
+
+/** A deterministic, offline placeholder cover — no network dependency, no asset pipeline needed yet, same output
+    every render so Playwright screenshots of /__gallery don't flake on a CDN. Real screens read real cover URLs
+    from the API once that's wired (Phase 2). */
+function placeholderCover(label: string, hue: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360">
+    <rect width="240" height="360" fill="hsl(${hue} 45% 28%)" />
+    <text x="120" y="190" font-family="sans-serif" font-size="22" fill="hsl(${hue} 60% 85%)" text-anchor="middle">${label}</text>
+  </svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
 
 function Swatch({ role }: { role: string }) {
   const kebab = role.replace(/[A-Z]/g, (ch) => "-" + ch.toLowerCase());
@@ -25,7 +36,7 @@ function Swatch({ role }: { role: string }) {
 }
 
 const ROLES = [
-  "bg", "surface", "raised", "line", "text", "muted", "accent", "accentInk", "wash", "error",
+  "bg", "surface", "raised", "line", "text", "muted", "accent", "accentInk", "wash", "error", "success",
   "accentVideo", "accentMusic", "accentPodcast", "accentComics",
 ];
 
@@ -167,6 +178,83 @@ export function GalleryPage() {
                 </Async>
               </Card>
             </Stack>
+          </section>
+
+          <section data-gallery-section="media-grid-books">
+            <Heading size="18">MediaGrid — BookCard (shared by books/audiobooks/light novels/Storyteller)</Heading>
+            <MediaGrid>
+              <BookCard
+                title="Neuromancer"
+                author="William Gibson"
+                coverUrl={placeholderCover("Neuromancer", 200)}
+                tag="Narrated / Whispersync"
+                progress={0.72}
+                hasAudio
+                saved
+                onToggleSave={() => {}}
+              />
+              <BookCard
+                title="Count Zero"
+                author="William Gibson"
+                coverUrl={placeholderCover("Count Zero", 280)}
+                tag="Book & Audiobook"
+                onToggleSave={() => {}}
+              />
+              <BookCard
+                title="Mona Lisa Overdrive"
+                author="William Gibson"
+                coverUrl={placeholderCover("Mona Lisa Overdrive", 20)}
+                tag="To Read"
+                finished
+                onToggleSave={() => {}}
+              />
+              <BookCard
+                title="7th Time Loop: The Villainess Enjoys a Carefree Married Life"
+                author="Touko Amekawa"
+                coverUrl={placeholderCover("7th Time Loop", 320)}
+                tag="Light Novel"
+                seriesIndex={1}
+                onToggleSave={() => {}}
+              />
+            </MediaGrid>
+          </section>
+
+          <section data-gallery-section="media-grid-video">
+            <Heading size="18">MediaGrid — VideoCard (shared by Movies/TV)</Heading>
+            <MediaGrid>
+              <VideoCard
+                title="Blade Runner 2049"
+                meta="Movie · Sci-Fi"
+                coverUrl={placeholderCover("Blade Runner 2049", 15)}
+                formatLabel="4K HDR"
+                onToggleSave={() => {}}
+              />
+              <VideoCard
+                title="The Matrix"
+                meta="Movie · Sci-Fi"
+                coverUrl={placeholderCover("The Matrix", 120)}
+                formatLabel="4K HDR · Direct Play"
+                progress={0.35}
+                saved
+                onToggleSave={() => {}}
+              />
+              <VideoCard
+                title="Cyberpunk: Edgerunners"
+                meta="TV Series · 1 Season"
+                coverUrl={placeholderCover("Edgerunners", 70)}
+                formatLabel="4K HDR"
+                onToggleSave={() => {}}
+              />
+            </MediaGrid>
+          </section>
+
+          <section data-gallery-section="media-grid-music">
+            <Heading size="18">MediaGrid — MusicCard (deliberately different: square, no progress chrome)</Heading>
+            <MediaGrid>
+              <MusicCard title="Oh!" artist="Girls' Generation" coverUrl={placeholderCover("Oh!", 330)} formatLabel="FLAC" />
+              <MusicCard title="Mega Drive" artist="Lazerhawk" coverUrl={placeholderCover("Mega Drive", 290)} tag="Album" />
+              <MusicCard title="Kavinsky" artist="Kavinsky" coverUrl={placeholderCover("Kavinsky", 0)} formatLabel="FLAC" tag="Album" />
+            </MediaGrid>
           </section>
         </Stack>
       </Page>

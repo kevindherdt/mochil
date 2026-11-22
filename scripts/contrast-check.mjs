@@ -41,6 +41,7 @@ const CHECKS = [
   { label: "muted on surface (secondary text)", a: "muted", b: "surface", min: 4.5 },
   { label: "accentInk on accent (button label)", a: "accentInk", b: "accent", min: 4.5 },
   { label: "error on bg (error text)", a: "error", b: "bg", min: 4.5 },
+  { label: "success on bg (success icon / badge fill)", a: "success", b: "bg", min: 3.0 },
   { label: "accent on bg (focus ring / icon stroke)", a: "accent", b: "bg", min: 3.0 },
 ];
 
