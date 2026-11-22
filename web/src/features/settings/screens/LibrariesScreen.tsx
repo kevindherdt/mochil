@@ -47,6 +47,12 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
   // away that library's own settings — preferred formats, scan interval, Calibre options — which this panel cannot
   // recreate yet. One tap is too little for that; a second, explicit one is enough.
   const [confirmRemove, setConfirmRemove] = useState<string | undefined>(undefined);
+  // Which library is being renamed / re-kinded. Kind is not cosmetic — it decides how the folder is scanned and which
+  // metadata provider the server derives — so the row says that while it is open rather than acting as if this were
+  // a label change.
+  const [editing, setEditing] = useState<string | undefined>(undefined);
+  const [editName, setEditName] = useState("");
+  const [editKind, setEditKind] = useState<LibraryKind>("books");
 
   if (!isAdministrator) {
     return <Text muted>Only an administrator can add or change libraries on this server.</Text>;
@@ -90,6 +96,22 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                 <Stack gap={8}>
                   <Inline gap={12} align="center">
                     <div style={{ flex: 1, minWidth: 0 }}>
+                      {editing === entry.id ? (
+                        <Stack gap={8}>
+                          <TextField label="Name" value={editName} onChange={(event) => setEditName(event.target.value)} />
+                          <Stack gap={4}>
+                            <Text size="11" muted>
+                              Kind — decides how this folder is scanned and which metadata provider is used. The files
+                              are not touched; the index is rebuilt on the next scan.
+                            </Text>
+                            <PillRow
+                              items={LIBRARY_KINDS}
+                              activeId={editKind}
+                              onSelect={(id) => setEditKind(id as LibraryKind)}
+                            />
+                          </Stack>
+                        </Stack>
+                      ) : (
                       <Stack gap={4}>
                         <Text as="span" size="14">
                           {entry.name}
@@ -100,9 +122,47 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                         </Text>
                         {entry.path !== "" && <Text size="11" muted>{entry.path}</Text>}
                       </Stack>
+                      )}
                     </div>
                   </Inline>
                   <Inline gap={8}>
+                    {editing === entry.id ? (
+                      <>
+                        <Button
+                          variant="primary"
+                          disabled={mutations.isPending || editName.trim() === ""}
+                          onClick={() =>
+                            mutations.update(
+                              {
+                                id: entry.id,
+                                name: editName.trim(),
+                                ...(editKind === entry.kind ? {} : { kind: editKind }),
+                              },
+                              (result) => {
+                                setEditing(undefined);
+                                setJustAdded(`${editName.trim()} updated.${result.applied ? "" : " Restart Mochil to finish applying it."}`);
+                              },
+                            )
+                          }
+                        >
+                          Save
+                        </Button>
+                        <Button variant="secondary" onClick={() => setEditing(undefined)}>
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setEditing(entry.id);
+                          setEditName(entry.name);
+                          setEditKind(entry.kind as LibraryKind);
+                        }}
+                      >
+                        Edit
+                      </Button>
+                    )}
                     <Button variant="secondary" onClick={() => mutations.scan(entry.id)}>
                       Scan now
                     </Button>

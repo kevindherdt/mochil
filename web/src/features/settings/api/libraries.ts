@@ -128,6 +128,30 @@ export async function removeLibrary(id: string): Promise<SettingsApplyResult> {
   return putSettings({ ...document, libraries: remaining });
 }
 
+/** Renames a library, or changes its kind, by editing its entry in the settings document in place.
+ *
+ *  Kind is the one field worth a warning: it decides which scanner reads the folder *and* which metadata provider
+ *  the server derives (appconfig's `automaticMetadataProvider`), so changing "books" to "music" re-reads the same
+ *  files a different way. Nothing is deleted — the index is rebuilt on the next scan — but the caller is expected to
+ *  say so before offering the control, rather than this function guessing.
+ *
+ *  Every other field on the entry is preserved as-is: this is an edit, not a rewrite, and `page_streaming`,
+ *  `source`, `inference` and the rest are the server's to keep. */
+export async function updateLibrary(id: string, patch: { name?: string; kind?: string }): Promise<SettingsApplyResult> {
+  const document = await fetchSettings();
+  const libraries = Array.isArray(document.libraries) ? document.libraries : [];
+  let found = false;
+  const next = libraries.map((value) => {
+    if (typeof value !== "object" || value === null) return value;
+    const entry = value as Record<string, unknown>;
+    if (entry.id !== id) return value;
+    found = true;
+    return { ...entry, ...(patch.name === undefined ? {} : { name: patch.name }), ...(patch.kind === undefined ? {} : { kind: patch.kind }) };
+  });
+  if (!found) throw new Error("That library is no longer in the configuration — reload the page.");
+  return putSettings({ ...document, libraries: next });
+}
+
 /** POST /api/library-scan — rescan one library now. 202 `{job_keys, status: "queued"}`; the scan itself runs in the
  *  background, so this returns as soon as it is scheduled. */
 export async function scanLibrary(libraryId: string): Promise<void> {

@@ -13,6 +13,7 @@ import {
   readLibraryEntries,
   removeLibrary,
   scanLibrary,
+  updateLibrary,
   type FolderListing,
   type LibraryEntry,
   type NewLibrary,
@@ -66,6 +67,8 @@ export interface LibraryMutations {
   add: (input: NewLibrary, onDone?: (result: SettingsApplyResult) => void) => void;
   remove: (id: string, onDone?: (result: SettingsApplyResult) => void) => void;
   scan: (id: string) => void;
+  /** Rename a library or change its kind. Every other field on its config entry is preserved. */
+  update: (input: { id: string; name?: string; kind?: string }, onDone?: (result: SettingsApplyResult) => void) => void;
   isPending: boolean;
   error: unknown;
   reset: () => void;
@@ -88,20 +91,31 @@ export function useLibraryMutations(): LibraryMutations {
     },
   });
   const remove = useMutation({ mutationFn: removeLibrary, onSuccess: invalidate });
+  const update = useMutation({
+    mutationFn: (input: { id: string; name?: string; kind?: string }) =>
+      updateLibrary(input.id, {
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.kind === undefined ? {} : { kind: input.kind }),
+      }),
+    onSuccess: invalidate,
+  });
   const scan = useMutation({ mutationFn: scanLibrary });
 
-  const errors = [add.error, remove.error, scan.error].filter((error) => error !== null && error !== undefined);
+  const errors = [add.error, remove.error, scan.error, update.error].filter((error) => error !== null && error !== undefined);
 
   return {
     add: (input, onDone) => add.mutate(input, { onSuccess: (result) => onDone?.(result) }),
     remove: (id, onDone) => remove.mutate(id, { onSuccess: (result) => onDone?.(result) }),
     scan: (id) => scan.mutate(id),
-    isPending: add.isPending || remove.isPending || scan.isPending,
+    update: (input, onDone) =>
+      update.mutate(input, { onSuccess: (result) => onDone?.(result as SettingsApplyResult) }),
+    isPending: add.isPending || remove.isPending || scan.isPending || update.isPending,
     error: errors[0] ?? null,
     reset: () => {
       add.reset();
       remove.reset();
       scan.reset();
+      update.reset();
     },
   };
 }
