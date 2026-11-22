@@ -58,9 +58,19 @@ const notesRoute = createRoute({
   component: () => <StubScreen title="Notes" />,
 });
 
+/** `/settings` is a layout route (just `<Outlet/>`) with its own index child — without this, visiting
+    `/settings/about` rendered the parent's own stub text and never reached `<AboutScreen>` at all: a route with
+    a `component` that doesn't render `<Outlet/>` can't have its children show up, ever. Caught by actually
+    navigating to the real URL on the dev box rather than trusting the route tree compiled. */
 const settingsRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/settings",
+  component: () => <Outlet />,
+});
+
+const settingsIndexRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/",
   component: () => (
     <StubScreen title="Settings">
       <Link to="/settings/about">About</Link>
@@ -87,7 +97,7 @@ const routeTree = rootRoute.addChildren([
     discoverRoute,
     lyanaRoute,
     notesRoute,
-    settingsRoute.addChildren([settingsAboutRoute]),
+    settingsRoute.addChildren([settingsIndexRoute, settingsAboutRoute]),
   ]),
   galleryRoute,
 ]);

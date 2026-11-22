@@ -141,6 +141,14 @@ and doesn't mean yet). Next:
   video/Lyana/wiki land as the lazy chunks the plan already calls for; worth watching, not a blocker today.
   **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
   `typecheck`/`build`/`lint`/`lint:fixtures`/`test` (still 6 lint-fixture checks, 5 vitest tests).
+  **Correction, same day**: the first deploy of this screen was broken — `/settings/about` rendered the parent
+  `/settings` stub's own text and never reached `<AboutScreen>`. Cause: `settingsRoute`'s `component` rendered
+  `<StubScreen>` directly instead of `<Outlet/>`, so its child route could never display, no matter how it was
+  wired into the tree — caught only because the live dev-box navigation was checked after deploying, not assumed
+  from a clean `tsc`/build. Fixed by making `/settings` a pure layout route (`<Outlet/>` only) with its stub
+  content moved to a `settingsIndexRoute` child, mirroring the pattern `homeRoute`'s redirect already established.
+  Re-verified live after the fix: real version/commit/uptime and the real signed-in account both render at
+  `/settings/about`, and `/settings` itself still shows the stub with a working link to it.
 
 - **22 Nov 2026 — `lib/http`'s session-expiry path turned out to be built on a wrong assumption; fixed against
   the live server, not reasoned about from the code.** Logged in to the real dev box with the saved vault
