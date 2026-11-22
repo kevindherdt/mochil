@@ -6,22 +6,21 @@ same commit as every slice. Newest information at the top of each section.
 ## Next action
 
 **Phase 1 is underway** (scaffold + shell skeleton + Dock/Sidebar composed at the app root + lint laws +
-primitive set v1 (incl. the 3 card types) + /next/ serving done — see the evidence log entries below for
-exactly what that means and doesn't mean yet). Next:
+primitive set v1 (incl. the 3 card types) + `lib/http`'s real session-expiry path + `useSession` + /next/ serving
+done — see the evidence log entries below for exactly what that means and doesn't mean yet). Next:
 
-1. `lib/http` exists; still needs the session-expiry path exercised against a real 401 (currently untested) and a
-   `useSession`/auth hook feature screens can read.
-2. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once `lib/http`'s data layer exists
-   to drive it; pointless to build media chrome against nothing.
-3. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
+1. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
+   endpoint to drive it; pointless to build media chrome against nothing.
+2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
-4. `PillRow`/`Pill`-in-nav (library switcher), `FilterChips` (the sheet-row-as-filter from B1) — needed before the
+3. `PillRow`/`Pill`-in-nav (library switcher), `FilterChips` (the sheet-row-as-filter from B1) — needed before the
    first real library screen can be built.
-5. First two real screens: **login** and **Settings → About** (proves auth, theme, shell, data end to end). The
-   Library/Discover/Lyana/Notes/Settings stub screens already exist behind the real dock/sidebar — replacing a
-   stub with a real screen is now a self-contained slice, not a new route to wire.
-6. Write `docs/rewrite-parity.md` (plan §12).
-7. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
+4. First two real screens: **login** and **Settings → About** (proves auth, theme, shell, data end to end — and
+   `useSession()` already exists to drive About's "signed in as…" line). The Library/Discover/Lyana/Notes/
+   Settings stub screens already exist behind the real dock/sidebar — replacing a stub with a real screen is now
+   a self-contained slice, not a new route to wire.
+5. Write `docs/rewrite-parity.md` (plan §12).
+6. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -73,7 +72,16 @@ exactly what that means and doesn't mean yet). Next:
       `Popover`/`Toast`, `ProgressBar`, media chrome (`MiniPlayer`/`NowPlaying`/`Scrubber`/`QueueSheet`)
 - [x] `/__gallery` route exists and now renders every primitive built so far, theme-switchable — [ ] baseline
       screenshots (3 engines × 4 themes × 2 viewports) not taken yet
-- [x] `lib/http` (CSRF, 401→login redirect) — [ ] exercised against a real 401, no `useSession` hook yet
+- [x] `lib/http` and `useSession`: fixed two real bugs found by checking against the *live* dev box rather than
+      trusting the first draft — there is no CSRF token on `/api/*` at all (removed a fake `X-CSRF-Token`/meta-tag
+      mechanism that matched nothing in `internal/web/session_auth.go`), and session expiry is **not** a 401:
+      the real server 303-redirects every unauthenticated request to `/login?next=...`, confirmed live
+      (`fetch('/api/books')` while signed out → `status: 200, redirected: true, url: '.../login?...'`). `lib/http`
+      now detects the redirect-to-login shape (keeping the 401 check too, defensively); 5 vitest tests pin this,
+      including one that would fail if a future change reverted to assuming a 401. Added `features/auth/api/
+      session.ts` (zod schema validated against `contracts/api/accounts.json` AND a real authenticated
+      `/api/accounts` call against the dev box) and `features/auth/useSession.ts`, shaped to drop straight into
+      `<Async query={useSession()}>` with no adapter.
 - [ ] Service worker (build-keyed) + legacy-SW kill-switch
 - [x] Node build stage in the three Containerfiles; served at `/next/`; SPA fallback + cache headers — built and
       booted the real image, verified live (see evidence log)
@@ -110,6 +118,32 @@ exactly what that means and doesn't mean yet). Next:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — `lib/http`'s session-expiry path turned out to be built on a wrong assumption; fixed against
+  the live server, not reasoned about from the code.** Logged in to the real dev box with the saved vault
+  credentials and ran `fetch('/api/books')` from the browser console while signed out first: the real response
+  was `status: 200, redirected: true, url: '.../login?next=...'` — never a 401. `internal/web/session_auth.go`'s
+  session wall 303-redirects *every* unauthenticated request, API or not, with no JSON/API-specific branch at
+  all. `lib/http`'s original 401 check would never have fired in production; this is exactly the gap flagged as
+  "exercised against a real 401" in the Phase 1 scaffold slice's evidence log — turned out the real exercise
+  disproved the assumption instead of confirming it. Rewrote `request()` to detect the redirect-to-login shape
+  (`response.redirected && new URL(response.url).pathname === "/login"`), keeping the 401 check too as a
+  defensive fallback that isn't the real path. Also removed a fake `X-CSRF-Token` header read from a
+  `<meta name="csrf-token">` tag that exists nowhere in the app — checked `session_auth.go` directly: the `csrf`
+  field only guards the server-rendered login/setup HTML forms, `/api/*` has no CSRF check at all (same-origin
+  session cookie is the whole story). And fixed the query param name itself: the client used `?return=`, the
+  real server reads `?next=` (`login_page.go`'s hidden input, `session_auth.go`'s own redirect).
+  Added `web/tests/lib/http.test.ts` (5 vitest cases, first real tests in `web/`) that reproduce the exact
+  response shape observed live, so a future regression to "assume a 401" fails a test instead of only failing in
+  production. Wired `vitest` into `vite.config.ts` (via `vitest/config`'s `defineConfig`, a superset of vite's,
+  so one file configures both) and a `tsconfig.vitest.json` project reference so `tsc -b` actually typechecks
+  `tests/` too — it didn't before (only `src/` was in any tsconfig's `include`).
+  Built `features/auth/api/session.ts` (zod schema for `/api/accounts`, validated against both
+  `contracts/api/accounts.json` and a second live authenticated call against the dev box — the real response
+  matched exactly) and `features/auth/useSession.ts`, deliberately shaped as `AsyncQueryLike<Account>` (`data`,
+  not a custom field name) so a screen can write `<Async query={useSession()}>` with zero adapter code.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
+  `typecheck`/`build`/`lint`/`lint:fixtures` (6 checks) **and now `test`** (5/5, new).
 
 - **22 Nov 2026 — Real Dock/Sidebar composed at the app root; the shell is now a thing a human can click through.**
   Read the legacy `internal/web/static/dock.js`'s own `PLACES` table (not a redesign) to get the 5 real

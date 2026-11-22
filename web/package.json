@@ -9,6 +9,7 @@
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint . && stylelint \"src/**/*.css\"",
     "lint:fixtures": "node scripts/check-lint-fixtures.mjs",
+    "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {

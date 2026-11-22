@@ -1,5 +1,5 @@
 // lib/http — the one fetch wrapper (plan docs/rewrite-plan.md §5.2). Every feature's api/ module calls this
-// instead of fetch() directly, so CSRF and session-expiry handling exist in exactly one place.
+// instead of fetch() directly, so session-expiry handling exists in exactly one place.
 export class HttpError extends Error {
   readonly status: number;
   readonly path: string;
@@ -12,13 +12,6 @@ export class HttpError extends Error {
   }
 }
 
-let csrfToken: string | null = null;
-
-function readCsrfFromDocument(): string | null {
-  const meta = document.querySelector('meta[name="csrf-token"]');
-  return meta?.getAttribute("content") ?? null;
-}
-
 export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
@@ -26,17 +19,26 @@ export interface RequestOptions {
 }
 
 /**
- * Fetches `path` against the same origin, attaches CSRF for mutating requests, and redirects to /login on a 401 —
- * the one place that handles session expiry, so screens never duplicate that logic (plan §5.2).
+ * Fetches `path` against the same origin and redirects to /login on session expiry — the one place that
+ * handles it, so screens never duplicate that logic (plan §5.2).
+ *
+ * There is no CSRF token on API requests: verified against the real server (`internal/web/session_auth.go`) —
+ * the `csrf` field only guards the server-rendered login/setup HTML forms, and `multi.go`'s session wall has no
+ * CSRF check for `/api/*` at all (same-origin session cookie is the whole story). An earlier draft of this
+ * function sent an `X-CSRF-Token` header read from a `<meta name="csrf-token">` tag that doesn't exist anywhere
+ * in the app — a no-op that implied a security mechanism which was never real. Removed rather than kept as
+ * defensive dead code.
+ *
+ * Session expiry does **not** show up as a 401: the real server 303-redirects every unauthenticated request —
+ * API or not — to `/login?next=...` (`session_auth.go`'s session wall, confirmed live against the dev box:
+ * `fetch('/api/books')` while signed out comes back `status: 200, redirected: true, url: '.../login?next=...'`,
+ * never a 401). `fetch()` follows that redirect itself, so the signal to look for is the *final* URL landing on
+ * `/login`, not a status code. The 401 check is kept anyway in case any endpoint is ever changed to answer that
+ * way directly, but it is not the path that actually fires today.
  */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
-
-  if (method !== "GET") {
-    csrfToken ??= readCsrfFromDocument();
-    if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
-  }
 
   const init: RequestInit = { method, headers, credentials: "same-origin" };
   if (options.body !== undefined) {
@@ -48,10 +50,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   const response = await fetch(path, init);
+  const landedOnLogin = response.redirected && new URL(response.url).pathname === "/login";
 
-  if (response.status === 401) {
-    const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
-    window.location.assign(`/login?return=${returnTo}`);
+  if (response.status === 401 || landedOnLogin) {
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.assign(`/login?next=${next}`);
     throw new HttpError(401, path, "session expired");
   }
 

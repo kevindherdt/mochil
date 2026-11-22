@@ -101,10 +101,9 @@ jobs:
 
   web:
     # Phase 1 (docs/rewrite-plan.md §8): the new React/TypeScript app, served at /next/ until cutover (§11).
-    # Lint laws L1/L2/L5/L7 are enforced (eslint.config.js + .stylelintrc.json) with lint:fixtures proving each
-    # rule actually fires on a deliberate violation, not just existing on paper. L3/L6/L8 land later: L3 (raw
-    # numbers banned) needs real ui/ primitives to apply it to, L6 is covered by scripts/contrast-check.mjs
-    # already, L8 is covered by the layout-gate job once this app has real screens to test.
+    # Lint laws L1/L2/L3/L5/L7 are enforced (eslint.config.js + .stylelintrc.json) with lint:fixtures proving
+    # each rule actually fires on a deliberate violation, not just existing on paper. L6 is covered by
+    # scripts/contrast-check.mjs already; L8 is covered by the layout-gate job once this app has real screens.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -120,6 +119,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run lint:fixtures
+      - run: npm test
       - run: npm run build
 
   frontend:
