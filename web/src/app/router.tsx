@@ -6,6 +6,7 @@ import { AppShell } from "../shell/AppShell";
 import { GalleryPage } from "../gallery/GalleryPage";
 import { AboutScreen } from "../features/about/screens/AboutScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
+import { LibraryScreen } from "../features/library/screens/LibraryScreen";
 import { StubScreen } from "./StubScreen";
 
 const rootRoute = createRootRoute({
@@ -38,7 +39,7 @@ const homeRoute = createRoute({
 const libraryRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/library",
-  component: () => <StubScreen title="Library" />,
+  component: LibraryScreen,
 });
 
 const discoverRoute = createRoute({

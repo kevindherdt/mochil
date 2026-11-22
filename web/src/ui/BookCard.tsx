@@ -11,12 +11,12 @@ export interface BookCardProps {
   author: string;
   coverUrl: string;
   /** The one pill below the text block, e.g. "Light Novel", "Book & Audiobook", "To Read". */
-  tag?: string;
+  tag?: string | undefined;
   /** Series position, rendered as a small "Vol. N" plate (top-right, alongside the bookmark). */
-  seriesIndex?: number;
+  seriesIndex?: number | undefined;
   /** 0–1 reading progress. Omit (or pass `finished`) when there's nothing to show. */
-  progress?: number;
-  finished?: boolean;
+  progress?: number | undefined;
+  finished?: boolean | undefined;
   /** Audio edition exists (narrated/Whispersync) — shown as a small headphones badge, top-right. */
   hasAudio?: boolean;
   saved?: boolean;

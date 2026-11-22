@@ -7,18 +7,21 @@ same commit as every slice. Newest information at the top of each section.
 
 **Phase 1 is underway** (scaffold + shell skeleton + Dock/Sidebar composed at the app root + lint laws +
 primitive set v1 (incl. the 3 card types + `TextField` + `PillRow`/`FilterChips`) + `lib/http`'s real
-session-expiry path + `useSession` + the first two real screens (Settings → About, Login) + /next/ serving
-done — see the evidence log entries below for exactly what that means and doesn't mean yet). Next:
+session-expiry path + `useSession` + the first three real screens (Settings → About, Login, **Library**) +
+/next/ serving done — see the evidence log entries below for exactly what that means and doesn't mean yet).
+Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes requested. Next:
 
-1. The real **Library screen**, wiring `PillRow`/`FilterChips`/`MediaGrid`/`BookCard` to real data — this needs
-   `?status=in_progress|unread` on `/api/books` (backend work, not yet done: `PillRow`/`FilterChips` only exist
-   as presentational primitives in the gallery so far, no real shelf has them wired up).
-2. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
+1. `?status=in_progress|unread` on `/api/books` (backend: query package has no concept of reading progress today
+   — it's per-account, in a separate `reading` subsystem — so this needs real design, not a quick param; see the
+   evidence log). Unblocks wiring `FilterChips` into the real Library screen.
+2. Video and music shelves (`VideoCard`/`MusicCard`) in the real Library screen — currently show "isn't built
+   yet" for any non-book-family library.
+3. Pagination past the first 120 items (the real server's `X-Next-Cursor` header isn't read anywhere yet).
+4. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
    endpoint to drive it; pointless to build media chrome against nothing.
-3. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
+5. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
-4. Write `docs/rewrite-parity.md` (plan §12).
-5. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
+6. Write `docs/rewrite-parity.md` (plan §12).
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -94,8 +97,16 @@ done — see the evidence log entries below for exactly what that means and does
       retry with the fresh single-use CSRF token the failure response carries — all three paths actually
       exercised, not assumed. The legacy server-rendered `/login` keeps working too (shared session cookie); this
       doesn't replace it yet, cutover is Phase 1's final step (§11), not this slice's.
+- [x] **Library screen** (`features/library/`) — the real shelf: `PillRow` driven by the live `/api/libraries`
+      list (name + icon per `kind`), real `BookCard` grid from `/api/books?library=…` with real covers, titles,
+      authors, the one tag pill derived from `library_kind`, `Vol. N` from `series_index`, and reading progress
+      from the account's real `reading_progress`. Verified live signed in on the dev box against Kevin's actual
+      326-item library. Not yet: `FilterChips` (blocked on backend `?status=`), video/music shelves
+      (`VideoCard`/`MusicCard` need different real data), pagination past 120 items, last-shelf memory.
 - [ ] `docs/rewrite-parity.md` inventory written
-- [ ] **Design review: Kevin approves the gallery on his phone before any feature screen is built**
+- [x] **Design review: Kevin approved `/next/__gallery` and `/next/` live on the dev box (22 Nov)** — with the
+      note that the gallery alone wasn't enough to judge from, so real screens had to follow before a proper
+      review; progression into real screens was authorised on that basis.
 
 ### Phase 2 — Screens
 - [ ] 2.1 Library: hub, pills, books/series/authors/collections, Discover (B3), chips + `?status=` (B1)
@@ -126,6 +137,41 @@ done — see the evidence log entries below for exactly what that means and does
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — The real Library screen: first time the new app shows actual books.** Allowed by Kevin's
+  "I havent seen much so i cant really review it so i guess u can proceed" after he loaded `/next/__gallery` and
+  `/next/` — the deferred design-review checkpoint resolved, with the caveat recorded that a gallery alone is not
+  reviewable material.
+  Built `features/library/`: `api/libraries.ts` + `api/books.ts` (zod schemas against `/api/libraries` and
+  `/api/books` — both already among the 8 contract-fixtured endpoints, so their shapes are server-pinned and the
+  schemas were written from the fixture, not guessed), `useLibraries`/`useBooks` hooks, and `kinds.ts` mapping
+  `library_kind` → icon + tag. `LibraryScreen` composes only `ui/` primitives (law L2) and puts both queries
+  behind `<Async>` (law L5) with grid-shaped skeletons rather than the default line skeleton.
+  Three real bugs/decisions surfaced while building it:
+  (a) `exactOptionalPropertyTypes` rejected passing `series_index`/`progress` straight from the API response into
+  `BookCard`/`PillRow` — the optional props couldn't receive an explicit `undefined`. Widened the prop types
+  (`?: T | undefined`) instead of sprinkling conditional spreads at every call site.
+  (b) The shelf's tag pill is derived from the **item's** `library_kind`, not the selected library's `kind` — the
+  two disagree (a "Light Novels" library reports `books` for its items), and the item-level value is the one
+  that's actually true for that book, so the tag reads "Book" there rather than inventing "Light Novel".
+  (c) Video/music shelves render an explicit "isn't built yet" line rather than a book grid: `VideoCard`/
+  `MusicCard` need different real fields (video height, audio format) that this slice doesn't fetch, and feeding
+  them book data would have produced cards that lie.
+  **`FilterChips` deliberately NOT wired**, and not for lack of effort: the backend has no `?status=` filter,
+  and adding one is not a query-layer param. Reading progress lives per-account in the `reading` subsystem, while
+  `internal/query`'s `Books()` sees only `catalog.Book` — there is no account identity or progress in scope there
+  at all. So `in_progress`/`unread` cannot be a `Keep` predicate in the query layer the way the plan assumed
+  without either (i) passing a progress lookup into `query.Service`, coupling it to the reading store, or
+  (ii) filtering in the HTTP layer after paging, which silently breaks `X-Total-Count`/`HasMore`/cursor
+  correctness. That's a design decision worth making deliberately, so the chips stay in the gallery and the
+  screen shows the honest whole-shelf view.
+  **Verified live, signed in, against Kevin's real 326-item library**: pills switch real libraries and re-fetch,
+  Books renders real covers/titles/authors with `Vol. N` plates (e.g. *Dies the Fire* Vol. 101, *Abaddon's Gate*
+  Vol. 3), multi-author books join correctly (".hack// G.U." by "Tatsuya Hamazaki, Yuzuka Morita"), Storyteller
+  renders as an audiobook shelf with the headphones icon, and Anime shows the not-built-yet line instead of
+  mis-rendered cards.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test` (6 lint-fixture checks, 5 vitest tests). Bundle 139.6 KB gz.
 
 - **22 Nov 2026 — Login: the second real screen, and a genuine exception to "one fetch wrapper".** Read the real
   `/login` handler (`internal/web/session_auth.go`'s `login()`, `login_page.go`'s template) before writing any

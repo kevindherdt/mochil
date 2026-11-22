@@ -12,7 +12,7 @@ export interface PillRowItem {
 
 export interface PillRowProps {
   items: PillRowItem[];
-  activeId?: string;
+  activeId?: string | undefined;
   onSelect?: (id: string) => void;
   /** e.g. an overflow `⋯` button for destinations that don't fit the row (plan §6: Series/Authors/All move
       behind it). */
