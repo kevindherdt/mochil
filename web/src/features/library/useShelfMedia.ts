@@ -18,11 +18,25 @@ export interface ShelfMediaState {
   isLoadingMore: boolean;
 }
 
-export function useShelfMedia(libraryId: string | undefined, source: Exclude<ShelfSource, "catalogue">, q = ""): ShelfMediaState {
+/** Audio-only ordering/filtering. Both are the server's parameters, so they are part of the query key — changing
+ *  "unplayed" must refetch page 1, not filter the pages already loaded in the browser. */
+export interface ShelfAudioFilter {
+  sort?: "title" | "recent" | "oldest" | undefined;
+  played?: "played" | "unplayed" | "continue" | undefined;
+}
+
+export function useShelfMedia(
+  libraryId: string | undefined,
+  source: Exclude<ShelfSource, "catalogue">,
+  q = "",
+  audio: ShelfAudioFilter = {},
+): ShelfMediaState {
+  const sort = audio.sort ?? "title";
+  const played = audio.played;
   const query = useInfiniteQuery({
-    queryKey: ["library", "media", libraryId, source, q],
+    queryKey: ["library", "media", libraryId, source, q, sort, played ?? ""],
     queryFn: ({ pageParam }) => {
-      const options = { q, offset: pageParam, limit: MEDIA_PAGE_SIZE };
+      const options = { q, offset: pageParam, limit: MEDIA_PAGE_SIZE, sort, played };
       if (source === "audio") return fetchAudioItems(libraryId!, options);
       return source === "shows" ? fetchShows(libraryId!, options) : fetchVideoItems(libraryId!, options);
     },

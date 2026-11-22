@@ -76,11 +76,27 @@ export const audioItemSchema = z.looseObject({
   artwork_url: z.string().optional(),
   duration_seconds: z.number().optional(),
   stream_url: z.string().optional(),
+  // Podcasts only: which feed an episode came from, and when it was published. Presence of `feed_id` is what
+  // tells a podcast episode apart from an audiobook track on the same endpoint.
+  feed_id: z.string().optional(),
+  modified: z.string().optional(),
+  // The account's own progress for this item, when it has any. This is what makes "unplayed" more than a guess:
+  // the server filters on the same field (`matchesPlayedFilter`, internal/web/audio_http.go).
+  progress: z
+    .looseObject({
+      position_seconds: z.number().optional(),
+      duration_seconds: z.number().optional(),
+      finished: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 /** Shared by the flat shelf below and api/audioGroups.ts's group-tracks fetch — both endpoints answer the same
     audioView shape, and a track found via "Albums" must look identical to the same track found via "All tracks". */
 export function toShelfAudioItem(item: z.infer<typeof audioItemSchema>): ShelfItem {
+  const position = item.progress?.position_seconds ?? 0;
+  const duration = item.progress?.duration_seconds ?? item.duration_seconds ?? 0;
+  const fraction = duration > 0 ? position / duration : 0;
   return {
     id: item.id,
     title: item.title,
@@ -89,6 +105,10 @@ export function toShelfAudioItem(item: z.infer<typeof audioItemSchema>): ShelfIt
     coverUrl: item.artwork_url ?? "",
     formatLabel: item.container === undefined ? undefined : item.container.toUpperCase(),
     streamUrl: item.stream_url,
+    // Same two thresholds the catalogue uses: a few seconds in is not progress, and 98% is finished. Kept
+    // consistent so a half-heard podcast episode draws the same bar a half-read book does.
+    progress: fraction > 0.001 && fraction < 0.98 ? fraction : undefined,
+    finished: item.progress?.finished === true || fraction >= 0.98,
   };
 }
 
@@ -164,13 +184,23 @@ export async function fetchShows(
   return { items, total: envelope.total };
 }
 
-export async function fetchAudioItems(
-  libraryId: string,
-  options: { q?: string; offset?: number; limit?: number } = {},
-): Promise<ShelfPage> {
-  const { q, offset = 0, limit = 120 } = options;
+/** `sort` and `played` are the server's own parameters (internal/web/audio_http.go — sortAudioItems and
+ *  matchesPlayedFilter), not something this client filters: a podcast shelf is 1836 episodes, so hiding played
+ *  ones has to happen before paging, or the first page is still full of them. */
+export interface AudioShelfOptions {
+  q?: string | undefined;
+  offset?: number | undefined;
+  limit?: number | undefined;
+  sort?: "title" | "recent" | "oldest" | undefined;
+  played?: "played" | "unplayed" | "continue" | undefined;
+}
+
+export async function fetchAudioItems(libraryId: string, options: AudioShelfOptions = {}): Promise<ShelfPage> {
+  const { q, offset = 0, limit = 120, sort, played } = options;
   const params = new URLSearchParams({ library: libraryId, limit: String(limit), offset: String(offset) });
   if (q !== undefined && q !== "") params.set("q", q);
+  if (sort !== undefined) params.set("sort", sort);
+  if (played !== undefined) params.set("played", played);
   const envelope = await requestEnvelope<unknown>(`/api/audio?${params}`);
   const items = z.array(audioItemSchema).parse(envelope.data).map(toShelfAudioItem);
   return { items, total: envelope.total };

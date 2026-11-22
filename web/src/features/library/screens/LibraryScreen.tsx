@@ -38,6 +38,24 @@ const STATUS_CHIPS = [
   { id: "unread", label: "Unread" },
 ];
 
+/** Podcasts have a listening state, not a reading one — "In Progress/Unread" would be the wrong words for an
+ *  episode, and "Played" is the one that matters when a show has years of back catalogue. All four map onto the
+ *  server's own `played=` parameter (internal/web/audio_http.go's matchesPlayedFilter). */
+const PODCAST_STATUS_CHIPS = [
+  { id: "all", label: "All" },
+  { id: "continue", label: "Playing" },
+  { id: "unplayed", label: "Unplayed" },
+  { id: "played", label: "Played" },
+];
+
+/** Ordering for audio shelves. "Newest"/"Oldest" are by publish/modified date (sortAudioItems' recent/oldest),
+ *  which is the only sane way into a show with a thousand episodes: oldest first is how you start at the beginning. */
+const AUDIO_SORT_ITEMS = [
+  { id: "sort-title", label: "Title", section: "Order" },
+  { id: "sort-recent", label: "Newest first", section: "Order" },
+  { id: "sort-oldest", label: "Oldest first", section: "Order" },
+];
+
 const BOOK_VIEW_MENU_ITEMS = [
   { id: "books", label: "All books", section: "Show" },
   { id: "series", label: "Series", section: "Show" },
@@ -136,6 +154,11 @@ export function LibraryScreen() {
   const [searchText, setSearchText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  // Podcast listening state and audio ordering (kevin, 22 Nov: "playing, unplayed, all pills ... and by title,
+  // newest and oldest ... so u can start from the first ones"). Local state like `status`, deliberately not in the
+  // URL: both are filters over one shelf, not a place the back button should ever need to return to.
+  const [podcastStatus, setPodcastStatus] = useState<"all" | "continue" | "unplayed" | "played">("all");
+  const [audioSort, setAudioSort] = useState<"title" | "recent" | "oldest">("title");
   const aiEnabled = useAiEnabled();
 
   // Debounced: the server's ?q= is a real query, so typing shouldn't fire one request per keystroke.
@@ -160,6 +183,8 @@ export function LibraryScreen() {
   // Series/Authors (/api/audio-groups — internal/web/android_audio.go's androidAudioGroupingAllowed is the one
   // place that says which group_type values a library kind accepts). Podcasts and video have no grouping yet.
   const audioGroupable = activeLibrary?.kind === "music" || activeLibrary?.kind === "audiobooks";
+  const isPodcasts = activeLibrary?.kind.toLowerCase() === "podcasts";
+  const isAudioShelf = activeLibrary !== undefined && shelfSource(activeLibrary.kind) === "audio";
 
   const view = search.view ?? (catalogueShelf ? "books" : "tracks");
   // Drilled into one series/author: the *group list* is no longer what this screen is, its books are. This has to
@@ -244,14 +269,17 @@ export function LibraryScreen() {
   const authorsQuery = useGroups("authors", grouped && view === "authors" ? shelfId : undefined);
   const groups = view === "authors" ? authorsQuery : seriesQuery;
 
-  const viewMenuItems =
-    !activeIsShelvable || !(catalogueShelf || audioGroupable)
-      ? LAYOUT_ONLY_MENU_ITEMS
-      : catalogueShelf
-        ? BOOK_VIEW_MENU_ITEMS
-        : activeLibrary?.kind === "music"
-          ? MUSIC_VIEW_MENU_ITEMS
-          : AUDIOBOOK_VIEW_MENU_ITEMS;
+  const browseMenuItems = !activeIsShelvable || !(catalogueShelf || audioGroupable)
+    ? LAYOUT_ONLY_MENU_ITEMS
+    : catalogueShelf
+      ? BOOK_VIEW_MENU_ITEMS
+      : activeLibrary?.kind === "music"
+        ? MUSIC_VIEW_MENU_ITEMS
+        : AUDIOBOOK_VIEW_MENU_ITEMS;
+  // Ordering is offered where it changes something: every audio shelf, podcasts included (which have no browse
+  // mode at all, so before this their menu was layout-only).
+  const viewMenuItems = isAudioShelf ? [...browseMenuItems, ...AUDIO_SORT_ITEMS] : browseMenuItems;
+  const activeMenuIds = isAudioShelf ? [view, layout, `sort-${audioSort}`] : [view, layout];
 
   // Switching shelf or view drops any open drill-down: "Ancient Egypt" only means something inside Books → Series.
   // Each shelf keeps its OWN remembered view/layout (readLibraryView), not whichever shelf was visited last overall
@@ -269,6 +297,10 @@ export function LibraryScreen() {
   function selectBrowseOrLayout(id: string) {
     if (id === "grid" || id === "list") {
       updateSearch({ layout: id });
+      return;
+    }
+    if (id.startsWith("sort-")) {
+      setAudioSort(id.slice("sort-".length) as "title" | "recent" | "oldest");
       return;
     }
     selectView(id);
@@ -314,9 +346,16 @@ export function LibraryScreen() {
                     {view === "books" && search.group === undefined && catalogueShelf && (
                       <FilterChips items={STATUS_CHIPS} activeId={status} onSelect={(id) => setStatus(id as StatusFilter)} />
                     )}
+                    {isPodcasts && search.group === undefined && (
+                      <FilterChips
+                        items={PODCAST_STATUS_CHIPS}
+                        activeId={podcastStatus}
+                        onSelect={(id) => setPodcastStatus(id as typeof podcastStatus)}
+                      />
+                    )}
                   </div>
                   <IconButton icon={Search} label="Search" onClick={() => setSearchOpen(true)} />
-                  <Menu label="Browse and layout" icon={Layers} items={viewMenuItems} activeIds={[view, layout]} onSelect={selectBrowseOrLayout} />
+                  <Menu label="Browse and layout" icon={Layers} items={viewMenuItems} activeIds={activeMenuIds} onSelect={selectBrowseOrLayout} />
                   {aiEnabled && <IconButton icon={Sparkles} label="Ask the AI about this library" onClick={() => void navigate({ to: "/lyana" })} />}
                 </>
               )}
@@ -372,6 +411,7 @@ export function LibraryScreen() {
               q={searchQuery}
               layout={layout}
               noun={noun}
+              audio={{ sort: audioSort, played: podcastStatus === "all" ? undefined : podcastStatus }}
             />
           ) : !grouped ? (
             <Stack gap={16}>

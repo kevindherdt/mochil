@@ -19,7 +19,7 @@ import { Async, Button, BookCard, Inline, MediaGrid, MediaList, MusicCard } from
 import { kindMeta } from "./kinds";
 import type { ShelfSource } from "./kinds";
 import type { ShelfItem } from "./api/media";
-import { useShelfMedia } from "./useShelfMedia";
+import { useShelfMedia, type ShelfAudioFilter } from "./useShelfMedia";
 import { usePlayer } from "../player/PlayerContext";
 
 export interface MediaShelfProps {
@@ -33,10 +33,12 @@ export interface MediaShelfProps {
   layout: "grid" | "list";
   /** "titles", "albums", "audiobooks" — the empty state names what the shelf holds. */
   noun: string;
+  /** Audio shelves only: the server-side ordering and played filter (podcasts, audiobooks). */
+  audio?: ShelfAudioFilter;
 }
 
-export function MediaShelf({ libraryId, kind, source, card, q, layout, noun }: MediaShelfProps) {
-  const shelf = useShelfMedia(libraryId, source, q);
+export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, audio }: MediaShelfProps) {
+  const shelf = useShelfMedia(libraryId, source, q, audio);
   const icon = kindMeta(kind).icon;
   const navigate = useNavigate();
   const player = usePlayer();
@@ -67,6 +69,9 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun }: M
                   title: item.title,
                   subtitle: [item.subtitle, item.formatLabel].filter((part) => part !== undefined && part !== "").join(" · "),
                   coverUrl: item.coverUrl,
+                  // A podcast episode is long-form and is resumed like a book, so the list shows the same bar.
+                  progress: item.progress,
+                  finished: item.finished,
                   onClick: () => open(item),
                 }))}
               />
