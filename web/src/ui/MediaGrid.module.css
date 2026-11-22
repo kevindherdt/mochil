@@ -1,31 +1,26 @@
 /* MediaGrid — the single card-grid rule (plan §4.3, ui-overhaul-plan.md "Grid: 4 columns at this width, 16–24px
    gutters"). Container queries, not @media (L7): a grid responds to how wide its own container is, not the
-   viewport, so the same component drops into a narrow phone sheet or a wide desktop panel and just works. */
+   viewport, so the same component drops into a narrow phone sheet or a wide desktop panel and just works.
+   auto-fill + a MIN/MAX pair (not a column-count breakpoint ladder) is deliberate: a fixed "5 columns past 1040px"
+   rule has no ceiling on CARD size — once `wide` Page removed the 960px page cap (22 Nov 2026), a 1440px+ desktop
+   monitor just stretched 5 columns to fill the extra space and the cards ballooned (Kevin: "on a big screen the
+   cards get very very big"). auto-fill picks however many tracks fit at the MIN width and only stretches each up
+   to the MAX, so a wider container adds more columns of roughly the same card size instead of growing existing
+   cards without bound — the fix generalises to any monitor width instead of needing another breakpoint added
+   every time someone has a bigger screen. */
 .grid {
   container-type: inline-size;
 }
 
 .inner {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 190px));
   gap: var(--space-12);
-}
-
-@container (min-width: 480px) {
-  .inner {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  justify-content: start;
 }
 
 @container (min-width: 760px) {
   .inner {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-24);
-  }
-}
-
-@container (min-width: 1040px) {
-  .inner {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
