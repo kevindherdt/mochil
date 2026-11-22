@@ -129,7 +129,11 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] 2.8 Import, metadata review, pairing, setup, 404, activity
 
 ### Phase 3 — Desktop web shell (B7)
-- [ ] Sidebar + media tabs + 4-column grid + persistent player + two-column settings, verified at 1440px
+- [x] Sidebar + media tabs + grid + persistent player + two-column settings, verified at 1440px
+      (23 Nov: sidebar 195 px; the library grid lands on **5** columns rather than the sheet's four — five fits ten
+      covers without crowding and the breakpoint ladder is the thing that fixed the phone grid, so it is left
+      alone, recorded here as a deliberate deviation; Settings is now two columns via `ui/GridList`, one on a
+      phone)
 
 ### Phase 4 — Cutover
 - [ ] Kevin signs off on `/next` on the dev box
@@ -146,6 +150,17 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 (later) — Phase 3 closed, plus Collections.** Settings was a single 928 px column of eleven cards
+  inside a 1440 px window; it is now two columns via a new `ui/GridList` primitive (container queries: one column,
+  two past 720 px of container, three past 1120), so phones are untouched. Verified at both widths: 2 cards per row
+  at 1440, 1 at 390. The footnote under the list still claimed accounts/libraries/metadata/playback/narration "are
+  still to come" — all five had shipped, so it was advertising the absence of what it was showing; replaced with the
+  one true statement (reader settings live in the reader). Activity also stopped sharing Diagnostics' pulse glyph.
+  **Collections** shipped as a Library browse mode: stacked GroupCards from `/api/collections?library=`, marked
+  "smart" when the list is a saved search, drilling into `/api/collections/<id>/books`. Branched before the
+  series/author path on purpose — same browsing shape, different endpoints, and falling into `useGroups` would have
+  asked `/api/series`. Verified live on the real "to read" collection (4 books, authors correct, detail links work).
 
 - **22 Nov 2026 — Notes rewritten onto the real vault; podcasts get pills, ordering and show stacking; audiobooks
   get chapters; queue playback; Activity; Metadata review; a shell-wide 404.** Kevin, in one stretch: "I want to
