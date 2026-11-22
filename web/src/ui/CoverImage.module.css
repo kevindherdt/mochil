@@ -4,10 +4,17 @@
 .cover {
   position: relative;
   width: 100%;
-  border-radius: var(--radius-12);
   overflow: hidden;
   background: var(--color-raised);
   container-type: inline-size;
+}
+
+.radius12 {
+  border-radius: var(--radius-12);
+}
+
+.radius8 {
+  border-radius: var(--radius-8);
 }
 
 .ratio2x3 {

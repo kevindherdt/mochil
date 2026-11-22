@@ -1,15 +1,18 @@
 /* MusicCard — deliberately different from Book/VideoCard (artwork scarcity: many tracks have no real album art,
-   so the artwork is square and plainer, no bookmark/progress chrome). Tokens only (L3). */
+   so the artwork is square and plainer, no bookmark/progress chrome). Same bordered surface card as the other
+   families so a mixed shelf reads as one library. Tokens only (L3). */
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   width: 100%;
   text-align: left;
-  background: none;
-  border: none;
-  padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-12);
+  padding: var(--space-8) var(--space-8) var(--space-12);
   font-family: inherit;
+  color: inherit;
   cursor: pointer;
 }
 
@@ -17,6 +20,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  padding: 0 var(--space-4);
+  min-height: 3.9em;
 }
 
 .title {

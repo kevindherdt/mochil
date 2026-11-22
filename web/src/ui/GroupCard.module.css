@@ -1,25 +1,60 @@
-/* GroupCard — one entry in the Series or Authors browse list: the group's representative cover, its name, and
-   how many books it holds. Deliberately the same shape as BookCard (cover → name → count) so a grouped shelf
-   reads as the same library, just organised differently. Tokens only (L3). */
+/* GroupCard — one entry in the Series or Authors browse list. Tokens only (L3).
+   A series reads as a STACK of covers, not a single book: one book cover labelled "Ancient Egypt · 7 books" looks
+   like a duplicate book card (that is exactly what Kevin saw on his phone), so two offset sheets sit behind the
+   front cover and the pile reads as "several books" before you read a single word. Authors keep a single cover.
+   Same bordered-surface card as BookCard so a grouped shelf is the same library, reorganised. */
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   width: 100%;
   text-align: left;
-  background: none;
-  border: none;
-  padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-12);
+  padding: var(--space-8) var(--space-8) var(--space-12);
   font-family: inherit;
+  color: inherit;
   cursor: pointer;
+}
+
+/* The pile: two thin "sheets" peeking out behind the cover's top edge, drawn in the raised surface colour so they
+   read as more covers in the stack rather than as chrome. */
+.stack {
+  position: relative;
+  padding-top: var(--space-8);
+}
+
+.sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  border-radius: var(--radius-8);
+  background: var(--color-raised);
+  border: 1px solid var(--color-line);
+}
+
+.sheetBack {
+  transform: scale(0.9);
+  opacity: 0.55;
+}
+
+.sheetMiddle {
+  transform: scale(0.95);
+  opacity: 0.8;
+}
+
+.front {
+  position: relative;
 }
 
 .textBlock {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-
-  /* Same reserved height as BookCard so the count line lands on one line across a row. */
+  padding: 0 var(--space-4);
   min-height: 3.9em;
 }
 

@@ -1,12 +1,16 @@
 /* PillRow — the top media-type switcher (ui-overhaul-plan.md §4 "Header, phone": 34px tall, 8px gaps, one
    scrolling line, active = filled accent). Tokens only (L3).
-   The pills scroll; anything passed as `trailing` does not. A trailing control has to stay reachable — while the
-   pills and the Select shared one scrolling box, the Select (the only way to switch between books/series/authors)
-   scrolled off the right edge on a 390px phone and was effectively unreachable until you dragged the pill row. */
+   The pills scroll; anything passed as `trailing` does not. A trailing control has to stay reachable — when the
+   pills and that control shared one scrolling box, the browse-by control scrolled off the right edge on a 390px
+   phone and was unreachable until you dragged the row.
+   The scroll box fades its right edge so a half-scrolled pill melts away instead of being sliced by a hard edge
+   right where the trailing button sits (Kevin: "a fade so the library pills on the top dont get cut off so hard
+   would look better"). Both `-webkit-mask-image` and `mask-image` are set: Chrome for Android only began
+   honouring the unprefixed property recently, and the prefixed one is what the phones in use actually paint. */
 .row {
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-12);
   min-width: 0;
 }
 
@@ -17,6 +21,12 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  padding-right: var(--space-4);
+
+  /* 44px ramp: long enough that a pill dissolves rather than ending in a visible sliver next to the button. */
+  /* stylelint-disable-next-line property-no-vendor-prefix -- Chrome for Android still paints only the prefixed form */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent 100%);
 }
 
 .scroll::-webkit-scrollbar {

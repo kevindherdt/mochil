@@ -1,15 +1,18 @@
-/* VideoCard — shared by Movies and TV (shelf-card parity). Cover with a bottom format-strip scrim, title in the
-   text block, one muted metadata line — no pill (unlike BookCard). Tokens only (L3). */
+/* VideoCard — shared by Movies and TV (shelf-card parity). Bordered surface card with an inset poster, a bottom
+   format-strip scrim, then title + one muted metadata line — no pill. Same container as BookCard/GroupCard so a
+   mixed shelf looks like one library (mock-ups: bordered card containers, not bare poster tiles). Tokens only (L3). */
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   width: 100%;
   text-align: left;
-  background: none;
-  border: none;
-  padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-12);
+  padding: var(--space-8) var(--space-8) var(--space-12);
   font-family: inherit;
+  color: inherit;
   cursor: pointer;
 }
 
@@ -17,6 +20,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  padding: 0 var(--space-4);
+  min-height: 3.9em;
 }
 
 .title {

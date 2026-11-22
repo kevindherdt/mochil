@@ -4,8 +4,8 @@
 import { useState } from "react";
 import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys, themeLabels } from "../lib/tokenMeta";
 import { useTheme } from "../lib/useTheme";
-import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, Select, GroupCard, type AsyncQueryLike } from "../ui";
-import { BookOpen, Headphones, Clapperboard, Music2, BookImage, MoreHorizontal, Layers, UserRound } from "lucide-react";
+import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, Menu, GroupCard, type AsyncQueryLike } from "../ui";
+import { BookOpen, Headphones, Clapperboard, Music2, BookImage, MoreHorizontal, Layers, UserRound, LayoutList } from "lucide-react";
 
 /** A deterministic, offline placeholder cover — no network dependency, no asset pipeline needed yet, same output
     every render so Playwright screenshots of /__gallery don't flake on a CDN. Real screens read real cover URLs
@@ -55,6 +55,13 @@ export function GalleryPage() {
   const [asyncState, setAsyncState] = useState<"loading" | "error" | "empty" | "loaded">("loading");
   const [activePill, setActivePill] = useState("books");
   const [activeChip, setActiveChip] = useState("all");
+  const [menuView, setMenuView] = useState("books");
+
+  const VIEW_OPTIONS = [
+    { id: "books", label: "All books" },
+    { id: "series", label: "Series" },
+    { id: "authors", label: "Authors" },
+  ];
 
   const pillItems = [
     { id: "books", label: "Books", icon: BookOpen },
@@ -195,23 +202,12 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="select">
-            <Heading size="18">Select — native control in the pill row's trailing slot</Heading>
+            <Heading size="18">Menu — compact icon trigger for browse-by (pinned at the pill row's end)</Heading>
             <PillRow
               items={pillItems}
               activeId={activePill}
               onSelect={setActivePill}
-              trailing={
-                <Select
-                  label="Browse by"
-                  value="books"
-                  options={[
-                    { value: "books", label: "All books" },
-                    { value: "series", label: "Series" },
-                    { value: "authors", label: "Authors" },
-                  ]}
-                  onChange={() => {}}
-                />
-              }
+              trailing={<Menu label="Browse by" icon={LayoutList} items={VIEW_OPTIONS} activeId={menuView} onSelect={setMenuView} />}
             />
           </section>
 

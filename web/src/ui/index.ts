@@ -19,5 +19,5 @@ export * from "./MusicCard";
 export * from "./TextField";
 export * from "./PillRow";
 export * from "./FilterChips";
-export * from "./Select";
+export * from "./Menu";
 export * from "./GroupCard";

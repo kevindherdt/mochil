@@ -18,6 +18,22 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* The header band: outside the scroll area, so a screen's toolbar stays put while the grid scrolls under it.
+   Empties to zero height on screens that don't declare one; padding comes from the same gutter as Page. */
+.header {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-16) var(--space-16) 0;
+  box-sizing: border-box;
+  background: var(--color-bg);
+}
+
+.header:empty {
+  padding: 0;
+}
+
 .dock {
   position: sticky;
   bottom: var(--dock-bottom, 0);

@@ -46,6 +46,7 @@ export function BookCard({
         src={coverUrl}
         alt=""
         ratio="2x3"
+        radius="8"
         kindIcon={kindIcon}
         progress={finished ? undefined : progress}
         finished={finished}

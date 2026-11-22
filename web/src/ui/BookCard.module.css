@@ -1,15 +1,21 @@
 /* BookCard — shared by books, audiobooks, light novels and Storyteller (shelf-card parity: those four shelves
-   use the same card). Tokens only (L3). */
+   use the same card). Tokens only (L3).
+   The card is a bordered surface with an inset poster and a padded text block, per the mock-ups (desktop sheet:
+   "rounded card containers with subtle dark-fill backgrounds and thin borders — not bare poster tiles … a padded
+   metadata area below"). Before this, a card was a bare cover with text floating under it, which is what made the
+   real library look loose next to the sheets. */
 .card {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
   width: 100%;
   text-align: left;
-  background: none;
-  border: none;
-  padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-12);
+  padding: var(--space-8) var(--space-8) var(--space-12);
   font-family: inherit;
+  color: inherit;
   cursor: pointer;
 }
 
@@ -17,11 +23,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  padding: 0 var(--space-4);
 
   /* Every card in a row keeps the same text-block height (title clamped to 2 lines + author) so the author line
-     lands on one line across the row. Was 4.6em while a tag pill was still part of the card — the pill is gone
-     (kind is an icon on the artwork now), so the reserved height shrinks with it instead of leaving a band of
-     dead space under every card. */
+     lands on one line across the row. */
   min-height: 3.9em;
 }
 

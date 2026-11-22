@@ -20,7 +20,7 @@ export interface MusicCardProps {
 export function MusicCard({ title, artist, coverUrl, formatLabel, kindIcon, onClick }: MusicCardProps) {
   return (
     <button type="button" className={styles.card} onClick={onClick}>
-      <CoverImage src={coverUrl} alt="" ratio="1x1" formatLabel={formatLabel} kindIcon={kindIcon} />
+      <CoverImage src={coverUrl} alt="" ratio="1x1" radius="8" formatLabel={formatLabel} kindIcon={kindIcon} />
       <div className={styles.textBlock}>
         <p className={styles.title}>{title}</p>
         <p className={styles.artist}>{artist}</p>

@@ -1,10 +1,15 @@
 // AppShell — the only place that positions chrome (plan §3, §4.2). Picks PhoneShell or DesktopShell from
-// useShellVariant and renders Dock/Sidebar + PlayerSlot around whatever screen the router gives it.
-import type { ReactNode } from "react";
+// useShellVariant and renders the header band + Dock/Sidebar + PlayerSlot around whatever screen the router gives it.
+//
+// The header band is a sibling of the scrolling region, not part of it: a screen's toolbar (the library pills,
+// the browse-by menu) has to stay put while the grid scrolls. Screens fill it with <ScreenHeader>; the shell owns
+// the element, the position and the fact that it never scrolls.
+import { useState, type ReactNode } from "react";
 import { useVisibleViewport } from "../lib/useVisibleViewport";
 import { useShellVariant } from "./ShellVariant";
 import { Dock } from "./Dock";
 import { Sidebar } from "./Sidebar";
+import { HeaderSlotContext } from "./headerSlot";
 import styles from "./AppShell.module.css";
 
 export interface AppShellProps {
@@ -19,6 +24,11 @@ export interface AppShellProps {
 export function AppShell({ children, hermes = false, player }: AppShellProps) {
   useVisibleViewport();
   const variant = useShellVariant();
+  // State, not a ref: the slot element has to trigger a re-render once it exists, or a screen's portal would
+  // find nothing to render into on the first pass and never retry.
+  const [headerNode, setHeaderNode] = useState<HTMLDivElement | null>(null);
+
+  const header = <div className={styles.header} ref={setHeaderNode} />;
 
   if (variant === "desktop") {
     return (
@@ -27,7 +37,10 @@ export function AppShell({ children, hermes = false, player }: AppShellProps) {
           <Sidebar hermes={hermes} />
         </div>
         <div className={styles.desktopMain}>
-          <main className={styles.main}>{children}</main>
+          {header}
+          <HeaderSlotContext.Provider value={headerNode}>
+            <main className={styles.main}>{children}</main>
+          </HeaderSlotContext.Provider>
           {player}
         </div>
       </div>
@@ -36,7 +49,10 @@ export function AppShell({ children, hermes = false, player }: AppShellProps) {
 
   return (
     <div className={styles.shell}>
-      <main className={styles.main}>{children}</main>
+      {header}
+      <HeaderSlotContext.Provider value={headerNode}>
+        <main className={styles.main}>{children}</main>
+      </HeaderSlotContext.Provider>
       {player}
       <div className={styles.dock}>
         <Dock hermes={hermes} />

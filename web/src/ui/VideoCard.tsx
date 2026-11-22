@@ -24,6 +24,7 @@ export function VideoCard({ title, meta, coverUrl, formatLabel, progress, saved,
         src={coverUrl}
         alt=""
         ratio="2x3"
+        radius="8"
         formatLabel={formatLabel}
         progress={progress}
         topRight={

@@ -23,11 +23,15 @@ export interface CoverImageProps {
   finished?: boolean | undefined;
   /** A one-line format/status string on a bottom scrim, e.g. "FLAC" or "4K HDR · Direct Play". */
   formatLabel?: string | undefined;
+  /** Corner step for the artwork. Cards that sit on their own surface use 8 (an inset poster inside a bordered
+      card); a bare artwork tile uses 12 (the mockups round posters at 12 at the card's own edge). */
+  radius?: "8" | "12";
 }
 
-export function CoverImage({ src, alt, ratio = "2x3", topRight, kindIcon: KindIcon, progress, finished, formatLabel }: CoverImageProps) {
+export function CoverImage({ src, alt, ratio = "2x3", topRight, kindIcon: KindIcon, progress, finished, formatLabel, radius = "12" }: CoverImageProps) {
+  const radiusClass = radius === "8" ? styles.radius8 : styles.radius12;
   return (
-    <div className={`${styles.cover} ${ratio === "2x3" ? styles.ratio2x3 : styles.ratio1x1}`}>
+    <div className={`${styles.cover} ${radiusClass} ${ratio === "2x3" ? styles.ratio2x3 : styles.ratio1x1}`}>
       <img className={styles.image} src={src} alt={alt} loading="lazy" />
       {KindIcon && (
         <span className={styles.kindIcon} aria-hidden="true">

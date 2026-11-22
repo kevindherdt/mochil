@@ -6,8 +6,9 @@
 // docs/rewrite-progress.md): FilterChips (needs a backend ?status=), pagination of the book grid itself,
 // video/music card families, and remembering the last-viewed shelf and view.
 import { useState } from "react";
-import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, BookCard, GroupCard, Select, Async } from "../../../ui";
-import { Layers, UserRound } from "lucide-react";
+import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, BookCard, GroupCard, Menu, Async } from "../../../ui";
+import { ScreenHeader } from "../../../shell/ScreenHeader";
+import { LayoutList, UserRound } from "lucide-react";
 import { useLibraries } from "../useLibraries";
 import { useBooks } from "../useBooks";
 import { useGroups } from "../useGroups";
@@ -17,9 +18,9 @@ type ShelfView = "books" | "series" | "authors";
 type GroupView = "series" | "authors";
 
 const VIEW_OPTIONS = [
-  { value: "books", label: "All books" },
-  { value: "series", label: "Series" },
-  { value: "authors", label: "Authors" },
+  { id: "books", label: "All books" },
+  { id: "series", label: "Series" },
+  { id: "authors", label: "Authors" },
 ];
 
 export function LibraryScreen() {
@@ -56,32 +57,37 @@ export function LibraryScreen() {
   }
 
   return (
-    <Page>
-      <Stack gap={16}>
-        <Async query={librariesQuery} empty={(items) => items.length === 0} emptyMessage="No libraries configured yet.">
-          {() => (
-            <PillRow
-              items={libraries.map((library) => ({ id: library.id, label: library.name, icon: kindMeta(library.kind).icon }))}
-              activeId={activeId}
-              onSelect={selectLibrary}
-              trailing={activeIsBookFamily ? <Select label="Browse by" options={VIEW_OPTIONS} value={view} onChange={(event) => selectView(event.target.value)} /> : undefined}
-            />
+    <>
+      <ScreenHeader>
+        <Stack gap={8}>
+          <Async query={librariesQuery} empty={(items) => items.length === 0} emptyMessage="No libraries configured yet.">
+            {() => (
+              <PillRow
+                items={libraries.map((library) => ({ id: library.id, label: library.name, icon: kindMeta(library.kind).icon }))}
+                activeId={activeId}
+                onSelect={selectLibrary}
+                trailing={activeIsBookFamily ? <Menu label="Browse by" icon={LayoutList} items={VIEW_OPTIONS} activeId={view} onSelect={selectView} /> : undefined}
+              />
+            )}
+          </Async>
+
+          {drill && (
+            <Inline gap={8} align="center">
+              <Button variant="secondary" onClick={() => setDrill(undefined)}>
+                ← All {drill.view}
+              </Button>
+              <Text size="13" muted>{drill.name}</Text>
+            </Inline>
           )}
-        </Async>
+        </Stack>
+      </ScreenHeader>
 
-        {drill && (
-          <Inline gap={8} align="center">
-            <Button variant="secondary" onClick={() => setDrill(undefined)}>
-              ← All {drill.view}
-            </Button>
-            <Text size="13" muted>{drill.name}</Text>
-          </Inline>
-        )}
-
-        {activeLibrary && !activeIsBookFamily ? (
-          <Text muted>
-            {activeLibrary.name} isn't built yet — {unbuiltReason(activeLibrary.kind)}.
-          </Text>
+      <Page>
+        <Stack gap={16}>
+          {activeLibrary && !activeIsBookFamily ? (
+            <Text muted>
+              {activeLibrary.name} isn't built yet — {unbuiltReason(activeLibrary.kind)}.
+            </Text>
         ) : !grouped ? (
           <Async query={booksQuery} empty={(items) => items.length === 0} emptyMessage={drill ? "This group has no books." : "No books in this shelf yet."}>
             {(items) => (
@@ -116,7 +122,8 @@ export function LibraryScreen() {
                       name={group.name}
                       count={group.count}
                       coverUrl={group.cover_url}
-                      kindIcon={view === "series" ? Layers : UserRound}
+                      stack={view === "series"}
+                      kindIcon={view === "authors" ? UserRound : undefined}
                       onClick={() => setDrill({ view: view === "series" ? "series" : "authors", name: group.name })}
                     />
                   ))}
@@ -132,7 +139,8 @@ export function LibraryScreen() {
             )}
           </Stack>
         )}
-      </Stack>
-    </Page>
+        </Stack>
+      </Page>
+    </>
   );
 }

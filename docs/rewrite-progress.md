@@ -141,6 +141,40 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — Cards became cards, series became stacks, and the library bar stopped scrolling away.** Three
+  rounds of Kevin looking at his own phone, each finding something a build could not:
+  **1. "It doesnt look really good make sure to use the mockup folder to see the right way to show it".** The
+  mock-ups (desktop sheet, read directly) describe the grid as *"rounded card containers with subtle dark-fill
+  backgrounds and thin borders — not bare poster tiles … a padded metadata area below"*. My cards were bare covers
+  with text floating underneath: the anatomy matched, the container did not, which is why the real library looked
+  loose next to the sheets. All four card families now sit on `--color-surface` with a `--color-line` hairline,
+  radius 12, 8px padding and an inset poster (radius 8), text block padded inside. Grid gap 16 → 12 (the plan's
+  own phone number).
+  **2. Series cards looked like duplicate books.** A single cover labelled "Ancient Egypt · 7 books" reads as one
+  more book. `GroupCard` now draws a *stack*: two offset sheets behind the front cover, so a series is visibly
+  several books before you read a word. Authors stay a single cover.
+  **3. "the icon for list/cover view collides right now and should be improved" + "a fade so the library pills on
+  the top dont get cut off so hard".** Two separate causes, both fixed:
+  - The browse-by control was a wide native select ("All books ▾") glued to the pill row, squeezing the pills into
+    a sliced stub. Replaced with a compact 34px square `Menu` trigger (mock-ups end the media row with exactly
+    that), which also freed ~90px of row.
+  - The scroll box's fade was too short (28px) and, more importantly, only the *unprefixed* `mask-image` was set —
+    Chrome for Android still paints the `-webkit-` form, so the fade may not have appeared at all on his phone.
+    Now 44px, both properties, and the row gap is 12px so a pill can't sit flush against the button.
+  **4. "scrolling down loses the upper pills instead of it staying there."** The real architectural miss: `main`
+  is the scroll container, so a toolbar rendered inside `<Page>` scrolls with the content. `position: sticky` in a
+  feature screen is exactly what law L1 forbids — correctly, since the shell is supposed to own chrome. So the
+  shell grew a **header band** (`shell/AppShell`), a sibling of the scrolling region, and screens fill it through
+  `<ScreenHeader>` (a portal into that element). The shell owns the element and the fact that it never scrolls; the
+  screen still decides what the bar contains. Screens with nothing to pin get a zero-height band (measured on
+  `/settings/about`).
+  **Verified live on the dev box at 390×844, signed in:** the pill row sits at y=24 and stays at y=24 with
+  `main.scrollTop = 600`; the pills fade into the right edge with the square trigger clear of them; the open menu
+  renders above the grid, not clipped; cards carry the bordered container on Books, Series and Authors; `/discover`
+  and `/settings/about` still render with an empty header band.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test` (6 lint-fixture checks, 5 vitest tests). Bundle 142 KB gz.
+
 - **22 Nov 2026 — Group by series and by author, and the landing-shelf fix.** Kevin: *"Proceed, not
   sure if landing on notes by default is the best tho i would much prefer libraries and books as first or
   discover"* — so the notes vault is now out of the library switcher entirely (`isNoteShelf`, matching the
