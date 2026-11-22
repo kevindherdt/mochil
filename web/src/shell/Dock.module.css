@@ -1,9 +1,9 @@
 /* Dock — the phone nav's five places (ui-overhaul-plan.md: "icon over label, flat, no top border"). Tokens only
    (L3). Lives in shell/ so it may size itself against --chrome-dock-height-phone (L1's shell/ allowlist).
-   Measured against the mock-up: 64px bar, 20px glyphs, 10px labels at regular weight. Ours had an 18px glyph barely
-   larger than its own label at medium weight, which is what made the bar read tight and heavy rather than airy.
-   The mock-up also splits the active state into two colours — mint glyph, white label — where this painted both
-   mint and flattened the hierarchy into one loud item. */
+   A 54px bar with 17px glyphs and 10px labels. The mock-up's air comes from a small glyph over a small label, not
+   from a tall bar — the 64px version left a visible band of dead space above and below the pair, which is what
+   "pretty large vertically" meant. The mock-up also splits the active state into two colours — mint glyph, white
+   label — where this painted both mint and flattened the hierarchy into one loud item. */
 .dock {
   display: flex;
   height: 100%;
