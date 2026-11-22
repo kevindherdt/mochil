@@ -20,6 +20,9 @@ export interface BookCardProps {
   /** 0–1 reading progress. Omit (or pass `finished`) when there's nothing to show. */
   progress?: number | undefined;
   finished?: boolean | undefined;
+  /** A short label printed on the artwork: "1080p" for a film, "FLAC" for a track. It replaces the progress
+      strip while it's set, the same rule CoverImage already applies for MusicCard. */
+  formatLabel?: string | undefined;
   /** Audio edition exists (narrated/Whispersync) — shown as a small headphones badge, top-right. */
   hasAudio?: boolean;
   saved?: boolean;
@@ -35,6 +38,7 @@ export function BookCard({
   seriesIndex,
   progress,
   finished,
+  formatLabel,
   hasAudio,
   saved,
   onToggleSave,
@@ -50,6 +54,7 @@ export function BookCard({
         kindIcon={kindIcon}
         progress={finished ? undefined : progress}
         finished={finished}
+        formatLabel={formatLabel}
         topRight={
           <>
             {seriesIndex !== undefined && <span style={{ fontSize: "var(--font-size-11)", color: "#fff" }}>Vol. {seriesIndex}</span>}

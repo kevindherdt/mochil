@@ -74,6 +74,30 @@ export function isBookFamily(kind: string): boolean {
   return cardFamily(kind) === "book";
 }
 
+/** Which endpoint a shelf's items come from. This is *not* the same question as which card draws them: audiobooks
+ *  are a book card over the audio store (410 files, 0 catalogue rows), while movies are a book card over the video
+ *  store. Getting this wrong is what made Music claim to be empty — /api/books knows nothing about audio. */
+export type ShelfSource = "catalogue" | "audio" | "videos" | "shows";
+
+export function shelfSource(kind: string): ShelfSource {
+  switch (kind.toLowerCase()) {
+    case "audiobooks":
+    case "audio":
+    case "music":
+    case "podcasts":
+      return "audio";
+    case "movies":
+      return "videos";
+    // A series library is a list of shows, not of 40 loose episodes.
+    case "tv":
+    case "anime":
+    case "video":
+      return "shows";
+    default:
+      return "catalogue";
+  }
+}
+
 /** Whether this screen can browse the shelf at all (everything except a notes vault). */
 export function isShelvable(kind: string): boolean {
   return cardFamily(kind) !== "none";

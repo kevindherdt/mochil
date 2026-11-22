@@ -10,7 +10,9 @@
     "lint": "eslint . && stylelint \"src/**/*.css\"",
     "lint:fixtures": "node scripts/check-lint-fixtures.mjs",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install --with-deps chromium firefox webkit"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",

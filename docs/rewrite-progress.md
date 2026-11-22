@@ -141,6 +141,36 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — Correction, then the real fix: the video and music shelves were never empty; I was reading the
+  wrong endpoint.** Kevin: *"normally there is movies and tv series and podcasts and music and so forth in the
+  libraries, why u say theyre empty?"* — he was right and my previous entry was wrong. `/api/libraries` counts them
+  all (music 1388, audiobooks 410, podcasts 129, anime 92, tv 40, movies 4). What actually returns zero is
+  **`/api/books?library=music`** — the catalogue endpoint, which knows nothing about the video and audio stores.
+  Every one of those shelves has its own endpoint: `/api/videos` (films), `/api/video-shows` (shows — 3 for TV, 3 for
+  anime, with season counts and watched/in-progress counts), `/api/audio` (tracks and episodes, `limit`≤500 +
+  `offset` + `q` + `show` + `group`). So the "not built yet" and then "No albums in this shelf yet." messages were
+  both describing my own bad request, on shelves holding thousands of real items. Lesson recorded where it belongs:
+  **a shelf's card family and its data source are two different questions.** `kinds.ts` now has both —
+  `cardFamily()` (book/video/music) and `shelfSource()` (catalogue/audio/videos/shows) — and audiobooks prove they
+  differ: 410 audio files, zero catalogue rows, drawn with the *book* card.
+  New `api/media.ts` (zod, `looseObject` on the deep video structures so a richer response can't break a card) and
+  `useShelfMedia` (offset paging, ends on `X-Total-Count` rather than "short page", so a shelf that is an exact
+  multiple of 120 doesn't look finished). `MediaShelf` renders them; `BookCard` gained a `formatLabel` so a film can
+  print its real probed resolution (1080p/720p) and a track its container (FLAC/MP3) on the artwork — no tag pill.
+  Series/Authors groupings and the reading-status chips are hidden for non-catalogue shelves, because `/api/series`
+  and the status filter are catalogue questions; showing them would promise an answer the endpoint can't give.
+  **Verified live against all six shelves**: Movies 4 cards ("1080p · Meet the Parents · 2000"), TV Series 3 shows,
+  Anime 3 shows ("Baki Hanma · 2021 · 2 seasons"), Music 120 FLAC tracks, Podcasts 120, Audiobooks 120 MP3 with the
+  author line, Books unchanged at 120. Search wired per shelf (`?q=mouse` on TV → 1 show), and Show more on Music
+  took 120 → 240.
+  **Second gate, new and proven (L8).** `web/e2e/shell.spec.ts` + `playwright.config.ts`: chromium, firefox and
+  webkit at 390×844, hermetic on the contract fixtures (a 60-book shelf generated from `contracts/api/books.json`'s
+  shape, since the fixture itself holds two books and can't scroll). Five assertions, 15/15 green: dock bottom flush
+  with the viewport and unmoved after a scroll, document itself never scrolls, chrome band unmoved, nothing
+  overflows sideways, last card clear of the dock, dock height == the token. **Proven to fire**: removing the
+  shell's `overflow: hidden` and `main`'s `overflow-y: auto` (the exact Firefox-Android symptom) turned the dock
+  test red; restoring them turned it green. `npm run test:e2e`.
+
 - **22 Nov 2026 — Video and music shelves browse too. "Isn't built yet" is down to the notes vault.** The library
   screen knew one card family, so 5 of 12 configured shelves (Movies, TV Series, Anime, Music, Podcasts) rendered
   "isn't built yet". Both card types already existed; what was missing was the rule that decides which one a shelf

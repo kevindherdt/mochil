@@ -7,14 +7,15 @@
 // video/music card families, and remembering the last-viewed shelf and view.
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, MediaList, BookCard, MusicCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
+import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
 import { ScreenHeader } from "../../../shell/ScreenHeader";
 import { Layers, Search, Sparkles, UserRound, X } from "lucide-react";
 import { useLibraries } from "../useLibraries";
 import { useBooks } from "../useBooks";
+import { MediaShelf } from "../MediaShelf";
 import { useGroups } from "../useGroups";
 import { useAiEnabled } from "../../../lib/useModules";
-import { kindMeta, libraryIcon, cardFamily, isShelvable, isNoteShelf, unbuiltReason } from "../kinds";
+import { kindMeta, libraryIcon, cardFamily, isShelvable, isNoteShelf, shelfSource, unbuiltReason } from "../kinds";
 import { displayTitle, displaySeriesIndex } from "../titles";
 
 type ShelfView = "books" | "series" | "authors";
@@ -68,10 +69,20 @@ export function LibraryScreen() {
   const activeIsShelvable = family !== "none";
   /** Music shelves browse as one grid of square artwork — the series/author groupings are a book idea and the
       endpoint would answer them for a music library with an empty list. */
-  const grouped = view !== "books" && drill === undefined && family !== "music";
+  // Groupings (series/authors) are a catalogue idea: /api/series knows the book store, so offering it over an
+  // audio or video shelf promises a list the endpoint cannot answer.
+  const catalogueShelf = activeLibrary !== undefined && shelfSource(activeLibrary.kind) === "catalogue";
+  const grouped = view !== "books" && drill === undefined && catalogueShelf;
   /** What this shelf calls its items. A music shelf with "No books in this shelf yet." was telling a visible lie
       about what the reader was looking at — the card family is already known here, so the sentence uses it. */
-  const noun = family === "music" ? "albums" : family === "video" ? "titles" : "books";
+  const noun =
+    family === "music"
+      ? "albums"
+      : family === "video"
+        ? "titles"
+        : activeLibrary?.kind.toLowerCase() === "audiobooks"
+          ? "audiobooks"
+          : "books";
 
   const filter = {
     ...(drill?.view === "series" ? { series: drill.name } : {}),
@@ -140,7 +151,7 @@ export function LibraryScreen() {
               ) : (
                 <>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    {view === "books" && !drill && (
+                    {view === "books" && !drill && catalogueShelf && (
                       <FilterChips items={STATUS_CHIPS} activeId={status} onSelect={(id) => setStatus(id as StatusFilter)} />
                     )}
                   </div>
@@ -148,7 +159,7 @@ export function LibraryScreen() {
                   <Menu
                     label="Browse and layout"
                     icon={Layers}
-                    items={family === "music" ? VIEW_MENU_ITEMS.filter((item) => item.section === "Layout") : VIEW_MENU_ITEMS}
+                    items={catalogueShelf ? VIEW_MENU_ITEMS : VIEW_MENU_ITEMS.filter((item) => item.section === "Layout")}
                     activeIds={[view, layout]}
                     onSelect={selectBrowseOrLayout}
                   />
@@ -177,6 +188,18 @@ export function LibraryScreen() {
             <Text muted>
               {activeLibrary.name} isn't built yet — {unbuiltReason(activeLibrary.kind)}.
             </Text>
+        ) : activeLibrary !== undefined && shelfSource(activeLibrary.kind) !== "catalogue" ? (
+          /* Video and audio shelves: /api/videos, /api/video-shows and /api/audio. Their own component, because
+             the catalogue endpoints count 0 for a 1388-track music library (see api/media.ts). */
+          <MediaShelf
+            libraryId={activeLibrary.id}
+            kind={activeLibrary.kind}
+            source={shelfSource(activeLibrary.kind) as Exclude<ReturnType<typeof shelfSource>, "catalogue">}
+            card={family === "music" ? "music" : "book"}
+            q={searchQuery}
+            layout={layout}
+            noun={noun}
+          />
         ) : !grouped ? (
           <Stack gap={16}>
           <Async query={books.query} empty={(items) => items.length === 0} emptyMessage={
@@ -193,22 +216,7 @@ export function LibraryScreen() {
                           : `No ${noun} in this shelf yet.`) as string
               }>
             {(items) =>
-              family === "music" ? (
-                /* Square artwork, no progress chrome, format strip (FLAC etc.) on the artwork — plan B2's music
-                   card. Same grid geometry as the shelf so the two shelves line up when switching pills. */
-                <MediaGrid>
-                  {items.map((book) => (
-                    <MusicCard
-                      key={book.id}
-                      title={displayTitle(book)}
-                      artist={book.authors.join(", ") || "Unknown artist"}
-                      coverUrl={book.cover_url}
-                      formatLabel={book.format === undefined || book.format === "" ? undefined : book.format.toUpperCase()}
-                      kindIcon={kindMeta(book.library_kind).icon}
-                    />
-                  ))}
-                </MediaGrid>
-              ) : layout === "grid" ? (
+              layout === "grid" ? (
                 <MediaGrid>
                   {items.map((book) => (
                     <BookCard
