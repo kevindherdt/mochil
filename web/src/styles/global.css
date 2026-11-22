@@ -34,6 +34,11 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
+
+  /* The shell is `position: fixed` (AppShell.module.css) and fills the viewport itself; the page underneath it
+     should never scroll on its own account — if it did, a stray document scroll would fight the shell's own
+     keyboard-offset compensation instead of leaving it as the only thing that moves. */
+  overflow: hidden;
 }
 
 body {

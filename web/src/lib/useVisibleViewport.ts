@@ -15,6 +15,12 @@ export interface VisibleViewport {
   height: number;
   /** How many px of `innerHeight` at the bottom are hidden behind browser chrome (e.g. Firefox's nav bar). */
   hiddenBottom: number;
+  /** `visualViewport.offsetTop` — how far the visible viewport has scrolled down inside the layout viewport.
+      Android Chrome auto-scrolls the page to keep a focused input clear of the keyboard, and a `position:
+      fixed` element tracks the *layout* viewport, not the visual one — without compensating by this offset, the
+      whole shell visibly drifts away from the real viewport the moment the keyboard opens (reported live: the
+      dock and mini player ended up stacked mid-screen, above the keyboard, instead of pinned to its true edge). */
+  offsetTop: number;
 }
 
 function measure(): VisibleViewport {
@@ -22,20 +28,21 @@ function measure(): VisibleViewport {
   if (!vv) {
     // No visualViewport API (old WebKit, some embedded webviews): innerHeight is the best we have, and it is
     // exactly the legacy bug's blind spot — but with no API to do better, there is nothing more to read.
-    return { height: window.innerHeight, hiddenBottom: 0 };
+    return { height: window.innerHeight, hiddenBottom: 0, offsetTop: 0 };
   }
   const hiddenBottom = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
-  return { height: vv.height, hiddenBottom };
+  return { height: vv.height, hiddenBottom, offsetTop: vv.offsetTop };
 }
 
 /**
  * Tracks the real visible viewport (accounting for on-screen browser chrome and the virtual keyboard) and
- * publishes it as `--vvh` (height, px) and `--dock-bottom` (hidden-bottom offset, px) on `document.documentElement`.
- * `shell/` components read those two CSS vars; nothing else in the app should call this hook directly.
+ * publishes it as `--vvh` (height, px), `--dock-bottom` (hidden-bottom offset, px) and `--vv-offset-top` (the
+ * keyboard-scroll compensation above) on `document.documentElement`. `shell/` components read those three CSS
+ * vars; nothing else in the app should call this hook directly.
  */
 export function useVisibleViewport(): VisibleViewport {
   const [viewport, setViewport] = useState<VisibleViewport>(() =>
-    typeof window === "undefined" ? { height: 0, hiddenBottom: 0 } : measure(),
+    typeof window === "undefined" ? { height: 0, hiddenBottom: 0, offsetTop: 0 } : measure(),
   );
 
   useEffect(() => {
@@ -45,6 +52,7 @@ export function useVisibleViewport(): VisibleViewport {
       const root = document.documentElement;
       root.style.setProperty("--vvh", `${next.height}px`);
       root.style.setProperty("--dock-bottom", `${next.hiddenBottom}px`);
+      root.style.setProperty("--vv-offset-top", `${next.offsetTop}px`);
     };
     publish();
 

@@ -4,7 +4,7 @@
 // season's episode list comes straight from `/api/videos?library=&show=&season=` — already a direct filter, no
 // id-paging needed, unlike the show's own metadata (see api/mediaDetail.ts).
 import { useState } from "react";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, Clapperboard } from "lucide-react";
 import {
   Async,
@@ -25,7 +25,7 @@ export function ShowDetailScreen() {
     libraryId?: string;
     itemId?: string;
   };
-  const navigate = useNavigate();
+  const router = useRouter();
   const showQuery = useShowDetail(libraryId, itemId);
   const [season, setSeason] = useState<number | undefined>(undefined);
 
@@ -35,7 +35,7 @@ export function ShowDetailScreen() {
         <IconButton
           icon={ArrowLeft}
           label="Back"
-          onClick={() => void navigate({ to: "/library" })}
+          onClick={() => router.history.back()}
         />
         <Async query={showQuery}>
           {(show) => {

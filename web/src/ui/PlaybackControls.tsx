@@ -2,14 +2,9 @@
 // elapsed/total time above a progress line. Display-only progress (no drag-to-seek yet — AudioDetailScreen's
 // header documents that gap); -15/+15 are real seeks, wired to the one global <audio> element.
 import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { formatTime } from "./formatTime";
 import styles from "./PlaybackControls.module.css";
 
-function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.floor(seconds % 60);
-  return `${minutes}:${rest.toString().padStart(2, "0")}`;
-}
 
 export interface PlaybackControlsProps {
   isPlaying: boolean;

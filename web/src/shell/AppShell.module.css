@@ -6,7 +6,17 @@
 .shell {
   display: flex;
   flex-direction: column;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
   height: var(--vvh, 100dvh);
+
+  /* Android Chrome auto-scrolls the page to clear the keyboard from a focused input; `position: fixed` tracks
+     the layout viewport, not the visual one, so without this the whole shell drifts away from the real screen
+     the moment the keyboard opens (reported live: dock and mini player ended up stacked mid-screen). Translating
+     by the same offset the browser just scrolled by keeps the shell pinned to the visual viewport instead. */
+  transform: translateY(var(--vv-offset-top, 0));
   background: var(--color-bg);
   color: var(--color-text);
   overflow: hidden;

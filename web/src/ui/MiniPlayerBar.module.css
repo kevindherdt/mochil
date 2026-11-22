@@ -1,11 +1,13 @@
-/* MiniPlayer — the shell's docked bar, plan's "shell slots, not per-screen" slot. Sits between the scroll area
-   and the Dock as a normal flex child (AppShell.module.css positions the slot; this file only draws inside it). */
+/* MiniPlayerBar — the shell's docked bar, a slightly raised card sitting flush above the Dock (mock-up "small
+   music player look"). Kept to the dock-size slice's own rule (54px/17px glyphs, confirmed final 22 Nov): this
+   bar must not grow the app's vertical chrome any further, so it stays exactly as tall as its content needs —
+   cover, two lines of text and a thin progress line, nothing padded out for its own sake. */
 .bar {
   display: flex;
   align-items: center;
   gap: var(--space-8);
   padding: var(--space-8) var(--space-16);
-  background: var(--color-surface);
+  background: var(--color-raised);
   border-top: 1px solid var(--color-line);
 }
 

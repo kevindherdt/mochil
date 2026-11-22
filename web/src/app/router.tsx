@@ -9,6 +9,7 @@ import {
   Link,
   Outlet,
 } from "@tanstack/react-router";
+import { z } from "zod";
 import { AppShell } from "../shell/AppShell";
 import { MiniPlayer } from "../features/player/MiniPlayer";
 import { GalleryPage } from "../gallery/GalleryPage";
@@ -49,9 +50,23 @@ const homeRoute = createRoute({
   },
 });
 
+// The Library screen's own state (which shelf, which browse mode, which group drilled into) lives in the URL,
+// not in useState: a `useState` reset to its default on every mount, so pressing the phone's back button after
+// opening a track landed back on whichever shelf rendered first (Books) instead of the one actually being
+// browsed (Kevin: "clicking to play a song and pressing the back button opens the book library instead of the
+// music library i was at"). The browser's own history now carries this, so back/forward restores it for free.
+const librarySearchSchema = z.object({
+  lib: z.string().optional(),
+  view: z.string().optional(),
+  layout: z.enum(["grid", "list"]).optional(),
+  group: z.string().optional(),
+  groupName: z.string().optional(),
+});
+
 const libraryRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/library",
+  validateSearch: librarySearchSchema,
   component: LibraryScreen,
 });
 

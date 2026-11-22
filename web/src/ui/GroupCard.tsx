@@ -15,10 +15,14 @@ export interface GroupCardProps {
   kindIcon?: ComponentType<{ size?: number }> | undefined;
   /** True when the group holds several books (a series), which draws the stacked covers. */
   stack?: boolean;
+  /** 2:3 for a book series/author; 1:1 for an album/artist (square artwork, same as MusicCard). */
+  ratio?: "2x3" | "1x1";
+  /** Overrides the default "N books" line — an album says "N tracks", an artist says "N albums" or "N tracks". */
+  countLabel?: string;
   onClick?: () => void;
 }
 
-export function GroupCard({ name, count, coverUrl, kindIcon, stack = false, onClick }: GroupCardProps) {
+export function GroupCard({ name, count, coverUrl, kindIcon, stack = false, ratio = "2x3", countLabel, onClick }: GroupCardProps) {
   return (
     <button type="button" className={styles.card} onClick={onClick}>
       {stack ? (
@@ -26,15 +30,15 @@ export function GroupCard({ name, count, coverUrl, kindIcon, stack = false, onCl
           <span className={`${styles.sheet} ${styles.sheetBack}`} aria-hidden="true" />
           <span className={`${styles.sheet} ${styles.sheetMiddle}`} aria-hidden="true" />
           <div className={styles.front}>
-            <CoverImage src={coverUrl ?? ""} alt="" ratio="2x3" radius="8" />
+            <CoverImage src={coverUrl ?? ""} alt="" ratio={ratio} radius="8" />
           </div>
         </div>
       ) : (
-        <CoverImage src={coverUrl ?? ""} alt="" ratio="2x3" radius="8" kindIcon={kindIcon} />
+        <CoverImage src={coverUrl ?? ""} alt="" ratio={ratio} radius="8" kindIcon={kindIcon} />
       )}
       <div className={styles.textBlock}>
         <p className={styles.name}>{name}</p>
-        <p className={styles.count}>{count === 1 ? "1 book" : `${count} books`}</p>
+        <p className={styles.count}>{countLabel ?? (count === 1 ? "1 book" : `${count} books`)}</p>
       </div>
     </button>
   );

@@ -145,6 +145,83 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — Keyboard-drift dock fix, mini/big player mutual exclusivity + mock-up refinement, swipe
+  gestures, and the back-button-to-Books bug (second, actual root cause).**
+  Kevin reported three more things from a live phone: (1) the dock misclicks when the on-screen keyboard opens;
+  (2) the mini and big player must never show at once, and both need visual refinement to match the mock-ups
+  ("2 music player big.jpg", "6 settings page and also the small music player look.jpg"); (3) the phone's back
+  button, and now also the big player's own on-screen Back arrow, still land on Books instead of the shelf being
+  browsed.
+  **(1)**: Android Chrome auto-scrolls the *layout* viewport to keep a focused input clear of the keyboard; a
+  plain `position: fixed` element tracks the layout viewport, not the real *visual* one the user sees, so the
+  whole shell drifted away from its true position the moment the keyboard opened. Fixed by giving
+  `useVisibleViewport` a new `offsetTop` field and having `AppShell.module.css`'s `.shell` compensate with
+  `transform: translateY(var(--vv-offset-top))`; `global.css` now sets `html,body{overflow:hidden}` so the
+  document itself never fights that compensation by scrolling on its own.
+  **(2)**: `MiniPlayer.tsx` now hides itself whenever the current route is the playing track's own Now Playing
+  screen (`useParams({strict:false})` compared against the track's ids) — the big player doesn't need to hide
+  its own transport, the mini bar hides instead. `MiniPlayerBar` was refined toward the mock-up (raised card,
+  square cover, progress line) and then *un*-grown back down after Kevin's correction ("i didnt ask u to make
+  mini player bigger vertically") — it stays exactly as tall as the dock-size ruling allows. The big player
+  (`AudioDetailScreen`) gained a centred "Now Playing" header, a framed album-art card and a format pill to match
+  "2 music player big.jpg".
+  **(3), take two**: the first fix (moving shelf state into the URL) only covers the *phone's hardware/gesture*
+  back control. The on-screen Back arrows in every detail screen (`Book`/`Video`/`Show`/`AudioDetailScreen`) were
+  separately hardcoded to `navigate({ to: "/library" })` — a bare path with no search params, which defaults to
+  the Books shelf regardless of where the user actually came from. Replaced all four with `router.history.back()`
+  (`useRouter()` from `@tanstack/react-router`), the same "undo the last push" semantics as the hardware button,
+  verified live: Music → track → mini bar → big player → Back now returns to `?lib=music&view=tracks`, not Books.
+  **New this slice**: swipe gestures, since Kevin asked "make it possible to slide from mini to big player" —
+  swiping the mini bar upward opens the big player (in addition to tapping it, `MiniPlayerBar`'s own pointer
+  handlers), and swiping the big player's header/cover area downward past 80px dismisses it back
+  (`features/player/useSwipeDownToDismiss.ts`, wired into `AudioDetailScreen`'s header via `router.history.back()`
+  too, so the same fix covers tap-back and swipe-back identically). Caught and fixed in testing: the hook's first
+  version read `dragY` from React state inside `onPointerUp`, which can still be the *previous* render's stale
+  value if React hasn't re-rendered between a move and a fast release — moved the live value into a ref so
+  `onPointerUp` always sees the real current delta.
+  Full gate (tsc/eslint/stylelint/vitest/L8 Playwright ×3 engines/Go) green; deployed; both the back-button fix
+  and the swipe gesture were exercised live via synthetic pointer events, not just visually inspected.
+  **Open concern**: production JS bundle is 149.78 kB gzip against the 150 kB budget — 220 bytes of headroom
+  left. The next feature that touches `web/` should check this before adding anything, or the budget itself needs
+  raising.
+
+- **22 Nov 2026 — Music/audiobook grouping, grid/list for audio, direct-play tracks, and a navigation bug fix.**
+  Kevin found four real gaps in one pass: (1) no way to browse Music/Audiobooks by album/artist/series/author the
+  way Books browses by series/author; (2) grid/list toggle did nothing on the Music shelf; (3) tapping a track
+  opened a bare subpage with only a play button instead of playing immediately, the way any music app behaves;
+  (4) pressing the phone's back button after opening a track landed on the **Books** shelf instead of the Music
+  shelf being browsed.
+  **Root cause of (4)**: `LibraryScreen`'s selected shelf/view/layout/drill state lived in `useState`, which
+  resets to its default on every mount — a `useState` has no memory of what the back button is trying to return
+  to. Fixed by moving that whole state into the URL's search params (`?lib=&view=&layout=&group=&groupName=`,
+  `librarySearchSchema` in `router.tsx`): the browser's own history now carries it, so back/forward restores it
+  for free, and a shelf is now also a shareable/bookmarkable link.
+  **(1) and (2) and (3) together**: the server already has `/api/audio-groups` + `/api/audio-group-tracks`
+  (`internal/web/android_audio.go` — built for the Android app, equally real from the web) — music groups by
+  `albums`/`artists`, audiobooks by `series`/`authors` (`androidAudioGroupingAllowed` is the one place that says
+  which). New `api/audioGroups.ts`, `useAudioGroups.ts`, `AudioGroupList.tsx` (reuses `GroupCard`, now widened
+  with a `ratio`/`countLabel` prop so an album's square cover and "N tracks" line don't have to pretend to be a
+  book), `AudioGroupTracks.tsx` (the tracklist inside one group — tapping a track plays it immediately, no
+  further subpage, deliberately a different component from the groups list: a group and a group's tracks are two
+  screens with two different click behaviours). `ShelfItem` gained `streamUrl` (the server always sends one for
+  `/api/audio`) so a tap can hand a track straight to the global player without a second fetch — this is also
+  what makes the flat Music/Podcasts/Audiobooks shelf (`MediaShelf.tsx`) play-on-tap instead of navigating: shows
+  and videos still open a detail page (there's somewhere real to go), audio never did and tapping it was always
+  going to be wrong as a "subpage". `MediaShelf`'s music-card branch also actually reads `layout` now — it
+  silently always rendered the cover grid before, which is why the list toggle looked broken.
+  **Verified live**: `?lib=music&view=albums` → real albums with real covers; opening one → real album name
+  (not the opaque group id — a second search param, `groupName`, carries the display name since `group` is the
+  server's composite id) and real tracklist; tapping a track → plays immediately in place, mini bar appears,
+  shelf stays put; opening the mini bar's "now playing" page then pressing the browser's actual back button →
+  returns to the exact album tracklist being browsed, not Books. `?lib=music&view=tracks&layout=list` → list rows
+  with format appended to the subtitle. `?lib=audiobooks&view=series` → real 2:3 audiobook covers, piled like a
+  book series. One known gap, not hidden: "Artists" lists every track by that artist flat rather than drilling
+  into albums-by-that-artist first — the server has a third endpoint for that
+  (`/api/audio-artist-albums`), not wired yet.
+  All gates green: go build/vet/gofmt/size gate, web typecheck/eslint/stylelint/lint:fixtures/vitest/build,
+  e2e 15/15 across three engines. Bundle 489.98 kB → gzip 149.29 kB, now within 1 kB of the 150 kB budget — the
+  next slice that adds real weight (not a doc/test-only change) should trim before adding.
+
 - **22 Nov 2026 — Detail screens (the cards' "opening pages doesn't work" bug) + the mock-up's real mini/big
   player, replacing the bare `<audio controls>` from the previous pass.** Every card in the app opened nowhere —
   `BookCard`/`MusicCard`/`MediaList` all had an `onClick` prop and nothing ever passed one. Fixed for all four

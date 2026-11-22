@@ -2,67 +2,86 @@
 // tracks, podcast episodes and audiobook files: all three answer /api/audio and share a shape
 // (title/artist-or-album/container/stream_url). Playback is the global player (features/player/PlayerContext),
 // not a local <audio> element: the same track keeps playing if the reader navigates away, and the mini player
-// (the shell's docked bar) reflects this exact screen's state rather than a second, disconnected one.
+// (the shell's docked bar) reflects this exact screen's state — and is hidden while this exact screen is open
+// (features/player/MiniPlayer.tsx), rather than showing two transports for the same track at once.
 //
 // Left out of the mock-up on purpose, and said so rather than faked: AI voice narration / Whispersync (a
 // different subsystem — book narration, not generic audio playback), the favourite heart, and a queue/next-track
 // (nothing here hands the player a playlist to advance through yet). Drag-to-seek is also not built — the
 // progress line is display-only; -15/+15 are real seeks.
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useParams, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, Music2 } from "lucide-react";
-import { Async, CoverImage, Heading, IconButton, Inline, PlaybackControls, Page, Stack, Text } from "../../../ui";
+import { Async, CoverImage, Heading, IconButton, PlaybackControls, Page, Stack, Text } from "../../../ui";
 import { useAudioDetail } from "../useMediaDetail";
 import { usePlayer } from "../../player/PlayerContext";
+import { useSwipeDownToDismiss } from "../../player/useSwipeDownToDismiss";
 
 export function AudioDetailScreen() {
   const { libraryId, itemId } = useParams({ strict: false }) as { libraryId?: string; itemId?: string };
-  const navigate = useNavigate();
+  const router = useRouter();
   const query = useAudioDetail(libraryId, itemId);
   const player = usePlayer();
   const isThisTrack = player.track?.id === itemId;
+  const swipe = useSwipeDownToDismiss(() => router.history.back());
 
   return (
+    <div onPointerDown={swipe.onPointerDown} onPointerMove={swipe.onPointerMove} onPointerUp={swipe.onPointerUp} style={swipe.style}>
     <Page>
-      <Stack gap={16}>
-        <IconButton icon={ArrowLeft} label="Back" onClick={() => void navigate({ to: "/library" })} />
+      <Stack gap={24}>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-8)" }}>
+          <IconButton icon={ArrowLeft} label="Back" onClick={() => router.history.back()} />
+          <div style={{ flex: 1, textAlign: "center" }}>
+            <Heading size="16">Now Playing</Heading>
+          </div>
+          {/* Balances the back button's width so the title above sits in the true centre, not shifted right. */}
+          <div style={{ width: "var(--space-32)", flexShrink: 0 }} aria-hidden="true" />
+        </div>
         <Async query={query}>
           {(item) => {
             const title = item.title;
             const subtitle = item.artist ?? item.album_artist ?? item.album ?? "";
+            const formatLabel = item.container?.toUpperCase();
             return (
-              <Stack gap={16}>
-                <Inline gap={16} align="start">
-                  <div style={{ width: 160, flexShrink: 0, margin: "0 auto" }}>
-                    <CoverImage src={item.artwork_url ?? ""} alt={title} ratio="1x1" kindIcon={Music2} radius="8" />
+              <Stack gap={24} align="center">
+                {/* A framed card behind the artwork, the same raised surface a Card uses — the mock-up's album
+                    art sits on a pale mat rather than directly on the page background. */}
+                <div style={{ width: "min(260px, 70%)", padding: "var(--space-16)", background: "var(--color-raised)", borderRadius: "var(--radius-16)" }}>
+                  <CoverImage src={item.artwork_url ?? ""} alt={title} ratio="1x1" kindIcon={Music2} radius="8" />
+                </div>
+                {formatLabel !== undefined && (
+                  <div style={{ padding: "var(--space-4) var(--space-12)", background: "var(--color-raised)", borderRadius: "var(--radius-pill)" }}>
+                    <Text size="11" muted>{formatLabel}</Text>
                   </div>
-                </Inline>
+                )}
                 <Stack gap={4} align="center">
                   <Heading size="22">{title}</Heading>
                   <Text muted>{subtitle}</Text>
-                  <Text size="13" muted>
-                    {[item.album, item.container?.toUpperCase()].filter(Boolean).join(" · ")}
-                  </Text>
+                  {item.album !== undefined && item.album !== "" && (
+                    <Text size="13" muted>{item.album}</Text>
+                  )}
                 </Stack>
                 {item.stream_url !== undefined && (
-                  <PlaybackControls
-                    isPlaying={isThisTrack && player.isPlaying}
-                    position={isThisTrack ? player.position : 0}
-                    duration={isThisTrack ? player.duration : 0}
-                    onTogglePlay={() =>
-                      isThisTrack
-                        ? player.togglePlay()
-                        : player.play({
-                            id: item.id,
-                            libraryId: libraryId!,
-                            title,
-                            subtitle,
-                            coverUrl: item.artwork_url ?? "",
-                            formatLabel: item.container?.toUpperCase(),
-                            streamUrl: item.stream_url!,
-                          })
-                    }
-                    onSkip={player.skip}
-                  />
+                  <div style={{ width: "100%" }}>
+                    <PlaybackControls
+                      isPlaying={isThisTrack && player.isPlaying}
+                      position={isThisTrack ? player.position : 0}
+                      duration={isThisTrack ? player.duration : 0}
+                      onTogglePlay={() =>
+                        isThisTrack
+                          ? player.togglePlay()
+                          : player.play({
+                              id: item.id,
+                              libraryId: libraryId!,
+                              title,
+                              subtitle,
+                              coverUrl: item.artwork_url ?? "",
+                              formatLabel,
+                              streamUrl: item.stream_url!,
+                            })
+                      }
+                      onSkip={player.skip}
+                    />
+                  </div>
                 )}
                 {item.description !== undefined && item.description !== "" && <Text size="14">{item.description}</Text>}
               </Stack>
@@ -71,8 +90,6 @@ export function AudioDetailScreen() {
         </Async>
       </Stack>
     </Page>
+    </div>
   );
 }
-
-/** Once this track is the one actually loaded into the player, its real position/duration drive the controls;
-    until then, the circle is a plain "Play" button that hands the track to the player (`onTogglePlay` above). */

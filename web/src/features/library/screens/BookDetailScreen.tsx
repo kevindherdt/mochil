@@ -2,7 +2,7 @@
 // nothing. `read_url` (`/api/books/{id}`'s own field) is a real, working, standalone reader page
 // (`internal/web/static_http.go`'s `reader()` — confirmed live, serves `reader-readium.html` directly, not a raw
 // file download), so "Read" is a genuine action today, not a placeholder.
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useParams, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import {
   Async,
@@ -20,7 +20,7 @@ import { htmlToText } from "../html";
 
 export function BookDetailScreen() {
   const { libraryId, bookId } = useParams({ strict: false }) as { libraryId?: string; bookId?: string };
-  const navigate = useNavigate();
+  const router = useRouter();
   const query = useBookDetail(libraryId, bookId);
 
   return (
@@ -29,7 +29,7 @@ export function BookDetailScreen() {
         <IconButton
           icon={ArrowLeft}
           label="Back"
-          onClick={() => void navigate({ to: "/library" })}
+          onClick={() => router.history.back()}
         />
         <Async query={query}>
           {(book) => (

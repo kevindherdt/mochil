@@ -23,6 +23,9 @@ export interface ShelfItem {
   finished?: boolean | undefined;
   /** Resolution ("1080p") or container ("FLAC") printed on the artwork. */
   formatLabel?: string | undefined;
+  /** Audio only: present so a tap can hand this straight to the global player (features/player/PlayerContext)
+      without a second fetch. Undefined for video/show items, which still navigate to a detail screen. */
+  streamUrl?: string | undefined;
 }
 
 export interface ShelfPage {
@@ -55,7 +58,7 @@ const showSchema = z.looseObject({
   metadata_override: z.looseObject({ title: z.string().optional(), artwork_url: z.string().optional(), year: z.number().optional() }).optional(),
 });
 
-const audioItemSchema = z.looseObject({
+export const audioItemSchema = z.looseObject({
   id: z.string(),
   title: z.string(),
   artist: z.string().optional(),
@@ -65,7 +68,22 @@ const audioItemSchema = z.looseObject({
   track: z.number().optional(),
   artwork_url: z.string().optional(),
   duration_seconds: z.number().optional(),
+  stream_url: z.string().optional(),
 });
+
+/** Shared by the flat shelf below and api/audioGroups.ts's group-tracks fetch — both endpoints answer the same
+    audioView shape, and a track found via "Albums" must look identical to the same track found via "All tracks". */
+export function toShelfAudioItem(item: z.infer<typeof audioItemSchema>): ShelfItem {
+  return {
+    id: item.id,
+    title: item.title,
+    // Artist for music, album for audiobooks (where the "artist" is usually the narrator), whichever exists.
+    subtitle: item.artist ?? item.album ?? item.album_artist ?? "",
+    coverUrl: item.artwork_url ?? "",
+    formatLabel: item.container === undefined ? undefined : item.container.toUpperCase(),
+    streamUrl: item.stream_url,
+  };
+}
 
 /** "1080p" from the first video stream — real probe data, which is why the video card can show a quality label
     instead of the tag pill the mock-up rules out. Exported: the video detail screen prints the same label. */
@@ -147,13 +165,6 @@ export async function fetchAudioItems(
   const params = new URLSearchParams({ library: libraryId, limit: String(limit), offset: String(offset) });
   if (q !== undefined && q !== "") params.set("q", q);
   const envelope = await requestEnvelope<unknown>(`/api/audio?${params}`);
-  const items = z.array(audioItemSchema).parse(envelope.data).map((item): ShelfItem => ({
-    id: item.id,
-    title: item.title,
-    // Artist for music, album for audiobooks (where the "artist" is usually the narrator), whichever exists.
-    subtitle: item.artist ?? item.album ?? item.album_artist ?? "",
-    coverUrl: item.artwork_url ?? "",
-    formatLabel: item.container === undefined ? undefined : item.container.toUpperCase(),
-  }));
+  const items = z.array(audioItemSchema).parse(envelope.data).map(toShelfAudioItem);
   return { items, total: envelope.total };
 }

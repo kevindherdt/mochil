@@ -4,6 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchBookDetail } from "./api/books";
 import { fetchAudioDetail, fetchEpisodes, fetchShowDetail, fetchVideoDetail } from "./api/mediaDetail";
+import { fetchAudioGroupTracks, type AudioGroupKind } from "./api/audioGroups";
 
 export function useBookDetail(libraryId: string | undefined, bookId: string | undefined) {
   return useQuery({
@@ -42,5 +43,13 @@ export function useAudioDetail(libraryId: string | undefined, itemId: string | u
     queryKey: ["library", "audio-detail", libraryId, itemId],
     queryFn: () => fetchAudioDetail(libraryId!, itemId!),
     enabled: libraryId !== undefined && itemId !== undefined,
+  });
+}
+
+export function useAudioGroupTracks(libraryId: string | undefined, groupType: AudioGroupKind | undefined, groupId: string | undefined) {
+  return useQuery({
+    queryKey: ["library", "audio-group-tracks", libraryId, groupType, groupId],
+    queryFn: () => fetchAudioGroupTracks(libraryId!, groupType!, groupId!),
+    enabled: libraryId !== undefined && groupType !== undefined && groupId !== undefined,
   });
 }

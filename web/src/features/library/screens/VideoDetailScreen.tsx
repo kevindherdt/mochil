@@ -4,7 +4,7 @@
 // decoder, plus a real player chrome (seek bar, resume-on-leave, subtitle tracks), is `PlayerSlot`'s job and is
 // tracked separately (docs/rewrite-progress.md's Blocked section) — this screen plays what it honestly can and
 // says so, rather than wiring something that silently fails on half the library.
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useParams, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, Clapperboard } from "lucide-react";
 import {
   Async,
@@ -24,7 +24,7 @@ export function VideoDetailScreen() {
     libraryId?: string;
     itemId?: string;
   };
-  const navigate = useNavigate();
+  const router = useRouter();
   const query = useVideoDetail(libraryId, itemId);
 
   return (
@@ -33,7 +33,7 @@ export function VideoDetailScreen() {
         <IconButton
           icon={ArrowLeft}
           label="Back"
-          onClick={() => void navigate({ to: "/library" })}
+          onClick={() => router.history.back()}
         />
         <Async query={query}>
           {(item) => {
