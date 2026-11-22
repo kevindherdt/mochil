@@ -10,7 +10,9 @@ import styles from "./PillRow.module.css";
 export interface PillRowItem {
   id: string;
   label: string;
-  icon?: ComponentType<{ size?: number }>;
+  /** Lucide-style glyph. `strokeWidth` is allowed because a 12px glyph needs a slightly heavier stroke to stay
+      legible at the mock-up's pill size. */
+  icon?: ComponentType<{ size?: number; strokeWidth?: number }>;
 }
 
 export interface PillRowProps {
@@ -37,7 +39,7 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
               className={active ? `${styles.pill} ${styles.active}` : styles.pill}
               onClick={() => onSelect?.(item.id)}
             >
-              {Icon && <Icon size={13} />}
+              {Icon && <Icon size={12} strokeWidth={2.2} />}
               <span>{item.label}</span>
             </button>
           );

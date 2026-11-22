@@ -10,6 +10,7 @@ import { useShellVariant } from "./ShellVariant";
 import { Dock } from "./Dock";
 import { Sidebar } from "./Sidebar";
 import { HeaderSlotContext } from "./headerSlot";
+import { useAiEnabled } from "../lib/useModules";
 import styles from "./AppShell.module.css";
 
 export interface AppShellProps {
@@ -21,9 +22,13 @@ export interface AppShellProps {
   player?: ReactNode;
 }
 
-export function AppShell({ children, hermes = false, player }: AppShellProps) {
+export function AppShell({ children, hermes, player }: AppShellProps) {
   useVisibleViewport();
   const variant = useShellVariant();
+  // Lyana is conditional (legacy dock.js: without the module the nav stays four places). The real answer comes
+  // from /api/modules, not a hard-coded default — the mock-up shows five places because the server has the module.
+  const aiEnabled = useAiEnabled();
+  const showLyana = hermes === undefined ? aiEnabled : hermes;
   // State, not a ref: the slot element has to trigger a re-render once it exists, or a screen's portal would
   // find nothing to render into on the first pass and never retry.
   const [headerNode, setHeaderNode] = useState<HTMLDivElement | null>(null);
@@ -34,7 +39,7 @@ export function AppShell({ children, hermes = false, player }: AppShellProps) {
     return (
       <div className={styles.shell}>
         <div className={styles.sidebar}>
-          <Sidebar hermes={hermes} />
+          <Sidebar hermes={showLyana} />
         </div>
         <div className={styles.desktopMain}>
           {header}
@@ -55,7 +60,7 @@ export function AppShell({ children, hermes = false, player }: AppShellProps) {
       </HeaderSlotContext.Provider>
       {player}
       <div className={styles.dock}>
-        <Dock hermes={hermes} />
+        <Dock hermes={showLyana} />
       </div>
     </div>
   );

@@ -13,7 +13,7 @@ import { Layers, Search, Sparkles, UserRound, X } from "lucide-react";
 import { useLibraries } from "../useLibraries";
 import { useBooks } from "../useBooks";
 import { useGroups } from "../useGroups";
-import { useAiEnabled } from "../useAiEnabled";
+import { useAiEnabled } from "../../../lib/useModules";
 import { kindMeta, isBookFamily, isNoteShelf, unbuiltReason } from "../kinds";
 
 type ShelfView = "books" | "series" | "authors";

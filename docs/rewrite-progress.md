@@ -141,6 +141,23 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — Pills re-cut to the mock-up's weight, and Lyana back in the dock.** Kevin, side by side:
+  *"pills still look different the styling and size and the lettertype, ours looks like its in bold or something
+  compared to the other one"*, after an earlier *"the lettertype more readable even tho its smaller"*.
+  The size was already close; the **weight** was the difference. Inactive pills were `--color-raised` + 600
+  label + `--color-text`, which reads as a filled, semi-bold chip. The mock-up's idle pills are *outlined* and
+  *lighter*: now `--color-surface` + 1px `--color-line` border + 500 label, 26px tall, 11.5px type, 12px glyphs.
+  The active pill drops its border (a border on the accent fill reads as an outline around a solid pill) and keeps
+  the same weight — the mint fill is the only signal, so no pill shouts.
+  Same pass: **the dock was missing its fifth place**. `AppShell` defaulted `hermes` to `false` and nothing passed
+  it, so Lyana AI never appeared even though `/api/modules` reports the `hermes` module enabled and the mock-up
+  shows five places. The shell now reads the module list itself (`lib/useModules`), which also moved that query out
+  of `features/library` — both the dock and the library header ask the same question, so it belongs in `lib/`.
+  Verified live at 390×844 signed in: inactive pills render as thin outlined capsules with even label weight, the
+  active pill is mint with dark ink, and the dock shows Library · Discover · Lyana AI · Notes · Settings.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test`.
+
 - **22 Nov 2026 — Compact chrome, and one menu for view + layout.** Kevin compared the port against the mock-up
   and the ask was precision: *"the pills and dock lettertype and icons are a bit smaller and tighter thus making
   more space available and also the pills look better"*, then *"move these icons to the right … maybe we can
