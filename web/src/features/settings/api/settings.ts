@@ -23,13 +23,36 @@ export async function fetchSettings(): Promise<SettingsDocument> {
   return raw as SettingsDocument;
 }
 
+/** Writes the whole settings document and returns the server's apply report.
+ *
+ *  `PUT /api/settings` is not a plain save: the live config is re-decoded, changed libraries are opened and scanned,
+ *  the handler is swapped, and the answer says what actually happened (`saved`, `applied`, `libraries`,
+ *  `libraries_scanned`, `libraries_reused`, `restart_required`). Callers that show the result must show that answer,
+ *  not an assumption that saving worked. */
+export interface SettingsApplyResult {
+  saved: boolean;
+  applied: boolean;
+  libraries: number;
+  libraries_scanned?: number;
+  libraries_reused?: number;
+  restart_required?: string[];
+}
+
+export async function putSettings(document: SettingsDocument): Promise<SettingsApplyResult> {
+  const saved = await request<unknown>("/api/settings", { method: "PUT", body: document });
+  if (typeof saved !== "object" || saved === null) {
+    return { saved: true, applied: false, libraries: 0 };
+  }
+  return saved as SettingsApplyResult;
+}
+
 /** Switches exactly the given module ids, leaving every other field of the document untouched.
  *
  *  Read-then-write rather than write-then-patch: the server has no partial-update endpoint, and sending a document
  *  the client assembled from a stale cache would revert anything changed in the legacy UI since this tab loaded.
  *  The extra GET is one small request and buys that correctness.
  */
-export async function saveModuleSwitches(switches: Record<string, boolean>): Promise<SettingsDocument> {
+export async function saveModuleSwitches(switches: Record<string, boolean>): Promise<SettingsApplyResult> {
   const document = await fetchSettings();
   const modules = typeof document.modules === "object" && document.modules !== null && !Array.isArray(document.modules)
     ? (document.modules as Record<string, unknown>)
@@ -37,8 +60,7 @@ export async function saveModuleSwitches(switches: Record<string, boolean>): Pro
   // Only ids the user actually moved become explicit; the rest keep following their libraries, exactly like the
   // legacy panel's `write()` (which sends `touched` and nothing else).
   const nextModules: Record<string, unknown> = { ...modules, ...switches };
-  const saved = await request<unknown>("/api/settings", { method: "PUT", body: { ...document, modules: nextModules } });
-  return (typeof saved === "object" && saved !== null && !Array.isArray(saved) ? saved : document) as SettingsDocument;
+  return putSettings({ ...document, modules: nextModules });
 }
 
 /** POST /api/restart — a module that was switched off is still loaded until the process restarts, so the panel

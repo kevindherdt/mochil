@@ -22,10 +22,11 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
-   22 Nov 2026). Currently 147.42 kB.
-4. Phase 2 proper has begun: Settings → **Modules** and **Accounts** are real (22 Nov). Still `StubScreen`/absent:
-   libraries (editor + scan), metadata providers, playback, narration, diagnostics, reading sync; the Reader
-   settings sheet, Lyana AI, Notes (wiki/vault/documents/editor), Import/metadata review/pairing/setup.
+   22 Nov 2026). Currently 151.31 kB.
+4. Phase 2 proper has begun: Settings → **Modules**, **Accounts** and **Libraries** are real (22 Nov). Still
+   `StubScreen`/absent: metadata providers, playback, narration, diagnostics, reading sync; the Reader settings
+   sheet, Lyana AI, Notes (wiki/vault/documents/editor), Import/metadata review/pairing/setup. Libraries still needs
+   renaming, kind changes after creation, preferred formats, page streaming and scan intervals.
 
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
@@ -142,6 +143,34 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **23 Nov 2026 — Settings → Libraries: list, add by walking folders, rescan, remove.**
+  Fourth Phase 2.2 panel, and the one that needed a real understanding of what a save *does* rather than just what
+  it stores. `PUT /api/settings` is a live apply (`cmd/mochil/live.go`'s `apply`): the config is written to a
+  pending file, changed libraries are opened and scanned, the handler is swapped, and the response reports
+  `libraries` / `libraries_scanned` / `libraries_reused` / `restart_required`. So adding a library takes effect
+  immediately — the panel reports what the server actually did ("Applied — 14 libraries, 1 scanned") instead of
+  telling the reader to restart or rescan by hand.
+  Adding walks the server's own browsable roots through `GET /api/folders`, with "Use this folder" offered at every
+  level *and* on the current folder — a library is often the folder you are already standing in, and forcing a
+  descent to say "here" is the usual way these pickers get it wrong. The metadata provider is never asked for: the
+  kind decides it (`appconfig.automaticMetadataProvider`), so a new library is written with `metadata_provider: ""`
+  and the server derives it — confirmed live, where the new entry stored `""` and `/api/libraries` reported
+  `hardcover` for a `books` library.
+  Existing library objects are never rebuilt — add appends, remove filters — so fields this panel doesn't model
+  (preferred formats, per-library scan interval, Calibre options) survive untouched. Verified rather than assumed:
+  snapshotted `/api/settings` before the test, added a throwaway library pointing at an empty folder, and diffed —
+  **every key except the new library entry was unchanged**; removing it again produced a document **identical to
+  the original**. The folder browser, the add form, the applied-report, Scan now (202 `{job_key, status:"queued"}`)
+  and the two-step Remove were all exercised live. Temp folder and temp library removed afterwards.
+  Remove is two taps on purpose: it only edits the config and the files stay, but it also discards that library's
+  own settings, which this panel cannot yet recreate. The panel says at the bottom what it deliberately doesn't do
+  (renaming, changing a kind afterwards, preferred formats, page streaming, scan intervals, Calibre/remote sources)
+  rather than offering half-working controls.
+  Gate: tsc, eslint, stylelint, `lint:fixtures`, vitest 14/14, Playwright 15/15 ×3, `npm run size` 151.31 kB of
+  170 kB, `go test ./...` green. Note the bundle grew 2.2 kB this slice — the panel is the largest screen so far.
+  **Still open in Phase 2.2**: metadata providers, playback, narration, diagnostics, reading sync; plus the
+  library-editor fields listed above.
 
 - **23 Nov 2026 — Settings → Accounts, and the server gap it exposed: `GET /api/me` now exists.**
   Third Phase 2.2 panel. Lists accounts, creates one (username/password/role), disables or enables, resets a
