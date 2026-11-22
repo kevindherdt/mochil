@@ -5,7 +5,7 @@
 // These tests mock fetch to reproduce exactly that shape, so a future change that reverts to assuming a 401
 // fails loudly here instead of only in production.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HttpError, request } from "../../src/lib/http";
+import { HttpError, request, requestEnvelope } from "../../src/lib/http";
 
 function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   return new Response(JSON.stringify(body), { status: 200, ...init, headers: { "Content-Type": "application/json" } });
@@ -69,5 +69,54 @@ describe("request", () => {
     await request("/api/libraries/1", { method: "POST", body: { name: "x" } });
     const headers = (fetchSpy.mock.calls[0]?.[1] as RequestInit).headers as Record<string, string>;
     expect(headers["X-CSRF-Token"]).toBeUndefined();
+  });
+});
+
+/** A JSON response carrying paging headers — `jsonResponse` deliberately pins Content-Type, so headers are merged
+    here instead of being replaced. */
+function pagedResponse(body: unknown, headers: Record<string, string>): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json", ...headers },
+  });
+}
+
+describe("requestEnvelope", () => {
+  beforeEach(() => {
+    vi.stubGlobal("window", { location: { pathname: "/next/library", search: "", assign: vi.fn() } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("reports the paging cursor and total the server sent", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(pagedResponse([{ id: "a" }], { "X-Next-Cursor": "120:abc", "X-Total-Count": "326" }));
+    const page = await requestEnvelope<{ id: string }[]>("/api/books?library=books");
+    expect(page.data).toEqual([{ id: "a" }]);
+    expect(page.nextCursor).toBe("120:abc");
+    expect(page.total).toBe(326);
+    expect(fetchSpy).toHaveBeenCalledOnce();
+  });
+
+  it("treats a missing or empty cursor as the end of the shelf, not as a cursor", async () => {
+    // The server's last page answers with no cursor header at all; some proxies send it empty. Both mean "done",
+    // and a caller that tested `!== undefined` would loop forever on the empty string.
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(pagedResponse([], { "X-Total-Count": "0" }));
+    expect((await requestEnvelope("/api/books")).nextCursor).toBeNull();
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(pagedResponse([], { "X-Next-Cursor": "" }));
+    expect((await requestEnvelope("/api/books")).nextCursor).toBeNull();
+  });
+
+  it("reports total as null when the header is absent or not a number", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(jsonResponse([]));
+    expect((await requestEnvelope("/api/books")).total).toBeNull();
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(pagedResponse([], { "X-Total-Count": "many" }));
+    expect((await requestEnvelope("/api/books")).total).toBeNull();
   });
 });

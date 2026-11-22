@@ -141,6 +141,29 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — The book grid pages with the server's cursor. No 120-item ceiling.** The shelf had been silently
+  capped at 120 covers since the slice that built it: Books showed 120 of 326, and Light Novels would have shown 120
+  of 5430 with nothing on screen saying so.
+  **`lib/http` grew `requestEnvelope`** — same session-expiry/error rules (it shares one `rawRequest`), plus
+  `X-Next-Cursor` and `X-Total-Count`. Deliberately a second export rather than a changed `request` return type:
+  every other caller wants the body and nothing else. The cursor is normalised — missing *or empty* header both mean
+  "end of shelf" — because a caller testing `!== undefined` would loop forever on an empty string.
+  **`fetchBooksPage`** returns `{ items, nextCursor, total }`, and `useBooks` became a `useInfiniteQuery` keyed on
+  library + filter. That placement matters: the cursor lives in the query, so a filter change starts a **new chain**
+  instead of appending page 2 of the old view onto the new one — the exact failure a manual `items = [...items,
+  ...page]` invites. Paging also ends on the server's word (`nextCursor ?? undefined`), never on "page length <
+  page size", which would drop the final window whenever the shelf size is a multiple of 120.
+  **UI**: the same "Show more" control the grouped lists already use, nothing more — no page numbers, and no
+  infinite scroll, because a 5430-book shelf would fire hundreds of cover requests while the reader is still
+  scanning the first screen.
+  **Verified live on the real 326-book shelf**: 120 → **240** → **326** unique titles across two clicks, and the
+  button disappeared exactly at 326 (= `X-Total-Count`), so the cursor neither skips nor repeats a book. Switching to
+  the In Progress chip reset to page 1 (1 card, no button) instead of carrying the old chain.
+  New tests in `tests/lib/http.test.ts` (8/8) pin the envelope: cursor + total read, empty/missing cursor both
+  meaning "done", absent or non-numeric total reported as null.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, `go test ./internal/web ./internal/query
+  ./internal/reading`, static suite 1388/1388, web typecheck/eslint/lint:fixtures/test.
+
 - **22 Nov 2026 — Discover is a real screen (plan B3).** Two rails over endpoints that already existed, no new
   backend: **Continue reading** (`/api/reading` — the account's own in-progress books, each with its fraction) and
   **Recently added** (`/api/books?sort=recent`, no `library` param = all libraries). The point of the screen is that

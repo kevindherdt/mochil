@@ -73,7 +73,7 @@ export function LibraryScreen() {
     ...(searchQuery !== "" ? { q: searchQuery } : {}),
     ...(status !== "all" ? { status: status as "in_progress" | "unread" | "read" } : {}),
   };
-  const booksQuery = useBooks(activeIsBookFamily ? activeLibrary.id : undefined, filter);
+  const books = useBooks(activeIsBookFamily ? activeLibrary.id : undefined, filter);
   const seriesQuery = useGroups("series", activeIsBookFamily && grouped && view === "series" ? activeLibrary.id : undefined);
   const authorsQuery = useGroups("authors", activeIsBookFamily && grouped && view === "authors" ? activeLibrary.id : undefined);
   const groups = view === "authors" ? authorsQuery : seriesQuery;
@@ -171,7 +171,8 @@ export function LibraryScreen() {
               {activeLibrary.name} isn't built yet — {unbuiltReason(activeLibrary.kind)}.
             </Text>
         ) : !grouped ? (
-          <Async query={booksQuery} empty={(items) => items.length === 0} emptyMessage={drill ? "This group has no books." : searchQuery !== "" ? `No books match "${searchQuery}".` : status === "in_progress" ? "No books in progress." : status === "unread" ? "Every book here has been opened." : status === "read" ? "No finished books yet." : "No books in this shelf yet."}>
+          <Stack gap={16}>
+          <Async query={books.query} empty={(items) => items.length === 0} emptyMessage={drill ? "This group has no books." : searchQuery !== "" ? `No books match "${searchQuery}".` : status === "in_progress" ? "No books in progress." : status === "unread" ? "Every book here has been opened." : status === "read" ? "No finished books yet." : "No books in this shelf yet."}>
             {(items) =>
               layout === "grid" ? (
                 <MediaGrid>
@@ -202,6 +203,17 @@ export function LibraryScreen() {
               )
             }
           </Async>
+          {books.hasMore && (
+            /* Same control as the grouped lists: the shelf is paged by the server's cursor, so "Show more" is the
+               whole of the paging UI. No page numbers and no infinite scroll — a 5430-book shelf would fire
+               hundreds of cover requests while the reader is still scanning the first screen. */
+            <Inline align="center" gap={8}>
+              <Button variant="secondary" onClick={books.loadMore} disabled={books.isLoadingMore}>
+                {books.isLoadingMore ? "Loading…" : "Show more"}
+              </Button>
+            </Inline>
+          )}
+          </Stack>
         ) : (
           <Stack gap={12}>
             <Async

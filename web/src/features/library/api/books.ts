@@ -2,7 +2,7 @@
 // endpoints. Only the fields the cards actually need are declared — the real response carries more (path,
 // size, modified, etc.) that these screens have no use for yet.
 import { z } from "zod";
-import { request } from "../../../lib/http";
+import { request, requestEnvelope } from "../../../lib/http";
 
 const readingProgressSchema = z.object({
   fraction: z.number(),
@@ -46,8 +46,29 @@ export async function fetchRecentBooks(limit = 20): Promise<BookInfo[]> {
   return z.array(bookSchema).parse(raw);
 }
 
-/** First page only (up to `limit` items) — pagination (X-Next-Cursor) isn't wired yet; see
-    docs/rewrite-progress.md's Next action list. */
+export interface BookPage {
+  items: BookInfo[];
+  /** The server's cursor for the next window of this exact view, or null at the end of the shelf. */
+  nextCursor: string | null;
+  /** Size of the whole filtered shelf, from X-Total-Count. */
+  total: number | null;
+}
+
+/** One window of a shelf, plus the paging cursor. The cursor is the server's own token — it encodes the view it
+    was minted for, so a cursor from a different filter is rejected by the server rather than silently skipping
+    books, which is why the caller must not cache one across filters. */
+export async function fetchBooksPage(libraryId: string, filter: BookFilter = {}, cursor?: string, limit = 120): Promise<BookPage> {
+  const params = new URLSearchParams({ library: libraryId, limit: String(limit) });
+  if (filter.series !== undefined) params.set("series", filter.series);
+  if (filter.author !== undefined) params.set("author", filter.author);
+  if (filter.q !== undefined && filter.q !== "") params.set("q", filter.q);
+  if (filter.status !== undefined) params.set("status", filter.status);
+  if (cursor !== undefined) params.set("cursor", cursor);
+  const envelope = await requestEnvelope<unknown>(`/api/books?${params}`);
+  return { items: z.array(bookSchema).parse(envelope.data), nextCursor: envelope.nextCursor, total: envelope.total };
+}
+
+/** First window only, for callers that don't page (Discover's rails). */
 export async function fetchBooks(libraryId: string, filter: BookFilter = {}, limit = 120): Promise<BookInfo[]> {
   const params = new URLSearchParams({ library: libraryId, limit: String(limit) });
   if (filter.series !== undefined) params.set("series", filter.series);

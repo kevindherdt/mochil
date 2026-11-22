@@ -18,6 +18,14 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+export interface Envelope<T> {
+  data: T;
+  /** `X-Next-Cursor` — the server's own paging token for the next window of this exact view. */
+  nextCursor: string | null;
+  /** `X-Total-Count` — how many items the whole filtered view holds, not how many came back. */
+  total: number | null;
+}
+
 /**
  * Fetches `path` against the same origin and redirects to /login on session expiry — the one place that
  * handles it, so screens never duplicate that logic (plan §5.2).
@@ -37,6 +45,26 @@ export interface RequestOptions {
  * way directly, but it is not the path that actually fires today.
  */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const envelope = await rawRequest(path, options);
+  return envelope.data as T;
+}
+
+/** `request`, plus the two paging headers the paged endpoints answer with. A separate export rather than a
+ *  changed return type: every other caller wants the body and nothing else. */
+export async function requestEnvelope<T>(path: string, options: RequestOptions = {}): Promise<Envelope<T>> {
+  const envelope = await rawRequest(path, options);
+  const totalHeader = envelope.response.headers.get("X-Total-Count");
+  const total = totalHeader === null ? null : Number.parseInt(totalHeader, 10);
+  return {
+    data: envelope.data as T,
+    // An empty cursor header is the server saying "no more"; normalise it to null so callers test one thing.
+    nextCursor: envelope.response.headers.get("X-Next-Cursor") || null,
+    total: Number.isFinite(total) ? total : null,
+  };
+}
+
+/** One implementation of the session-expiry/error/JSON rules, shared by both exports above. */
+async function rawRequest(path: string, options: RequestOptions = {}): Promise<{ data: unknown; response: Response }> {
   const method = options.method ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
 
@@ -63,6 +91,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new HttpError(response.status, path, text || response.statusText);
   }
 
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  if (response.status === 204) return { data: undefined, response };
+  return { data: await response.json(), response };
 }
