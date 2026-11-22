@@ -5,22 +5,26 @@
 // drills into that group's books via the server's existing ?series= / ?author= filters. Still to come (see
 // docs/rewrite-progress.md): FilterChips (needs a backend ?status=), pagination of the book grid itself,
 // video/music card families, and remembering the last-viewed shelf and view.
-import { useState } from "react";
-import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, BookCard, GroupCard, Menu, Async } from "../../../ui";
+import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, Async } from "../../../ui";
 import { ScreenHeader } from "../../../shell/ScreenHeader";
-import { LayoutList, UserRound } from "lucide-react";
+import { Layers, Search, Sparkles, UserRound, X } from "lucide-react";
 import { useLibraries } from "../useLibraries";
 import { useBooks } from "../useBooks";
 import { useGroups } from "../useGroups";
+import { useAiEnabled } from "../useAiEnabled";
 import { kindMeta, isBookFamily, isNoteShelf, unbuiltReason } from "../kinds";
 
 type ShelfView = "books" | "series" | "authors";
 type GroupView = "series" | "authors";
 
-const VIEW_OPTIONS = [
-  { id: "books", label: "All books" },
-  { id: "series", label: "Series" },
-  { id: "authors", label: "Authors" },
+const VIEW_MENU_ITEMS = [
+  { id: "books", label: "All books", section: "Show" },
+  { id: "series", label: "Series", section: "Show" },
+  { id: "authors", label: "Authors", section: "Show" },
+  { id: "grid", label: "Covers", section: "Layout" },
+  { id: "list", label: "List", section: "Layout" },
 ];
 
 export function LibraryScreen() {
@@ -28,6 +32,18 @@ export function LibraryScreen() {
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [view, setView] = useState<ShelfView>("books");
   const [drill, setDrill] = useState<{ view: GroupView; name: string } | undefined>(undefined);
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const aiEnabled = useAiEnabled();
+  const navigate = useNavigate();
+
+  // Debounced: the server's ?q= is a real query, so typing shouldn't fire one request per keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchText.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [searchText]);
 
   // The switcher lists shelves you can actually browse. This server's configured libraries start with a notes
   // vault (48 items), and landing there made the app open on "isn't built yet" — Kevin: "not sure if landing on
@@ -40,7 +56,11 @@ export function LibraryScreen() {
   const activeIsBookFamily = activeLibrary !== undefined && isBookFamily(activeLibrary.kind);
   const grouped = view !== "books" && drill === undefined;
 
-  const filter = drill?.view === "series" ? { series: drill.name } : drill?.view === "authors" ? { author: drill.name } : {};
+  const filter = {
+    ...(drill?.view === "series" ? { series: drill.name } : {}),
+    ...(drill?.view === "authors" ? { author: drill.name } : {}),
+    ...(searchQuery !== "" ? { q: searchQuery } : {}),
+  };
   const booksQuery = useBooks(activeIsBookFamily ? activeLibrary.id : undefined, filter);
   const seriesQuery = useGroups("series", activeIsBookFamily && grouped && view === "series" ? activeLibrary.id : undefined);
   const authorsQuery = useGroups("authors", activeIsBookFamily && grouped && view === "authors" ? activeLibrary.id : undefined);
@@ -55,6 +75,14 @@ export function LibraryScreen() {
     setView(next as ShelfView);
     setDrill(undefined);
   }
+  /** One menu, two axes: "books|series|authors" changes the browse mode, "grid|list" only the layout. */
+  function selectBrowseOrLayout(id: string) {
+    if (id === "grid" || id === "list") {
+      setLayout(id);
+      return;
+    }
+    selectView(id);
+  }
 
   return (
     <>
@@ -66,10 +94,48 @@ export function LibraryScreen() {
                 items={libraries.map((library) => ({ id: library.id, label: library.name, icon: kindMeta(library.kind).icon }))}
                 activeId={activeId}
                 onSelect={selectLibrary}
-                trailing={activeIsBookFamily ? <Menu label="Browse by" icon={LayoutList} items={VIEW_OPTIONS} activeId={view} onSelect={selectView} /> : undefined}
               />
             )}
           </Async>
+
+          {/* The action row under the pills, right-aligned (mock-up: search, view, AI at the right edge). One menu
+              now carries both axes Kevin asked to merge — browse mode (All books / Series / Authors) and layout
+              (covers / list) — so the row is three icons, not four that looked alike. Search swaps the cluster for
+              the field so the row never grows; the AI button only exists when the chat module is enabled, because
+              offering a feature the server doesn't have is a promise the app can't keep. */}
+          {activeIsBookFamily && (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "var(--space-4)" }}>
+              {searchOpen ? (
+                <>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <SearchField value={searchText} onChange={setSearchText} placeholder="Search this shelf" />
+                  </div>
+                  <IconButton
+                    icon={X}
+                    label="Close search"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      setSearchText("");
+                    }}
+                  />
+                </>
+              ) : (
+                <>
+                  <IconButton icon={Search} label="Search" onClick={() => setSearchOpen(true)} />
+                  <Menu
+                    label="Browse and layout"
+                    icon={Layers}
+                    items={VIEW_MENU_ITEMS}
+                    activeIds={[view, layout]}
+                    onSelect={selectBrowseOrLayout}
+                  />
+                  {aiEnabled && (
+                    <IconButton icon={Sparkles} label="Ask the AI about this library" onClick={() => navigate({ to: "/lyana" })} />
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           {drill && (
             <Inline gap={8} align="center">
@@ -89,23 +155,36 @@ export function LibraryScreen() {
               {activeLibrary.name} isn't built yet — {unbuiltReason(activeLibrary.kind)}.
             </Text>
         ) : !grouped ? (
-          <Async query={booksQuery} empty={(items) => items.length === 0} emptyMessage={drill ? "This group has no books." : "No books in this shelf yet."}>
-            {(items) => (
-              <MediaGrid>
-                {items.map((book) => (
-                  <BookCard
-                    key={book.id}
-                    title={book.title}
-                    author={book.authors.join(", ") || "Unknown author"}
-                    coverUrl={book.cover_url}
-                    kindIcon={kindMeta(book.library_kind).icon}
-                    seriesIndex={book.series_index}
-                    progress={book.reading_progress?.finished ? undefined : book.reading_progress?.fraction}
-                    finished={book.reading_progress?.finished}
-                  />
-                ))}
-              </MediaGrid>
-            )}
+          <Async query={booksQuery} empty={(items) => items.length === 0} emptyMessage={drill ? "This group has no books." : searchQuery !== "" ? `No books match "${searchQuery}".` : "No books in this shelf yet."}>
+            {(items) =>
+              layout === "grid" ? (
+                <MediaGrid>
+                  {items.map((book) => (
+                    <BookCard
+                      key={book.id}
+                      title={book.title}
+                      author={book.authors.join(", ") || "Unknown author"}
+                      coverUrl={book.cover_url}
+                      kindIcon={kindMeta(book.library_kind).icon}
+                      seriesIndex={book.series_index}
+                      progress={book.reading_progress?.finished ? undefined : book.reading_progress?.fraction}
+                      finished={book.reading_progress?.finished}
+                    />
+                  ))}
+                </MediaGrid>
+              ) : (
+                <MediaList
+                  items={items.map((book) => ({
+                    id: book.id,
+                    title: book.title,
+                    subtitle: book.authors.join(", ") || "Unknown author",
+                    coverUrl: book.cover_url,
+                    progress: book.reading_progress?.fraction,
+                    finished: book.reading_progress?.finished,
+                  }))}
+                />
+              )
+            }
           </Async>
         ) : (
           <Stack gap={12}>
@@ -115,6 +194,17 @@ export function LibraryScreen() {
               emptyMessage={view === "series" ? "No series in this shelf." : "No authors in this shelf."}
             >
               {(items) => (
+                layout === "list" ? (
+                  <MediaList
+                    items={items.map((group) => ({
+                      id: group.name,
+                      title: group.name,
+                      subtitle: group.count === 1 ? "1 book" : `${group.count} books`,
+                      coverUrl: group.cover_url ?? "",
+                      onClick: () => setDrill({ view: view === "series" ? "series" : "authors", name: group.name }),
+                    }))}
+                  />
+                ) : (
                 <MediaGrid>
                   {items.map((group) => (
                     <GroupCard
@@ -128,6 +218,7 @@ export function LibraryScreen() {
                     />
                   ))}
                 </MediaGrid>
+                )
               )}
             </Async>
             {groups.hasMore && (

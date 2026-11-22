@@ -5,6 +5,7 @@ import { ShellVariantProvider } from "../shell/ShellVariant";
 import { useTheme } from "../lib/useTheme";
 import { router } from "./router";
 import "../styles/tokens.css";
+import "../styles/global.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

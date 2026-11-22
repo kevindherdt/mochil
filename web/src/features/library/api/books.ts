@@ -30,6 +30,8 @@ export interface BookFilter {
   series?: string;
   /** Only this author (drill-down from the author group list) — `?author=`. */
   author?: string;
+  /** Free-text search across title/author — the server's own `?q=` matching, not a client-side filter. */
+  q?: string;
 }
 
 /** First page only (up to `limit` items) — pagination (X-Next-Cursor) isn't wired yet; see
@@ -38,6 +40,7 @@ export async function fetchBooks(libraryId: string, filter: BookFilter = {}, lim
   const params = new URLSearchParams({ library: libraryId, limit: String(limit) });
   if (filter.series !== undefined) params.set("series", filter.series);
   if (filter.author !== undefined) params.set("author", filter.author);
+  if (filter.q !== undefined && filter.q !== "") params.set("q", filter.q);
   const raw = await request<unknown>(`/api/books?${params}`);
   return z.array(bookSchema).parse(raw);
 }

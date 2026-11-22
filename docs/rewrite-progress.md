@@ -141,6 +141,39 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — Compact chrome, and one menu for view + layout.** Kevin compared the port against the mock-up
+  and the ask was precision: *"the pills and dock lettertype and icons are a bit smaller and tighter thus making
+  more space available and also the pills look better"*, then *"move these icons to the right … maybe we can
+  combine the all books, series, authors menu together with the card/list view icon so we can reduce the icon and
+  have more functions in it"*.
+  - **Pills** 34px → 30px, label 13 → 12/600, glyph 15 → 13, gap 8 → 4, side padding 12 → 8.
+  - **Dock** height token 60 → 54, glyph 20 → 18, label 11.5 → 10/600, gap 4 → 4 (new `--font-size-10` token,
+    which the visual spec already named: "dock label 10/600").
+  - **Icons moved right** and reduced from four to three: search, one combined menu, AI.
+  - **`Menu` now carries two axes** — items take an optional `section`, any number may be ticked, so one trigger
+    holds Show (All books / Series / Authors) *and* Layout (Covers / List). Grouped shelves honour the layout too,
+    so the toggle isn't silently ignored in Series/Authors.
+  - **New primitives**: `IconButton` (32px, `label` required — an icon with no text needs a name), `SearchField`,
+    `MediaList` + its row anatomy.
+  - **Search is real**, not decorative: it drives the server's own `?q=` (debounced 250ms). Verified live:
+    typing "gibson" in Books returns 3 results.
+  - **AI button is conditional** on the `/api/modules` `hermes` module being enabled.
+  **Two live bugs the fixture could not have caught**, both found only by exercising the real server:
+  (a) `/api/modules` sends `"kinds": null` for modules that apply to no shelf (narration, hermes, editor…), while
+  the contract fixture simply omits the field — `.optional()` rejected the null, the whole query threw, and the AI
+  button silently never rendered. `.nullish()` accepts both; verified the button now appears.
+  (b) There was **no CSS reset at all**, so the browser's default `body { margin: 8px }` pushed the shell 8px down
+  and the dock's last 8px off the bottom of a 844px viewport (measured: shell top 8, dock bottom 852). Added a
+  deliberately tiny `styles/global.css` (box-sizing, zero body margin, tokenised body colours).
+  Regenerating tokens also tripped `asset-versions.test.mjs` — the legacy stylesheets are served immutable for a
+  year, so `design-tokens.css?v=4` → `v=5` in the seven pages that reference it, then the lock re-recorded. The
+  guard did its job; worth remembering that `gen-tokens.mjs` does not bump these itself.
+  **Verified live at 390×844, signed in**: three right-aligned icons; one menu showing SHOW (All books ✓ / Series /
+  Authors) and LAYOUT (Covers ✓ / List); List → 120 rows; Series → 78 group cards; search → real filtered results;
+  dock 54px.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, `go test ./internal/web/...`, frontend tests
+  (1388/1388), web's `typecheck`/`build`/`lint`/`lint:fixtures`/`test`. Bundle 143 KB gz.
+
 - **22 Nov 2026 — Cards became cards, series became stacks, and the library bar stopped scrolling away.** Three
   rounds of Kevin looking at his own phone, each finding something a build could not:
   **1. "It doesnt look really good make sure to use the mockup folder to see the right way to show it".** The

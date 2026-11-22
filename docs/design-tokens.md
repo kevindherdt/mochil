@@ -6,10 +6,10 @@ Reference theme: **kiln** (every other theme matches its style with its own colo
 ## Scale
 
 - **Radius:** 4=4, 6=6, 8=8, 10=10, 12=12, 16=16, 24=24, 28=28, pill=999
-- **Font size:** 11=11.5px, 12=12.5px, 13=13px, 14=14px, 16=16px, 18=18px, 22=22px, 26=26px, 30=30px
+- **Font size:** 10=10px, 11=11.5px, 12=12.5px, 13=13px, 14=14px, 16=16px, 18=18px, 22=22px, 26=26px, 30=30px
 - **Space:** 4px, 8px, 12px, 16px, 24px, 32px, 48px
 - **Chrome:** header 62px desktop / 56px phone, dock
-  72px / 60px phone, sidebar 196px,
+  66px / 54px phone, sidebar 196px,
   mini player 96px, touch target min 44px
 
 ## Themes

@@ -1,0 +1,23 @@
+/* global.css — the browser defaults this app does not accept. There was no reset at all until now, and the
+   default `body { margin: 8px }` was quietly pushing the whole shell 8px down and off the bottom of a phone
+   viewport (measured: shell 844px tall starting at y=8, so the dock ended at 852 and lost its last 8px).
+   Deliberately tiny: no typography framework, no resets for elements this app doesn't render. Colours come from
+   tokens so the first paint matches the chosen theme. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+}

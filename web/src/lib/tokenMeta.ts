@@ -11,7 +11,7 @@ export const themeLabels: Record<CanonicalTheme, string> = {
   "magenta-cream": "Magenta Cream",
   "eink": "E-ink",
 };
-export const fontSizeKeys = ["11", "12", "13", "14", "16", "18", "22", "26", "30"] as const;
+export const fontSizeKeys = ["10", "11", "12", "13", "14", "16", "18", "22", "26", "30"] as const;
 export type FontSizeKey = (typeof fontSizeKeys)[number];
 export const spaceKeys = [4, 8, 12, 16, 24, 32, 48] as const;
 export type SpaceKey = (typeof spaceKeys)[number];

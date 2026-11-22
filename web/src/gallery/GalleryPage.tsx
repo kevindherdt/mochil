@@ -207,7 +207,7 @@ export function GalleryPage() {
               items={pillItems}
               activeId={activePill}
               onSelect={setActivePill}
-              trailing={<Menu label="Browse by" icon={LayoutList} items={VIEW_OPTIONS} activeId={menuView} onSelect={setMenuView} />}
+              trailing={<Menu label="Browse by" icon={LayoutList} items={VIEW_OPTIONS} activeIds={[menuView]} onSelect={setMenuView} />}
             />
           </section>
 

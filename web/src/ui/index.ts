@@ -21,3 +21,6 @@ export * from "./PillRow";
 export * from "./FilterChips";
 export * from "./Menu";
 export * from "./GroupCard";
+export * from "./IconButton";
+export * from "./SearchField";
+export * from "./MediaList";

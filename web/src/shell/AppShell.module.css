@@ -14,6 +14,11 @@
 
 .main {
   flex: 1;
+
+  /* Without min-height:0 a flex child refuses to shrink below its content, so the grid pushed the dock 8px past
+     the bottom of the shell (measured: shell 844, dock bottom 852). The scroll area has to be the thing that
+     shrinks, never the dock. */
+  min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
