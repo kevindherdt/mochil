@@ -1,61 +1,97 @@
-// features/notes/screens/NotesScreen.tsx — the real Notes body (plan docs/rewrite-progress.md §2.7). Was a pure
-// stub (`<StubScreen title="Notes" />`) until this slice — the last one left in Phase 2's screen list.
+// features/notes/screens/NotesScreen.tsx — the real Notes body (plan docs/rewrite-progress.md §2.7).
 //
-// Scope, said plainly rather than left for someone to discover later: "Notes" in the mock-up's nav label and
-// the plan's own checklist line ("wiki, vault, documents, editor") names four things. This slice ships the wiki
-// half only — folders, pages, create/edit/save/delete, against the real, already-shipped `/api/wiki` CRUD API
-// (internal/web/wiki_http.go) — because it is the one with an actual editor to build. Left out, each a real gap:
-//   - Trash/restore/purge and page history/backlinks: `/api/wiki` already supports all of this
-//     (`wiki_http.go`'s `history`/`backlinks`/`restore`/`purge`/`restore-version` routes); this slice's `remove`
-//     is the plain soft-delete only, with no Trash view to see or recover what was deleted.
-//   - "Vault"/"Documents": a different, read-only library kind with its own `/api/documents` API for browsing
-//     files already imported into a library — that is a Library-screen concern (more BookCard/MediaGrid than
-//     editor), not something this CRUD screen should grow a second, unrelated mode to cover.
-// There was no mock-up to match for this screen (checked `docs/ui-overhaul-plan.md` and the mockups directory —
-// only the nav label exists, no visual spec), so this is a plain, functional first pass in the app's existing
-// primitive language, not a guess at a design nobody asked for.
-import { useState } from "react";
-import { Page, Stack, Inline, Text, Heading, Button, TextField, TextArea, Async } from "../../../ui";
-import { useNotesPages, useNotesMutations } from "../useNotes";
+// **This screen was pointed at the wrong backend in its first cut.** It used `/api/wiki` (a server-side wiki
+// store that starts empty and holds nothing from Obsidian), which is why Kevin saw "No notes yet" while his vault
+// sat there with 48 items — the vault is a *library* of kind `vault`, served by `/api/documents` +
+// `/api/vaults/.../pages`. Both were called "wiki" in the code; they are unrelated. `api/vault.ts` carries the
+// full endpoint notes.
+//
+// What it is now: his real Obsidian vault, read and written in place.
+//   - every folder and markdown note in the vault, grouped by folder, searchable by path
+//   - open → edit → save, with the server's file revision round-tripped (a note edited in Obsidian or on another
+//     device while it is open here refuses the save instead of overwriting, and says so)
+//   - new note into any folder (existing ones offered, new ones created on save)
+//   - delete = move the file into the vault's own hidden `.trash`, recoverable in Obsidian
+//
+// Still left out, and worth naming rather than pretending otherwise: Obsidian's wikilinks/tags/properties/
+// backlinks/graph (the legacy app renders all of these and has `/api/documents/<lib>/backlinks|tags|properties|
+// graph` behind it), image attachments in notes, and a rendered markdown preview — this is a plain-text editor,
+// which is what Obsidian's own source mode is. Non-markdown files in the vault (images, PDFs) are listed nowhere
+// and untouched here: `api/vault.ts`'s `listEntries` filters to entries the server minted a `text_url` for.
+import { useMemo, useState } from "react";
+import { Page, Stack, Inline, Text, Heading, Button, TextField, TextArea, SearchField, Async, EmptyState } from "../../../ui";
+import { useVaultEntries, useVaultLibrary, useNotesMutations, loadPage } from "../useNotes";
 import { messageFromError } from "../../settings/api/accounts";
-import { getPage, type WikiPage } from "../api/wiki";
+import { NoteTree, NoteSearchResults } from "../NoteTree";
+import { buildTree, noteName } from "../tree";
+import { Markdown } from "../markdown";
+import { isVaultPage, type VaultEntry, type VaultPage } from "../api/vault";
 
-type Selection = { kind: "existing"; page: WikiPage } | { kind: "new" } | null;
+type Selection = { kind: "existing"; page: VaultPage; folder: string; name: string } | { kind: "new"; folder: string } | null;
 
-function groupByFolder(pages: WikiPage[]): Map<string, WikiPage[]> {
-  const groups = new Map<string, WikiPage[]>();
-  for (const page of [...pages].sort((a, b) => b.updated_at.localeCompare(a.updated_at))) {
-    const key = page.folder ?? "";
-    const bucket = groups.get(key);
-    if (bucket) bucket.push(page);
-    else groups.set(key, [page]);
-  }
-  return groups;
+/** The folder a vault path lives in — "" for a note at the vault root. */
+function folderOf(path: string): string {
+  const cut = path.lastIndexOf("/");
+  return cut === -1 ? "" : path.slice(0, cut);
 }
 
 export function NotesScreen() {
-  const pagesQuery = useNotesPages();
+  const library = useVaultLibrary();
+  const entriesQuery = useVaultEntries(library);
   const mutations = useNotesMutations();
   const [selection, setSelection] = useState<Selection>(null);
-  const [title, setTitle] = useState("");
-  const [folder, setFolder] = useState("");
   const [content, setContent] = useState("");
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  // The list (`GET /api/wiki`) answers with every page's content stripped — opening one for editing has to
-  // re-fetch it by id first (api/wiki.ts's own header comment explains why), so there is a real gap between
-  // "clicked" and "editor open" that needs its own loading/error state, not just the list query's.
+  const [revision, setRevision] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [search, setSearch] = useState("");
+  // The entry list carries metadata only, so opening a note fetches its body — a real gap between click and
+  // editor that needs its own state.
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [writable, setWritable] = useState(true);
+  // Obsidian opens notes in read mode and edits on demand; so does this. Read mode is the default because most
+  // visits are reading, and it is the only mode that can render images and wikilinks at all.
+  const [editing, setEditing] = useState(false);
+  const [newFolder, setNewFolder] = useState("");
+  const [newName, setNewName] = useState("");
 
-  const openPage = (summary: WikiPage) => {
-    setOpeningId(summary.id);
+  const entries: VaultEntry[] = useMemo(() => entriesQuery.data ?? [], [entriesQuery.data]);
+  // Assets (images, PDFs) are in the list too — only markdown is a note.
+  const pages = useMemo(() => entries.filter(isVaultPage), [entries]);
+  const folderPaths = useMemo(
+    () => (entriesQuery.data ?? []).flatMap((entry) => ("kind" in entry && entry.kind === "folder" ? [entry.path] : [])),
+    [entriesQuery.data],
+  );
+  const tree = useMemo(() => buildTree(folderPaths, pages), [folderPaths, pages]);
+  const folders = useMemo(() => {
+    const set = new Set<string>([""]);
+    for (const page of pages) {
+      const folder = folderOf(page.path);
+      set.add(folder);
+      // Offer every ancestor too, so a note can be filed in Agent/default without typing the whole path.
+      let cut = folder.lastIndexOf("/");
+      while (cut !== -1) {
+        set.add(folder.slice(0, cut));
+        cut = folder.slice(0, cut).lastIndexOf("/");
+      }
+    }
+    return [...set].sort();
+  }, [pages]);
+
+  const visible = search.trim() === "" ? pages : pages.filter((page) => page.path.toLowerCase().includes(search.trim().toLowerCase()));
+
+  const openPage = (page: VaultPage) => {
+    setOpeningId(page.id);
     setOpenError(null);
-    getPage(summary.id)
-      .then((page) => {
-        setSelection({ kind: "existing", page });
-        setTitle(page.title);
-        setFolder(page.folder ?? "");
-        setContent(page.content);
+    loadPage(page.text_url)
+      .then((text) => {
+        setSelection({ kind: "existing", page, folder: folderOf(page.path), name: noteName(page) });
+        setContent(text.content);
+        setRevision(text.editRevision);
+        setWritable(text.writable);
+        setDirty(false);
+        setEditing(false);
         setConfirmingDelete(false);
         mutations.reset();
       })
@@ -63,19 +99,13 @@ export function NotesScreen() {
       .finally(() => setOpeningId(null));
   };
 
-  const reopenSaved = (page: WikiPage) => {
-    setSelection({ kind: "existing", page });
-    setTitle(page.title);
-    setFolder(page.folder ?? "");
-    setContent(page.content);
-    setConfirmingDelete(false);
-  };
-
   const openNew = () => {
-    setSelection({ kind: "new" });
-    setTitle("");
-    setFolder("");
+    setSelection({ kind: "new", folder: "" });
+    setNewFolder("");
+    setNewName("");
     setContent("");
+    setDirty(false);
+    setEditing(true);
     setConfirmingDelete(false);
     mutations.reset();
   };
@@ -85,57 +115,156 @@ export function NotesScreen() {
     mutations.reset();
   };
 
-  if (selection !== null) {
-    const isNew = selection.kind === "new";
+  if (library === undefined) {
+    // No vault library configured at all is a real, explainable state, not an error: Settings → Libraries is
+    // where one gets added, and pointing there beats an empty screen with no explanation.
     return (
       <Page>
         <Stack gap={16}>
+          <Heading size="18">Notes</Heading>
+          <EmptyState message="No vault library is set up on this server. Add one in Settings → Libraries — a folder of markdown files, which is what an Obsidian vault is." />
+        </Stack>
+      </Page>
+    );
+  }
+
+  if (selection !== null) {
+    const isNew = selection.kind === "new";
+    const heading = isNew ? "New note" : noteName(selection.page);
+    const location = isNew ? (newFolder === "" ? "Vault root" : newFolder) : folderOf(selection.page.path) || "Vault root";
+    return (
+      <Page>
+        <Stack gap={16}>
+          {/* Sticky, because a long note scrolls for screens and the Edit button must not scroll away with it. */}
+          <div
+            style={{
+              position: "sticky",
+              top: 0,
+              zIndex: 2,
+              background: "var(--color-bg)",
+              paddingBottom: "var(--space-8)",
+            }}
+          >
           <Inline justify="space-between" align="center">
-            <Heading size="18">{isNew ? "New note" : "Edit note"}</Heading>
-            <Button variant="secondary" onClick={close}>
-              Back
-            </Button>
+            <Stack gap={4}>
+              <Heading size="18">{heading}</Heading>
+              <Text size="12" muted>
+                {location}
+                {dirty && !isNew ? " · unsaved changes" : ""}
+              </Text>
+            </Stack>
+            <Inline gap={8}>
+              {!isNew && writable && (
+                <Button variant="secondary" onClick={() => setEditing((current) => !current)}>
+                  {editing ? "Done" : "Edit"}
+                </Button>
+              )}
+              <Button variant="secondary" onClick={close}>
+                Back
+              </Button>
+            </Inline>
           </Inline>
-          <TextField label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
-          <TextField label="Folder (optional)" value={folder} onChange={(event) => setFolder(event.target.value)} />
-          <TextArea label="Content" rows={14} value={content} onChange={(event) => setContent(event.target.value)} />
+          </div>
+
+          {isNew && (
+            <>
+              <TextField label="Title" value={newName} onChange={(event) => setNewName(event.target.value)} />
+              <TextField
+                label="Folder (blank for the vault root)"
+                value={newFolder}
+                onChange={(event) => setNewFolder(event.target.value)}
+                list="notes-folders"
+              />
+              <datalist id="notes-folders">
+                {folders.map((folder) => (
+                  <option key={folder || "__root__"} value={folder} />
+                ))}
+              </datalist>
+            </>
+          )}
+
+          {editing ? (
+            <TextArea
+              label="Markdown"
+              rows={20}
+              value={content}
+              readOnly={!writable}
+              onChange={(event) => {
+                setContent(event.target.value);
+                setDirty(true);
+              }}
+            />
+          ) : (
+            <div>
+              {content.trim() === "" ? (
+                <Text size="13" muted>
+                  This note is empty{writable ? " — press Edit to start writing." : "."}
+                </Text>
+              ) : (
+                <Markdown
+                  source={content}
+                  context={{
+                    noteFolder: folderOf(selection.kind === "existing" ? selection.page.path : ""),
+                    entries,
+                    onOpenNote: openPage,
+                  }}
+                />
+              )}
+            </div>
+          )}
+
+          {!writable && (
+            <Text size="13" tone="error">
+              This vault is read-only for your account, so notes open but cannot be changed here.
+            </Text>
+          )}
+
           {mutations.error !== null && (
             <Text size="13" tone="error">
               {messageFromError(mutations.error)}
             </Text>
           )}
+
           <Inline gap={8}>
+            {(editing || isNew) && (
             <Button
               variant="primary"
-              disabled={title.trim() === "" || mutations.isPending}
+              disabled={mutations.isPending || !writable || (isNew ? newName.trim() === "" : !dirty)}
               onClick={() => {
-                if (isNew) {
-                  mutations.create({ title: title.trim(), folder: folder.trim(), content }, (page) => reopenSaved(page));
-                } else if (selection.kind === "existing") {
-                  const { page } = selection;
-                  mutations.save(
-                    { id: page.id, title: title.trim(), folder: folder.trim(), content, expectedRevision: page.revision },
-                    close,
-                  );
+                if (selection.kind === "new") {
+                  const folder = newFolder.trim().replace(/^\/+|\/+$/g, "");
+                  const name = newName.trim().replace(/\.md$/i, "");
+                  if (name === "") return;
+                  const path = folder === "" ? `${name}.md` : `${folder}/${name}.md`;
+                  mutations.create({ library, path, content }, close);
+                  return;
                 }
+                mutations.save(
+                  { library, itemId: selection.page.id, content, revision },
+                  (next) => {
+                    setRevision(next);
+                    setDirty(false);
+                  },
+                );
               }}
             >
-              Save
+              {isNew ? "Create" : "Save"}
             </Button>
+            )}
             {!isNew && selection.kind === "existing" && (
               <>
                 {confirmingDelete ? (
                   <>
-                    <Text size="13">Delete this note?</Text>
+                    <Text size="13">Move this note to the vault's .trash?</Text>
                     <Button variant="secondary" onClick={() => setConfirmingDelete(false)}>
                       Cancel
                     </Button>
                     <Button
                       variant="primary"
                       disabled={mutations.isPending}
-                      onClick={() => mutations.remove({ id: selection.page.id, expectedRevision: selection.page.revision }, close)}
+                      onClick={() => mutations.remove({ library, itemId: selection.page.id, revision }, close)}
                     >
-                      Confirm delete
+                      Move to trash
                     </Button>
                   </>
                 ) : (
@@ -146,6 +275,12 @@ export function NotesScreen() {
               </>
             )}
           </Inline>
+          {!isNew && (
+            <Text size="11" muted>
+              Saving writes straight into the vault folder, so Obsidian picks the change up on its next sync. A note
+              edited somewhere else while it is open here is refused rather than overwritten.
+            </Text>
+          )}
         </Stack>
       </Page>
     );
@@ -160,45 +295,30 @@ export function NotesScreen() {
             New note
           </Button>
         </Inline>
+        <SearchField value={search} onChange={setSearch} placeholder="Search notes" autoFocus={false} />
         <Async
-          query={pagesQuery}
-          empty={(pages) => pages.length === 0}
-          emptyMessage="No notes yet — start one with New note."
+          query={entriesQuery}
+          empty={() => pages.length === 0}
+          emptyMessage="This vault has no markdown notes yet — start one with New note."
         >
-          {(pages) => (
-            <Stack gap={24}>
+          {() => (
+            <Stack gap={16}>
               {openError !== null && (
                 <Text size="13" tone="error">
                   {openError}
                 </Text>
               )}
-              {[...groupByFolder(pages)].map(([folderName, folderPages]) => (
-                <Stack key={folderName || "__root__"} gap={8}>
-                  {folderName !== "" && (
-                    <Text size="12" muted>
-                      {folderName}
-                    </Text>
-                  )}
-                  <Stack gap={4}>
-                    {folderPages.map((page) => (
-                      <button
-                        key={page.id}
-                        type="button"
-                        disabled={openingId === page.id}
-                        onClick={() => openPage(page)}
-                        style={{ all: "unset", cursor: openingId === page.id ? "default" : "pointer" }}
-                      >
-                        <Stack gap={4}>
-                          <Text size="14">{openingId === page.id ? `${page.title} — opening…` : page.title}</Text>
-                          <Text size="12" muted>
-                            {new Date(page.updated_at).toLocaleDateString()}
-                          </Text>
-                        </Stack>
-                      </button>
-                    ))}
-                  </Stack>
-                </Stack>
-              ))}
+              {search.trim() !== "" ? (
+                visible.length === 0 ? (
+                  <Text size="13" muted>
+                    No notes match “{search.trim()}”.
+                  </Text>
+                ) : (
+                  <NoteSearchResults notes={visible} onOpen={openPage} openingId={openingId} />
+                )
+              ) : (
+                <NoteTree root={tree} onOpen={openPage} openingId={openingId} />
+              )}
             </Stack>
           )}
         </Async>
