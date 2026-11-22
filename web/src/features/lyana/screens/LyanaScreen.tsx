@@ -1,0 +1,139 @@
+// features/lyana/screens/LyanaScreen.tsx — the real Lyana AI body (plan ui-overhaul-plan.md §B4). Was a pure
+// stub (`<StubScreen title="Lyana AI" />`) until this slice.
+//
+// Scope, honestly, the same way AudioDetailScreen documents its own gaps: this ships a real, working text chat —
+// streaming replies, the "recommended from your library" cards, a message log that survives navigating away and
+// back (state lives in the one `useLyanaChat()` call this screen owns; the legacy app persists the session id
+// itself via localStorage the same way, so a reload resumes the same Hermes session). Left out on purpose:
+// the composer's `+`/mic (features/../ui/Composer.tsx explains why), the per-step "searching the
+// web / reading a page" activity list the legacy hermes.js shows (collapsed here into one generic "Thinking…"
+// line), suggestion chips, multi-chat history/rename/delete (`/api/hermes/chats`), and the filter row the mock-up
+// draws above the log (Books · Audiobooks · Music / All · Manga) — nothing here reads or writes a filter yet, so
+// drawing it would be chrome with no effect.
+import { useEffect, useRef, useState } from "react";
+import { Bot, User } from "lucide-react";
+import { Page, Stack, Inline, Text, Heading, Composer, CoverImage, EmptyState } from "../../../ui";
+import { useLyanaChat, type LyanaMessage } from "../useLyanaChat";
+import { useAiModuleState } from "../../../lib/useModules";
+import { usePlayer } from "../../player/PlayerContext";
+
+function MessageBubble({ message }: { message: LyanaMessage }) {
+  const player = usePlayer();
+  const isUser = message.role === "user";
+  return (
+    <Inline gap={8} align="flex-start" justify={isUser ? "flex-end" : "flex-start"}>
+      {!isUser && (
+        <div style={{ flexShrink: 0, width: 28, height: 28, borderRadius: "var(--radius-pill)", background: "var(--color-raised)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-accent)" }}>
+          <Bot size={15} />
+        </div>
+      )}
+      <Stack gap={8} align={isUser ? "flex-end" : "flex-start"}>
+        <div
+          style={{
+            maxWidth: "min(480px, 80vw)",
+            padding: "var(--space-8) var(--space-12)",
+            borderRadius: "var(--radius-16)",
+            background: isUser ? "var(--color-accent)" : "var(--color-raised)",
+            color: isUser ? "var(--color-bg)" : "var(--color-text)",
+          }}
+        >
+          {message.text === "" && message.streaming === true ? (
+            <Text size="14" muted={!isUser}>
+              Thinking…
+            </Text>
+          ) : (
+            <Text size="14">{message.text}</Text>
+          )}
+          {message.error !== undefined && (
+            <Text size="13" tone="error">
+              {message.error}
+            </Text>
+          )}
+        </div>
+        {message.cards !== undefined && message.cards.length > 0 && (
+          <Inline gap={8} wrap>
+            {message.cards.map((card) => (
+              <button
+                key={`${card.library}/${card.id}`}
+                type="button"
+                onClick={() =>
+                  player.play({
+                    id: card.id,
+                    libraryId: card.library,
+                    title: card.title,
+                    subtitle: card.subtitle ?? "",
+                    coverUrl: card.artworkUrl ?? "",
+                    streamUrl: card.streamUrl,
+                  })
+                }
+                style={{ all: "unset", cursor: "pointer", width: 120 }}
+              >
+                <Stack gap={4}>
+                  <CoverImage src={card.artworkUrl ?? ""} alt="" ratio="1x1" radius="8" />
+                  <Text size="13">{card.title}</Text>
+                  <Text size="11" muted>
+                    Recommended from your Server
+                  </Text>
+                </Stack>
+              </button>
+            ))}
+          </Inline>
+        )}
+      </Stack>
+      {isUser && (
+        <div style={{ flexShrink: 0, width: 28, height: 28, borderRadius: "var(--radius-pill)", background: "var(--color-accent)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--color-bg)" }}>
+          <User size={15} />
+        </div>
+      )}
+    </Inline>
+  );
+}
+
+export function LyanaScreen() {
+  const moduleState = useAiModuleState();
+  const chat = useLyanaChat();
+  const [draft, setDraft] = useState("");
+  const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [chat.messages]);
+
+  if (moduleState === "loading") {
+    return <Page>{null}</Page>;
+  }
+
+  if (moduleState === "disabled") {
+    return (
+      <Page>
+        <EmptyState message="Lyana isn't switched on for this server. Open Settings → Modules to turn her on." />
+      </Page>
+    );
+  }
+
+  return (
+    <Page>
+      <Stack gap={16}>
+        <Heading size="18">Lyana AI</Heading>
+        <div ref={logRef} style={{ display: "flex", flexDirection: "column", gap: "var(--space-16)", minHeight: "40vh", maxHeight: "60vh", overflowY: "auto" }}>
+          {chat.messages.length === 0 ? (
+            <Text muted>Ask Lyana about anything in your library — "what should I read next", "play something from Discworld", or just talk.</Text>
+          ) : (
+            chat.messages.map((message) => <MessageBubble key={message.id} message={message} />)
+          )}
+        </div>
+        <Composer
+          value={draft}
+          onChange={setDraft}
+          disabled={chat.busy}
+          placeholder="Message Lyana"
+          onSend={() => {
+            const text = draft;
+            setDraft("");
+            void chat.send(text);
+          }}
+        />
+      </Stack>
+    </Page>
+  );
+}

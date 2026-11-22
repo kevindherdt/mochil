@@ -24,9 +24,11 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
    22 Nov 2026). Currently 160.53 kB.
 4. **Phase 2.2 (Settings) is complete** — eleven real panels, no stubs left. What Phase 2 still has: the Reader
-   settings sheet (2.5), Lyana AI (2.6), Notes — wiki/vault/documents/editor (2.7), Import/metadata
-   review/pairing/setup (2.8). Library editor depth (rename, kind change after creation, preferred formats, page
-   streaming, scan intervals) is still open inside the Libraries panel.
+   settings sheet (2.5), Notes — wiki/vault/documents/editor (2.7), Import/metadata review/pairing/setup (2.8).
+   Library editor depth (rename, kind change after creation, preferred formats, page streaming, scan intervals)
+   is still open inside the Libraries panel. **Lyana AI (2.6) is now real** (22 Nov) — see the evidence log for
+   what shipped and what's deliberately still left out (filter row, suggestion chips, step-by-step activity,
+   multi-chat).
 
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
@@ -143,6 +145,33 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Lyana AI (2.6): a real, working chat, not the stub it was.** Kevin: "proceed with the
+  rebuild/migration etc" after a round of bug fixes — this is the next genuinely-open Phase 2 slice (`/lyana` was
+  `<StubScreen title="Lyana AI" />`).
+  **Now**: real streaming chat against the live `/api/hermes/chat` wire protocol — the exact SSE shape the legacy
+  `static/hermes.js`/`hermes-activity.js` already parse (`data: {...}\n\n`, OpenAI-shaped
+  `choices[0].delta.content` deltas, `event: hermes.cards`/`hermes.error` on the same stream), ported into a new
+  `features/lyana/useLyanaChat.ts` hook rather than reinvented. A session id persists in `localStorage` under the
+  same key the legacy client uses (`mochil-hermes-current`), so the same Hermes session continues across a reload.
+  Library recommendation cards (`hermesPlayLookup`'s `hermesCard` payload — kind/library/id/title/stream_url/
+  artwork_url) render as small square covers and hand their `streamUrl` straight to the existing global
+  `usePlayer()`, the same one Music/Audiobooks/Podcasts already use.
+  **Left out on purpose, said so rather than faked** (`useLyanaChat.ts`'s and `ui/Composer.tsx`'s own header
+  comments carry this too): the mock-up's filter row (Books/Audiobooks/Music/All/Manga) — nothing reads or writes
+  a filter yet, so it would be chrome with no effect; suggestion chips; the composer's `+` and mic (no
+  attachment/dictation path wired on the /next side); the legacy UI's step-by-step "searching the web / reading a
+  page" activity list (`event: hermes.waiting`/`hermes.tool.progress`, deliberately not parsed — collapsed to one
+  generic "Thinking…" line instead); and multi-chat history/rename/delete (`/api/hermes/chats`) — one continuing
+  session only, same as before this slice existed.
+  **Gate this doesn't change**: `/api/hermes/*` is administrator-only server-side (`hermes_http.go`'s own
+  comment: "a thin, administrator-only pass-through") — this slice does not add a role check on top of that, it
+  inherits the same gate every other `aiEnabled`-gated control in this app already has (the Sidebar/Dock AI place,
+  the Library header's sparkle button). A non-administrator account hitting `/lyana` gets the server's 403, not a
+  friendly message from this screen — a real gap, not new to this slice.
+  **Verified**: `npm run lint` (eslint+stylelint) clean, `tsc -b --noEmit` clean, vitest 14/14, bundle budget
+  160.38/170 kB gz (9.62 kB headroom). Not yet verified: a real round-trip message against the dev box's live
+  Hermes Agent (next step before calling this done-done).
 
 - **23 Nov 2026 — The video player is its own full-screen screen now, not a video embedded in a page.**
   Kevin: *"it played the video but i prefer a bit more plex styled video playback compared to seeing embedded video on

@@ -30,6 +30,14 @@
   background: var(--video-ground);
 }
 
+/* WebVTT captions are drawn by ui/CaptionOverlay, not by the browser: the cue shadow tree ignores custom properties,
+   sizes inconsistently across engines and cannot be moved away from the transport row. The only rule needed here is
+   to keep the browser from painting its own copy — the track is set to "hidden" for that, and this is the belt to
+   that braces, in case a track ever slips through as "showing". */
+.player video::cue {
+  background-color: transparent;
+}
+
 .player {
   position: relative;
   width: 100%;

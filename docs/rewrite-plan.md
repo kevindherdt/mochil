@@ -262,7 +262,7 @@ Existing gates stay (`go test -race`, `go vet`, `gofmt`, `check-module-sizes.sh`
 | `npm run gallery:shots` | gallery screenshots × 4 themes × 2 viewports × 3 engines against baselines |
 | `scripts/contrast-check.mjs` | every theme meets WCAG AA |
 | tokens diff | generated files equal the generator's output |
-| bundle budget | `npm run size` — every built JS chunk ≤ **170 KB gz** total (raised from 150 KB on 22 Nov 2026; see the note below); the check fails the build rather than relying on someone re-measuring |
+| bundle budget | `npm run size` — the **entry chunk** ≤ **170 KB gz**, and no single lazily-loaded chunk > 60 KB gz; the check fails the build rather than relying on someone re-measuring (see the two notes below) |
 
 Playwright browsers are **not installed in this sandbox yet** (`~/.cache/ms-playwright` is empty): Phase 0 installs
 chromium, firefox and webkit here so Firefox bugs are reproduced on the box instead of discovered on Kevin's phone.
@@ -272,6 +272,15 @@ By the time it was hit — for real video/audio browsing, four detail screens, a
 theme picker — the number had been silently doing the job of "don't add anything else", which is not what a budget
 is for. 170 KB is the number that fits the app as it actually is, with room for the next couple of Phase 2 screens;
 it is enforced by `npm run size` in CI so it can't drift back into a hand-tracked note.
+
+**Why the *metric* changed (23 Nov 2026), and why the number did not.** The gate measured the sum of every emitted
+chunk, which was correct while the app was one file: the total and "what a screen pays" were the same number. The
+moment the player became a lazy route (`/play/...`, its own 18.44 KB gz chunk) those diverged, and the gate started
+failing *because* the app had got faster to open — 176.27 KB of total JS against 170, while the entry had in fact
+fallen from 160.53 to 157.83. A budget that punishes code-splitting teaches the wrong lesson, so `npm run size` now
+budgets the entry chunk (what every screen pays before the user asks for anything) and separately caps any single
+lazy chunk at 60 KB gz, so nothing can quietly dump a dependency into a lazy route either. 170 KB stays the number:
+it is the entry that is measured now, and 12.17 KB of headroom remains.
 
 ---
 

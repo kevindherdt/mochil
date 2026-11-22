@@ -37,3 +37,13 @@ export function useModules(): ModuleInfo[] {
 export function useAiEnabled(): boolean {
   return useModules().some((module) => module.id === AI_MODULE_ID && module.enabled);
 }
+
+/** Same check as `useAiEnabled`, but distinguishes "the query hasn't answered yet" from "it answered and the
+    module is off" — `useAiEnabled()` collapses both to `false`, which is fine for a nav icon that just doesn't
+    render for a moment, but was a real bug for Lyana's full-page gate: every fresh page load (a login redirect
+    always counts) flashed "Lyana isn't switched on" for the one render before the query resolved. */
+export function useAiModuleState(): "loading" | "enabled" | "disabled" {
+  const query = useQuery({ queryKey: ["modules"], queryFn: fetchModules, staleTime: Infinity, retry: false });
+  if (query.data === undefined) return query.isError ? "disabled" : "loading";
+  return query.data.some((module) => module.id === AI_MODULE_ID && module.enabled) ? "enabled" : "disabled";
+}

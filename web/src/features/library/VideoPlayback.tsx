@@ -19,8 +19,20 @@
 //     cannot be converted, so listing them would be offering a control that always fails.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AudioLines, Subtitles } from "lucide-react";
-import { Menu, Text, VideoPlayerSurface } from "../../ui";
+import { Menu, Text } from "../../ui";
+// Imported directly, not through ui/index: the barrel is shared by every screen, so re-exporting the player's
+// primitives there would pull Radix Dialog and the player chrome into the entry chunk and undo the route split.
+import { CaptionOverlay } from "../../ui/CaptionOverlay";
+import { PlaybackSettingsSheet } from "../../ui/PlaybackSettingsSheet";
+import { VideoPlayerSurface } from "../../ui/VideoPlayerSurface";
+import { useActiveCues } from "./useActiveCues";
 import { loadHls, nativeHlsSupport, type HlsInstance } from "../../lib/hls";
+import {
+  cueStyle,
+  loadSubtitlePreferences,
+  saveSubtitlePreferences,
+  type SubtitlePreferences,
+} from "../../lib/subtitlePreferences";
 import { saveVideoProgress, saveVideoSeek } from "./api/videoProgress";
 import type { MediaTrack } from "./api/mediaDetail";
 
@@ -82,6 +94,10 @@ export function VideoPlayback({
   const [fullscreen, setFullscreen] = useState(false);
   /** While the reader drags the bar, `timeupdate` must not fight the thumb. */
   const [scrubbing, setScrubbing] = useState(false);
+
+  /** Subtitle appearance and speed are per-device preferences (lib/subtitlePreferences), read once and applied live. */
+  const [preferences, setPreferences] = useState<SubtitlePreferences>(() => loadSubtitlePreferences());
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const defaultAudio = audioTracks.find((track) => track.default === true) ?? audioTracks[0];
   const [audioIndex, setAudioIndex] = useState<number | undefined>(defaultAudio?.index);
@@ -245,6 +261,15 @@ export function VideoPlayback({
     };
   }, [libraryId, itemId, mediaRevision]);
 
+  // ---- preferences --------------------------------------------------------------------------------------------
+  // Speed applies to the element directly (it survives a source switch because it is element state, not playlist
+  // state), and everything is written back so the next film opens with the same look and pace.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video !== null) video.playbackRate = preferences.speed;
+    saveSubtitlePreferences(preferences);
+  }, [preferences, ready]);
+
   // ---- subtitles ----------------------------------------------------------------------------------------------
   useEffect(() => {
     const video = videoRef.current;
@@ -356,6 +381,9 @@ export function VideoPlayback({
     function onKey(event: KeyboardEvent) {
       const video = videoRef.current;
       if (video === null) return;
+      // The settings sheet owns the keyboard while it is open: Escape must close the panel, not walk out of the film,
+      // and space must not pause the video while a button in the panel has focus.
+      if (settingsOpen) return;
       if (event.key === " " || event.key === "k") {
         event.preventDefault();
         togglePlay();
@@ -385,6 +413,7 @@ export function VideoPlayback({
   }
 
   const playableSubtitles = subtitleTracks.filter((track) => track.text === true);
+  const captionLines = useActiveCues(subtitleIndex);
   const bufferedPercent = duration > 0 ? (buffered / duration) * 100 : 0;
 
   if (error !== undefined) {
@@ -438,7 +467,13 @@ export function VideoPlayback({
       onSeekStart={() => setScrubbing(true)}
       onSeekEnd={() => setScrubbing(false)}
       onToggleFullscreen={() => void toggleFullscreen()}
+      onOpenSettings={() => {
+        setSettingsOpen(true);
+        wake();
+      }}
       onWake={wake}
+      cueVars={cueStyle(preferences)}
+      captions={<CaptionOverlay lines={captionLines} lifted={controlsVisible} style={cueStyle(preferences)} />}
       menus={
         <>
           {audioTracks.length > 1 && (
@@ -487,6 +522,15 @@ export function VideoPlayback({
             />
           ))}
         </video>
+      }
+      overlay={
+        <PlaybackSettingsSheet
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          preferences={preferences}
+          onChange={(patch) => setPreferences((previous) => ({ ...previous, ...patch }))}
+          hasSubtitles={playableSubtitles.length > 0}
+        />
       }
     />
   );

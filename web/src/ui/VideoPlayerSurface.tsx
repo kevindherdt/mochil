@@ -10,7 +10,7 @@
 // and its chrome is white over a scrim whatever palette the app uses (the same reasoning that allows #fff over cover
 // art), and law L3 wants each such value in one named place.
 import type { ReactNode } from "react";
-import { ArrowLeft, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { ArrowLeft, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, Settings2 } from "lucide-react";
 import styles from "./VideoPlayerSurface.module.css";
 
 export interface VideoPlayerSurfaceProps {
@@ -27,8 +27,11 @@ export interface VideoPlayerSurfaceProps {
   duration: number;
   /** How much of the film is buffered, as a percentage — drawn behind the played portion. */
   bufferedPercent: number;
-  /** Audio and subtitle menus, built by the feature (they open popovers, which are the feature's business). */
+  /** Audio and subtitle menus, built by the feature (they open popovers, which is the feature's business). */
   menus?: ReactNode;
+  /** Cue-appearance custom properties (`--cue-*`), from lib/subtitlePreferences. Applied to the wrapper so the ::cue
+   *  rule below picks them up; changing a setting restyles the captions without touching the track elements. */
+  cueVars?: Record<string, string>;
   onBack: () => void;
   onTogglePlay: () => void;
   onSeekBy: (seconds: number) => void;
@@ -36,6 +39,12 @@ export interface VideoPlayerSurfaceProps {
   onSeekStart: () => void;
   onSeekEnd: () => void;
   onToggleFullscreen: () => void;
+  /** Opens the playback settings sheet (subtitle appearance, speed). */
+  onOpenSettings: () => void;
+  /** Rendered last, inside the player box — the settings sheet positions itself against the picture, not the document. */
+  overlay?: ReactNode;
+  /** The caption block, drawn by us rather than by the browser (see ui/CaptionOverlay). */
+  captions?: ReactNode;
   /** Called on any pointer movement; the feature decides whether that reveals the controls. */
   onWake: () => void;
 }
@@ -62,6 +71,7 @@ export function VideoPlayerSurface({
   duration,
   bufferedPercent,
   menus,
+  cueVars,
   onBack,
   onTogglePlay,
   onSeekBy,
@@ -69,6 +79,9 @@ export function VideoPlayerSurface({
   onSeekStart,
   onSeekEnd,
   onToggleFullscreen,
+  onOpenSettings,
+  overlay,
+  captions,
   onWake,
 }: VideoPlayerSurfaceProps) {
   const playedPercent = duration > 0 ? (position / duration) * 100 : 0;
@@ -76,6 +89,7 @@ export function VideoPlayerSurface({
   return (
     <div
       className={controlsVisible ? styles.player : `${styles.player} ${styles.idle}`}
+      style={cueVars}
       onPointerMove={onWake}
       onPointerDown={onWake}
     >
@@ -89,6 +103,8 @@ export function VideoPlayerSurface({
         </button>
       )}
 
+      {captions}
+
       <div className={styles.topBar}>
         <button type="button" className={styles.iconButton} onClick={onBack} aria-label="Back">
           <ArrowLeft size={20} />
@@ -96,7 +112,12 @@ export function VideoPlayerSurface({
         <div className={styles.titleBlock}>
           <span className={styles.title}>{title}</span>
         </div>
-        <div className={styles.topActions}>{menus}</div>
+        <div className={styles.topActions}>
+          {menus}
+          <button type="button" className={styles.iconButton} onClick={onOpenSettings} aria-label="Playback settings">
+            <Settings2 size={20} />
+          </button>
+        </div>
       </div>
 
       <div className={styles.bottomBar}>
@@ -142,6 +163,8 @@ export function VideoPlayerSurface({
           </button>
         </div>
       </div>
+
+      {overlay}
     </div>
   );
 }

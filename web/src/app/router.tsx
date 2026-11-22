@@ -6,6 +6,7 @@ import {
   createRoute,
   createRouter,
   redirect,
+  lazyRouteComponent,
   Outlet,
 } from "@tanstack/react-router";
 import { z } from "zod";
@@ -28,8 +29,8 @@ import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
 import { VideoDetailScreen } from "../features/library/screens/VideoDetailScreen";
 import { ShowDetailScreen } from "../features/library/screens/ShowDetailScreen";
 import { AudioDetailScreen } from "../features/library/screens/AudioDetailScreen";
-import { VideoPlayerScreen } from "../features/library/screens/VideoPlayerScreen";
 import { DiscoverScreen } from "../features/discover/screens/DiscoverScreen";
+import { LyanaScreen } from "../features/lyana/screens/LyanaScreen";
 import { StubScreen } from "./StubScreen";
 
 const rootRoute = createRootRoute({
@@ -105,6 +106,14 @@ const audioDetailRoute = createRoute({
 /** The full-screen player. A route of its own rather than a mode of the detail page: entering it is a navigation
  *  (Back returns to the film, the browser's back button does the same thing, and the URL names what is playing), and
  *  the shell hides its chrome for this path alone. */
+/** The player is the app's heaviest leaf — hls.js, the player chrome, the settings sheet and a dozen icons that nothing
+ *  else uses. Loading it lazily keeps all of that out of the bundle every other screen pays for, which is the split the
+ *  size gate was asking for (scripts/check-bundle-budget.mjs). Pressing Play is where a short wait is least noticed. */
+const VideoPlayerScreen = lazyRouteComponent(
+  () => import("../features/library/screens/VideoPlayerScreen"),
+  "VideoPlayerScreen",
+);
+
 const playRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/play/$libraryId/$itemId",
@@ -122,7 +131,7 @@ const discoverRoute = createRoute({
 const lyanaRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/lyana",
-  component: () => <StubScreen title="Lyana AI" />,
+  component: LyanaScreen,
 });
 
 const notesRoute = createRoute({
