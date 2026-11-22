@@ -30,7 +30,17 @@ function measure(): VisibleViewport {
     // exactly the legacy bug's blind spot — but with no API to do better, there is nothing more to read.
     return { height: window.innerHeight, hiddenBottom: 0, offsetTop: 0 };
   }
-  const hiddenBottom = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+  // `hiddenBottom` exists for persistent browser chrome that `.shell`'s own height+transform does NOT already
+  // compensate for (Firefox's bottom toolbar, present with `offsetTop === 0` — nothing has scrolled, the chrome
+  // is just permanently there). It must stay 0 whenever `offsetTop > 0`: that only happens when Android Chrome
+  // is actively scrolling the layout viewport to clear a focused input from the keyboard, and at that point
+  // `.shell`'s `height: var(--vvh)` + `transform: translateY(var(--vv-offset-top))` already places the shell
+  // (and the dock inside it) exactly at the true visible edge. Computing hiddenBottom from the same numbers in
+  // that case double-counts the keyboard's own occlusion on top of that already-correct placement, yanking the
+  // sticky dock further up inside the shell — reported live as "the dock flies to the top" the moment the
+  // keyboard opens (22 Nov 2026), reproduced by dispatching a synthetic visualViewport resize with a shrunk
+  // height and a nonzero offsetTop, the same shape a real on-screen keyboard produces.
+  const hiddenBottom = vv.offsetTop > 0 ? 0 : Math.max(0, window.innerHeight - vv.height);
   return { height: vv.height, hiddenBottom, offsetTop: vv.offsetTop };
 }
 

@@ -117,4 +117,35 @@ test.describe("phone shell", () => {
     // A card may sit above the dock, never underneath it: `main` must reserve the dock's height.
     expect((lastCard?.y ?? 0) + (lastCard?.height ?? 0)).toBeLessThanOrEqual(dockTop + 1);
   });
+
+  test("the dock does not fly up when the on-screen keyboard opens", async ({ page }) => {
+    // Android Chrome auto-scrolls the layout viewport to clear a focused input from the keyboard:
+    // visualViewport shrinks AND gets a nonzero offsetTop at the same time. A fake visualViewport reproduces
+    // that exact shape deterministically, without a real keyboard — the same technique the legacy
+    // scripts/layout-gate.mjs already used for the unrelated Firefox-toolbar case (there, offsetTop stays 0).
+    // Root cause this guards: useVisibleViewport's hiddenBottom math used to be computed the same way
+    // regardless of offsetTop, so a keyboard-triggered scroll was mistaken for permanent browser chrome and
+    // double-compensated — on top of `.shell`'s own (already-correct) height+transform, the sticky dock's
+    // `bottom: var(--dock-bottom)` yanked it further up, away from the shell's true bottom edge (reported
+    // live, 22 Nov 2026: "the dock flies to the top" the moment the keyboard shows up).
+    await page.addInitScript(() => {
+      const listeners: Record<string, Array<() => void>> = { resize: [], scroll: [] };
+      const fake = {
+        height: 544,
+        width: 390,
+        offsetTop: 120,
+        addEventListener: (type: string, fn: () => void) => listeners[type]?.push(fn),
+        removeEventListener: (type: string, fn: () => void) => {
+          listeners[type] = (listeners[type] ?? []).filter((f) => f !== fn);
+        },
+      };
+      Object.defineProperty(window, "visualViewport", { value: fake, configurable: true });
+    });
+    await signedIn(page);
+    const box = await page.getByRole("navigation", { name: "Primary" }).boundingBox();
+    expect(box).not.toBeNull();
+    // Flush with the shell's own (translated + shrunk) bottom edge — offsetTop + height — not yanked further
+    // up by hiddenBottom, which must stay 0 whenever offsetTop > 0.
+    expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(120 + 544);
+  });
 });
