@@ -1,16 +1,66 @@
 // app/router.tsx — code-based TanStack Router config (plan §5.1 names the full route list for Phase 2; this is
-// the two routes Phase 1 needs: the gallery, and a placeholder root so the shell has something to render).
-import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
+// the shell skeleton Phase 1 needs: the five dock/sidebar places as stub screens inside AppShell, plus the
+// gallery as a separate, unwrapped route — it's a dev tool, not a real app screen, so it never shows the dock).
+import { createRootRoute, createRoute, createRouter, redirect, Outlet } from "@tanstack/react-router";
+import { AppShell } from "../shell/AppShell";
 import { GalleryPage } from "../gallery/GalleryPage";
+import { StubScreen } from "./StubScreen";
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
 });
 
-const homeRoute = createRoute({
+/** A pathless layout route (plan §3: AppShell is the only place that positions chrome) — every real screen is a
+    child of this, so it always renders inside the dock/sidebar shell; /__gallery deliberately is not. */
+const shellLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
+  id: "shell",
+  component: () => (
+    <AppShell>
+      <Outlet />
+    </AppShell>
+  ),
+});
+
+const homeRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
   path: "/",
-  component: () => <div style={{ padding: "var(--space-24)" }}>Mochil — Phase 1 scaffold. See /__gallery.</div>,
+  // Plan §5.1: "/" is always a library shelf, never its own screen — redirecting (rather than duplicating the
+  // same stub at two paths) is also what makes Dock/Sidebar's active-place check correct on first load: without
+  // this, "/" matched no `place.to`, so Library never highlighted when it was the one thing on screen.
+  beforeLoad: () => {
+    throw redirect({ to: "/library" });
+  },
+});
+
+const libraryRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/library",
+  component: () => <StubScreen title="Library" />,
+});
+
+const discoverRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/discover",
+  component: () => <StubScreen title="Discover" />,
+});
+
+const lyanaRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/lyana",
+  component: () => <StubScreen title="Lyana AI" />,
+});
+
+const notesRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/notes",
+  component: () => <StubScreen title="Notes" />,
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/settings",
+  component: () => <StubScreen title="Settings" />,
 });
 
 const galleryRoute = createRoute({
@@ -19,7 +69,10 @@ const galleryRoute = createRoute({
   component: GalleryPage,
 });
 
-const routeTree = rootRoute.addChildren([homeRoute, galleryRoute]);
+const routeTree = rootRoute.addChildren([
+  shellLayoutRoute.addChildren([homeRoute, libraryRoute, discoverRoute, lyanaRoute, notesRoute, settingsRoute]),
+  galleryRoute,
+]);
 
 export const router = createRouter({
   routeTree,

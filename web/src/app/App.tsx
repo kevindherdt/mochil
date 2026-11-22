@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { ShellVariantProvider } from "../shell/ShellVariant";
+import { useTheme } from "../lib/useTheme";
 import { router } from "./router";
 import "../styles/tokens.css";
 
@@ -15,6 +16,13 @@ const queryClient = new QueryClient({
 });
 
 export function App() {
+  // Applies [data-palette]/[data-theme] to <html> so every real screen is themed by default, not just
+  // /__gallery (found missing while verifying the Dock in a real browser: the app rendered unthemed
+  // black-on-white because nothing outside the gallery ever called this hook). A real theme picker (reading a
+  // saved preference, writing it back) is Phase 2 settings work — this hook is the same one that screen will
+  // use, so there's no second theme-switching code path to keep in sync.
+  useTheme();
+
   return (
     <QueryClientProvider client={queryClient}>
       <ShellVariantProvider>

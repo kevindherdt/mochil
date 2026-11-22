@@ -5,20 +5,21 @@ same commit as every slice. Newest information at the top of each section.
 
 ## Next action
 
-**Phase 1 is underway** (scaffold + shell skeleton + lint laws + primitive set v1 (incl. the 3 card types) +
-/next/ serving done — see the evidence log entries below for exactly what that means and doesn't mean yet). Next:
+**Phase 1 is underway** (scaffold + shell skeleton + Dock/Sidebar composed at the app root + lint laws +
+primitive set v1 (incl. the 3 card types) + /next/ serving done — see the evidence log entries below for
+exactly what that means and doesn't mean yet). Next:
 
 1. `lib/http` exists; still needs the session-expiry path exercised against a real 401 (currently untested) and a
    `useSession`/auth hook feature screens can read.
-2. Build the real `Dock`/`Sidebar`/`PlayerSlot` content (today `AppShell` takes `nav`/`player` as opaque slots with
-   nothing in them) and compose `ShellVariantProvider` + `useVisibleViewport` + `AppShell` at the app root so a
-   human can actually see the phone/desktop switch (today they're separate pieces wired in `App.tsx` but nothing
-   renders a real shell around a screen yet).
+2. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once `lib/http`'s data layer exists
+   to drive it; pointless to build media chrome against nothing.
 3. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
 4. `PillRow`/`Pill`-in-nav (library switcher), `FilterChips` (the sheet-row-as-filter from B1) — needed before the
    first real library screen can be built.
-5. First two real screens: **login** and **Settings → About** (proves auth, theme, shell, data end to end).
+5. First two real screens: **login** and **Settings → About** (proves auth, theme, shell, data end to end). The
+   Library/Discover/Lyana/Notes/Settings stub screens already exist behind the real dock/sidebar — replacing a
+   stub with a real screen is now a self-contained slice, not a new route to wire.
 6. Write `docs/rewrite-parity.md` (plan §12).
 7. **Stop before building any further feature screen and get Kevin to review the gallery on his phone.**
 
@@ -49,11 +50,16 @@ same commit as every slice. Newest information at the top of each section.
 - [x] Lint laws L1/L2/L3/L5/L7 enforced (eslint.config.js + .stylelintrc.json + stylelint-declaration-strict-value),
       with `lint:fixtures` proving each rule actually fires on a deliberate violation — L6 already covered by
       `contrast-check.mjs`; L8 waits on real screens for `layout-gate.mjs`
-- [x] `shell/`: `AppShell`/`ShellVariantProvider`/`useVisibleViewport` exist and compile; real `Dock`/`Sidebar`/
-      `PlayerSlot` content still needed (today `AppShell` takes opaque `nav`/`player` slots)
+- [x] `shell/`: `AppShell` composes `Dock` (phone)/`Sidebar` (desktop) + `ShellVariantProvider` +
+      `useVisibleViewport` at the real app root (`App.tsx`/`router.tsx`) — a human can navigate the 5 real places
+      (Library/Discover/Lyana/Notes/Settings, read from the legacy `dock.js`'s own place list so Phase 2 lands on
+      names Kevin already knows) and see active-place highlighting, in both the phone dock and the desktop
+      sidebar, verified live in a real browser. Screens behind each place are honest stubs ("Not built yet —
+      Phase 2") until Phase 2 builds them. `PlayerSlot` still has no real content (nothing plays yet).
 - [x] Theme switcher driven by tokens (4 themes + e-ink mode) — `lib/useTheme.ts` applies
-      `[data-palette]`/`[data-theme]` to `document.documentElement`; `/__gallery` exercises all 4 live — [ ] no
-      user-facing picker UI yet outside the gallery itself
+      `[data-palette]`/`[data-theme]` to `document.documentElement`; the real app now also calls it (`App.tsx`),
+      not just `/__gallery` — found missing while verifying the Dock in a real browser (the app rendered
+      unthemed black-on-white) — [ ] still no user-facing picker UI, just the one default theme applied
 - [x] Primitive set v1 (plan §4.3): `Page`, `Stack`, `Inline`, `Text`/`Heading`, `Button`, `Card`, `Skeleton`,
       `EmptyState`, `ErrorState`, `Async`, `Pill`, `CoverImage`, `MediaGrid`, `BookCard`, `VideoCard`, `MusicCard`
       — each added to `/__gallery` in the same commit, verified rendering correctly in a real browser across all
@@ -104,6 +110,32 @@ same commit as every slice. Newest information at the top of each section.
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Real Dock/Sidebar composed at the app root; the shell is now a thing a human can click through.**
+  Read the legacy `internal/web/static/dock.js`'s own `PLACES` table (not a redesign) to get the 5 real
+  places/order/icons: Library, Discover, Lyana AI (conditional on the module existing), Notes, Settings — put it
+  in a shared `shell/places.ts` so Dock (phone, icon-over-label) and Sidebar (desktop, vertical) can never drift
+  from each other. Rewrote `AppShell` to own `Dock`/`Sidebar` directly (it already claimed to be "the only place
+  that positions chrome" — having a caller inject a single `nav` node for both variants, as the Phase 1 scaffold
+  slice left it, meant one node had to look right both horizontal and vertical, which doesn't work). Added 5 stub
+  screens ("Not built yet — Phase 2") wired through a pathless TanStack Router layout route, so every real place
+  renders inside the shell and `/__gallery` — a dev tool, not a real screen — deliberately does not.
+  **Found and fixed three real bugs while verifying this live in a browser, not from reading the code:**
+  (1) the whole app rendered unthemed black-on-white outside `/__gallery` — nothing but the gallery ever called
+  `useTheme()`, so `App.tsx` now calls it too, the same hook a future settings screen will drive, not a second
+  theme code path; (2) Dock/Sidebar's nav buttons are `<Link>`s and inherited the browser's default anchor
+  underline — `text-decoration: none` was missing from both; (3) `/` never highlighted "Library" as the active
+  place because the active check matches each place's own path and `/` isn't `/library` — fixed by making `/`
+  redirect to `/library` (matching plan §5.1: "/" is always a library shelf, never its own screen) instead of
+  duplicating the stub at two paths.
+  Also fixed a real, if cosmetic, law violation noticed along the way: `AppShell.module.css`'s dock had a
+  `border-top`, directly contradicting ui-overhaul-plan.md's explicit "flat, no top border" ruling — removed.
+  **Verified live**: screenshotted the phone dock (theme applied, no underlines, Library correctly highlighted on
+  load), clicked Discover and confirmed the route changes and the active state follows it, then widened to a
+  desktop viewport and confirmed the Sidebar renders the same 5 places vertically with the same active-state
+  logic.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
+  `typecheck`/`build`/`lint`/`lint:fixtures` (still 6 checks).
 
 - **22 Nov 2026 — The 3 card types + CoverImage/MediaGrid/Pill, matched against real mockups, not just prose.**
   Loaded the actual mobile mockup images (`mobile mockups/1 Library tab...`, `5 music library...`, `7 tv and

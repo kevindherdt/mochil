@@ -24,7 +24,6 @@
   flex: 0 0 auto;
   height: var(--chrome-dock-height-phone);
   background: var(--color-surface);
-  border-top: 1px solid var(--color-line);
 }
 
 .sidebar {
