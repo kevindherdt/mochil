@@ -18,6 +18,7 @@ import {
 } from "../../../ui";
 import { resolutionLabel } from "../api/media";
 import { useVideoDetail } from "../useMediaDetail";
+import { VideoPlayer } from "../VideoPlayer";
 
 export function VideoDetailScreen() {
   const { libraryId, itemId } = useParams({ strict: false }) as {
@@ -64,16 +65,20 @@ export function VideoDetailScreen() {
                     </Text>
                   </Stack>
                 </Inline>
-                {item.stream_url !== undefined ? (
-                  <video
-                    controls
-                    src={item.stream_url}
-                    style={{ width: "100%", borderRadius: "var(--radius-12)" }}
+                {item.stream_url !== undefined || item.hls_url !== undefined ? (
+                  <VideoPlayer
+                    libraryId={libraryId!}
+                    itemId={item.id}
+                    mediaRevision={item.revision}
+                    streamUrl={item.stream_url}
+                    hlsUrl={item.hls_url}
+                    positionSeconds={item.progress?.position_seconds ?? 0}
+                    durationSeconds={item.progress?.duration_seconds ?? item.duration_seconds ?? 0}
                   />
                 ) : (
                   <Text size="13" muted>
-                    This file needs transcoding to play in a browser, and that
-                    player isn't built here yet — use the classic app for now.
+                    This file has no playable source — the server could not find a stream for it. Use the classic app
+                    for now.
                   </Text>
                 )}
                 {overview !== undefined && overview !== "" && (

@@ -44,6 +44,10 @@ const videoDetailSchema = z.looseObject({
     .looseObject({ title: z.string().optional(), overview: z.string().optional(), artwork_url: z.string().optional(), year: z.number().optional() })
     .optional(),
   progress: z.looseObject({ position_seconds: z.number(), duration_seconds: z.number() }).optional(),
+  // Playback needs these two: `duration_seconds` for the fallback when there is no stored progress yet, and
+  // `revision` so a saved position is pinned to this exact version of the file.
+  duration_seconds: z.number().optional(),
+  revision: z.string().default(""),
 });
 
 export type VideoDetail = z.infer<typeof videoDetailSchema>;

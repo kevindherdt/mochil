@@ -45,6 +45,13 @@ const videoItemSchema = z.looseObject({
   artwork_url: z.string().optional(),
   metadata_override: z.looseObject({ title: z.string().optional(), artwork_url: z.string().optional(), year: z.number().optional() }).optional(),
   progress: z.looseObject({ position_seconds: z.number(), duration_seconds: z.number() }).optional(),
+  // The three fields playback needs. `stream_url` is present only for DirectPlay files and `hls_url` for anything the
+  // server transcodes — exactly one of them shows up, which is why the player takes both as optional.
+  stream_url: z.string().optional(),
+  hls_url: z.string().optional(),
+  // Changes whenever the file is replaced; sent with progress so an old position cannot attach to a new file.
+  revision: z.string().default(""),
+  overview: z.string().optional(),
 });
 
 const showSchema = z.looseObject({

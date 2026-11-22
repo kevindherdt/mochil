@@ -22,7 +22,7 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
-   22 Nov 2026). Currently 156.30 kB.
+   22 Nov 2026). Currently 157.65 kB.
 4. **Phase 2.2 (Settings) is complete** — eleven real panels, no stubs left. What Phase 2 still has: the Reader
    settings sheet (2.5), Lyana AI (2.6), Notes — wiki/vault/documents/editor (2.7), Import/metadata
    review/pairing/setup (2.8). Library editor depth (rename, kind change after creation, preferred formats, page
@@ -143,6 +143,36 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **23 Nov 2026 — Video playback in the browser: HLS, resume, and progress write-back.** Kevin asked "when will
+  video playback start working too?" — the honest answer was *barely*: the detail screen only played `stream_url`,
+  which exists for DirectPlay files only. Measured on his own libraries: **2 of 4 movies and 0 of 40 TV episodes and
+  0 of 92 anime** had a direct source, so 134 of 136 video items said "use the classic app instead".
+  **The fix** is a real player (`features/library/VideoPlayer.tsx`): DirectPlay hands `stream_url` to `<video>`,
+  everything else gets `hls_url` pushed through HLS. The HLS client is the **vendor file the server already ships**
+  (`/assets/vendor/hls.js/hls.light.min.js`, already loaded by the legacy player) rather than an npm dependency —
+  lib/hls.ts explains why: pulling hls.js into the bundle would cost ~110 kB gzip against a 170 kB budget for a
+  feature only video pages use, whereas the vendor script is lazy-loaded, already cached, and already the version the
+  transcoder's playlists are tested against. Buffer settings are the legacy player's (30 s forward/back, 60 MB cap).
+  **A wrong-looking-safe ordering, caught by testing**: the first version checked `canPlayType("application/vnd.
+  apple.mpegurl")` first and used native HLS if it answered "maybe". Chromium *does* answer "maybe" and *cannot*
+  decode the playlist — metadata loaded, playback sat at zero. Chromium's `hlsLoaded` was false while `readyState`
+  was 4, which is what gave it away. The order is now hls.js/MSE first, native HLS as the iOS fallback.
+  **Resume and progress**: the position starts playback from `progress.position_seconds`, and is written on pause,
+  on ended, every 15 s, on tab-hide and on unmount, with `expected_media_revision` so a replaced file cannot inherit
+  an old timestamp. The server's checkpoint rule is **monotonic on purpose** — a plain Put that moves the position
+  backwards is rejected (that was a real 409 while testing a reset) — so a failed checkpoint is retried once as an
+  `explicit_seek` with the current revision, which is what makes rewinding stick instead of silently leaving the old
+  position behind.
+  **Verified live, end to end, on the dev box**: a TV episode (HLS, 2160p source) → hls.js attached MSE (blob src),
+  manifest parsed, 24 s buffered, then **played: currentTime advanced to 9.9 s at 1920×1080 decoded**. Paused at
+  16.2 s → the server stored `16.17824`. Reloaded the page → playback resumed at 16.2 s. A DirectPlay movie opened
+  with its own `/videos/…` source, `readyState 4`, 1920 wide. Test positions reset afterwards (an `explicit_seek`
+  took the episode back to 0 s, revision 4 → 5), so nothing phantom is left in Kevin's library.
+  Not built, and said so in the code: custom player chrome (seek bar, ±15, subtitle picker), quality selection and
+  subtitle tracks. Native controls play and seek honestly; the rest is the plan's 2.3 "player" polish.
+  Gate: tsc, eslint, stylelint, `lint:fixtures`, vitest 14/14, Playwright 15/15 ×3, `npm run size` 157.65 kB of
+  170 kB, `go test ./...` green.
 
 - **23 Nov 2026 — Settings → Narration: Phase 2.2 finished, Settings is complete.**
   The panel leads with the runtime's own state from `GET /api/narration/status`, because that is the question people
