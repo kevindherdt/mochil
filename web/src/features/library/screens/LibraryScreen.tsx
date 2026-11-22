@@ -66,6 +66,21 @@ const LAYOUT_ONLY_MENU_ITEMS = [
   { id: "list", label: "List", section: "Layout" },
 ];
 
+const LAST_SHELF_KEY = "mochil:last-shelf";
+
+/** plan §5.1 "last library shelf": a visitor who closes the tab and comes back should land where they left off,
+    not always on Books. `librarySearchSchema`'s URL state already answers the in-session back button; this is the
+    across-visits case, so it only needs to act once, before anything in the URL has a say — a fresh `/library`
+    load with no search params at all. */
+function readLastShelf(): { lib: string; view?: string; layout?: "grid" | "list" } | undefined {
+  try {
+    const raw = window.localStorage.getItem(LAST_SHELF_KEY);
+    return raw ? (JSON.parse(raw) as { lib: string; view?: string; layout?: "grid" | "list" }) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function LibraryScreen() {
   const librariesQuery = useLibraries();
   const navigate = useNavigate();
@@ -143,6 +158,32 @@ export function LibraryScreen() {
         : activeLibrary?.kind.toLowerCase() === "audiobooks"
           ? "audiobooks"
           : "books";
+
+  // Fresh landing (no search params at all, e.g. a new tab/visit): redirect once to the remembered shelf instead
+  // of always defaulting to Books. Only fires when `lib` is genuinely absent — a pill click, the back button, or
+  // a shared link all set it explicitly and must win over whatever was remembered. Waits for the real library
+  // list so a shelf that was since removed doesn't get redirected to and silently show nothing.
+  useEffect(() => {
+    if (search.lib !== undefined || librariesQuery.data === undefined) return;
+    const remembered = readLastShelf();
+    if (remembered === undefined) return;
+    if (!libraries.some((library) => library.id === remembered.lib)) return;
+    void navigate({ to: "/library", search: (previous) => ({ ...previous, ...remembered }), replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only re-checks on these two signals
+  }, [search.lib, librariesQuery.data]);
+
+  // Written back whenever the shelf/view/layout actually settle on something real, so the *next* visit (not this
+  // one) remembers it. Not `group`/`groupName` — a drilled-in album is session-local, not "the shelf I was on".
+  useEffect(() => {
+    if (activeId === undefined) return;
+    try {
+      window.localStorage.setItem(LAST_SHELF_KEY, JSON.stringify({ lib: activeId, view, layout }));
+    } catch {
+      // Storage can be unavailable (private browsing, quota) — remembering the shelf is a convenience, not a
+      // requirement, so a write failure here must never break browsing.
+    }
+  }, [activeId, view, layout]);
+
 
   const filter = {
     ...(search.group !== undefined && view === "series" ? { series: search.group } : {}),

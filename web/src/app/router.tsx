@@ -14,6 +14,7 @@ import { AppShell } from "../shell/AppShell";
 import { MiniPlayer } from "../features/player/MiniPlayer";
 import { GalleryPage } from "../gallery/GalleryPage";
 import { AboutScreen } from "../features/about/screens/AboutScreen";
+import { AppearanceScreen } from "../features/theme/screens/AppearanceScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
 import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
@@ -131,6 +132,7 @@ const settingsIndexRoute = createRoute({
   component: () => (
     <StubScreen title="Settings">
       <Link to="/settings/about">About</Link>
+      <Link to="/settings/appearance">Appearance</Link>
     </StubScreen>
   ),
 });
@@ -139,6 +141,12 @@ const settingsAboutRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "/about",
   component: AboutScreen,
+});
+
+const settingsAppearanceRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/appearance",
+  component: AppearanceScreen,
 });
 
 const galleryRoute = createRoute({
@@ -166,7 +174,7 @@ const routeTree = rootRoute.addChildren([
     discoverRoute,
     lyanaRoute,
     notesRoute,
-    settingsRoute.addChildren([settingsIndexRoute, settingsAboutRoute]),
+    settingsRoute.addChildren([settingsIndexRoute, settingsAboutRoute, settingsAppearanceRoute]),
   ]),
   galleryRoute,
   loginRoute,

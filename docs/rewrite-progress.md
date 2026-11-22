@@ -11,24 +11,22 @@ session-expiry path + `useSession` + the first three real screens (Settings → 
 /next/ serving done — see the evidence log entries below for exactly what that means and doesn't mean yet).
 Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes requested. Next:
 
-1. **Discover screen** (plan B3) — currently a stub; Kevin named it as a landing option, and it is the natural
-   "recently added / continue reading" surface the dock already advertises.
-2. `?status=in_progress|unread` on `/api/books` (backend: query package has no concept of reading progress today
-   — it's per-account, in a separate `reading` subsystem — so this needs real design, not a quick param; see the
-   evidence log). Unblocks wiring `FilterChips` into the real Library screen.
-3. Pagination past the first 120 books in a shelf (`X-Next-Cursor` still unread); the group lists already page.
-4. Remember the last shelf + view across visits (persistence, plan §5.1's "last library shelf").
-5. `MiniPlayer`/`PlaybackControls` now exist and work for audio (music/podcasts/audiobooks) — see 22 Nov's "mock-up
-   player" slice. Still missing: a queue/next-track (needs a playlist concept nothing here has yet), drag-to-seek
-   (progress is display-only), server-side resume position for audio (the book reader's `/api/reading` has no
-   audio equivalent), and video has no mini-player equivalent at all — a movie/episode only plays inline on its
-   own detail page via a plain `<video>` element, matching what the mock-ups actually show (they draw a music
-   player, not a video one).
-6. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
+Most of this list has since shipped (Discover, video/music real data, the audio detail/mini player, audio
+grouping, last-shelf persistence, theme picker, `rewrite-parity.md`) — kept here as a record, not a live todo.
+See the evidence log for what's current. Genuinely still open as of 22 Nov:
+
+1. `?status=in_progress|unread` on `/api/books` — **confirmed already real**, not a gap: `internal/web/
+   catalogue_http.go`'s `apiBooks` validates `status` against `in_progress`/`unread`/`read` and applies
+   `keepByReadingStatus` as a real filter; the Library screen's `STATUS_CHIPS`/`FilterChips` are wired to it.
+   This doc's older "needs real design" note was stale.
+2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
-7. Write `docs/rewrite-parity.md` (plan §12).
-8. Video and music shelves (`VideoCard`/`MusicCard`) wired to real data — currently show a kind-appropriate
-   "isn't built yet" line for any non-book-family library.
+3. Bundle size: 150.27 kB gzip, over the stated 150 kB budget with real Phase 2 work still ahead — needs a
+   decision (raise the number, or a trimming pass).
+4. Phase 2 proper hasn't started: Settings (accounts/modules/libraries/metadata providers/playback/narration/
+   diagnostics/reading sync — only About + Appearance exist), Reader settings sheet, Lyana AI, Notes
+   (wiki/vault/documents/editor), Import/metadata review/pairing/setup — all still `StubScreen` placeholders.
+
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -144,6 +142,32 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Closed out Phase 1's two remaining "still open" items: theme picker UI and last-shelf
+  persistence across visits.** Both were flagged in this doc's own Phase 1 checklist as incomplete; Kevin's
+  "proceed with the rest, follow the plan" was read as closing these before moving into Phase 2 proper.
+  **Theme picker**: `lib/useTheme` was only ever called once, at `App.tsx`'s root, with no storage underneath it
+  and no way for any other component to reach it — a theme picker screen literally could not exist without first
+  lifting that state somewhere reachable. Added `features/theme/ThemeContext.tsx` (provider + `useThemeContext`,
+  mirroring the existing `PlayerContext` pattern) with localStorage persistence, wired into `App.tsx` in place of
+  the bare hook call. Built Settings → Appearance (`features/theme/screens/AppearanceScreen.tsx`) — two `PillRow`s
+  (the 4 real palettes from `tokenMeta.ts`, dark/light mode) — and linked it from the Settings index. `/__gallery`
+  keeps its own independent `useTheme()` call unchanged — it's a dev sandbox outside the app, not a real screen.
+  **Last-shelf persistence**: the within-session back/forward fix (URL search params) only ever covered one
+  browser session; closing the tab and reopening always landed back on Books. `LibraryScreen` now writes
+  `{lib, view, layout}` to localStorage whenever they settle on something real, and a fresh `/library` load with
+  no search params at all (the only case this should ever fire — a pill click, back/forward or a shared link all
+  set `lib` explicitly and must win) redirects once to the remembered shelf, gated on the real library list having
+  loaded so a since-deleted library can't be redirected to.
+  Both verified live end to end: switched to Magenta Cream in Appearance, confirmed it applied immediately across
+  the whole shell (not just that screen), survived a hard reload (`Page.reload(ignoreCache=true)`, not just a
+  client-side nav); switched to Music, reloaded fresh, landed back on `?lib=music&view=tracks` instead of Books.
+  Reset back to Tide/dark afterward so the dev box's default look is unchanged for the next person who looks.
+  Full gate (tsc/eslint/stylelint/vitest/L8 Playwright ×3 engines/Go) green; deployed.
+  **Open concern, now slightly worse**: gzip bundle is 150.27 kB, just over the previously-stated 150 kB budget
+  (no CI gate actually enforces this number — it's a tracked observation, not a build failure). Flagging for
+  Kevin: either raise the stated budget (there's real Phase 2 work still ahead that will keep adding to this) or
+  accept a trimming pass before the next feature lands.
 
 - **22 Nov 2026 — Keyboard-drift dock fix, mini/big player mutual exclusivity + mock-up refinement, swipe
   gestures, and the back-button-to-Books bug (second, actual root cause).**
