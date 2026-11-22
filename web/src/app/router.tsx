@@ -23,7 +23,7 @@ import { DiagnosticsScreen } from "../features/settings/screens/DiagnosticsScree
 import { SyncScreen } from "../features/settings/screens/SyncScreen";
 import { MetadataProvidersScreen } from "../features/settings/screens/MetadataProvidersScreen";
 import { NarrationScreen } from "../features/settings/screens/NarrationScreen";
-import { ActivityScreen } from "../features/activity/screens/ActivityScreen";
+
 import { NotFoundScreen } from "./NotFoundScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
@@ -221,10 +221,36 @@ const settingsNarrationRoute = createRoute({
   component: NarrationScreen,
 });
 
+/** Lazy like the video player: the review screen carries its own zod schemas and is opened rarely, so it has no
+ *  business in the entry chunk — the budget is 170 kB gz and the entry was 0.2 kB from it. */
+const MetadataReviewScreen = lazyRouteComponent(
+  () => import("../features/settings/screens/MetadataReviewScreen"),
+  "MetadataReviewScreen",
+);
+
+const ActivityScreen = lazyRouteComponent(
+  () => import("../features/activity/screens/ActivityScreen"),
+  "ActivityScreen",
+);
+
+const settingsMetadataReviewRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/metadata/review",
+  component: MetadataReviewScreen,
+});
+
 const settingsActivityRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "/activity",
   component: ActivityScreen,
+});
+
+/** Any path the router does not know, rendered inside the shell (`$` is TanStack's splat). Needed in addition to
+ *  `notFoundComponent`: a URL that matches no child at all never reaches the shell route's own boundary. */
+const catchAllRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "$",
+  component: NotFoundScreen,
 });
 
 const galleryRoute = createRoute({
@@ -253,6 +279,7 @@ const routeTree = rootRoute.addChildren([
     discoverRoute,
     lyanaRoute,
     notesRoute,
+    catchAllRoute,
     settingsRoute.addChildren([
       settingsIndexRoute,
       settingsAboutRoute,
@@ -265,6 +292,7 @@ const routeTree = rootRoute.addChildren([
       settingsSyncRoute,
       settingsNarrationRoute,
       settingsActivityRoute,
+      settingsMetadataReviewRoute,
       settingsDiagnosticsRoute,
     ]),
   ]),
