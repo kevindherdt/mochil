@@ -2,7 +2,7 @@
 // theme; Playwright screenshots this page so a token or primitive edit shows its diff on every surface at once,
 // and Kevin approves the diff before it ships. Every primitive is added here in the same commit that builds it.
 import { useState } from "react";
-import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys } from "../lib/tokenMeta";
+import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys, themeLabels } from "../lib/tokenMeta";
 import { useTheme } from "../lib/useTheme";
 import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, type AsyncQueryLike } from "../ui";
 
@@ -66,7 +66,7 @@ export function GalleryPage() {
           <Inline gap={8} wrap>
             {canonicalThemes.map((id) => (
               <Button key={id} variant={id === palette ? "primary" : "secondary"} onClick={() => setPalette(id)}>
-                {id}
+                {themeLabels[id]}
               </Button>
             ))}
             <Button variant="secondary" onClick={() => setMode(mode === "dark" ? "light" : "dark")}>{mode}</Button>
