@@ -11,7 +11,6 @@ export * from "./Skeleton";
 export * from "./EmptyState";
 export * from "./ErrorState";
 export * from "./Async";
-export * from "./Pill";
 export * from "./CoverImage";
 export * from "./MediaGrid";
 export * from "./BookCard";

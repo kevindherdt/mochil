@@ -242,12 +242,13 @@ export function GalleryPage() {
 
           <section data-gallery-section="media-grid-books">
             <Heading size="18">MediaGrid — BookCard (shared by books/audiobooks/light novels/Storyteller)</Heading>
+            <Text size="12" muted>No tag pill — the kind is a glyph on the cover (Kevin, 22 Nov).</Text>
             <MediaGrid>
               <BookCard
                 title="Neuromancer"
                 author="William Gibson"
                 coverUrl={placeholderCover("Neuromancer", 200)}
-                tag="Narrated / Whispersync"
+                kindIcon={BookOpen}
                 progress={0.72}
                 hasAudio
                 saved
@@ -257,14 +258,14 @@ export function GalleryPage() {
                 title="Count Zero"
                 author="William Gibson"
                 coverUrl={placeholderCover("Count Zero", 280)}
-                tag="Book & Audiobook"
+                kindIcon={Headphones}
                 onToggleSave={() => {}}
               />
               <BookCard
                 title="Mona Lisa Overdrive"
                 author="William Gibson"
                 coverUrl={placeholderCover("Mona Lisa Overdrive", 20)}
-                tag="To Read"
+                kindIcon={BookOpen}
                 finished
                 onToggleSave={() => {}}
               />
@@ -272,7 +273,7 @@ export function GalleryPage() {
                 title="7th Time Loop: The Villainess Enjoys a Carefree Married Life"
                 author="Touko Amekawa"
                 coverUrl={placeholderCover("7th Time Loop", 320)}
-                tag="Light Novel"
+                kindIcon={BookImage}
                 seriesIndex={1}
                 onToggleSave={() => {}}
               />
@@ -311,9 +312,9 @@ export function GalleryPage() {
           <section data-gallery-section="media-grid-music">
             <Heading size="18">MediaGrid — MusicCard (deliberately different: square, no progress chrome)</Heading>
             <MediaGrid>
-              <MusicCard title="Oh!" artist="Girls' Generation" coverUrl={placeholderCover("Oh!", 330)} formatLabel="FLAC" />
-              <MusicCard title="Mega Drive" artist="Lazerhawk" coverUrl={placeholderCover("Mega Drive", 290)} tag="Album" />
-              <MusicCard title="Kavinsky" artist="Kavinsky" coverUrl={placeholderCover("Kavinsky", 0)} formatLabel="FLAC" tag="Album" />
+              <MusicCard title="Oh!" artist="Girls' Generation" coverUrl={placeholderCover("Oh!", 330)} formatLabel="FLAC" kindIcon={Music2} />
+              <MusicCard title="Mega Drive" artist="Lazerhawk" coverUrl={placeholderCover("Mega Drive", 290)} kindIcon={Music2} />
+              <MusicCard title="Kavinsky" artist="Kavinsky" coverUrl={placeholderCover("Kavinsky", 0)} formatLabel="FLAC" kindIcon={Music2} />
             </MediaGrid>
           </section>
         </Stack>

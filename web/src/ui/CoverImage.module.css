@@ -35,6 +35,23 @@
   gap: var(--space-4);
 }
 
+/* The kind glyph (book/audiobook/manga) sits opposite the bookmark stack so the two never compete for the same
+   corner, and it is the only thing a card says about what it is — no tag pill under the text. */
+.kindIcon {
+  position: absolute;
+  top: var(--space-8);
+  left: var(--space-8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: rgb(var(--elev-rgb) / 55%);
+  color: #fff;
+  backdrop-filter: blur(4px);
+}
+
 .badge {
   display: flex;
   align-items: center;

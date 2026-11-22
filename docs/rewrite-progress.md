@@ -11,17 +11,20 @@ session-expiry path + `useSession` + the first three real screens (Settings → 
 /next/ serving done — see the evidence log entries below for exactly what that means and doesn't mean yet).
 Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes requested. Next:
 
-1. `?status=in_progress|unread` on `/api/books` (backend: query package has no concept of reading progress today
+1. **Group by series / by authors** (Kevin, 22 Nov: "there is still a lot to be done ... like group by series or
+   authors") — new shelf groupings over the same `/api/books` data; the backend already supports
+   `?series=`/`?author=` and `/api/series` + `/api/authors` for the grouped lists, so this is mostly frontend.
+2. `?status=in_progress|unread` on `/api/books` (backend: query package has no concept of reading progress today
    — it's per-account, in a separate `reading` subsystem — so this needs real design, not a quick param; see the
    evidence log). Unblocks wiring `FilterChips` into the real Library screen.
-2. Video and music shelves (`VideoCard`/`MusicCard`) in the real Library screen — currently show "isn't built
-   yet" for any non-book-family library.
 3. Pagination past the first 120 items (the real server's `X-Next-Cursor` header isn't read anywhere yet).
 4. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
    endpoint to drive it; pointless to build media chrome against nothing.
 5. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
 6. Write `docs/rewrite-parity.md` (plan §12).
+7. Video and music shelves (`VideoCard`/`MusicCard`) wired to real data — currently show a kind-appropriate
+   "isn't built yet" line for any non-book-family library.
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
 
@@ -137,6 +140,37 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Cards lose the tag pill; Tide becomes the default theme.** Kevin's one objection to the
+  Library screen: *"the only thing i dont like is the book pill under title and author instead of just a book
+  icon on the cover to reduce text clutter"*. Done exactly that:
+  - `BookCard` no longer takes a `tag` and no longer renders a `Pill`. It takes `kindIcon` instead, and
+    `CoverImage` grew a `kindIcon` slot — a 24px translucent circular badge in the **top-left** of the artwork
+    (top-right already holds the `Vol. N` plate, the narrated-edition headphones and the bookmark, so the kind
+    glyph went where there was nothing, not on top of something). Same treatment applied to `MusicCard` for
+    consistency (its `Album` pill is gone too) — a text pill on a card is now a rejected pattern everywhere, not
+    just on books.
+  - `ui/Pill` deleted outright rather than left exported-and-unused: a dead primitive whose whole purpose was
+    just rejected is an invitation to reintroduce it.
+  - `BookCard.module.css`'s reserved text-block height dropped 4.6em → 3.9em; it existed to align the pill across
+    a row, and keeping it would have left a band of dead space under every card.
+  - This supersedes `ui-overhaul-plan.md` §5 ("cover → title → author → one pill") and the mock-ups' pills for
+    these card families — the mock-ups lost to a direct ruling, recorded in each file's header comment.
+  **Tide is now the default theme**, and not by reordering an array: `scripts/gen-tokens.mjs` now emits
+  `defaultTheme` from `tokens.json`'s existing `meta.reference_theme` (`kiln`), and `useTheme()` defaults to it.
+  `canonicalThemes[0]` was `mochil`/Ember — list order, which is a switcher concern, not "which theme is the
+  product". Verified live: `document.documentElement.dataset.palette === "kiln"` on a fresh load of both
+  `/next/library` and `/next/__gallery`.
+  **Two more real bugs found by looking at the real library**, both from Kevin's own data rather than a fixture:
+  (a) the screen opened on whatever library was configured first — here a notes `vault` (48 items) — so the app's
+  landing view was "wiki isn't built yet". Fixed by defaulting to the first *renderable* (book-family) shelf,
+  falling back to the first library.
+  (b) that message hard-coded "video and music shelves get their own card type next", which was nonsense for a
+  notes vault. Now `unbuiltReason(kind)` returns a kind-appropriate line ("the notes vault gets its own screen").
+  **Verified live, signed in, phone viewport (390×844)**: lands on Books in Tide, 120/120 cards carry the kind
+  glyph, and each card's text is exactly two lines — title and author, no pill.
+  **All gates green**: `go build`/`vet`/`gofmt`, size gate, frontend tests (1388/1388), web's own
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test` (6 lint-fixture checks, 5 vitest tests). Bundle 139.7 KB gz.
 
 - **22 Nov 2026 — The real Library screen: first time the new app shows actual books.** Allowed by Kevin's
   "I havent seen much so i cant really review it so i guess u can proceed" after he loaded `/next/__gallery` and

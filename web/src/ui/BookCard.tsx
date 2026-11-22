@@ -1,17 +1,20 @@
 // BookCard — shared by books, audiobooks, light novels and Storyteller (shelf-card parity). Cover (2:3, radius
-// 12) → title → author → one pill. Reading state per Kevin's ruling: a thin accent bar while in progress, a
-// small green check badge when finished — no percentage text, no second overlay line.
+// 12) → title → author. No tag pill: Kevin's ruling (22 Nov 2026) is that a card's *kind* is an icon on the
+// artwork, not a line of text under the author — "just a book icon on the cover to reduce text clutter". That
+// supersedes ui-overhaul-plan.md's "cover → title → author → one pill" for this card family; the mock-ups'
+// `Narrated / Whispersync` / `Light Novel` pills are gone.
+// Reading state stays per Kevin's ruling: a thin accent bar while in progress, a small green check when finished.
+import type { ComponentType } from "react";
 import { Bookmark, Headphones } from "lucide-react";
 import { CoverImage } from "./CoverImage";
-import { Pill } from "./Pill";
 import styles from "./BookCard.module.css";
 
 export interface BookCardProps {
   title: string;
   author: string;
   coverUrl: string;
-  /** The one pill below the text block, e.g. "Light Novel", "Book & Audiobook", "To Read". */
-  tag?: string | undefined;
+  /** The kind glyph on the artwork, e.g. BookOpen / Headphones / BookImage. */
+  kindIcon?: ComponentType<{ size?: number }> | undefined;
   /** Series position, rendered as a small "Vol. N" plate (top-right, alongside the bookmark). */
   seriesIndex?: number | undefined;
   /** 0–1 reading progress. Omit (or pass `finished`) when there's nothing to show. */
@@ -28,7 +31,7 @@ export function BookCard({
   title,
   author,
   coverUrl,
-  tag,
+  kindIcon,
   seriesIndex,
   progress,
   finished,
@@ -43,6 +46,7 @@ export function BookCard({
         src={coverUrl}
         alt=""
         ratio="2x3"
+        kindIcon={kindIcon}
         progress={finished ? undefined : progress}
         finished={finished}
         topRight={
@@ -69,7 +73,6 @@ export function BookCard({
       <div className={styles.textBlock}>
         <p className={styles.title}>{title}</p>
         <p className={styles.author}>{author}</p>
-        {tag && <Pill>{tag}</Pill>}
       </div>
     </button>
   );

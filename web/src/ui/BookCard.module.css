@@ -18,9 +18,11 @@
   flex-direction: column;
   gap: var(--space-4);
 
-  /* Every card in a row has the same text-block height (plan "Card anatomy") so the pill lands on one line
-     across the whole row, even when titles wrap to a different number of lines. */
-  min-height: 4.6em;
+  /* Every card in a row keeps the same text-block height (title clamped to 2 lines + author) so the author line
+     lands on one line across the row. Was 4.6em while a tag pill was still part of the card — the pill is gone
+     (kind is an icon on the artwork now), so the reserved height shrinks with it instead of leaving a band of
+     dead space under every card. */
+  min-height: 3.9em;
 }
 
 .title {

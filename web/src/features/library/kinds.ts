@@ -1,27 +1,28 @@
 // features/library/kinds.ts — maps a real library's `kind` string (internal/web's libraryView.Kind, the same
-// value library-pills.js's KIND_ICON keyed on) to an icon and a human tag label. Kept here, not in ui/, because
-// which kinds exist and what they're called is server/domain knowledge, not a presentational concern.
+// value library-pills.js's KIND_ICON keyed on) to the glyph a card shows on its artwork. Kept here, not in ui/,
+// because which kinds exist is server/domain knowledge, not a presentational concern.
+//
+// There is deliberately no label/tag here: cards no longer carry a text pill under the author (Kevin, 22 Nov
+// 2026 — the kind is an icon on the cover instead), so a kind maps to exactly one thing, its glyph.
 import type { ComponentType } from "react";
 import { BookOpen, Headphones, Clapperboard, BookImage, FileText, Music2 } from "lucide-react";
 
 export interface KindMeta {
   icon: ComponentType<{ size?: number }>;
-  /** The one pill a BookCard shows below the author (plan: "cover -> title -> author -> one pill"). */
-  tag: string;
 }
 
 const KIND_META: Record<string, KindMeta> = {
-  books: { icon: BookOpen, tag: "Book" },
-  audio: { icon: Headphones, tag: "Audiobook" },
-  audiobooks: { icon: Headphones, tag: "Audiobook" },
-  video: { icon: Clapperboard, tag: "Video" },
-  manga: { icon: BookImage, tag: "Manga" },
-  comics: { icon: BookImage, tag: "Comic" },
-  documents: { icon: FileText, tag: "Document" },
-  music: { icon: Music2, tag: "Album" },
+  books: { icon: BookOpen },
+  audio: { icon: Headphones },
+  audiobooks: { icon: Headphones },
+  video: { icon: Clapperboard },
+  manga: { icon: BookImage },
+  comics: { icon: BookImage },
+  documents: { icon: FileText },
+  music: { icon: Music2 },
 };
 
-const DEFAULT_META: KindMeta = { icon: BookOpen, tag: "Book" };
+const DEFAULT_META: KindMeta = { icon: BookOpen };
 
 export function kindMeta(kind: string): KindMeta {
   return KIND_META[kind.toLowerCase()] ?? DEFAULT_META;
@@ -34,4 +35,24 @@ const BOOK_FAMILY_KINDS = new Set(["books", "audio", "audiobooks", "manga", "com
 
 export function isBookFamily(kind: string): boolean {
   return BOOK_FAMILY_KINDS.has(kind.toLowerCase());
+}
+
+/** Why a shelf this screen can't render yet is empty — the shelf's own kind, not one blanket sentence.
+    ("video and music shelves get their own card type next" was wrong for this server's notes vault, which is
+    what a visitor actually landed on before the default moved to a renderable shelf.) */
+export function unbuiltReason(kind: string): string {
+  switch (kind.toLowerCase()) {
+    case "video":
+    case "movies":
+    case "tv":
+    case "anime":
+      return "video shelves get their own card next";
+    case "music":
+    case "podcasts":
+      return "music shelves get their own card next";
+    case "vault":
+      return "the notes vault gets its own screen";
+    default:
+      return "this shelf type isn't built yet";
+  }
 }
