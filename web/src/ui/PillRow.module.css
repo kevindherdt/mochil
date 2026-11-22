@@ -1,9 +1,8 @@
 /* PillRow — the top media-type switcher (ui-overhaul-plan.md §4 "Header, phone"). Tokens only (L3).
-   Second pass against the mock-up, side by side with Kevin's phone: the mock-up row is shorter than ours and its
-   labels are lighter-weight but easier to read. So: 26px pills (was 30), 11.5px/600 labels (was 12.5), 12px glyphs
-   (was 13), 8px side padding and 4px gaps. Inactive labels also use --color-text rather than --color-muted — the
-   mock-up's idle pills read as light grey, not dimmed, and it is the contrast, not the size, that made them easier
-   to read at a smaller size.
+   Sized by measuring the mock-up against a 390px screen, not by eye: ~28px pills, 12.5px labels at medium weight,
+   ~14px glyphs, 8px gaps, 12px side padding. Three earlier passes each overshot in a different direction — 34px
+   with 600 labels, then 30px, then 26px with 11.5px labels and a hairline outline that read as "harsher" than the
+   sheet. The mock-up's idle pills are a soft ghost: dark fill, faint outline, medium-weight light text.
    The pills scroll; the pinned `trailing` slot lives outside the scroll box, and the box fades its right edge so a
    half-scrolled pill dissolves instead of being sliced. Both `-webkit-mask-image` and `mask-image` are set: Chrome
    for Android only recently began honouring the unprefixed property. */
@@ -17,7 +16,7 @@
 .scroll {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-8);
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -38,7 +37,7 @@
   align-items: center;
   flex-shrink: 0;
   gap: var(--space-4);
-  height: 26px;
+  height: var(--chrome-pill-height);
   padding: 0 var(--space-8);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
@@ -51,9 +50,9 @@
   white-space: nowrap;
 }
 
-/* The active pill carries no border so the fill itself is the shape — a border on the accent fill reads as an
-   outline around a solid pill and makes it look heavier than the mock-up's. The label keeps the same weight as
-   every other pill: the accent fill is the signal, a heavier label on top of it just makes one pill shout. */
+/* The active pill carries no border: a border around the accent fill reads as an outline on a solid pill and makes
+   it look heavier than the mock-up's. Its label keeps the same weight as every other pill — the fill is the only
+   signal, so no single pill shouts. */
 .active {
   border-color: transparent;
   background: var(--color-accent);

@@ -15,7 +15,7 @@ export function Dock({ hermes = false }: { hermes?: boolean }) {
         const active = pathname.startsWith(place.to);
         return (
           <Link key={place.id} to={place.to} className={active ? `${styles.place} ${styles.active}` : styles.place}>
-            <Icon size={18} />
+            <Icon size={18} strokeWidth={1.9} />
             <span>{place.label}</span>
           </Link>
         );

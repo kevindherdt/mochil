@@ -1,8 +1,28 @@
-/* global.css — the browser defaults this app does not accept. There was no reset at all until now, and the
-   default `body { margin: 8px }` was quietly pushing the whole shell 8px down and off the bottom of a phone
-   viewport (measured: shell 844px tall starting at y=8, so the dock ended at 852 and lost its last 8px).
-   Deliberately tiny: no typography framework, no resets for elements this app doesn't render. Colours come from
-   tokens so the first paint matches the chosen theme. */
+/* global.css — the browser defaults this app does not accept, plus the typeface it was designed for.
+   Source Sans is the font the whole product is set in (design/tokens.json typeFamily.ui) and the legacy app has
+   always shipped it from /assets/fonts/source-sans.woff2. The new app never loaded it, so every screen rendered in
+   the browser's default sans — which is exactly why its type looked "different and not as good looking" next to the
+   mock-up. It is a variable font (200–900), so one 28KB file covers every weight; it is imported through Vite so
+   the URL is hashed and cache-busted like any other asset.
+   The reset itself is deliberately tiny: no typography framework, no resets for elements this app doesn't render.
+   It exists because the default `body { margin: 8px }` was quietly pushing the shell 8px down and off the bottom of
+   a phone viewport (shell 844px tall starting at y=8, dock ending at 852). */
+@font-face {
+  font-family: "Source Sans";
+  src: url("../assets/source-sans.woff2") format("woff2");
+  font-display: swap;
+  font-style: normal;
+  font-weight: 200 900;
+}
+
+@font-face {
+  font-family: Newsreader;
+  src: url("../assets/newsreader.woff2") format("woff2");
+  font-display: swap;
+  font-style: normal;
+  font-weight: 200 800;
+}
+
 *,
 *::before,
 *::after {
@@ -19,5 +39,6 @@ body {
 body {
   background: var(--color-bg);
   color: var(--color-text);
+  font: 430 var(--font-size-16) / 1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;
 }

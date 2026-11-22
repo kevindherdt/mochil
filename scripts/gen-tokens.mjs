@@ -91,6 +91,7 @@ function webTokensCSS() {
   ${fontSize};
   ${space};
   ${chrome};
+  --font-ui:${tokens.typeFamily.ui};--font-display:${tokens.typeFamily.display};
   --ease:${m.ease};--duration-fast:${m.durationFast};--duration:${m.duration};
   --elev-rgb:${e.dark.rgb};--elev-a:${e.dark.alpha};
 ${shadows}

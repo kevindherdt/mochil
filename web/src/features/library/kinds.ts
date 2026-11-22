@@ -5,7 +5,7 @@
 // There is deliberately no label/tag here: cards no longer carry a text pill under the author (Kevin, 22 Nov
 // 2026 — the kind is an icon on the cover instead), so a kind maps to exactly one thing, its glyph.
 import type { ComponentType } from "react";
-import { BookOpen, Headphones, Clapperboard, BookImage, FileText, Music2 } from "lucide-react";
+import { BookOpen, Headphones, Clapperboard, BookImage, FileText, Music2, Mic } from "lucide-react";
 
 export interface KindMeta {
   icon: ComponentType<{ size?: number }>;
@@ -16,16 +16,38 @@ const KIND_META: Record<string, KindMeta> = {
   audio: { icon: Headphones },
   audiobooks: { icon: Headphones },
   video: { icon: Clapperboard },
+  movies: { icon: Clapperboard },
+  tv: { icon: Clapperboard },
+  anime: { icon: Clapperboard },
   manga: { icon: BookImage },
   comics: { icon: BookImage },
   documents: { icon: FileText },
   music: { icon: Music2 },
+  podcasts: { icon: Mic },
 };
 
 const DEFAULT_META: KindMeta = { icon: BookOpen };
 
 export function kindMeta(kind: string): KindMeta {
   return KIND_META[kind.toLowerCase()] ?? DEFAULT_META;
+}
+
+/**
+ * The switcher's glyph for a *library*, which needs more than `kind`: this server reports `kind: "books"` for
+ * Light Novels, Storyteller and Testbooks alike, so a kind-only lookup drew the same open-book icon on every pill —
+ * the mock-up's row is readable partly because each shelf has its own glyph. The legacy library-pills.js solved the
+ * same problem by falling back to the library id, and this ports that rule (id patterns first, since they are more
+ * specific, then kind).
+ */
+export function libraryIcon(kind: string, id: string): ComponentType<{ size?: number }> {
+  const k = kind.toLowerCase();
+  const i = id.toLowerCase();
+  if (/audiobook|storyteller|podcast|audio/.test(i)) return k === "podcasts" ? Mic : Headphones;
+  if (/movie|series|tv|film|anime/.test(i)) return Clapperboard;
+  if (/manga|comic/.test(i)) return BookImage;
+  if (/music|album|song/.test(i)) return Music2;
+  if (/test|text|scripture|doc|paper/.test(i)) return FileText;
+  return kindMeta(k).icon;
 }
 
 /** The "book family" (plan ui-overhaul-plan.md §4.3's "card families, three not nine") — kinds this screen

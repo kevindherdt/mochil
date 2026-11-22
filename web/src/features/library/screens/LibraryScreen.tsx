@@ -14,7 +14,7 @@ import { useLibraries } from "../useLibraries";
 import { useBooks } from "../useBooks";
 import { useGroups } from "../useGroups";
 import { useAiEnabled } from "../../../lib/useModules";
-import { kindMeta, isBookFamily, isNoteShelf, unbuiltReason } from "../kinds";
+import { kindMeta, libraryIcon, isBookFamily, isNoteShelf, unbuiltReason } from "../kinds";
 
 type ShelfView = "books" | "series" | "authors";
 type GroupView = "series" | "authors";
@@ -91,7 +91,7 @@ export function LibraryScreen() {
           <Async query={librariesQuery} empty={(items) => items.length === 0} emptyMessage="No libraries configured yet.">
             {() => (
               <PillRow
-                items={libraries.map((library) => ({ id: library.id, label: library.name, icon: kindMeta(library.kind).icon }))}
+                items={libraries.map((library) => ({ id: library.id, label: library.name, icon: libraryIcon(library.kind, library.id) }))}
                 activeId={activeId}
                 onSelect={selectLibrary}
               />

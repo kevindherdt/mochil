@@ -141,6 +141,29 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — The font was the typography problem; then one measured step down on size.** Kevin: *"much better
+  looking already … just need to tighten up the size of the dock and its icons and lettertypes, the top bar pills
+  and the icons are also still a bit bigger than on the mockups, also on the cards still different sizings"*.
+  The big find: **the new app never loaded Source Sans.** `design/tokens.json` names
+  `typeFamily.ui = "Source Sans", "Segoe UI", sans-serif`, the legacy app self-hosts it, and every mock-up is set in
+  it — but `gen-tokens.mjs` emitted no font-family variable at all and `global.css` set none, so the whole new app
+  rendered in the browser's default sans. That is why the type looked "different and not as good looking" while the
+  sizes were roughly right. Now `--font-ui`/`--font-display` are generated from the tokens, the two woff2 files
+  (28KB variable UI + 58KB display) are imported through Vite so they are hashed and cached, and `body` is set to
+  `430 var(--font-size-16)/1.5 var(--font-ui)` — the same weight/leading the legacy app uses.
+  Then, measured against a side-by-side rather than eyeballed, everything came down one step:
+  pills 28 → 24px (now `--chrome-pill-height`), 12.5 → 11.5px labels, 14 → 12px glyphs, 12 → 8px side padding;
+  dock 64 → 56px with 18px glyphs and 10px labels; card title 14 → 13px, card author 12.5 → 11.5px.
+  Also fixed while reviewing the screenshot: **every library pill drew the same open-book icon**, because this
+  server reports `kind: "books"` for Books, Light Novels, Storyteller and Testbooks alike. `libraryIcon(kind, id)`
+  now ports the legacy `library-pills.js` fallback (id patterns first, then kind), so Storyteller gets headphones,
+  Anime/Movies/TV get the clapperboard, Podcasts a mic.
+  Verified live at 390×844: pills 24px, dock 56px, card title 13/600, and `document.fonts.check('16px "Source
+  Sans"') === true`. The gallery reflects all of it without a second edit — pills render at 24px there too, because
+  it consumes the same primitives and tokens.
+  **All gates green**: `go build`/`vet`, size gate, frontend tests (1388/1388), web's
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test`.
+
 - **22 Nov 2026 — Pills re-cut to the mock-up's weight, and Lyana back in the dock.** Kevin, side by side:
   *"pills still look different the styling and size and the lettertype, ours looks like its in bold or something
   compared to the other one"*, after an earlier *"the lettertype more readable even tho its smaller"*.

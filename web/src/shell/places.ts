@@ -9,7 +9,7 @@ export interface NavPlace {
   id: "library" | "discover" | "hermes" | "notes" | "settings";
   label: string;
   to: string;
-  icon: ComponentType<{ size?: number }>;
+  icon: ComponentType<{ size?: number; strokeWidth?: number }>;
 }
 
 const PLACES: NavPlace[] = [

@@ -39,7 +39,7 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
               className={active ? `${styles.pill} ${styles.active}` : styles.pill}
               onClick={() => onSelect?.(item.id)}
             >
-              {Icon && <Icon size={12} strokeWidth={2.2} />}
+              {Icon && <Icon size={12} strokeWidth={2} />}
               <span>{item.label}</span>
             </button>
           );
