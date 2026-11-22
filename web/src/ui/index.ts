@@ -4,6 +4,7 @@
 export * from "./Page";
 export * from "./Stack";
 export * from "./Inline";
+export * from "./GridList";
 export * from "./Text";
 export * from "./Button";
 export * from "./Card";

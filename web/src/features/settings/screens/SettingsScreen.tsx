@@ -4,7 +4,7 @@
 // and keyboard focus without re-inventing navigation.
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Palette, Puzzle, Info, Users, LibraryBig, MonitorPlay, Activity, Sparkles, RefreshCw, Volume2 } from "lucide-react";
-import { Page, Stack, Heading, Text, Card } from "../../../ui";
+import { Page, Stack, Heading, Text, Card, GridList } from "../../../ui";
 
 const PANELS = [
   { to: "/settings/appearance", label: "Appearance", description: "Theme and light or dark mode.", icon: Palette },
@@ -25,7 +25,7 @@ export function SettingsScreen() {
     <Page>
       <Stack gap={24}>
         <Heading level={1}>Settings</Heading>
-        <Stack gap={12}>
+        <GridList>
           {PANELS.map(({ to, label, description, icon: Icon }) => (
             <Link key={to} to={to} style={{ textDecoration: "none", color: "inherit" }}>
               <Card>
@@ -42,7 +42,7 @@ export function SettingsScreen() {
               </Card>
             </Link>
           ))}
-        </Stack>
+        </GridList>
         <Text size="11" muted>
           Accounts, libraries, metadata providers, playback and narration settings are still to come — this app is
           mid-rewrite (docs/rewrite-progress.md).
