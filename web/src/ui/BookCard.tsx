@@ -7,6 +7,7 @@
 import type { ComponentType } from "react";
 import { Bookmark, Headphones } from "lucide-react";
 import { CoverImage } from "./CoverImage";
+import coverStyles from "./CoverImage.module.css";
 import styles from "./BookCard.module.css";
 
 export interface BookCardProps {
@@ -57,7 +58,7 @@ export function BookCard({
         formatLabel={formatLabel}
         topRight={
           <>
-            {seriesIndex !== undefined && <span style={{ fontSize: "var(--font-size-11)", color: "#fff" }}>Vol. {seriesIndex}</span>}
+            {seriesIndex !== undefined && <span className={coverStyles.badge}>Vol. {seriesIndex}</span>}
             {hasAudio && <Headphones size={13} color="#fff" />}
             {onToggleSave && (
               <button
