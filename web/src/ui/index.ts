@@ -13,6 +13,7 @@ export * from "./ErrorState";
 export * from "./Async";
 export * from "./CoverImage";
 export * from "./MediaGrid";
+export * from "./Rail";
 export * from "./BookCard";
 export * from "./VideoCard";
 export * from "./MusicCard";

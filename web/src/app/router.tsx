@@ -7,6 +7,7 @@ import { GalleryPage } from "../gallery/GalleryPage";
 import { AboutScreen } from "../features/about/screens/AboutScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
+import { DiscoverScreen } from "../features/discover/screens/DiscoverScreen";
 import { StubScreen } from "./StubScreen";
 
 const rootRoute = createRootRoute({
@@ -45,7 +46,7 @@ const libraryRoute = createRoute({
 const discoverRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/discover",
-  component: () => <StubScreen title="Discover" />,
+  component: DiscoverScreen,
 });
 
 const lyanaRoute = createRoute({

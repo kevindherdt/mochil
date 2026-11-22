@@ -38,6 +38,14 @@ export interface BookFilter {
 
 export type BookStatus = "in_progress" | "unread" | "read";
 
+/** Newest first across every library — Discover's "Recently added" rail. Same endpoint and schema as the shelf,
+    with no `library`, which the server reads as "all libraries". */
+export async function fetchRecentBooks(limit = 20): Promise<BookInfo[]> {
+  const params = new URLSearchParams({ sort: "recent", limit: String(limit) });
+  const raw = await request<unknown>(`/api/books?${params}`);
+  return z.array(bookSchema).parse(raw);
+}
+
 /** First page only (up to `limit` items) — pagination (X-Next-Cursor) isn't wired yet; see
     docs/rewrite-progress.md's Next action list. */
 export async function fetchBooks(libraryId: string, filter: BookFilter = {}, limit = 120): Promise<BookInfo[]> {

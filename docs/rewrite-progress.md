@@ -141,6 +141,26 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 
 ## Slice evidence log (newest first)
 
+- **22 Nov 2026 — Discover is a real screen (plan B3).** Two rails over endpoints that already existed, no new
+  backend: **Continue reading** (`/api/reading` — the account's own in-progress books, each with its fraction) and
+  **Recently added** (`/api/books?sort=recent`, no `library` param = all libraries). The point of the screen is that
+  a reader mid-book never has to hunt for where they were.
+  New `Rail` primitive (plan §4.3): it sizes its own children (`flex: 0 0 128px`) so a caller just maps cards in and
+  a cover stays 2:3 (128 − 16 of card padding = 112 wide, 168 tall); it also fades its right edge rather than
+  slicing the last card mid-cover, the same treatment as the pill row. Both rails reuse `BookCard`, so Discover
+  cannot drift from the shelf's card.
+  Empty/error handling follows the plan's rule rather than inventing chrome: a rail with nothing in it is skipped,
+  "nothing in progress" is an honest one-line state (not an error, so no retry action), and a screen with neither
+  rail gets one empty state with the action that resolves it ("Open the library").
+  Verified live on the dev box, signed in: both headings render, Continue reading showed 2 real cards (Neuromancer
+  plus one manga volume — this account has two books in progress across libraries, where Books alone showed 1) and
+  Recently added 20 cards in newest-first order.
+  **One honest data note, not a UI defect:** the "Unsouled" card displays a *House of Blades* cover. `cover_url`
+  comes straight from the server's cover resolver, so that is library data (or cover matching), not this screen —
+  recorded here so it isn't mistaken for a rendering bug later.
+  **All gates green**: `go build`/`vet`, size gate, frontend tests (1388/1388), web's
+  `typecheck`/`build`/`lint`/`lint:fixtures`/`test`. Bundle 143.9 KB gz.
+
 - **22 Nov 2026 — `?status=` on the backend, and the chips the plan called for.** The open question from two slices
   back is now answered with a design rather than a workaround.
   **Backend.** Reading progress is per account in the `reading` store; `internal/query` only ever sees catalogue
