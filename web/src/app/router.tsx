@@ -1,12 +1,24 @@
 // app/router.tsx — code-based TanStack Router config (plan §5.1 names the full route list for Phase 2; this is
 // the shell skeleton Phase 1 needs: the five dock/sidebar places as stub screens inside AppShell, plus the
 // gallery as a separate, unwrapped route — it's a dev tool, not a real app screen, so it never shows the dock).
-import { createRootRoute, createRoute, createRouter, redirect, Link, Outlet } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  redirect,
+  Link,
+  Outlet,
+} from "@tanstack/react-router";
 import { AppShell } from "../shell/AppShell";
+import { MiniPlayer } from "../features/player/MiniPlayer";
 import { GalleryPage } from "../gallery/GalleryPage";
 import { AboutScreen } from "../features/about/screens/AboutScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
+import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
+import { VideoDetailScreen } from "../features/library/screens/VideoDetailScreen";
+import { ShowDetailScreen } from "../features/library/screens/ShowDetailScreen";
+import { AudioDetailScreen } from "../features/library/screens/AudioDetailScreen";
 import { DiscoverScreen } from "../features/discover/screens/DiscoverScreen";
 import { StubScreen } from "./StubScreen";
 
@@ -20,7 +32,7 @@ const shellLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "shell",
   component: () => (
-    <AppShell>
+    <AppShell player={<MiniPlayer />}>
       <Outlet />
     </AppShell>
   ),
@@ -41,6 +53,33 @@ const libraryRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/library",
   component: LibraryScreen,
+});
+
+// Detail screens — a card opening nowhere was the reported bug this slice fixes. One route per data source
+// (books/videos/shows/audio), matching api/mediaDetail.ts's split, not per shelf kind: a movie and an episode
+// are both `/library/video/...`, because both are single rows from `/api/videos`.
+const bookDetailRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/library/book/$libraryId/$bookId",
+  component: BookDetailScreen,
+});
+
+const videoDetailRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/library/video/$libraryId/$itemId",
+  component: VideoDetailScreen,
+});
+
+const showDetailRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/library/show/$libraryId/$itemId",
+  component: ShowDetailScreen,
+});
+
+const audioDetailRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/library/audio/$libraryId/$itemId",
+  component: AudioDetailScreen,
 });
 
 const discoverRoute = createRoute({
@@ -105,6 +144,10 @@ const routeTree = rootRoute.addChildren([
   shellLayoutRoute.addChildren([
     homeRoute,
     libraryRoute,
+    bookDetailRoute,
+    videoDetailRoute,
+    showDetailRoute,
+    audioDetailRoute,
     discoverRoute,
     lyanaRoute,
     notesRoute,

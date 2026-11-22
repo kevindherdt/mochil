@@ -27,6 +27,24 @@ const bookSchema = z.object({
 
 export type BookInfo = z.infer<typeof bookSchema>;
 
+/** The detail screen's fields on top of the card's — `/api/books/{library}/{id}` (`findBook` needs both: a book
+    id alone isn't unique across libraries), just more of the same response. `description` is server-sourced HTML
+    (calibre/metadata descriptions commonly are), so the screen must treat it as markup, not plain text. */
+const bookDetailSchema = bookSchema.extend({
+  description: z.string().optional(),
+  publisher: z.string().optional(),
+  published: z.string().optional(),
+  read_url: z.string(),
+  size: z.number().optional(),
+});
+
+export type BookDetail = z.infer<typeof bookDetailSchema>;
+
+export async function fetchBookDetail(libraryId: string, id: string): Promise<BookDetail> {
+  const raw = await request<unknown>(`/api/books/${encodeURIComponent(libraryId)}/${encodeURIComponent(id)}`);
+  return bookDetailSchema.parse(raw);
+}
+
 export interface BookFilter {
   /** Only this series (drill-down from the series group list) — the server already supports `?series=`. */
   series?: string;

@@ -50,6 +50,7 @@ export function DiscoverScreen() {
                         kindIcon={kindMeta(item.library_kind).icon}
                         seriesIndex={displaySeriesIndex(item) || undefined}
                         progress={item.fraction}
+                        onClick={() => void navigate({ to: "/library/book/$libraryId/$bookId", params: { libraryId: item.library_id, bookId: item.id } })}
                       />
                     ))}
                   </Rail>
@@ -77,6 +78,7 @@ export function DiscoverScreen() {
                         seriesIndex={displaySeriesIndex(book) || undefined}
                         progress={book.reading_progress?.finished ? undefined : book.reading_progress?.fraction}
                         finished={book.reading_progress?.finished}
+                        onClick={() => void navigate({ to: "/library/book/$libraryId/$bookId", params: { libraryId: book.library_id, bookId: book.id } })}
                       />
                     ))}
                   </Rail>

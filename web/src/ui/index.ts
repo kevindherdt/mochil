@@ -25,3 +25,5 @@ export * from "./GroupCard";
 export * from "./IconButton";
 export * from "./SearchField";
 export * from "./MediaList";
+export * from "./MiniPlayerBar";
+export * from "./PlaybackControls";

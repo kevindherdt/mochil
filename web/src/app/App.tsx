@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { ShellVariantProvider } from "../shell/ShellVariant";
 import { useTheme } from "../lib/useTheme";
+import { PlayerProvider } from "../features/player/PlayerContext";
 import { router } from "./router";
 import "../styles/tokens.css";
 import "../styles/global.css";
@@ -26,9 +27,11 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ShellVariantProvider>
-        <RouterProvider router={router} />
-      </ShellVariantProvider>
+      <PlayerProvider>
+        <ShellVariantProvider>
+          <RouterProvider router={router} />
+        </ShellVariantProvider>
+      </PlayerProvider>
     </QueryClientProvider>
   );
 }

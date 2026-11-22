@@ -68,8 +68,8 @@ const audioItemSchema = z.looseObject({
 });
 
 /** "1080p" from the first video stream — real probe data, which is why the video card can show a quality label
-    instead of the tag pill the mock-up rules out. */
-function resolutionLabel(item: z.infer<typeof videoItemSchema>): string | undefined {
+    instead of the tag pill the mock-up rules out. Exported: the video detail screen prints the same label. */
+export function resolutionLabel(item: { video_streams: { height?: number | undefined }[] }): string | undefined {
   const height = item.video_streams.find((stream) => typeof stream.height === "number")?.height;
   if (height === undefined) return undefined;
   // The usual ladder, rounded down: a 800-line encode is "720p" in every interface a person has ever used.

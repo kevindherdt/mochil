@@ -48,6 +48,7 @@ ongoing work for each future slice, not a one-sitting audit of 299 files.
 | Free-text search (`?q=`) | `catalogue-*.test.mjs` (3) | live verification (`q=gibson` → 3 books) | Ported |
 | Pagination past the first page | `audio-paging-policy.test.mjs`, cursor logic in `catalogue_http.go` | `web/tests/lib/http.test.ts` (cursor/total envelope) + live 120→240→326 | Ported |
 | Book card: cover, title, author, series volume, progress bar, finished check | `card-*.test.mjs` | `web/src/ui/BookCard.tsx` (no automated visual test; verified live) | Ported |
+| Opening a card (book/movie/show/track) | — (legacy opens inline, no separate route) | `BookDetailScreen`/`VideoDetailScreen`/`ShowDetailScreen`/`AudioDetailScreen` + live verification across all four | Ported |
 | Book card tag pill ("Narrated/Whispersync", "To Read", "Light Novel") | `card-*.test.mjs` | — | **Dropped** — Kevin, 22 Nov 2026: *"The only thing i dont like is the book pill under title and author instead of just a book icon on the cover"*. Replaced by `kindIcon`, a glyph on the artwork. |
 | Video shelves (Movies/TV/Anime) via `/api/videos`, `/api/video-shows` | `video-*.test.mjs` (5) | `MediaShelf.tsx` + live verification (Movies 4, TV 3, Anime 3) | Ported |
 | Audio shelves (Music/Podcasts/Audiobooks) via `/api/audio` | `audio-library-*.test.mjs`, `audio-item-*.test.mjs`, `music-*.test.mjs` (11+6+3+2+2+2 files) | `api/media.ts`, `useShelfMedia.ts` + live verification | Ported (browsing only — see Playback below for what isn't) |
@@ -75,10 +76,10 @@ ongoing work for each future slice, not a one-sitting audit of 299 files.
 
 | Feature | Legacy test(s) | New test | Status |
 |---|---|---|---|
-| Mini player, play/pause/seek | `audio-player-*.test.mjs` (6), `audio-bar-controls.test.mjs`, `media-seek-*.test.mjs` (2) | — | **Not built** — `web/src/shell/PlayerSlot.tsx` is deliberately empty until a real playback endpoint is wired (docs/rewrite-progress.md) |
-| Playback queue, favorites, playlists | `music-queue-*.test.mjs` (2), `music-favorite-*.test.mjs` (2), `music-playlist-*.test.mjs` (11 files — second-largest legacy area) | — | Not built, same reason |
+| Mini player, play/pause/seek | `audio-player-*.test.mjs` (6), `audio-bar-controls.test.mjs`, `media-seek-*.test.mjs` (2) | `ui/MiniPlayerBar.tsx` + `ui/PlaybackControls.tsx` + live verification (plays a real FLAC file, survives a client-side route change) | Ported |
+| Playback queue, favorites, playlists | `music-queue-*.test.mjs` (2), `music-favorite-*.test.mjs` (2), `music-playlist-*.test.mjs` (11 files — second-largest legacy area) | — | Not built — no playlist concept exists yet for the player to advance through |
 | Chapter navigation (audiobooks) | `audiobook-chapter-seek.test.mjs` | — | Not built, same reason |
-| Playback recovery / session resume | `audio-playback-recovery.test.mjs`, `audio-playback-session.test.mjs` | — | Not built, same reason |
+| Playback recovery / session resume | `audio-playback-recovery.test.mjs`, `audio-playback-session.test.mjs` | — | Not built — no server-side resume position for audio yet |
 
 ## Video player
 

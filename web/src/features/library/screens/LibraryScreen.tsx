@@ -228,6 +228,7 @@ export function LibraryScreen() {
                       seriesIndex={displaySeriesIndex(book) || undefined}
                       progress={book.reading_progress?.finished ? undefined : book.reading_progress?.fraction}
                       finished={book.reading_progress?.finished}
+                      onClick={() => void navigate({ to: "/library/book/$libraryId/$bookId", params: { libraryId: book.library_id, bookId: book.id } })}
                     />
                   ))}
                 </MediaGrid>
@@ -240,6 +241,7 @@ export function LibraryScreen() {
                     coverUrl: book.cover_url,
                     progress: book.reading_progress?.fraction,
                     finished: book.reading_progress?.finished,
+                    onClick: () => void navigate({ to: "/library/book/$libraryId/$bookId", params: { libraryId: book.library_id, bookId: book.id } }),
                   }))}
                 />
               )

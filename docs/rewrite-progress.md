@@ -18,8 +18,12 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
    evidence log). Unblocks wiring `FilterChips` into the real Library screen.
 3. Pagination past the first 120 books in a shelf (`X-Next-Cursor` still unread); the group lists already page.
 4. Remember the last shelf + view across visits (persistence, plan §5.1's "last library shelf").
-5. `PlayerSlot` has no real content yet (nothing plays) — build `MiniPlayer` once there's a real audio/video
-   endpoint to drive it; pointless to build media chrome against nothing.
+5. `MiniPlayer`/`PlaybackControls` now exist and work for audio (music/podcasts/audiobooks) — see 22 Nov's "mock-up
+   player" slice. Still missing: a queue/next-track (needs a playlist concept nothing here has yet), drag-to-seek
+   (progress is display-only), server-side resume position for audio (the book reader's `/api/reading` has no
+   audio equivalent), and video has no mini-player equivalent at all — a movie/episode only plays inline on its
+   own detail page via a plain `<video>` element, matching what the mock-ups actually show (they draw a music
+   player, not a video one).
 6. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
 7. Write `docs/rewrite-parity.md` (plan §12).
@@ -140,6 +144,43 @@ Kevin reviewed `/next/__gallery` and `/next/` live (22 Nov) — no changes reque
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **22 Nov 2026 — Detail screens (the cards' "opening pages doesn't work" bug) + the mock-up's real mini/big
+  player, replacing the bare `<audio controls>` from the previous pass.** Every card in the app opened nowhere —
+  `BookCard`/`MusicCard`/`MediaList` all had an `onClick` prop and nothing ever passed one. Fixed for all four
+  shelf families: `/library/book/$libraryId/$bookId` (real `read_url` → the existing standalone reader page,
+  confirmed live), `/library/video/$libraryId/$itemId` (movies and, from a show's episode list, individual
+  episodes — same route, since both are rows from `/api/videos`), `/library/show/$libraryId/$itemId` (season
+  picker + episode list, `/api/videos?show=&season=`), `/library/audio/$libraryId/$itemId` (music/podcasts/
+  audiobooks). New `api/mediaDetail.ts`: the server has no `/api/videos/{id}` or `/api/audio/{id}`, so a single
+  item is found by paging its library's list (`findInPages`, bounded by the real `X-Total-Count`, never a guess —
+  worst case ~3 requests for a 1388-track library). `/api/books/{id}` turned out to need `{library}/{id}` — the
+  first draft assumed a bare id resolved across libraries; it does not (`findBook` requires both), caught live
+  (a 404 on first click) and fixed before deploying.
+  **Then Kevin corrected the player itself** (a screenshot of a bare `<audio controls>` bar): *"In the mock ups
+  there is actually ways to see the mini player bar and also big music player use that instead of this please."*
+  Replaced with the real thing: `features/player/PlayerContext.tsx`, one `<audio>` element mounted above the
+  router (plan §5.6 "shell slots, not per-screen state") so playback survives navigating away from the track that
+  started it. `ui/MiniPlayerBar.tsx` is the shell's `player` slot — cover, title/artist, a thin progress line,
+  play/pause, stop — docked above the Dock on every screen, matching "6 settings page ... small music player
+  look". `ui/PlaybackControls.tsx` is the mock-up's big-player transport row (-15 / play-pause circle / +15,
+  elapsed/total over a progress line), used by the now-stateful `AudioDetailScreen` (mock-up "2 music player
+  big" minus AI voice narration/Whispersync, which are the book-reader's narration subsystem and don't apply to
+  generic audio playback, and minus a queue/next-track, which nothing here builds a playlist for yet — left out
+  and said so, not faked).
+  **Verified live**: book → real reader page opens in a new tab; movie → native `<video>` plays (`stream_url`
+  present for `DirectPlay` files) with an honest "needs transcoding, not built here yet" message otherwise; show →
+  season tabs + episode list, clicking an episode opens the same video route; music track → big player renders,
+  Play starts the global `<audio>` element (`readyState 4`, real FLAC file), the mini bar appears docked above
+  the Dock with the right cover/title/progress, **survives a client-side navigation to Discover** (same `<audio>`
+  element, confirmed by its unchanged `src` after the route change), tapping the bar reopens the track's own
+  page, Stop clears both. One automation-only caveat, not an app bug: this browser harness's synthetic clicks
+  didn't always register as a "user gesture" for Chrome's autoplay gate (`NotAllowedError`) on the first few
+  attempts — real taps on a device don't have that problem, and the code already handles a rejected `play()`
+  honestly (catches it, resets `isPlaying` to false rather than showing "playing" when it isn't).
+  All gates green: go build/vet/gofmt/size gate, web typecheck/eslint/stylelint/lint:fixtures/vitest/build,
+  e2e 15/15 across three engines. Bundle 480.9 kB → gzip 148.5 kB (budget 150 kB — this is now close enough that
+  the next feature slice should check it before adding more).
 
 - **22 Nov 2026 — Correction, then the real fix: the video and music shelves were never empty; I was reading the
   wrong endpoint.** Kevin: *"normally there is movies and tv series and podcasts and music and so forth in the
