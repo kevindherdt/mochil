@@ -21,11 +21,11 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
    This doc's older "needs real design" note was stale.
 2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
-3. Bundle size: 150.27 kB gzip, over the stated 150 kB budget with real Phase 2 work still ahead — needs a
-   decision (raise the number, or a trimming pass).
-4. Phase 2 proper hasn't started: Settings (accounts/modules/libraries/metadata providers/playback/narration/
-   diagnostics/reading sync — only About + Appearance exist), Reader settings sheet, Lyana AI, Notes
-   (wiki/vault/documents/editor), Import/metadata review/pairing/setup — all still `StubScreen` placeholders.
+3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
+   22 Nov 2026). Currently 147.42 kB.
+4. Phase 2 proper has begun: Settings → **Modules** is real (22 Nov). Still `StubScreen`/absent: accounts,
+   libraries (editor + scan), metadata providers, playback, narration, diagnostics, reading sync; the Reader
+   settings sheet, Lyana AI, Notes (wiki/vault/documents/editor), Import/metadata review/pairing/setup.
 
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
@@ -142,6 +142,37 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **23 Nov 2026 — Bundle budget made real (raised to 170 kB gz), and Phase 2 starts with Settings → Modules.**
+  Kevin: "you can raise it if its ok to do so and proceed".
+  **The budget** was a sentence in `docs/rewrite-plan.md` §9 that three consecutive slices re-measured by hand
+  and each landed inside 1 kB of. It is now `web/scripts/check-bundle-budget.mjs` (`npm run size`), which
+  gzip-measures every emitted JS chunk, prints the heaviest first, and exits non-zero over budget; proven to fail
+  by running it with `BUNDLE_BUDGET_KB=100` (145 kB → FAIL, exit 1). Raised 150 → 170 kB in both the script and
+  the plan, with the reasoning written down rather than the number quietly changed: 150 was set when the app was
+  a shell plus one shelf and had since been doing the work of "don't add anything else".
+  **Settings → Modules** is the first real Phase 2.2 panel. It ports `static/modules-settings.js`'s semantics, not
+  its markup: a module's state is the server's `enabled` (what actually runs); a module card can own options
+  (`group`/`option`), and switching the card off leaves those options' saved choices alone while their switches
+  show what really runs (off) and disable themselves, saying "saved but off until its module is on" in the
+  accessible name; the restart card only appears once a switch has actually been moved, because a module switched
+  off keeps running until the process restarts.
+  The important design decision: **the settings document is carried as `unknown` and mutated by key, never
+  modelled as a zod schema.** PUT /api/settings replaces the whole document, so a client that only knows some of
+  its fields would silently drop the rest on the next save — the worst possible bug in a file the server needs.
+  Read-then-write also means a stale tab can't revert a change made in the legacy UI in the meantime.
+  Verified live against the dev box with evidence, not by eye: toggled the Hardcover *Ratings* option, then diffed
+  the whole `/api/settings` document field by field — **exactly one difference** (`modules.hardcover_ratings:
+  true → false`), all 15 top-level keys and every library entry unchanged; toggling it back produced a document
+  **identical to the original**, so the round trip is lossless. Turning the Hardcover card off made both child
+  switches `disabled` with `aria-checked=false` and the saved-state label, matching the legacy panel exactly.
+  Dev box left in its original configuration. New `ui/Switch` primitive (role="switch", token-only CSS,
+  transform-animated thumb) added to `ui/index.ts` and `/__gallery`. Settings' index is now a real panel list
+  (Appearance / Modules / About) instead of a StubScreen with two bare links.
+  Full gate green: tsc, eslint, stylelint, `lint:fixtures`, vitest 14/14, L8 Playwright 15/15 ×3 engines, Go
+  build/vet/module-sizes/gofmt, and `npm run size` at 147.42 kB of a 170 kB budget.
+  **Still open in Phase 2.2**: accounts, libraries (editor + scan), metadata providers, playback, narration,
+  diagnostics, reading sync — the plan's own list, none of them built yet.
 
 - **22 Nov 2026 — Closed out Phase 1's two remaining "still open" items: theme picker UI and last-shelf
   persistence across visits.** Both were flagged in this doc's own Phase 1 checklist as incomplete; Kevin's

@@ -1,0 +1,48 @@
+// features/settings/api/settings.ts — GET/PUT /api/settings (internal/web/settings_http.go).
+//
+// The document is deliberately NOT modelled as a zod schema with named fields. `settingssvc.Read` returns the
+// server's whole config (appearance, cover cache, hermes, kosync, libraries, listen, metadata providers, modules,
+// narration, page cache, playback, public URL, scan interval …) and PUT replaces it wholesale. A hand-written
+// schema would have to be kept in lock-step with internal/settings, and the failure mode when it drifts is the
+// worst possible one: a field the web app doesn't know about gets dropped on the next save, silently, in a config
+// file the server needs. So the document is carried as `unknown` records and mutated by key — the round trip
+// preserves every field the web app has never heard of, which is the only safe way to write a whole-document API
+// from a client that only wants to change one thing.
+//
+// This is also how the legacy panel does it (static/modules-settings.js's `write()` copies `target.modules` and
+// sets only the touched ids), so the two UIs can't disagree about what a save means.
+import { request, HttpError } from "../../../lib/http";
+
+export type SettingsDocument = Record<string, unknown>;
+
+export async function fetchSettings(): Promise<SettingsDocument> {
+  const raw = await request<unknown>("/api/settings");
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new HttpError(500, "/api/settings", "settings document was not an object");
+  }
+  return raw as SettingsDocument;
+}
+
+/** Switches exactly the given module ids, leaving every other field of the document untouched.
+ *
+ *  Read-then-write rather than write-then-patch: the server has no partial-update endpoint, and sending a document
+ *  the client assembled from a stale cache would revert anything changed in the legacy UI since this tab loaded.
+ *  The extra GET is one small request and buys that correctness.
+ */
+export async function saveModuleSwitches(switches: Record<string, boolean>): Promise<SettingsDocument> {
+  const document = await fetchSettings();
+  const modules = typeof document.modules === "object" && document.modules !== null && !Array.isArray(document.modules)
+    ? (document.modules as Record<string, unknown>)
+    : {};
+  // Only ids the user actually moved become explicit; the rest keep following their libraries, exactly like the
+  // legacy panel's `write()` (which sends `touched` and nothing else).
+  const nextModules: Record<string, unknown> = { ...modules, ...switches };
+  const saved = await request<unknown>("/api/settings", { method: "PUT", body: { ...document, modules: nextModules } });
+  return (typeof saved === "object" && saved !== null && !Array.isArray(saved) ? saved : document) as SettingsDocument;
+}
+
+/** POST /api/restart — a module that was switched off is still loaded until the process restarts, so the panel
+ *  offers this instead of implying the switch took effect immediately. Answers 202 `{restarting: true}`. */
+export async function restartServer(): Promise<void> {
+  await request<unknown>("/api/restart", { method: "POST" });
+}

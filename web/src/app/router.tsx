@@ -6,7 +6,6 @@ import {
   createRoute,
   createRouter,
   redirect,
-  Link,
   Outlet,
 } from "@tanstack/react-router";
 import { z } from "zod";
@@ -15,6 +14,8 @@ import { MiniPlayer } from "../features/player/MiniPlayer";
 import { GalleryPage } from "../gallery/GalleryPage";
 import { AboutScreen } from "../features/about/screens/AboutScreen";
 import { AppearanceScreen } from "../features/theme/screens/AppearanceScreen";
+import { SettingsScreen } from "../features/settings/screens/SettingsScreen";
+import { ModulesScreen } from "../features/settings/screens/ModulesScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
 import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
@@ -129,12 +130,7 @@ const settingsRoute = createRoute({
 const settingsIndexRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "/",
-  component: () => (
-    <StubScreen title="Settings">
-      <Link to="/settings/about">About</Link>
-      <Link to="/settings/appearance">Appearance</Link>
-    </StubScreen>
-  ),
+  component: SettingsScreen,
 });
 
 const settingsAboutRoute = createRoute({
@@ -147,6 +143,12 @@ const settingsAppearanceRoute = createRoute({
   getParentRoute: () => settingsRoute,
   path: "/appearance",
   component: AppearanceScreen,
+});
+
+const settingsModulesRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/modules",
+  component: ModulesScreen,
 });
 
 const galleryRoute = createRoute({
@@ -174,7 +176,7 @@ const routeTree = rootRoute.addChildren([
     discoverRoute,
     lyanaRoute,
     notesRoute,
-    settingsRoute.addChildren([settingsIndexRoute, settingsAboutRoute, settingsAppearanceRoute]),
+    settingsRoute.addChildren([settingsIndexRoute, settingsAboutRoute, settingsAppearanceRoute, settingsModulesRoute]),
   ]),
   galleryRoute,
   loginRoute,

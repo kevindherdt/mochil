@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys, themeLabels } from "../lib/tokenMeta";
 import { useTheme } from "../lib/useTheme";
-import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, Menu, GroupCard, type AsyncQueryLike } from "../ui";
+import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, Menu, GroupCard, Switch, type AsyncQueryLike } from "../ui";
 import { BookOpen, Headphones, Clapperboard, Music2, BookImage, MoreHorizontal, Layers, UserRound, LayoutList } from "lucide-react";
 
 /** A deterministic, offline placeholder cover — no network dependency, no asset pipeline needed yet, same output
@@ -56,6 +56,7 @@ export function GalleryPage() {
   const [activePill, setActivePill] = useState("books");
   const [activeChip, setActiveChip] = useState("all");
   const [menuView, setMenuView] = useState("books");
+  const [switchOn, setSwitchOn] = useState(true);
 
   const VIEW_OPTIONS = [
     { id: "books", label: "All books" },
@@ -209,6 +210,15 @@ export function GalleryPage() {
               onSelect={setActivePill}
               trailing={<Menu label="Browse by" icon={LayoutList} items={VIEW_OPTIONS} activeIds={[menuView]} onSelect={setMenuView} />}
             />
+          </section>
+
+          <section data-gallery-section="switch">
+            <Heading size="18">Switch — Settings → Modules (one switch per module, options inside a card)</Heading>
+            <Inline gap={16} wrap>
+              <Switch checked={switchOn} onChange={setSwitchOn} label="Example module" />
+              <Switch checked={false} onChange={() => {}} label="Example module, off" />
+              <Switch checked onChange={() => {}} label="Example module, disabled while saving" disabled />
+            </Inline>
           </section>
 
           <section data-gallery-section="groupcard">
