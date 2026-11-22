@@ -381,7 +381,8 @@ export function LibraryScreen() {
               <Button variant="secondary" onClick={() => updateSearch({ group: undefined })}>
                 ← {isPodcasts ? "All shows" : `All ${view}`}
               </Button>
-              <Text size="13" muted>{search.group}</Text>
+              {/* The show's name, not its feed hash — the drill-down carries both. */}
+              <Text size="13" muted>{search.groupName ?? search.group}</Text>
             </Inline>
           )}
         </Stack>
