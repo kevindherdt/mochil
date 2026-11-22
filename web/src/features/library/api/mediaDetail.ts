@@ -97,9 +97,21 @@ const audioDetailSchema = z.looseObject({
   artwork_url: z.string().optional(),
   stream_url: z.string().optional(),
   description: z.string().optional(),
+  // Real chapters, when the file carries them (an m4b with chapter markers): `audio.Item.Chapters`, probed by the
+  // scanner and sent on the view. Most mp3 audiobooks have none, which is why this is optional rather than assumed.
+  chapters: z
+    .array(
+      z.looseObject({
+        title: z.string(),
+        start_seconds: z.number(),
+        end_seconds: z.number(),
+      }),
+    )
+    .optional(),
 });
 
 export type AudioDetail = z.infer<typeof audioDetailSchema>;
+export type AudioChapter = { title: string; start: number; end: number };
 
 async function videoPage(libraryId: string, offset: number, limit: number): Promise<{ items: VideoDetail[]; total: number | null }> {
   const params = new URLSearchParams({ library: libraryId, limit: String(limit), offset: String(offset) });

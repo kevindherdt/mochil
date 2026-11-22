@@ -9,12 +9,28 @@
 // different subsystem — book narration, not generic audio playback), the favourite heart, and a queue/next-track
 // (nothing here hands the player a playlist to advance through yet). Drag-to-seek is also not built — the
 // progress line is display-only; -15/+15 are real seeks.
+//
+// **Chapters** (Kevin: "for the audiobooks that support it also be able to show chapters etc") come from the file
+// itself — `audio.Item.Chapters`, probed from the m4b markers by the scanner and sent on `/api/audio`. They are
+// shown only when the file actually has them: an mp3 audiobook without markers gets no empty "Chapters" heading
+// pretending otherwise. Tapping one seeks *absolutely* (`seekTo`), and starts the track if it is not the one
+// playing, so a chapter is one tap from the big player.
 import { useParams, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, Music2 } from "lucide-react";
-import { Async, CoverImage, Heading, IconButton, PlaybackControls, Page, Stack, Text } from "../../../ui";
+import { Async, CoverImage, Heading, IconButton, Inline, PlaybackControls, Page, Stack, Text } from "../../../ui";
 import { useAudioDetail } from "../useMediaDetail";
 import { usePlayer } from "../../player/PlayerContext";
 import { useSwipeDownToDismiss } from "../../player/useSwipeDownToDismiss";
+
+/** h:mm:ss when there are hours, m:ss otherwise — the same shape the transport uses. */
+function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${minutes}:${pad(rest)}`;
+}
 
 export function AudioDetailScreen() {
   const { libraryId, itemId } = useParams({ strict: false }) as { libraryId?: string; itemId?: string };
@@ -41,6 +57,11 @@ export function AudioDetailScreen() {
             const title = item.title;
             const subtitle = item.artist ?? item.album_artist ?? item.album ?? "";
             const formatLabel = item.container?.toUpperCase();
+            const chapters = (item.chapters ?? []).map((chapter) => ({
+              title: chapter.title,
+              start: chapter.start_seconds,
+              end: chapter.end_seconds,
+            }));
             return (
               <Stack gap={24} align="center">
                 {/* A framed card behind the artwork, the same raised surface a Card uses — the mock-up's album
@@ -84,6 +105,66 @@ export function AudioDetailScreen() {
                   </div>
                 )}
                 {item.description !== undefined && item.description !== "" && <Text size="14">{item.description}</Text>}
+
+                {chapters.length > 0 && (
+                  <Stack gap={8}>
+                    <Inline justify="space-between" align="center">
+                      <Heading size="16">Chapters</Heading>
+                      <Text size="11" muted>
+                        {chapters.length}
+                      </Text>
+                    </Inline>
+                    <div>
+                      {chapters.map((chapter, index) => {
+                        // The chapter playing right now gets the accent bar, so "where am I" is answerable from
+                        // this list without looking at the transport.
+                        const active = isThisTrack && player.position >= chapter.start && player.position < chapter.end;
+                        return (
+                          <button
+                            key={`${chapter.start}-${index}`}
+                            type="button"
+                            onClick={() => {
+                              if (!isThisTrack) {
+                                if (item.stream_url === undefined) return;
+                                player.play({
+                                  id: item.id,
+                                  libraryId: libraryId!,
+                                  title,
+                                  subtitle,
+                                  coverUrl: item.artwork_url ?? "",
+                                  formatLabel,
+                                  streamUrl: item.stream_url,
+                                });
+                              }
+                              // The element needs a tick to pick up a freshly-set src before a seek lands.
+                              window.setTimeout(() => player.seekTo(chapter.start), isThisTrack ? 0 : 250);
+                            }}
+                            style={{
+                              all: "unset",
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "baseline",
+                              gap: "var(--space-12)",
+                              width: "100%",
+                              boxSizing: "border-box",
+                              padding: "var(--space-12) 0",
+                              borderBottom: "1px solid var(--color-line)",
+                              borderLeft: active ? "3px solid var(--color-accent)" : "3px solid transparent",
+                              paddingLeft: "var(--space-8)",
+                            }}
+                          >
+                            <Text as="span" size="11" muted>
+                              {formatClock(chapter.start)}
+                            </Text>
+                            <span style={{ flex: 1, minWidth: 0 }}>
+                              <Text size="14">{chapter.title}</Text>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </Stack>
+                )}
               </Stack>
             );
           }}

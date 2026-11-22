@@ -30,6 +30,8 @@ export interface PlayerState {
   togglePlay: () => void;
   /** Relative seek, clamped to [0, duration] — the mock-up's -15/+15 buttons. */
   skip: (deltaSeconds: number) => void;
+  /** Absolute seek, clamped the same way. An audiobook chapter is a position, not an offset from here. */
+  seekTo: (seconds: number) => void;
   stop: () => void;
 }
 
@@ -60,6 +62,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     element.currentTime = Math.max(0, Math.min(element.duration || 0, element.currentTime + deltaSeconds));
   }, []);
 
+  const seekTo = useCallback((seconds: number) => {
+    const element = audioRef.current;
+    if (element === null) return;
+    element.currentTime = Math.max(0, Math.min(element.duration || seconds, seconds));
+  }, []);
+
   const stop = useCallback(() => {
     setTrack(undefined);
     setIsPlaying(false);
@@ -77,8 +85,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [isPlaying, track]);
 
   const value = useMemo<PlayerState>(
-    () => ({ track, isPlaying, position, duration, play, togglePlay, skip, stop }),
-    [track, isPlaying, position, duration, play, togglePlay, skip, stop],
+    () => ({ track, isPlaying, position, duration, play, togglePlay, skip, seekTo, stop }),
+    [track, isPlaying, position, duration, play, togglePlay, skip, seekTo, stop],
   );
 
   return (
