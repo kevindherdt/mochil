@@ -31,7 +31,7 @@ import { ShowDetailScreen } from "../features/library/screens/ShowDetailScreen";
 import { AudioDetailScreen } from "../features/library/screens/AudioDetailScreen";
 import { DiscoverScreen } from "../features/discover/screens/DiscoverScreen";
 import { LyanaScreen } from "../features/lyana/screens/LyanaScreen";
-import { StubScreen } from "./StubScreen";
+import { NotesScreen } from "../features/notes/screens/NotesScreen";
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -137,7 +137,7 @@ const lyanaRoute = createRoute({
 const notesRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/notes",
-  component: () => <StubScreen title="Notes" />,
+  component: NotesScreen,
 });
 
 /** `/settings` is a layout route (just `<Outlet/>`) with its own index child — without this, visiting
