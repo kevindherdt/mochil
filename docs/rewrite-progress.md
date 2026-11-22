@@ -22,12 +22,11 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 2. Baseline gallery screenshots in all 3 engines (Playwright is installed; `/__gallery` exists and now has real
    content worth baselining — nothing has taken the shots yet).
 3. Bundle size: **170 kB gz budget, enforced** by `npm run size` in CI (raised from the hand-tracked 150 kB on
-   22 Nov 2026). Currently 154.98 kB.
-4. Phase 2.2 is nearly done: Settings → **Appearance**, **Libraries**, **Playback**, **Metadata**, **Reading sync**,
-   **Modules**, **Accounts**, **Diagnostics** and **About** are all real (22 Nov). Only **Narration** is left in
-   Settings. Still absent: the Reader settings sheet, Lyana AI, Notes (wiki/vault/documents/editor), Import/metadata
-   review/pairing/setup. Libraries still needs renaming, kind changes after creation, preferred formats, page
-   streaming and scan intervals.
+   22 Nov 2026). Currently 156.30 kB.
+4. **Phase 2.2 (Settings) is complete** — eleven real panels, no stubs left. What Phase 2 still has: the Reader
+   settings sheet (2.5), Lyana AI (2.6), Notes — wiki/vault/documents/editor (2.7), Import/metadata
+   review/pairing/setup (2.8). Library editor depth (rename, kind change after creation, preferred formats, page
+   streaming, scan intervals) is still open inside the Libraries panel.
 
 
 ## Open questions for Kevin (defaults in brackets; he only needs to answer if he disagrees)
@@ -144,6 +143,29 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
 
 ## Slice evidence log (newest first)
+
+- **23 Nov 2026 — Settings → Narration: Phase 2.2 finished, Settings is complete.**
+  The panel leads with the runtime's own state from `GET /api/narration/status`, because that is the question people
+  arrive with: Enabled (the module switch), Available (the runtime is installed) and Loaded (the model is in memory)
+  are three separate facts, and a saved configuration alone would happily claim narration works on a server where
+  nothing can be read aloud. The dev box reports installed, 30 voices, speech recognition available — matched
+  against the real endpoint rather than assumed.
+  Editable: offline mode (never fetch a model that isn't downloaded), worker threads, idle shutdown, and the
+  Hugging Face token (write-only, same `api/secrets.ts` rule as the other secret panels). `0` means "let the runtime
+  decide" for threads and "keep it loaded" for idle — the server's own meaning for both fields, so neither needs a
+  second switch that would have to agree with the number underneath it. `python`, `cache` and `voice_directory` are
+  **shown, not edited**: they are install details with working server-side defaults, and a hand-typed path that is
+  wrong fails much later, at synthesis time, nowhere near this form.
+  Verified live with the same save-and-diff discipline: changing idle shutdown 1800 → 1801 changed **exactly that
+  one key**, the rest of the document — including many other sections — was identical, and changing it back restored
+  the document **byte-identical to the pre-test snapshot**.
+  **Phase 2.2 is done.** Settings now has eleven real panels — Appearance, Libraries, Playback, Metadata, Reading
+  sync, Narration, Modules, Accounts, Diagnostics and About — with no `StubScreen` left in Settings.
+  Gate: tsc, eslint, stylelint, `lint:fixtures`, vitest 14/14, Playwright 15/15 ×3, `npm run size` 156.30 kB of
+  170 kB, `go test ./...` green.
+  **What Phase 2 still has**: the Reader settings sheet (2.5), Lyana AI (2.6), Notes — wiki/vault/documents/editor
+  (2.7), Import/metadata review/pairing/setup (2.8). Library editor depth (rename, kind change, preferred formats,
+  page streaming, scan intervals) is still open inside an otherwise-complete Libraries panel.
 
 - **23 Nov 2026 — Settings → Reading sync and Settings → Metadata: the write-only-secret panels.**
   Both sections hold secrets, and the server is explicit about it: GET replaces `kosync.password`,

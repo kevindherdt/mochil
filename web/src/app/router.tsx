@@ -22,6 +22,7 @@ import { PlaybackScreen } from "../features/settings/screens/PlaybackScreen";
 import { DiagnosticsScreen } from "../features/settings/screens/DiagnosticsScreen";
 import { SyncScreen } from "../features/settings/screens/SyncScreen";
 import { MetadataProvidersScreen } from "../features/settings/screens/MetadataProvidersScreen";
+import { NarrationScreen } from "../features/settings/screens/NarrationScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
 import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
@@ -193,6 +194,12 @@ const settingsMetadataRoute = createRoute({
   component: MetadataProvidersScreen,
 });
 
+const settingsNarrationRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/narration",
+  component: NarrationScreen,
+});
+
 const galleryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/__gallery",
@@ -228,6 +235,7 @@ const routeTree = rootRoute.addChildren([
       settingsPlaybackRoute,
       settingsMetadataRoute,
       settingsSyncRoute,
+      settingsNarrationRoute,
       settingsDiagnosticsRoute,
     ]),
   ]),
