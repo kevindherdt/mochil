@@ -15,6 +15,7 @@ const PANELS = [
   { to: "/settings/narration", label: "Narration", description: "The voice that reads books aloud.", icon: Volume2 },
   { to: "/settings/modules", label: "Modules", description: "Turn optional features on or off.", icon: Puzzle },
   { to: "/settings/accounts", label: "Accounts", description: "Everyone who can sign in, and their role.", icon: Users },
+  { to: "/settings/activity", label: "Activity", description: "Scans, downloads and transcoding, live.", icon: Activity },
   { to: "/settings/diagnostics", label: "Diagnostics", description: "Uptime, memory and what has been failing.", icon: Activity },
   { to: "/settings/about", label: "About", description: "Build, version and the signed-in account.", icon: Info },
 ] as const;

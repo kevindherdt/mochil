@@ -6,7 +6,7 @@
 import { BookCard, MediaGrid, MediaList, MusicCard, Async, Inline, Button, Text } from "../../ui";
 import { kindMeta } from "./kinds";
 import { useAudioGroupTracks } from "./useMediaDetail";
-import { usePlayer } from "../player/PlayerContext";
+import { usePlayer, type NowPlayingTrack } from "../player/PlayerContext";
 import type { AudioGroupKind } from "./api/audioGroups";
 
 export interface AudioGroupTracksProps {
@@ -25,9 +25,15 @@ export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, 
   const icon = kindMeta(kind).icon;
   const music = groupType === "albums" || groupType === "artists";
 
-  const play = (item: { id: string; title: string; subtitle: string; coverUrl: string; formatLabel?: string | undefined; streamUrl?: string | undefined }) => {
-    if (item.streamUrl === undefined || libraryId === undefined) return;
-    player.play({ id: item.id, libraryId, title: item.title, subtitle: item.subtitle, coverUrl: item.coverUrl, formatLabel: item.formatLabel, streamUrl: item.streamUrl });
+  const toTrack = (item: { id: string; title: string; subtitle: string; coverUrl: string; formatLabel?: string | undefined; streamUrl?: string | undefined }): NowPlayingTrack | undefined => {
+    if (item.streamUrl === undefined || libraryId === undefined) return undefined;
+    return { id: item.id, libraryId, title: item.title, subtitle: item.subtitle, coverUrl: item.coverUrl, formatLabel: item.formatLabel, streamUrl: item.streamUrl };
+  };
+
+  const play = (item: Parameters<typeof toTrack>[0]) => {
+    const track = toTrack(item);
+    if (track === undefined) return;
+    player.play(track);
   };
 
   return (
@@ -37,6 +43,20 @@ export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, 
           ← All {groupType}
         </Button>
         <Text size="13" muted>{groupName}</Text>
+        {/* One tap to hear the whole album/series, in the order the group already lists them. Before this the
+            player stopped dead at the end of every track, which is what "no queue/next-track yet" meant in
+            practice. */}
+        <Async query={query}>
+          {(tracks) => {
+            const playable = tracks.map(toTrack).filter((item): item is NowPlayingTrack => item !== undefined);
+            if (playable.length === 0) return null;
+            return (
+              <Button variant="primary" onClick={() => player.playQueue(playable, 0)}>
+                Play all · {playable.length}
+              </Button>
+            );
+          }}
+        </Async>
       </Inline>
       <Async query={query} empty={(items) => items.length === 0} emptyMessage="This group has no tracks.">
         {(items) =>

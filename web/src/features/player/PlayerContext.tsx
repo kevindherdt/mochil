@@ -4,10 +4,16 @@
 // "Now Playing" screen the mockup calls the big player; both read this context instead of owning an element.
 //
 // Scope, honestly: this plays what `/api/audio` already streams (music/podcasts/audiobooks — `stream_url` is
-// unconditional there, unlike video's DirectPlay gating). There is no queue/next-track yet (nothing hands this
-// context a playlist to advance through), no scrubbing by drag (the progress bar is display-only), and no
-// server-side resume position for audio (the book reader's `/api/reading` position tracking has no audio
-// equivalent yet). Those are real gaps, not silently skipped — see docs/rewrite-progress.md.
+// unconditional there, unlike video's DirectPlay gating). There is still no scrubbing by drag (the progress bar is
+// display-only), and no server-side resume position for audio (the book reader's `/api/reading` position tracking
+// has no audio equivalent yet). Those are real gaps, not silently skipped — see docs/rewrite-progress.md.
+//
+// **Queue**: a track list handed in by an album/series/episode-list can now advance by itself. It lives here rather
+// than in a screen because playback outlives the screen that started it — the whole point of one element above the
+// router. Deliberately client-side: the server's `/api/audio-queue` store only accepts *music* libraries
+// (internal/web/audio_collection_http.go rejects anything else with 400), so syncing a podcast or audiobook queue
+// through it is not possible today, and a queue that worked for only one kind would be worse than one that works
+// for all of them in this browser.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export interface NowPlayingTrack {
@@ -27,6 +33,12 @@ export interface PlayerState {
   position: number;
   duration: number;
   play: (track: NowPlayingTrack) => void;
+  /** Replaces the queue and starts at `startIndex` (an album's "Play all", a series' first book). */
+  playQueue: (tracks: NowPlayingTrack[], startIndex?: number) => void;
+  /** Appends one track to the queue without changing what is playing. */
+  enqueue: (track: NowPlayingTrack) => void;
+  /** The tracks after the current one, for a queue view. */
+  queue: NowPlayingTrack[];
   togglePlay: () => void;
   /** Relative seek, clamped to [0, duration] — the mock-up's -15/+15 buttons. */
   skip: (deltaSeconds: number) => void;
@@ -39,20 +51,57 @@ const PlayerContext = createContext<PlayerState | undefined>(undefined);
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const [track, setTrack] = useState<NowPlayingTrack | undefined>(undefined);
+  // Three pieces of state instead of a track + a queue + a "which one is current" ref: a queue *and* a cursor, plus
+  // the single track that was played on its own. `track` is derived, so "advance" is just moving the cursor and
+  // there is no second copy of the truth to keep in sync.
+  const [queue, setQueue] = useState<NowPlayingTrack[]>([]);
+  const [cursor, setCursor] = useState(-1);
+  const [standalone, setStandalone] = useState<NowPlayingTrack | undefined>(undefined);
+  const track = standalone ?? queue[cursor];
   const [isPlaying, setIsPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
 
   const play = useCallback((next: NowPlayingTrack) => {
-    setTrack((current) => {
-      if (current?.id === next.id) return current; // already this track — togglePlay handles pause/resume
-      setPosition(0);
-      setDuration(0);
-      return next;
-    });
+    // Same track again is a no-op: togglePlay handles pause/resume, and re-setting it would restart playback.
+    setStandalone((current) => (current?.id === next.id ? current : next));
+    setQueue([]);
+    setCursor(-1);
+    setPosition(0);
+    setDuration(0);
     setIsPlaying(true);
   }, []);
+
+  const playQueue = useCallback((tracks: NowPlayingTrack[], startIndex = 0) => {
+    if (tracks[startIndex] === undefined) return;
+    setStandalone(undefined);
+    setQueue(tracks);
+    setCursor(startIndex);
+    setPosition(0);
+    setDuration(0);
+    setIsPlaying(true);
+  }, []);
+
+  const enqueue = useCallback((next: NowPlayingTrack) => {
+    setQueue((current) => {
+      if (current.some((item) => item.id === next.id)) return current;
+      return [...current, next];
+    });
+  }, []);
+
+  /** What `onEnded` does: move to the next queued track, or stop. Nothing wraps around — a finished album stops. */
+  const advance = useCallback(() => {
+    setCursor((current) => {
+      if (current === -1 || current + 1 >= queue.length) {
+        setIsPlaying(false);
+        return current;
+      }
+      setPosition(0);
+      setDuration(0);
+      setIsPlaying(true);
+      return current + 1;
+    });
+  }, [queue.length]);
 
   const togglePlay = useCallback(() => setIsPlaying((was) => !was), []);
 
@@ -69,7 +118,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const stop = useCallback(() => {
-    setTrack(undefined);
+    setStandalone(undefined);
+    setQueue([]);
+    setCursor(-1);
     setIsPlaying(false);
     setPosition(0);
     setDuration(0);
@@ -85,8 +136,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [isPlaying, track]);
 
   const value = useMemo<PlayerState>(
-    () => ({ track, isPlaying, position, duration, play, togglePlay, skip, seekTo, stop }),
-    [track, isPlaying, position, duration, play, togglePlay, skip, seekTo, stop],
+    () => ({ track, isPlaying, position, duration, play, playQueue, enqueue, queue, togglePlay, skip, seekTo, stop }),
+    [track, isPlaying, position, duration, play, playQueue, enqueue, queue, togglePlay, skip, seekTo, stop],
   );
 
   return (
@@ -97,7 +148,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         src={track?.streamUrl}
         onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
         onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-        onEnded={() => setIsPlaying(false)}
+        onEnded={advance}
         style={{ display: "none" }}
       />
     </PlayerContext.Provider>

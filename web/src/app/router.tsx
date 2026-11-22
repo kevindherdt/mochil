@@ -23,6 +23,8 @@ import { DiagnosticsScreen } from "../features/settings/screens/DiagnosticsScree
 import { SyncScreen } from "../features/settings/screens/SyncScreen";
 import { MetadataProvidersScreen } from "../features/settings/screens/MetadataProvidersScreen";
 import { NarrationScreen } from "../features/settings/screens/NarrationScreen";
+import { ActivityScreen } from "../features/activity/screens/ActivityScreen";
+import { NotFoundScreen } from "./NotFoundScreen";
 import { LoginScreen } from "../features/auth/screens/LoginScreen";
 import { LibraryScreen } from "../features/library/screens/LibraryScreen";
 import { BookDetailScreen } from "../features/library/screens/BookDetailScreen";
@@ -43,6 +45,9 @@ const shellLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "shell",
   component: ShellLayout,
+  // Unknown paths render the app's own 404 *inside* the shell, so the dock/sidebar (and therefore a way out) is
+  // still there — TanStack's default is a bare "Not Found" with nothing around it.
+  notFoundComponent: NotFoundScreen,
 });
 
 const homeRoute = createRoute({
@@ -216,6 +221,12 @@ const settingsNarrationRoute = createRoute({
   component: NarrationScreen,
 });
 
+const settingsActivityRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/activity",
+  component: ActivityScreen,
+});
+
 const galleryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/__gallery",
@@ -253,6 +264,7 @@ const routeTree = rootRoute.addChildren([
       settingsMetadataRoute,
       settingsSyncRoute,
       settingsNarrationRoute,
+      settingsActivityRoute,
       settingsDiagnosticsRoute,
     ]),
   ]),
