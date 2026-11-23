@@ -218,6 +218,13 @@ Reading status is not just a label: `on_hold` and `dropped` also set `Dismissed`
 bumps a zero fraction to 0.001 so an unopened book counts as started. A book with `Fraction == 0`
 is "opened to look", not "being read".
 
+## This file is hand-written — do not let a tool regenerate it
+
+Skills and tools sometimes offer to "update AGENTS.md" with what they just learned (the Android `testing-setup` skill
+does, for instance). This file is curated by hand: the gates, traps and deploy recipe here are the ones that have
+actually cost time, and an auto-generated section buries them. Write findings to `docs/` instead and add a one-line
+pointer here if it matters.
+
 ## Conventions
 
 - One changelog note per day under `mochil changelog/YYYY-MM-DD.md` in the
