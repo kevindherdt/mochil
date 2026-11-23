@@ -2,6 +2,17 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.87",
+   "date": "2026-11-23",
+   "changes": [
+    "The new app is the default now. It answers at /, and the retired shell moved to /legacy for the last pages that still live in it. Old /next links and #/bookmarks land where they meant to go, the reader, pairing and login are untouched, and a typo'd API path answers with a JSON error instead of the app's page.",
+    "The library editor's list got lighter and honest. The match blurb no longer travels with a book that already has a description (it is there to fill one in, not to repeat one), and the list is no longer cacheable, so a row you just edited cannot come back as it was before the save.",
+    "The editor module ships on, and the editor screen and its Settings link respect the switch, so turning it off means something.",
+    "Small fixes from a measured pass over every screen: the editor's column headers were 17px tall to click, \"Go to the library\" was a button inside a link, the way into the editor from Settings was a 19px text link, and the composer's file input had no name."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.86",
    "date": "2026-11-21",
    "changes": [
