@@ -23,6 +23,7 @@ import {
   LIBRARY_KINDS,
   PREFERRED_FORMATS,
   SCAN_INTERVAL_OPTIONS,
+  inspectLibraryFolder,
   isPublicationKind,
   readLibraryOptions,
   supportsMetadataWrites,
@@ -54,6 +55,11 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<LibraryKind>("books");
   const [justAdded, setJustAdded] = useState<string | undefined>(undefined);
+  // What the folder turned out to hold: the server inspects it when it is chosen, so the name, the kind and even
+  // whether it is a Calibre library are filled in rather than asked for. `storage` is what `source.type` is written
+  // with — a Calibre folder is read differently from a plain one.
+  const [inspection, setInspection] = useState<{ evidence: string[]; storage: string } | undefined>(undefined);
+  const [inspecting, setInspecting] = useState(false);
   // Which library's Remove has been pressed once. Removing only edits the config (files stay), but it also throws
   // away that library's own settings — preferred formats, scan interval, Calibre options — which have to be set up
   // again from scratch. One tap is too little for that; a second, explicit one is enough.
@@ -302,15 +308,48 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
             <Heading level={2} size="16">Add a library</Heading>
 
             {chosenPath === undefined ? (
-              <FolderBrowser path={pickPath} onNavigate={setPickPath} onChoose={(path) => {
-                setChosenPath(path);
-                const base = path.split("/").filter(Boolean).pop() ?? "Library";
-                setName(base);
-              }} />
+              <FolderBrowser
+                path={pickPath}
+                onNavigate={setPickPath}
+                onChoose={(path) => {
+                  setChosenPath(path);
+                  setName(path.split("/").filter(Boolean).pop() ?? "Library");
+                  setInspection(undefined);
+                  setInspecting(true);
+                  void inspectLibraryFolder(path)
+                    .then((result) => {
+                      // The folder's own name is a better default than a guess, and only an empty name is replaced.
+                      setName((current) => (current.trim() === "" ? result.suggestedName : current));
+                      setKind(result.suggestedKind);
+                      setInspection({ evidence: result.evidence, storage: result.storage });
+                    })
+                    .catch(() => setInspection(undefined))
+                    .finally(() => setInspecting(false));
+                }}
+              />
             ) : (
               <Stack gap={12}>
                 <Text size="13" muted>{chosenPath}</Text>
                 <TextField label="Name" value={name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
+                {inspecting && (
+                  <Text size="11" muted>
+                    Looking at what is in this folder…
+                  </Text>
+                )}
+                {inspection !== undefined && (
+                  <Stack gap={4}>
+                    <Text size="12">
+                      {inspection.storage === "calibre"
+                        ? "This looks like a Calibre library."
+                        : "This looks like a plain folder."}
+                    </Text>
+                    {inspection.evidence.length > 0 && (
+                      <Text size="11" muted>
+                        {inspection.evidence.join(" · ")}
+                      </Text>
+                    )}
+                  </Stack>
+                )}
                 <Stack gap={8}>
                   <Text size="13" muted>Kind</Text>
                   <PillRow items={LIBRARY_KINDS} activeId={kind} onSelect={(id) => setKind(id as LibraryKind)} />
@@ -323,7 +362,9 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                     variant="primary"
                     disabled={name.trim() === "" || mutations.isPending}
                     onClick={() =>
-                      mutations.add({ name: name.trim(), kind, path: chosenPath }, (result) => {
+                      mutations.add(
+                        { name: name.trim(), kind, path: chosenPath, ...(inspection === undefined ? {} : { storage: inspection.storage }) },
+                        (result) => {
                         const scanned = result.libraries_scanned ?? 0;
                         setJustAdded(
                           `Added ${name.trim()}. ${result.applied ? "Applied" : "Saved"} — ${result.libraries} ${
@@ -333,6 +374,7 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                         setPickPath(undefined);
                         setChosenPath(undefined);
                         setName("");
+                        setInspection(undefined);
                       })
                     }
                   >
@@ -348,8 +390,9 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
       )}
 
       <Text size="11" muted>
-        Not here yet: choosing a Calibre library or a remote source when adding one. Everything else on the old
-        settings page — formats, streaming, metadata writes, rescan interval — is in each library's Edit row.
+        Not here yet: adding a library from a remote source (WebDAV or an OPDS catalogue) — a folder on this server is
+        all this panel can add. Everything else on the old settings page — Calibre detection, formats, streaming,
+        metadata writes, rescan interval — is here.
       </Text>
     </Stack>
   );

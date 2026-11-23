@@ -12,6 +12,7 @@
 // survives untouched. Only the object this app *creates* is written from scratch, and it is written with the same
 // field set the Go struct marshals (internal/appconfig/config.go's `Library`), including empty strings for the
 // source fields a filesystem library doesn't use.
+import { z } from "zod";
 import { fetchSettings, putSettings, type SettingsApplyResult, type SettingsDocument } from "./settings";
 import { request } from "../../../lib/http";
 
@@ -93,10 +94,46 @@ export function libraryIdFor(name: string, existing: string[]): string {
   return `${startsValid}-${Date.now()}`;
 }
 
+/** GET /api/library-inspect?path=… — what a folder looks like before it becomes a library: the name to suggest, the
+ *  kind its files imply, whether it is a Calibre library (a `metadata.db` at the top), and the evidence behind it.
+ *  This is what lets "pick a folder" be the whole add flow instead of asking someone to classify their own files. */
+export interface LibraryInspection {
+  path: string;
+  suggestedName: string;
+  suggestedKind: LibraryKind;
+  /** "filesystem" or "calibre" — the shape `source.type` must be written with. */
+  storage: string;
+  evidence: string[];
+}
+
+const inspectionSchema = z.looseObject({
+  path: z.string().optional(),
+  suggested: z
+    .looseObject({ name: z.string().optional(), kind: z.string().optional(), storage: z.string().optional() })
+    .optional(),
+  evidence: z.array(z.string()).nullable().optional(),
+});
+
+export async function inspectLibraryFolder(path: string): Promise<LibraryInspection> {
+  const raw = await request<unknown>(`/api/library-inspect?path=${encodeURIComponent(path)}`);
+  const parsed = inspectionSchema.parse(raw);
+  const suggested = parsed.suggested ?? {};
+  const kind = (LIBRARY_KINDS.find((entry) => entry.id === suggested.kind)?.id ?? "books") as LibraryKind;
+  return {
+    path: parsed.path ?? path,
+    suggestedName: suggested.name ?? "",
+    suggestedKind: kind,
+    storage: suggested.storage === "calibre" ? "calibre" : "filesystem",
+    evidence: parsed.evidence ?? [],
+  };
+}
+
 export interface NewLibrary {
   name: string;
   kind: LibraryKind;
   path: string;
+  /** "calibre" when the folder holds a `metadata.db`; the server reads those differently from a plain folder. */
+  storage?: string;
 }
 
 /** Adds one library and returns the server's apply report (which says how many libraries it opened and scanned). */
@@ -111,7 +148,16 @@ export async function addLibrary(input: NewLibrary): Promise<SettingsApplyResult
     // `automaticMetadataProvider` — Hardcover/Open Library for publications, TMDB for video, nothing else).
     metadata_provider: "",
     page_streaming: false,
-    source: { type: "filesystem", path: input.path, url: "", repository: "", repository_name: "", root: "", manifest: "", token_file: "" },
+    source: {
+      type: input.storage === "calibre" ? "calibre" : "filesystem",
+      path: input.path,
+      url: "",
+      repository: "",
+      repository_name: "",
+      root: "",
+      manifest: "",
+      token_file: "",
+    },
     // "auto" lets the scanner work the layout out from the folders rather than being told.
     inference: { folder_layout: "auto", filename_author: false },
   };

@@ -21,6 +21,15 @@ import {
 } from "./api/libraries";
 import type { SettingsApplyResult } from "./api/settings";
 
+/** What the folder chooser just inspected, so the panel can prefill and explain instead of asking blind questions. */
+export interface PendingFolder {
+  path: string;
+  suggestedName: string;
+  suggestedKind: string;
+  storage: string;
+  evidence: string[];
+}
+
 export interface LibraryAdminState {
   entries: LibraryEntry[];
   /** The whole settings document as the panel last read it — kept so a save can report what the server applied. */
