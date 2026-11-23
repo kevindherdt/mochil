@@ -1,17 +1,16 @@
 // features/editor/api/editor.ts — the library editor's metadata table.
 //
-// The server side already exists and is the same API the legacy editor used (internal/web/library_editor.go):
+// The server side already exists and is the same API the legacy Calibre-style editor used (internal/web/library_editor.go):
 //
-//   GET  /api/metadata/editor/books?library=&offset=&limit=  → { items[], total, library_total, columns[], … }
+//   GET  /api/metadata/editor/books?library=&q=&filter=&sort=&dir=&offset=&limit=
+//        → { items[], total, library_total, counts{}, collections[], columns[], hardcover_sync }
 //   POST /api/metadata/editor/edit   { library, changes: {bookId: {field: value}}, preview: true|false }
 //        preview → { changes: [{book, title, field, from, to}] }   (nothing written)
 //        apply   → { changed, undo }                               (undo token)
 //   POST /api/metadata/editor/undo   { library, undo }
 //
-// Two things about that contract shape this file. Edits are addressed by book id and field name, not by row, so one
-// save can carry changes across many books; and the apply call takes a *preview* pass first, which is how the legacy
-// editor showed a from→to list before touching a single file. Both are preserved here rather than simplified away —
-// an editor that writes metadata needs a "show me what this does" step.
+// Searching, filtering and sorting are all done server-side, over the whole library rather than the page in front of
+// you. That is the difference between an editor and a table, and it is why none of the three happens client-side here.
 import { z } from "zod";
 import { request } from "../../../lib/http";
 
@@ -22,14 +21,19 @@ export interface EditorBook {
   series: string;
   seriesIndex: number | undefined;
   format: string;
+  tags: string[];
   publisher: string;
   published: string;
   language: string;
   rating: number;
+  description: string;
   identifiers: string;
+  titleSort: string;
+  authorSort: string;
   path: string;
   edited: boolean;
   issues: string[];
+  custom: Record<string, string>;
 }
 
 const bookSchema = z.looseObject({
@@ -39,21 +43,75 @@ const bookSchema = z.looseObject({
   series: z.string().optional(),
   series_index: z.number().nullable().optional(),
   format: z.string().optional(),
+  tags: z.array(z.string()).nullable().optional(),
   publisher: z.string().optional(),
   published: z.string().optional(),
   language: z.string().optional(),
   rating: z.number().optional(),
+  description: z.string().optional(),
   identifiers: z.string().optional(),
+  title_sort: z.string().optional(),
+  author_sort: z.string().optional(),
   path: z.string().optional(),
   edited: z.boolean().optional(),
   issues: z.array(z.string()).nullable().optional(),
+  custom: z.record(z.string(), z.string()).nullable().optional(),
 });
 
-const booksSchema = z.looseObject({
+const columnSchema = z.looseObject({
+  name: z.string().optional(),
+  label: z.string().optional(),
+});
+
+const pageSchema = z.looseObject({
   items: z.array(bookSchema).nullable().optional(),
   total: z.number().optional(),
   library_total: z.number().optional(),
+  counts: z.record(z.string(), z.number()).nullable().optional(),
+  columns: z.array(columnSchema).nullable().optional(),
 });
+
+export interface EditorPage {
+  items: EditorBook[];
+  total: number;
+  libraryTotal: number;
+  counts: Record<string, number>;
+  columns: { name: string; label: string }[];
+}
+
+/** The fields the table lets you write. The same names the server validates; anything else is rejected. */
+export const EDITOR_FIELDS = [
+  "title",
+  "authors",
+  "series",
+  "series_index",
+  "publisher",
+  "published",
+  "language",
+  "tags",
+  "identifiers",
+  "description",
+  "title_sort",
+  "author_sort",
+] as const;
+
+export type EditorField = (typeof EDITOR_FIELDS)[number];
+
+/** Human labels, used by the bulk-edit picker and the details pane, so neither invents its own wording. */
+export const FIELD_LABELS: Record<EditorField, string> = {
+  title: "Title",
+  authors: "Authors",
+  series: "Series",
+  series_index: "Series position",
+  publisher: "Publisher",
+  published: "Year",
+  language: "Language",
+  tags: "Tags",
+  identifiers: "Identifiers",
+  description: "Description",
+  title_sort: "Title sort",
+  author_sort: "Author sort",
+};
 
 /** Fields Calibre owns. Writing them from Mochil is refused with a 409 (internal/web/library_editor.go's
  *  `calibreOwnedFields`) because Calibre would overwrite them on its next save — so the table must not offer them. */
@@ -64,26 +122,14 @@ export function editableFieldsFor(sourceType: string): readonly EditorField[] {
   return sourceType === "calibre" ? EDITOR_FIELDS.filter((field) => !CALIBRE_OWNED_FIELDS.includes(field)) : EDITOR_FIELDS;
 }
 
-export interface EditorPage {
-  items: EditorBook[];
-  total: number;
+/** "1996-12-15T18:29:17+00:00" → "1996". The stored value is a full timestamp; the column reads as a year, like
+ *  Calibre's. Anything that does not look like a date is passed through, because some books carry "2015" or "" there. */
+export function yearOf(published: string): string {
+  const match = /^(\d{4})-\d{2}-\d{2}/.exec(published);
+  return match === null ? published : (match[1] ?? published);
 }
 
-/** The fields the table lets you edit. Deliberately the same names the server validates; anything else is rejected. */
-export const EDITOR_FIELDS = [
-  "title",
-  "authors",
-  "series",
-  "series_index",
-  "publisher",
-  "published",
-  "language",
-  "identifiers",
-] as const;
-
-export type EditorField = (typeof EDITOR_FIELDS)[number];
-
-/** A book's editable value for one field, in the form the field displays and round-trips (authors joined with " & "). */
+/** A book's editable value for one field, in the form the field displays and round-trips (authors with " & "). */
 export function valueOf(book: EditorBook, field: EditorField): string {
   switch (field) {
     case "title":
@@ -97,20 +143,52 @@ export function valueOf(book: EditorBook, field: EditorField): string {
     case "publisher":
       return book.publisher;
     case "published":
-      return book.published;
+      return yearOf(book.published);
     case "language":
       return book.language;
+    case "tags":
+      return book.tags.join(", ");
     case "identifiers":
       return book.identifiers;
+    case "description":
+      return book.description;
+    case "title_sort":
+      return book.titleSort;
+    case "author_sort":
+      return book.authorSort;
   }
 }
 
-export async function fetchEditorBooks(libraryId: string, offset: number, limit: number): Promise<EditorPage> {
-  const params = new URLSearchParams({ library: libraryId, offset: String(offset), limit: String(limit) });
+export interface EditorQuery {
+  library: string;
+  q: string;
+  filter: string;
+  sort: string;
+  dir: "asc" | "desc";
+  offset: number;
+  limit: number;
+}
+
+export async function fetchEditorBooks(query: EditorQuery): Promise<EditorPage> {
+  const params = new URLSearchParams({
+    library: query.library,
+    offset: String(query.offset),
+    limit: String(query.limit),
+    sort: query.sort,
+    dir: query.dir,
+  });
+  if (query.q !== "") params.set("q", query.q);
+  if (query.filter !== "") params.set("filter", query.filter);
   const raw = await request<unknown>(`/api/metadata/editor/books?${params}`);
-  const parsed = booksSchema.parse(raw);
+  const parsed = pageSchema.parse(raw);
   return {
-    total: parsed.total ?? parsed.library_total ?? 0,
+    total: parsed.total ?? 0,
+    libraryTotal: parsed.library_total ?? parsed.total ?? 0,
+    counts: parsed.counts ?? {},
+    columns: (parsed.columns ?? []).map((column) => ({
+      name: column.name ?? "",
+      label: column.label ?? column.name ?? "",
+    })),
     items: (parsed.items ?? []).map((book): EditorBook => ({
       id: book.id,
       title: book.title ?? "",
@@ -118,14 +196,19 @@ export async function fetchEditorBooks(libraryId: string, offset: number, limit:
       series: book.series ?? "",
       seriesIndex: book.series_index ?? undefined,
       format: book.format ?? "",
+      tags: book.tags ?? [],
       publisher: book.publisher ?? "",
       published: book.published ?? "",
       language: book.language ?? "",
       rating: book.rating ?? 0,
+      description: book.description ?? "",
       identifiers: book.identifiers ?? "",
+      titleSort: book.title_sort ?? "",
+      authorSort: book.author_sort ?? "",
       path: book.path ?? "",
       edited: book.edited === true,
       issues: book.issues ?? [],
+      custom: book.custom ?? {},
     })),
   };
 }
@@ -187,4 +270,11 @@ export async function undoChanges(libraryId: string, token: string): Promise<voi
 /** Count of pending field edits, for the save bar. */
 export function changeCount(changes: EditorChanges): number {
   return Object.values(changes).reduce((total, fields) => total + Object.keys(fields).length, 0);
+}
+
+/** Set one field on many books at once — Calibre's bulk edit. Returns a new map; the caller keeps it in state. */
+export function setOnBooks(changes: EditorChanges, books: string[], field: EditorField, value: string): EditorChanges {
+  const next: EditorChanges = { ...changes };
+  for (const book of books) next[book] = { ...(next[book] ?? {}), [field]: value };
+  return next;
 }
