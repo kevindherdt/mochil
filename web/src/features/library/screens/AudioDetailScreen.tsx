@@ -62,7 +62,16 @@ export function AudioDetailScreen() {
               start: chapter.start_seconds,
               end: chapter.end_seconds,
             }));
+            // The queue, on the right at desktop width and below the transport on a phone. It only exists when the
+            // shelf that started playback handed its list in — a single file played on its own has nothing after it,
+            // and an empty "Up next" panel would be a control with nothing behind it.
+            const upNext = (() => {
+              const at = player.queue.findIndex((candidate) => candidate.id === player.track?.id);
+              return at === -1 ? [] : player.queue.slice(at + 1);
+            })();
             return (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-24)", alignItems: "flex-start" }}>
+              <div style={{ flex: "1 1 420px", minWidth: 0 }}>
               <Stack gap={24} align="center">
                 {/* A framed card behind the artwork, the same raised surface a Card uses — the mock-up's album
                     art sits on a pale mat rather than directly on the page background. */}
@@ -105,6 +114,47 @@ export function AudioDetailScreen() {
                   </div>
                 )}
                 {item.description !== undefined && item.description !== "" && <Text size="14">{item.description}</Text>}
+
+                {upNext.length > 0 && (
+                  <div style={{ width: "100%" }}>
+                  <Stack gap={8}>
+                    <Heading size="16">Up next</Heading>
+                    <div>
+                      {upNext.map((queued, offset) => (
+                        <button
+                          key={queued.id}
+                          type="button"
+                          onClick={() => {
+                            const index = player.queue.findIndex((candidate) => candidate.id === queued.id);
+                            if (index !== -1) player.playQueue(player.queue, index);
+                          }}
+                          style={{
+                            all: "unset",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "baseline",
+                            gap: "var(--space-12)",
+                            width: "100%",
+                            boxSizing: "border-box",
+                            padding: "var(--space-8) 0",
+                            borderBottom: "1px solid var(--color-line)",
+                          }}
+                        >
+                          <Text size="11" muted>
+                            {offset + 1}
+                          </Text>
+                          <Stack gap={4}>
+                            <Text size="13">{queued.title}</Text>
+                            {queued.subtitle !== undefined && queued.subtitle !== "" && (
+                              <Text size="11" muted>{queued.subtitle}</Text>
+                            )}
+                          </Stack>
+                        </button>
+                      ))}
+                    </div>
+                  </Stack>
+                  </div>
+                )}
 
                 {chapters.length > 0 && (
                   <Stack gap={8}>
@@ -166,6 +216,8 @@ export function AudioDetailScreen() {
                   </Stack>
                 )}
               </Stack>
+              </div>
+              </div>
             );
           }}
         </Async>

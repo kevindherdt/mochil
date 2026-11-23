@@ -43,8 +43,33 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
   const navigate = useNavigate();
   const player = usePlayer();
 
-  // Shows and videos have a real detail page to go to; audio does not — it plays immediately, in place.
-  const open = (item: ShelfItem): void => {
+  // Audio plays the *shelf* from the tapped track, not the track alone. Playing a single item left the queue empty,
+  // so "ended" had nowhere to go and the shelf could never advance by itself — the one thing a music library is
+  // expected to do. Shows and videos still have a real detail page to go to.
+  const playFrom = (list: ShelfItem[], index: number): void => {
+    const tracks = list.flatMap((entry) =>
+      entry.streamUrl === undefined
+        ? []
+        : [
+            {
+              id: entry.id,
+              libraryId,
+              title: entry.title,
+              subtitle: entry.subtitle,
+              coverUrl: entry.coverUrl,
+              formatLabel: entry.formatLabel,
+              streamUrl: entry.streamUrl,
+            },
+          ],
+    );
+    const tapped = list[index];
+    if (tapped === undefined) return;
+    const startAt = tracks.findIndex((candidate) => candidate.id === tapped.id);
+    if (startAt === -1) return;
+    player.playQueue(tracks, startAt);
+  };
+
+  const open = (item: ShelfItem, index: number, list: ShelfItem[]): void => {
     if (source === "shows") {
       void navigate({ to: "/library/show/$libraryId/$itemId", params: { libraryId, itemId: item.id } });
       return;
@@ -54,7 +79,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
       return;
     }
     if (item.streamUrl === undefined) return; // the server always sends one for /api/audio; defensive only
-    player.play({ id: item.id, libraryId, title: item.title, subtitle: item.subtitle, coverUrl: item.coverUrl, formatLabel: item.formatLabel, streamUrl: item.streamUrl });
+    playFrom(list, index);
   };
 
   return (
@@ -64,7 +89,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
           card === "music" ? (
             layout === "list" ? (
               <MediaList
-                items={items.map((item) => ({
+                items={items.map((item, index) => ({
                   id: item.id,
                   title: item.title,
                   subtitle: [item.subtitle, item.formatLabel].filter((part) => part !== undefined && part !== "").join(" · "),
@@ -72,13 +97,13 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                   // A podcast episode is long-form and is resumed like a book, so the list shows the same bar.
                   progress: item.progress,
                   finished: item.finished,
-                  onClick: () => open(item),
+                  onClick: () => open(item, index, items),
                 }))}
               />
             ) : (
               /* Square artwork, no progress chrome, format strip (FLAC/MP3) on the artwork — plan B2's music card. */
               <MediaGrid>
-                {items.map((item) => (
+                {items.map((item, index) => (
                   <MusicCard
                     key={item.id}
                     title={item.title}
@@ -86,28 +111,28 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                     coverUrl={item.coverUrl}
                     formatLabel={item.formatLabel}
                     kindIcon={icon}
-                    onClick={() => open(item)}
+                    onClick={() => open(item, index, items)}
                   />
                 ))}
               </MediaGrid>
             )
           ) : layout === "list" ? (
             <MediaList
-              items={items.map((item) => ({
+              items={items.map((item, index) => ({
                 id: item.id,
                 title: item.title,
                 subtitle: item.subtitle,
                 coverUrl: item.coverUrl,
                 progress: item.progress,
                 finished: item.finished,
-                onClick: () => open(item),
+                onClick: () => open(item, index, items),
               }))}
             />
           ) : (
             /* A poster is 2:3 like a cover, so the book card is the right card — the resolution label reuses the
                slot the cover glyph strip already had. */
             <MediaGrid>
-              {items.map((item) => (
+              {items.map((item, index) => (
                 <BookCard
                   key={item.id}
                   title={item.title}
@@ -117,7 +142,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                   formatLabel={item.formatLabel}
                   progress={item.progress}
                   finished={item.finished}
-                  onClick={() => open(item)}
+                  onClick={() => open(item, index, items)}
                 />
               ))}
             </MediaGrid>
