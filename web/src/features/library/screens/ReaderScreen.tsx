@@ -31,8 +31,12 @@ interface ReadiumLocator {
 
 interface ReadiumNavigator {
   load: () => Promise<void>;
-  goNext?: () => Promise<boolean | void> | void;
-  goPrevious?: () => Promise<boolean | void> | void;
+  /** The vendored build calls these goForward/goBackward (and goLeft/goRight for paged spreads); there is no
+   *  goNext/goPrevious, and calling those silently did nothing because they were optional. */
+  goForward?: () => Promise<boolean | void> | void;
+  goBackward?: () => Promise<boolean | void> | void;
+  goLeft?: () => Promise<boolean | void> | void;
+  goRight?: () => Promise<boolean | void> | void;
   go: (locator: ReadiumLocator, animated?: boolean) => Promise<boolean | void> | void;
   currentLocator?: ReadiumLocator;
 }
@@ -143,8 +147,9 @@ export function ReaderScreen() {
         // Page turning is ours to wire. The navigator renders the chapter; it does not install keys, and the frames
         // it creates swallow them, so the handler has to be attached to each frame as it loads as well as here.
         const turn = (delta: number) => {
-          if (delta > 0) void navigator?.goNext?.();
-          else void navigator?.goPrevious?.();
+          if (navigator === undefined) return;
+          if (delta > 0) void (navigator.goForward ?? navigator.goRight)?.();
+          else void (navigator.goBackward ?? navigator.goLeft)?.();
         };
         const onKey = (event: KeyboardEvent) => {
           if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
