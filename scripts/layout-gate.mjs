@@ -18,7 +18,7 @@
 //
 // Usage:
 //   node scripts/layout-gate.mjs
-//   MOCHIL_BASE_URL=http://192.168.50.13:8099 OPDSHELF_USERNAME=... OPDSHELF_PASSWORD=... node scripts/layout-gate.mjs
+//   MOCHIL_BASE_URL=http://your-server:8099 OPDSHELF_USERNAME=... OPDSHELF_PASSWORD=... node scripts/layout-gate.mjs
 //   LAYOUT_GATE_ENGINES=chromium,firefox node scripts/layout-gate.mjs   # narrow the engine set
 
 import assert from "node:assert/strict";

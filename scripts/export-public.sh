@@ -53,7 +53,7 @@ excludes=(
   --exclude='local.properties' --exclude='keystore.properties' --exclude='.signing/'
   --exclude='*.apk' --exclude='*.aab' --exclude='*.jks' --exclude='*.keystore'
   --exclude='*.bak*' --exclude='*.orig' --exclude='*.rej'
-  --exclude='dist/' --exclude='HERMES_PLAN.md' --exclude='PERFORMANCE.md'
+  --exclude='dist/' --exclude='node_modules/' --exclude='HERMES_PLAN.md' --exclude='PERFORMANCE.md'
 )
 
 if [[ -e $dest ]]; then

@@ -43,7 +43,7 @@ const SESSION_KEY = "mochil-hermes-current";
 
 /** `crypto.randomUUID()` requires a secure context (https, or localhost) — it throws on a plain LAN `http://`
     origin, which is exactly how this server is reached day to day (confirmed live: `crypto.randomUUID is not a
-    function` on `http://192.168.50.13:8099`, the same secure-context gotcha the web-ui skill already documents
+    function` on a plain `http://` address, the same secure-context gotcha the web-ui skill already documents
     for service workers). `crypto.getRandomValues` has no such restriction, so fall back to it rather than to
     `Math.random()` alone. */
 function randomId(): string {
