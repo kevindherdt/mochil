@@ -4,18 +4,14 @@
 // field across all of them, then inspect a single book's every field in a details pane underneath. That shape is kept
 // here because it is the shape the work has — fixing a wrong series name is a bulk job, fixing a description is not.
 //
-// Everything the grid asks the server for is server-side (search, filter, sort, paging): the legacy editor searched the
-// whole library, and a table that only sorts the 100 rows in front of you is a different, worse tool.
+// The whole library is loaded (in 1 000-row chunks) and scrolled as one virtualized list, the way the legacy editor
+// did it — paging is the wrong mental model for a spreadsheet and breaks selection and renumber across pages. Only the
+// rows on screen are drawn; blank space stands in for the rest (see windowFor).
 //
-// Deliberately included: preview-before-write and undo (an editor that writes metadata must show what it will change),
-// and the Calibre ownership guard (title/authors/series/position/ISBN are refused by the server on a Calibre library, so
-// they are not offered).
-//
-// Deliberately not here yet, each a later slice with real endpoints behind it: ISBN lookup, the AI match/ISBN asks,
-// online matching, collections, custom columns, transfer/import and the ingest triage screen. Rating is shown but not
-// written yet — the server stores it 0–10 while the column reads 0–5 stars, and guessing which one an edit expects is
-// exactly the kind of near-miss this screen should not ship.
-import { useEffect, useMemo, useState } from "react";
+// Deliberately included: preview-before-write and undo, the Calibre ownership guard, and a details pane as the
+// beginner's comfort zone. Deliberately not here yet (later phases): keyboard navigation, the bulk-ops dialog, column
+// resize/reorder, the find-ISBNs / find-matches / AI-ask tools, collections and transfer.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Page, Heading, Text, Button, TextField, Stack, Inline, Async } from "../../../ui";
 import {
@@ -24,12 +20,13 @@ import {
   changeCount,
   editableFieldsFor,
   CALIBRE_OWNED_FIELDS,
-  fetchEditorBooks,
+  fetchAllEditorBooks,
   previewChanges,
   setOnBooks,
   undoChanges,
   valueOf,
   yearOf,
+  windowFor,
   type EditorBook,
   type EditorChange,
   type EditorChanges,
@@ -45,7 +42,7 @@ interface LibraryOption {
 }
 
 const PUBLICATION_KINDS = ["books", "comics", "manga", "mixed"];
-const PAGE_SIZE = 100;
+const ROW_HEIGHT = 34;
 
 interface Column {
   field: EditorField;
@@ -82,7 +79,6 @@ export function EditorScreen() {
         fetch("/api/libraries", { credentials: "include" }),
       ]);
       if (!response.ok) throw new Error("The libraries could not be loaded.");
-      // Settings carries the authoritative source type; /api/libraries does not expose it.
       const sourceTypes = new Map<string, string>(
         ((settings as { libraries?: { id?: string; source?: { type?: string } }[] }).libraries ?? []).map((entry) => [
           entry.id ?? "",
@@ -98,7 +94,6 @@ export function EditorScreen() {
     staleTime: 5 * 60_000,
   });
 
-  // Derived, not stored: the first publication library is the default until someone picks another.
   const [chosenLibrary, setChosenLibrary] = useState<string | undefined>(undefined);
   const libraryId = chosenLibrary ?? libraries.data?.[0]?.id;
 
@@ -107,7 +102,6 @@ export function EditorScreen() {
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<EditorField>("title");
   const [dir, setDir] = useState<"asc" | "desc">("asc");
-  const [offset, setOffset] = useState(0);
   const [optional, setOptional] = useState<EditorField[]>([]);
   const [showColumns, setShowColumns] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -122,32 +116,36 @@ export function EditorScreen() {
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [undoToken, setUndoToken] = useState<string | undefined>(undefined);
 
-  // Typing in the search box should not fire a request per keystroke; the server searches the whole library.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState(600);
+  const [scrollTop, setScrollTop] = useState(0);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setAppliedSearch(search.trim());
-      setOffset(0);
+      setScrollTop(0);
     }, 300);
     return () => clearTimeout(timer);
   }, [search]);
 
-  const page = useQuery({
-    queryKey: ["editor", "books", libraryId, appliedSearch, filter, sort, dir, offset],
+  // Measure the scroll area once, then on resize, so windowing always knows how much fits on screen.
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setViewport(element.clientHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const all = useQuery({
+    queryKey: ["editor", "books", libraryId, appliedSearch, filter, sort, dir],
     queryFn: () =>
-      fetchEditorBooks({
-        library: libraryId as string,
-        q: appliedSearch,
-        filter,
-        sort,
-        dir,
-        offset,
-        limit: PAGE_SIZE,
-      }),
+      fetchAllEditorBooks({ library: libraryId as string, q: appliedSearch, filter, sort, dir }),
     enabled: libraryId !== undefined,
     staleTime: 15_000,
   });
 
-  const books = useMemo(() => page.data?.items ?? [], [page.data]);
+  const books = useMemo(() => all.data?.items ?? [], [all.data]);
   const columns = useMemo(() => COLUMNS.filter((column) => !column.optional || optional.includes(column.field)), [optional]);
   const focus = useMemo(() => books.find((book) => book.id === focusId) ?? books[0], [books, focusId]);
 
@@ -155,6 +153,10 @@ export function EditorScreen() {
   const editable = editableFieldsFor(chosen?.sourceType ?? "filesystem");
   const calibreOwned = chosen?.sourceType === "calibre";
   const pending = changeCount(changes);
+
+  const windowed = windowFor({ scrollTop, viewport, rowHeight: ROW_HEIGHT, count: books.length });
+  const visible = books.slice(windowed.start, windowed.end);
+  const template = `24px ${columns.map((column) => column.width).join(" ")}`;
 
   function currentValue(book: EditorBook, field: EditorField): string {
     return changes[book.id]?.[field] ?? valueOf(book, field);
@@ -191,7 +193,7 @@ export function EditorScreen() {
       setSort(field);
       setDir("asc");
     }
-    setOffset(0);
+    setScrollTop(0);
   }
 
   function toggleSelected(book: EditorBook) {
@@ -222,7 +224,7 @@ export function EditorScreen() {
       setSelected([]);
       setUndoToken(result.undo);
       setMessage(`Saved ${result.changed} ${result.changed === 1 ? "change" : "changes"}.`);
-      await page.refetch();
+      await all.refetch();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Those changes could not be saved.");
     } finally {
@@ -237,15 +239,13 @@ export function EditorScreen() {
       await undoChanges(libraryId, undoToken);
       setUndoToken(undefined);
       setMessage("Undone.");
-      await page.refetch();
+      await all.refetch();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "That undo could not be applied.");
     } finally {
       setBusy(false);
     }
   }
-
-  const template = `24px ${columns.map((column) => column.width).join(" ")}`;
 
   return (
     <Page>
@@ -272,12 +272,12 @@ export function EditorScreen() {
                       type="button"
                       onClick={() => {
                         setChosenLibrary(library.id);
-                        setOffset(0);
                         setSelected([]);
                         setFocusId(undefined);
                         setChanges({});
                         setMessage(undefined);
                         setUndoToken(undefined);
+                        setScrollTop(0);
                       }}
                       style={{
                         padding: "6px 12px",
@@ -317,7 +317,7 @@ export function EditorScreen() {
                   type="button"
                   onClick={() => {
                     setFilter(entry.value);
-                    setOffset(0);
+                    setScrollTop(0);
                   }}
                   style={{
                     padding: "6px 12px",
@@ -413,72 +413,67 @@ export function EditorScreen() {
         )}
 
         {libraryId !== undefined && (
-          <Async query={page}>
+          <Async query={all}>
             {(data) => (
               <Stack gap={12}>
-                <div style={{ overflowX: "auto" }}>
-                  <div style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", minWidth: 760 }}>
-                    <input
-                      type="checkbox"
-                      aria-label="Select every book on this page"
-                      checked={books.length > 0 && selected.length >= books.length}
-                      onChange={() => setSelected(selected.length >= books.length ? [] : books.map((book) => book.id))}
-                    />
-                    {columns.map((column) => (
-                      <button
-                        key={column.field}
-                        type="button"
-                        onClick={() => toggleSort(column.field)}
-                        style={{
-                          all: "unset",
-                          cursor: "pointer",
-                          fontSize: "var(--font-size-11)",
-                          color: sort === column.field ? "var(--color-accent)" : "var(--color-text-muted, inherit)",
-                          padding: "4px 6px",
-                          textAlign: "left",
-                        }}
-                      >
-                        {column.label}
-                        {sort === column.field ? (dir === "asc" ? " ↑" : " ↓") : ""}
-                      </button>
-                    ))}
-                    {books.map((book) => (
-                      <Row
-                        key={book.id}
-                        book={book}
-                        columns={columns}
-                        editing={editing}
-                        draft={draft}
-                        onDraft={setDraft}
-                        onStart={startEditing}
-                        onCommit={commitCell}
-                        onCancel={() => setEditing(undefined)}
-                        value={currentValue}
-                        pendingFor={changes[book.id] ?? {}}
-                        editable={editable}
-                        selected={selected.includes(book.id)}
-                        onSelect={() => toggleSelected(book)}
-                        focused={focus?.id === book.id}
+                <div
+                  ref={scrollRef}
+                  onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+                  style={{ height: "62vh", overflow: "auto", border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", position: "relative" }}
+                >
+                  <div style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--color-bg)", minWidth: 760 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", padding: "6px 8px", borderBottom: "1px solid var(--color-line)" }}>
+                      <input
+                        type="checkbox"
+                        aria-label="Select every book in the library"
+                        checked={books.length > 0 && selected.length >= books.length}
+                        onChange={() => setSelected(selected.length >= books.length ? [] : books.map((book) => book.id))}
                       />
-                    ))}
+                      {columns.map((column) => (
+                        <button
+                          key={column.field}
+                          type="button"
+                          onClick={() => toggleSort(column.field)}
+                          style={{ all: "unset", cursor: "pointer", fontSize: "var(--font-size-11)", color: sort === column.field ? "var(--color-accent)" : "var(--color-text-muted, inherit)", textAlign: "left" }}
+                        >
+                          {column.label}
+                          {sort === column.field ? (dir === "asc" ? " ↑" : " ↓") : ""}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div style={{ height: books.length * ROW_HEIGHT, position: "relative", minWidth: 760 }}>
+                    <div style={{ position: "absolute", top: windowed.before, left: 0, right: 0 }}>
+                      {visible.map((book) => (
+                        <Row
+                          key={book.id}
+                          book={book}
+                          columns={columns}
+                          template={template}
+                          editing={editing}
+                          draft={draft}
+                          onDraft={setDraft}
+                          onStart={startEditing}
+                          onCommit={commitCell}
+                          onCancel={() => setEditing(undefined)}
+                          value={currentValue}
+                          pendingFor={changes[book.id] ?? {}}
+                          editable={editable}
+                          selected={selected.includes(book.id)}
+                          onSelect={() => toggleSelected(book)}
+                          focused={focus?.id === book.id}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
 
                 <Inline gap={8} align="center" wrap>
-                  <Button variant="secondary" disabled={offset === 0 || busy} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
-                    Previous
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={offset + PAGE_SIZE >= data.total || busy}
-                    onClick={() => setOffset(offset + PAGE_SIZE)}
-                  >
-                    Next
-                  </Button>
                   <Text size="11" muted>
                     {data.total === 0
                       ? "No books match"
-                      : `${offset + 1}–${Math.min(offset + PAGE_SIZE, data.total)} of ${data.total}${appliedSearch === "" && filter === "" ? ` · ${data.libraryTotal} in the library` : ""}`}
+                      : `${data.total}${appliedSearch === "" && filter === "" ? ` of ${data.libraryTotal}` : ""} books — scroll the whole library`}
                   </Text>
                   <div style={{ flex: 1 }} />
                   <Text size="11" muted>
@@ -612,6 +607,7 @@ export function EditorScreen() {
 function Row({
   book,
   columns,
+  template,
   editing,
   draft,
   onDraft,
@@ -627,6 +623,7 @@ function Row({
 }: {
   book: EditorBook;
   columns: Column[];
+  template: string;
   editing: { book: string; field: EditorField } | undefined;
   draft: string;
   onDraft: (value: string) => void;
@@ -641,7 +638,7 @@ function Row({
   focused: boolean;
 }) {
   return (
-    <>
+    <div style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", height: ROW_HEIGHT, alignItems: "center", padding: "0 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-line) 40%, transparent)" }}>
       <input type="checkbox" aria-label={`Select ${book.title}`} checked={selected} onChange={onSelect} />
       {columns.map((column) => {
         const isEditing = editing?.book === book.id && editing.field === column.field;
@@ -663,7 +660,7 @@ function Row({
                 style={{
                   width: "100%",
                   boxSizing: "border-box",
-                  padding: "5px 7px",
+                  padding: "4px 6px",
                   border: "1px solid var(--color-accent)",
                   borderRadius: "var(--radius-8)",
                   background: "var(--color-bg)",
@@ -682,7 +679,7 @@ function Row({
                   cursor: locked ? "default" : "text",
                   display: "block",
                   width: "100%",
-                  padding: "5px 7px",
+                  padding: "4px 6px",
                   borderRadius: "var(--radius-8)",
                   fontSize: "var(--font-size-12)",
                   color: pending ? "var(--color-accent)" : "var(--color-text)",
@@ -704,6 +701,6 @@ function Row({
           </div>
         );
       })}
-    </>
+    </div>
   );
 }

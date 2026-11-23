@@ -107,12 +107,20 @@ Each phase ships green gates, a deploy, and a live check; no phase is cut over u
 - Drag-resize with double-click reset, drag-reorder, persisted widths/order/visibility, render custom columns.
 - Acceptance: rearrange columns, reload, and the layout survives; a custom column's values render and sort.
 
-**Phase D — metadata and AI** (Kevin's explicit priority).
-- ISBN lookup (per book and as a bulk "find ISBNs" tool), the AI match/ISBN asks, find Hardcover matches, and
-  "fill from match" (only empty fields).
-- A per-book "Fix with AI" action in the details pane that runs the ISBN/match asks and presents proposals before
-  writing.
-- Acceptance: a book with only a title gets an ISBN + matched metadata proposed, and nothing is written until review.
+**Phase D — metadata and AI, bulk-first** (Kevin's explicit priority, and the "thousands of books" requirement).
+- The legacy editor already models this as **two stages**, and the new screen keeps both because per-book work does not
+  scale to a 4 800-book library:
+  1. **Find** — background jobs on the server, scoped to the selection or the whole library, safe to stop, resumable on
+     reopen: `Find ISBNs` (`/isbn`), `Ask Hermes about ISBNs` (`/isbn-ask`), `Find Hardcover matches` (`/matches`),
+     `Ask Hermes about Hardcover matches` (`/match-ask`). All four already exist as `POST` (start, with an `ids` array
+     for selection scope), `GET` (poll status) and `DELETE` (stop). No new server work.
+  2. **Use** — bulk-stage the results into pending edits: "Use found ISBN" and "Use clear matches" (which fills only
+     empty fields), then the ordinary review → save → undo path.
+- The AI asks (`isbn-ask`, `match-ask`) are the guided, confident-only layer: they run one book at a time over the
+  uncertain remainder and never guess — running them again continues where a stop left off.
+- A per-book "Fix with AI" action in the details pane stays as the *single-book* convenience, not the primary path.
+- Acceptance: run "Find Hardcover matches" on a whole library, watch the progress line, then "Use clear matches" to
+  stage metadata across hundreds of books in one review, and nothing is written until that review is confirmed.
 
 **Phase E — collections, transfer, ingest** (the remaining tools).
 - Collection filter and add/remove, the transfer dialog, and the ingest triage screen.

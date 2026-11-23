@@ -281,3 +281,55 @@ export function setOnBooks(changes: EditorChanges, books: string[], field: Edito
   for (const book of books) next[book] = { ...(next[book] ?? {}), [field]: value };
   return next;
 }
+
+export interface EditorAll {
+  items: EditorBook[];
+  total: number;
+  libraryTotal: number;
+  counts: Record<string, number>;
+  columns: { name: string; label: string }[];
+}
+
+/** Loads every matching row in 1 000-row chunks (the server's maximum page) so the whole library is one scrollable
+ *  spreadsheet instead of pages. A few requests for a few thousand books; the legacy editor did the same. */
+export async function fetchAllEditorBooks(query: Omit<EditorQuery, "offset" | "limit">): Promise<EditorAll> {
+  const CHUNK = 1000;
+  const items: EditorBook[] = [];
+  let last: Awaited<ReturnType<typeof fetchEditorBooks>> | undefined;
+  for (let offset = 0; ; offset += CHUNK) {
+    const page = await fetchEditorBooks({ ...query, offset, limit: CHUNK });
+    items.push(...page.items);
+    last = page;
+    if (items.length >= page.total) break;
+  }
+  // Every page carries the same totals, counts and column definitions; read them from the final one.
+  const summary = last as NonNullable<typeof last>;
+  return {
+    items,
+    total: summary.total,
+    libraryTotal: summary.libraryTotal,
+    counts: summary.counts,
+    columns: summary.columns,
+  };
+}
+
+/** Which rows to draw for a box scrolled `scrollTop` pixels down and `viewport` pixels tall, plus blank space above and
+ *  below them. Ported from the legacy editor's virtual-rows.js so a 20 000-row library scrolls like a desktop app. */
+export function windowFor({
+  scrollTop,
+  viewport,
+  rowHeight,
+  count,
+  overscan = 12,
+}: {
+  scrollTop: number;
+  viewport: number;
+  rowHeight: number;
+  count: number;
+  overscan?: number;
+}): { start: number; end: number; before: number; after: number } {
+  const height = Math.max(1, rowHeight);
+  const start = Math.max(0, Math.floor(Math.max(0, scrollTop) / height) - overscan);
+  const end = Math.min(count, Math.ceil((Math.max(0, scrollTop) + viewport) / height) + overscan);
+  return { start, end: Math.max(start, end), before: start * height, after: Math.max(0, (count - Math.max(start, end)) * height) };
+}
