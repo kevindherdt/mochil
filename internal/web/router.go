@@ -50,27 +50,10 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.assets(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/readium/"):
 		m.readiumBook(w, r)
-	case r.URL.Path == "/editor/import":
-		// Import is a basic need — bringing files into a library — not the optional spreadsheet
-		// editor that shares this URL prefix. Gating it behind that module meant the only way to
-		// use it was already knowing it existed and knowing to turn on an unrelated feature first.
-		m.serveStatic(w, r, "static/import.html")
 	case r.URL.Path == "/api/avatar" || strings.HasPrefix(r.URL.Path, "/api/avatar/"):
 		m.apiAvatar(w, r)
 	case r.URL.Path == "/api/hermes" || strings.HasPrefix(r.URL.Path, "/api/hermes/"):
 		m.apiHermes(w, r)
-	case r.URL.Path == "/hermes":
-		if !m.moduleOn("hermes") {
-			http.NotFound(w, r)
-			return
-		}
-		m.serveStatic(w, r, "static/hermes.html")
-	case r.URL.Path == "/editor":
-		if !m.moduleOn("editor") {
-			http.NotFound(w, r)
-			return
-		}
-		m.serveStatic(w, r, "static/editor.html")
 	case strings.HasPrefix(r.URL.Path, "/reader/"):
 		m.reader(w, r)
 	case strings.HasPrefix(r.URL.Path, "/videos/"):
