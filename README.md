@@ -1,5 +1,8 @@
 # Mochil
 
+**The rebuild has shipped.** 0.1.87 replaces the old web app with one written from scratch: the library, the
+reader, the metadata editor and the AI screen all live in it now. If you were waiting for it, this is it.
+
 One place for the books, comics, manga, audiobooks, podcasts and video I already own.
 
 Mochil is a small server you run yourself. It reads the folders you already have, shows them in a
