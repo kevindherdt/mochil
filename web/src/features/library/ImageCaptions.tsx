@@ -7,7 +7,7 @@
 //
 // Until the extraction finishes the server answers "preparing" and this polls; there is nothing to show before that,
 // and the menu item is already selectable, so the caption appears mid-film the moment the track is ready.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { cueAt, fetchSubtitleManifest, subtitleCueUrl } from "./api/subtitleImages";
 
@@ -24,16 +24,25 @@ export function ImageCaptions({ libraryId, itemId, streamIndex, position }: Imag
   // image about the caption's own bottom centre. That keeps it where the studio put it instead of drifting, and it is
   // why the manifest carries a box per cue. `--cue-scale` is the same value the caption-appearance sheet writes for
   // text cues, so "Large" now means Large for both kinds.
-  const reference = useRef<HTMLImageElement | null>(null);
+  // Measured from a callback ref, not an effect: this component renders nothing until the manifest arrives, so on
+  // mount there is no <img> to measure and an effect with `[]` deps would never run again — which is exactly how the
+  // transform origin first shipped stuck at the default centre. A callback ref fires when the element really exists,
+  // and again for each new cue, since the <img> is keyed by file.
   const [frame, setFrame] = useState({ width: 0, height: 0 });
-  useEffect(() => {
-    const element = reference.current;
-    if (element === null) return undefined;
-    const measure = () => setFrame({ width: element.clientWidth, height: element.clientHeight });
+  const observer = useRef<ResizeObserver | null>(null);
+  const attach = useCallback((element: HTMLImageElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (element === null) return;
+    const measure = () =>
+      setFrame((previous) =>
+        previous.width === element.clientWidth && previous.height === element.clientHeight
+          ? previous
+          : { width: element.clientWidth, height: element.clientHeight },
+      );
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
+    observer.current = new ResizeObserver(measure);
+    observer.current.observe(element);
   }, []);
   const query = useQuery({
     queryKey: ["subtitle-images", libraryId, itemId, streamIndex],
@@ -66,7 +75,7 @@ export function ImageCaptions({ libraryId, itemId, streamIndex, position }: Imag
     <img
       // The src changes per cue; the key keeps React from animating a stale image into place.
       key={cue.file}
-      ref={reference}
+      ref={attach}
       src={subtitleCueUrl(libraryId, itemId, streamIndex, cue.file)}
       alt=""
       aria-hidden="true"
