@@ -78,6 +78,9 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
     // Capture should guarantee these, but a release during a re-render (or a browser that drops capture) must never
     // leave the rail dragging. One window-level listener is cheap insurance.
     const forgetDrag = () => {
+      // If the release never reached the rail (no capture, e.g. a pointer the browser would not capture), still mark
+      // the gesture as a drag so its trailing click cannot select a pill.
+      if (drag.current?.moved === true) justDragged.current = true;
       drag.current = null;
     };
     window.addEventListener("pointerup", forgetDrag);
