@@ -253,6 +253,10 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	if end > len(rows) {
 		end = len(rows)
 	}
+	// A metadata list is not cacheable: a browser that heuristically caches this GET keeps showing the row as it was
+	// before an edit, and the person sees a change they just made disappear. (It also made a deployed fix look like it
+	// had not shipped, which is how this was noticed.)
+	w.Header().Set("Cache-Control", "no-store")
 	// Last, once every field is final including an edited description: the match blurb only rides along for a book
 	// that has nothing to describe itself with. Deciding this while the row was still being built missed the books
 	// whose description comes from an override, and left their blurbs in the payload.
