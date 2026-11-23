@@ -21,7 +21,12 @@ import { Text } from "../../../ui";
  *  vendored bundle shows up as a type error instead of a blank page. */
 interface ReadiumLocator {
   href?: string;
-  locations?: { totalProgression?: number; progression?: number };
+  locations?: {
+    totalProgression?: number;
+    progression?: number;
+    /** Page number within the whole book, when the navigator knows it. */
+    position?: number;
+  };
 }
 
 interface ReadiumNavigator {
@@ -93,12 +98,23 @@ export function ReaderScreen() {
   useEffect(() => {
     if (libraryId === undefined || itemId === undefined || host.current === null) return undefined;
     let navigator: ReadiumNavigator | undefined;
+    // The manifest's reading order, kept for progress: a locator's own progression is relative to its chapter.
+    let spineLinks: { href?: string }[] = [];
     let cancelled = false;
     let saveTimer: number | undefined;
     const device = deviceId();
 
     async function save(position: ReadiumLocator) {
-      const value = position.locations?.totalProgression ?? position.locations?.progression ?? 0;
+      // Same derivation the positionChanged handler uses; a locator without a whole-book progression still has a
+      // spine position, and reporting 0 for it is how the reader first shipped with progress that never moved.
+      const within = position.locations?.progression;
+      const index = spineLinks.findIndex((link) => link.href === position.href);
+      const value =
+        typeof position.locations?.totalProgression === "number" && Number.isFinite(position.locations.totalProgression)
+          ? position.locations.totalProgression
+          : spineLinks.length === 0
+            ? 0
+            : ((index === -1 ? 0 : index) + (typeof within === "number" && Number.isFinite(within) ? within : 0)) / spineLinks.length;
       await fetch(`/api/reading/${encodeURIComponent(libraryId!)}/${encodeURIComponent(itemId!)}`, {
         method: "POST",
         credentials: "include",
@@ -139,12 +155,27 @@ export function ReaderScreen() {
         };
         window.addEventListener("keydown", onKey);
 
+        // Book-length in spine items, so a position inside chapter 12 of 39 is not reported as "0%".
+        const spine = manifest.readingOrder?.links ?? [];
+        spineLinks = spine;
+        const spineAt = (href: string | undefined) => {
+          const index = spine.findIndex((link) => link.href === href);
+          return index === -1 ? 0 : index;
+        };
+        const progressOf = (locator: ReadiumLocator) => {
+          const whole = locator.locations?.totalProgression;
+          if (typeof whole === "number" && Number.isFinite(whole)) return whole;
+          const within = locator.locations?.progression;
+          const part = typeof within === "number" && Number.isFinite(within) ? within : 0;
+          return spine.length === 0 ? 0 : (spineAt(locator.href) + part) / spine.length;
+        };
+
         navigator = new readium.EpubNavigator(host.current, publication, {
           frameLoaded(frame) {
             frame.document.addEventListener("keydown", onKey);
           },
           positionChanged(locator) {
-            const value = locator.locations?.totalProgression ?? locator.locations?.progression ?? 0;
+            const value = progressOf(locator);
             setFraction(value);
             // Debounced: a page turn is not worth a request, but stopping mid-chapter must not lose the place either.
             window.clearTimeout(saveTimer);
