@@ -1,9 +1,11 @@
 // features/settings/screens/LibrariesScreen.tsx — Settings → Libraries (plan 2.2, the biggest panel).
 //
-// Shows what is configured, adds a library by walking the server's browsable folders, renames or re-kinds one,
-// rescans one, and removes one.
-// Deliberately not built here, and not pretended to be: preferred formats, page streaming, per-library scan
-// intervals and Calibre/remote sources. The panel says so at the bottom rather than offering half-working controls.
+// Shows what is configured, adds a library by walking the server's browsable folders, and edits one: name, kind,
+// rescan interval, page streaming, metadata writes and preferred formats — the fields the legacy settings page used
+// to own. Every option offered here is one the server validates and accepts (internal/appconfig/config.go).
+//
+// Still not built, and not pretended to be: choosing a Calibre or remote source when adding. Those need a source
+// picker with `metadata.db` detection, which is the next slice, not a field on this form.
 //
 // Two decisions worth knowing:
 //   * the metadata provider is never asked for. The server derives it from the kind (appconfig's
@@ -12,12 +14,21 @@
 //   * saving is a live apply, so the panel reports what the server actually did (`libraries_scanned`) instead of
 //     telling the reader to restart or rescan by hand.
 import { useState } from "react";
-import { Async, Button, Card, Heading, Inline, Page, PillRow, Stack, Text, TextField } from "../../../ui";
+import { Async, Button, Card, Heading, Inline, Page, PillRow, Stack, Switch, Text, TextField } from "../../../ui";
 import { ChevronLeft, Folder, FolderOpen } from "lucide-react";
 import { useSession } from "../../auth/useSession";
 import { useLibraries } from "../../library/useLibraries";
 import { useFolders, useLibraryAdmin, useLibraryMutations } from "../useLibrariesAdmin";
-import { LIBRARY_KINDS, type LibraryKind } from "../api/libraries";
+import {
+  LIBRARY_KINDS,
+  PREFERRED_FORMATS,
+  SCAN_INTERVAL_OPTIONS,
+  isPublicationKind,
+  readLibraryOptions,
+  supportsMetadataWrites,
+  type LibraryKind,
+  type LibraryOptions,
+} from "../api/libraries";
 import { messageFromError } from "../api/accounts";
 
 export function LibrariesScreen() {
@@ -44,8 +55,8 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
   const [kind, setKind] = useState<LibraryKind>("books");
   const [justAdded, setJustAdded] = useState<string | undefined>(undefined);
   // Which library's Remove has been pressed once. Removing only edits the config (files stay), but it also throws
-  // away that library's own settings — preferred formats, scan interval, Calibre options — which this panel cannot
-  // recreate yet. One tap is too little for that; a second, explicit one is enough.
+  // away that library's own settings — preferred formats, scan interval, Calibre options — which have to be set up
+  // again from scratch. One tap is too little for that; a second, explicit one is enough.
   const [confirmRemove, setConfirmRemove] = useState<string | undefined>(undefined);
   // Which library is being renamed / re-kinded. Kind is not cosmetic — it decides how the folder is scanned and which
   // metadata provider the server derives — so the row says that while it is open rather than acting as if this were
@@ -53,6 +64,15 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const [editName, setEditName] = useState("");
   const [editKind, setEditKind] = useState<LibraryKind>("books");
+  // The switches the legacy settings page owned: rescan interval, page streaming, metadata writes, preferred formats.
+  // They are read from the library's own object when the row opens, so a field this panel does not model is still
+  // preserved on save (updateLibrary spreads the original object).
+  const [editOptions, setEditOptions] = useState<LibraryOptions>({
+    scanEvery: "",
+    pageStreaming: false,
+    metadataWrites: false,
+    preferredFormats: [],
+  });
 
   if (!isAdministrator) {
     return <Text muted>Only an administrator can add or change libraries on this server.</Text>;
@@ -110,6 +130,64 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                               onSelect={(id) => setEditKind(id as LibraryKind)}
                             />
                           </Stack>
+
+                          <Stack gap={4}>
+                            <Text size="11" muted>
+                              Rescan — how often this one library is checked. Large or rarely changing folders can be
+                              checked less often than the server default.
+                            </Text>
+                            <PillRow
+                              items={SCAN_INTERVAL_OPTIONS}
+                              activeId={editOptions.scanEvery}
+                              onSelect={(id) => setEditOptions({ ...editOptions, scanEvery: id })}
+                            />
+                          </Stack>
+
+                          {isPublicationKind(editKind) && (
+                            <Stack gap={4}>
+                              <Text size="11" muted>
+                                Preferred formats — first match wins when the same book exists in several. Tap in the
+                                order you want them; the number is that order.
+                              </Text>
+                              <Inline gap={8}>
+                                {PREFERRED_FORMATS.map((format) => {
+                                  const position = editOptions.preferredFormats.indexOf(format);
+                                  return (
+                                    <Button
+                                      key={format}
+                                      variant={position === -1 ? "secondary" : "primary"}
+                                      onClick={() =>
+                                        setEditOptions({
+                                          ...editOptions,
+                                          preferredFormats:
+                                            position === -1
+                                              ? [...editOptions.preferredFormats, format]
+                                              : editOptions.preferredFormats.filter((value) => value !== format),
+                                        })
+                                      }
+                                    >
+                                      {position === -1 ? format : `${position + 1}. ${format}`}
+                                    </Button>
+                                  );
+                                })}
+                              </Inline>
+                            </Stack>
+                          )}
+
+                          <Inline gap={16} align="center">
+                            <Switch
+                              label="OPDS page streaming"
+                              checked={editOptions.pageStreaming}
+                              onChange={(checked) => setEditOptions({ ...editOptions, pageStreaming: checked })}
+                            />
+                            {supportsMetadataWrites(entry) && isPublicationKind(editKind) && (
+                              <Switch
+                                label="Write metadata into files"
+                                checked={editOptions.metadataWrites}
+                                onChange={(checked) => setEditOptions({ ...editOptions, metadataWrites: checked })}
+                              />
+                            )}
+                          </Inline>
                         </Stack>
                       ) : (
                       <Stack gap={4}>
@@ -137,6 +215,7 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                                 id: entry.id,
                                 name: editName.trim(),
                                 ...(editKind === entry.kind ? {} : { kind: editKind }),
+                                options: editOptions,
                               },
                               (result) => {
                                 setEditing(undefined);
@@ -158,6 +237,7 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                           setEditing(entry.id);
                           setEditName(entry.name);
                           setEditKind(entry.kind as LibraryKind);
+                          setEditOptions(readLibraryOptions(entry));
                         }}
                       >
                         Edit
@@ -249,8 +329,8 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
       )}
 
       <Text size="11" muted>
-        Not here yet: preferred formats, page streaming, per-library scan intervals, and Calibre or remote sources. The
-        legacy settings page still does those.
+        Not here yet: choosing a Calibre library or a remote source when adding one. Everything else on the old
+        settings page — formats, streaming, metadata writes, rescan interval — is in each library's Edit row.
       </Text>
     </Stack>
   );

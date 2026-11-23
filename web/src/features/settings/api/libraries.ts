@@ -137,7 +137,60 @@ export async function removeLibrary(id: string): Promise<SettingsApplyResult> {
  *
  *  Every other field on the entry is preserved as-is: this is an edit, not a rewrite, and `page_streaming`,
  *  `source`, `inference` and the rest are the server's to keep. */
-export async function updateLibrary(id: string, patch: { name?: string; kind?: string }): Promise<SettingsApplyResult> {
+/** The per-library switches the legacy settings page offered and this panel used to leave alone. Every one of them is
+ *  validated by the server (internal/appconfig/config.go) — an unsupported format, a duplicate, or metadata writes on a
+ *  non-filesystem source is a rejected save, so the options offered here are exactly the accepted ones. */
+export interface LibraryOptions {
+  /** Empty means "same as the server default"; "0" means only when scanned by hand. */
+  scanEvery: string;
+  pageStreaming: boolean;
+  /** Only for a filesystem or Calibre source on a publication library — the server rejects everything else. */
+  metadataWrites: boolean;
+  /** Order of preference when one book exists in several formats. Empty means the server's default for the kind. */
+  preferredFormats: string[];
+}
+
+export const SCAN_INTERVAL_OPTIONS: { id: string; label: string }[] = [
+  { id: "", label: "Same as the server default" },
+  { id: "5m", label: "Every 5 minutes" },
+  { id: "30m", label: "Every 30 minutes" },
+  { id: "1h", label: "Every hour" },
+  { id: "6h", label: "Every 6 hours" },
+  { id: "24h", label: "Once a day" },
+  { id: "0", label: "Only when I scan it" },
+];
+
+/** The five formats the server accepts, in the order a rip is usually preferred. */
+export const PREFERRED_FORMATS = ["epub", "pdf", "mobi", "azw3", "cbz"];
+
+/** Publication kinds are the ones where a book can exist in several formats and where metadata lives in the file. */
+export function isPublicationKind(kind: string): boolean {
+  return kind === "books" || kind === "comics" || kind === "manga" || kind === "mixed";
+}
+
+/** Whether the source type lets Mochil write metadata back into the files. */
+export function supportsMetadataWrites(entry: LibraryEntry): boolean {
+  const source = entry.raw.source;
+  const type = typeof source === "object" && source !== null ? (source as Record<string, unknown>).type : undefined;
+  return type === "filesystem" || type === "calibre";
+}
+
+export function readLibraryOptions(entry: LibraryEntry): LibraryOptions {
+  const raw = entry.raw;
+  return {
+    scanEvery: typeof raw.scan_every === "string" ? raw.scan_every : "",
+    pageStreaming: raw.page_streaming === true,
+    metadataWrites: raw.metadata_writes === true,
+    preferredFormats: Array.isArray(raw.preferred_formats)
+      ? raw.preferred_formats.filter((value): value is string => typeof value === "string")
+      : [],
+  };
+}
+
+export async function updateLibrary(
+  id: string,
+  patch: { name?: string; kind?: string; options?: LibraryOptions },
+): Promise<SettingsApplyResult> {
   const document = await fetchSettings();
   const libraries = Array.isArray(document.libraries) ? document.libraries : [];
   let found = false;
@@ -146,7 +199,21 @@ export async function updateLibrary(id: string, patch: { name?: string; kind?: s
     const entry = value as Record<string, unknown>;
     if (entry.id !== id) return value;
     found = true;
-    return { ...entry, ...(patch.name === undefined ? {} : { name: patch.name }), ...(patch.kind === undefined ? {} : { kind: patch.kind }) };
+    const options = patch.options;
+    return {
+      ...entry,
+      ...(patch.name === undefined ? {} : { name: patch.name }),
+      ...(patch.kind === undefined ? {} : { kind: patch.kind }),
+      ...(options === undefined
+        ? {}
+        : {
+            scan_every: options.scanEvery,
+            page_streaming: options.pageStreaming,
+            metadata_writes: options.metadataWrites,
+            // Omitted rather than empty so the server keeps applying its own per-kind default.
+            ...(options.preferredFormats.length === 0 ? {} : { preferred_formats: options.preferredFormats }),
+          }),
+    };
   });
   if (!found) throw new Error("That library is no longer in the configuration — reload the page.");
   return putSettings({ ...document, libraries: next });

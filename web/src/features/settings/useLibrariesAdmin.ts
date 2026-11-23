@@ -16,6 +16,7 @@ import {
   updateLibrary,
   type FolderListing,
   type LibraryEntry,
+  type LibraryOptions,
   type NewLibrary,
 } from "./api/libraries";
 import type { SettingsApplyResult } from "./api/settings";
@@ -68,7 +69,10 @@ export interface LibraryMutations {
   remove: (id: string, onDone?: (result: SettingsApplyResult) => void) => void;
   scan: (id: string) => void;
   /** Rename a library or change its kind. Every other field on its config entry is preserved. */
-  update: (input: { id: string; name?: string; kind?: string }, onDone?: (result: SettingsApplyResult) => void) => void;
+  update: (
+    input: { id: string; name?: string; kind?: string; options?: LibraryOptions },
+    onDone?: (result: SettingsApplyResult) => void,
+  ) => void;
   isPending: boolean;
   error: unknown;
   reset: () => void;
@@ -92,10 +96,11 @@ export function useLibraryMutations(): LibraryMutations {
   });
   const remove = useMutation({ mutationFn: removeLibrary, onSuccess: invalidate });
   const update = useMutation({
-    mutationFn: (input: { id: string; name?: string; kind?: string }) =>
+    mutationFn: (input: { id: string; name?: string; kind?: string; options?: LibraryOptions }) =>
       updateLibrary(input.id, {
         ...(input.name === undefined ? {} : { name: input.name }),
         ...(input.kind === undefined ? {} : { kind: input.kind }),
+        ...(input.options === undefined ? {} : { options: input.options }),
       }),
     onSuccess: invalidate,
   });
