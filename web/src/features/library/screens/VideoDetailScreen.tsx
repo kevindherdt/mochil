@@ -5,7 +5,8 @@
 // tracked separately (docs/rewrite-progress.md's Blocked section) — this screen plays what it honestly can and
 // says so, rather than wiring something that silently fails on half the library.
 import { useParams, useRouter, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Clapperboard, Play } from "lucide-react";
+import { useState } from "react";
+import { Pencil, ArrowLeft, Clapperboard, Play } from "lucide-react";
 import {
   Async,
   Button,
@@ -17,6 +18,8 @@ import {
   Stack,
   Text,
 } from "../../../ui";
+import { VideoMatchSheet } from "../VideoMatchSheet";
+import { clearItemOverride, saveItemOverride } from "../api/videoMatch";
 import { resolutionLabel } from "../api/media";
 import { useVideoDetail } from "../useMediaDetail";
 
@@ -55,6 +58,7 @@ export function VideoDetailScreen() {
   const router = useRouter();
   const navigate = useNavigate();
   const query = useVideoDetail(libraryId, itemId);
+  const [matching, setMatching] = useState(false);
 
   return (
     <Page>
@@ -85,7 +89,12 @@ export function VideoDetailScreen() {
                     />
                   </div>
                   <Stack gap={4}>
-                    <Heading size="22">{title}</Heading>
+                    <Inline gap={8} align="center">
+                      <Heading size="22">{title}</Heading>
+                      {/* The pencil Kevin asked for: TMDB matching lives behind it, on the title of the thing
+                          being fixed, rather than as a library-wide button. */}
+                      <IconButton icon={Pencil} label="Fix the TMDB match" onClick={() => setMatching((open) => !open)} />
+                    </Inline>
                     <Text size="13" muted>
                       {[year?.toString(), resolutionLabel(item)]
                         .filter(Boolean)
@@ -93,6 +102,24 @@ export function VideoDetailScreen() {
                     </Text>
                   </Stack>
                 </Inline>
+                {matching && (
+                  <VideoMatchSheet
+                    libraryId={libraryId as string}
+                    itemId={item.id}
+                    show={undefined}
+                    initialQuery={title}
+                    onSave={async (override) => {
+                      await saveItemOverride(libraryId as string, item.id, override);
+                      await query.refetch();
+                    }}
+                    onClear={async () => {
+                      await clearItemOverride(libraryId as string, item.id);
+                      await query.refetch();
+                    }}
+                    onClose={() => setMatching(false)}
+                  />
+                )}
+
                 {item.stream_url !== undefined || item.hls_url !== undefined ? (
                   /* A play action, not an embedded video: the film opens the full-screen player at /play/…, which is
                      what "Plex styled" meant here — the detail page is a page, the player is a player. Resume and

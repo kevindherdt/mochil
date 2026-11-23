@@ -5,7 +5,7 @@
 // id-paging needed, unlike the show's own metadata (see api/mediaDetail.ts).
 import { useState } from "react";
 import { useNavigate, useParams, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, Clapperboard } from "lucide-react";
+import { Pencil, ArrowLeft, Clapperboard } from "lucide-react";
 import {
   Async,
   CoverImage,
@@ -18,6 +18,8 @@ import {
   Stack,
   Text,
 } from "../../../ui";
+import { VideoMatchSheet } from "../VideoMatchSheet";
+import { clearShowOverride, saveShowOverride } from "../api/videoMatch";
 import { useEpisodes, useShowDetail } from "../useMediaDetail";
 
 export function ShowDetailScreen() {
@@ -28,6 +30,7 @@ export function ShowDetailScreen() {
   const router = useRouter();
   const showQuery = useShowDetail(libraryId, itemId);
   const [season, setSeason] = useState<number | undefined>(undefined);
+  const [matching, setMatching] = useState(false);
 
   return (
     <Page>
@@ -60,12 +63,35 @@ export function ShowDetailScreen() {
                     />
                   </div>
                   <Stack gap={4}>
-                    <Heading size="22">{title}</Heading>
+                    <Inline gap={8} align="center">
+                      <Heading size="22">{title}</Heading>
+                      {/* One pencil for the whole series: a per-episode TMDB match is not a thing anyone wants,
+                          and the show-level override is what the cards and episodes read from. */}
+                      <IconButton icon={Pencil} label="Fix the TMDB match" onClick={() => setMatching((open) => !open)} />
+                    </Inline>
                     <Text size="13" muted>
                       {show.year !== undefined ? String(show.year) : ""}
                     </Text>
                   </Stack>
                 </Inline>
+                {matching && (
+                  <VideoMatchSheet
+                    libraryId={libraryId as string}
+                    itemId={undefined}
+                    show={show.source_name ?? show.name}
+                    initialQuery={title}
+                    onSave={async (override) => {
+                      await saveShowOverride(libraryId as string, show.source_name ?? show.name, override);
+                      await showQuery.refetch();
+                    }}
+                    onClear={async () => {
+                      await clearShowOverride(libraryId as string, show.source_name ?? show.name);
+                      await showQuery.refetch();
+                    }}
+                    onClose={() => setMatching(false)}
+                  />
+                )}
+
                 {overview !== undefined && overview !== "" && (
                   <Text size="14">{overview}</Text>
                 )}
