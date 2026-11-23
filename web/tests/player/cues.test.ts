@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { cueAt } from "../../src/features/library/api/subtitleImages";
 
+const box = { x: 0, y: 0, w: 0, h: 0 };
 const cues = [
-  { start: 10, end: 12, file: "c1.png" },
-  { start: 20, end: 23, file: "c2.png" },
-  { start: 30, end: 30.5, file: "c3.png" },
+  { start: 10, end: 12, file: "c1.png", ...box },
+  { start: 20, end: 23, file: "c2.png", ...box },
+  { start: 30, end: 30.5, file: "c3.png", ...box },
 ];
 
 describe("cueAt", () => {

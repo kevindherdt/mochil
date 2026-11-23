@@ -11,6 +11,11 @@ const cueSchema = z.looseObject({
   start: z.number(),
   end: z.number(),
   file: z.string(),
+  // The caption's box inside the frame. Sizing scales the bitmap about this box, so the caption grows where it sits.
+  x: z.number(),
+  y: z.number(),
+  w: z.number(),
+  h: z.number(),
 });
 
 const manifestSchema = z.looseObject({
@@ -23,6 +28,10 @@ export interface ImageSubtitleCue {
   start: number;
   end: number;
   file: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface ImageSubtitleManifest {

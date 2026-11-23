@@ -51,6 +51,12 @@ type SubtitleImageCue struct {
 	Start float64 `json:"start"`
 	End   float64 `json:"end"`
 	File  string  `json:"file"`
+	// Where the caption sits inside the frame. Client-side sizing scales the bitmap about this box's bottom centre, so
+	// the caption grows upward from where the studio put it instead of drifting. Pixel space, matching Width/Height.
+	X int `json:"x"`
+	Y int `json:"y"`
+	W int `json:"w"`
+	H int `json:"h"`
 }
 
 // SubtitleImages is the manifest the player fetches: the video's pixel size (so the overlay can scale the caption to
@@ -65,6 +71,11 @@ type SubtitleImages struct {
 type frameStat struct {
 	Time float64
 	Ink  bool
+	// The caption's bounding box, from cropdetect on the alpha mask. Zero on a frame that draws nothing.
+	X int
+	Y int
+	W int
+	H int
 }
 
 // cueSpan is a half-open interval over the frame list: frame Start draws until frame End begins.
@@ -148,7 +159,11 @@ func (s *SubtitleImageStore) Manifest(ctx context.Context, item Item, reuse *os.
 	}
 	directory := s.directory(item, streamIndex)
 	if images, err := readSubtitleImages(directory); err == nil {
-		return images, true, nil
+		if manifestHasCrop(images) {
+			return images, true, nil
+		}
+		// A manifest extracted before cues carried their box would place captions at native size forever.
+		_ = os.RemoveAll(directory)
 	} else if !os.IsNotExist(err) {
 		// A half-written directory (an extraction killed mid-flight) is a cache miss, not a failure: start over.
 		_ = os.RemoveAll(directory)
@@ -187,6 +202,16 @@ func (s *SubtitleImageStore) Open(item Item, streamIndex int, name string) (*os.
 		return nil, os.ErrNotExist
 	}
 	return os.Open(filepath.Join(s.directory(item, streamIndex), name))
+}
+
+// manifestHasCrop reports whether every cue knows where it sits.
+func manifestHasCrop(images *SubtitleImages) bool {
+	for _, cue := range images.Cues {
+		if cue.W == 0 || cue.H == 0 {
+			return false
+		}
+	}
+	return len(images.Cues) > 0
 }
 
 func readSubtitleImages(directory string) (*SubtitleImages, error) {
@@ -240,7 +265,11 @@ func (s *SubtitleImageStore) extract(ctx context.Context, item Item, open func()
 		if span.End >= 0 {
 			end = frames[span.End].Time
 		}
-		images.Cues = append(images.Cues, SubtitleImageCue{Start: frames[span.Start].Time, End: end, File: name})
+		frame := frames[span.Start]
+		images.Cues = append(images.Cues, SubtitleImageCue{
+			Start: frame.Time, End: end, File: name,
+			X: frame.X, Y: frame.Y, W: frame.W, H: frame.H,
+		})
 	}
 
 	// Only the cue images survive; the hide markers and the frame list are working state.
@@ -282,8 +311,10 @@ func (s *SubtitleImageStore) extract(ctx context.Context, item Item, open func()
 // decode runs the single ffmpeg pass: PNG per display set in `directory`, and one metadata block per frame in
 // `metadataPath`. Frame N in one is frame N in the other — same graph, same frames — which is what makes pairing legal.
 func (s *SubtitleImageStore) decode(ctx context.Context, input *os.File, streamIndex int, directory, metadataPath string) ([]frameStat, error) {
+	// cropdetect measures the caption's own rectangle on the alpha mask, which is what lets the client scale a caption
+	// without moving it; limit=1 keeps faint anti-aliased edge pixels from being trimmed.
 	graph := fmt.Sprintf(
-		"[0:%d]split[a][b];[a]alphaextract,signalstats,metadata=mode=print:file=%s[m];[b]null[v]",
+		"[0:%d]split[a][b];[a]alphaextract,cropdetect=limit=1:round=2,signalstats,metadata=mode=print:file=%s[m];[b]null[v]",
 		streamIndex, metadataPath,
 	)
 	command := exec.CommandContext(ctx, s.command,
@@ -307,6 +338,22 @@ func (s *SubtitleImageStore) decode(ctx context.Context, input *os.File, streamI
 		return nil, errors.New(message)
 	}
 	return readFrameStats(metadataPath)
+}
+
+// The cropdetect keys. `x1/x2/y1/y2` are the raw edges and `x/y/w/h` the rounded box; only the latter are used.
+const (
+	cropKeyX = "lavfi.cropdetect.x="
+	cropKeyY = "lavfi.cropdetect.y="
+	cropKeyW = "lavfi.cropdetect.w="
+	cropKeyH = "lavfi.cropdetect.h="
+)
+
+func parseIntOr(line, prefix string, fallback int) int {
+	value, err := strconv.Atoi(strings.TrimPrefix(line, prefix))
+	if err != nil {
+		return fallback
+	}
+	return value
 }
 
 // readFrameStats parses the metadata print. Each block is "frame:N pts:… pts_time:T" followed by signalstats keys; only
@@ -341,6 +388,14 @@ func readFrameStats(path string) ([]frameStat, error) {
 			if value, parseErr := strconv.Atoi(strings.TrimPrefix(line, "lavfi.signalstats.YMAX=")); parseErr == nil && value > 0 {
 				current.Ink = true
 			}
+		case strings.HasPrefix(line, cropKeyX):
+			current.X = parseIntOr(line, cropKeyX, current.X)
+		case strings.HasPrefix(line, cropKeyY):
+			current.Y = parseIntOr(line, cropKeyY, current.Y)
+		case strings.HasPrefix(line, cropKeyW):
+			current.W = parseIntOr(line, cropKeyW, current.W)
+		case strings.HasPrefix(line, cropKeyH):
+			current.H = parseIntOr(line, cropKeyH, current.H)
 		}
 	}
 	if pending {
