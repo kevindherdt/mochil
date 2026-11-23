@@ -142,11 +142,18 @@ touched). Jobs are scoped to the selection or the whole library and are resumed 
   stage metadata across hundreds of books in one review, and nothing is written until that review is confirmed.
 
 **Phase E — collections, transfer, ingest** (the remaining tools).
-- Collection filter and add/remove, the transfer dialog, and the ingest triage screen.
+✅ **Collections and transfer shipped** (87302278): collection pills filter the library (the listing endpoint's own
+`collection` id), and "Collections…" adds or removes the selection, creating a collection by name — verified with a real
+round trip (4 → 5 → 4 members, data left as found). "Move or copy…" runs the server's check-then-apply: verified on the
+filesystem library against Manga ("1 ready · 0 blocked"), cancelled with nothing moved.
+- On this box the transfer button only appears for *filesystem* libraries: `importable()` refuses a Calibre source, so
+  Books and Light Novels correctly offer no destination.
+- **Still open: the ingest triage screen** (the managed-ingest page, `import.js`). It is the largest remaining piece and
+  the `editor` module is not enabled in this config; nothing pretends at it.
 
 **Phase F — entry point and polish.**
-- "Open metadata editor" from Settings → Libraries (it is URL-only today), validation and autocomplete wiring, and the
-  comfortable density with covers.
+✅ **Entry point shipped**: Settings → Libraries opens with "Correcting the metadata of many books at once? Open the
+metadata editor", verified navigating to `/editor`. Remaining polish is folded into whatever comes next.
 
 ## 6. Decisions (confirmed 23 Nov 2026)
 
