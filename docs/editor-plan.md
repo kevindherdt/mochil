@@ -113,6 +113,16 @@ but this library has none defined and there is no custom-columns store on the bo
 - Acceptance: rearrange columns, reload, and the layout survives; a custom column's values render and sort.
 
 **Phase D — metadata and AI, bulk-first** (Kevin's explicit priority, and the "thousands of books" requirement).
+✅ **Shipped** (fa2e7e31, 643272ad): the Tools panel runs the four find jobs (Find ISBNs, Find Hardcover matches, and the
+two AI asks), shows progress and the server's own result line, and offers "Use clear matches (N)" / "Use found ISBNs (N)"
+which stage only writable fields (verified on a Calibre library: Year and Description staged, Title and Authors never
+touched). Jobs are scoped to the selection or the whole library and are resumed if the page is reopened.
+- Open: the progress line itself was never observed live — every job on this library finished instantly (the ISBN and
+  match caches already held the answers), so start → poll → terminal → message is proven but the running display is not.
+- Open: **the helper model is offline.** Settings → Hermes points the one-shot helper at `http://192.168.50.249:11434`
+  (`qwen3.5-9b`), and that host does not answer, so both AI asks return "Hermes did not answer". The tools are wired
+  correctly; the endpoint needs repointing to a live OpenAI-style server (the opencode-go one, now that local models
+  are gone).
 - The legacy editor already models this as **two stages**, and the new screen keeps both because per-book work does not
   scale to a 4 800-book library:
   1. **Find** — background jobs on the server, scoped to the selection or the whole library, safe to stop, resumable on
