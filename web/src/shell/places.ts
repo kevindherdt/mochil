@@ -15,7 +15,7 @@ export interface NavPlace {
 const PLACES: NavPlace[] = [
   { id: "library", label: "Library", to: "/library", icon: BookOpen },
   { id: "discover", label: "Discover", to: "/discover", icon: Compass },
-  { id: "hermes", label: "Lyana AI", to: "/lyana", icon: Sparkles },
+  { id: "hermes", label: "AI", to: "/lyana", icon: Sparkles },
   { id: "notes", label: "Notes", to: "/notes", icon: NotebookText },
   { id: "settings", label: "Settings", to: "/settings", icon: Settings },
 ];

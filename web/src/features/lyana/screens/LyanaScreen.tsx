@@ -14,6 +14,11 @@ import { useEffect, useRef, useState } from "react";
 import { Bot, User } from "lucide-react";
 import { Page, Stack, Inline, Text, Heading, Composer, CoverImage, EmptyState } from "../../../ui";
 import { useLyanaChat, type LyanaMessage } from "../useLyanaChat";
+import { CompanionSheet } from "../CompanionSheet";
+import { useCompanionName, useHandsFree, useNarration } from "../useCompanion";
+import { transcribe } from "../api/companion";
+import { Settings } from "lucide-react";
+import { IconButton } from "../../../ui";
 import { useAiModuleState } from "../../../lib/useModules";
 import { usePlayer } from "../../player/PlayerContext";
 
@@ -93,6 +98,10 @@ export function LyanaScreen() {
   const moduleState = useAiModuleState();
   const chat = useLyanaChat();
   const [draft, setDraft] = useState("");
+  const name = useCompanionName();
+  const handsFree = useHandsFree();
+  const narration = useNarration();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -106,7 +115,7 @@ export function LyanaScreen() {
   if (moduleState === "disabled") {
     return (
       <Page>
-        <EmptyState message="Lyana isn't switched on for this server. Open Settings → Modules to turn her on." />
+        <EmptyState message={`${name} isn't switched on for this server. Open Settings → Modules to turn it on.`} />
       </Page>
     );
   }
@@ -114,10 +123,20 @@ export function LyanaScreen() {
   return (
     <Page>
       <Stack gap={16}>
-        <Heading size="18">Lyana AI</Heading>
+        {/* "AI" in the header, never the owner's pet name: the nav label and this heading both have to work for a
+            server whose companion is called something else entirely (Kevin: "people should be able to use whatever
+            name they want"). The chosen name is used in the copy and the placeholder instead. */}
+        <Inline justify="space-between" align="center">
+          <Heading size="18">AI</Heading>
+          <IconButton icon={Settings} label="Assistant settings" onClick={() => setSettingsOpen((open) => !open)} />
+        </Inline>
+        {settingsOpen && <CompanionSheet onClose={() => setSettingsOpen(false)} />}
         <div ref={logRef} style={{ display: "flex", flexDirection: "column", gap: "var(--space-16)", minHeight: "40vh", maxHeight: "60vh", overflowY: "auto" }}>
           {chat.messages.length === 0 ? (
-            <Text muted>Ask Lyana about anything in your library — "what should I read next", "play something from Discworld", or just talk.</Text>
+            <Text muted>
+              Ask {name} about anything in your library — "what should I read next", "play something from Discworld",
+              or just talk.
+            </Text>
           ) : (
             chat.messages.map((message) => <MessageBubble key={message.id} message={message} />)
           )}
@@ -126,7 +145,17 @@ export function LyanaScreen() {
           value={draft}
           onChange={setDraft}
           disabled={chat.busy}
-          placeholder="Message Lyana"
+          placeholder={`Message ${name}`}
+          // Only when the server can actually listen — an unusable mic is worse than none.
+          onTranscribe={narration.data?.listen === true ? transcribe : undefined}
+          onTranscribed={(text) => {
+            if (handsFree) {
+              setDraft("");
+              void chat.send(text);
+              return;
+            }
+            setDraft(text);
+          }}
           onSend={() => {
             const text = draft;
             setDraft("");

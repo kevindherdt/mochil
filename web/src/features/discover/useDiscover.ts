@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { AsyncQueryLike } from "../../ui";
 import { fetchRecentBooks, type BookInfo } from "../library/api/books";
 import { fetchContinueReading, type ReadingItem } from "./api/reading";
+import { fetchContinueListening, fetchContinueWatching, type ContinueAudio, type ContinueVideo } from "./api/progress";
 
 export function useContinueReading(limit = 20): AsyncQueryLike<ReadingItem[]> {
   const query = useQuery({
@@ -27,6 +28,37 @@ export function useRecentlyAdded(limit = 20): AsyncQueryLike<BookInfo[]> {
     queryKey: ["discover", "recent", limit],
     queryFn: () => fetchRecentBooks(limit),
     staleTime: 60_000,
+  });
+  return {
+    data: query.data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    refetch: () => void query.refetch(),
+  };
+}
+
+export function useContinueListening(limit = 12): AsyncQueryLike<ContinueAudio[]> {
+  const query = useQuery({
+    queryKey: ["discover", "listening", limit],
+    queryFn: () => fetchContinueListening(limit),
+    // Same reasoning as Continue reading: half-heard is a live state, so it refetches on focus.
+    staleTime: 15_000,
+  });
+  return {
+    data: query.data,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error,
+    refetch: () => void query.refetch(),
+  };
+}
+
+export function useContinueWatching(limit = 12): AsyncQueryLike<ContinueVideo[]> {
+  const query = useQuery({
+    queryKey: ["discover", "watching", limit],
+    queryFn: () => fetchContinueWatching(limit),
+    staleTime: 15_000,
   });
   return {
     data: query.data,
