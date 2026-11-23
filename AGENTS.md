@@ -257,6 +257,14 @@ pointer here if it matters.
   `RECORD_ASSET_VERSIONS=1 node --test internal/web/static_test/asset-versions.test.mjs` and commit the
   updated `static_test/asset-versions.json`; `npm run test:frontend` fails until both are done.
 
+## Changelog entries are written for a stranger
+
+- Third person, describing what the software does now. No quotes from a conversation, no "as you asked", no
+  "you" meaning one person — the reader installed this from a releases page and has never met anyone here.
+- State the behaviour, not the effort: "the voice picker now applies" beats a paragraph about why it did not before.
+- One entry per thing a person would notice. Internal tidying, test fixes and tooling belong in the commit
+  message, not in the changelog.
+
 ## Every release: the README and its pictures
 
 - The README is part of the release, not documentation that catches up later. It carries the current feature
