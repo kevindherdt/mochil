@@ -117,12 +117,16 @@ but this library has none defined and there is no custom-columns store on the bo
 two AI asks), shows progress and the server's own result line, and offers "Use clear matches (N)" / "Use found ISBNs (N)"
 which stage only writable fields (verified on a Calibre library: Year and Description staged, Title and Authors never
 touched). Jobs are scoped to the selection or the whole library and are resumed if the page is reopened.
-- Open: the progress line itself was never observed live — every job on this library finished instantly (the ISBN and
-  match caches already held the answers), so start → poll → terminal → message is proven but the running display is not.
-- Open: **the helper model is offline.** Settings → Hermes points the one-shot helper at `http://192.168.50.249:11434`
-  (`qwen3.5-9b`), and that host does not answer, so both AI asks return "Hermes did not answer". The tools are wired
-  correctly; the endpoint needs repointing to a live OpenAI-style server (the opencode-go one, now that local models
-  are gone).
+- The progress line is now observed live: "Ask Hermes about ISBNs · 27 of 326 · Asking Hermes about “Blackflame”",
+  advancing during a run and stopping cleanly ("Stopped after 27 of 326").
+- Open: **the helper model was offline — fixed.** Settings → Hermes pointed the one-shot helper at
+  `http://192.168.50.249:11434` (`qwen3.5-9b`), a local-model host that no longer exists, and the gateway key was the
+  *default* profile's rather than the companion profile's (both 48/64 chars; the wrong one 401s with "Invalid gateway API
+  key"). As Kevin asked, the helpers now follow the profile: `helperTarget` prefers a dedicated helper when one is set and
+  otherwise calls the Hermes gateway itself with the chat's address, key and model, and `AskConfigured()` gates the
+  tools. The dev config was repointed at the companion key and the dead helper fields removed; a live run then answered
+  through Lyana and the progress line ("Ask Hermes about ISBNs · 27 of 326 · Asking Hermes about “Blackflame”") was
+  finally observed.
 - The legacy editor already models this as **two stages**, and the new screen keeps both because per-book work does not
   scale to a 4 800-book library:
   1. **Find** — background jobs on the server, scoped to the selection or the whole library, safe to stop, resumable on
