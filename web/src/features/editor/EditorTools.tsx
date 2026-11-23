@@ -85,6 +85,9 @@ export function EditorTools({
   const [running, setRunning] = useState<ToolId | undefined>(undefined);
   const [job, setJob] = useState<JobState | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
+  // What the last job said when it finished. A job can end in under a second, and the progress line only exists while a
+  // job is running, so without this the server's own message ("2 already have an ISBN") would never be read.
+  const [summary, setSummary] = useState<string | undefined>(undefined);
 
   const available = TOOLS.filter((tool) => tool.needs === undefined || (hermes.helper && hermes[tool.needs]));
   const scope = selected.length > 0 ? selected : undefined;
@@ -137,6 +140,8 @@ export function EditorTools({
       }
       setJob(state);
       if (state.status === "ready" || state.status === "failed" || state.status === "canceled" || state.status === "idle") {
+        const label = TOOLS.find((tool) => tool.id === running)?.label ?? "The tool";
+        setSummary(state.error !== "" ? state.error : state.message !== "" ? state.message : `${label} finished.`);
         setRunning(undefined);
         await refetch();
         return;
@@ -152,6 +157,7 @@ export function EditorTools({
 
   async function start(tool: ToolId) {
     setProblem(undefined);
+    setSummary(undefined);
     try {
       await startJob(libraryId, tool, selected);
       setRunning(tool);
@@ -181,7 +187,7 @@ export function EditorTools({
         </Button>
         {running !== undefined && (
           <Text size="11" muted>
-            {available.find((tool) => tool.id === running)?.label ?? "Working"} · {job?.current ?? 0}
+            {TOOLS.find((tool) => tool.id === running)?.label ?? "Working"} · {job?.current ?? 0}
             {job !== undefined && job.total > 0 ? ` of ${job.total}` : ""}
             {job?.message !== undefined && job.message !== "" ? ` · ${job.message}` : ""}
           </Text>
@@ -191,6 +197,7 @@ export function EditorTools({
             Stop
           </Button>
         )}
+        {running === undefined && summary !== undefined && <Text size="11" muted>{summary}</Text>}
         <div style={{ flex: 1 }} />
         {matchCount > 0 && (
           <Button variant="secondary" onClick={() => onStage(matchChanges)}>
