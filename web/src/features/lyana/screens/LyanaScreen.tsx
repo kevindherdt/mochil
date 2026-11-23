@@ -11,10 +11,12 @@
 // draws above the log (Books · Audiobooks · Music / All · Manga) — nothing here reads or writes a filter yet, so
 // drawing it would be chrome with no effect.
 import { useEffect, useRef, useState } from "react";
-import { Bot, User } from "lucide-react";
+import { Bot, User, Volume2, Square, History } from "lucide-react";
 import { Page, Stack, Inline, Text, Heading, Composer, CoverImage, EmptyState } from "../../../ui";
 import { useLyanaChat, type ChatAttachment, type LyanaMessage } from "../useLyanaChat";
 import { CompanionSheet } from "../CompanionSheet";
+import { ChatsSheet } from "../ChatsSheet";
+import { createSpeaker, type Speaker } from "../api/speech";
 import { useCompanionName, useHandsFree, useNarration } from "../useCompanion";
 import { transcribe } from "../api/companion";
 import { Settings } from "lucide-react";
@@ -22,9 +24,20 @@ import { IconButton, type PendingAttachment } from "../../../ui";
 import { useAiModuleState } from "../../../lib/useModules";
 import { usePlayer } from "../../player/PlayerContext";
 
-function MessageBubble({ message }: { message: LyanaMessage }) {
+function MessageBubble({
+  message,
+  speaking,
+  onSpeak,
+}: {
+  message: LyanaMessage;
+  speaking: boolean;
+  onSpeak: () => void;
+}) {
   const player = usePlayer();
   const isUser = message.role === "user";
+  // The speaker only makes sense on a finished answer: reading a reply that is still arriving would start over with
+  // every new sentence.
+  const canSpeak = !isUser && message.text.trim() !== "" && message.streaming !== true;
   return (
     <Inline gap={8} align="flex-start" justify={isUser ? "flex-end" : "flex-start"}>
       {!isUser && (
@@ -60,6 +73,13 @@ function MessageBubble({ message }: { message: LyanaMessage }) {
             </Text>
           )}
         </div>
+        {canSpeak && (
+          <IconButton
+            icon={speaking ? Square : Volume2}
+            label={speaking ? "Stop reading aloud" : "Read this aloud"}
+            onClick={onSpeak}
+          />
+        )}
         {message.cards !== undefined && message.cards.length > 0 && (
           <Inline gap={8} wrap>
             {message.cards.map((card) => (
@@ -107,8 +127,45 @@ export function LyanaScreen() {
   const handsFree = useHandsFree();
   const narration = useNarration();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [chatsOpen, setChatsOpen] = useState(false);
   const [pending, setPending] = useState<ChatAttachment[]>([]);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const speakerRef = useRef<Speaker | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
+
+  // Built once, and only when the screen is open: creating it asks the server whether it can narrate.
+  useEffect(() => {
+    let cancelled = false;
+    void createSpeaker().then((speaker) => {
+      if (cancelled) {
+        speaker.stop();
+        return;
+      }
+      speakerRef.current = speaker;
+    });
+    return () => {
+      cancelled = true;
+      speakerRef.current?.stop();
+      speakerRef.current = null;
+    };
+  }, []);
+
+  const toggleSpeak = (message: LyanaMessage) => {
+    const speaker = speakerRef.current;
+    if (speaker === null) return;
+    if (speakingId === message.id) {
+      speaker.stop();
+      setSpeakingId(null);
+      return;
+    }
+    setSpeakingId(message.id);
+    void speaker
+      .speak(message.text)
+      .catch(() => {
+        // A device that cannot play audio simply stays silent; the button must not get stuck showing "speaking".
+      })
+      .finally(() => setSpeakingId((current) => (current === message.id ? null : current)));
+  };
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
@@ -137,20 +194,40 @@ export function LyanaScreen() {
             name they want"). The chosen name is used in the copy and the placeholder instead. */}
         <Inline justify="space-between" align="center">
           <Heading size="18">AI</Heading>
-          <IconButton icon={Settings} label="Assistant settings" onClick={() => setSettingsOpen((open) => !open)} />
+          <Inline gap={4} align="center">
+            <IconButton icon={History} label="Earlier chats" onClick={() => setChatsOpen((open) => !open)} />
+            <IconButton icon={Settings} label="Assistant settings" onClick={() => setSettingsOpen((open) => !open)} />
+          </Inline>
         </Inline>
+        {chatsOpen && (
+          <ChatsSheet
+            current={chat.session}
+            onOpen={(id) => void chat.resume(id)}
+            onNew={() => chat.startNew()}
+            onClose={() => setChatsOpen(false)}
+          />
+        )}
         {settingsOpen && <CompanionSheet onClose={() => setSettingsOpen(false)} />}
         <div
           ref={logRef}
           style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "var(--space-16)", overflowY: "auto", overscrollBehavior: "contain" }}
         >
-          {chat.messages.length === 0 ? (
+          {chat.loading && chat.messages.length === 0 ? (
+            <Text muted>Opening your chat…</Text>
+          ) : chat.messages.length === 0 ? (
             <Text muted>
               Ask {name} about anything in your library — "what should I read next", "play something from Discworld",
               or just talk.
             </Text>
           ) : (
-            chat.messages.map((message) => <MessageBubble key={message.id} message={message} />)
+            chat.messages.map((message) => (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                speaking={speakingId === message.id}
+                onSpeak={() => toggleSpeak(message)}
+              />
+            ))
           )}
         </div>
         <div style={{ flex: "0 0 auto" }}>
