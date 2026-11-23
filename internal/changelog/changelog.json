@@ -6,7 +6,7 @@
    "date": "2026-11-23",
    "changes": [
     "The new app is the default now. It answers at /, and the retired shell moved to /legacy for the last pages that still live in it. Old /next links and #/bookmarks land where they meant to go, the reader, pairing and login are untouched, and a typo'd API path answers with a JSON error instead of the app's own page.",
-    "The metadata editor is here, modelled on Calibre. The whole library is one scrolling table — search, sort and filter across every book on the server, not just the page you can see — with keyboard navigation, range selection, and cells you can edit in place.",
+    "The metadata editor is here. The whole library is one scrolling table — search, sort and filter across every book on the server, not just the page you can see — with keyboard navigation, range selection, and cells you can edit in place.",
     "Editing many books at once is a first-class job, not a loop of single edits: set a field, a series, an author, renumber a series in the shown order, find and replace, or reset a book to what its file says, all from one dialog. Nothing is written until you preview it, and every write can be undone.",
     "The editor can go and find things for you. ISBNs and Hardcover matches can be looked up across a selection or the entire library as a background job that survives a closed tab, and what it finds is staged for review — you see exactly which field changes on which book before applying it.",
     "Columns do what a spreadsheet's do: resize, reorder, hide, and the layout you choose is remembered. Collections can be listed, added to and created from the table, and a book can be moved or copied to another library with a check-first step that says how many would go and how many are blocked.",
@@ -688,7 +688,7 @@
    "version": "0.1.18",
    "date": "2026-11-19",
    "changes": [
-    "Settings → Libraries now has a top-level \"Import…\" link to the existing Calibre-style import page — copy files from a drop folder straight into any writable library (Calibre libraries are correctly excluded as targets, since Mochil never writes to those). The page already existed but was hidden behind an unrelated \"Library editor\" module toggle that was off by default, so it was effectively undiscoverable."
+    "Settings → Libraries now has a top-level \"Import…\" link to the existing import page — copy files from a drop folder straight into any writable library (Calibre libraries are correctly excluded as targets, since Mochil never writes to those). The page already existed but was hidden behind an unrelated \"Library editor\" module toggle that was off by default, so it was effectively undiscoverable."
    ]
   },
   {

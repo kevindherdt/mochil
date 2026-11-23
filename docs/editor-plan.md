@@ -6,7 +6,7 @@ genuinely usable by power users.
 
 ## 1. What the legacy editor actually is
 
-`internal/web/static/editor.js` + 14 modules (~75 KB of JS) is a Calibre-style **spreadsheet over the library**, not a
+`internal/web/static/editor.js` + 14 modules (~75 KB of JS) is a **spreadsheet over the library**, not a
 form. The server side (`internal/web/library_editor.go` and friends) is already complete and is the same API the new
 screen uses. Feature inventory:
 

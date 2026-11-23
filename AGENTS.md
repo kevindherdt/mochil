@@ -257,6 +257,21 @@ pointer here if it matters.
   `RECORD_ASSET_VERSIONS=1 node --test internal/web/static_test/asset-versions.test.mjs` and commit the
   updated `static_test/asset-versions.json`; `npm run test:frontend` fails until both are done.
 
+## Every release: the README and its pictures
+
+- The README is part of the release, not documentation that catches up later. It carries the current feature
+  summary, the current theme names and the current install command.
+- Regenerate the screenshots in the same pass: `./scripts/ui-demo.sh`, then
+  `node web/scripts/capture-screenshots.mjs`, then `./scripts/ui-demo.sh --stop`. They come from the
+  disposable demo because its books are invented and its covers are drawn — a real library's covers are
+  other people's artwork, and a public repository is the last place to republish them.
+- Look at what it produced (`vision` on the PNGs, or open them). A screenshot of the wrong page, an
+  empty grid or a stale build is worse than no screenshot, and 23 Nov 2026 produced all three at once.
+- Describe what the interface does. Do not describe it as modelled on, a clone of, or in the style of
+  another product — naming a competitor's design as the source of ours is a claim we do not need to make
+  and do not want to defend. Referring to a file format or a library *source* ("a Calibre library is
+  read-only") is a factual statement about compatibility and stays.
+
 ## Release cadence: batch, then ask
 
 - **Do not publish a release for every fix.** Work accumulates in this tree; commit locally as changes
