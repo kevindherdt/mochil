@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"path"
 	"strings"
 )
 
@@ -26,18 +27,27 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.apiModules(w, r)
 	case isJellyfinPath(r.URL.Path):
 		m.jellyfin(w, r)
+	case r.URL.Path == "/next" || strings.HasPrefix(r.URL.Path, "/next/"):
+		// The app used to live here. Old bookmarks, home-screen icons and links inside a stale APK still
+		// ask for /next/…, so send them to the same path without the prefix rather than 404ing them.
+		target := strings.TrimPrefix(r.URL.Path, "/next")
+		if target == "" {
+			target = "/"
+		}
+		if r.URL.RawQuery != "" {
+			target += "?" + r.URL.RawQuery
+		}
+		http.Redirect(w, r, target, http.StatusPermanentRedirect)
+	case r.URL.Path == "/legacy" || strings.HasPrefix(r.URL.Path, "/legacy/"):
+		// The retired shell, kept reachable while the last pages that still live in it (the spreadsheet
+		// editor, managed import and the legacy chat) are either ported or dropped deliberately.
+		m.legacyApp(w, r)
 	case r.URL.Path == "/":
-		// An install with nothing configured opens Settings client-side (app.js), where a folder can
-		// be added. It cannot be a redirect: "/" and "/#/settings" are the same request because a
-		// browser never sends the fragment, so 303 / -> /#/settings looped until Chrome gave up
-		// (ERR_TOO_MANY_REDIRECTS) — and only for browsers, since curl sends Accept: */*.
-		m.app(w, r)
+		m.nextApp(w, r)
 	case r.URL.Path == "/sw.js" || r.URL.Path == "/manifest.webmanifest":
 		m.pwaFile(w, r)
 	case strings.HasPrefix(r.URL.Path, "/assets/"):
 		m.assets(w, r)
-	case strings.HasPrefix(r.URL.Path, "/next/") || r.URL.Path == "/next":
-		m.nextApp(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/readium/"):
 		m.readiumBook(w, r)
 	case r.URL.Path == "/editor/import":
@@ -278,6 +288,13 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case len(m.libraries) == 1 && strings.HasPrefix(r.URL.Path, "/opds/"):
 		m.serveLegacy(w, r)
 	default:
-		m.notFoundPage(w, r)
+		// A path that names a file (it has an extension) is a typo, not an app route — keep the branded 404
+		// rather than answering a missing .js or .ico with an HTML shell. Everything else belongs to the app
+		// router, which shows its own Not-found screen for a real dead end.
+		if path.Ext(r.URL.Path) != "" {
+			m.notFoundPage(w, r)
+			return
+		}
+		m.nextApp(w, r)
 	}
 }

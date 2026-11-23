@@ -1,10 +1,9 @@
 package web
 
-// next_app.go serves the Phase 1 React/TypeScript app (plan docs/rewrite-plan.md §8) at /next/ until cutover
-// (§11). It is deliberately separate from static_http.go's legacy serveStatic: that function carries a lot of
-// legacy-only behaviour (bundle-fallback-on-hash-miss, sw.js shell renaming, ?v= cache busting) that does not
-// apply here — the new app's assets are content-hashed by Vite and need none of it. When /next/ becomes `/` at
-// cutover, this file is what gets promoted; static_http.go's legacy path is what gets deleted.
+// next_app.go serves the React/TypeScript app — the default since cutover. It is deliberately separate from
+// static_http.go's legacy serveStatic: that function carries a lot of legacy-only behaviour
+// (bundle-fallback-on-hash-miss, sw.js shell renaming, ?v= cache busting) that does not apply here, because the new
+// app's assets are content-hashed by Vite and need none of it.
 
 import (
 	"crypto/sha256"
@@ -16,13 +15,12 @@ import (
 	"strings"
 )
 
-// nextApp serves the SPA at any path under /next/. A request for a real built file (an asset under
-// /next/assets/… or /next/index.html itself) is served as-is; anything else (an app route like
-// /next/library/books) falls back to index.html so the client-side router can take over — the same SPA-fallback
-// rule the plan calls for ahead of cutover (§6.2).
+// nextApp serves the SPA from the root. A request for a real built file (an asset under /assets/… or index.html)
+// is served as-is; anything else is an app route, so index.html goes back and the client-side router takes over.
 func (m *multiServer) nextApp(w http.ResponseWriter, r *http.Request) {
-	name := "static/next" + strings.TrimPrefix(path.Clean(r.URL.Path), "/next")
-	if name == "static/next/" || name == "static/next" {
+	clean := path.Clean(r.URL.Path)
+	name := "static/next" + strings.TrimSuffix(clean, "/")
+	if clean == "/" {
 		name = "static/next/index.html"
 	}
 	if strings.Contains(name, "..") {

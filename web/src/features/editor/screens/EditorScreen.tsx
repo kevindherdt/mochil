@@ -13,7 +13,8 @@
 // resize/reorder, the find-ISBNs / find-matches / AI-ask tools, collections and transfer.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Page, Heading, Text, Button, TextField, Stack, Inline, Async } from "../../../ui";
+import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState } from "../../../ui";
+import { useEditorEnabled } from "../../../lib/useModules";
 import { BulkEditDialog } from "../BulkEditDialog";
 import { EditorTools, type HermesAbilities } from "../EditorTools";
 import { CollectionsDialog } from "../CollectionsDialog";
@@ -172,6 +173,8 @@ const FILTERS = [
 ];
 
 export function EditorScreen() {
+  // Off means no editor at all, not a half-working one: the module switch has to mean something.
+  const editorEnabled = useEditorEnabled();
   const libraries = useQuery({
     queryKey: ["editor", "libraries"],
     queryFn: async (): Promise<EditorLibraries> => {
@@ -533,6 +536,14 @@ export function EditorScreen() {
     if (top < element.scrollTop + header) element.scrollTop = Math.max(0, top - header);
     else if (top + ROW_HEIGHT > element.scrollTop + element.clientHeight) element.scrollTop = top + ROW_HEIGHT - element.clientHeight;
   }, [cursor.row]);
+
+  if (!editorEnabled) {
+    return (
+      <Page>
+        <EmptyState message="The library editor is switched off for this server. Open Settings → Modules to turn it on." />
+      </Page>
+    );
+  }
 
   return (
     <Page>

@@ -310,11 +310,11 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
   routeTree,
-  // Vite's base (vite.config.ts `base: "/next/"`) only rewrites asset URLs, not the pathname the router sees —
+  // Vite's base only rewrites asset URLs, not the pathname the router sees —
   // without this, every real navigation to e.g. /next/__gallery 404s inside the router even though the HTML
   // and its assets loaded fine (verified: curl'd the page and both assets as 200, the app still rendered "Not
   // Found" until this was added, which is what proved the bug was the router's basepath, not the server).
-  basepath: "/next",
+  basepath: "/",
 });
 
 declare module "@tanstack/react-router" {

@@ -33,6 +33,11 @@ export function useModules(): ModuleInfo[] {
   return query.data ?? [];
 }
 
+/** The library editor is a screen behind a module: off means no editor, not a broken one. */
+export function useEditorEnabled(): boolean {
+  return useModules().some((module) => module.id === "editor" && module.enabled);
+}
+
 /** Whether the AI/Lyana module is enabled — the one thing the chrome needs to know. */
 export function useAiEnabled(): boolean {
   return useModules().some((module) => module.id === AI_MODULE_ID && module.enabled);

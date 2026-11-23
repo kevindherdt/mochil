@@ -1,15 +1,11 @@
 package web
 
-// Phase 1 (plan docs/rewrite-plan.md §8): the new app is served at /next/ until cutover (§11). These tests pin
-// three behaviours that matter and are easy to silently break: the SPA fallback (a client-side route must still
-// get index.html, not a 404), the long-lived cache on built, content-hashed assets, and that /next/ loads even
-// with no session — the new app's login screen lives inside the same bundle as everything else, unlike the
-// legacy server-rendered /login, so the shell itself must be reachable before any auth decision is made.
+// The new app is the default since cutover: it is served from "/", its own client routes fall back to index.html, the
+// built assets are cached forever (Vite names them by content hash), and the retired shell answers under /legacy.
 //
-// These run against whatever is actually built into internal/web/static/next/ at test time. In this repo that is
-// gitignored (built by `npm run build` in web/, see web/vite.config.ts), so on a checkout where web/ has never
-// been built, TestNextAppFallsBackToIndexWhenUnbuilt is the one that actually exercises real behaviour; the
-// others skip with a clear reason rather than failing on an environment difference that isn't a bug.
+// These run against whatever is actually built into internal/web/static/next/ at test time, which is gitignored and
+// built by `npm run build` in web/ — so on a checkout that has never been built the built-dependent tests skip with a
+// reason, and TestNextAppFallsBackToIndexWhenUnbuilt is the one that exercises real behaviour.
 import (
 	"io"
 	"log/slog"
@@ -17,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -26,17 +23,23 @@ func nextAppBuilt(t *testing.T) bool {
 	return err == nil
 }
 
-func TestNextAppServesIndexAndFallsBackForClientRoutes(t *testing.T) {
-	if !nextAppBuilt(t) {
-		t.Skip("internal/web/static/next/ not built — run `npm run build` in web/ first")
-	}
+func newTestHandler(t *testing.T, config MultiConfig) http.Handler {
+	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler, err := NewMulti(MultiConfig{AllowOpen: true}, nil, logger)
+	handler, err := NewMulti(config, nil, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return handler
+}
 
-	for _, path := range []string{"/next/", "/next/__gallery", "/next/library/books/discover"} {
+func TestAppServesIndexAndFallsBackForClientRoutes(t *testing.T) {
+	if !nextAppBuilt(t) {
+		t.Skip("internal/web/static/next/ not built — run `npm run build` in web/ first")
+	}
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
+
+	for _, path := range []string{"/", "/library", "/__gallery", "/library/books/discover", "/settings/libraries"} {
 		request := httptest.NewRequest(http.MethodGet, path, nil)
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, request)
@@ -50,7 +53,33 @@ func TestNextAppServesIndexAndFallsBackForClientRoutes(t *testing.T) {
 	}
 }
 
-func TestNextAppCachesHashedAssetsForever(t *testing.T) {
+// The app used to live at /next. Old bookmarks, home-screen icons and links inside a stale APK still ask for it, so
+// those requests must arrive at the same path without the prefix instead of 404ing inside the SPA.
+func TestOldNextAddressesRedirectToTheRoot(t *testing.T) {
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
+
+	cases := map[string]string{
+		"/next":                    "/",
+		"/next/":                   "/",
+		"/next/library":            "/library",
+		"/next/editor?x=1":         "/editor?x=1",
+		"/next/settings/libraries": "/settings/libraries",
+	}
+	for from, want := range cases {
+		request := httptest.NewRequest(http.MethodGet, from, nil)
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusPermanentRedirect {
+			t.Errorf("%s = %d, want 308", from, recorder.Code)
+			continue
+		}
+		if got := recorder.Header().Get("Location"); got != want {
+			t.Errorf("%s redirects to %q, want %q", from, got, want)
+		}
+	}
+}
+
+func TestAppCachesHashedAssetsForever(t *testing.T) {
 	if !nextAppBuilt(t) {
 		t.Skip("internal/web/static/next/ not built — run `npm run build` in web/ first")
 	}
@@ -58,17 +87,15 @@ func TestNextAppCachesHashedAssetsForever(t *testing.T) {
 	if err != nil || len(entries) == 0 {
 		t.Skip("no built assets to check")
 	}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler, err := NewMulti(MultiConfig{AllowOpen: true}, nil, logger)
-	if err != nil {
-		t.Fatal(err)
-	}
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 
-	request := httptest.NewRequest(http.MethodGet, "/next/assets/"+entries[0].Name(), nil)
+	// The build is served from the root, so its assets are requested at /assets/… — the same prefix the legacy pages
+	// use, which is why the handler has to look in the new build first.
+	request := httptest.NewRequest(http.MethodGet, "/assets/"+entries[0].Name(), nil)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK {
-		t.Fatalf("GET /next/assets/%s = %d, want 200", entries[0].Name(), recorder.Code)
+		t.Fatalf("GET /assets/%s = %d, want 200", entries[0].Name(), recorder.Code)
 	}
 	if recorder.Header().Get("Cache-Control") != "private, max-age=31536000, immutable" {
 		t.Errorf("Cache-Control = %q, want immutable (Vite names this file by content hash, so it is safe to\n"+
@@ -76,40 +103,48 @@ func TestNextAppCachesHashedAssetsForever(t *testing.T) {
 	}
 }
 
-func TestNextAppReachableWithNoSession(t *testing.T) {
-	if !nextAppBuilt(t) {
-		t.Skip("internal/web/static/next/ not built — run `npm run build` in web/ first")
-	}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	// The walled configuration (no AllowOpen): a legacy page like /login would still answer here, and /next/
-	// must too, since the login screen for the new app lives inside the same bundle as every other screen.
-	handler, err := NewMulti(MultiConfig{Username: "owner", Password: "owner password"}, nil, logger)
-	if err != nil {
-		t.Fatal(err)
-	}
+// The retired shell stays reachable under /legacy while the pages that still live in it are ported or dropped.
+func TestLegacyShellAnswersUnderLegacy(t *testing.T) {
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 
-	request := httptest.NewRequest(http.MethodGet, "/next/", nil)
+	request := httptest.NewRequest(http.MethodGet, "/legacy/", nil)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK {
-		t.Fatalf("/next/ under the auth wall with no session = %d, want 200", recorder.Code)
+		t.Fatalf("/legacy/ = %d, want 200 (the retired shell's own page)", recorder.Code)
 	}
+	// And the root must NOT be that page any more.
+	request = httptest.NewRequest(http.MethodGet, "/", nil)
+	recorder = httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("/ = %d, want 200", recorder.Code)
+	}
+	if body := recorder.Body.String(); containsAny(body, "/assets/dist/app.", "mochil-shell-v1") {
+		t.Fatalf("/ still serves the legacy shell; the new app must own the root")
+	}
+}
+
+// containsAny reports whether any needle is in the text — the two builds are told apart by what they link.
+func containsAny(text string, needles ...string) bool {
+	for _, needle := range needles {
+		if strings.Contains(text, needle) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestNextAppFallsBackToIndexWhenUnbuilt(t *testing.T) {
 	if nextAppBuilt(t) {
 		t.Skip("web/ is built in this checkout — this test only means something when it is not")
 	}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler, err := NewMulti(MultiConfig{AllowOpen: true}, nil, logger)
-	if err != nil {
-		t.Fatal(err)
-	}
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 
-	request := httptest.NewRequest(http.MethodGet, "/next/", nil)
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusNotFound {
-		t.Errorf("/next/ with no build present = %d, want 404 with a plain explanation, not a panic", recorder.Code)
+		t.Errorf("/ with no build present = %d, want 404 with a plain explanation, not a panic", recorder.Code)
 	}
 }

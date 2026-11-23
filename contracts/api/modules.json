@@ -87,7 +87,7 @@
     "name": "Avatar"
   },
   {
-    "default_on": false,
+    "default_on": true,
     "description": "A spreadsheet-style page to review and edit book titles, authors, series and numbers, one book or many at once. Edits are kept by Mochil and never change your files.",
     "enabled": true,
     "id": "editor",
