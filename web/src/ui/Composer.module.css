@@ -48,8 +48,12 @@
   cursor: pointer;
 }
 
+/* Disabled keeps the accent, dimmed, instead of falling back to the line colour: against the composer's raised surface
+   a line-coloured pill disappeared, so the control read as missing rather than unavailable (reported from a phone
+   screenshot). The icon stays above 3:1 against its own pill so it is still identifiable, while the faint fill says
+   "not yet". */
 .send:disabled {
-  background: var(--color-line);
-  color: var(--color-muted);
+  background: color-mix(in srgb, var(--color-accent) 26%, var(--color-line));
+  color: color-mix(in srgb, var(--color-accent) 78%, var(--color-text));
   cursor: default;
 }
