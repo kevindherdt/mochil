@@ -102,7 +102,13 @@ export function VideoPlayback({
   const defaultAudio = audioTracks.find((track) => track.default === true) ?? audioTracks[0];
   const [audioIndex, setAudioIndex] = useState<number | undefined>(defaultAudio?.index);
   const [subtitleIndex, setSubtitleIndex] = useState<number | undefined>(undefined);
-  const switchAt = useRef<number | undefined>(undefined);
+  // Where to land after a track switch. Held as an object so the play state survives too — changing the audio track
+  // must not silently pause a film the person was watching.
+  //
+  // It is read and cleared by the *source* effect body, never by that effect's cleanup. Cleanup runs first on every
+  // dependency change, so clearing it there wiped the position before the new stream could read it and every track
+  // switch restarted the film from the beginning, which is exactly what Kevin reported.
+  const switchAt = useRef<{ at: number; playing: boolean } | undefined>(undefined);
   const reported = useRef(positionSeconds);
 
   const openAt =
@@ -125,7 +131,11 @@ export function VideoPlayback({
       return;
     }
 
-    const startAt = switchAt.current ?? openAt;
+    // Consumed once, here: a re-run for any other reason (a progress prop, a remount) must fall back to openAt
+    // rather than seek back to a stale switch position.
+    const carry = switchAt.current;
+    switchAt.current = undefined;
+    const startAt = carry?.at ?? openAt;
     let hls: HlsInstance | undefined;
     let cancelled = false;
 
@@ -147,7 +157,10 @@ export function VideoPlayback({
           hls.attachMedia(videoRef.current);
           hls.on(Hls.Events.MEDIA_ATTACHED, () => hls?.loadSource(playlist!));
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            if (videoRef.current !== null) videoRef.current.currentTime = startAt;
+            if (videoRef.current === null) return;
+            videoRef.current.currentTime = startAt;
+            // Only a track switch resumes by itself; an ordinary open still waits for the person to press play.
+            if (carry?.playing === true) void videoRef.current.play().catch(() => undefined);
           });
           hls.on(Hls.Events.ERROR, (_event, data) => {
             if (data.fatal !== true) return;
@@ -174,7 +187,6 @@ export function VideoPlayback({
     return () => {
       cancelled = true;
       hls?.destroy();
-      switchAt.current = undefined;
     };
   }, [playlist, streamUrl, openAt]);
 
@@ -406,7 +418,8 @@ export function VideoPlayback({
   function switchAudio(index: number) {
     if (index === audioIndex) return;
     const video = videoRef.current;
-    switchAt.current = video !== null && video.currentTime > 0 ? video.currentTime : openAt;
+    const at = video !== null && video.currentTime > 0 ? video.currentTime : openAt;
+    switchAt.current = { at, playing: video !== null && !video.paused };
     setReady(false);
     setError(undefined);
     setAudioIndex(index);

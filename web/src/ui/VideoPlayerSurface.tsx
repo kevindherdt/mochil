@@ -148,19 +148,31 @@ export function VideoPlayerSurface({
           </div>
         </div>
 
-        <div className={styles.transport}>
-          <button type="button" className={styles.iconButton} onClick={() => onSeekBy(-15)} aria-label="Back 15 seconds">
-            <RotateCcw size={22} />
-          </button>
-          <button type="button" className={styles.playButton} onClick={onTogglePlay} aria-label={playing ? "Pause" : "Play"}>
-            {playing ? <Pause size={26} fill="currentColor" /> : <Play size={26} fill="currentColor" />}
-          </button>
-          <button type="button" className={styles.iconButton} onClick={() => onSeekBy(15)} aria-label="Forward 15 seconds">
-            <RotateCw size={22} />
-          </button>
-          <button type="button" className={styles.iconButton} onClick={onToggleFullscreen} aria-label="Fullscreen">
-            {fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
-          </button>
+        {/* Three columns, not one centred row: the transport stays optically centred whatever sits at the right,
+            and fullscreen stops being a fourth glyph glued to "forward 15". */}
+        <div className={styles.transportRow}>
+          <div />
+          <div className={styles.transport}>
+            <button type="button" className={styles.iconButton} onClick={() => onSeekBy(-15)} aria-label="Back 15 seconds">
+              <RotateCcw size={22} />
+            </button>
+            <button
+              type="button"
+              className={styles.playButton}
+              onClick={onTogglePlay}
+              aria-label={playing ? "Pause" : "Play"}
+            >
+              {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
+            </button>
+            <button type="button" className={styles.iconButton} onClick={() => onSeekBy(15)} aria-label="Forward 15 seconds">
+              <RotateCw size={22} />
+            </button>
+          </div>
+          <div className={styles.transportEnd}>
+            <button type="button" className={styles.iconButton} onClick={onToggleFullscreen} aria-label="Fullscreen">
+              {fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
+            </button>
+          </div>
         </div>
       </div>
 
