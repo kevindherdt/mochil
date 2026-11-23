@@ -3,12 +3,11 @@
 // History worth keeping: this shipped field + send only, with a comment claiming the mic was a real gap because no
 // dictation path existed on /next. That was half stale: `/api/narration/transcribe` has existed all along
 // (internal/web/narration_transcribe.go — raw audio bytes in, `{ text }` out). The mic is now real: tap to record,
-// tap again to stop, text lands in the field (or is sent immediately when hands-free is on). The `+` is still
-// absent on purpose — neither `/api/hermes/chat` nor the transcription path accepts an image or a document, so a
-// paperclip would open a file picker that could not send anything (Kevin's standing rule: no control that does
-// nothing).
+// tap again to stop, text lands in the field (or is sent immediately when hands-free is on). The paperclip is real
+// too: files are read in the browser, shown as chips, and sent as base64 with the message (the server turns images
+// into content parts and inlines plain text — see internal/web/hermes_http.go's hermesAttachmentParts).
 import { useEffect, useRef, useState } from "react";
-import { Mic, Send, Square } from "lucide-react";
+import { Mic, Paperclip, Send, Square, X } from "lucide-react";
 import styles from "./Composer.module.css";
 
 export interface ComposerProps {
@@ -21,6 +20,17 @@ export interface ComposerProps {
   onTranscribe?: ((recording: Blob) => Promise<string | undefined>) | undefined;
   /** Receives the transcribed text; hands-free sends it immediately, otherwise it fills the field. */
   onTranscribed?: ((text: string) => void) | undefined;
+  /** Pending attachments, shown as chips above the field. Omit both to hide the paperclip entirely. */
+  attachments?: PendingAttachment[] | undefined;
+  onAttach?: ((files: File[]) => void) | undefined;
+  onRemoveAttachment?: ((index: number) => void) | undefined;
+}
+
+/** A file chosen but not yet sent. `data` is base64 without the data: prefix. */
+export interface PendingAttachment {
+  name: string;
+  media_type: string;
+  data: string;
 }
 
 export function Composer({
@@ -31,7 +41,11 @@ export function Composer({
   placeholder = "Message",
   onTranscribe,
   onTranscribed,
+  attachments,
+  onAttach,
+  onRemoveAttachment,
 }: ComposerProps) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const [recording, setRecording] = useState(false);
@@ -85,8 +99,40 @@ export function Composer({
     setRecording(false);
   }
 
+  const pending = attachments ?? [];
+
   return (
     <div>
+      {pending.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-8)", marginBottom: "var(--space-8)" }}>
+          {pending.map((file, index) => (
+            <span
+              key={`${file.name}-${index}`}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "var(--space-8)",
+                padding: "var(--space-4) var(--space-8)",
+                borderRadius: "var(--radius-pill)",
+                background: "var(--color-raised)",
+                fontSize: "12px",
+              }}
+            >
+              {file.name}
+              {onRemoveAttachment !== undefined && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${file.name}`}
+                  onClick={() => onRemoveAttachment(index)}
+                  style={{ all: "unset", cursor: "pointer", display: "inline-flex" }}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
       <form
         className={styles.row}
         onSubmit={(event) => {
@@ -102,6 +148,33 @@ export function Composer({
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />
+        {onAttach !== undefined && (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              hidden
+              // Images and the text formats the server inlines; a PDF is caught server-side with a clear reason.
+              accept="image/*,text/plain,text/markdown,.md,.txt,.csv,.json,.yaml,.yml,.log"
+              onChange={(event) => {
+                const files = [...(event.target.files ?? [])];
+                // Reset first: choosing the same file twice in a row otherwise fires no change event at all.
+                event.target.value = "";
+                if (files.length > 0) onAttach(files);
+              }}
+            />
+            <button
+              type="button"
+              className={styles.send}
+              aria-label="Attach a picture or document"
+              disabled={disabled}
+              onClick={() => fileRef.current?.click()}
+            >
+              <Paperclip size={16} />
+            </button>
+          </>
+        )}
         {onTranscribe !== undefined && (
           <button
             type="button"
@@ -114,7 +187,12 @@ export function Composer({
             {recording ? <Square size={15} /> : <Mic size={16} />}
           </button>
         )}
-        <button type="submit" className={styles.send} aria-label="Send" disabled={disabled || busy || value.trim() === ""}>
+        <button
+          type="submit"
+          className={styles.send}
+          aria-label="Send"
+          disabled={disabled || busy || (value.trim() === "" && pending.length === 0)}
+        >
           <Send size={16} />
         </button>
       </form>

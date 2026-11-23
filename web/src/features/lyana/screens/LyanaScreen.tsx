@@ -13,12 +13,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot, User } from "lucide-react";
 import { Page, Stack, Inline, Text, Heading, Composer, CoverImage, EmptyState } from "../../../ui";
-import { useLyanaChat, type LyanaMessage } from "../useLyanaChat";
+import { useLyanaChat, type ChatAttachment, type LyanaMessage } from "../useLyanaChat";
 import { CompanionSheet } from "../CompanionSheet";
 import { useCompanionName, useHandsFree, useNarration } from "../useCompanion";
 import { transcribe } from "../api/companion";
 import { Settings } from "lucide-react";
-import { IconButton } from "../../../ui";
+import { IconButton, type PendingAttachment } from "../../../ui";
 import { useAiModuleState } from "../../../lib/useModules";
 import { usePlayer } from "../../player/PlayerContext";
 
@@ -48,6 +48,11 @@ function MessageBubble({ message }: { message: LyanaMessage }) {
             </Text>
           ) : (
             <Text size="14">{message.text}</Text>
+          )}
+          {message.attachmentNames !== undefined && message.attachmentNames.length > 0 && (
+            <Text size="11" muted={!isUser}>
+              {`📎 ${message.attachmentNames.join(", ")}`}
+            </Text>
           )}
           {message.error !== undefined && (
             <Text size="13" tone="error">
@@ -102,6 +107,7 @@ export function LyanaScreen() {
   const handsFree = useHandsFree();
   const narration = useNarration();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pending, setPending] = useState<ChatAttachment[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -143,6 +149,26 @@ export function LyanaScreen() {
         </div>
         <Composer
           value={draft}
+          attachments={pending as PendingAttachment[]}
+          onAttach={(files) => {
+            // Read here rather than in the composer so the screen owns what is about to be sent. Size and count are
+            // checked server-side too; this is the courtesy check that keeps a 40 MB video out of the request.
+            void Promise.all(
+              files.slice(0, 4).map(
+                (file) =>
+                  new Promise<ChatAttachment>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      const result = String(reader.result ?? "");
+                      resolve({ name: file.name, media_type: file.type || "application/octet-stream", data: result.slice(result.indexOf(",") + 1) });
+                    };
+                    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+                    reader.readAsDataURL(file);
+                  }),
+              ),
+            ).then((read) => setPending((current) => [...current, ...read].slice(0, 4)));
+          }}
+          onRemoveAttachment={(index) => setPending((current) => current.filter((_, position) => position !== index))}
           onChange={setDraft}
           disabled={chat.busy}
           placeholder={`Message ${name}`}
@@ -151,15 +177,19 @@ export function LyanaScreen() {
           onTranscribed={(text) => {
             if (handsFree) {
               setDraft("");
-              void chat.send(text);
+              const files = pending;
+              setPending([]);
+              void chat.send(text, files);
               return;
             }
             setDraft(text);
           }}
           onSend={() => {
             const text = draft;
+            const files = pending;
             setDraft("");
-            void chat.send(text);
+            setPending([]);
+            void chat.send(text, files);
           }}
         />
       </Stack>

@@ -20,6 +20,13 @@ export interface LyanaCard {
   artworkUrl?: string | undefined;
 }
 
+/** One file riding with a message. `data` is base64 without the data: prefix (the server decodes it). */
+export interface ChatAttachment {
+  name: string;
+  media_type: string;
+  data: string;
+}
+
 export interface LyanaMessage {
   id: string;
   role: "user" | "assistant";
@@ -28,6 +35,8 @@ export interface LyanaMessage {
   /** True only for the in-flight assistant reply, so the UI can show a cursor/status instead of "nothing yet". */
   streaming?: boolean | undefined;
   error?: string | undefined;
+  /** Names of files that rode with a user message, so the bubble can show what was sent. */
+  attachmentNames?: string[] | undefined;
 }
 
 const SESSION_KEY = "mochil-hermes-current";
@@ -93,7 +102,7 @@ function parseCards(raw: unknown): LyanaCard[] {
 export interface LyanaChatState {
   messages: LyanaMessage[];
   busy: boolean;
-  send: (text: string) => Promise<void>;
+  send: (text: string, attachments?: ChatAttachment[]) => Promise<void>;
   stop: () => void;
 }
 
@@ -107,10 +116,17 @@ export function useLyanaChat(): LyanaChatState {
     abortRef.current?.abort();
   }, []);
 
-  const send = useCallback(async (text: string) => {
+  const send = useCallback(async (text: string, attachments?: ChatAttachment[]) => {
     const trimmed = text.trim();
-    if (trimmed === "" || busy) return;
-    const userMessage: LyanaMessage = { id: randomId(), role: "user", text: trimmed };
+    // A file with no words is still a message — a screenshot and "look at this" are different asks, and the first
+    // one should not be blocked for having no text.
+    if ((trimmed === "" && (attachments === undefined || attachments.length === 0)) || busy) return;
+    const userMessage: LyanaMessage = {
+      id: randomId(),
+      role: "user",
+      text: trimmed,
+      ...(attachments === undefined || attachments.length === 0 ? {} : { attachmentNames: attachments.map((file) => file.name) }),
+    };
     const replyId = randomId();
     setMessages((previous) => [...previous, userMessage, { id: replyId, role: "assistant", text: "", streaming: true }]);
     setBusy(true);
@@ -126,7 +142,13 @@ export function useLyanaChat(): LyanaChatState {
         credentials: "same-origin",
         signal: controller.signal,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session: sessionRef.current, message: trimmed }),
+        body: JSON.stringify({
+          session: sessionRef.current,
+          message: trimmed,
+          // Absent rather than empty when there is nothing attached, so a text-only message keeps the exact request
+          // shape it had before attachments existed.
+          ...(attachments === undefined || attachments.length === 0 ? {} : { attachments }),
+        }),
       });
       if (!response.ok || response.body === null) {
         const body = await response.json().catch(() => ({}) as { error?: string });
