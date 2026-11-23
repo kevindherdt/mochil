@@ -182,13 +182,15 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
   candidates, nothing applied. The batch matcher stays for scripts only.
   Verified live: pencil on *Meet the Parents*, panel shows "Now pointing at Meet the Parents (2000)" and TMDB
   candidates with years and overviews.
-- **Legacy retirement — surveyed, not possible yet.** Kevin asked whether the legacy UI can be retired now. What
-  still only lives in `internal/web/static/`: the **reader** (`/reader/<lib>/<id>` → `reader-readium.html`, which
-  `/next`'s own Read button links to), **bulk import** (`/editor/import`), the **device-pairing page** (`/pair`,
-  where a TV enters its code), the optional **spreadsheet editor** (`/editor`), the legacy **chat page**
-  (`/hermes`), and the **avatar renderer** (`hermes-avatar.js`). Deleting the legacy tree today removes the reading
-  experience itself. Cutover sequence that follows from that: port the reader into `/next` first, replace import
-  with a real screen, then retire.
+- **Legacy retirement — the editor is out of the way now; the reader stays on purpose.** The spreadsheet editor was
+  ported to `/next/editor` (Phases A–F in `docs/editor-plan.md`: virtualized grid, keyboard, the full column set, bulk
+  edit, resizable/reorderable columns, bulk find→use metadata with the AI asks, collections, move-or-copy, and an entry
+  point from Settings → Libraries), so `/editor` is no longer a reason to keep the legacy tree. What still only lives in
+  `internal/web/static/`: the **reader** (`/reader/<lib>/<id>` → `reader-readium.html`, which `/next`'s Read button links
+  to — kept deliberately: "already good enough and working fine"), **bulk import** (`/editor/import`, the managed-ingest
+  triage page, not ported and the `editor` module is off in this config), the **device-pairing page** (`/pair`, where a
+  TV enters its code), the legacy **chat page** (`/hermes`), and the **avatar renderer** (`hermes-avatar.js`). Cutover
+  therefore means: retire the legacy *shell*, but keep `/reader` and `/pair` as server pages.
 
 - **23 Nov 2026 — AI chat accepts pictures and documents.** The last item on Kevin's AI list. A chat request may carry
   up to four files as base64; the server turns images into OpenAI-style `image_url` parts and inlines plain text
