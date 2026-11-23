@@ -26,6 +26,8 @@ interface ReadiumLocator {
 
 interface ReadiumNavigator {
   load: () => Promise<void>;
+  goNext?: () => Promise<boolean | void> | void;
+  goPrevious?: () => Promise<boolean | void> | void;
   go: (locator: ReadiumLocator, animated?: boolean) => Promise<boolean | void> | void;
   currentLocator?: ReadiumLocator;
 }
@@ -40,7 +42,10 @@ interface ReadiumModule {
   EpubNavigator: new (
     element: HTMLElement,
     publication: unknown,
-    callbacks: { positionChanged?: (locator: ReadiumLocator) => void },
+    callbacks: {
+      positionChanged?: (locator: ReadiumLocator) => void;
+      frameLoaded?: (frame: { document: Document }) => void;
+    },
   ) => ReadiumNavigator;
   Manifest: { deserialize: (json: unknown) => ReadiumManifest | undefined };
   Publication: new (options: { manifest: ReadiumManifest; fetcher: unknown }) => unknown;
@@ -117,7 +122,27 @@ export function ReaderScreen() {
         setTitle(titleOf(manifest));
 
         const publication = new readium.Publication({ manifest, fetcher: new readium.HttpFetcher(undefined, base) });
+        // Page turning is ours to wire. The navigator renders the chapter; it does not install keys, and the frames
+        // it creates swallow them, so the handler has to be attached to each frame as it loads as well as here.
+        const turn = (delta: number) => {
+          if (delta > 0) void navigator?.goNext?.();
+          else void navigator?.goPrevious?.();
+        };
+        const onKey = (event: KeyboardEvent) => {
+          if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
+            event.preventDefault();
+            turn(1);
+          } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
+            event.preventDefault();
+            turn(-1);
+          }
+        };
+        window.addEventListener("keydown", onKey);
+
         navigator = new readium.EpubNavigator(host.current, publication, {
+          frameLoaded(frame) {
+            frame.document.addEventListener("keydown", onKey);
+          },
           positionChanged(locator) {
             const value = locator.locations?.totalProgression ?? locator.locations?.progression ?? 0;
             setFraction(value);
@@ -137,6 +162,15 @@ export function ReaderScreen() {
           .then((result) => (result.ok ? (result.json() as Promise<{ fraction?: number }>) : undefined))
           .catch(() => undefined);
         const resumeAt = stored?.fraction ?? 0;
+        // A click in the right third of the page turns forward, the left third back — the tap zone every reader has.
+        host.current?.addEventListener("click", (event) => {
+          const element = host.current;
+          if (element === null) return;
+          const box = element.getBoundingClientRect();
+          const ratio = (event.clientX - box.left) / box.width;
+          if (ratio > 0.66) turn(1);
+          else if (ratio < 0.34) turn(-1);
+        });
         if (resumeAt > 0.001) {
           const first = manifest.readingOrder?.links?.[0]?.href ?? "";
           await navigator.go({ href: first, locations: { totalProgression: resumeAt } }, false);
