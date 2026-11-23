@@ -263,7 +263,9 @@ pointer here if it matters.
 - **Two apps, two tools.** The new app (`web/`, served at `/`) is checked by Playwright: `npm run test:visual`
   (42 gallery baselines, 3 engines) and `npm run test:e2e` (18 shell checks). The retired shell (at `/legacy`) is
   checked by `scripts/ui-demo.sh` + `node scripts/browser-ui-sweep.mjs`, which drive its selectors and therefore
-  point at `/legacy` — run them against `/` and every page reports as unopenable.
+  point at `/legacy` — run them against `/` and every page reports as unopenable. Its surface list is itself stale:
+  expect ~24 pages to report "could not open" (surfaces the shell no longer has, plus library names the disposable
+  demo does not use). Read the 90 that do open, and retire the tool once import triage moves out of `/legacy`.
 - `scripts/ui-demo.sh` boots a disposable instance with six invented books in two libraries (nothing real,
   removed by `--stop`) and refuses to start if `/tmp/mochil-ui-demo/mochil` is older than the tree, because a
   stale demo answers on the same port and describes code that no longer exists. The sweep walks every page at
