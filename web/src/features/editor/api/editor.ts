@@ -280,10 +280,10 @@ const changeSchema = z.looseObject({
 });
 
 /** What applying the pending changes would do, without doing it. */
-export async function previewChanges(libraryId: string, changes: EditorChanges): Promise<EditorChange[]> {
+export async function previewChanges(libraryId: string, changes: EditorChanges, reset: string[] = []): Promise<EditorChange[]> {
   const raw = await request<{ changes?: unknown }>("/api/metadata/editor/edit", {
     method: "POST",
-    body: { library: libraryId, changes, preview: true },
+    body: { library: libraryId, changes, reset, preview: true },
   });
   return z
     .array(changeSchema)
@@ -302,10 +302,10 @@ export interface ApplyResult {
   undo: string;
 }
 
-export async function applyChanges(libraryId: string, changes: EditorChanges): Promise<ApplyResult> {
+export async function applyChanges(libraryId: string, changes: EditorChanges, reset: string[] = []): Promise<ApplyResult> {
   const raw = await request<{ changed?: number; undo?: string }>("/api/metadata/editor/edit", {
     method: "POST",
-    body: { library: libraryId, changes, preview: false },
+    body: { library: libraryId, changes, reset, preview: false },
   });
   return { changed: raw.changed ?? 0, undo: raw.undo ?? "" };
 }
@@ -355,6 +355,63 @@ export async function fetchAllEditorBooks(query: Omit<EditorQuery, "offset" | "l
     counts: summary.counts,
     columns: summary.columns,
   };
+}
+
+/** Per-field validation, the same rules the server enforces (ported from the legacy editor-model.js). */
+export function validateField(field: EditorField, value: string): string | undefined {
+  const text = value.trim();
+  if (field === "title" && text === "") return "A title cannot be empty.";
+  if (field === "series_index" && text !== "") {
+    const number = Number(text);
+    if (!Number.isFinite(number) || number <= 0) return "A volume number must be a positive number.";
+  }
+  return undefined;
+}
+
+/** Set one field on many books. Values are trimmed, the way the legacy editor did it. */
+export function setAllOn(books: EditorBook[], field: EditorField, value: string): EditorChanges {
+  const next: EditorChanges = {};
+  for (const book of books) next[book.id] = { [field]: value.trim() };
+  return next;
+}
+
+/** Give the books, in the order given, the numbers start, start+step, … */
+export function renumberBooks(books: EditorBook[], start = 1, step = 1): EditorChanges {
+  const clean = (number: number) => String(Math.round(number * 1000) / 1000);
+  const next: EditorChanges = {};
+  books.forEach((book, index) => {
+    next[book.id] = { series_index: clean(start + index * step) };
+  });
+  return next;
+}
+
+/** Swap text inside a field. With `prefixOnly` only text at the start is touched — what stripping "Series - " needs. */
+export function replaceInBooks(
+  books: EditorBook[],
+  field: EditorField,
+  find: string,
+  replacement: string,
+  { prefixOnly = false, matchCase = false }: { prefixOnly?: boolean; matchCase?: boolean } = {},
+): EditorChanges {
+  if (find === "") return {};
+  const escaped = find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(prefixOnly ? `^${escaped}` : escaped, prefixOnly ? (matchCase ? "" : "i") : matchCase ? "g" : "gi");
+  const next: EditorChanges = {};
+  for (const book of books) {
+    const before = valueOf(book, field);
+    const after = before.replace(pattern, () => replacement).replace(/\s{2,}/g, " ").trim();
+    if (after !== before) next[book.id] = { [field]: after };
+  }
+  return next;
+}
+
+/** Merge freshly computed changes over the pending ones, per book and per field. */
+export function mergeChanges(base: EditorChanges, incoming: EditorChanges): EditorChanges {
+  const next: EditorChanges = { ...base };
+  for (const [book, fields] of Object.entries(incoming)) {
+    next[book] = { ...(next[book] ?? {}), ...fields };
+  }
+  return next;
 }
 
 /** Which rows to draw for a box scrolled `scrollTop` pixels down and `viewport` pixels tall, plus blank space above and

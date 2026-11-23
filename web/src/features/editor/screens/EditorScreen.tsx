@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Page, Heading, Text, Button, TextField, Stack, Inline, Async } from "../../../ui";
+import { BulkEditDialog } from "../BulkEditDialog";
 import {
   FIELD_LABELS,
   applyChanges,
@@ -21,8 +22,8 @@ import {
   editableFieldsFor,
   CALIBRE_OWNED_FIELDS,
   fetchAllEditorBooks,
+  mergeChanges,
   previewChanges,
-  setOnBooks,
   undoChanges,
   sortKeyFor,
   valueOf,
@@ -180,8 +181,9 @@ export function EditorScreen() {
   const [anchor, setAnchor] = useState<string | undefined>(undefined);
   // The keyboard cursor: a row index into the loaded library and a column index into the shown columns.
   const [cursor, setCursor] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
-  const [bulkField, setBulkField] = useState<EditorField>("series");
-  const [bulkValue, setBulkValue] = useState("");
+  const [bulkOpen, setBulkOpen] = useState(false);
+  // Books whose edits should be forgotten ("reset to files") — sent as the request's reset list, not as a field change.
+  const [resets, setResets] = useState<string[]>([]);
   const [changes, setChanges] = useState<EditorChanges>({});
   const [editing, setEditing] = useState<{ book: string; field: EditorField } | undefined>(undefined);
   const [draft, setDraft] = useState("");
@@ -227,7 +229,8 @@ export function EditorScreen() {
   const chosen = libraries.data?.find((library) => library.id === libraryId);
   const editable = editableFieldsFor(chosen?.sourceType ?? "filesystem");
   const calibreOwned = chosen?.sourceType === "calibre";
-  const pending = changeCount(changes);
+  const pending = changeCount(changes) + resets.length;
+  const selectedBooks = useMemo(() => books.filter((book) => selected.includes(book.id)), [books, selected]);
 
   const windowed = windowFor({ scrollTop, viewport, rowHeight: ROW_HEIGHT, count: books.length });
   const visible = books.slice(windowed.start, windowed.end);
@@ -305,7 +308,7 @@ export function EditorScreen() {
     setBusy(true);
     setMessage(undefined);
     try {
-      setPreview(await previewChanges(libraryId, changes));
+      setPreview(await previewChanges(libraryId, changes, resets));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Those changes could not be checked.");
     } finally {
@@ -318,9 +321,10 @@ export function EditorScreen() {
     setBusy(true);
     setMessage(undefined);
     try {
-      const result = await applyChanges(libraryId, changes);
+      const result = await applyChanges(libraryId, changes, resets);
       setPreview(undefined);
       setChanges({});
+      setResets([]);
       setSelected([]);
       setUndoToken(result.undo);
       setMessage(`Saved ${result.changed} ${result.changed === 1 ? "change" : "changes"}.`);
@@ -348,16 +352,16 @@ export function EditorScreen() {
   }
 
   // Keyboard actions read the newest state through a ref, so the listener is attached once and never goes stale.
-  const handlers = useRef({ books, columns, cursor, editing, editable, preview, startEditing, toggleSelected });
+  const handlers = useRef({ books, columns, cursor, editing, editable, preview, dialogOpen: bulkOpen, startEditing, toggleSelected });
   // Written after every render, never during one: the listener below always sees the latest values.
   useEffect(() => {
-    handlers.current = { books, columns, cursor, editing, editable, preview, startEditing, toggleSelected };
+    handlers.current = { books, columns, cursor, editing, editable, preview, dialogOpen: bulkOpen, startEditing, toggleSelected };
   });
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const state = handlers.current;
-      if (state.editing !== undefined || state.preview !== undefined) return;
+      if (state.editing !== undefined || state.preview !== undefined || state.dialogOpen) return;
       const target = event.target;
       if (target instanceof Element && target.closest("input,select,textarea,button")) return;
       const moves: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
@@ -543,31 +547,10 @@ export function EditorScreen() {
         )}
 
         {selected.length > 0 && (
-          <Inline gap={8} align="end" wrap>
+          <Inline gap={8} align="center" wrap>
             <Text size="12">{selected.length} selected</Text>
-            <select
-              value={bulkField}
-              onChange={(event) => setBulkField(event.target.value as EditorField)}
-              style={{ padding: "6px 8px", borderRadius: "var(--radius-8)", border: "1px solid var(--color-line)", background: "var(--color-surface)", color: "var(--color-text)", font: "inherit", fontSize: "var(--font-size-12)" }}
-            >
-              {editable.map((field) => (
-                <option key={field} value={field}>
-                  {FIELD_LABELS[field]}
-                </option>
-              ))}
-            </select>
-            <div style={{ flex: "1 1 200px" }}>
-              <TextField label="New value for the selected books" value={bulkValue} onChange={(event) => setBulkValue(event.target.value)} />
-            </div>
-            <Button
-              variant="secondary"
-              disabled={busy || !editable.includes(bulkField)}
-              onClick={() => {
-                setChanges((current) => setOnBooks(current, selected, bulkField, bulkValue));
-                setBulkValue("");
-              }}
-            >
-              Set on {selected.length}
+            <Button variant="secondary" onClick={() => setBulkOpen(true)}>
+              Bulk edit…
             </Button>
             <Button variant="secondary" onClick={() => setSelected([])}>
               Clear selection
@@ -769,6 +752,29 @@ export function EditorScreen() {
           </Async>
         )}
       </Stack>
+
+      {bulkOpen && (
+        <BulkEditDialog
+          books={selectedBooks}
+          editable={editable}
+          onCancel={() => setBulkOpen(false)}
+          onApply={(incoming, reset) => {
+            if (reset) {
+              setResets((current) => Array.from(new Set([...current, ...selected])));
+              setChanges((current) => {
+                const next = { ...current };
+                for (const id of selected) delete next[id];
+                return next;
+              });
+            } else {
+              setChanges((current) => mergeChanges(current, incoming));
+              setResets((current) => current.filter((id) => !selected.includes(id)));
+            }
+            setBulkOpen(false);
+            setMessage(undefined);
+          }}
+        />
+      )}
     </Page>
   );
 }
