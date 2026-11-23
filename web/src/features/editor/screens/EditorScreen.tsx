@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Page, Heading, Text, Button, TextField, Stack, Inline, Async } from "../../../ui";
 import { BulkEditDialog } from "../BulkEditDialog";
+import { EditorTools, type HermesAbilities } from "../EditorTools";
 import {
   FIELD_LABELS,
   applyChanges,
@@ -34,6 +35,11 @@ import {
   type EditorChanges,
   type EditorField,
 } from "../api/editor";
+
+interface EditorLibraries {
+  libraries: LibraryOption[];
+  hermes: HermesAbilities;
+}
 
 interface LibraryOption {
   id: string;
@@ -165,7 +171,7 @@ const FILTERS = [
 export function EditorScreen() {
   const libraries = useQuery({
     queryKey: ["editor", "libraries"],
-    queryFn: async (): Promise<LibraryOption[]> => {
+    queryFn: async (): Promise<EditorLibraries> => {
       const [settings, response] = await Promise.all([
         fetch("/api/settings", { credentials: "include" }).then((result) => result.json()),
         fetch("/api/libraries", { credentials: "include" }),
@@ -179,15 +185,24 @@ export function EditorScreen() {
       );
       const body = (await response.json()) as { libraries?: Omit<LibraryOption, "sourceType">[] } | Omit<LibraryOption, "sourceType">[];
       const list = Array.isArray(body) ? body : (body.libraries ?? []);
-      return list
-        .filter((library) => PUBLICATION_KINDS.includes(library.kind))
-        .map((library) => ({ ...library, sourceType: sourceTypes.get(library.id) ?? "filesystem" }));
+      const raw = (settings as { hermes?: { helper_url?: string; helper_model?: string; features?: Record<string, boolean> } }).hermes ?? {};
+      const ability = (name: string) => raw.features?.[name] !== false;
+      return {
+        libraries: list
+          .filter((library) => PUBLICATION_KINDS.includes(library.kind))
+          .map((library) => ({ ...library, sourceType: sourceTypes.get(library.id) ?? "filesystem" })),
+        hermes: {
+          helper: (raw.helper_url ?? "").trim() !== "" && (raw.helper_model ?? "").trim() !== "",
+          isbn: ability("isbn"),
+          match: ability("match"),
+        },
+      };
     },
     staleTime: 5 * 60_000,
   });
 
   const [chosenLibrary, setChosenLibrary] = useState<string | undefined>(undefined);
-  const libraryId = chosenLibrary ?? libraries.data?.[0]?.id;
+  const libraryId = chosenLibrary ?? libraries.data?.libraries[0]?.id;
 
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -270,7 +285,8 @@ export function EditorScreen() {
   }, [optional, order]);
   const focus = books[cursor.row] ?? books[0];
 
-  const chosen = libraries.data?.find((library) => library.id === libraryId);
+  const chosen = libraries.data?.libraries.find((library) => library.id === libraryId);
+  const hermes: HermesAbilities = libraries.data?.hermes ?? { helper: false, isbn: false, match: false };
   const editable = editableFieldsFor(chosen?.sourceType ?? "filesystem");
   const calibreOwned = chosen?.sourceType === "calibre";
   const pending = changeCount(changes) + resets.length;
@@ -513,12 +529,12 @@ export function EditorScreen() {
         </Stack>
 
         <Async query={libraries}>
-          {(options) =>
-            options.length === 0 ? (
+          {(data) =>
+            data.libraries.length === 0 ? (
               <Text muted>No book libraries yet — add a folder of books first.</Text>
             ) : (
               <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-8)" }}>
-                {options.map((library) => {
+                {data.libraries.map((library) => {
                   const active = library.id === libraryId;
                   return (
                     <button
@@ -598,6 +614,18 @@ export function EditorScreen() {
         <Text size="11" muted>
           Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range
         </Text>
+
+        {libraryId !== undefined && all.data !== undefined && (
+          <EditorTools
+            libraryId={libraryId}
+            books={books}
+            selected={selected}
+            editable={editable}
+            hermes={hermes}
+            onStage={(incoming) => setChanges((current) => mergeChanges(current, incoming))}
+            refetch={all.refetch}
+          />
+        )}
 
         {showColumns && (
           <Inline gap={12} wrap>

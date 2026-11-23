@@ -14,6 +14,17 @@
 import { z } from "zod";
 import { request } from "../../../lib/http";
 
+/** A candidate from the metadata provider, as the server sends it (enrichment.Suggestion plus a score). */
+export interface EditorMatch {
+  title: string;
+  authors: string[];
+  year: number;
+  overview: string;
+  provider: string;
+  providerId: string;
+  score: number;
+}
+
 export interface EditorBook {
   id: string;
   title: string;
@@ -44,7 +55,7 @@ export interface EditorBook {
   pages: number;
   isbnFound: string;
   isbnNote: string;
-  match: { title: string; score: number } | undefined;
+  match: EditorMatch | undefined;
   matchClear: boolean;
   matchNote: string;
   hardcover: string;
@@ -77,7 +88,18 @@ const bookSchema = z.looseObject({
   pages: z.number().nullable().optional(),
   isbn_found: z.string().nullable().optional(),
   isbn_note: z.string().nullable().optional(),
-  match: z.looseObject({ title: z.string().optional(), score: z.number().optional() }).nullable().optional(),
+  match: z
+    .looseObject({
+      title: z.string().optional(),
+      authors: z.array(z.string()).nullable().optional(),
+      year: z.number().nullable().optional(),
+      overview: z.string().nullable().optional(),
+      provider: z.string().nullable().optional(),
+      provider_id: z.string().nullable().optional(),
+      score: z.number().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
   match_clear: z.boolean().nullable().optional(),
   match_note: z.string().nullable().optional(),
   hardcover: z.string().nullable().optional(),
@@ -251,7 +273,18 @@ export async function fetchEditorBooks(query: EditorQuery): Promise<EditorPage> 
       pages: book.pages ?? 0,
       isbnFound: book.isbn_found ?? "",
       isbnNote: book.isbn_note ?? "",
-      match: book.match === null || book.match === undefined ? undefined : { title: book.match.title ?? "", score: book.match.score ?? 0 },
+      match:
+        book.match === null || book.match === undefined
+          ? undefined
+          : {
+              title: book.match.title ?? "",
+              authors: book.match.authors ?? [],
+              year: book.match.year ?? 0,
+              overview: book.match.overview ?? "",
+              provider: book.match.provider ?? "",
+              providerId: book.match.provider_id ?? "",
+              score: book.match.score ?? 0,
+            },
       matchClear: book.match_clear === true,
       matchNote: book.match_note ?? "",
       hardcover: book.hardcover ?? "",
@@ -412,6 +445,112 @@ export function mergeChanges(base: EditorChanges, incoming: EditorChanges): Edit
     next[book] = { ...(next[book] ?? {}), ...fields };
   }
   return next;
+}
+
+/** "isbn:123, hardcover:abc" with one scheme replaced or added; the other identifiers survive. */
+export function identifierWith(existing: string, scheme: string, value: string): string {
+  const parts = existing
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .filter((part) => !part.toLowerCase().startsWith(`${scheme.toLowerCase()}:`));
+  if (value !== "") parts.push(`${scheme}:${value}`);
+  return parts.join(", ");
+}
+
+/** Does the book already carry an ISBN in its identifiers? */
+export function isbnOf(book: EditorBook): string {
+  for (const part of book.identifiers.split(",")) {
+    const [scheme, value] = part.split(":");
+    if (scheme !== undefined && scheme.trim().toLowerCase() === "isbn" && (value ?? "").trim() !== "") return (value ?? "").trim();
+  }
+  return "";
+}
+
+/** What taking a certain match does to one book: fill the fields it has nothing in, and add the link. Never replaces a
+ *  value the book already says — that is the difference between "Use matches" and rewriting metadata. */
+export function matchFill(book: EditorBook, editable: readonly EditorField[]): Partial<Record<EditorField, string>> {
+  const match = book.match;
+  if (match === undefined || !book.matchClear) return {};
+  const fields: Partial<Record<EditorField, string>> = {};
+  const take = (field: EditorField, from: string, to: string) => {
+    if (!editable.includes(field)) return;
+    if (to !== "" && to !== from && from === "") fields[field] = to;
+  };
+  take("title", book.title, match.title);
+  take("authors", book.authors.join(" & "), match.authors.join(" & "));
+  take("published", yearOf(book.published), match.year > 0 ? String(match.year) : "");
+  take("description", book.description, match.overview);
+  if (editable.includes("identifiers") && match.providerId !== "" && /hardcover/i.test(match.provider)) {
+    const identifiers = identifierWith(book.identifiers, "hardcover", match.providerId);
+    if (identifiers !== book.identifiers) fields.identifiers = identifiers;
+  }
+  return fields;
+}
+
+/** Bulk "Use clear matches": every book with a certain match, as pending edits. */
+export function matchFills(books: EditorBook[], editable: readonly EditorField[]): EditorChanges {
+  const next: EditorChanges = {};
+  for (const book of books) {
+    const fields = matchFill(book, editable);
+    if (Object.keys(fields).length > 0) next[book.id] = fields;
+  }
+  return next;
+}
+
+/** Bulk "Use found ISBNs": only books that have none and were given one by the Find ISBNs job. */
+export function isbnFills(books: EditorBook[], editable: readonly EditorField[]): EditorChanges {
+  if (!editable.includes("identifiers")) return {};
+  const next: EditorChanges = {};
+  for (const book of books) {
+    if (book.isbnFound === "" || isbnOf(book) !== "") continue;
+    next[book.id] = { identifiers: identifierWith(book.identifiers, "isbn", book.isbnFound) };
+  }
+  return next;
+}
+
+// ---- background jobs (Find ISBNs, Find matches, the AI asks) ----
+export type EditorTool = "isbn" | "isbn-ask" | "matches" | "match-ask" | "check" | "count";
+
+export interface JobState {
+  status: "idle" | "queued" | "running" | "ready" | "failed" | "canceled";
+  current: number;
+  total: number;
+  message: string;
+  error: string;
+}
+
+const jobSchema = z.looseObject({
+  status: z.string().optional(),
+  current: z.number().nullable().optional(),
+  total: z.number().nullable().optional(),
+  message: z.string().nullable().optional(),
+  error: z.string().nullable().optional(),
+});
+
+function jobPath(tool: EditorTool): string {
+  return `/api/metadata/editor/${tool}`;
+}
+
+/** Start a job on the selection (ids) or the whole library (no ids). It keeps running if this page closes. */
+export async function startJob(libraryId: string, tool: EditorTool, ids: string[]): Promise<void> {
+  await request<unknown>(jobPath(tool), { method: "POST", body: { library: libraryId, ids } });
+}
+
+export async function jobState(libraryId: string, tool: EditorTool): Promise<JobState> {
+  const raw = jobSchema.parse(await request<unknown>(`${jobPath(tool)}?library=${encodeURIComponent(libraryId)}`));
+  const status = raw.status ?? "idle";
+  return {
+    status: (["idle", "queued", "running", "ready", "failed", "canceled"].includes(status) ? status : "idle") as JobState["status"],
+    current: raw.current ?? 0,
+    total: raw.total ?? 0,
+    message: raw.message ?? "",
+    error: raw.error ?? "",
+  };
+}
+
+export async function stopJob(libraryId: string, tool: EditorTool): Promise<void> {
+  await request<unknown>(`${jobPath(tool)}?library=${encodeURIComponent(libraryId)}`, { method: "DELETE" });
 }
 
 /** Which rows to draw for a box scrolled `scrollTop` pixels down and `viewport` pixels tall, plus blank space above and
