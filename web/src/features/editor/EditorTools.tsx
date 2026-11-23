@@ -141,7 +141,17 @@ export function EditorTools({
       setJob(state);
       if (state.status === "ready" || state.status === "failed" || state.status === "canceled" || state.status === "idle") {
         const label = TOOLS.find((tool) => tool.id === running)?.label ?? "The tool";
-        setSummary(state.error !== "" ? state.error : state.message !== "" ? state.message : `${label} finished.`);
+        // A stopped job's last message is the book it was in the middle of, which reads like it is still running.
+        const stopped = state.status === "canceled";
+        setSummary(
+          stopped
+            ? `Stopped after ${state.current} of ${state.total}. What was found is kept, and starting again carries on.`
+            : state.error !== ""
+              ? state.error
+              : state.message !== ""
+                ? state.message
+                : `${label} finished.`,
+        );
         setRunning(undefined);
         await refetch();
         return;
