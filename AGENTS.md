@@ -16,6 +16,9 @@ plan §0.
 
 ## Layout
 
+The React app (`web/`, built into `internal/web/static/next/`) is served from `/` since the 23 Nov 2026 cutover; the
+retired legacy shell is at `/legacy`, and `/next/…` 308s to the new path. The reader, pairing and login stay server pages.
+
 | Path | What lives there |
 |---|---|
 | `cmd/mochil` | server entrypoint |

@@ -182,6 +182,15 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
   candidates, nothing applied. The batch matcher stays for scripts only.
   Verified live: pencil on *Meet the Parents*, panel shows "Now pointing at Meet the Parents (2000)" and TMDB
   candidates with years and overviews.
+- **23 Nov 2026 — cutover: the new app owns `/`.** The React app is the default at the root; the retired shell answers
+  under `/legacy` (its index plus the spreadsheet editor, managed import and the legacy chat). `/next/…` is a 308 to the
+  same path without the prefix, old `#/fragment` URLs are turned into paths before React mounts, and `/assets/…` now
+  serves the new build's content-hashed files first and the legacy pages' own files second. Dead ends go to the app's
+  own Not-found screen; a path that names a file keeps the branded server 404. The reader (`/reader/…`), pairing
+  (`/pair`), login/setup, OPDS and every API route are untouched. The service worker needed no kill switch: its
+  navigation handler was already network-first, so `/` cannot be pinned to the retired shell. Verified live: `/`,
+  `/library`, `/editor` (the new one), `/legacy`, `/legacy/editor`, `/pair`, `/reader/…`, `/next/library` → `/library`,
+  and a hashed asset all answer correctly.
 - **Legacy retirement — the editor is out of the way now; the reader stays on purpose.** The spreadsheet editor was
   ported to `/next/editor` (Phases A–F in `docs/editor-plan.md`: virtualized grid, keyboard, the full column set, bulk
   edit, resizable/reorderable columns, bulk find→use metadata with the AI asks, collections, move-or-copy, and an entry
