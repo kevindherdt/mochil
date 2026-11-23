@@ -48,7 +48,16 @@ export function LibrariesScreen() {
             <Text size="12" muted>
               Correcting the metadata of many books at once?
             </Text>
-            <Link to="/editor" style={{ fontSize: "var(--font-size-12)", color: "var(--color-accent)" }}>
+            <Link
+              to="/editor"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                minHeight: "var(--space-24)",
+                fontSize: "var(--font-size-12)",
+                color: "var(--color-accent)",
+              }}
+            >
               Open the metadata editor
             </Link>
           </Inline>

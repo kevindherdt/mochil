@@ -7,8 +7,9 @@
 //   - it renders *inside* the shell, so the dock/sidebar are still there and the person can leave in one tap;
 //   - it echoes the path they asked for. A stale bookmark is the usual reason to land here (the legacy app used
 //     `/#/…` hash URLs), and seeing the path is how someone recognises which bookmark it is.
-import { Link, useRouterState } from "@tanstack/react-router";
-import { Page, Stack, Heading, Text, Button } from "../ui";
+import { useRouterState } from "@tanstack/react-router";
+import { Page, Stack, Heading, Text } from "../ui";
+import { LinkButton } from "../ui/LinkButton";
 
 export function NotFoundScreen() {
   const path = useRouterState({ select: (state) => state.location.pathname });
@@ -22,9 +23,7 @@ export function NotFoundScreen() {
           there instead.
         </Text>
         <div>
-          <Link to="/library" style={{ textDecoration: "none" }}>
-            <Button variant="primary">Go to the library</Button>
-          </Link>
+          <LinkButton to="/library">Go to the library</LinkButton>
         </div>
       </Stack>
     </Page>

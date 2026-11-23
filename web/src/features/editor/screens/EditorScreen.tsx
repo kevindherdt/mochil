@@ -1054,6 +1054,11 @@ function HeaderCell({
           cursor: "pointer",
           flex: 1,
           minWidth: 0,
+          // The header row is 34px tall, but `all: unset` left the button at its text height (17px), so the thing you
+          // aim at is half the space it looks like it fills.
+          display: "flex",
+          alignItems: "center",
+          minHeight: "var(--space-24)",
           fontSize: "var(--font-size-11)",
           color: active ? "var(--color-accent)" : "var(--color-text-muted, inherit)",
           textAlign: column.num === true ? "right" : "left",
