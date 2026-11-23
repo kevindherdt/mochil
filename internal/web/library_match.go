@@ -21,12 +21,18 @@ type matchCandidate struct {
 }
 
 // forList returns the candidate as a list row should carry it: the blurb only when it is the only description there is.
+//
+// The value can be in either place: a candidate built right now has it on the embedded suggestion, and one that came
+// back from the on-disk cache has it on this struct's own field, because that is the field JSON writes. Read both
+// before clearing, or the second shape silently loses every blurb.
 func (c *matchCandidate) forList(row *editorRow) *matchCandidate {
-	// Cleared first, because a candidate that came back from the on-disk cache already carries its own copy in this
-	// field — leaving it set was the bug the first version shipped with.
+	blurb := c.Overview
+	if blurb == "" {
+		blurb = c.Suggestion.Overview
+	}
 	c.Overview = ""
 	if row.Description == "" {
-		c.Overview = c.Suggestion.Overview
+		c.Overview = blurb
 	}
 	return c
 }

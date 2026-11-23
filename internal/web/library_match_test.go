@@ -21,11 +21,18 @@ func TestMatchOverviewOnlyTravelsWhenItIsTheOnlyDescription(t *testing.T) {
 		t.Errorf("a book with no description must keep the blurb, it is what staging a match fills in; got %q", got)
 	}
 
-	// A candidate that came back from the on-disk cache carries its own copy of the blurb in this field, so "only set
-	// it when it is needed" is not enough — it has to be cleared for a book that already has a description.
-	cached := matchCandidate{Suggestion: enrichment.Suggestion{Title: "Dune", Overview: "A long blurb about sand."}, Score: 0.9}
+	// A candidate that came back from the on-disk cache holds its blurb on this struct's own field (that is where JSON
+	// writes it), with the embedded one empty. Both shapes must behave the same: dropped when the book has its own
+	// description, kept when it does not — otherwise the books that most need a blurb, the ones with no description,
+	// are exactly the ones that lose it.
+	cached := matchCandidate{Score: 0.9}
 	cached.Overview = "A long blurb about sand."
 	if got := cached.forList(&editorRow{Description: "What the book file says."}).Overview; got != "" {
 		t.Errorf("a cached candidate leaked its blurb onto a book that has a description: %q", got)
+	}
+	cachedAgain := matchCandidate{Score: 0.9}
+	cachedAgain.Overview = "A long blurb about sand."
+	if got := cachedAgain.forList(&editorRow{}).Overview; got != "A long blurb about sand." {
+		t.Errorf("a cached candidate lost the blurb for a book with no description: %q", got)
 	}
 }
