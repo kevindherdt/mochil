@@ -110,9 +110,15 @@ export function BookDetailScreen() {
                   </Text>
                 </Stack>
               </Inline>
-              <a href={`${book.read_url}?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}>
-                <Button variant="primary">Read</Button>
-              </a>
+              {/* The new reader, not the legacy page: `/next/read/...` mounts the same Readium navigator inside this
+                  shell, and `?return` brings Back here instead of into the library. */}
+              <Inline gap={8}>
+                <a
+                  href={`/next/read/${encodeURIComponent(book.library_id)}/${encodeURIComponent(book.id)}?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                >
+                  <Button variant="primary">Read</Button>
+                </a>
+              </Inline>
               {book.description !== undefined && (
                 <Text size="14">{htmlToText(book.description)}</Text>
               )}

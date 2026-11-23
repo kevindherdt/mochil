@@ -1,0 +1,218 @@
+// features/library/screens/ReaderScreen.tsx — reading a book inside /next.
+//
+// This is the piece that kept the legacy UI alive: `/next`'s Read button used to hand off to `reader-readium.html`, so
+// "the old UI is still there" was true for exactly one thing — the book you were reading. The engine itself is fine and
+// stays: the server already serves a Readium Web Publication Manifest at /api/readium/<lib>/<id>/ and the vendored
+// Readium navigator at /assets/vendor/readium/readium.js. What was legacy was the *page* around it (its own header, TOC,
+// settings sheet, sync code, all hand-written DOM). This mounts the same navigator inside the new shell instead.
+//
+// Deliberately stage 1, and it says so rather than pretending: page turning, resume, progress sync and "back" work.
+// The table of contents, reader settings (fonts, themes, margins), search and narration are the next stages — the
+// legacy reader keeps those until they are ported, so nothing is lost in the meantime.
+//
+// The Readium module is loaded at runtime with a `@vite-ignore` dynamic import: it is a vendored ES module the server
+// serves, not an npm dependency, and bundling it into the entry chunk would blow the 170 kB budget on its own.
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams, useRouter, useSearch } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import { Text } from "../../../ui";
+
+/** The parts of the vendored Readium build this screen uses. Typed here rather than as `any` so a rename in the
+ *  vendored bundle shows up as a type error instead of a blank page. */
+interface ReadiumLocator {
+  href?: string;
+  locations?: { totalProgression?: number; progression?: number };
+}
+
+interface ReadiumNavigator {
+  load: () => Promise<void>;
+  go: (locator: ReadiumLocator, animated?: boolean) => Promise<boolean | void> | void;
+  currentLocator?: ReadiumLocator;
+}
+
+interface ReadiumManifest {
+  metadata?: { title?: unknown };
+  readingOrder?: { links?: { href?: string }[] };
+  setSelfLink?: (url: string) => void;
+}
+
+interface ReadiumModule {
+  EpubNavigator: new (
+    element: HTMLElement,
+    publication: unknown,
+    callbacks: { positionChanged?: (locator: ReadiumLocator) => void },
+  ) => ReadiumNavigator;
+  Manifest: { deserialize: (json: unknown) => ReadiumManifest | undefined };
+  Publication: new (options: { manifest: ReadiumManifest; fetcher: unknown }) => unknown;
+  HttpFetcher: new (headers?: unknown, baseUrl?: string) => unknown;
+}
+
+const DEVICE_KEY = "mochil-device-id";
+
+function deviceId(): string {
+  try {
+    const existing = localStorage.getItem(DEVICE_KEY);
+    if (existing !== null && existing !== "") return existing;
+    const created = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(DEVICE_KEY, created);
+    return created;
+  } catch {
+    return "web-reader";
+  }
+}
+
+function titleOf(manifest: ReadiumManifest): string {
+  const raw = manifest.metadata?.title;
+  if (typeof raw === "string") return raw;
+  if (typeof raw === "object" && raw !== null && "getTranslation" in raw) {
+    const translate = (raw as { getTranslation?: (language: string) => string }).getTranslation;
+    if (typeof translate === "function") return translate.call(raw, "en");
+  }
+  return "Reading";
+}
+
+export function ReaderScreen() {
+  const { libraryId, itemId } = useParams({ strict: false }) as { libraryId?: string; itemId?: string };
+  const search = useSearch({ strict: false }) as { return?: string };
+  const navigate = useNavigate();
+  const router = useRouter();
+  const host = useRef<HTMLDivElement | null>(null);
+  const [title, setTitle] = useState("Reading");
+  const [fraction, setFraction] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  // Where "back" goes: the caller passes ?return=<path> (the book's own detail page), which is what keeps a reader
+  // from dropping someone into the library instead of back where they were.
+  const returnTo = search.return;
+
+  useEffect(() => {
+    if (libraryId === undefined || itemId === undefined || host.current === null) return undefined;
+    let navigator: ReadiumNavigator | undefined;
+    let cancelled = false;
+    let saveTimer: number | undefined;
+    const device = deviceId();
+
+    async function save(position: ReadiumLocator) {
+      const value = position.locations?.totalProgression ?? position.locations?.progression ?? 0;
+      await fetch(`/api/reading/${encodeURIComponent(libraryId!)}/${encodeURIComponent(itemId!)}`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cfi: "", fraction: value, device_id: device, device_name: navigator?.constructor?.name ?? "Web reader" }),
+      }).catch(() => undefined);
+    }
+
+    async function boot() {
+      try {
+        const moduleUrl = "/assets/vendor/readium/readium.js?v=2";
+        const readium = (await import(/* @vite-ignore */ moduleUrl)) as unknown as ReadiumModule;
+        const base = `${location.origin}/api/readium/${encodeURIComponent(libraryId!)}/${encodeURIComponent(itemId!)}/`;
+        const response = await fetch(`${base}manifest.json`, { credentials: "include" });
+        if (!response.ok) throw new Error("This book cannot be opened.");
+        const json: unknown = await response.json();
+        const manifest = readium.Manifest.deserialize(json);
+        if (manifest === undefined) throw new Error("The book manifest is invalid.");
+        manifest.setSelfLink?.(`${base}manifest.json`);
+        if (cancelled || host.current === null) return;
+        setTitle(titleOf(manifest));
+
+        const publication = new readium.Publication({ manifest, fetcher: new readium.HttpFetcher(undefined, base) });
+        navigator = new readium.EpubNavigator(host.current, publication, {
+          positionChanged(locator) {
+            const value = locator.locations?.totalProgression ?? locator.locations?.progression ?? 0;
+            setFraction(value);
+            // Debounced: a page turn is not worth a request, but stopping mid-chapter must not lose the place either.
+            window.clearTimeout(saveTimer);
+            saveTimer = window.setTimeout(() => void save(locator), 1500);
+          },
+        });
+        await navigator.load();
+        if (cancelled) return;
+
+        // Resume where the server says this account left off. `totalProgression` is accepted by the navigator's `go`,
+        // which is what lets one number address a place in a book regardless of how the file is split into chapters.
+        const stored = await fetch(`/api/reading/${encodeURIComponent(libraryId!)}/${encodeURIComponent(itemId!)}`, {
+          credentials: "include",
+        })
+          .then((result) => (result.ok ? (result.json() as Promise<{ fraction?: number }>) : undefined))
+          .catch(() => undefined);
+        const resumeAt = stored?.fraction ?? 0;
+        if (resumeAt > 0.001) {
+          const first = manifest.readingOrder?.links?.[0]?.href ?? "";
+          await navigator.go({ href: first, locations: { totalProgression: resumeAt } }, false);
+          setFraction(resumeAt);
+        }
+      } catch (caught) {
+        if (cancelled) return;
+        setError(caught instanceof Error ? caught.message : "This book cannot be opened.");
+      }
+    }
+
+    void boot();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(saveTimer);
+      // Leaving is the one save that must not be lost to a debounce.
+      const position = navigator?.currentLocator;
+      if (position !== undefined) void save(position);
+    };
+  }, [libraryId, itemId]);
+
+  const goBack = () => {
+    // `?return` is the book's own detail page; without it, the browser's own history is the honest answer.
+    if (returnTo !== undefined && returnTo.startsWith("/")) void navigate({ to: returnTo });
+    else router.history.back();
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "var(--space-12)",
+          padding: "10px 16px",
+          borderBottom: "1px solid var(--color-line)",
+          flexShrink: 0,
+        }}
+      >
+        <button
+          type="button"
+          onClick={goBack}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "var(--space-4)",
+            padding: "6px 12px",
+            border: "1px solid var(--color-line)",
+            borderRadius: "var(--radius-pill)",
+            background: "var(--color-surface)",
+            color: "var(--color-text)",
+            font: "inherit",
+            cursor: "pointer",
+          }}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Back</span>
+        </button>
+        <div style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          <Text size="14">{title}</Text>
+        </div>
+        <Text size="11" muted>
+          {fraction > 0 ? `${Math.round(fraction * 100)}%` : ""}
+        </Text>
+      </div>
+
+      {error !== null ? (
+        <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: "var(--space-8)" }}>
+          <Text size="14">{error}</Text>
+          <Text size="12" muted>
+            The reading position and the file are untouched. Try again, or open it from the library.
+          </Text>
+        </div>
+      ) : (
+        <div ref={host} style={{ flex: 1, minHeight: 0, overflow: "hidden" }} />
+      )}
+    </div>
+  );
+}

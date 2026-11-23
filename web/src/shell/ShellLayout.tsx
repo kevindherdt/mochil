@@ -11,7 +11,8 @@ import { MiniPlayer } from "../features/player/MiniPlayer";
 
 export function ShellLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const bare = pathname.startsWith("/play/");
+  // The player and the reader own the whole viewport; everything else shares it with the dock.
+  const bare = pathname.startsWith("/play/") || pathname.startsWith("/read/");
   return (
     <AppShell player={bare ? undefined : <MiniPlayer />} bare={bare}>
       <Outlet />
