@@ -25,6 +25,7 @@ export interface EditorBook {
   publisher: string;
   published: string;
   language: string;
+  /** Already stars, 0–5: the server divides the stored 0–10 before sending. Never halve it again. */
   rating: number;
   description: string;
   identifiers: string;
@@ -34,6 +35,20 @@ export interface EditorBook {
   edited: boolean;
   issues: string[];
   custom: Record<string, string>;
+  // Read-only columns, straight from the server's row (see references/api.md).
+  collections: string[];
+  /** 0–1. */
+  progress: number;
+  /** 0 means "not counted yet", not "zero words". */
+  words: number;
+  pages: number;
+  isbnFound: string;
+  isbnNote: string;
+  match: { title: string; score: number } | undefined;
+  matchClear: boolean;
+  matchNote: string;
+  hardcover: string;
+  hardcoverNote: string;
 }
 
 const bookSchema = z.looseObject({
@@ -56,6 +71,17 @@ const bookSchema = z.looseObject({
   edited: z.boolean().optional(),
   issues: z.array(z.string()).nullable().optional(),
   custom: z.record(z.string(), z.string()).nullable().optional(),
+  collections: z.array(z.string()).nullable().optional(),
+  progress: z.number().nullable().optional(),
+  words: z.number().nullable().optional(),
+  pages: z.number().nullable().optional(),
+  isbn_found: z.string().nullable().optional(),
+  isbn_note: z.string().nullable().optional(),
+  match: z.looseObject({ title: z.string().optional(), score: z.number().optional() }).nullable().optional(),
+  match_clear: z.boolean().nullable().optional(),
+  match_note: z.string().nullable().optional(),
+  hardcover: z.string().nullable().optional(),
+  hardcover_note: z.string().nullable().optional(),
 });
 
 const columnSchema = z.looseObject({
@@ -130,6 +156,13 @@ export function yearOf(published: string): string {
   const year = match[1] ?? "";
   // The server writes Go's zero date for a book with no publication date; "0101" is not a year anyone wants to see.
   return Number(year) < 1000 ? "" : year;
+}
+
+/** The server's sort key for a column — not always the field name ("author", "number"). See library_editor_sort.go. */
+export function sortKeyFor(column: string): string {
+  if (column === "authors") return "author";
+  if (column === "series_index") return "number";
+  return column;
 }
 
 /** A book's editable value for one field, in the form the field displays and round-trips (authors with " & "). */
@@ -212,6 +245,17 @@ export async function fetchEditorBooks(query: EditorQuery): Promise<EditorPage> 
       edited: book.edited === true,
       issues: book.issues ?? [],
       custom: book.custom ?? {},
+      collections: book.collections ?? [],
+      progress: book.progress ?? 0,
+      words: book.words ?? 0,
+      pages: book.pages ?? 0,
+      isbnFound: book.isbn_found ?? "",
+      isbnNote: book.isbn_note ?? "",
+      match: book.match === null || book.match === undefined ? undefined : { title: book.match.title ?? "", score: book.match.score ?? 0 },
+      matchClear: book.match_clear === true,
+      matchNote: book.match_note ?? "",
+      hardcover: book.hardcover ?? "",
+      hardcoverNote: book.hardcover_note ?? "",
     })),
   };
 }

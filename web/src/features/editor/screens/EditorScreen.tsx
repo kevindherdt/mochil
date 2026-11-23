@@ -24,6 +24,7 @@ import {
   previewChanges,
   setOnBooks,
   undoChanges,
+  sortKeyFor,
   valueOf,
   yearOf,
   windowFor,
@@ -45,25 +46,95 @@ const PUBLICATION_KINDS = ["books", "comics", "manga", "mixed"];
 const ROW_HEIGHT = 34;
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
 
+type ColumnId =
+  | EditorField
+  | "rating"
+  | "format"
+  | "collections"
+  | "progress"
+  | "words"
+  | "pages"
+  | "isbn_found"
+  | "match"
+  | "hardcover"
+  | "status"
+  | "path";
+
 interface Column {
-  field: EditorField;
+  id: ColumnId;
   label: string;
   width: string;
+  /** Present when the column can be written; absent means the cell is read-only. */
+  field?: EditorField;
   /** Optional columns start hidden, like Calibre's default view. */
   optional?: boolean;
+  num?: boolean;
 }
 
 const COLUMNS: Column[] = [
-  { field: "title", label: "Title", width: "minmax(200px, 2fr)" },
-  { field: "authors", label: "Authors", width: "minmax(150px, 1.4fr)" },
-  { field: "series", label: "Series", width: "minmax(130px, 1.2fr)" },
-  { field: "series_index", label: "#", width: "52px" },
-  { field: "published", label: "Year", width: "64px" },
-  { field: "publisher", label: "Publisher", width: "minmax(110px, 1fr)" },
-  { field: "tags", label: "Tags", width: "minmax(120px, 1fr)", optional: true },
-  { field: "language", label: "Language", width: "80px", optional: true },
-  { field: "identifiers", label: "Identifiers", width: "minmax(120px, 1fr)", optional: true },
+  { id: "title", label: "Title", width: "minmax(200px, 2fr)", field: "title" },
+  { id: "authors", label: "Authors", width: "minmax(150px, 1.4fr)", field: "authors" },
+  { id: "series", label: "Series", width: "minmax(130px, 1.2fr)", field: "series" },
+  { id: "series_index", label: "#", width: "52px", field: "series_index", num: true },
+  { id: "published", label: "Year", width: "64px", field: "published" },
+  { id: "publisher", label: "Publisher", width: "minmax(110px, 1fr)", field: "publisher" },
+  { id: "format", label: "Format", width: "72px" },
+  { id: "status", label: "Status", width: "160px" },
+  { id: "tags", label: "Tags", width: "minmax(120px, 1fr)", field: "tags", optional: true },
+  { id: "language", label: "Language", width: "80px", field: "language", optional: true },
+  { id: "rating", label: "Rating", width: "72px", optional: true, num: true },
+  { id: "identifiers", label: "Identifiers", width: "minmax(120px, 1fr)", field: "identifiers", optional: true },
+  { id: "collections", label: "Collections", width: "minmax(110px, 1fr)", optional: true },
+  { id: "progress", label: "Progress", width: "76px", optional: true, num: true },
+  { id: "words", label: "Words", width: "76px", optional: true, num: true },
+  { id: "pages", label: "Pages", width: "64px", optional: true, num: true },
+  { id: "isbn_found", label: "Found ISBN", width: "120px", optional: true },
+  { id: "match", label: "Match", width: "minmax(130px, 1fr)", optional: true },
+  { id: "hardcover", label: "Hardcover", width: "110px", optional: true },
+  { id: "path", label: "File", width: "minmax(140px, 1.2fr)", optional: true },
 ];
+
+// How each Hardcover state reads; the note behind it is the cell's tooltip.
+const HARDCOVER_TEXT: Record<string, string> = {
+  synced: "Synced",
+  doubt: "Check match",
+  linked: "Linked",
+  nomatch: "Not on Hardcover",
+  ignored: "Left out",
+};
+
+/** What a read-only cell shows. Editable columns go through valueOf instead. */
+function readOnlyText(book: EditorBook, id: ColumnId): { text: string; title: string } {
+  switch (id) {
+    case "format":
+      return { text: book.format.toUpperCase(), title: book.format };
+    case "collections": {
+      const joined = book.collections.join(", ");
+      return { text: joined, title: joined };
+    }
+    case "progress":
+      return { text: book.progress >= 1 ? "Finished" : book.progress > 0 ? `${Math.max(1, Math.round(book.progress * 100))}%` : "", title: "" };
+    case "words":
+      return { text: book.words > 0 ? book.words.toLocaleString() : "", title: book.words > 0 ? `${book.words} words` : "not counted yet" };
+    case "pages":
+      return { text: book.pages > 0 ? String(book.pages) : "", title: book.pages > 0 ? `about ${book.pages} pages` : "not counted yet" };
+    case "isbn_found":
+      return { text: book.isbnFound, title: book.isbnNote };
+    case "match":
+      return book.match === undefined
+        ? { text: "", title: book.matchNote }
+        : { text: `${book.match.title} · ${Math.round(Math.max(0, Math.min(1, book.match.score)) * 100)}%${book.matchClear ? "" : " ?"}`, title: book.matchNote };
+    case "hardcover":
+      return { text: HARDCOVER_TEXT[book.hardcover] ?? "", title: book.hardcoverNote };
+    case "rating":
+      // The row's rating is already stars (0–5); the server divided the stored 0–10 before sending.
+      return { text: book.rating > 0 ? "★".repeat(Math.round(book.rating)) : "", title: book.rating > 0 ? `${book.rating} of 5` : "unrated" };
+    case "path":
+      return { text: book.path, title: book.path };
+    default:
+      return { text: "", title: "" };
+  }
+}
 
 const FILTERS = [
   { value: "", label: "All books" },
@@ -101,9 +172,9 @@ export function EditorScreen() {
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<EditorField>("title");
+  const [sort, setSort] = useState("title");
   const [dir, setDir] = useState<"asc" | "desc">("asc");
-  const [optional, setOptional] = useState<EditorField[]>([]);
+  const [optional, setOptional] = useState<ColumnId[]>([]);
   const [showColumns, setShowColumns] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string | undefined>(undefined);
@@ -150,7 +221,7 @@ export function EditorScreen() {
   });
 
   const books = useMemo(() => all.data?.items ?? [], [all.data]);
-  const columns = useMemo(() => COLUMNS.filter((column) => !column.optional || optional.includes(column.field)), [optional]);
+  const columns = useMemo(() => COLUMNS.filter((column) => !column.optional || optional.includes(column.id)), [optional]);
   const focus = books[cursor.row] ?? books[0];
 
   const chosen = libraries.data?.find((library) => library.id === libraryId);
@@ -193,10 +264,13 @@ export function EditorScreen() {
     setEditing(undefined);
   }
 
-  function toggleSort(field: EditorField) {
-    if (sort === field) setDir(dir === "asc" ? "desc" : "asc");
+  const sortKeyOf = (column: Column) => (column.field !== undefined ? sortKeyFor(column.field) : column.id);
+
+  function toggleSort(column: Column) {
+    const key = sortKeyOf(column);
+    if (sort === key) setDir(dir === "asc" ? "desc" : "asc");
     else {
-      setSort(field);
+      setSort(key);
       setDir("asc");
     }
     setScrollTop(0);
@@ -284,12 +358,14 @@ export function EditorScreen() {
     function onKeyDown(event: KeyboardEvent) {
       const state = handlers.current;
       if (state.editing !== undefined || state.preview !== undefined) return;
-      const target = event.target as HTMLElement | null;
-      if (target !== null && target.closest("input,select,textarea,button")) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest("input,select,textarea,button")) return;
       const moves: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
       const move = moves[event.key];
       const book = state.books[state.cursor.row];
       const column = state.columns[state.cursor.col];
+      // Read-only columns have no field, so Enter and type-to-edit have nothing to open on them.
+      const field = column?.field;
       if (move !== undefined) {
         event.preventDefault();
         setCursor((current) => ({
@@ -298,9 +374,9 @@ export function EditorScreen() {
         }));
         return;
       }
-      if ((event.key === "Enter" || event.key === "F2") && book !== undefined && column !== undefined) {
+      if ((event.key === "Enter" || event.key === "F2") && book !== undefined && field !== undefined) {
         event.preventDefault();
-        if (state.editable.includes(column.field)) state.startEditing(book, column.field);
+        if (state.editable.includes(field)) state.startEditing(book, field);
         return;
       }
       if (event.key === " " && book !== undefined) {
@@ -308,10 +384,10 @@ export function EditorScreen() {
         state.toggleSelected(book, event.shiftKey);
         return;
       }
-      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && book !== undefined && column !== undefined) {
-        if (state.editable.includes(column.field)) {
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && book !== undefined && field !== undefined) {
+        if (state.editable.includes(field)) {
           event.preventDefault();
-          state.startEditing(book, column.field, event.key);
+          state.startEditing(book, field, event.key);
         }
       }
     }
@@ -430,15 +506,15 @@ export function EditorScreen() {
         {showColumns && (
           <Inline gap={12} wrap>
             {COLUMNS.filter((column) => column.optional).map((column) => (
-              <label key={column.field} style={{ display: "flex", gap: "var(--space-8)", alignItems: "center", fontSize: "var(--font-size-12)" }}>
+              <label key={column.id} style={{ display: "flex", gap: "var(--space-8)", alignItems: "center", fontSize: "var(--font-size-12)" }}>
                 <input
                   type="checkbox"
-                  checked={optional.includes(column.field)}
+                  checked={optional.includes(column.id)}
                   onChange={() =>
                     setOptional((current) =>
-                      current.includes(column.field)
-                        ? current.filter((field) => field !== column.field)
-                        : [...current, column.field],
+                      current.includes(column.id)
+                        ? current.filter((id) => id !== column.id)
+                        : [...current, column.id],
                     )
                   }
                 />
@@ -518,13 +594,14 @@ export function EditorScreen() {
                       />
                       {columns.map((column) => (
                         <button
-                          key={column.field}
+                          key={column.id}
                           type="button"
-                          onClick={() => toggleSort(column.field)}
-                          style={{ all: "unset", cursor: "pointer", fontSize: "var(--font-size-11)", color: sort === column.field ? "var(--color-accent)" : "var(--color-text-muted, inherit)", textAlign: "left" }}
+                          onClick={() => toggleSort(column)}
+                          style={{ all: "unset", cursor: "pointer", fontSize: "var(--font-size-11)", color: sort === sortKeyOf(column) ? "var(--color-accent)" : "var(--color-text-muted, inherit)", textAlign: column.num ? "right" : "left" }}
+                          title={column.optional === true ? "Click to sort" : undefined}
                         >
                           {column.label}
-                          {sort === column.field ? (dir === "asc" ? " ↑" : " ↓") : ""}
+                          {sort === sortKeyOf(column) ? (dir === "asc" ? " ↑" : " ↓") : ""}
                         </button>
                       ))}
                     </div>
@@ -677,9 +754,11 @@ export function EditorScreen() {
                       </div>
                       <Text size="11" muted>
                         {[
-                          focus.rating > 0 ? `rated ${focus.rating / 2} of 5` : "unrated",
+                          focus.rating > 0 ? `rated ${focus.rating} of 5` : "unrated",
                           focus.issues.length > 0 ? `${focus.issues.length} issue${focus.issues.length === 1 ? "" : "s"}: ${focus.issues.join(", ")}` : "no issues",
                           `published ${yearOf(focus.published) || "unknown"}`,
+                          focus.words > 0 ? `${focus.words.toLocaleString()} words` : "not counted yet",
+                          focus.progress > 0 ? `${Math.round(focus.progress * 100)}% read` : "unread",
                         ].join(" · ")}
                       </Text>
                     </Stack>
@@ -737,13 +816,58 @@ function Row({
     <div data-row-index={rowIndex} style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", height: ROW_HEIGHT, alignItems: "center", padding: "0 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-line) 40%, transparent)" }}>
       <input type="checkbox" aria-label={`Select ${book.title}`} checked={selected} onChange={(event) => onSelect(event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey)} />
       {columns.map((column, columnIndex) => {
-        const isEditing = editing?.book === book.id && editing.field === column.field;
         const isCursor = cursorCol === columnIndex;
-        const pending = pendingFor[column.field] !== undefined;
-        const locked = !editable.includes(column.field);
-        const shown = value(book, column.field);
+        const field = column.field;
+        const ring = { boxShadow: isCursor ? "inset 0 0 0 1px var(--color-accent)" : "none" } as const;
+
+        // Read-only columns carry no edit path: they are a value the server computed, not a field.
+        if (field === undefined) {
+          if (column.id === "status") {
+            return (
+              <div key={column.id} style={{ minWidth: 0, ...ring, display: "flex", gap: "var(--space-4)", overflow: "hidden", alignItems: "center", padding: "0 2px" }}>
+                {book.issues.map((issue) => (
+                  <span key={issue} title={issue} style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-accent) 18%, transparent)", color: "var(--color-text)", whiteSpace: "nowrap" }}>
+                    {issue}
+                  </span>
+                ))}
+                {book.edited && (
+                  <span title="Mochil holds edits for this book" style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text)", whiteSpace: "nowrap" }}>
+                    Edited
+                  </span>
+                )}
+                {book.issues.length === 0 && !book.edited && (
+                  <span style={{ fontSize: "11px", opacity: 0.45 }}>ok</span>
+                )}
+              </div>
+            );
+          }
+          const cell = readOnlyText(book, column.id);
+          return (
+            <div key={column.id} style={{ minWidth: 0, ...ring }}>
+              <div
+                title={cell.title}
+                style={{
+                  padding: "3px 6px",
+                  fontSize: "var(--font-size-12)",
+                  textAlign: column.num === true ? "right" : "left",
+                  opacity: 0.85,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {cell.text}
+              </div>
+            </div>
+          );
+        }
+
+        const isEditing = editing?.book === book.id && editing.field === field;
+        const pending = pendingFor[field] !== undefined;
+        const locked = !editable.includes(field);
+        const shown = value(book, field);
         return (
-          <div key={column.field} style={{ minWidth: 0 }}>
+          <div key={column.id} style={{ minWidth: 0 }}>
             {isEditing ? (
               <input
                 autoFocus
@@ -775,7 +899,7 @@ function Row({
               <button
                 type="button"
                 disabled={locked}
-                onClick={() => onStart(book, column.field)}
+                onClick={() => onStart(book, field)}
                 style={{
                   all: "unset",
                   cursor: locked ? "default" : "text",
@@ -790,8 +914,9 @@ function Row({
                     : focused
                       ? "color-mix(in srgb, var(--color-text) 6%, transparent)"
                       : "transparent",
-                  boxShadow: isCursor ? "inset 0 0 0 1px var(--color-accent)" : "none",
+                  ...ring,
                   opacity: locked ? 0.65 : 1,
+                  textAlign: column.num === true ? "right" : "left",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
