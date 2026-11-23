@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import styles from "./Page.module.css";
 
-export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
-  return <div className={wide ? `${styles.page} ${styles.wide}` : styles.page}>{children}</div>;
+export function Page({ children, wide, fill }: { children: ReactNode; wide?: boolean; fill?: boolean }) {
+  const classes = [styles.page, wide ? styles.wide : "", fill ? styles.fill : ""].filter(Boolean).join(" ");
+  return <div className={classes}>{children}</div>;
 }

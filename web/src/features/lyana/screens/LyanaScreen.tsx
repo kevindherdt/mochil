@@ -127,8 +127,11 @@ export function LyanaScreen() {
   }
 
   return (
-    <Page>
-      <Stack gap={16}>
+    // `fill`: the page owns the height of the shell's scroll area so the composer can sit at its bottom edge and the
+    // transcript scrolls between header and composer. The shell measures the *visible* viewport, so when the keyboard
+    // opens the whole shell shrinks and the composer rises with it instead of being covered by it.
+    <Page fill>
+      <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, gap: "var(--space-16)" }}>
         {/* "AI" in the header, never the owner's pet name: the nav label and this heading both have to work for a
             server whose companion is called something else entirely (Kevin: "people should be able to use whatever
             name they want"). The chosen name is used in the copy and the placeholder instead. */}
@@ -137,7 +140,10 @@ export function LyanaScreen() {
           <IconButton icon={Settings} label="Assistant settings" onClick={() => setSettingsOpen((open) => !open)} />
         </Inline>
         {settingsOpen && <CompanionSheet onClose={() => setSettingsOpen(false)} />}
-        <div ref={logRef} style={{ display: "flex", flexDirection: "column", gap: "var(--space-16)", minHeight: "40vh", maxHeight: "60vh", overflowY: "auto" }}>
+        <div
+          ref={logRef}
+          style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "var(--space-16)", overflowY: "auto", overscrollBehavior: "contain" }}
+        >
           {chat.messages.length === 0 ? (
             <Text muted>
               Ask {name} about anything in your library — "what should I read next", "play something from Discworld",
@@ -147,6 +153,7 @@ export function LyanaScreen() {
             chat.messages.map((message) => <MessageBubble key={message.id} message={message} />)
           )}
         </div>
+        <div style={{ flex: "0 0 auto" }}>
         <Composer
           value={draft}
           attachments={pending as PendingAttachment[]}
@@ -192,7 +199,8 @@ export function LyanaScreen() {
             void chat.send(text, files);
           }}
         />
-      </Stack>
+        </div>
+      </div>
     </Page>
   );
 }
