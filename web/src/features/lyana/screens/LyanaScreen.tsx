@@ -11,12 +11,13 @@
 // draws above the log (Books · Audiobooks · Music / All · Manga) — nothing here reads or writes a filter yet, so
 // drawing it would be chrome with no effect.
 import { useEffect, useRef, useState } from "react";
-import { Bot, User, Volume2, Square, History } from "lucide-react";
+import { Bot, User, Volume2, Square, History, Phone, PhoneOff } from "lucide-react";
 import { Page, Stack, Inline, Text, Heading, Composer, CoverImage, EmptyState } from "../../../ui";
 import { useLyanaChat, type ChatAttachment, type LyanaMessage } from "../useLyanaChat";
 import { CompanionSheet } from "../CompanionSheet";
 import { ChatsSheet } from "../ChatsSheet";
 import { createSpeaker, type Speaker } from "../api/speech";
+import { browserCanListen, createListener } from "../api/listen";
 import { useCompanionName, useHandsFree, useNarration } from "../useCompanion";
 import { transcribe } from "../api/companion";
 import { Settings } from "lucide-react";
@@ -130,8 +131,18 @@ export function LyanaScreen() {
   const [chatsOpen, setChatsOpen] = useState(false);
   const [pending, setPending] = useState<ChatAttachment[]>([]);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [callActive, setCallActive] = useState(false);
   const speakerRef = useRef<Speaker | null>(null);
+  const callRef = useRef<{ stop: () => void } | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  // The call loop speaks the answer that just arrived, and `send` resolves before React has necessarily re-rendered, so
+  // the newest assistant text is read from a ref rather than from `chat.messages` inside the loop.
+  const latestReply = useRef<string>("");
+
+  useEffect(() => {
+    const last = [...chat.messages].reverse().find((message) => message.role === "assistant");
+    if (last !== undefined && last.streaming !== true) latestReply.current = last.text;
+  }, [chat.messages]);
 
   // Built once, and only when the screen is open: creating it asks the server whether it can narrate.
   useEffect(() => {
@@ -149,6 +160,44 @@ export function LyanaScreen() {
       speakerRef.current = null;
     };
   }, []);
+
+  // A call is the same pieces as a typed conversation, in a loop: hear, send, speak the answer, listen again — until it
+  // is stopped. It uses the browser's recogniser because a server without speech-to-text is exactly the server this
+  // button exists for.
+  const startCall = () => {
+    const listener = createListener({ continuous: false });
+    if (listener === null) return;
+    setCallActive(true);
+    let stopped = false;
+    callRef.current = {
+      stop: () => {
+        stopped = true;
+        listener.stop();
+      },
+    };
+    const loop = async () => {
+      while (!stopped) {
+        const heard = await listener.listen();
+        if (stopped) break;
+        if (heard.trim() === "") continue;
+        latestReply.current = "";
+        await chat.send(heard);
+        if (stopped) break;
+        const reply = latestReply.current;
+        if (reply !== "") await speakerRef.current?.speak(reply);
+      }
+    };
+    void loop().finally(() => {
+      stopped = true;
+      setCallActive(false);
+      callRef.current = null;
+    });
+  };
+
+  const stopCall = () => {
+    callRef.current?.stop();
+    speakerRef.current?.stop();
+  };
 
   const toggleSpeak = (message: LyanaMessage) => {
     const speaker = speakerRef.current;
@@ -195,6 +244,13 @@ export function LyanaScreen() {
         <Inline justify="space-between" align="center">
           <Heading size="18">AI</Heading>
           <Inline gap={4} align="center">
+            {browserCanListen() && (
+              <IconButton
+                icon={callActive ? PhoneOff : Phone}
+                label={callActive ? "End the call" : "Talk instead of typing"}
+                onClick={() => (callActive ? stopCall() : startCall())}
+              />
+            )}
             <IconButton icon={History} label="Earlier chats" onClick={() => setChatsOpen((open) => !open)} />
             <IconButton icon={Settings} label="Assistant settings" onClick={() => setSettingsOpen((open) => !open)} />
           </Inline>
@@ -258,6 +314,15 @@ export function LyanaScreen() {
           placeholder={`Message ${name}`}
           // Only when the server can actually listen — an unusable mic is worse than none.
           onTranscribe={narration.data?.listen === true ? transcribe : undefined}
+          // No server speech-to-text: the browser's own recogniser keeps the mic working rather than hiding it.
+          onListen={
+            narration.data?.listen === true || !browserCanListen()
+              ? undefined
+              : () => {
+                  const listener = createListener();
+                  return listener === null ? Promise.resolve(undefined) : listener.listen();
+                }
+          }
           onTranscribed={(text) => {
             if (handsFree) {
               setDraft("");
