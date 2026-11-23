@@ -185,14 +185,17 @@ export function EditorScreen() {
       );
       const body = (await response.json()) as { libraries?: Omit<LibraryOption, "sourceType">[] } | Omit<LibraryOption, "sourceType">[];
       const list = Array.isArray(body) ? body : (body.libraries ?? []);
-      const raw = (settings as { hermes?: { helper_url?: string; helper_model?: string; features?: Record<string, boolean> } }).hermes ?? {};
+      const raw = (settings as { hermes?: { url?: string; model?: string; helper_url?: string; helper_model?: string; features?: Record<string, boolean> } }).hermes ?? {};
       const ability = (name: string) => raw.features?.[name] !== false;
       return {
         libraries: list
           .filter((library) => PUBLICATION_KINDS.includes(library.kind))
           .map((library) => ({ ...library, sourceType: sourceTypes.get(library.id) ?? "filesystem" })),
         hermes: {
-          helper: (raw.helper_url ?? "").trim() !== "" && (raw.helper_model ?? "").trim() !== "",
+          // A dedicated helper model, or the gateway itself answering with the profile's default model.
+          helper:
+            ((raw.helper_url ?? "").trim() !== "" && (raw.helper_model ?? "").trim() !== "") ||
+            ((raw.url ?? "").trim() !== "" && (raw.model ?? "").trim() !== ""),
           isbn: ability("isbn"),
           match: ability("match"),
         },
