@@ -88,11 +88,6 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
 
-    // Bring the current selection into view rather than opening on the start of a long list.
-    const active = el.querySelector('[aria-selected="true"]');
-    if (active instanceof HTMLElement) {
-      el.scrollLeft = Math.max(0, active.offsetLeft - el.clientWidth / 2 + active.clientWidth / 2);
-    }
     measure();
 
     return () => {
@@ -102,7 +97,34 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
       window.removeEventListener("pointercancel", forgetDrag);
       observer.disconnect();
     };
-  }, [items.length, activeId, measure]);
+  }, [items.length, measure]);
+
+  // Keep the selection visible without moving the rail under the cursor.
+  //
+  // This used to re-centre the active pill on every selection change, which is why picking a voice felt like the pill
+  // jumping to the left: you click the fourth visible pill, the list refetches, and the rail re-lays itself around
+  // it. Centring is only right once, when the row opens and the saved choice may be twenty pills off-screen;
+  // afterwards the rule is "move only if the selection is actually out of view, and then only as far as needed".
+  const scrolledOnce = useRef(false);
+  useEffect(() => {
+    const el = scroller.current;
+    if (el === null) return;
+    const active = el.querySelector('[aria-selected="true"]');
+    if (!(active instanceof HTMLElement)) return;
+
+    if (!scrolledOnce.current) {
+      scrolledOnce.current = true;
+      el.scrollLeft = Math.max(0, active.offsetLeft - el.clientWidth / 2 + active.clientWidth / 2);
+      return;
+    }
+
+    const left = active.offsetLeft;
+    const right = left + active.offsetWidth;
+    const viewLeft = el.scrollLeft;
+    const viewRight = viewLeft + el.clientWidth;
+    if (left < viewLeft) el.scrollLeft = Math.max(0, left - 12);
+    else if (right > viewRight) el.scrollLeft = right - el.clientWidth + 12;
+  }, [activeId, items.length]);
 
   // Drag-to-scroll for a mouse.
   //
