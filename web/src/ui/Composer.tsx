@@ -155,6 +155,7 @@ export function Composer({
               type="file"
               multiple
               hidden
+              aria-label="Choose a file to attach"
               // Images and the text formats the server inlines; a PDF is caught server-side with a clear reason.
               accept="image/*,text/plain,text/markdown,.md,.txt,.csv,.json,.yaml,.yml,.log"
               onChange={(event) => {

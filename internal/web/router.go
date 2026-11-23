@@ -38,6 +38,13 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			target += "?" + r.URL.RawQuery
 		}
 		http.Redirect(w, r, target, http.StatusPermanentRedirect)
+	case r.URL.Path == "/editor/import":
+		// The retired editor's own "Import" tab still points here, and so do bookmarks. Import is a real feature that
+		// has not been ported yet, so the address has to keep working rather than landing on the app's Not-found.
+		http.Redirect(w, r, "/legacy/editor/import", http.StatusPermanentRedirect)
+	case r.URL.Path == "/hermes":
+		// The legacy chat page is superseded by the app's AI screen.
+		http.Redirect(w, r, "/lyana", http.StatusPermanentRedirect)
 	case r.URL.Path == "/legacy" || strings.HasPrefix(r.URL.Path, "/legacy/"):
 		// The retired shell, kept reachable while the last pages that still live in it (the spreadsheet
 		// editor, managed import and the legacy chat) are either ported or dropped deliberately.
