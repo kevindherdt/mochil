@@ -204,6 +204,22 @@ func (s *SubtitleImageStore) Open(item Item, streamIndex int, name string) (*os.
 	return os.Open(filepath.Join(s.directory(item, streamIndex), name))
 }
 
+// boxAfter finds the bounding box belonging to the caption shown at `index`. cropdetect emits it on a later frame, so
+// this looks forward a couple of frames; the `hide` frame that ends a cue carries the previous caption's box, which is
+// exactly what is wanted here.
+func boxAfter(frames []frameStat, index int) frameStat {
+	for offset := 1; offset <= 3; offset++ {
+		next := index + offset
+		if next >= len(frames) {
+			break
+		}
+		if frames[next].W > 0 && frames[next].H > 0 {
+			return frames[next]
+		}
+	}
+	return frames[index]
+}
+
 // manifestHasCrop reports whether every cue knows where it sits.
 func manifestHasCrop(images *SubtitleImages) bool {
 	for _, cue := range images.Cues {
@@ -265,10 +281,14 @@ func (s *SubtitleImageStore) extract(ctx context.Context, item Item, open func()
 		if span.End >= 0 {
 			end = frames[span.End].Time
 		}
-		frame := frames[span.Start]
+		// The frame that draws the caption is not always the frame that measures it: cropdetect reports a box one
+		// frame later than the image it describes (it needs the whole mask before it can bound it), so a cue's box is
+		// taken from the first frame that carries one rather than from the ink frame itself. Reading only its own
+		// frame left every box at zero and the caption locked to native size.
+		box := boxAfter(frames, span.Start)
 		images.Cues = append(images.Cues, SubtitleImageCue{
-			Start: frame.Time, End: end, File: name,
-			X: frame.X, Y: frame.Y, W: frame.W, H: frame.H,
+			Start: frames[span.Start].Time, End: end, File: name,
+			X: box.X, Y: box.Y, W: box.W, H: box.H,
 		})
 	}
 

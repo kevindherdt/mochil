@@ -69,3 +69,25 @@ func TestReadFrameStatsReadsTimeAndInk(t *testing.T) {
 		t.Fatalf("second frame = %+v, want 144.102 with ink", frames[1])
 	}
 }
+
+func TestBoxAfterTakesTheBoxFromTheFollowingFrame(t *testing.T) {
+	// cropdetect reports the caption's box on the frame after the one it measured.
+	frames := []frameStat{
+		{Time: 1, Ink: true},
+		{Time: 1.1, X: 656, Y: 828, W: 606, H: 140},
+	}
+
+	box := boxAfter(frames, 0)
+	if box.W != 606 || box.H != 140 || box.X != 656 || box.Y != 828 {
+		t.Fatalf("box = %+v, want the following frame's box", box)
+	}
+}
+
+func TestBoxAfterFallsBackToItsOwnFrame(t *testing.T) {
+	frames := []frameStat{{Time: 1, Ink: true, X: 10, Y: 20, W: 30, H: 40}}
+
+	box := boxAfter(frames, 0)
+	if box.W != 30 {
+		t.Fatalf("box = %+v, want the frame's own box", box)
+	}
+}
