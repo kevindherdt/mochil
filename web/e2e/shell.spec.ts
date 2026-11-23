@@ -46,7 +46,7 @@ async function signedIn(page: Page): Promise<void> {
   await page.route("**/api/version", (route) =>
     route.fulfill({ json: { product: "Mochil", version: "0.0.0", commit: "e2e", go: "1", started: "2026-01-01T00:00:00Z" } }),
   );
-  await page.goto("/next/library");
+  await page.goto("/library");
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
   // The grid has painted: a card is a button whose accessible name is its title.
   await expect(page.getByRole("button", { name: /^Book 0\b/ })).toBeVisible();

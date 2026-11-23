@@ -29,7 +29,7 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
     test.beforeEach(async ({ page }) => {
-      await page.goto("/next/__gallery");
+      await page.goto("/__gallery");
       // Animations and transitions make screenshots flaky without catching anything a human would see twice.
       await page.addStyleTag({
         content: "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}",

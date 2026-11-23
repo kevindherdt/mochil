@@ -27,7 +27,7 @@ export default defineConfig({
   webServer: {
     // `--host 127.0.0.1`: vite preview otherwise binds ::1 only, and the baseURL below is IPv4.
     command: `npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
-    url: `http://127.0.0.1:${PORT}/next/`,
+    url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
