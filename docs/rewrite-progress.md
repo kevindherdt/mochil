@@ -151,6 +151,21 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 
 ## Slice evidence log (newest first)
 
+- **23 Nov 2026 — AI chat accepts pictures and documents.** The last item on Kevin's AI list. A chat request may carry
+  up to four files as base64; the server turns images into OpenAI-style `image_url` parts and inlines plain text
+  (txt/md/csv/json/yaml/log/toml/ini, any `text/*`), which works even on a model with no vision. Anything else is
+  refused *with the file's name and the reason* rather than dropped. Nothing is stored server-side. Client: paperclip
+  → chips → removable, and the user's bubble lists what was sent. `hermes_attachment_test.go` covers the five ways
+  this can go wrong.
+  **Blocked on the box, not in the code:** the request reaches Hermes and comes back 401 `gateway_auth_failed`
+  ("Invalid gateway API key"), the same stale key that already broke the legacy `/hermes` page. No chat — with or
+  without attachments — answers until Settings → Hermes holds a working key.
+  **Avatar, stated plainly:** `/next` does not draw a Live2D avatar at all. The model choice is real and persists
+  server-side (verified: `hiyori_free` → `mao_en` → back), which is exactly why a tick moved while nothing appeared.
+  A show/hide toggle alone would be a control with nothing to hide; the renderer is its own slice
+  (`hermes-avatar.js` + the Cubism core at `/api/avatar/core` + the model assets at `/api/avatar/files/…`), and the
+  toggle belongs with it.
+
 - **23 Nov 2026 — AI page: settings, voice input, configurable name; Discover: listening + watching rails.** Kevin
   listed five gaps at once. Fixed what the server can actually do, and said plainly what it cannot.
   **Naming**: the dock label and the page heading are **AI**; the name is a setting (default "AI") used in the copy
