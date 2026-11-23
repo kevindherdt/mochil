@@ -12,6 +12,18 @@ import { messageFromError } from "../settings/api/accounts";
 import { selectAvatar, setDefaultVoice } from "./api/companion";
 import { setCompanionName, setHandsFree, useAvatar, useCompanionName, useHandsFree, useNarration } from "./useCompanion";
 
+/** Folder names that say nothing about which avatar it is — this server names several models "runtime" because that
+ *  is the directory they were unpacked into, and eight buttons reading "runtime" would be worse than useless. */
+const GENERIC_AVATAR_NAMES = new Set(["runtime", "live2d", "model", "models", "assets", "default"]);
+
+function avatarLabel(model: { id: string; name?: string | undefined }): string {
+  const name = (model.name ?? "").trim();
+  if (name !== "" && !GENERIC_AVATAR_NAMES.has(name.toLowerCase())) return name;
+  const parts = model.id.split("/").filter((part) => part !== "" && !GENERIC_AVATAR_NAMES.has(part.toLowerCase()));
+  const chosen = parts[parts.length - 1] ?? model.id;
+  return chosen.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export function CompanionSheet({ onClose }: { onClose: () => void }) {
   const name = useCompanionName();
   const handsFree = useHandsFree();
@@ -66,12 +78,11 @@ export function CompanionSheet({ onClose }: { onClose: () => void }) {
           <Text size="13">Avatar</Text>
           {models.length === 0 ? (
             <Text size="12" muted>
-              No avatar models are installed on this server. Upload one in the avatar settings (legacy Settings →
-            Avatar) and it appears here.
+              No avatar models are installed on this server, so there is nothing to choose from yet.
             </Text>
           ) : (
             <PillRow
-              items={models.map((model) => ({ id: model.id, label: model.name ?? model.id }))}
+              items={models.map((model) => ({ id: model.id, label: avatarLabel(model) }))}
               activeId={selectedModel}
               onSelect={(id) => void run(async () => {
                 await selectAvatar(id);

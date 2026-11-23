@@ -56,6 +56,7 @@ export async function setDefaultVoice(voice: string): Promise<void> {
 export interface AvatarModel {
   id: string;
   name?: string;
+  model?: string;
 }
 
 export interface AvatarState {
