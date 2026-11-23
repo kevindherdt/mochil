@@ -47,6 +47,24 @@ const PUBLICATION_KINDS = ["books", "comics", "manga", "mixed"];
 const ROW_HEIGHT = 34;
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
 
+// The column layout is a preference, not server state: it lives in this browser, the way Calibre keeps its own.
+function loadLayout<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? fallback : (JSON.parse(raw) as T);
+  } catch {
+    return fallback;
+  }
+}
+
+function saveLayout(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // A browser in private mode can refuse; the layout simply does not persist.
+  }
+}
+
 type ColumnId =
   | EditorField
   | "rating"
@@ -64,7 +82,8 @@ type ColumnId =
 interface Column {
   id: ColumnId;
   label: string;
-  width: string;
+  /** Starting width in pixels; a drag or the saved layout can override it. */
+  defaultWidth: number;
   /** Present when the column can be written; absent means the cell is read-only. */
   field?: EditorField;
   /** Optional columns start hidden, like Calibre's default view. */
@@ -73,26 +92,26 @@ interface Column {
 }
 
 const COLUMNS: Column[] = [
-  { id: "title", label: "Title", width: "minmax(200px, 2fr)", field: "title" },
-  { id: "authors", label: "Authors", width: "minmax(150px, 1.4fr)", field: "authors" },
-  { id: "series", label: "Series", width: "minmax(130px, 1.2fr)", field: "series" },
-  { id: "series_index", label: "#", width: "52px", field: "series_index", num: true },
-  { id: "published", label: "Year", width: "64px", field: "published" },
-  { id: "publisher", label: "Publisher", width: "minmax(110px, 1fr)", field: "publisher" },
-  { id: "format", label: "Format", width: "72px" },
-  { id: "status", label: "Status", width: "160px" },
-  { id: "tags", label: "Tags", width: "minmax(120px, 1fr)", field: "tags", optional: true },
-  { id: "language", label: "Language", width: "80px", field: "language", optional: true },
-  { id: "rating", label: "Rating", width: "72px", optional: true, num: true },
-  { id: "identifiers", label: "Identifiers", width: "minmax(120px, 1fr)", field: "identifiers", optional: true },
-  { id: "collections", label: "Collections", width: "minmax(110px, 1fr)", optional: true },
-  { id: "progress", label: "Progress", width: "76px", optional: true, num: true },
-  { id: "words", label: "Words", width: "76px", optional: true, num: true },
-  { id: "pages", label: "Pages", width: "64px", optional: true, num: true },
-  { id: "isbn_found", label: "Found ISBN", width: "120px", optional: true },
-  { id: "match", label: "Match", width: "minmax(130px, 1fr)", optional: true },
-  { id: "hardcover", label: "Hardcover", width: "110px", optional: true },
-  { id: "path", label: "File", width: "minmax(140px, 1.2fr)", optional: true },
+  { id: "title", label: "Title", defaultWidth: 260, field: "title" },
+  { id: "authors", label: "Authors", defaultWidth: 180, field: "authors" },
+  { id: "series", label: "Series", defaultWidth: 150, field: "series" },
+  { id: "series_index", label: "#", defaultWidth: 56, field: "series_index", num: true },
+  { id: "published", label: "Year", defaultWidth: 70, field: "published" },
+  { id: "publisher", label: "Publisher", defaultWidth: 140, field: "publisher" },
+  { id: "format", label: "Format", defaultWidth: 80 },
+  { id: "status", label: "Status", defaultWidth: 170 },
+  { id: "tags", label: "Tags", defaultWidth: 150, field: "tags", optional: true },
+  { id: "language", label: "Language", defaultWidth: 90, field: "language", optional: true },
+  { id: "rating", label: "Rating", defaultWidth: 80, optional: true, num: true },
+  { id: "identifiers", label: "Identifiers", defaultWidth: 150, field: "identifiers", optional: true },
+  { id: "collections", label: "Collections", defaultWidth: 140, optional: true },
+  { id: "progress", label: "Progress", defaultWidth: 90, optional: true, num: true },
+  { id: "words", label: "Words", defaultWidth: 90, optional: true, num: true },
+  { id: "pages", label: "Pages", defaultWidth: 70, optional: true, num: true },
+  { id: "isbn_found", label: "Found ISBN", defaultWidth: 130, optional: true },
+  { id: "match", label: "Match", defaultWidth: 170, optional: true },
+  { id: "hardcover", label: "Hardcover", defaultWidth: 120, optional: true },
+  { id: "path", label: "File", defaultWidth: 180, optional: true },
 ];
 
 // How each Hardcover state reads; the note behind it is the cell's tooltip.
@@ -175,7 +194,9 @@ export function EditorScreen() {
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState("title");
   const [dir, setDir] = useState<"asc" | "desc">("asc");
-  const [optional, setOptional] = useState<ColumnId[]>([]);
+  const [optional, setOptional] = useState<ColumnId[]>(() => loadLayout<ColumnId[]>("mochil-editor-columns", []));
+  const [order, setOrder] = useState<string[]>(() => loadLayout<string[]>("mochil-editor-order", []));
+  const [widths, setWidths] = useState<Record<string, number>>(() => loadLayout<Record<string, number>>("mochil-editor-widths", {}));
   const [showColumns, setShowColumns] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string | undefined>(undefined);
@@ -191,6 +212,16 @@ export function EditorScreen() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [undoToken, setUndoToken] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    saveLayout("mochil-editor-columns", optional);
+  }, [optional]);
+  useEffect(() => {
+    saveLayout("mochil-editor-order", order);
+  }, [order]);
+  useEffect(() => {
+    saveLayout("mochil-editor-widths", widths);
+  }, [widths]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState(600);
@@ -223,7 +254,20 @@ export function EditorScreen() {
   });
 
   const books = useMemo(() => all.data?.items ?? [], [all.data]);
-  const columns = useMemo(() => COLUMNS.filter((column) => !column.optional || optional.includes(column.id)), [optional]);
+  const columns = useMemo(() => {
+    const available = COLUMNS.filter((column) => !column.optional || optional.includes(column.id));
+    if (order.length === 0) return available;
+    const remaining = new Map<ColumnId, Column>(available.map((column) => [column.id, column]));
+    const ordered: Column[] = [];
+    for (const id of order) {
+      const column = remaining.get(id as ColumnId);
+      if (column !== undefined) {
+        ordered.push(column);
+        remaining.delete(id as ColumnId);
+      }
+    }
+    return [...ordered, ...available.filter((column) => remaining.has(column.id))];
+  }, [optional, order]);
   const focus = books[cursor.row] ?? books[0];
 
   const chosen = libraries.data?.find((library) => library.id === libraryId);
@@ -234,7 +278,8 @@ export function EditorScreen() {
 
   const windowed = windowFor({ scrollTop, viewport, rowHeight: ROW_HEIGHT, count: books.length });
   const visible = books.slice(windowed.start, windowed.end);
-  const template = `24px ${columns.map((column) => column.width).join(" ")}`;
+  const widthOf = (column: Column) => widths[column.id] ?? column.defaultWidth;
+  const template = `24px ${columns.map((column) => `${widthOf(column)}px`).join(" ")}`;
 
   function currentValue(book: EditorBook, field: EditorField): string {
     return changes[book.id]?.[field] ?? valueOf(book, field);
@@ -350,6 +395,53 @@ export function EditorScreen() {
       setBusy(false);
     }
   }
+
+  const dragging = useRef<{ id: string; x: number; moved: boolean } | null>(null);
+  const resizing = useRef<{ id: string; x: number; width: number } | null>(null);
+  const justDragged = useRef(false);
+
+  useEffect(() => {
+    function onPointerMove(event: PointerEvent) {
+      const resize = resizing.current;
+      if (resize !== null) {
+        setWidths((current) => ({ ...current, [resize.id]: Math.max(48, resize.width + (event.clientX - resize.x)) }));
+        return;
+      }
+      const drag = dragging.current;
+      if (drag === null) return;
+      if (!drag.moved && Math.abs(event.clientX - drag.x) < 5) return;
+      drag.moved = true;
+      const under = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-column-id]");
+      const target = under?.getAttribute("data-column-id");
+      if (target === null || target === undefined || target === drag.id) return;
+      setOrder((current) => {
+        const ids = columns.map((column) => column.id as string);
+        const from = ids.indexOf(drag.id);
+        const to = ids.indexOf(target);
+        if (from < 0 || to < 0) return current;
+        const next = [...ids];
+        next.splice(from, 1);
+        next.splice(to, 0, drag.id);
+        return next;
+      });
+    }
+    function onPointerUp() {
+      if (dragging.current?.moved === true) {
+        justDragged.current = true;
+        setTimeout(() => {
+          justDragged.current = false;
+        }, 0);
+      }
+      resizing.current = null;
+      dragging.current = null;
+    }
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+    };
+  }, [columns]);
 
   // Keyboard actions read the newest state through a ref, so the listener is attached once and never goes stale.
   const handlers = useRef({ books, columns, cursor, editing, editable, preview, dialogOpen: bulkOpen, startEditing, toggleSelected });
@@ -576,16 +668,30 @@ export function EditorScreen() {
                         onChange={() => setSelected(selected.length >= books.length ? [] : books.map((book) => book.id))}
                       />
                       {columns.map((column) => (
-                        <button
+                        <HeaderCell
                           key={column.id}
-                          type="button"
-                          onClick={() => toggleSort(column)}
-                          style={{ all: "unset", cursor: "pointer", fontSize: "var(--font-size-11)", color: sort === sortKeyOf(column) ? "var(--color-accent)" : "var(--color-text-muted, inherit)", textAlign: column.num ? "right" : "left" }}
-                          title={column.optional === true ? "Click to sort" : undefined}
-                        >
-                          {column.label}
-                          {sort === sortKeyOf(column) ? (dir === "asc" ? " ↑" : " ↓") : ""}
-                        </button>
+                          column={column}
+                          active={sort === sortKeyOf(column)}
+                          dir={dir}
+                          onSort={() => {
+                            if (!justDragged.current) toggleSort(column);
+                          }}
+                          onDragStart={(event) => {
+                            dragging.current = { id: column.id, x: event.clientX, moved: false };
+                          }}
+                          onResizeStart={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            resizing.current = { id: column.id, x: event.clientX, width: widthOf(column) };
+                          }}
+                          onResizeReset={() =>
+                            setWidths((current) => {
+                              const next = { ...current };
+                              delete next[column.id];
+                              return next;
+                            })
+                          }
+                        />
                       ))}
                     </div>
                   </div>
@@ -776,6 +882,59 @@ export function EditorScreen() {
         />
       )}
     </Page>
+  );
+}
+
+function HeaderCell({
+  column,
+  active,
+  dir,
+  onSort,
+  onDragStart,
+  onResizeStart,
+  onResizeReset,
+}: {
+  column: Column;
+  active: boolean;
+  dir: "asc" | "desc";
+  onSort: () => void;
+  onDragStart: (event: React.PointerEvent<HTMLDivElement>) => void;
+  onResizeStart: (event: React.PointerEvent<HTMLSpanElement>) => void;
+  onResizeReset: () => void;
+}) {
+  return (
+    <div
+      data-column-id={column.id}
+      onPointerDown={onDragStart}
+      style={{ position: "relative", minWidth: 0, display: "flex", alignItems: "center" }}
+    >
+      <button
+        type="button"
+        onClick={onSort}
+        title="Click to sort · drag to move"
+        style={{
+          all: "unset",
+          cursor: "pointer",
+          flex: 1,
+          minWidth: 0,
+          fontSize: "var(--font-size-11)",
+          color: active ? "var(--color-accent)" : "var(--color-text-muted, inherit)",
+          textAlign: column.num === true ? "right" : "left",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {column.label}
+        {active ? (dir === "asc" ? " ↑" : " ↓") : ""}
+      </button>
+      <span
+        onPointerDown={onResizeStart}
+        onDoubleClick={onResizeReset}
+        title="Drag to resize; double-click to reset"
+        style={{ position: "absolute", right: -4, top: 0, height: "100%", width: 8, cursor: "col-resize", touchAction: "none" }}
+      />
+    </div>
   );
 }
 
