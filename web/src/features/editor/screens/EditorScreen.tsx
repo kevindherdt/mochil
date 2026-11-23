@@ -43,6 +43,7 @@ interface LibraryOption {
 
 const PUBLICATION_KINDS = ["books", "comics", "manga", "mixed"];
 const ROW_HEIGHT = 34;
+const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
 
 interface Column {
   field: EditorField;
@@ -105,7 +106,9 @@ export function EditorScreen() {
   const [optional, setOptional] = useState<EditorField[]>([]);
   const [showColumns, setShowColumns] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
-  const [focusId, setFocusId] = useState<string | undefined>(undefined);
+  const [anchor, setAnchor] = useState<string | undefined>(undefined);
+  // The keyboard cursor: a row index into the loaded library and a column index into the shown columns.
+  const [cursor, setCursor] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
   const [bulkField, setBulkField] = useState<EditorField>("series");
   const [bulkValue, setBulkValue] = useState("");
   const [changes, setChanges] = useState<EditorChanges>({});
@@ -124,6 +127,7 @@ export function EditorScreen() {
     const timer = setTimeout(() => {
       setAppliedSearch(search.trim());
       setScrollTop(0);
+      setCursor({ row: 0, col: 0 });
     }, 300);
     return () => clearTimeout(timer);
   }, [search]);
@@ -147,7 +151,7 @@ export function EditorScreen() {
 
   const books = useMemo(() => all.data?.items ?? [], [all.data]);
   const columns = useMemo(() => COLUMNS.filter((column) => !column.optional || optional.includes(column.field)), [optional]);
-  const focus = useMemo(() => books.find((book) => book.id === focusId) ?? books[0], [books, focusId]);
+  const focus = books[cursor.row] ?? books[0];
 
   const chosen = libraries.data?.find((library) => library.id === libraryId);
   const editable = editableFieldsFor(chosen?.sourceType ?? "filesystem");
@@ -174,11 +178,13 @@ export function EditorScreen() {
     });
   }
 
-  function startEditing(book: EditorBook, field: EditorField) {
-    setFocusId(book.id);
+  function startEditing(book: EditorBook, field: EditorField, initial?: string) {
+    const row = books.indexOf(book);
+    if (row >= 0) setCursor({ row, col: columns.findIndex((column) => column.field === field) });
     setEditing({ book: book.id, field });
-    setDraft(currentValue(book, field));
+    setDraft(initial ?? currentValue(book, field));
   }
+
 
   function commitCell() {
     if (editing === undefined) return;
@@ -194,10 +200,30 @@ export function EditorScreen() {
       setDir("asc");
     }
     setScrollTop(0);
+    setCursor({ row: 0, col: 0 });
   }
 
-  function toggleSelected(book: EditorBook) {
-    setSelected((current) => (current.includes(book.id) ? current.filter((id) => id !== book.id) : [...current, book.id]));
+  // Click selects one row; Shift-click selects the range from the last click, the way the legacy editor and Calibre do.
+  function toggleSelected(book: EditorBook, range = false) {
+    setSelected((current) => {
+      if (range && anchor !== undefined) {
+        const ids = books.map((row) => row.id);
+        const from = ids.indexOf(anchor);
+        const to = ids.indexOf(book.id);
+        if (from >= 0 && to >= 0) {
+          const [low, high] = from <= to ? [from, to] : [to, from];
+          const adding = !current.includes(book.id);
+          const next = new Set(current);
+          for (const id of ids.slice(low, high + 1)) {
+            if (adding) next.add(id);
+            else next.delete(id);
+          }
+          return [...next];
+        }
+      }
+      return current.includes(book.id) ? current.filter((id) => id !== book.id) : [...current, book.id];
+    });
+    setAnchor(book.id);
   }
 
   async function review() {
@@ -247,6 +273,62 @@ export function EditorScreen() {
     }
   }
 
+  // Keyboard actions read the newest state through a ref, so the listener is attached once and never goes stale.
+  const handlers = useRef({ books, columns, cursor, editing, editable, preview, startEditing, toggleSelected });
+  // Written after every render, never during one: the listener below always sees the latest values.
+  useEffect(() => {
+    handlers.current = { books, columns, cursor, editing, editable, preview, startEditing, toggleSelected };
+  });
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const state = handlers.current;
+      if (state.editing !== undefined || state.preview !== undefined) return;
+      const target = event.target as HTMLElement | null;
+      if (target !== null && target.closest("input,select,textarea,button")) return;
+      const moves: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+      const move = moves[event.key];
+      const book = state.books[state.cursor.row];
+      const column = state.columns[state.cursor.col];
+      if (move !== undefined) {
+        event.preventDefault();
+        setCursor((current) => ({
+          row: clamp(current.row + move[0], 0, state.books.length - 1),
+          col: clamp(current.col + move[1], 0, state.columns.length - 1),
+        }));
+        return;
+      }
+      if ((event.key === "Enter" || event.key === "F2") && book !== undefined && column !== undefined) {
+        event.preventDefault();
+        if (state.editable.includes(column.field)) state.startEditing(book, column.field);
+        return;
+      }
+      if (event.key === " " && book !== undefined) {
+        event.preventDefault();
+        state.toggleSelected(book, event.shiftKey);
+        return;
+      }
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && book !== undefined && column !== undefined) {
+        if (state.editable.includes(column.field)) {
+          event.preventDefault();
+          state.startEditing(book, column.field, event.key);
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Follow the cursor: scroll the focused row into view, moving as little as possible.
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (element === null) return;
+    const top = cursor.row * ROW_HEIGHT;
+    const header = 34;
+    if (top < element.scrollTop + header) element.scrollTop = Math.max(0, top - header);
+    else if (top + ROW_HEIGHT > element.scrollTop + element.clientHeight) element.scrollTop = top + ROW_HEIGHT - element.clientHeight;
+  }, [cursor.row]);
+
   return (
     <Page>
       <Stack gap={16}>
@@ -273,7 +355,7 @@ export function EditorScreen() {
                       onClick={() => {
                         setChosenLibrary(library.id);
                         setSelected([]);
-                        setFocusId(undefined);
+                        setCursor({ row: 0, col: 0 });
                         setChanges({});
                         setMessage(undefined);
                         setUndoToken(undefined);
@@ -318,6 +400,7 @@ export function EditorScreen() {
                   onClick={() => {
                     setFilter(entry.value);
                     setScrollTop(0);
+                    setCursor({ row: 0, col: 0 });
                   }}
                   style={{
                     padding: "6px 12px",
@@ -339,6 +422,10 @@ export function EditorScreen() {
             </Button>
           </div>
         </Inline>
+
+        <Text size="11" muted>
+          Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range
+        </Text>
 
         {showColumns && (
           <Inline gap={12} wrap>
@@ -419,7 +506,7 @@ export function EditorScreen() {
                 <div
                   ref={scrollRef}
                   onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-                  style={{ height: "62vh", overflow: "auto", border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", position: "relative" }}
+                  style={{ height: "clamp(340px, 70vh, 800px)", overflow: "auto", border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", position: "relative" }}
                 >
                   <div style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--color-bg)", minWidth: 760 }}>
                     <div style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", padding: "6px 8px", borderBottom: "1px solid var(--color-line)" }}>
@@ -445,10 +532,13 @@ export function EditorScreen() {
 
                   <div style={{ height: books.length * ROW_HEIGHT, position: "relative", minWidth: 760 }}>
                     <div style={{ position: "absolute", top: windowed.before, left: 0, right: 0 }}>
-                      {visible.map((book) => (
+                      {visible.map((book, index) => (
                         <Row
                           key={book.id}
                           book={book}
+                          rowIndex={windowed.start + index}
+                          cursorCol={cursor.row === windowed.start + index ? cursor.col : -1}
+                          onTab={(delta) => setCursor((current) => ({ row: current.row, col: Math.min(Math.max(current.col + delta, 0), columns.length - 1) }))}
                           columns={columns}
                           template={template}
                           editing={editing}
@@ -461,7 +551,7 @@ export function EditorScreen() {
                           pendingFor={changes[book.id] ?? {}}
                           editable={editable}
                           selected={selected.includes(book.id)}
-                          onSelect={() => toggleSelected(book)}
+                          onSelect={(range) => toggleSelected(book, range)}
                           focused={focus?.id === book.id}
                         />
                       ))}
@@ -608,6 +698,9 @@ function Row({
   book,
   columns,
   template,
+  rowIndex,
+  cursorCol,
+  onTab,
   editing,
   draft,
   onDraft,
@@ -624,6 +717,9 @@ function Row({
   book: EditorBook;
   columns: Column[];
   template: string;
+  rowIndex: number;
+  cursorCol: number;
+  onTab: (delta: number) => void;
   editing: { book: string; field: EditorField } | undefined;
   draft: string;
   onDraft: (value: string) => void;
@@ -634,14 +730,15 @@ function Row({
   pendingFor: Partial<Record<EditorField, string>>;
   editable: readonly EditorField[];
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (range: boolean) => void;
   focused: boolean;
 }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", height: ROW_HEIGHT, alignItems: "center", padding: "0 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-line) 40%, transparent)" }}>
-      <input type="checkbox" aria-label={`Select ${book.title}`} checked={selected} onChange={onSelect} />
-      {columns.map((column) => {
+    <div data-row-index={rowIndex} style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", height: ROW_HEIGHT, alignItems: "center", padding: "0 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-line) 40%, transparent)" }}>
+      <input type="checkbox" aria-label={`Select ${book.title}`} checked={selected} onChange={(event) => onSelect(event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey)} />
+      {columns.map((column, columnIndex) => {
         const isEditing = editing?.book === book.id && editing.field === column.field;
+        const isCursor = cursorCol === columnIndex;
         const pending = pendingFor[column.field] !== undefined;
         const locked = !editable.includes(column.field);
         const shown = value(book, column.field);
@@ -656,6 +753,11 @@ function Row({
                 onKeyDown={(event) => {
                   if (event.key === "Enter") onCommit();
                   if (event.key === "Escape") onCancel();
+                  if (event.key === "Tab") {
+                    event.preventDefault();
+                    onCommit();
+                    onTab(event.shiftKey ? -1 : 1);
+                  }
                 }}
                 style={{
                   width: "100%",
@@ -688,6 +790,7 @@ function Row({
                     : focused
                       ? "color-mix(in srgb, var(--color-text) 6%, transparent)"
                       : "transparent",
+                  boxShadow: isCursor ? "inset 0 0 0 1px var(--color-accent)" : "none",
                   opacity: locked ? 0.65 : 1,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
