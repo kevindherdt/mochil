@@ -173,14 +173,12 @@ export function ReaderScreen() {
 
         // Pages the navigator can actually turn to. Computed from the manifest, which is what the legacy reader does;
         // without them `goForward` has nowhere to go and `positionChanged` never carries a progression.
-        // The navigator is handed the position *objects* from positionsFromManifest, exactly as the legacy reader does.
-        // Serialised copies were passed first, which looked equivalent and left the navigator without usable
-        // positions: it pages by calling methods on them, not by reading their JSON.
-        let positions: unknown[] = [];
+        let plainPositions: unknown[] = [];
         try {
-          positions = (await publication.positionsFromManifest?.()) ?? [];
+          const positions = (await publication.positionsFromManifest?.()) ?? [];
+          plainPositions = positions.map((position) => position.serialize?.() ?? position);
         } catch {
-          positions = [];
+          plainPositions = [];
         }
         // Page turning is ours to wire. The navigator renders the chapter; it does not install keys, and the frames
         // it creates swallow them, so the handler has to be attached to each frame as it loads as well as here.
@@ -228,9 +226,9 @@ export function ReaderScreen() {
           .catch(() => undefined);
         const resumeAt = storedFraction?.fraction ?? 0;
         let initial: unknown;
-        if (positions.length > 1 && resumeAt > 0.001) {
-          const index = Math.min(positions.length - 1, Math.max(0, Math.round(resumeAt * (positions.length - 1))));
-          initial = positions[index];
+        if (plainPositions.length > 1 && resumeAt > 0.001) {
+          const index = Math.min(plainPositions.length - 1, Math.max(0, Math.round(resumeAt * (plainPositions.length - 1))));
+          initial = plainPositions[index];
         }
 
         navigator = new readium.EpubNavigator(host.current, publication, {
@@ -247,7 +245,7 @@ export function ReaderScreen() {
             window.clearTimeout(saveTimer);
             saveTimer = window.setTimeout(() => void save(locator), 1500);
           },
-        }, positions, initial, { preferences, defaults: {} });
+        }, plainPositions, initial, { preferences, defaults: {} });
         await navigator.load();
         if (cancelled) return;
 
