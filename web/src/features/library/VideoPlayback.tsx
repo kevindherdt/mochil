@@ -35,6 +35,7 @@ import {
 } from "../../lib/subtitlePreferences";
 import { saveVideoProgress, saveVideoSeek } from "./api/videoProgress";
 import type { MediaTrack } from "./api/mediaDetail";
+import { ImageCaptions } from "./ImageCaptions";
 
 const PROGRESS_TICK_MS = 15_000;
 const CONTROLS_IDLE_MS = 3_000;
@@ -425,6 +426,10 @@ export function VideoPlayback({
     setAudioIndex(index);
   }
 
+  // Text tracks become <track> elements and are drawn by CaptionOverlay. Image tracks (PGS — what a 1080p remux
+  // actually ships) cannot be WebVTT at all: the server renders them to cue PNGs and ImageCaptions draws those.
+  const chosenSubtitle = subtitleTracks.find((track) => track.index === subtitleIndex);
+  const imageSubtitleIndex = chosenSubtitle !== undefined && chosenSubtitle.text !== true ? chosenSubtitle.index : undefined;
   const playableSubtitles = subtitleTracks.filter((track) => track.text === true);
   const captionLines = useActiveCues(subtitleIndex);
   const bufferedPercent = duration > 0 ? (buffered / duration) * 100 : 0;
@@ -486,7 +491,19 @@ export function VideoPlayback({
       }}
       onWake={wake}
       cueVars={cueStyle(preferences)}
-      captions={<CaptionOverlay lines={captionLines} lifted={controlsVisible} style={cueStyle(preferences)} />}
+      captions={
+        <>
+          <CaptionOverlay lines={captionLines} lifted={controlsVisible} style={cueStyle(preferences)} />
+          {imageSubtitleIndex !== undefined && (
+            <ImageCaptions
+              libraryId={libraryId as string}
+              itemId={itemId}
+              streamIndex={imageSubtitleIndex}
+              position={position}
+            />
+          )}
+        </>
+      }
       menus={
         <>
           {audioTracks.length > 1 && (
@@ -498,13 +515,18 @@ export function VideoPlayback({
               onSelect={(id) => switchAudio(Number(id))}
             />
           )}
-          {playableSubtitles.length > 0 && (
+          {subtitleTracks.length > 0 && (
             <Menu
               label="Subtitles"
               icon={Subtitles}
               items={[
                 { id: "off", label: "Off" },
-                ...playableSubtitles.map((track) => ({ id: String(track.index), label: trackLabel(track, `Track ${track.index}`) })),
+                ...subtitleTracks.map((track) => ({
+                  id: String(track.index),
+                  // Say which tracks have to be prepared: an image track is selected instantly but its first caption
+                  // appears when the server has finished decoding it.
+                  label: track.text === true ? trackLabel(track, `Track ${track.index}`) : `${trackLabel(track, `Track ${track.index}`)} (image)`,
+                })),
               ]}
               activeIds={[subtitleIndex === undefined ? "off" : String(subtitleIndex)]}
               onSelect={(id) => setSubtitleIndex(id === "off" ? undefined : Number(id))}
