@@ -174,20 +174,39 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
                             </Stack>
                           )}
 
-                          <Inline gap={16} align="center">
-                            <Switch
-                              label="OPDS page streaming"
-                              checked={editOptions.pageStreaming}
-                              onChange={(checked) => setEditOptions({ ...editOptions, pageStreaming: checked })}
-                            />
-                            {supportsMetadataWrites(entry) && isPublicationKind(editKind) && (
+                          {/* `Switch` is a bare track with only an aria-label — the caller draws the text, or the
+                              panel shows two unlabelled toggles nobody can identify. */}
+                          <Stack gap={8}>
+                            <Inline gap={12} align="center">
                               <Switch
-                                label="Write metadata into files"
-                                checked={editOptions.metadataWrites}
-                                onChange={(checked) => setEditOptions({ ...editOptions, metadataWrites: checked })}
+                                label="OPDS page streaming"
+                                checked={editOptions.pageStreaming}
+                                onChange={(checked) => setEditOptions({ ...editOptions, pageStreaming: checked })}
                               />
+                              <Stack gap={4}>
+                                <Text size="12">OPDS page streaming</Text>
+                                <Text size="11" muted>
+                                  Let compatible readers open comic pages one at a time instead of the whole file.
+                                </Text>
+                              </Stack>
+                            </Inline>
+                            {supportsMetadataWrites(entry) && isPublicationKind(editKind) && (
+                              <Inline gap={12} align="center">
+                                <Switch
+                                  label="Write metadata into files"
+                                  checked={editOptions.metadataWrites}
+                                  onChange={(checked) => setEditOptions({ ...editOptions, metadataWrites: checked })}
+                                />
+                                <Stack gap={4}>
+                                  <Text size="12">Write metadata into files</Text>
+                                  <Text size="11" muted>
+                                    Let Mochil save corrected metadata back into the book files. Off keeps every file
+                                    read-only.
+                                  </Text>
+                                </Stack>
+                              </Inline>
                             )}
-                          </Inline>
+                          </Stack>
                         </Stack>
                       ) : (
                       <Stack gap={4}>
