@@ -47,17 +47,35 @@ interface ReadiumManifest {
   setSelfLink?: (url: string) => void;
 }
 
+interface ReadiumPosition {
+  serialize?: () => unknown;
+  locations?: { totalProgression?: number };
+}
+
+interface ReadiumPublication {
+  /** The reading order resolved into page-sized positions. The navigator needs these to page at all. */
+  positionsFromManifest?: () => Promise<ReadiumPosition[]>;
+}
+
 interface ReadiumModule {
+  /** Six arguments, and all of them matter: (element, publication, callbacks, positions, initial, options).
+   *  Constructing with three — which this screen did at first — gives a navigator that renders the first page and
+   *  then cannot turn it, because it has no positions to turn to. */
   EpubNavigator: new (
     element: HTMLElement,
     publication: unknown,
     callbacks: {
       positionChanged?: (locator: ReadiumLocator) => void;
       frameLoaded?: (frame: { document: Document }) => void;
+      tap?: () => boolean;
+      click?: () => boolean;
     },
+    positions?: unknown[],
+    initial?: unknown,
+    options?: { preferences?: Record<string, unknown>; defaults?: Record<string, unknown> },
   ) => ReadiumNavigator;
   Manifest: { deserialize: (json: unknown) => ReadiumManifest | undefined };
-  Publication: new (options: { manifest: ReadiumManifest; fetcher: unknown }) => unknown;
+  Publication: new (options: { manifest: ReadiumManifest; fetcher: unknown }) => ReadiumPublication;
   HttpFetcher: new (headers?: unknown, baseUrl?: string) => unknown;
 }
 
@@ -144,6 +162,16 @@ export function ReaderScreen() {
         setTitle(titleOf(manifest));
 
         const publication = new readium.Publication({ manifest, fetcher: new readium.HttpFetcher(undefined, base) });
+
+        // Pages the navigator can actually turn to. Computed from the manifest, which is what the legacy reader does;
+        // without them `goForward` has nowhere to go and `positionChanged` never carries a progression.
+        let plainPositions: unknown[] = [];
+        try {
+          const positions = (await publication.positionsFromManifest?.()) ?? [];
+          plainPositions = positions.map((position) => position.serialize?.() ?? position);
+        } catch {
+          plainPositions = [];
+        }
         // Page turning is ours to wire. The navigator renders the chapter; it does not install keys, and the frames
         // it creates swallow them, so the handler has to be attached to each frame as it loads as well as here.
         const turn = (delta: number) => {
@@ -180,10 +208,28 @@ export function ReaderScreen() {
           return spine.length === 0 ? 0 : (spineAt(locator.href) + part) / spine.length;
         };
 
+        // Where to open: the position nearest the stored fraction, handed to the navigator as `initial` rather than
+        // navigating after the fact — that is the only resume the legacy reader uses, and it is what the positions
+        // list is for.
+        const storedFraction = await fetch(`/api/reading/${encodeURIComponent(libraryId!)}/${encodeURIComponent(itemId!)}`, {
+          credentials: "include",
+        })
+          .then((result) => (result.ok ? (result.json() as Promise<{ fraction?: number }>) : undefined))
+          .catch(() => undefined);
+        const resumeAt = storedFraction?.fraction ?? 0;
+        let initial: unknown;
+        if (plainPositions.length > 1 && resumeAt > 0.001) {
+          const index = Math.min(plainPositions.length - 1, Math.max(0, Math.round(resumeAt * (plainPositions.length - 1))));
+          initial = plainPositions[index];
+        }
+
         navigator = new readium.EpubNavigator(host.current, publication, {
           frameLoaded(frame) {
             frame.document.addEventListener("keydown", onKey);
           },
+          // The navigator offers these before it pages by itself; returning true says "handled".
+          tap: () => false,
+          click: () => false,
           positionChanged(locator) {
             const value = progressOf(locator);
             setFraction(value);
@@ -191,18 +237,11 @@ export function ReaderScreen() {
             window.clearTimeout(saveTimer);
             saveTimer = window.setTimeout(() => void save(locator), 1500);
           },
-        });
+        }, plainPositions, initial, { preferences: {}, defaults: {} });
         await navigator.load();
         if (cancelled) return;
 
-        // Resume where the server says this account left off. `totalProgression` is accepted by the navigator's `go`,
-        // which is what lets one number address a place in a book regardless of how the file is split into chapters.
-        const stored = await fetch(`/api/reading/${encodeURIComponent(libraryId!)}/${encodeURIComponent(itemId!)}`, {
-          credentials: "include",
-        })
-          .then((result) => (result.ok ? (result.json() as Promise<{ fraction?: number }>) : undefined))
-          .catch(() => undefined);
-        const resumeAt = stored?.fraction ?? 0;
+        // A click in the right third of the page turns forward, the left third back — the tap zone every reader has.
         // A click in the right third of the page turns forward, the left third back — the tap zone every reader has.
         host.current?.addEventListener("click", (event) => {
           const element = host.current;
@@ -212,11 +251,7 @@ export function ReaderScreen() {
           if (ratio > 0.66) turn(1);
           else if (ratio < 0.34) turn(-1);
         });
-        if (resumeAt > 0.001) {
-          const first = manifest.readingOrder?.links?.[0]?.href ?? "";
-          await navigator.go({ href: first, locations: { totalProgression: resumeAt } }, false);
-          setFraction(resumeAt);
-        }
+        if (resumeAt > 0.001) setFraction(resumeAt);
       } catch (caught) {
         if (cancelled) return;
         setError(caught instanceof Error ? caught.message : "This book cannot be opened.");
