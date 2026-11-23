@@ -151,6 +151,14 @@ export function ReaderScreen() {
       try {
         const moduleUrl = "/assets/vendor/readium/readium.js?v=2";
         const readium = (await import(/* @vite-ignore */ moduleUrl)) as unknown as ReadiumModule;
+        // The reader's own preferences decide whether the navigator paginates or scrolls; constructing it with an
+        // empty preferences object is what left it unable to turn a page. Same source the legacy reader uses.
+        const settingsUrl = "/assets/reader-settings.js?v=5";
+        const readerSettings = (await import(/* @vite-ignore */ settingsUrl)) as unknown as {
+          loadReaderSettings: () => unknown;
+          readiumPreferences: (settings: unknown, appTheme: string) => Record<string, unknown>;
+        };
+        const preferences = readerSettings.readiumPreferences(readerSettings.loadReaderSettings(), "dark");
         const base = `${location.origin}/api/readium/${encodeURIComponent(libraryId!)}/${encodeURIComponent(itemId!)}/`;
         const response = await fetch(`${base}manifest.json`, { credentials: "include" });
         if (!response.ok) throw new Error("This book cannot be opened.");
@@ -237,7 +245,7 @@ export function ReaderScreen() {
             window.clearTimeout(saveTimer);
             saveTimer = window.setTimeout(() => void save(locator), 1500);
           },
-        }, plainPositions, initial, { preferences: {}, defaults: {} });
+        }, plainPositions, initial, { preferences, defaults: {} });
         await navigator.load();
         if (cancelled) return;
 
