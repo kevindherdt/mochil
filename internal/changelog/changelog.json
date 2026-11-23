@@ -2,6 +2,19 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.1.88",
+   "date": "2026-11-23",
+   "changes": [
+    "The assistant can read her answers out loud. A finished reply carries a speaker, and it speaks in the server's own narration voice — the one the companion was given — instead of the device's. The button names which voice it will use, so a server without the voice runtime says \"device voice\" rather than quietly sounding different.",
+    "Choosing a voice now actually changes it. The picker in the assistant's settings wrote a setting that nothing read: every spoken reply asked for the default, so picking another voice made no difference to what you heard. The choice is sent with each sentence, so it applies to the next thing she says, not the next time you reload.",
+    "Conversations can be continued. The screen used to hold one chat in memory and start empty on every visit, with no way back to anything earlier. It now lists your earlier chats, opens any of them with its history, starts a new one, and deletes one — and reopening a chat picks up her own memory of it.",
+    "The microphone is always there. It used to appear only when the server had speech-to-text compiled in, which most installs do not, so in practice there was no voice button. If the server cannot listen, Chrome and Android's own recogniser is used instead.",
+    "There is a call button: listen, send what was heard, speak the answer, listen again, until you stop it. It is drawn only when the browser can actually listen.",
+    "The README's pictures are the current interface, taken from the demo library rather than a real one, so nothing in them belongs to anyone else."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.1.87",
    "date": "2026-11-23",
    "changes": [
