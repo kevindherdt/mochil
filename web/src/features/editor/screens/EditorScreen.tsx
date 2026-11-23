@@ -11,6 +11,8 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Page, Heading, Text, Button, TextField, Stack, Inline, Async } from "../../../ui";
 import {
+  editableFieldsFor,
+  CALIBRE_OWNED_FIELDS,
   applyChanges,
   changeCount,
   fetchEditorBooks,
@@ -27,6 +29,8 @@ interface LibraryOption {
   id: string;
   name: string;
   kind: string;
+  /** "filesystem", "calibre", … — decides which fields may be written. */
+  sourceType: string;
 }
 
 const PUBLICATION_KINDS = ["books", "comics", "manga", "mixed"];
@@ -49,9 +53,16 @@ export function EditorScreen() {
     queryFn: async (): Promise<LibraryOption[]> => {
       const response = await fetch("/api/libraries", { credentials: "include" });
       if (!response.ok) throw new Error("The libraries could not be loaded.");
-      const body = (await response.json()) as { libraries?: LibraryOption[] } | LibraryOption[];
+      // Settings carries the authoritative source type; /api/libraries does not expose it.
+      const settings = (await fetch("/api/settings", { credentials: "include" }).then((result) => result.json())) as {
+        libraries?: { id?: string; source?: { type?: string } }[];
+      };
+      const sourceTypes = new Map((settings.libraries ?? []).map((entry) => [entry.id ?? "", entry.source?.type ?? "filesystem"]));
+      const body = (await response.json()) as { libraries?: Omit<LibraryOption, "sourceType">[] } | Omit<LibraryOption, "sourceType">[];
       const list = Array.isArray(body) ? body : (body.libraries ?? []);
-      return list.filter((library) => PUBLICATION_KINDS.includes(library.kind));
+      return list
+        .filter((library) => PUBLICATION_KINDS.includes(library.kind))
+        .map((library) => ({ ...library, sourceType: sourceTypes.get(library.id) ?? "filesystem" }));
     },
     staleTime: 5 * 60_000,
   });
@@ -163,6 +174,10 @@ export function EditorScreen() {
   }
 
   const pending = changeCount(changes);
+  // A Calibre library is read-only for the fields Calibre owns; say so instead of accepting edits the server rejects.
+  const chosen = libraries.data?.find((library) => library.id === libraryId);
+  const editable = editableFieldsFor(chosen?.sourceType ?? "filesystem");
+  const calibreOwned = chosen?.sourceType === "calibre";
 
   return (
     <Page>
@@ -223,6 +238,13 @@ export function EditorScreen() {
           </Text>
         </Inline>
 
+        {calibreOwned && (
+          <Text size="12" muted>
+            This library is managed by Calibre, so {CALIBRE_OWNED_FIELDS.join(", ")} are read-only here — Calibre would
+            overwrite them on its next save. Year, publisher and language are Mochil&apos;s to keep.
+          </Text>
+        )}
+
         {message !== undefined && (
           <Inline gap={12} align="center">
             <Text size="13">{message}</Text>
@@ -264,6 +286,7 @@ export function EditorScreen() {
                         onCancel={() => setEditing(undefined)}
                         value={currentValue}
                         pendingFor={changes[book.id] ?? {}}
+                        editable={editable}
                       />
                     ))}
                   </div>
@@ -349,6 +372,7 @@ function Row({
   onCancel,
   value,
   pendingFor,
+  editable,
 }: {
   book: EditorBook;
   editing: { book: string; field: EditorField } | undefined;
@@ -359,6 +383,7 @@ function Row({
   onCancel: () => void;
   value: (book: EditorBook, field: EditorField) => string;
   pendingFor: Partial<Record<EditorField, string>>;
+  editable: readonly EditorField[];
 }) {
   return (
     <>
@@ -392,6 +417,7 @@ function Row({
             ) : (
               <button
                 type="button"
+                disabled={!editable.includes(column.field)}
                 onClick={() => onStart(book, column.field)}
                 style={{
                   all: "unset",
@@ -401,7 +427,12 @@ function Row({
                   padding: "6px 8px",
                   borderRadius: "var(--radius-8)",
                   fontSize: "var(--font-size-12)",
-                  color: pending ? "var(--color-accent)" : "var(--color-text)",
+                  color: pending
+                    ? "var(--color-accent)"
+                    : editable.includes(column.field)
+                      ? "var(--color-text)"
+                      : "var(--color-muted, var(--color-text))",
+                  opacity: editable.includes(column.field) ? 1 : 0.6,
                   background: pending ? "color-mix(in srgb, var(--color-accent) 14%, transparent)" : "transparent",
                   overflow: "hidden",
                   textOverflow: "ellipsis",

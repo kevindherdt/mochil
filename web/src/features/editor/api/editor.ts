@@ -55,6 +55,15 @@ const booksSchema = z.looseObject({
   library_total: z.number().optional(),
 });
 
+/** Fields Calibre owns. Writing them from Mochil is refused with a 409 (internal/web/library_editor.go's
+ *  `calibreOwnedFields`) because Calibre would overwrite them on its next save — so the table must not offer them. */
+export const CALIBRE_OWNED_FIELDS: readonly EditorField[] = ["title", "authors", "series", "series_index", "identifiers"];
+
+/** Which of a library's fields this editor may write. A Calibre library keeps its own metadata. */
+export function editableFieldsFor(sourceType: string): readonly EditorField[] {
+  return sourceType === "calibre" ? EDITOR_FIELDS.filter((field) => !CALIBRE_OWNED_FIELDS.includes(field)) : EDITOR_FIELDS;
+}
+
 export interface EditorPage {
   items: EditorBook[];
   total: number;
