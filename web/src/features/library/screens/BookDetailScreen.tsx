@@ -110,12 +110,12 @@ export function BookDetailScreen() {
                   </Text>
                 </Stack>
               </Inline>
-              {/* The new reader, not the legacy page: `/next/read/...` mounts the same Readium navigator inside this
-                  shell, and `?return` brings Back here instead of into the library. */}
+              {/* Read goes to the reader that works. The in-shell reader at /next/read/{library}/{id} is reachable and
+                  improving, but it cannot turn pages reliably yet, and "Read" is the one button a book page must never
+                  get wrong — the legacy reader is the same Readium build with the interaction layer already in place.
+                  Switching this back is a one-line change once page turns and progress are verified. */}
               <Inline gap={8}>
-                <a
-                  href={`/next/read/${encodeURIComponent(book.library_id)}/${encodeURIComponent(book.id)}?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}
-                >
+                <a href={`${book.read_url}?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}>
                   <Button variant="primary">Read</Button>
                 </a>
               </Inline>
