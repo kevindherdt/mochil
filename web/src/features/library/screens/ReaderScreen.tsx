@@ -108,7 +108,9 @@ export function ReaderScreen() {
       // Same derivation the positionChanged handler uses; a locator without a whole-book progression still has a
       // spine position, and reporting 0 for it is how the reader first shipped with progress that never moved.
       const within = position.locations?.progression;
-      const index = spineLinks.findIndex((link) => link.href === position.href);
+      const index = spineLinks.findIndex(
+        (link) => link.href !== undefined && position.href !== undefined && (position.href === link.href || position.href.endsWith(link.href)),
+      );
       const value =
         typeof position.locations?.totalProgression === "number" && Number.isFinite(position.locations.totalProgression)
           ? position.locations.totalProgression
@@ -158,8 +160,11 @@ export function ReaderScreen() {
         // Book-length in spine items, so a position inside chapter 12 of 39 is not reported as "0%".
         const spine = manifest.readingOrder?.links ?? [];
         spineLinks = spine;
+        // The navigator reports an absolute href while the manifest's reading order holds relative ones, so this
+        // compares by suffix. Exact equality silently matched nothing, which is why progress read 0 on every page.
         const spineAt = (href: string | undefined) => {
-          const index = spine.findIndex((link) => link.href === href);
+          if (href === undefined) return 0;
+          const index = spine.findIndex((link) => link.href !== undefined && (href === link.href || href.endsWith(link.href)));
           return index === -1 ? 0 : index;
         };
         const progressOf = (locator: ReadiumLocator) => {
