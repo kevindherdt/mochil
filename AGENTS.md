@@ -35,6 +35,10 @@ retired legacy shell is at `/legacy`, and `/next/…` 308s to the new path. The 
 
 From `.github/workflows/ci.yml`:
 
+The legacy JS suite (`npm run test:frontend`, 1 388 tests via `node --test`) is part of this and nothing else runs it —
+it is not the `web/` vitest suite. Two reader-settings tests sat broken for two days after that sheet was regrouped from
+five tabs to three, because no local gate ran them.
+
 ```sh
 go test -race ./...
 go vet ./...
