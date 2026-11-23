@@ -14,6 +14,7 @@
 //   * saving is a live apply, so the panel reports what the server actually did (`libraries_scanned`) instead of
 //     telling the reader to restart or rescan by hand.
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Async, Button, Card, Heading, Inline, Page, PillRow, Stack, Switch, Text, TextField } from "../../../ui";
 import { ChevronLeft, Folder, FolderOpen } from "lucide-react";
 import { useSession } from "../../auth/useSession";
@@ -38,6 +39,16 @@ export function LibrariesScreen() {
     <Page>
       <Stack gap={24}>
         <Heading level={1}>Libraries</Heading>
+        {/* The editor is the other half of "libraries": adding one is here, correcting what is in it lives in the
+            grid. It was reachable by URL only, which is no way to ship a daily-use screen. */}
+        <Inline gap={8} align="center" wrap>
+          <Text size="12" muted>
+            Correcting the metadata of many books at once?
+          </Text>
+          <Link to="/editor" style={{ fontSize: "var(--font-size-12)", color: "var(--color-accent)" }}>
+            Open the metadata editor
+          </Link>
+        </Inline>
         <Async query={session}>{(me) => <LibrariesBody isAdministrator={me.role === "administrator"} />}</Async>
       </Stack>
     </Page>

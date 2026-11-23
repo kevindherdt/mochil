@@ -16,6 +16,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Page, Heading, Text, Button, TextField, Stack, Inline, Async } from "../../../ui";
 import { BulkEditDialog } from "../BulkEditDialog";
 import { EditorTools, type HermesAbilities } from "../EditorTools";
+import { CollectionsDialog } from "../CollectionsDialog";
+import { TransferDialog } from "../TransferDialog";
 import {
   FIELD_LABELS,
   applyChanges,
@@ -23,6 +25,7 @@ import {
   editableFieldsFor,
   CALIBRE_OWNED_FIELDS,
   fetchAllEditorBooks,
+  fetchCollections,
   mergeChanges,
   previewChanges,
   undoChanges,
@@ -210,6 +213,8 @@ export function EditorScreen() {
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [filter, setFilter] = useState("");
+  /** A collection id to narrow the library to, or "" for all of it. */
+  const [collection, setCollection] = useState("");
   const [sort, setSort] = useState("title");
   const [dir, setDir] = useState<"asc" | "desc">("asc");
   const [optional, setOptional] = useState<ColumnId[]>(() => loadLayout<ColumnId[]>("mochil-editor-columns", []));
@@ -221,6 +226,8 @@ export function EditorScreen() {
   // The keyboard cursor: a row index into the loaded library and a column index into the shown columns.
   const [cursor, setCursor] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
   // Books whose edits should be forgotten ("reset to files") — sent as the request's reset list, not as a field change.
   const [resets, setResets] = useState<string[]>([]);
   const [changes, setChanges] = useState<EditorChanges>({});
@@ -264,11 +271,18 @@ export function EditorScreen() {
   }, []);
 
   const all = useQuery({
-    queryKey: ["editor", "books", libraryId, appliedSearch, filter, sort, dir],
+    queryKey: ["editor", "books", libraryId, appliedSearch, filter, collection, sort, dir],
     queryFn: () =>
-      fetchAllEditorBooks({ library: libraryId as string, q: appliedSearch, filter, sort, dir }),
+      fetchAllEditorBooks({ library: libraryId as string, q: appliedSearch, filter, collection, sort, dir }),
     enabled: libraryId !== undefined,
     staleTime: 15_000,
+  });
+
+  const collections = useQuery({
+    queryKey: ["editor", "collections", libraryId],
+    queryFn: () => fetchCollections(libraryId as string),
+    enabled: libraryId !== undefined,
+    staleTime: 30_000,
   });
 
   const books = useMemo(() => all.data?.items ?? [], [all.data]);
@@ -545,6 +559,7 @@ export function EditorScreen() {
                       type="button"
                       onClick={() => {
                         setChosenLibrary(library.id);
+                        setCollection("");
                         setSelected([]);
                         setCursor({ row: 0, col: 0 });
                         setChanges({});
@@ -614,6 +629,42 @@ export function EditorScreen() {
           </div>
         </Inline>
 
+        {(collections.data?.length ?? 0) > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-8)", alignItems: "center" }}>
+            <Text size="11" muted>
+              Collections
+            </Text>
+            {[{ id: "", name: "All books", count: 0 }, ...(collections.data ?? [])].map((entry) => {
+              const active = collection === entry.id;
+              return (
+                <button
+                  key={entry.id === "" ? "all" : entry.id}
+                  type="button"
+                  onClick={() => {
+                    setCollection(entry.id);
+                    setScrollTop(0);
+                    setCursor({ row: 0, col: 0 });
+                  }}
+                  style={{
+                    padding: "4px 10px",
+                    borderRadius: "var(--radius-pill)",
+                    border: active ? "1px solid transparent" : "1px solid var(--color-line)",
+                    background: active ? "var(--color-accent)" : "transparent",
+                    color: active ? "var(--color-accent-ink)" : "var(--color-text)",
+                    font: "inherit",
+                    fontSize: "var(--font-size-11)",
+                    cursor: "pointer",
+                  }}
+                  title={entry.id === "" ? "The whole library" : `${entry.name} — ${entry.count} books`}
+                >
+                  {entry.name}
+                  {entry.id === "" ? "" : ` (${entry.count})`}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <Text size="11" muted>
           Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range
         </Text>
@@ -675,6 +726,14 @@ export function EditorScreen() {
             <Button variant="secondary" onClick={() => setBulkOpen(true)}>
               Bulk edit…
             </Button>
+            <Button variant="secondary" onClick={() => setCollectionsOpen(true)}>
+              Collections…
+            </Button>
+            {(all.data?.transferTo.length ?? 0) > 0 && (
+              <Button variant="secondary" onClick={() => setTransferOpen(true)}>
+                Move or copy…
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setSelected([])}>
               Clear selection
             </Button>
@@ -889,6 +948,42 @@ export function EditorScreen() {
           </Async>
         )}
       </Stack>
+
+      {transferOpen && libraryId !== undefined && (
+        <TransferDialog
+          libraryId={libraryId}
+          ids={selected}
+          targets={all.data?.transferTo ?? []}
+          blocked={
+            pending > 0
+              ? "Save or discard your changes first: a book that moves takes its saved changes with it."
+              : ""
+          }
+          onClose={() => setTransferOpen(false)}
+          onDone={(text) => {
+            setTransferOpen(false);
+            setMessage(text);
+            setSelected([]);
+            void all.refetch();
+          }}
+        />
+      )}
+
+      {collectionsOpen && libraryId !== undefined && (
+        <CollectionsDialog
+          libraryId={libraryId}
+          ids={selected}
+          collections={collections.data ?? []}
+          onClose={() => setCollectionsOpen(false)}
+          onDone={(text) => {
+            setCollectionsOpen(false);
+            setMessage(text);
+            setSelected([]);
+            void collections.refetch();
+            void all.refetch();
+          }}
+        />
+      )}
 
       {bulkOpen && (
         <BulkEditDialog

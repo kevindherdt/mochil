@@ -111,12 +111,15 @@ const columnSchema = z.looseObject({
   label: z.string().optional(),
 });
 
+const transferTargetSchema = z.looseObject({ id: z.string().optional(), name: z.string().optional() });
+
 const pageSchema = z.looseObject({
   items: z.array(bookSchema).nullable().optional(),
   total: z.number().optional(),
   library_total: z.number().optional(),
   counts: z.record(z.string(), z.number()).nullable().optional(),
   columns: z.array(columnSchema).nullable().optional(),
+  transfer_to: z.array(transferTargetSchema).nullable().optional(),
 });
 
 export interface EditorPage {
@@ -125,6 +128,13 @@ export interface EditorPage {
   libraryTotal: number;
   counts: Record<string, number>;
   columns: { name: string; label: string }[];
+  transferTo: TransferTarget[];
+}
+
+/** Another library books can be moved or copied into. */
+export interface TransferTarget {
+  id: string;
+  name: string;
 }
 
 /** The fields the table lets you write. The same names the server validates; anything else is rejected. */
@@ -221,6 +231,8 @@ export interface EditorQuery {
   library: string;
   q: string;
   filter: string;
+  /** A collection id, or "" for the whole library. */
+  collection: string;
   sort: string;
   dir: "asc" | "desc";
   offset: number;
@@ -237,6 +249,7 @@ export async function fetchEditorBooks(query: EditorQuery): Promise<EditorPage> 
   });
   if (query.q !== "") params.set("q", query.q);
   if (query.filter !== "") params.set("filter", query.filter);
+  if (query.collection !== "") params.set("collection", query.collection);
   const raw = await request<unknown>(`/api/metadata/editor/books?${params}`);
   const parsed = pageSchema.parse(raw);
   return {
@@ -247,6 +260,7 @@ export async function fetchEditorBooks(query: EditorQuery): Promise<EditorPage> 
       name: column.name ?? "",
       label: column.label ?? column.name ?? "",
     })),
+    transferTo: (parsed.transfer_to ?? []).map((target) => ({ id: target.id ?? "", name: target.name ?? "" })),
     items: (parsed.items ?? []).map((book): EditorBook => ({
       id: book.id,
       title: book.title ?? "",
@@ -365,6 +379,7 @@ export interface EditorAll {
   libraryTotal: number;
   counts: Record<string, number>;
   columns: { name: string; label: string }[];
+  transferTo: TransferTarget[];
 }
 
 /** Loads every matching row in 1 000-row chunks (the server's maximum page) so the whole library is one scrollable
@@ -387,6 +402,7 @@ export async function fetchAllEditorBooks(query: Omit<EditorQuery, "offset" | "l
     libraryTotal: summary.libraryTotal,
     counts: summary.counts,
     columns: summary.columns,
+    transferTo: summary.transferTo,
   };
 }
 
@@ -507,6 +523,96 @@ export function isbnFills(books: EditorBook[], editable: readonly EditorField[])
     next[book.id] = { identifiers: identifierWith(book.identifiers, "isbn", book.isbnFound) };
   }
   return next;
+}
+
+// ---- collections ----
+export interface EditorCollection {
+  id: string;
+  name: string;
+  /** A smart collection is a saved rule; its members are worked out, not picked. */
+  smart: boolean;
+  count: number;
+}
+
+const collectionSchema = z.looseObject({
+  id: z.string().optional(),
+  name: z.string().optional(),
+  smart: z.boolean().nullable().optional(),
+  count: z.number().nullable().optional(),
+});
+
+export async function fetchCollections(libraryId: string): Promise<EditorCollection[]> {
+  const raw = await request<{ collections?: unknown }>(
+    `/api/metadata/editor/collections?library=${encodeURIComponent(libraryId)}`,
+  );
+  return z
+    .array(collectionSchema)
+    .parse(raw.collections ?? [])
+    .map((entry) => ({ id: entry.id ?? "", name: entry.name ?? "", smart: entry.smart === true, count: entry.count ?? 0 }))
+    .filter((entry) => entry.id !== "");
+}
+
+/** Put books in a collection, or take them out. Passing a name with no id creates the collection. */
+export async function setCollectionMembers(
+  libraryId: string,
+  target: { id?: string; name?: string },
+  ids: string[],
+  remove: boolean,
+): Promise<void> {
+  await request<unknown>("/api/metadata/editor/collections", {
+    method: "POST",
+    body: { library: libraryId, collection: target.id ?? "", name: target.name ?? "", ids, remove },
+  });
+}
+
+// ---- move or copy to another library ----
+export interface TransferPreview {
+  ready: number;
+  blocked: number;
+  to: string;
+  books: { id: string; title: string; reason: string }[];
+}
+
+export async function previewTransfer(
+  libraryId: string,
+  to: string,
+  ids: string[],
+  mode: "move" | "copy",
+): Promise<TransferPreview> {
+  const raw = await request<unknown>("/api/metadata/editor/transfer", {
+    method: "POST",
+    body: { library: libraryId, to, ids, mode, preview: true },
+  });
+  const parsed = z
+    .looseObject({
+      ready: z.number().optional(),
+      blocked: z.number().optional(),
+      to: z.string().optional(),
+      books: z
+        .array(z.looseObject({ id: z.string().optional(), title: z.string().optional(), reason: z.string().optional() }))
+        .nullable()
+        .optional(),
+    })
+    .parse(raw);
+  return {
+    ready: parsed.ready ?? 0,
+    blocked: parsed.blocked ?? 0,
+    to: parsed.to ?? "",
+    books: (parsed.books ?? []).map((book) => ({ id: book.id ?? "", title: book.title ?? "", reason: book.reason ?? "" })),
+  };
+}
+
+export async function applyTransfer(
+  libraryId: string,
+  to: string,
+  ids: string[],
+  mode: "move" | "copy",
+): Promise<{ token: string; rescan: string[] }> {
+  const raw = await request<{ token?: string; rescan?: string[] }>("/api/metadata/editor/transfer", {
+    method: "POST",
+    body: { library: libraryId, to, ids, mode, preview: false },
+  });
+  return { token: raw.token ?? "", rescan: raw.rescan ?? [] };
 }
 
 // ---- background jobs (Find ISBNs, Find matches, the AI asks) ----
