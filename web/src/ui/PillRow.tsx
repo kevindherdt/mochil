@@ -46,6 +46,8 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
   // Drag state lives here rather than in the pointer handlers below so the effect can clear it: a drag that never
   // sees its pointerup must not survive into a later hover.
   const drag = useRef<{ startX: number; startLeft: number; moved: boolean; pointerId: number } | null>(null);
+  // Set when a drag ends so the click closing that gesture does not select a pill.
+  const justDragged = useRef(false);
 
   const measure = useCallback(() => {
     const el = scroller.current;
@@ -99,25 +101,25 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
     };
   }, [items.length, activeId, measure]);
 
-  // Drag-to-scroll for a mouse. The threshold matters: without it every click is also a 0px drag.
+  // Drag-to-scroll for a mouse.
   //
-  // The pointer is *captured* on press. Without capture a pointerup that lands outside the row never arrives here,
-  // `drag` stays set, and the rail then follows the mouse on every later hover — Kevin: "once i click it and scroll,
-  // i cant stop it from sticking to the scroll even when i click somewhere else on the page". Capture is what makes
-  // the release land on the element that started the drag, wherever it happens.
+  // Two constraints pull against each other here, and fixing one broke the other:
+  //
+  //   - a drag must not outlive its own release, or the rail follows the cursor forever ("i cant stop it from
+  //     sticking to the scroll even when i click somewhere else on the page") — hence the capture and the
+  //     window-level pointerup below;
+  //   - but capturing on *press* retargets the pointerup to the rail, so the browser never dispatches the click on
+  //     the pill underneath, and nothing in the rail can be selected any more ("now i cannot select the actual
+  //     voice").
+  //
+  // So capture starts only once the pointer has travelled past the threshold. At that moment it is a drag, not a
+  // click, and retargeting the release is exactly what we want; a press that never travels stays an ordinary click.
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (event.pointerType !== "mouse") return; // touch and pen scroll natively
     if (event.button !== 0) return;
     const el = scroller.current;
     if (el === null || el.scrollWidth <= el.clientWidth + 2) return;
-    // A pill is a button; capture is what lets the row be dragged from on top of one, and what guarantees the
-    // release arrives even if it happens outside the rail. Guarded because a pointer that is not active (a
-    // replayed or synthetic event) makes this throw, and a throw here would abort the whole press.
-    try {
-      el.setPointerCapture(event.pointerId);
-    } catch {
-      /* pointer not active — the window-level pointerup still clears the drag */
-    }
+    justDragged.current = false;
     drag.current = { startX: event.clientX, startLeft: el.scrollLeft, moved: false, pointerId: event.pointerId };
   }
 
@@ -132,26 +134,31 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
     }
     const travelled = event.clientX - started.startX;
     if (!started.moved && Math.abs(travelled) < 4) return;
-    started.moved = true;
+    if (!started.moved) {
+      started.moved = true;
+      // Guarded: a pointer that is not active (replayed or synthetic) makes this throw, and a throw here would
+      // abort the drag mid-gesture. The window-level pointerup still clears the state either way.
+      try {
+        el.setPointerCapture(event.pointerId);
+      } catch {
+        /* pointer not active */
+      }
+    }
     el.scrollLeft = started.startLeft - travelled;
   }
 
   function onPointerUp() {
     const started = drag.current;
     drag.current = null;
-    if (started === null) return;
-    scroller.current?.releasePointerCapture?.(started.pointerId);
-    if (!started.moved) return;
-    // Swallow the click that ends a real drag, so releasing over a pill does not select it.
-    const el = scroller.current;
-    if (el === null) return;
-    const swallow = (clickEvent: MouseEvent) => {
-      clickEvent.stopPropagation();
-      clickEvent.preventDefault();
-    };
-    el.addEventListener("click", swallow, { capture: true, once: true });
-    // If no click follows, do not leave the swallow armed for the next one.
-    setTimeout(() => el.removeEventListener("click", swallow, { capture: true }), 0);
+    if (started === null || !started.moved) return;
+    // The click the browser synthesises for this same gesture must not select a pill. Cleared on the next press
+    // rather than on a timer, so there is no window in which it can swallow a real click.
+    justDragged.current = true;
+    try {
+      scroller.current?.releasePointerCapture(started.pointerId);
+    } catch {
+      /* capture already released */
+    }
   }
 
   return (
@@ -175,7 +182,10 @@ export function PillRow({ items, activeId, onSelect, trailing }: PillRowProps) {
               role="tab"
               aria-selected={active}
               className={active ? `${styles.pill} ${styles.active}` : styles.pill}
-              onClick={() => onSelect?.(item.id)}
+              onClick={() => {
+                if (justDragged.current) return;
+                onSelect?.(item.id);
+              }}
             >
               {Icon && <Icon size={12} strokeWidth={2} />}
               <span>{item.label}</span>
