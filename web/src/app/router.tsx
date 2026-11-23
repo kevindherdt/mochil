@@ -127,6 +127,13 @@ const playRoute = createRoute({
   component: VideoPlayerScreen,
 });
 
+/** The metadata editor. Lazy: it is a heavy table opened deliberately, not a browsing surface. */
+const editorRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/editor",
+  component: lazyRouteComponent(() => import("../features/editor/screens/EditorScreen"), "EditorScreen"),
+});
+
 const discoverRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/discover",
@@ -276,6 +283,7 @@ const routeTree = rootRoute.addChildren([
     showDetailRoute,
     audioDetailRoute,
     playRoute,
+    editorRoute,
     discoverRoute,
     lyanaRoute,
     notesRoute,
