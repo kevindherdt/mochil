@@ -151,6 +151,31 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 
 ## Slice evidence log (newest first)
 
+- **23 Nov 2026 — AI page: settings, voice input, configurable name; Discover: listening + watching rails.** Kevin
+  listed five gaps at once. Fixed what the server can actually do, and said plainly what it cannot.
+  **Naming**: the dock label and the page heading are **AI**; the name is a setting (default "AI") used in the copy
+  and placeholder, so a server whose companion is called something else is not stuck with "Lyana". Stored per
+  browser, and the sheet says so — `/api/settings` is the server's config document with no assistant section, and
+  an invented one would be dropped on the next config save.
+  **Assistant settings** (gear in the AI header): name, avatar model, voice, hands-free — all real endpoints that
+  nothing had called: `/api/avatar/models` + `/api/avatar/select` (model *and* its voice, one call) and
+  `/api/narration/status` + `/api/narration/default-voice`. Verified live: 8 avatars listed, selecting one
+  persisted server-side, then restored to the original.
+  **Voice input works**: `/api/narration/transcribe` existed all along (the Composer's "no dictation path" comment
+  was stale). Tap to record, tap to stop, transcript fills the field or sends immediately when hands-free is on. The
+  mic is not drawn when the server reports `listen: false` — which is the case on the dev box today, because
+  narration reports `available: false` (the narration runtime is not running there). Set that up and the mic
+  appears; nothing else is needed.
+  **Not built, not faked**: pictures and documents. `/api/hermes/chat` takes `{session, message}` and the
+  transcription path takes audio, so a paperclip would open a picker that could send nothing — that is a backend
+  change, not a UI one.
+  **Discover** now has Continue listening (`/api/audio-progress?continue=1`, music excluded — that store is music
+  listening *history*, not continuation) and Continue watching (`/api/video-progress?continue=1`), both from
+  progress stores that already had a `continue` filter. Verified with real data: 1 podcast episode and 4 videos.
+  Two defects found by looking at the deployed screen rather than the code: the avatar picker drew eight buttons
+  several of which read "runtime" (that server names models after their unpack directory), and Continue listening
+  drew square podcast art in the 2:3 book card, cropping the show name — podcasts now use the square card.
+
 - **22 Nov 2026 (evening) — visual baselines, library editing, and two stale-copy bugs.** The tracker's
   "nothing has taken the gallery shots yet" is closed: **42 baselines** (7 shots × phone 390×844 and desktop
   1440×900 × Chromium/Firefox/WebKit), tagged `@visual` and kept out of `npm run test:e2e` because baselines are
