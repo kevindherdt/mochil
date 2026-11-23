@@ -179,7 +179,12 @@ export function LyanaScreen() {
       while (!stopped) {
         const heard = await listener.listen();
         if (stopped) break;
-        if (heard.trim() === "") continue;
+        if (heard.trim() === "") {
+          // Nothing was heard — a quiet room, a denied microphone, or Chrome ending the session on its own. Pause
+          // before asking again: without this the loop spins as fast as the recogniser can fail.
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          continue;
+        }
         latestReply.current = "";
         await chat.send(heard);
         if (stopped) break;
