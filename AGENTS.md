@@ -35,6 +35,11 @@ retired legacy shell is at `/legacy`, and `/next/…` 308s to the new path. The 
 
 From `.github/workflows/ci.yml`:
 
+**Go tests must pass with `internal/web/static/next/` absent.** CI clones the repo and runs `go test ./...` without
+building the frontend, so a test that expects the app to answer at `/` fails there and nowhere locally. The build
+directory is gitignored; check by moving it aside (`mv internal/web/static/next /tmp/x && go test ./internal/web/
+-run Test... && mv /tmp/x internal/web/static/next`).
+
 The legacy JS suite (`npm run test:frontend`, 1 388 tests via `node --test`) is part of this and nothing else runs it —
 it is not the `web/` vitest suite. Two reader-settings tests sat broken for two days after that sheet was regrouped from
 five tabs to three, because no local gate ran them.
