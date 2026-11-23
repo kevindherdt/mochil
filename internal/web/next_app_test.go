@@ -148,3 +148,19 @@ func TestNextAppFallsBackToIndexWhenUnbuilt(t *testing.T) {
 		t.Errorf("/ with no build present = %d, want 404 with a plain explanation, not a panic", recorder.Code)
 	}
 }
+
+// An unknown API path must answer as an API, not with the app's HTML: a client that parses the body as JSON would read
+// a 200 HTML shell as a successful (and empty) response.
+func TestUnknownAPIPathAnswersAsJSON(t *testing.T) {
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
+
+	request := httptest.NewRequest(http.MethodGet, "/api/does-not-exist", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", recorder.Code)
+	}
+	if body := recorder.Body.String(); !containsAny(body, `"error"`) {
+		t.Fatalf("expected a JSON error body, got: %.120q", body)
+	}
+}

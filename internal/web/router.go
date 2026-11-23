@@ -278,6 +278,12 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case len(m.libraries) == 1 && strings.HasPrefix(r.URL.Path, "/opds/"):
 		m.serveLegacy(w, r)
 	default:
+		// An unknown API path has to answer as an API. Handing it the app's HTML with a 200 makes a typo'd endpoint
+		// look like a success to every client that parses JSON — the APK, KOReader, a script.
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "Not found"})
+			return
+		}
 		// A path that names a file (it has an extension) is a typo, not an app route — keep the branded 404
 		// rather than answering a missing .js or .ico with an HTML shell. Everything else belongs to the app
 		// router, which shows its own Not-found screen for a real dead end.
