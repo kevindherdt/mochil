@@ -151,6 +151,23 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 
 ## Slice evidence log (newest first)
 
+- **23 Nov 2026 — TMDB matching, behind a pencil.** Kevin: "I dont want a big button like before ... being able to
+  click on the series/movie/ etc and have a edit button like a pencil". There is now no library-wide match control
+  anywhere in the app. A pencil sits beside the title on a film or series detail page, and opens a search that
+  starts from the item's own name; picking a candidate writes the same override the batch matcher would have
+  (`/api/video-metadata/...`, `/api/video-show-metadata/...`), and "Remove this match" clears it. One new server
+  endpoint answers the question the batch job could not — `GET /api/video-metadata-search/<lib>?q=&show=1`, ten
+  candidates, nothing applied. The batch matcher stays for scripts only.
+  Verified live: pencil on *Meet the Parents*, panel shows "Now pointing at Meet the Parents (2000)" and TMDB
+  candidates with years and overviews.
+- **Legacy retirement — surveyed, not possible yet.** Kevin asked whether the legacy UI can be retired now. What
+  still only lives in `internal/web/static/`: the **reader** (`/reader/<lib>/<id>` → `reader-readium.html`, which
+  `/next`'s own Read button links to), **bulk import** (`/editor/import`), the **device-pairing page** (`/pair`,
+  where a TV enters its code), the optional **spreadsheet editor** (`/editor`), the legacy **chat page**
+  (`/hermes`), and the **avatar renderer** (`hermes-avatar.js`). Deleting the legacy tree today removes the reading
+  experience itself. Cutover sequence that follows from that: port the reader into `/next` first, replace import
+  with a real screen, then retire.
+
 - **23 Nov 2026 — AI chat accepts pictures and documents.** The last item on Kevin's AI list. A chat request may carry
   up to four files as base64; the server turns images into OpenAI-style `image_url` parts and inlines plain text
   (txt/md/csv/json/yaml/log/toml/ini, any `text/*`), which works even on a model with no vision. Anything else is
