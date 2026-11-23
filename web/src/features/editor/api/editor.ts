@@ -126,7 +126,10 @@ export function editableFieldsFor(sourceType: string): readonly EditorField[] {
  *  Calibre's. Anything that does not look like a date is passed through, because some books carry "2015" or "" there. */
 export function yearOf(published: string): string {
   const match = /^(\d{4})-\d{2}-\d{2}/.exec(published);
-  return match === null ? published : (match[1] ?? published);
+  if (match === null) return published;
+  const year = match[1] ?? "";
+  // The server writes Go's zero date for a book with no publication date; "0101" is not a year anyone wants to see.
+  return Number(year) < 1000 ? "" : year;
 }
 
 /** A book's editable value for one field, in the form the field displays and round-trips (authors with " & "). */
