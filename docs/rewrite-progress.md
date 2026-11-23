@@ -182,6 +182,13 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
   candidates, nothing applied. The batch matcher stays for scripts only.
   Verified live: pencil on *Meet the Parents*, panel shows "Now pointing at Meet the Parents (2000)" and TMDB
   candidates with years and overviews.
+- **23 Nov 2026 — a bug and performance pass over the cut-over app.** Measured rather than guessed: every static route
+  at 390×844 and 1440×900 (no overflow, no missing alt text, no unnamed controls, no text under 4.5:1; four hit areas
+  fixed), endpoint timings (core API 3–4 ms), first contentful paint 60 ms with all 120 grid covers lazy, and the editor
+  list payload field by field. Three real defects came out of it: an unknown `/api/…` path answered with the app's HTML
+  and a 200; the visual-regression suite still pointed at `/next/…` so all 60 checks timed out; and the editor list had
+  no `Cache-Control`, so a heuristically cached GET could show rows as they were before an edit. The list payload also
+  dropped the match blurb (68 kB per 100 rows) except where it is the only description there is — 292 kB → 227 kB.
 - **23 Nov 2026 — cutover: the new app owns `/`.** The React app is the default at the root; the retired shell answers
   under `/legacy` (its index plus the spreadsheet editor, managed import and the legacy chat). `/next/…` is a 308 to the
   same path without the prefix, old `#/fragment` URLs are turned into paths before React mounts, and `/assets/…` now
