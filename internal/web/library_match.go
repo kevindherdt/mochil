@@ -22,6 +22,9 @@ type matchCandidate struct {
 
 // forList returns the candidate as a list row should carry it: the blurb only when it is the only description there is.
 func (c *matchCandidate) forList(row *editorRow) *matchCandidate {
+	// Cleared first, because a candidate that came back from the on-disk cache already carries its own copy in this
+	// field — leaving it set was the bug the first version shipped with.
+	c.Overview = ""
 	if row.Description == "" {
 		c.Overview = c.Suggestion.Overview
 	}
