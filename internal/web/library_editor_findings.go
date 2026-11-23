@@ -52,7 +52,7 @@ func (m *multiServer) addFindings(row *editorRow, lib Library, book catalog.Book
 			row.MatchClear, row.MatchNote = match.Clear, matchNote(match)
 			if len(match.Candidates) > 0 {
 				best := match.Candidates[0]
-				row.Match = best.forList(row)
+				row.Match = &best
 			}
 		}
 	}
