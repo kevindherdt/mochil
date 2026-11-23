@@ -89,7 +89,9 @@ column set, a consolidated bulk dialog, column management, and the AI/tool layer
 
 Each phase ships green gates, a deploy, and a live check; no phase is cut over until the previous one is verified.
 
-**Phase A — make the grid a real power tool** (keyboard + virtualization + full columns).
+**Phase A — make the grid a real power tool** (keyboard + virtualization + full columns). ✅ **Done** — load-all +
+virtualized scroll (7f8c64ab), keyboard + range select + taller sheet (b5dc8844), full column set and the rating fix
+(cc9b077a).
 - Load matching rows in chunks and render virtually (port the legacy virtual-rows approach).
 - Keyboard: arrow navigation, Enter/F2 to edit, Tab/Shift-Tab, Escape, type-to-edit, Shift-click range.
 - Add the remaining columns: rating, ISBN, description, format, collections, progress, words/pages, Hardcover, path,
@@ -129,7 +131,7 @@ Each phase ships green gates, a deploy, and a live check; no phase is cut over u
 - "Open metadata editor" from Settings → Libraries (it is URL-only today), validation and autocomplete wiring, and the
   comfortable density with covers.
 
-## 6. Decisions to confirm before I start building
+## 6. Decisions (confirmed 23 Nov 2026)
 
 1. **Paging → scroll.** I intend to drop Previous/Next and load the matching rows for scroll, matching the legacy
    editor. This changes the data-loading model but is the correct spreadsheet behaviour.
@@ -137,4 +139,5 @@ Each phase ships green gates, a deploy, and a live check; no phase is cut over u
 3. **AI actions live in the details pane** (per book) and in the bulk toolbar (find ISBNs / find matches), not in a
    prominent always-on button.
 
-If these three stand, I start on Phase A.
+All three were confirmed, and Kevin added the rule that now leads Phase D: bulk metadata must work across "multiple or
+all" books — per-book is unusable at thousands of books. Phase A is complete; Phase B (bulk operations) is next.
