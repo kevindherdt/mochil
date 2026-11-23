@@ -28,10 +28,13 @@ import { usePlayer } from "../../player/PlayerContext";
 function MessageBubble({
   message,
   speaking,
+  voiceName,
   onSpeak,
 }: {
   message: LyanaMessage;
   speaking: boolean;
+  /** Which voice the speaker will use — the server's own, or the device's, named so the two are never confused. */
+  voiceName: string;
   onSpeak: () => void;
 }) {
   const player = usePlayer();
@@ -77,7 +80,7 @@ function MessageBubble({
         {canSpeak && (
           <IconButton
             icon={speaking ? Square : Volume2}
-            label={speaking ? "Stop reading aloud" : "Read this aloud"}
+            label={speaking ? "Stop reading aloud" : `Read this aloud (${voiceName})`}
             onClick={onSpeak}
           />
         )}
@@ -133,6 +136,13 @@ export function LyanaScreen() {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [callActive, setCallActive] = useState(false);
   const speakerRef = useRef<Speaker | null>(null);
+  const [speakerSource, setSpeakerSource] = useState<"server" | "browser" | null>(null);
+  // The voice is read lazily at speak time: the speaker is built once, but the person can change the voice between
+  // messages, and a closure over the first render's settings would keep speaking in the old one.
+  const voiceRef = useRef("");
+  useEffect(() => {
+    voiceRef.current = narration.data?.voice ?? "";
+  }, [narration.data?.voice]);
   const callRef = useRef<{ stop: () => void } | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   // The call loop speaks the answer that just arrived, and `send` resolves before React has necessarily re-rendered, so
@@ -147,12 +157,13 @@ export function LyanaScreen() {
   // Built once, and only when the screen is open: creating it asks the server whether it can narrate.
   useEffect(() => {
     let cancelled = false;
-    void createSpeaker().then((speaker) => {
+    void createSpeaker({ voice: () => voiceRef.current }).then((speaker) => {
       if (cancelled) {
         speaker.stop();
         return;
       }
       speakerRef.current = speaker;
+      setSpeakerSource(speaker.source);
     });
     return () => {
       cancelled = true;
@@ -286,6 +297,7 @@ export function LyanaScreen() {
                 key={message.id}
                 message={message}
                 speaking={speakingId === message.id}
+                voiceName={speakerSource === "server" ? "Pocket TTS" : "device voice"}
                 onSpeak={() => toggleSpeak(message)}
               />
             ))
