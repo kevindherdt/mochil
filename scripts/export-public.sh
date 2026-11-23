@@ -34,7 +34,7 @@ fi
 # Note: docs/ is deliberately not shipped wholesale. It holds 148 dated internal audits and
 # per-release notes from before the rename; the three files below are the ones a reader needs.
 dirs=(
-  .github cmd internal
+  .github cmd internal web
   android/app android/gradle android/gradle.properties android/gradlew android/gradlew.bat
   android/build.gradle.kts android/settings.gradle.kts android/lint.xml android/gradle.properties
   config contracts deployment example nix scripts screenshots
