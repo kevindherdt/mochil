@@ -127,15 +127,6 @@ const playRoute = createRoute({
   component: VideoPlayerScreen,
 });
 
-/** The book reader. Bare, like the player: a page of a book should not share the viewport with a dock. */
-const readRoute = createRoute({
-  getParentRoute: () => shellLayoutRoute,
-  path: "/read/$libraryId/$itemId",
-  // `?return=<path>` is where "Back" goes — the book's own detail page, not the library.
-  validateSearch: z.object({ return: z.string().optional() }),
-  component: lazyRouteComponent(() => import("../features/library/screens/ReaderScreen"), "ReaderScreen"),
-});
-
 const discoverRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/discover",
@@ -285,7 +276,6 @@ const routeTree = rootRoute.addChildren([
     showDetailRoute,
     audioDetailRoute,
     playRoute,
-    readRoute,
     discoverRoute,
     lyanaRoute,
     notesRoute,

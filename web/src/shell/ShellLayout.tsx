@@ -11,8 +11,9 @@ import { MiniPlayer } from "../features/player/MiniPlayer";
 
 export function ShellLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  // The player and the reader own the whole viewport; everything else shares it with the dock.
-  const bare = pathname.startsWith("/play/") || pathname.startsWith("/read/");
+  // The player owns the whole viewport; everything else shares it with the dock. (The book reader is the legacy
+  // page at /reader/…, which is its own document — see docs/rewrite-progress.md's decision note.)
+  const bare = pathname.startsWith("/play/");
   return (
     <AppShell player={bare ? undefined : <MiniPlayer />} bare={bare}>
       <Outlet />

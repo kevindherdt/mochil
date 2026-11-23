@@ -3,6 +3,28 @@
 Master plan: `docs/rewrite-plan.md`. Visual spec: `docs/ui-overhaul-plan.md` + the mock-ups. Update this file in the
 same commit as every slice. Newest information at the top of each section.
 
+## Decision: the reader stays the legacy page (23 Nov 2026)
+
+Kevin: "the legacy as it is right now is already good enough and working fine. So unless there is a moment where we
+can build something a lot better than that readium reader i dont know if we should change it."
+
+Agreed, and it simplifies the endgame rather than delaying it. The reader is not "the old UI": it is a self-contained
+engine page (Readium plus its own DOM, TOC, settings, sync, search and narration) that already works. Nothing about
+retiring the old app *shell* requires replacing it.
+
+Consequences, which are now the plan:
+
+- **Cutover keeps two server pages**: `/next` becomes `/`, and `/reader/<lib>/<id>` plus `/pair` stay as pages. They
+  are not a UI; they are a reader and a TV code entry. Everything else in `static/` can go.
+- **The in-shell port is dropped.** `/next/read/<lib>/<id>` opened a book and resumed, but page turns and progress
+  were never proven, and a half-working reader behind the Read button is worse than the page that works. The route and
+  its screen were removed rather than left unreferenced; the work is in git history if it is ever revisited.
+- **Revisit only if we add something the page cannot do**: a per-book notes/highlights panel wired to the same vault
+  as Notes, in-reading AI help, or one shared design language with `/next`. Those are additive — a wrapper around the
+  working reader — not a reimplementation of pagination, sync or settings.
+- Recorded because it is the kind of decision that gets re-litigated: "the rewrite is incomplete" is not a reason to
+  replace a component that is already better than its replacement.
+
 ## Next action
 
 **Phase 1 is underway** (scaffold + shell skeleton + Dock/Sidebar composed at the app root + lint laws +
