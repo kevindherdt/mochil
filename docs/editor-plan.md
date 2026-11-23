@@ -105,7 +105,10 @@ virtualized scroll (7f8c64ab), keyboard + range select + taller sheet (b5dc8844)
 - Acceptance: select a series, renumber it, and see the numbers in the grid before saving; find & replace strips a
   "Series - " prefix across a selection.
 
-**Phase C — column management** (resize, reorder, persist, custom columns).
+**Phase C — column management** (resize, reorder, persist, custom columns). ✅ **Done** except custom columns
+(f674f28f): drag-resize with double-click reset, drag-reorder with a 5 px threshold so sort and move do not fight, and
+visibility + order + widths persisted per browser. User-defined custom columns are deferred: the server supports them,
+but this library has none defined and there is no custom-columns store on the box, so they would be untested code.
 - Drag-resize with double-click reset, drag-reorder, persisted widths/order/visibility, render custom columns.
 - Acceptance: rearrange columns, reload, and the layout survives; a custom column's values render and sort.
 
