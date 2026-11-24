@@ -198,7 +198,9 @@ export function NotesScreen() {
               }}
             />
           ) : (
-            <div>
+            // Any unbroken token (a JWT, a path, a hash) is allowed to break mid-word inside a note: the alternative is
+            // a paragraph that pushes the whole screen sideways, which is what a note full of keys did.
+            <div style={{ overflowWrap: "anywhere", maxWidth: "100%" }}>
               {content.trim() === "" ? (
                 <Text size="13" muted>
                   This note is empty{writable ? " — press Edit to start writing." : "."}
