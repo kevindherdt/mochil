@@ -743,8 +743,16 @@ export function EditorScreen() {
               </label>
             ))}
             {!fitToWindow && (
-              <Button variant="secondary" onClick={() => setFitToWindow(true)}>
-                Fit columns to window
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  // Fitting means going back to the starting widths *and* following the window again; keeping the
+                  // dragged widths and merely re-flagging did nothing visible when a column was already too wide.
+                  setWidths({});
+                  setFitToWindow(true);
+                }}
+              >
+                Reset columns and fit
               </Button>
             )}
             <Text size="11" muted>
