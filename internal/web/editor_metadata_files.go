@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"mochil/internal/catalog"
+	"mochil/internal/ingest"
 	"mochil/internal/opf"
 )
 
@@ -86,8 +87,10 @@ func (m *multiServer) editorMetadataFiles(w http.ResponseWriter, r *http.Request
 	}
 	// A sidecar is the default because it never touches the book file; embedding is asked for.
 	sidecar := req.Sidecar || !req.Embed
-	ex, ok := m.executorFor(lib.ID)
-	if !ok {
+	// A LibraryWriter rather than the ingest executor: a folder of books dragged in — which is often the library a
+	// person is fixing — is exactly the case the executor refuses as a copy target, and a sidecar is not a copy.
+	writer, err := ingest.NewLibraryWriter(lib.SourcePath)
+	if err != nil || !publicationKind(lib.Kind) {
 		http.Error(w, "This library is not a folder Mochil can write to.", http.StatusConflict)
 		return
 	}
@@ -106,7 +109,7 @@ func (m *multiServer) editorMetadataFiles(w http.ResponseWriter, r *http.Request
 			continue
 		}
 		if sidecar {
-			written, err := ex.WriteSidecar(book.Path, meta, req.Overwrite)
+			written, err := writer.WriteSidecar(book.Path, meta, req.Overwrite)
 			switch {
 			case err == nil:
 				result.Status, result.Sidecar = "written", written
@@ -119,7 +122,7 @@ func (m *multiServer) editorMetadataFiles(w http.ResponseWriter, r *http.Request
 		}
 		wroteSidecar := result.Status == "written" || result.Status == "exists"
 		if req.Embed {
-			if err := ex.EmbedMetadata(book.Path, meta); err != nil {
+			if err := writer.EmbedMetadata(book.Path, meta); err != nil {
 				// A book whose sidecar was written is still reported as failed: embedding was asked for and did not
 				// happen, and saying "written" would hide that.
 				if wroteSidecar {

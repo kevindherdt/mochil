@@ -12,21 +12,34 @@ import (
 	"mochil/internal/ingest"
 )
 
-// metadataFileServer is the transfer fixture: a real folder with the books in it, plus the executor that writes into a
-// library. Without managed ingest there is no executor, and the editor refuses rather than guessing at a path.
+// metadataFileServer is the transfer fixture: a real folder with the books in it, and no managed ingest configured at
+// all — writing a sidecar must not depend on the import machinery being set up.
 func metadataFileServer(t *testing.T) (*multiServer, string) {
 	t.Helper()
 	server, one, _ := transferServer(t)
-	incoming := filepath.Join(t.TempDir(), "incoming")
-	if err := os.MkdirAll(incoming, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	executor, err := ingest.NewExecutor(incoming, filepath.Join(t.TempDir(), "managed"), ingest.NewJournalStore(filepath.Join(t.TempDir(), "journal.json")), 1<<20)
+	return server, one
+}
+
+// The folder a person drags books into is often the library they are fixing, and managed ingest refuses to import into
+// it — its roots must not overlap. Writing metadata beside the book is not an import, so it works there anyway; getting
+// this wrong is not hypothetical, it is what the first live run did.
+func TestMetadataFilesWorkInADropFolderThatIsAlsoALibrary(t *testing.T) {
+	server, one := metadataFileServer(t)
+	executor, err := ingest.NewExecutor(one, filepath.Join(t.TempDir(), "managed"), ingest.NewJournalStore(filepath.Join(t.TempDir(), "journal.json")), 1<<20)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server.managedIngest = executor
-	return server, one
+	if _, ok := server.executorFor("books"); ok {
+		t.Fatal("the fixture no longer reproduces an overlapping drop folder")
+	}
+	response := editorCall(server, "POST", "/api/metadata/editor/metadata-files", `{"library":"books","ids":["a1"]}`)
+	if response.Code != 200 || !strings.Contains(response.Body.String(), `"written":1`) {
+		t.Fatalf("%d %s", response.Code, response.Body.String())
+	}
+	if !present(one, "Dune/Dune 1.opf") {
+		t.Fatal("nothing was written into the drop folder")
+	}
 }
 
 func readSidecar(t *testing.T, root, rel string) string {
