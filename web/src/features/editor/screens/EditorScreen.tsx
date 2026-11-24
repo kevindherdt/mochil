@@ -20,6 +20,7 @@ import { useThemeContext } from "../../theme/ThemeContext";
 import { useShellVariant } from "../../../shell/ShellVariant";
 import { BulkEditDialog } from "../BulkEditDialog";
 import { EditorTools, type HermesAbilities } from "../EditorTools";
+import { MatchDialog } from "../MatchDialog";
 import { isbnTone, issueTone, scoreTone, toneColor, toneInk, toneWash, toneWorst } from "../tone";
 import { ReviewPanel } from "../ReviewPanel";
 import { CollectionsDialog } from "../CollectionsDialog";
@@ -27,6 +28,7 @@ import { TransferDialog } from "../TransferDialog";
 import {
   FIELD_LABELS,
   applyChanges,
+  matchReplace,
   changeCount,
   editableFieldsFor,
   CALIBRE_OWNED_FIELDS,
@@ -266,6 +268,8 @@ export function EditorScreen() {
   // them was still there, so pressing "Stage matches" again put the same discarded book straight back. This keeps the
   // decision until it is undone, and the panel offers the way back.
   const [dismissed, setDismissed] = useState<string[]>([]);
+  // The book whose match candidates are open. Choosing one stages its difference like any other edit.
+  const [matchFor, setMatchFor] = useState<EditorBook | undefined>(undefined);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -842,6 +846,27 @@ export function EditorScreen() {
         </Toolbar>
 
 
+        {matchFor !== undefined && libraryId !== undefined && (
+          <MatchDialog
+            libraryId={libraryId}
+            book={matchFor}
+            onClose={() => setMatchFor(undefined)}
+            onUse={(candidate) => {
+              // The chosen candidate becomes the book's match for one comparison: the same replace rules as the bulk
+              // mode, so what gets staged is exactly what the review panel would show for any other match.
+              const fields = matchReplace({ ...matchFor, match: candidate, matchClear: true }, editable);
+              const count = Object.keys(fields).length;
+              setChanges((current) => mergeChanges(current, { [matchFor.id]: fields }));
+              setMatchFor(undefined);
+              setMessage(
+                count === 0
+                  ? `Nothing to change: “${candidate.title}” already agrees with every field it owns.`
+                  : `Staged ${count} field${count === 1 ? "" : "s"} for ${matchFor.title} from “${candidate.title}”. Review to see the diff.`,
+              );
+            }}
+          />
+        )}
+
         {libraryId !== undefined && all.data !== undefined && (
           <EditorTools
             libraryId={libraryId}
@@ -1014,6 +1039,7 @@ export function EditorScreen() {
                           editable={editable}
                           selected={selected.includes(book.id)}
                           onSelect={(range) => toggleSelected(book, range)}
+                          onMatch={calibreOwned ? undefined : (target) => setMatchFor(target)}
                           focused={focus?.id === book.id}
                         />
                       ))}
@@ -1059,6 +1085,13 @@ export function EditorScreen() {
                     <Stack gap={12}>
                       <Inline gap={8} align="center" wrap>
                         <Heading size="16">{focus.title}</Heading>
+                        {!calibreOwned && (
+                          // The one place a wrong match can be argued with: the ranked candidates, and the words that
+                          // were searched. Nothing here writes; choosing stages, and the review panel shows the diff.
+                          <Button variant="secondary" onClick={() => setMatchFor(focus)} title={focus.match === undefined ? "Search Hardcover for this book and see every candidate." : `Matched to ${focus.match.title} at ${Math.round(focus.match.score * 100)}% — see the other candidates.`}>
+                            {focus.match === undefined ? "Match…" : `Match… ${Math.round(focus.match.score * 100)}%`}
+                          </Button>
+                        )}
                         {focus.edited && (
                           <Text size="11" muted>
                             edited
@@ -1284,6 +1317,7 @@ function Row({
   editable,
   selected,
   onSelect,
+  onMatch,
   focused,
 }: {
   book: EditorBook;
@@ -1303,6 +1337,8 @@ function Row({
   editable: readonly EditorField[];
   selected: boolean;
   onSelect: (range: boolean) => void;
+  /** Open the candidates behind this book's match. Undefined on a Calibre library, where none of it could be saved. */
+  onMatch?: ((book: EditorBook) => void) | undefined;
   focused: boolean;
 }) {
   return (
@@ -1368,10 +1404,12 @@ function Row({
                 : column.id === "hardcover"
                   ? (book.hardcover === "doubt" || book.hardcover === "nomatch" ? "poor" : book.hardcover === "synced" || book.hardcover === "linked" ? "good" : "quiet")
                   : "quiet";
+          const clickable = column.id === "match" && onMatch !== undefined;
           return (
             <div key={column.id} style={{ minWidth: 0, ...ring }}>
               <div
-                title={cell.title}
+                onClick={clickable ? () => onMatch(book) : undefined}
+                title={clickable ? `${cell.title}\n\nClick to see every candidate and search with better words.` : cell.title}
                 style={{
                   padding: "3px 6px",
                   fontSize: "var(--font-size-12)",
@@ -1382,6 +1420,7 @@ function Row({
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
+                  cursor: clickable ? "pointer" : undefined,
                 }}
               >
                 {cell.text}

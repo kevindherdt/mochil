@@ -631,6 +631,65 @@ export function matchReplace(book: EditorBook, editable: readonly EditorField[])
   return fields;
 }
 
+/** One search on Hardcover for one book, with whatever words the person chose. */
+export interface CandidateSearch {
+  /** The words the server actually searched with (it retries without the author when that finds nothing). */
+  title: string;
+  authors: string[];
+  candidates: EditorMatch[];
+  /** One candidate is well ahead of the rest. */
+  clear: boolean;
+}
+
+/**
+ * Search Hardcover again for one book, with words the person can change.
+ *
+ * The bulk lookup searches once, with the book's own title — and a title like "-EIGHTY-SIX - Volume 07" finds
+ * "Lovelace, Volume 07" at 16%, which is worse than nothing because it looks like an answer. Being able to say
+ * "86 EIGHTY SIX Vol 7 Mist" and see the ranked list is the difference between a wrong match and a right one.
+ */
+export async function searchMatches(
+  libraryId: string,
+  bookId: string,
+  query: { title?: string; author?: string } = {},
+): Promise<CandidateSearch> {
+  const params = new URLSearchParams({ library: libraryId, book: bookId });
+  if (query.title !== undefined && query.title !== "") params.set("title", query.title);
+  if (query.author !== undefined && query.author !== "") params.set("author", query.author);
+  const raw = await request<{
+    title?: string;
+    authors?: string[] | null;
+    clear?: boolean;
+    candidates?: {
+      title?: string;
+      authors?: string[] | null;
+      year?: number | null;
+      series?: string | null;
+      series_index?: number | null;
+      overview?: string | null;
+      provider?: string | null;
+      provider_id?: string | null;
+      score?: number | null;
+    }[] | null;
+  }>(`/api/metadata/editor/match?${params}`);
+  return {
+    title: raw.title ?? "",
+    authors: raw.authors ?? [],
+    clear: raw.clear === true,
+    candidates: (raw.candidates ?? []).map((entry) => ({
+      title: entry.title ?? "",
+      authors: entry.authors ?? [],
+      year: entry.year ?? 0,
+      series: entry.series ?? "",
+      seriesIndex: entry.series_index ?? undefined,
+      overview: entry.overview ?? "",
+      provider: entry.provider ?? "",
+      providerId: entry.provider_id ?? "",
+      score: entry.score ?? 0,
+    })),
+  };
+}
+
 /** Bulk "Replace from the match": every book with a certain match the match disagrees with, as pending edits. */
 export function matchReplaces(books: EditorBook[], editable: readonly EditorField[]): EditorChanges {
   const next: EditorChanges = {};
