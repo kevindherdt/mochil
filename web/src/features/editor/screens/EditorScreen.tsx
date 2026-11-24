@@ -254,6 +254,7 @@ export function EditorScreen() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState(600);
   const [scrollTop, setScrollTop] = useState(0);
+  const [tableWidth, setTableWidth] = useState(0);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -268,7 +269,10 @@ export function EditorScreen() {
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => setViewport(element.clientHeight));
+    const observer = new ResizeObserver(() => {
+      setViewport(element.clientHeight);
+      setTableWidth(element.clientWidth);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -315,9 +319,15 @@ export function EditorScreen() {
   const windowed = windowFor({ scrollTop, viewport, rowHeight: ROW_HEIGHT, count: books.length });
   const visible = books.slice(windowed.start, windowed.end);
   const widthOf = (column: Column) => widths[column.id] ?? column.defaultWidth;
-  // The trailing 1fr is what makes the table fill a wide window: without it the fixed column widths end wherever they
-  // end, and a 27-inch monitor shows a 900px table with empty space beside it.
-  const template = `24px ${columns.map((column) => `${widthOf(column)}px`).join(" ")} minmax(0, 1fr)`;
+  // A wide window gets wider columns, not a wider empty strip. The stored widths are minimums; whatever is left over
+  // after the checkbox column is shared by the columns that hold prose, because those are the ones that truncate.
+  // Which columns take the surplus: the ones holding prose. A status chip does not need to grow.
+  const GROWABLE: readonly string[] = ["title", "authors", "series", "publisher", "description"];
+  const growable = columns.filter((column) => GROWABLE.includes(column.id));
+  const used = 24 + columns.reduce((total, column) => total + widthOf(column), 0);
+  const surplus = tableWidth > used && growable.length > 0 ? Math.floor((tableWidth - used) / growable.length) : 0;
+  const spareFor = (column: Column) => (GROWABLE.includes(column.id) ? surplus : 0);
+  const template = `24px ${columns.map((column) => `${widthOf(column) + spareFor(column)}px`).join(" ")}`;
 
   function currentValue(book: EditorBook, field: EditorField): string {
     return changes[book.id]?.[field] ?? valueOf(book, field);
@@ -551,9 +561,20 @@ export function EditorScreen() {
     <Page wide>
       <Stack gap={12}>
         <Stack gap={4}>
-          <span title="Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range">
-            <Heading size="22">Metadata editor</Heading>
-          </span>
+          <Inline gap={12} align="center" wrap>
+            <span title="Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range">
+              <Heading size="22">Metadata editor</Heading>
+            </span>
+            {calibreOwned && (
+              <span
+                title={`This library is managed by Calibre, so ${CALIBRE_OWNED_FIELDS.map((field) => FIELD_LABELS[field].toLowerCase()).join(", ")} are read-only here — Calibre would overwrite them on its next save.`}
+              >
+                <Text size="11" muted>
+                  Calibre library · {CALIBRE_OWNED_FIELDS.length} fields read-only
+                </Text>
+              </span>
+            )}
+          </Inline>
           <Text size="13" muted>
             The library as a spreadsheet. Search and sort the whole library, change a field on one book or on every
             selected book, and review the changes before anything is written.
@@ -711,13 +732,6 @@ export function EditorScreen() {
               </label>
             ))}
           </Inline>
-        )}
-
-        {calibreOwned && (
-          <Text size="12" muted>
-            This library is managed by Calibre, so {CALIBRE_OWNED_FIELDS.map((field) => FIELD_LABELS[field].toLowerCase()).join(", ")}{" "}
-            are read-only here — Calibre would overwrite them on its next save.
-          </Text>
         )}
 
         {message !== undefined && (
