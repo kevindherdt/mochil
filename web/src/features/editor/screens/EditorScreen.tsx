@@ -130,7 +130,9 @@ const COLUMNS: Column[] = [
   { id: "words", label: "Words", defaultWidth: 90, startsHidden: true, num: true },
   { id: "pages", label: "Pages", defaultWidth: 70, startsHidden: true, num: true },
   { id: "isbn_found", label: "Found ISBN", defaultWidth: 130, startsHidden: true },
-  { id: "match", label: "Match", defaultWidth: 170, startsHidden: true },
+  // Visible from the start: this column is the one that answers "how sure is this match, and is it even the same book",
+  // and it is the way into the candidate list. Hidden by default, the whole feature had no door.
+  { id: "match", label: "Match", defaultWidth: 170 },
   { id: "hardcover", label: "Hardcover", defaultWidth: 120, startsHidden: true },
   { id: "path", label: "File", defaultWidth: 180, startsHidden: true },
 ];
@@ -1266,6 +1268,9 @@ function HeaderCell({
   return (
     <div
       data-column-id={column.id}
+      role="columnheader"
+      // A header in a grid says which way the table is sorted, or that it could be.
+      aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
       onPointerDown={onDragStart}
       style={{
         position: "relative",

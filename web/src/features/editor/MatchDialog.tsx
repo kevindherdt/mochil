@@ -130,6 +130,13 @@ export function MatchDialog({
                       {candidate.year > 0 ? ` · ${candidate.year}` : ""}
                       {candidate.series !== "" ? ` · ${candidate.series}${candidate.seriesIndex !== undefined ? ` #${candidate.seriesIndex}` : ""}` : ""}
                     </Text>
+                    {/* The blurb is why the search is per book: two editions of the same title are told apart by what
+                        they are about, not by their names. Clamped, because this is a list and not a reading pane. */}
+                    {candidate.overview !== undefined && candidate.overview !== "" && (
+                      <Text size="11" muted>
+                        {candidate.overview.length > 180 ? `${candidate.overview.slice(0, 177)}…` : candidate.overview}
+                      </Text>
+                    )}
                   </Stack>
                   <div style={{ flex: 1 }} />
                   <Button variant="secondary" onClick={() => onUse(candidate)} title="Stage this choice as pending changes: the fields it disagrees with, reviewed before anything is written.">
