@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isbnOf, isbnState, type EditorBook } from "./editor";
+import { isbnOf, isbnState, type EditorBook } from "../../src/features/editor/api/editor";
 
 /** The smallest book shape the comparison reads — everything else in EditorBook is irrelevant here. */
 function book(identifiers: string, isbnFound: string): EditorBook {
