@@ -687,6 +687,15 @@ export function EditorScreen() {
     }
   }
 
+  // The table takes the keyboard when the library arrives, the way Calibre's book list does. Moving the keys onto the
+  // grid means they only work where the grid has focus, and an editor that ignores the arrow keys until you click a row
+  // looks broken. Only when nothing else has focus: a restored tab stop must not be yanked away from under the user.
+  useEffect(() => {
+    if (books.length === 0) return;
+    const active = document.activeElement;
+    if (active === null || active === document.body) scrollRef.current?.focus();
+  }, [books.length]);
+
   // Follow the cursor: scroll the focused row into view, moving as little as possible.
   useEffect(() => {
     const element = scrollRef.current;
