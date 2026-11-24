@@ -329,7 +329,11 @@ export function Markdown({ source, context }: { source: string; context: Markdow
             background: "var(--color-raised)",
             border: "1px solid var(--color-line)",
             borderRadius: "var(--radius-8)",
-            overflowX: "auto",
+            // A key or a token is one unbroken run of characters: without wrapping it pushes the whole note wide and
+            // drags a horizontal scrollbar across the page. Breaking anywhere is the honest choice for code in a note.
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            maxWidth: "100%",
             fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
             fontSize: "13px",
             lineHeight: 1.5,
