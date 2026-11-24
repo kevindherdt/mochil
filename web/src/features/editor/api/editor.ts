@@ -587,12 +587,17 @@ function sameText(left: string, right: string): boolean {
 }
 
 /**
- * What "Replace from the match" would rewrite: the naming fields, where the match disagrees with the book.
+ * What "Replace from the match" rewrites: every field the match owns and disagrees about.
  *
  * The point is the case the fill mode cannot touch — "The Last Wish (Polish)" is not empty, so filling never fixes it,
- * and a series spelled "Wiedźmin" next to Hardcover's "The Witcher" stays wrong forever. Only the names are replaced:
- * description, year and identifiers keep their fill-only behaviour, because a blurb or a year is not obviously wrong
- * just because it differs, and the fields that name a book are.
+ * and a series spelled "Wiedźmin" next to Hardcover's "The Witcher" stays wrong forever.
+ *
+ * Names (title, authors, series, series position) are compared loosely, because "Dune: Messiah" and "Dune Messiah" are
+ * the same name and rewriting one into the other is noise. The year and the blurb are compared exactly: a different
+ * year is a different year, and a blurb is prose, so punctuation is not a cosmetic difference inside it.
+ *
+ * The hardcover link is written here too. A wrong or missing hardcover id is the one identifier a match can correct,
+ * and it is what every later refresh greps for; the ISBN is left alone, because a match never tells you an ISBN.
  *
  * It never blanks a field. A match that does not know the series says nothing about the one the book already has.
  */
@@ -600,25 +605,33 @@ export function matchReplace(book: EditorBook, editable: readonly EditorField[])
   const match = book.match;
   if (match === undefined || !book.matchClear) return {};
   const fields: Partial<Record<EditorField, string>> = {};
-  const take = (field: EditorField, from: string, to: string) => {
+  const take = (field: EditorField, from: string, to: string, compare: (a: string, b: string) => boolean = sameText) => {
     if (!editable.includes(field)) return;
     const wanted = to.trim();
-    if (wanted === "" || sameText(from, wanted)) return;
+    if (wanted === "" || compare(from.trim(), wanted)) return;
     fields[field] = wanted;
   };
+  const exact = (left: string, right: string) => left === right;
   take("title", book.title, match.title);
   take("authors", book.authors.join(" & "), match.authors.join(" & "));
   take("series", book.series, match.series);
+  take("published", yearOf(book.published), match.year > 0 ? String(match.year) : "", exact);
+  take("description", book.description, match.overview, exact);
   // 0 is Hardcover's "not placed in this series", and the server reads series_index as a number: writing it would make
   // the book the zeroth of its series. Undefined means the provider said nothing, not that the book has no position.
   const index = match.seriesIndex;
   if (editable.includes("series_index") && index !== undefined && index > 0 && index !== book.seriesIndex) {
     fields.series_index = String(index);
   }
+  // The identifier list is a whole string: the link is merged in so an existing isbn: (or amazon:) survives.
+  if (editable.includes("identifiers") && match.providerId !== "" && /hardcover/i.test(match.provider)) {
+    const identifiers = identifierWith(book.identifiers, "hardcover", match.providerId);
+    if (identifiers !== book.identifiers) fields.identifiers = identifiers;
+  }
   return fields;
 }
 
-/** Bulk "Replace from the match": every book with a certain match whose names differ, as pending edits. */
+/** Bulk "Replace from the match": every book with a certain match the match disagrees with, as pending edits. */
 export function matchReplaces(books: EditorBook[], editable: readonly EditorField[]): EditorChanges {
   const next: EditorChanges = {};
   for (const book of books) {

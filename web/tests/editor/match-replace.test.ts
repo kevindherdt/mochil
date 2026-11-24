@@ -23,7 +23,8 @@ function matched(overrides: Partial<EditorBook>, match: Partial<NonNullable<Edit
     title: "",
     authors: [],
     series: "",
-    identifiers: "",
+    // The link a match would write, already present: these tests are about the fields beside it.
+    identifiers: "isbn:9780316497469, hardcover:89809",
     description: "",
     published: "",
     matchClear: true,
@@ -81,6 +82,8 @@ describe("matchReplace", () => {
   });
 
   it("does nothing where the library keeps its own names, which is every Calibre library", () => {
+    // Calibre owns title, authors, series, position and identifiers. What is left — year, description — is writable
+    // there, but Replace is not offered on a Calibre library at all, so this is the belt to the UI's braces.
     const book = matched({ title: "The Last Wish (Polish)" }, { title: "The Last Wish", series: "The Witcher" });
     const calibre = ALL.filter((field) => !["title", "authors", "series", "series_index", "identifiers"].includes(field));
     expect(matchReplace(book, calibre)).toEqual({});
@@ -96,9 +99,27 @@ describe("matchReplace", () => {
     expect(matchReplace(book, ALL)).toEqual({ title: "The Last Wish" });
   });
 
-  it("leaves the description and the year to fill mode, which never overwrites them", () => {
+  it("replaces the year and the blurb too: a match that says 1993 is saying the 1990 is wrong", () => {
     const book = matched({ description: "Old blurb", published: "1990-01-01T00:00:00+00:00" }, { overview: "New blurb", year: 1993 });
+    expect(matchReplace(book, ALL)).toEqual({ published: "1993", description: "New blurb" });
+  });
+
+  it("compares the blurb exactly, because punctuation inside prose is not a cosmetic difference", () => {
+    const blurb = "Spice & sand.";
+    const book = matched({ description: blurb }, { overview: blurb });
     expect(matchReplace(book, ALL)).toEqual({});
+    const punctuated = matched({ description: "Spice and sand" }, { overview: blurb });
+    expect(matchReplace(punctuated, ALL)).toEqual({ description: blurb });
+  });
+
+  it("writes the hardcover link, and leaves the ISBN alone", () => {
+    const book = matched({ identifiers: "isbn:9780316497469, amazon:0316497468" }, { providerId: "89809" });
+    expect(matchReplace(book, ALL)).toEqual({ identifiers: "isbn:9780316497469, amazon:0316497468, hardcover:89809" });
+  });
+
+  it("replaces a hardcover link that points somewhere else, without duplicating the scheme", () => {
+    const book = matched({ identifiers: "isbn:9780316497469, hardcover:111" }, { providerId: "89809" });
+    expect(matchReplace(book, ALL)).toEqual({ identifiers: "isbn:9780316497469, hardcover:89809" });
   });
 });
 

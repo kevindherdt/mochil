@@ -7,9 +7,10 @@
 //      Hardcover matches, and the two AI asks that only decide the cases the plain lookups were unsure about.
 //   2. STAGE — put the results into the same pending-edits map a typed cell goes into, which then goes through the normal
 //      review → save → undo path. Matches stage one of two ways, chosen beside the button: FILL rewrites only the fields
-//      the book has nothing in (year, description, cover, the usable half of a match), REPLACE rewrites the names the
-//      match disagrees with (title, authors, series, series index) — the "(Polish)" left in a title, a series spelled
-//      one way here and another on Hardcover. "Stage found ISBNs" only ever touches books without one.
+//      the book has nothing in (year, description, cover, the usable half of a match), REPLACE rewrites what the match
+//      disagrees about (title, authors, series, series index, year, description, the hardcover link) — the "(Polish)"
+//      left in a title, a series spelled one way here and another on Hardcover. "Stage found ISBNs" only ever touches
+//      books without one.
 //
 // Nothing here writes metadata by itself. A tool that wrote directly would be a tool nobody dares run on 4 800 books.
 import { useEffect, useMemo, useState } from "react";
@@ -260,7 +261,7 @@ export function EditorTools({
           <FilterChips
             items={[
               { id: "fill", label: "Fill empty fields" },
-              { id: "replace", label: "Replace names" },
+              { id: "replace", label: "Replace fields" },
             ]}
             activeId={matchMode}
             onSelect={(id) => setMatchMode(id === "replace" ? "replace" : "fill")}
@@ -272,7 +273,7 @@ export function EditorTools({
             onClick={() => onStage(matchChanges)}
             title={
               matchMode === "replace"
-                ? "Rewrite the title, authors, series and series position of each book whose match disagrees with it. A field the match does not know is left alone. Nothing is written yet — you review the diff first."
+                ? "Rewrite every field the match disagrees with: title, authors, series, series position, year, description and the hardcover link. Names are compared loosely, the year and the blurb exactly. A field the match does not know is left alone. Nothing is written yet — you review the diff first."
                 : "Stage the other fields of each match whose title and author agree: year, description, cover where the book has none. Nothing is written yet."
             }
           >
@@ -283,7 +284,7 @@ export function EditorTools({
         )}
         {matchMode === "replace" && replaceCount === 0 && fillCount > 0 && (
           <Text size="11" muted>
-            No match disagrees with a title, author or series.
+            No match disagrees with a title, author, series, year or blurb.
           </Text>
         )}
         {isbnCount > 0 && (
