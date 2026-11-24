@@ -766,7 +766,7 @@ export function EditorScreen() {
                   style={{ height: "clamp(340px, 70vh, 800px)", overflow: "auto", border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", position: "relative" }}
                 >
                   <div style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--color-bg)", minWidth: 760 }}>
-                    <div style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", padding: "6px 8px", borderBottom: "1px solid var(--color-line)" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", padding: "6px 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-text) 18%, transparent)", background: "var(--color-raised)", fontSize: "var(--font-size-12)", fontWeight: 600 }}>
                       <input
                         type="checkbox"
                         aria-label="Select every book in the library"
@@ -1053,7 +1053,7 @@ function HeaderCell({
         minWidth: 0,
         display: "flex",
         alignItems: "center",
-        borderRight: "1px solid var(--color-line)",
+        borderRight: "1px solid color-mix(in srgb, var(--color-text) 18%, transparent)",
         paddingRight: "var(--space-4)",
       }}
     >

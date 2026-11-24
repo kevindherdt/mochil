@@ -1,13 +1,13 @@
 /* A column rule that is also the drag target. Visible at rest, obvious under the pointer, wide enough to hit without
    aiming — an invisible 8px strip only works for someone who already knows it is there. */
 .handle {
-  background: var(--color-line);
-  opacity: 0.9;
+  /* A rule you can see against a dark table, not a hint of one: the pointer needs to know where the boundary is
+     before it commits to dragging. */
+  background: color-mix(in srgb, var(--color-text) 22%, transparent);
   transition: opacity var(--duration-fast) var(--ease), background-color var(--duration-fast) var(--ease);
 }
 
 .handle:hover,
 .handle:active {
   background: var(--color-accent);
-  opacity: 1;
 }
