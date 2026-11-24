@@ -91,6 +91,9 @@ export function EditorTools({
   // What the last job said when it finished. A job can end in under a second, and the progress line only exists while a
   // job is running, so without this the server's own message ("2 already have an ISBN") would never be read.
   const [summary, setSummary] = useState<string | undefined>(undefined);
+  // Reading a book that already has an ISBN is a different question — "is the number in the metadata the one printed in
+  // the file?" — and it costs a file read per book, so it is asked for rather than assumed.
+  const [recheck, setRecheck] = useState(false);
 
   const available = TOOLS.filter((tool) => tool.needs === undefined || (hermes.helper && hermes[tool.needs]));
   const scope = selected.length > 0 ? selected : undefined;
@@ -172,7 +175,7 @@ export function EditorTools({
     setProblem(undefined);
     setSummary(undefined);
     try {
-      await startJob(libraryId, tool, selected);
+      await startJob(libraryId, tool, selected, { recheck: tool === "isbn" && recheck });
       setRunning(tool);
       setJob(undefined);
     } catch (error) {
@@ -258,6 +261,13 @@ export function EditorTools({
                 </button>
               ))}
             </div>
+            <label style={{ display: "flex", alignItems: "center", gap: "var(--space-8)", fontSize: "var(--font-size-12)" }}>
+              <input type="checkbox" checked={recheck} onChange={(event) => setRecheck(event.target.checked)} />
+              <span>
+                Also read books that already have an ISBN — the Found ISBN column then says whether it agrees, and
+                books whose number differs get an “isbn_differs” badge.
+              </span>
+            </label>
             {available.length < TOOLS.length && (
               <Text size="11" muted>
                 The two “Ask Hermes” tools are hidden because no helper model is configured, or that ability is switched

@@ -100,7 +100,7 @@ var matchJob = editorJob{
 	available:   func(m *multiServer) bool { return m.matchFound != nil && m.hardcover != nil && m.moduleOn("hardcover") },
 	unavailable: "Turn on the Hardcover module in Settings to find matches.",
 	busy:        "Finding matches is already running for this library.",
-	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, recount bool) (string, error) {
+	run: func(ctx context.Context, m *multiServer, lib Library, books []catalog.Book, opts editorJobOptions) (string, error) {
 		store := m.matchFound
 		total := int64(len(books))
 		var done, byISBN, byTitle, unsure, none, failed int
@@ -110,7 +110,7 @@ var matchJob = editorJob{
 			if m.hardcoverKnown(lib, book) {
 				continue
 			}
-			if _, have := store.Get(lib.ID, book.ID, book.Size, book.Modified); have && !recount {
+			if _, have := store.Get(lib.ID, book.ID, book.Size, book.Modified); have && !opts.Recount {
 				continue
 			}
 			if m.matchISBN(lib, book) != "" {

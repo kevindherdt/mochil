@@ -33,6 +33,8 @@ import {
   mergeChanges,
   previewChanges,
   undoChanges,
+  isbnOf,
+  isbnState,
   sortKeyFor,
   valueOf,
   yearOf,
@@ -153,8 +155,14 @@ function readOnlyText(book: EditorBook, id: ColumnId): { text: string; title: st
       return { text: book.words > 0 ? book.words.toLocaleString() : "", title: book.words > 0 ? `${book.words} words` : "not counted yet" };
     case "pages":
       return { text: book.pages > 0 ? String(book.pages) : "", title: book.pages > 0 ? `about ${book.pages} pages` : "not counted yet" };
-    case "isbn_found":
+    case "isbn_found": {
+      // The file's ISBN, and — when the book already has one — whether they agree. A difference is the whole point of
+      // reading a book that already carries an ISBN, so it is marked rather than silently shown.
+      const state = isbnState(book);
+      if (state === "differs") return { text: `${book.isbnFound} ≠`, title: `${book.isbnNote ?? ""}\nThe book's own metadata says ${isbnOf(book)}.`.trim() };
+      if (state === "same") return { text: `${book.isbnFound} ✓`, title: `${book.isbnNote ?? ""}\nAgrees with the metadata.`.trim() };
       return { text: book.isbnFound, title: book.isbnNote };
+    }
     case "match":
       return book.match === undefined
         ? { text: "", title: book.matchNote }

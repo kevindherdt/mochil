@@ -29,15 +29,19 @@ export interface MenuProps {
   /** Shown beside the glyph — for menus where the current choice matters ("Books", "All books"). */
   text?: string;
   /**
-   * Which edge the panel lines up with. `start` (the default) opens to the right and is right for a trigger on the left
-   * of a row; `end` opens to the left, for triggers near the right edge. Without this the panel was always anchored
-   * right, so a dropdown near the left edge opened off the side of the screen and its labels were cut to "ovels".
+   * Which edge the panel lines up with. `auto` (the default) picks it from where the trigger sits: a trigger in the
+   * right half of the window opens leftwards, one in the left half opens rightwards, so the panel lands on screen
+   * either way. It used to be anchored right always, which cut "Light Novels" down to "ovels" at the left edge; the
+   * fix overcorrected and cut the library header's own menu at the right edge. `start`/`end` remain as overrides.
    */
-  align?: "start" | "end";
+  align?: "auto" | "start" | "end";
 }
 
-export function Menu({ items, activeIds = [], onSelect, icon: Icon, label, text, align = "start" }: MenuProps) {
+export function Menu({ items, activeIds = [], onSelect, icon: Icon, label, text, align = "auto" }: MenuProps) {
   const [open, setOpen] = useState(false);
+  // Decided from the trigger's own position when the panel opens: there is no layout to measure before that, and
+  // measuring after opening would show the panel on the wrong side for a frame.
+  const [reversed, setReversed] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const panelId = useId();
 
@@ -72,14 +76,22 @@ export function Menu({ items, activeIds = [], onSelect, icon: Icon, label, text,
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          const rect = wrap.current?.getBoundingClientRect();
+          if (rect !== undefined && !open) setReversed(rect.left > window.innerWidth / 2);
+          setOpen((value) => !value);
+        }}
       >
         <Icon size={16} />
         {text !== undefined && <span className={styles.text}>{text}</span>}
         {text !== undefined && <ChevronDown size={14} className={styles.chevron} />}
       </button>
       {open && (
-        <div className={align === "end" ? `${styles.panel} ${styles.panelEnd}` : styles.panel} id={panelId} role="menu">
+        <div
+          className={align === "end" || (align === "auto" && reversed) ? `${styles.panel} ${styles.panelEnd}` : styles.panel}
+          id={panelId}
+          role="menu"
+        >
           {rows.map(({ item, heading }) => {
             const active = activeIds.includes(item.id);
             return (

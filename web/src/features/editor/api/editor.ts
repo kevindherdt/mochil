@@ -514,6 +514,21 @@ export function matchFills(books: EditorBook[], editable: readonly EditorField[]
   return next;
 }
 
+/**
+ * How the ISBN read from the file compares with the one the book already carries:
+ * `missing` — the book has none, and the file offers one (the only case the bulk fill acts on);
+ * `same` — the file agrees with the metadata; `differs` — it does not, which is what a wrong or duplicated ISBN
+ * looks like and the reason the search can be asked to recheck books that already have one.
+ */
+export function isbnState(book: EditorBook): "none" | "missing" | "same" | "differs" {
+  const found = (book.isbnFound ?? "").trim();
+  if (found === "") return "none";
+  const current = isbnOf(book);
+  if (current === "") return "missing";
+  const digits = (value: string) => value.toLowerCase().replace(/[^0-9x]/g, "");
+  return digits(found) === digits(current) ? "same" : "differs";
+}
+
 /** Bulk "Use found ISBNs": only books that have none and were given one by the Find ISBNs job. */
 export function isbnFills(books: EditorBook[], editable: readonly EditorField[]): EditorChanges {
   if (!editable.includes("identifiers")) return {};
@@ -639,8 +654,16 @@ function jobPath(tool: EditorTool): string {
 }
 
 /** Start a job on the selection (ids) or the whole library (no ids). It keeps running if this page closes. */
-export async function startJob(libraryId: string, tool: EditorTool, ids: string[]): Promise<void> {
-  await request<unknown>(jobPath(tool), { method: "POST", body: { library: libraryId, ids } });
+export async function startJob(
+  libraryId: string,
+  tool: EditorTool,
+  ids: string[],
+  options?: { recheck?: boolean },
+): Promise<void> {
+  await request<unknown>(jobPath(tool), {
+    method: "POST",
+    body: { library: libraryId, ids, ...(options?.recheck === true ? { recheck: true } : {}) },
+  });
 }
 
 export async function jobState(libraryId: string, tool: EditorTool): Promise<JobState> {
