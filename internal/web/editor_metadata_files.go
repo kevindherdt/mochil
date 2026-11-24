@@ -16,10 +16,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"mochil/internal/catalog"
 	"mochil/internal/ingest"
+	"mochil/internal/isbn"
 	"mochil/internal/opf"
 )
 
@@ -95,6 +98,7 @@ func (m *multiServer) editorMetadataFiles(w http.ResponseWriter, r *http.Request
 		return
 	}
 	results := make([]metadataFileResult, 0, len(req.IDs))
+	rekeyed := false
 	for _, id := range req.IDs {
 		book, found := lib.Store.Book(id)
 		if !found {
@@ -102,6 +106,21 @@ func (m *multiServer) editorMetadataFiles(w http.ResponseWriter, r *http.Request
 			continue
 		}
 		result := metadataFileResult{ID: id, Title: book.Title}
+		// Embedding rewrites the book, and every finding about a book is keyed on its size and modification time — so
+		// the match would disappear at the moment it was used, and a staged Replace would have nothing left to apply.
+		// The finding is still true; it is the file that moved, so it is filed under the file as it is afterwards.
+		var matchFinding bulkMatch
+		hadMatch := false
+		var isbnFinding isbn.Result
+		hadISBN := false
+		if req.Embed {
+			if m.matchFound != nil {
+				matchFinding, hadMatch = m.matchFound.Get(lib.ID, id, book.Size, book.Modified)
+			}
+			if m.isbnFound != nil {
+				isbnFinding, hadISBN = m.isbnFound.Get(lib.ID, id, book.Size, book.Modified)
+			}
+		}
 		meta := sidecarMetadata(book)
 		if strings.TrimSpace(meta.Title) == "" {
 			result.Status, result.Message = "failed", "A book without a title cannot be written."
@@ -140,7 +159,27 @@ func (m *multiServer) editorMetadataFiles(w http.ResponseWriter, r *http.Request
 				}
 			}
 		}
+		if req.Embed && result.Status == "written" {
+			if info, statErr := os.Stat(filepath.Join(lib.SourcePath, filepath.FromSlash(book.Path))); statErr == nil {
+				if hadMatch && m.matchFound != nil {
+					m.matchFound.Put(lib.ID, id, info.Size(), info.ModTime(), matchFinding)
+					rekeyed = true
+				}
+				if hadISBN && m.isbnFound != nil {
+					m.isbnFound.Put(lib.ID, id, info.Size(), info.ModTime(), isbnFinding)
+					rekeyed = true
+				}
+			}
+		}
 		results = append(results, result)
+	}
+	if rekeyed {
+		if m.matchFound != nil {
+			_ = m.matchFound.Save()
+		}
+		if m.isbnFound != nil {
+			_ = m.isbnFound.Save()
+		}
 	}
 	summary := map[string]int{"written": 0, "exists": 0, "failed": 0}
 	for _, result := range results {

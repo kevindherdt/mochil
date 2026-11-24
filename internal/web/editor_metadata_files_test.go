@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"mochil/internal/catalog"
+	"mochil/internal/enrichment"
+	"mochil/internal/filefacts"
 	"mochil/internal/ingest"
 )
 
@@ -148,6 +150,51 @@ func TestWritingMetadataFilesCanEmbedIntoTheEPUBAndSaysWhenItCannot(t *testing.T
 	}
 	if !present(one, "Dune/Dune 1.epub") || !present(one, "Dune/Dune 2.epub") {
 		t.Fatal("a book disappeared")
+	}
+}
+
+// Embedding rewrites the book, and a finding is filed under the book's size and modification time — so on the next
+// load the match would be gone, exactly when it had just been used. It is re-filed under the file as it now is.
+func TestEmbeddingKeepsTheMatchFindingOnTheRewrittenFile(t *testing.T) {
+	server, one := metadataFileServer(t)
+	path := filepath.Join(one, "Dune", "Dune 1.epub")
+	buildTestEPUB(t, path)
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := filefacts.Open[bulkMatch](filepath.Join(t.TempDir(), "found.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The catalogue's idea of the book has to be the file's real facts, which is what a scan produces.
+	books := server.libraries[0].Store.Books()
+	for i := range books {
+		if books[i].ID == "a1" {
+			books[i].Size, books[i].Modified = before.Size(), before.ModTime()
+		}
+	}
+	server.libraries[0].Store = server.metadataOverrides.Wrap("books", staticBackend{books: books})
+	position := 1.0
+	store.Put("books", "a1", before.Size(), before.ModTime(), bulkMatch{
+		Version: matchFindingVersion, How: "isbn", Clear: true,
+		Candidates: []matchCandidate{{Suggestion: enrichment.Suggestion{Title: "Dune", ProviderID: "5", Series: "Dune", SeriesIndex: &position}, Score: 1}},
+	})
+	server.matchFound = store
+	response := editorCall(server, "POST", "/api/metadata/editor/metadata-files", `{"library":"books","ids":["a1"],"embed":true}`)
+	if response.Code != 200 || !strings.Contains(response.Body.String(), `"written":1`) {
+		t.Fatalf("%d %s", response.Code, response.Body.String())
+	}
+	after, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Size() == before.Size() && after.ModTime().Equal(before.ModTime()) {
+		t.Fatal("the fixture did not actually rewrite the file, so nothing is proven")
+	}
+	found, ok := store.Get("books", "a1", after.Size(), after.ModTime())
+	if !ok || len(found.Candidates) == 0 || found.Candidates[0].Series != "Dune" {
+		t.Fatalf("the finding did not follow the rewritten file: %+v %v", found, ok)
 	}
 }
 
