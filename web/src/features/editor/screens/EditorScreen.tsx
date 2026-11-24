@@ -11,7 +11,7 @@
 // Deliberately included: preview-before-write and undo, the Calibre ownership guard, a details pane as the beginner's
 // comfort zone, spreadsheet keys (see keys.ts), the bulk-ops dialog, column resize, and the find-ISBNs / find-matches /
 // AI-ask tools, collections and transfer.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Columns3, Folders, LibraryBig, ListFilter, Moon, Search, Sun } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle, Menu, IconButton, Toolbar } from "../../../ui";
@@ -64,6 +64,10 @@ interface LibraryOption {
 }
 
 const PUBLICATION_KINDS = ["books", "comics", "manga", "mixed"];
+
+// One shared empty object for the rows with nothing staged. `changes[book.id] ?? {}` made a fresh object on every render,
+// and a fresh prop defeats memo on every row at once — the table re-rendered all 33 visible rows for one cursor move.
+const NO_CHANGES: Partial<Record<EditorField, string>> = {};
 const ROW_HEIGHT = 34;
 
 // The column layout is a preference, not server state: it lives in this browser, the way Calibre keeps its own.
@@ -378,6 +382,9 @@ export function EditorScreen() {
   const calibreOwned = chosen?.sourceType === "calibre";
   const pending = changeCount(changes) + resets.length;
   const selectedBooks = useMemo(() => books.filter((book) => selected.includes(book.id)), [books, selected]);
+  // The row asks "am I selected" once per render; `selected.includes(id)` is a scan of every selected id, so with a whole
+  // library selected (5 000+) that was 33 scans of 5 000 per keystroke.
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
 
   const windowed = windowFor({ scrollTop, viewport, rowHeight: ROW_HEIGHT, count: books.length });
   const visible = books.slice(windowed.start, windowed.end);
@@ -396,11 +403,14 @@ export function EditorScreen() {
     spareRaw > 0 && GROWABLE.includes(column.id) ? spareRaw : 0;
   const template = `24px ${columns.map((column) => `${widthOf(column) + spareFor(column)}px`).join(" ")}`;
 
-  function currentValue(book: EditorBook, field: EditorField): string {
-    return changes[book.id]?.[field] ?? valueOf(book, field);
-  }
+  // Stable identities, so a row that did not change does not re-render. Everything a row receives is either a primitive,
+  // the book object (stable while the list does not refetch), or one of these.
+  const currentValue = useCallback(
+    (book: EditorBook, field: EditorField): string => changes[book.id]?.[field] ?? valueOf(book, field),
+    [changes],
+  );
 
-  function write(book: EditorBook, field: EditorField, next: string) {
+  const write = useCallback((book: EditorBook, field: EditorField, next: string) => {
     setChanges((current) => {
       const forBook = { ...(current[book.id] ?? {}) };
       if (valueOf(book, field) === next) delete forBook[field];
@@ -410,17 +420,40 @@ export function EditorScreen() {
       else nextChanges[book.id] = forBook;
       return nextChanges;
     });
-  }
+  }, []);
 
-  function startEditing(book: EditorBook, field: EditorField, initial?: string) {
-    const row = books.indexOf(book);
-    if (row >= 0) setCursor({ row, col: columns.findIndex((column) => column.field === field) });
-    setEditing({ book: book.id, field });
-    setDraft(initial ?? currentValue(book, field));
-  }
+  const startEditing = useCallback(
+    (book: EditorBook, field: EditorField, initial?: string) => {
+      const row = books.indexOf(book);
+      if (row >= 0) setCursor({ row, col: columns.findIndex((column) => column.field === field) });
+      setEditing({ book: book.id, field });
+      setDraft(initial ?? changes[book.id]?.[field] ?? valueOf(book, field));
+    },
+    [books, columns, changes],
+  );
+
+  const cancelEdit = useCallback(() => setEditing(undefined), []);
 
 
-  function commitCell() {
+  // The one handler that reads state changing on every keystroke, kept stable on purpose: a new identity per keystroke
+  // would re-render every visible row while somebody types in one cell. The values come from a ref written after render.
+  const fast = useRef({ editing, draft, books, cursor, columns });
+  useEffect(() => {
+    fast.current = { editing, draft, books, cursor, columns };
+  });
+
+  // Tab from inside a cell editor takes exactly the transition the grid's own Tab takes. Stable, because it is handed to
+  // every row: an identity that changed with the cursor would re-render the whole table on every arrow key.
+  const tabFromCell = useCallback((shift: boolean) => {
+    const { cursor, books, columns } = fast.current;
+    const intent = gridKey("Tab", cursor, { rows: books.length, columns: columns.length, page: 1 }, { shift });
+    if (intent.kind === "move") setCursor(intent.cursor);
+  }, []);
+
+  const openMatch = useCallback((book: EditorBook) => setMatchFor(book), []);
+
+  const commitCell = useCallback(() => {
+    const { editing, draft, books } = fast.current;
     if (editing === undefined) return;
     const book = books.find((row) => row.id === editing.book);
     if (book !== undefined) write(book, editing.field, draft);
@@ -432,7 +465,7 @@ export function EditorScreen() {
       const active = document.activeElement;
       if (active === null || active === document.body) scrollRef.current?.focus();
     });
-  }
+  }, [write]);
 
   const sortKeyOf = (column: Column) => (column.field !== undefined ? sortKeyFor(column.field) : column.id);
 
@@ -448,7 +481,7 @@ export function EditorScreen() {
   }
 
   // Click selects one row; Shift-click selects the range from the last click, the way the legacy editor and Calibre do.
-  function toggleSelected(book: EditorBook, range = false) {
+  const toggleSelected = useCallback((book: EditorBook, range = false) => {
     setSelected((current) => {
       if (range && anchor !== undefined) {
         const ids = books.map((row) => row.id);
@@ -468,7 +501,7 @@ export function EditorScreen() {
       return current.includes(book.id) ? current.filter((id) => id !== book.id) : [...current, book.id];
     });
     setAnchor(book.id);
-  }
+  }, [anchor, books]);
 
   async function review() {
     if (libraryId === undefined) return;
@@ -1033,26 +1066,21 @@ export function EditorScreen() {
                           book={book}
                           rowIndex={windowed.start + index}
                           cursorCol={cursor.row === windowed.start + index ? cursor.col : -1}
-                          // The same transition the grid's own Tab takes, so the two cannot disagree about wrapping onto
-                          // the next row or about where the table ends.
-                          onTab={(shift) => {
-                            const intent = gridKey("Tab", cursor, { rows: books.length, columns: columns.length, page: 1 }, { shift });
-                            if (intent.kind === "move") setCursor(intent.cursor);
-                          }}
+                          onTab={tabFromCell}
                           columns={columns}
                           template={template}
-                          editing={editing}
+                          editingField={editing?.book === book.id ? editing.field : undefined}
                           draft={draft}
                           onDraft={setDraft}
                           onStart={startEditing}
                           onCommit={commitCell}
-                          onCancel={() => setEditing(undefined)}
+                          onCancel={cancelEdit}
                           value={currentValue}
-                          pendingFor={changes[book.id] ?? {}}
+                          pendingFor={changes[book.id] ?? NO_CHANGES}
                           editable={editable}
-                          selected={selected.includes(book.id)}
-                          onSelect={(range) => toggleSelected(book, range)}
-                          onMatch={calibreOwned ? undefined : (target) => setMatchFor(target)}
+                          selected={selectedSet.has(book.id)}
+                          onSelect={toggleSelected}
+                          onMatch={calibreOwned ? undefined : openMatch}
                           focused={focus?.id === book.id}
                         />
                       ))}
@@ -1315,14 +1343,14 @@ function HeaderCell({
   );
 }
 
-function Row({
+const Row = memo(function Row({
   book,
   columns,
   template,
   rowIndex,
   cursorCol,
   onTab,
-  editing,
+  editingField,
   draft,
   onDraft,
   onStart,
@@ -1343,7 +1371,8 @@ function Row({
   cursorCol: number;
   /** Tab with the editor open: commit, then move where Tab would move. */
   onTab: (shift: boolean) => void;
-  editing: { book: string; field: EditorField } | undefined;
+  /** The field open for editing on this row, or undefined: a per-row value, so one row's edit does not re-render the rest. */
+  editingField: EditorField | undefined;
   draft: string;
   onDraft: (value: string) => void;
   onStart: (book: EditorBook, field: EditorField) => void;
@@ -1353,7 +1382,7 @@ function Row({
   pendingFor: Partial<Record<EditorField, string>>;
   editable: readonly EditorField[];
   selected: boolean;
-  onSelect: (range: boolean) => void;
+  onSelect: (book: EditorBook, range: boolean) => void;
   /** Open the candidates behind this book's match. Undefined on a Calibre library, where none of it could be saved. */
   onMatch?: ((book: EditorBook) => void) | undefined;
   focused: boolean;
@@ -1368,7 +1397,7 @@ function Row({
       style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-8)", height: ROW_HEIGHT, alignItems: "center", padding: "0 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-line) 40%, transparent)" }}
     >
       <div role="gridcell" aria-colindex={1}>
-        <input type="checkbox" aria-label={`Select ${book.title}`} checked={selected} onChange={(event) => onSelect(event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey)} />
+        <input type="checkbox" aria-label={`Select ${book.title}`} checked={selected} onChange={(event) => onSelect(book, event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey)} />
       </div>
       {columns.map((column, columnIndex) => {
         const isCursor = cursorCol === columnIndex;
@@ -1437,7 +1466,7 @@ function Row({
           return (
             <div key={column.id} role="gridcell" aria-colindex={columnIndex + 2} id={`cell-${rowIndex}-${columnIndex}`} style={{ minWidth: 0, ...ring }}>
               <div
-                onClick={clickable ? () => onMatch(book) : undefined}
+                onClick={clickable ? () => onMatch?.(book) : undefined}
                 title={clickable ? `${cell.title}\n\nClick to see every candidate and search with better words.` : cell.title}
                 style={{
                   padding: "3px 6px",
@@ -1458,7 +1487,7 @@ function Row({
           );
         }
 
-        const isEditing = editing?.book === book.id && editing.field === field;
+        const isEditing = editingField === field;
         const pending = pendingFor[field] !== undefined;
         const locked = !editable.includes(field);
         const shown = value(book, field);
@@ -1532,4 +1561,4 @@ function Row({
       })}
     </div>
   );
-}
+});
