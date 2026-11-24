@@ -407,13 +407,18 @@ export function Markdown({ source, context }: { source: string; context: Markdow
       i -= 1;
       blocks.push(
         <div key={`t${blocks.length}`} style={{ overflowX: "auto", marginBottom: "var(--space-12)" }}>
-          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed" }}>
             <thead>
               <tr>
                 {header.map((cell, column) => (
                   <th
                     key={`h${column}`}
-                    style={{ textAlign: "left", padding: "var(--space-8)", borderBottom: "1px solid var(--color-line)" }}
+                    style={{
+                      textAlign: "left",
+                      padding: "var(--space-8)",
+                      borderBottom: "1px solid var(--color-line)",
+                      overflowWrap: "anywhere",
+                    }}
                   >
                     {renderInline(cell, context, `th${column}`)}
                   </th>
@@ -426,7 +431,11 @@ export function Markdown({ source, context }: { source: string; context: Markdow
                   {row.map((cell, column) => (
                     <td
                       key={`c${column}`}
-                      style={{ padding: "var(--space-8)", borderBottom: "1px solid var(--color-line)" }}
+                      style={{
+                        padding: "var(--space-8)",
+                        borderBottom: "1px solid var(--color-line)",
+                        overflowWrap: "anywhere",
+                      }}
                     >
                       {renderInline(cell, context, `td${rowIndex}-${column}`)}
                     </td>

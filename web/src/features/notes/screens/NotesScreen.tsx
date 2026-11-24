@@ -135,7 +135,6 @@ export function NotesScreen() {
     const heading = isNew ? "New note" : noteName(selection.page);
     const location = isNew ? (newFolder === "" ? "Vault root" : newFolder) : folderOf(selection.page.path) || "Vault root";
     return (
-      <Page>
         <Stack gap={16}>
           {/* Sticky, because a long note scrolls for screens and the Edit button must not scroll away with it. */}
           <div
@@ -286,7 +285,6 @@ export function NotesScreen() {
             </Text>
           )}
         </Stack>
-      </Page>
     );
   })();
 
