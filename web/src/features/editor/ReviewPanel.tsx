@@ -214,7 +214,7 @@ export function ReviewPanel({
                         return next;
                       })
                     }
-                    style={{ all: "unset", cursor: "pointer", display: "flex", alignItems: "center", gap: "var(--space-8)", width: "100%" }}
+                    style={{ all: "unset", cursor: "pointer", display: "flex", alignItems: "center", gap: "var(--space-8)", flex: "1 1 auto", minWidth: 0 }}
                   >
                     {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
                     <Text size="13">{entry.title}</Text>
