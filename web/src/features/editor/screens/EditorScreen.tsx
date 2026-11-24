@@ -235,12 +235,22 @@ export function EditorScreen() {
   const [sort, setSort] = useState("title");
   const [dir, setDir] = useState<"asc" | "desc">("asc");
   const [hidden, setHidden] = useState<ColumnId[]>(() => {
-    // Older builds stored the *shown* optional columns. Carry that over so nobody's layout jumps back to defaults.
+    // The stored answer wins. The migration reads the *old* key exactly once — its first version re-derived the hidden
+    // set from that key on every load, so a column hidden in this build came back on the next reload (the old key was
+    // still there and knew nothing about it). Kevin: "remember the selected columns that I show and hide".
+    const stored = loadLayout<ColumnId[] | undefined>("mochil-editor-hidden", undefined);
+    if (stored !== undefined) return stored;
     const legacy = loadLayout<ColumnId[] | undefined>("mochil-editor-columns", undefined);
-    if (legacy !== undefined) {
-      return COLUMNS.filter((column) => column.startsHidden === true && !legacy.includes(column.id)).map((column) => column.id);
+    const migrated =
+      legacy === undefined
+        ? COLUMNS.filter((column) => column.startsHidden === true).map((column) => column.id)
+        : COLUMNS.filter((column) => column.startsHidden === true && !legacy.includes(column.id)).map((column) => column.id);
+    try {
+      localStorage.removeItem("mochil-editor-columns");
+    } catch {
+      // Private mode: the migration just runs once more next time.
     }
-    return COLUMNS.filter((column) => column.startsHidden === true).map((column) => column.id);
+    return migrated;
   });
   const [order, setOrder] = useState<string[]>(() => loadLayout<string[]>("mochil-editor-order", []));
   const [widths, setWidths] = useState<Record<string, number>>(() => loadLayout<Record<string, number>>("mochil-editor-widths", {}));
@@ -473,6 +483,44 @@ export function EditorScreen() {
     } finally {
       setBusy(false);
     }
+  }
+
+  /**
+   * Apply one book's staged changes and leave the rest pending — the per-book button in the review panel. The server
+   * takes a changes map, so "one book" is simply a map with one entry; nothing about the request changes.
+   */
+  async function applyBook(bookId: string) {
+    if (libraryId === undefined) return;
+    const staged = changes[bookId];
+    if (staged === undefined) return;
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const result = await applyChanges(libraryId, { [bookId]: staged }, resets);
+      setChanges((current) => {
+        const next = { ...current };
+        delete next[bookId];
+        return next;
+      });
+      setPreview((current) => current?.filter((change) => change.book !== bookId) ?? current);
+      setUndoToken(result.undo);
+      setMessage(`Saved ${result.changed} ${result.changed === 1 ? "change" : "changes"} for one book.`);
+      await all.refetch();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Those changes could not be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Drop one book's staged changes without writing anything. */
+  function discardBook(bookId: string) {
+    setChanges((current) => {
+      const next = { ...current };
+      delete next[bookId];
+      return next;
+    });
+    setPreview((current) => current?.filter((change) => change.book !== bookId) ?? current);
   }
 
   async function undo() {
@@ -912,6 +960,8 @@ export function EditorScreen() {
                     busy={busy}
                     onApply={() => void apply()}
                     onCancel={() => setPreview(undefined)}
+                    onApplyBook={(bookId) => void applyBook(bookId)}
+                    onDiscardBook={discardBook}
                   />
                 )}
 

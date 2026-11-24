@@ -12,6 +12,17 @@ function book(overrides: Partial<EditorBook>): EditorBook {
 // every query that is not the first fails as ambiguous.
 afterEach(cleanup);
 
+const noop = () => {};
+const props = (changes: EditorChange[], books: EditorBook[]) => ({
+  changes,
+  books,
+  busy: false,
+  onApply: noop,
+  onCancel: noop,
+  onApplyBook: noop,
+  onDiscardBook: noop,
+});
+
 const changes: EditorChange[] = [
   { book: "a1", title: "EIGHTY-SIX Volume 02", field: "identifiers", from: "isbn:9781975303144", to: "isbn:9781975303144, hardcover:974285" },
   { book: "a1", title: "EIGHTY-SIX Volume 02", field: "description", from: "", to: "A collective sigh of relief is exhaled as Lena." },
@@ -19,7 +30,7 @@ const changes: EditorChange[] = [
 
 describe("ReviewPanel", () => {
   it("groups changes by book and counts them per book", () => {
-    render(<ReviewPanel changes={changes} books={[book({})]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    render(<ReviewPanel {...props(changes, [book({})])} />);
     expect(screen.getByText(/2 changes in 1 book/)).toBeTruthy();
     expect(screen.getByText("EIGHTY-SIX Volume 02")).toBeTruthy();
     expect(screen.getByText("2 fields")).toBeTruthy();
@@ -30,13 +41,13 @@ describe("ReviewPanel", () => {
       match: { title: "86—Eighty Six, Vol. 2", score: 0.92 } as EditorBook["match"],
       matchClear: true,
     });
-    render(<ReviewPanel changes={changes} books={[matched]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    render(<ReviewPanel {...props(changes, [matched])} />);
     expect(screen.getByText(/86—Eighty Six, Vol\. 2/)).toBeTruthy();
     expect(screen.getByText(/92%/)).toBeTruthy();
   });
 
   it("marks only the identifier that this change adds", () => {
-    render(<ReviewPanel changes={changes} books={[book({})]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    render(<ReviewPanel {...props(changes, [book({})])} />);
     const added = screen.getByText("hardcover:974285");
     const kept = screen.getByText("isbn:9781975303144");
     expect(added.getAttribute("title")).toBe("Added by this change");
@@ -44,7 +55,7 @@ describe("ReviewPanel", () => {
   });
 
   it("says the description was empty rather than printing the whole paragraph", () => {
-    render(<ReviewPanel changes={changes} books={[book({})]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    render(<ReviewPanel {...props(changes, [book({})])} />);
     expect(screen.getByText("was empty")).toBeTruthy();
   });
 
@@ -52,12 +63,12 @@ describe("ReviewPanel", () => {
     const long: EditorChange[] = [
       { book: "a1", title: "EIGHTY-SIX Volume 02", field: "description", from: "", to: "x".repeat(400) },
     ];
-    render(<ReviewPanel changes={long} books={[book({})]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    render(<ReviewPanel {...props(long, [book({})])} />);
     expect(screen.getByText(/Show all 400 characters/)).toBeTruthy();
   });
 
   it("says how many changes Apply will make", () => {
-    render(<ReviewPanel changes={changes} books={[book({})]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    render(<ReviewPanel {...props(changes, [book({})])} />);
     expect(screen.getByRole("button", { name: "Apply 2 changes" })).toBeTruthy();
   });
 });
@@ -67,14 +78,38 @@ describe("ReviewPanel — values that mean 'not set'", () => {
     const zeroTime: EditorChange[] = [
       { book: "a1", title: "The Hobbit", field: "published", from: "0101-01-01T00:00:00+00:00", to: "1937" },
     ];
-    render(<ReviewPanel changes={zeroTime} books={[book({ title: "The Hobbit" })]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    render(<ReviewPanel {...props(zeroTime, [book({ title: "The Hobbit" })])} />);
     expect(screen.getByText("(not set)")).toBeTruthy();
     expect(screen.queryByText(/0101-01-01/)).toBeNull();
     expect(screen.getByText("1937")).toBeTruthy();
   });
 
   it("keeps the actions above the list, where they cannot scroll away", () => {
-    render(<ReviewPanel changes={changes} books={[book({})]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    render(<ReviewPanel {...props(changes, [book({})])} />);
     expect(screen.getAllByRole("button", { name: "Apply 2 changes" })).toHaveLength(1);
+  });
+});
+
+describe("ReviewPanel — per-book actions", () => {
+  it("offers Apply and Discard for each book, so a batch can be taken one book at a time", () => {
+    const applyBook = vi.fn();
+    const discardBook = vi.fn();
+    const three: EditorChange[] = [
+      { book: "a1", title: "One", field: "publisher", from: "", to: "Ace" },
+      { book: "b2", title: "Two", field: "publisher", from: "", to: "Roc" },
+    ];
+    render(
+      <ReviewPanel
+        {...props(three, [book({ id: "a1", title: "One" }), book({ id: "b2", title: "Two" })])}
+        onApplyBook={applyBook}
+        onDiscardBook={discardBook}
+      />,
+    );
+    const buttons = screen.getAllByRole("button", { name: "Apply this book" });
+    expect(buttons).toHaveLength(2);
+    buttons[1]?.click();
+    expect(applyBook).toHaveBeenCalledWith("b2");
+    screen.getAllByRole("button", { name: "Discard" })[0]?.click();
+    expect(discardBook).toHaveBeenCalledWith("a1");
   });
 });

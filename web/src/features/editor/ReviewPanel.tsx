@@ -141,12 +141,18 @@ export function ReviewPanel({
   busy,
   onApply,
   onCancel,
+  onApplyBook,
+  onDiscardBook,
 }: {
   changes: EditorChange[];
   books: EditorBook[];
   busy: boolean;
   onApply: () => void;
   onCancel: () => void;
+  /** Write just this book. The rest of the batch stays staged. */
+  onApplyBook: (bookId: string) => void;
+  /** Drop just this book's staged changes. */
+  onDiscardBook: (bookId: string) => void;
 }) {
   const byBook = new Map<string, { title: string; changes: EditorChange[] }>();
   for (const change of changes) {
@@ -196,6 +202,7 @@ export function ReviewPanel({
               const open = !collapsed.has(id);
               return (
                 <div key={id} style={{ borderTop: "1px solid var(--color-line)", paddingTop: "var(--space-8)" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "var(--space-8)", flexWrap: "wrap" }}>
                   <button
                     type="button"
                     aria-expanded={open}
@@ -215,6 +222,17 @@ export function ReviewPanel({
                       {entry.changes.length} field{entry.changes.length === 1 ? "" : "s"}
                     </Text>
                   </button>
+                  {/* Per book, because a batch of 38 is often "these 30 are right and these 8 need a look". Applying one
+                      book writes it and leaves the rest staged; discarding one drops it without writing anything. */}
+                  <span style={{ marginLeft: "auto", display: "inline-flex", gap: "var(--space-8)" }}>
+                    <Button variant="secondary" disabled={busy} onClick={() => onApplyBook(id)}>
+                      Apply this book
+                    </Button>
+                    <Button variant="secondary" disabled={busy} onClick={() => onDiscardBook(id)}>
+                      Discard
+                    </Button>
+                  </span>
+                  </div>
 
                   {/* What the match search chose for this book. Without it the only clue is an id inside the identifiers
                       string, which says nothing about which edition it picked. */}
