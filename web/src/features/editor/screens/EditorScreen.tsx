@@ -13,7 +13,7 @@
 // resize/reorder, the find-ISBNs / find-matches / AI-ask tools, collections and transfer.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState } from "../../../ui";
+import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle } from "../../../ui";
 import { useEditorEnabled } from "../../../lib/useModules";
 import { BulkEditDialog } from "../BulkEditDialog";
 import { EditorTools, type HermesAbilities } from "../EditorTools";
@@ -315,7 +315,9 @@ export function EditorScreen() {
   const windowed = windowFor({ scrollTop, viewport, rowHeight: ROW_HEIGHT, count: books.length });
   const visible = books.slice(windowed.start, windowed.end);
   const widthOf = (column: Column) => widths[column.id] ?? column.defaultWidth;
-  const template = `24px ${columns.map((column) => `${widthOf(column)}px`).join(" ")}`;
+  // The trailing 1fr is what makes the table fill a wide window: without it the fixed column widths end wherever they
+  // end, and a 27-inch monitor shows a 900px table with empty space beside it.
+  const template = `24px ${columns.map((column) => `${widthOf(column)}px`).join(" ")} minmax(0, 1fr)`;
 
   function currentValue(book: EditorBook, field: EditorField): string {
     return changes[book.id]?.[field] ?? valueOf(book, field);
@@ -546,17 +548,21 @@ export function EditorScreen() {
   }
 
   return (
-    <Page>
-      <Stack gap={16}>
+    <Page wide>
+      <Stack gap={12}>
         <Stack gap={4}>
-          <Heading size="22">Metadata editor</Heading>
+          <span title="Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range">
+            <Heading size="22">Metadata editor</Heading>
+          </span>
           <Text size="13" muted>
             The library as a spreadsheet. Search and sort the whole library, change a field on one book or on every
             selected book, and review the changes before anything is written.
           </Text>
         </Stack>
 
-        <Async query={libraries}>
+
+        <Inline gap={12} align="end" wrap>
+          <Async query={libraries}>
           {(data) =>
             data.libraries.length === 0 ? (
               <Text muted>No book libraries yet — add a folder of books first.</Text>
@@ -596,10 +602,8 @@ export function EditorScreen() {
               </div>
             )
           }
-        </Async>
-
-        <Inline gap={12} align="end">
-          <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+          </Async>
+          <div style={{ flex: "1 1 320px", minWidth: 0 }}>
             <TextField
               label="Search the library"
               placeholder="title, author, series, ISBN…"
@@ -675,10 +679,6 @@ export function EditorScreen() {
             })}
           </div>
         )}
-
-        <Text size="11" muted>
-          Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range
-        </Text>
 
         {libraryId !== undefined && all.data !== undefined && (
           <EditorTools
@@ -1043,7 +1043,14 @@ function HeaderCell({
     <div
       data-column-id={column.id}
       onPointerDown={onDragStart}
-      style={{ position: "relative", minWidth: 0, display: "flex", alignItems: "center" }}
+      style={{
+        position: "relative",
+        minWidth: 0,
+        display: "flex",
+        alignItems: "center",
+        borderRight: "1px solid var(--color-line)",
+        paddingRight: "var(--space-4)",
+      }}
     >
       <button
         type="button"
@@ -1070,11 +1077,11 @@ function HeaderCell({
         {column.label}
         {active ? (dir === "asc" ? " ↑" : " ↓") : ""}
       </button>
-      <span
+      {/* The column rule is the resize handle: see ui/ResizeHandle. */}
+      <ResizeHandle
         onPointerDown={onResizeStart}
         onDoubleClick={onResizeReset}
-        title="Drag to resize; double-click to reset"
-        style={{ position: "absolute", right: -4, top: 0, height: "100%", width: 8, cursor: "col-resize", touchAction: "none" }}
+        title="Drag to resize this column · double-click to reset it"
       />
     </div>
   );

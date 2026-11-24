@@ -5,7 +5,8 @@
 //   1. FIND — a background job on the server, scoped to the selection or the whole library. It keeps running if the page
 //      closes, it can be stopped, and starting it again continues where a stop left off. Four of them: find ISBNs, find
 //      Hardcover matches, and the two AI asks that only decide the cases the plain lookups were unsure about.
-//   2. USE — stage the results as ordinary pending edits ("Use clear matches" fills only empty fields, "Use found ISBNs"
+//   2. STAGE — put the results into the same pending-edits map a typed cell goes into ("Stage matches" fills only empty
+//      fields, "Stage found ISBNs"
 //      only books without one), which then go through the normal review → save → undo path.
 //
 // Nothing here writes metadata by itself. A tool that wrote directly would be a tool nobody dares run on 4 800 books.
@@ -210,13 +211,13 @@ export function EditorTools({
         {running === undefined && summary !== undefined && <Text size="11" muted>{summary}</Text>}
         <div style={{ flex: 1 }} />
         {matchCount > 0 && (
-          <Button variant="secondary" onClick={() => onStage(matchChanges)}>
-            Use clear matches ({matchCount})
+          <Button variant="secondary" onClick={() => onStage(matchChanges)} title="Stage the other fields of each match whose title and author agree: year, description, cover where the book has none. Nothing is written yet.">
+            Stage {matchCount} confident match{matchCount === 1 ? "" : "es"}
           </Button>
         )}
         {isbnCount > 0 && (
-          <Button variant="secondary" onClick={() => onStage(isbnChanges)}>
-            Use found ISBNs ({isbnCount})
+          <Button variant="secondary" onClick={() => onStage(isbnChanges)} title="Stage the ISBN found inside each book file. Nothing is written yet.">
+            Stage {isbnCount} found ISBN{isbnCount === 1 ? "" : "s"}
           </Button>
         )}
       </Inline>
