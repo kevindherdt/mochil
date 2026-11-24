@@ -12,8 +12,9 @@
 // beginner's comfort zone. Deliberately not here yet (later phases): keyboard navigation, the bulk-ops dialog, column
 // resize/reorder, the find-ISBNs / find-matches / AI-ask tools, collections and transfer.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Folders } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle } from "../../../ui";
+import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle, Menu } from "../../../ui";
 import { useEditorEnabled } from "../../../lib/useModules";
 import { BulkEditDialog } from "../BulkEditDialog";
 import { EditorTools, type HermesAbilities } from "../EditorTools";
@@ -296,6 +297,10 @@ export function EditorScreen() {
     enabled: libraryId !== undefined,
     staleTime: 30_000,
   });
+
+  /** What the collection filter is currently narrowed to, for the dropdown's accessible name. */
+  const collectionName =
+    collection === "" ? "All collections" : (collections.data?.find((entry) => entry.id === collection)?.name ?? collection);
 
   const books = useMemo(() => all.data?.items ?? [], [all.data]);
   const columns = useMemo(() => {
@@ -664,47 +669,28 @@ export function EditorScreen() {
                 </button>
               );
             })}
+            {(collections.data?.length ?? 0) > 0 && (
+              <Menu
+                icon={Folders}
+                label={`Collection filter: ${collectionName}`}
+                activeIds={[collection]}
+                items={[
+                  { id: "", label: "All collections", section: "Collection" },
+                  ...(collections.data ?? []).map((entry) => ({ id: entry.id, label: `${entry.name} (${entry.count})` })),
+                ]}
+                onSelect={(id) => {
+                  setCollection(id);
+                  setScrollTop(0);
+                  setCursor({ row: 0, col: 0 });
+                }}
+              />
+            )}
             <Button variant="secondary" onClick={() => setShowColumns(!showColumns)}>
               Columns
             </Button>
           </div>
         </Inline>
 
-        {(collections.data?.length ?? 0) > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-8)", alignItems: "center" }}>
-            <Text size="11" muted>
-              Collections
-            </Text>
-            {[{ id: "", name: "All books", count: 0 }, ...(collections.data ?? [])].map((entry) => {
-              const active = collection === entry.id;
-              return (
-                <button
-                  key={entry.id === "" ? "all" : entry.id}
-                  type="button"
-                  onClick={() => {
-                    setCollection(entry.id);
-                    setScrollTop(0);
-                    setCursor({ row: 0, col: 0 });
-                  }}
-                  style={{
-                    padding: "4px 10px",
-                    borderRadius: "var(--radius-pill)",
-                    border: active ? "1px solid transparent" : "1px solid var(--color-line)",
-                    background: active ? "var(--color-accent)" : "transparent",
-                    color: active ? "var(--color-accent-ink)" : "var(--color-text)",
-                    font: "inherit",
-                    fontSize: "var(--font-size-11)",
-                    cursor: "pointer",
-                  }}
-                  title={entry.id === "" ? "The whole library" : `${entry.name} — ${entry.count} books`}
-                >
-                  {entry.name}
-                  {entry.id === "" ? "" : ` (${entry.count})`}
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         {libraryId !== undefined && all.data !== undefined && (
           <EditorTools
