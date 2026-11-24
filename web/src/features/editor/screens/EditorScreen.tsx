@@ -69,6 +69,8 @@ const PUBLICATION_KINDS = ["books", "comics", "manga", "mixed"];
 // and a fresh prop defeats memo on every row at once — the table re-rendered all 33 visible rows for one cursor move.
 const NO_CHANGES: Partial<Record<EditorField, string>> = {};
 const ROW_HEIGHT = 34;
+// Mirrors the server's editorMaximumEdits: one request saves at most this many books.
+const EDITOR_MAXIMUM_EDITS = 2000;
 
 // The column layout is a preference, not server state: it lives in this browser, the way Calibre keeps its own.
 function loadLayout<T>(key: string, fallback: T): T {
@@ -315,14 +317,20 @@ export function EditorScreen() {
       setAppliedSearch(search.trim());
       setScrollTop(0);
       setCursor({ row: 0, col: 0 });
+      // An id that is no longer in the table must not stay selected: with 10 books selected and a search showing 2,
+      // "Move or copy" acted on all ten and the select-all box read as checked because 10 >= 2.
+      setSelected([]);
+      setAnchor(undefined);
     }, 300);
     return () => clearTimeout(timer);
   }, [search]);
 
   const all = useQuery({
     queryKey: ["editor", "books", libraryId, appliedSearch, filter, collection, sort, dir],
-    queryFn: () =>
-      fetchAllEditorBooks({ library: libraryId as string, q: appliedSearch, filter, collection, sort, dir }),
+    // The signal matters: typing in the search box starts a new six-request scan, and without it the previous one kept
+    // running to the end, competing with the one the user is waiting for.
+    queryFn: ({ signal }) =>
+      fetchAllEditorBooks({ library: libraryId as string, q: appliedSearch, filter, collection, sort, dir }, signal),
     enabled: libraryId !== undefined,
     staleTime: 15_000,
   });
@@ -381,10 +389,20 @@ export function EditorScreen() {
   const editable = editableFieldsFor(chosen?.sourceType ?? "filesystem");
   const calibreOwned = chosen?.sourceType === "calibre";
   const pending = changeCount(changes) + resets.length;
+  // The server's own limit (editorMaximumEdits): a control that is going to be refused is worse than one that says why.
+  const overCap = pending > EDITOR_MAXIMUM_EDITS;
   const selectedBooks = useMemo(() => books.filter((book) => selected.includes(book.id)), [books, selected]);
   // The row asks "am I selected" once per render; `selected.includes(id)` is a scan of every selected id, so with a whole
   // library selected (5 000+) that was 33 scans of 5 000 per keystroke.
   const selectedSet = useMemo(() => new Set(selected), [selected]);
+
+  // What the tools may stage into. A new array identity here made EditorTools recompute three full-library
+  // match fill/replace scans (each normalising every title through NFKD) on every arrow key and every keystroke.
+  const browsable = useMemo(() => {
+    if (dismissed.length === 0) return books;
+    const skip = new Set(dismissed);
+    return books.filter((book) => !skip.has(book.id));
+  }, [books, dismissed]);
 
   const windowed = windowFor({ scrollTop, viewport, rowHeight: ROW_HEIGHT, count: books.length });
   const visible = books.slice(windowed.start, windowed.end);
@@ -478,6 +496,8 @@ export function EditorScreen() {
     }
     setScrollTop(0);
     setCursor({ row: 0, col: 0 });
+    setSelected([]);
+    setAnchor(undefined);
   }
 
   // Click selects one row; Shift-click selects the range from the last click, the way the legacy editor and Calibre do.
@@ -547,7 +567,10 @@ export function EditorScreen() {
     setBusy(true);
     setMessage(undefined);
     try {
-      const result = await applyChanges(libraryId, { [bookId]: staged }, resets);
+      // Only this book's own reset, never the batch's: `reset` means "forget every Mochil edit of these books", so
+      // passing the whole list here silently reset the other 19 books the user was still deciding about.
+      const result = await applyChanges(libraryId, { [bookId]: staged }, resets.filter((id) => id === bookId));
+      setResets((current) => current.filter((id) => id !== bookId));
       setChanges((current) => {
         const next = { ...current };
         delete next[bookId];
@@ -842,6 +865,8 @@ export function EditorScreen() {
                 setFilter(id);
                 setScrollTop(0);
                 setCursor({ row: 0, col: 0 });
+                setSelected([]);
+                setAnchor(undefined);
               }}
             />
             {(collections.data?.length ?? 0) > 0 && (
@@ -859,6 +884,8 @@ export function EditorScreen() {
                   setCollection(id);
                   setScrollTop(0);
                   setCursor({ row: 0, col: 0 });
+                  setSelected([]);
+                  setAnchor(undefined);
                 }}
               />
             )}
@@ -900,7 +927,7 @@ export function EditorScreen() {
         {libraryId !== undefined && all.data !== undefined && (
           <EditorTools
             libraryId={libraryId}
-            books={books.filter((book) => !dismissed.includes(book.id))}
+            books={browsable}
             selected={selected}
             dismissed={dismissed.length}
             onRestore={restoreDismissed}
@@ -1078,6 +1105,7 @@ export function EditorScreen() {
                           value={currentValue}
                           pendingFor={changes[book.id] ?? NO_CHANGES}
                           editable={editable}
+                          reviewing={preview !== undefined}
                           selected={selectedSet.has(book.id)}
                           onSelect={toggleSelected}
                           onMatch={calibreOwned ? undefined : openMatch}
@@ -1102,8 +1130,14 @@ export function EditorScreen() {
                   <div style={{ flex: 1 }} />
                   <Text size="11" muted>
                     {pending === 0 ? "No pending changes" : `${pending} pending`}
+                    {overCap ? ` · ${EDITOR_MAXIMUM_EDITS} per save, stage the rest after` : ""}
                   </Text>
-                  <Button variant="primary" disabled={pending === 0 || busy} onClick={() => void review()}>
+                  <Button
+                    variant="primary"
+                    disabled={pending === 0 || busy || overCap}
+                    onClick={() => void review()}
+                    title={overCap ? `The server saves at most ${EDITOR_MAXIMUM_EDITS} books at a time. Apply this batch, then stage the rest.` : undefined}
+                  >
                     Review changes
                   </Button>
                 </Inline>
@@ -1360,6 +1394,7 @@ const Row = memo(function Row({
   pendingFor,
   editable,
   selected,
+  reviewing,
   onSelect,
   onMatch,
   focused,
@@ -1382,6 +1417,8 @@ const Row = memo(function Row({
   pendingFor: Partial<Record<EditorField, string>>;
   editable: readonly EditorField[];
   selected: boolean;
+  /** The review panel is open: its diff is a snapshot, so the table must not accept another edit behind it. */
+  reviewing: boolean;
   onSelect: (book: EditorBook, range: boolean) => void;
   /** Open the candidates behind this book's match. Undefined on a Calibre library, where none of it could be saved. */
   onMatch?: ((book: EditorBook) => void) | undefined;
@@ -1489,7 +1526,7 @@ const Row = memo(function Row({
 
         const isEditing = editingField === field;
         const pending = pendingFor[field] !== undefined;
-        const locked = !editable.includes(field);
+        const locked = reviewing || !editable.includes(field);
         const shown = value(book, field);
         return (
           <div key={column.id} role="gridcell" aria-colindex={columnIndex + 2} id={`cell-${rowIndex}-${columnIndex}`} style={{ minWidth: 0 }}>
