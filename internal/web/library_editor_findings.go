@@ -52,7 +52,7 @@ func (m *multiServer) addFindings(row *editorRow, lib Library, book catalog.Book
 	// metadata ISBN has to be compared against, and hiding it for exactly those books hid the comparison.
 	if m.isbnFound != nil {
 		if result, searched := m.isbnFound.Get(lib.ID, book.ID, book.Size, book.Modified); searched {
-			row.IsbnFound, row.IsbnNote = result.Own, isbnNote(result)
+			row.IsbnFound = result.Own
 		}
 	}
 	// Shown even for a book already tied to a Hardcover book: applying a match adds that link, and hiding the finding
@@ -66,5 +66,17 @@ func (m *multiServer) addFindings(row *editorRow, lib Library, book catalog.Book
 				row.Match = &best
 			}
 		}
+	}
+}
+
+// addFindingNote is the sentence about a found ISBN, which a person reads in a tooltip rather than sorts on. It is
+// filled for the rows a response actually carries, once the page is known: wording one for every book in the library
+// costs a lookup and a built string per book, and a chunk request builds every row only to sort them.
+func (m *multiServer) addFindingNote(row *editorRow, lib Library) {
+	if m.isbnFound == nil || row.book == nil {
+		return
+	}
+	if result, searched := m.isbnFound.Get(lib.ID, row.book.ID, row.book.Size, row.book.Modified); searched {
+		row.IsbnNote = isbnNote(result)
 	}
 }
