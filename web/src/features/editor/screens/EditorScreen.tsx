@@ -235,6 +235,8 @@ export function EditorScreen() {
   });
   const [order, setOrder] = useState<string[]>(() => loadLayout<string[]>("mochil-editor-order", []));
   const [widths, setWidths] = useState<Record<string, number>>(() => loadLayout<Record<string, number>>("mochil-editor-widths", {}));
+  /** Whether the columns follow the window. Off once a column is dragged; the column panel offers "Fit to window". */
+  const [fitToWindow, setFitToWindow] = useState(() => loadLayout<boolean>("mochil-editor-fit", true));
   const [showColumns, setShowColumns] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string | undefined>(undefined);
@@ -263,6 +265,9 @@ export function EditorScreen() {
   useEffect(() => {
     saveLayout("mochil-editor-widths", widths);
   }, [widths]);
+  useEffect(() => {
+    saveLayout("mochil-editor-fit", fitToWindow);
+  }, [fitToWindow]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState(600);
@@ -354,15 +359,11 @@ export function EditorScreen() {
   const growable = columns.filter((column) => GROWABLE.includes(column.id));
   const gap = 8;
   const used = 24 + columns.reduce((total, column) => total + widthOf(column), 0) + gap * Math.max(0, columns.length - 1);
-  // Positive surplus widens the prose columns; a deficit narrows them, but never below a floor where a title would be
-  // unreadable — past that the table scrolls, which is what a spreadsheet does.
-  const FLOOR = 110;
-  const spareRaw = growable.length > 0 ? Math.floor((tableWidth - used) / growable.length) : 0;
-  const spareFor = (column: Column) => {
-    if (!GROWABLE.includes(column.id)) return 0;
-    if (spareRaw >= 0) return spareRaw;
-    return Math.max(spareRaw, FLOOR - widthOf(column));
-  };
+  // Only spare room is shared out. A deficit is a scrollbar, never a squeeze: shrinking columns to fit made the resize
+  // handle feel like it hit a wall, because the floor was fighting the drag.
+  const spareRaw = fitToWindow && growable.length > 0 ? Math.floor((tableWidth - used) / growable.length) : 0;
+  const spareFor = (column: Column) =>
+    spareRaw > 0 && GROWABLE.includes(column.id) ? spareRaw : 0;
   const template = `24px ${columns.map((column) => `${widthOf(column) + spareFor(column)}px`).join(" ")}`;
 
   function currentValue(book: EditorBook, field: EditorField): string {
@@ -741,6 +742,11 @@ export function EditorScreen() {
                 {column.label}
               </label>
             ))}
+            {!fitToWindow && (
+              <Button variant="secondary" onClick={() => setFitToWindow(true)}>
+                Fit columns to window
+              </Button>
+            )}
             <Text size="11" muted>
               Title always stays — it is how a row says which book it is.
             </Text>
@@ -810,7 +816,18 @@ export function EditorScreen() {
                           onResizeStart={(event) => {
                             event.preventDefault();
                             event.stopPropagation();
-                            resizing.current = { id: column.id, x: event.clientX, width: widthOf(column) };
+                            // From here the widths are the user's, not the window's. Bake what is on screen into real
+                            // widths first: otherwise the drag would start from a narrower base than it looks and the
+                            // column would lag behind the pointer by the amount the window had added.
+                            if (fitToWindow) {
+                              setWidths(Object.fromEntries(columns.map((entry) => [entry.id, widthOf(entry) + spareFor(entry)])));
+                              setFitToWindow(false);
+                            }
+                            resizing.current = {
+                              id: column.id,
+                              x: event.clientX,
+                              width: widthOf(column) + (fitToWindow ? 0 : spareFor(column)),
+                            };
                           }}
                           onResizeReset={() =>
                             setWidths((current) => {
@@ -1075,7 +1092,6 @@ function HeaderCell({
         minWidth: 0,
         display: "flex",
         alignItems: "center",
-        borderRight: "1px solid color-mix(in srgb, var(--color-text) 18%, transparent)",
         paddingRight: "var(--space-4)",
       }}
     >
