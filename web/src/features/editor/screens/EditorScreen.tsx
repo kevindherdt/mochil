@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Columns3, Folders, LibraryBig, ListFilter, Moon, Search, Sun } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle, Menu, IconButton } from "../../../ui";
+import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle, Menu, IconButton, Toolbar } from "../../../ui";
 import { useEditorEnabled } from "../../../lib/useModules";
 import { useThemeContext } from "../../theme/ThemeContext";
 import { useShellVariant } from "../../../shell/ShellVariant";
@@ -690,7 +690,7 @@ export function EditorScreen() {
         </div>
 
 
-        <Inline gap={12} align="end" wrap>
+        <Toolbar>
           <Async query={libraries}>
             {(data) =>
               data.libraries.length === 0 ? (
@@ -767,7 +767,7 @@ export function EditorScreen() {
               onClick={() => setShowColumns(!showColumns)}
             />
           </div>
-        </Inline>
+        </Toolbar>
 
 
         {libraryId !== undefined && all.data !== undefined && (
@@ -814,9 +814,6 @@ export function EditorScreen() {
                 Reset columns and fit
               </Button>
             )}
-            <Text size="11" muted>
-              Title always stays — it is how a row says which book it is.
-            </Text>
           </Inline>
         )}
 

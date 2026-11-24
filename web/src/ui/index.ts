@@ -23,6 +23,7 @@ export * from "./TextField";
 export * from "./TextArea";
 export * from "./PillRow";
 export * from "./FilterChips";
+export * from "./Toolbar";
 export * from "./Menu";
 export * from "./GroupCard";
 export * from "./IconButton";
