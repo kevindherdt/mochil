@@ -152,8 +152,10 @@ export function PlaylistDetail({
     mutationFn: (entries: PlaylistEntry[]) => replacePlaylist(name, entries, query.data?.revision ?? null),
     // No revision juggling here, and that is deliberate. A *slow* refetch cannot be clicked through: this handler is
     // awaited, so the mutation stays pending and the buttons stay disabled. A *failed* one does not leave a stale list
-    // to edit either — <Async> swaps in its error panel, and Retry is the only way forward, which brings a fresh
-    // revision with it. An earlier draft adopted the PUT's ETag into the cache for that window; a test written to
+    // to edit either — this screen is the one <Async> consumer that passes `failOnRefetchError`, so a failed refetch
+    // swaps in the error panel and Retry is the only way forward, which brings a fresh revision with it. (Everywhere
+    // else keeps the loaded data and says it could not refresh; here a stale revision makes the next edit fail.)
+    // An earlier draft adopted the PUT's ETag into the cache for that window; a test written to
     // exercise it showed the window does not exist, so the code is gone rather than kept "just in case".
     onSuccess: async () => {
       setProblem(null);
@@ -241,7 +243,7 @@ export function PlaylistDetail({
         </Text>
       )}
 
-      <Async query={query} empty={(playlist) => playlist.tracks.length === 0} emptyMessage="This playlist has no tracks yet. Open an album and add one.">
+      <Async query={query} failOnRefetchError empty={(playlist) => playlist.tracks.length === 0} emptyMessage="This playlist has no tracks yet. Open an album and add one.">
         {(playlist) => (
           <Stack gap={8}>
             <Inline gap={8} align="center">
