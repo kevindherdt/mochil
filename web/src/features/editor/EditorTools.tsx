@@ -14,7 +14,8 @@
 //
 // Nothing here writes metadata by itself. A tool that wrote directly would be a tool nobody dares run on 4 800 books.
 import { useEffect, useMemo, useState } from "react";
-import { Button, FilterChips, Inline, Stack, Text } from "../../ui";
+import { Search } from "lucide-react";
+import { Button, FilterChips, Inline, Menu, Stack, Text } from "../../ui";
 import {
   isbnFills,
   jobState,
@@ -112,8 +113,8 @@ export function EditorTools({
   // job is running, so without this the server's own message ("2 already have an ISBN") would never be read.
   const [summary, setSummary] = useState<string | undefined>(undefined);
   // Reading a book that already has an ISBN is a different question — "is the number in the metadata the one printed in
-  // the file?" — and it costs a file read per book, so it is asked for rather than assumed.
-  const [recheck, setRecheck] = useState(false);
+  // the file?" — and it costs a file read per book. It is a second item on the ISBN tool's own menu rather than a
+  // checkbox sitting in the panel all day for a question nobody asks about the other three tools.
   // Writing metadata.opf beside the books: what makes the work leave Mochil and land in Calibre's import.
   const [embed, setEmbed] = useState(false);
   const [overwriteSidecar, setOverwriteSidecar] = useState(false);
@@ -209,11 +210,11 @@ export function EditorTools({
     };
   }, [running, libraryId, refetch]);
 
-  async function start(tool: ToolId) {
+  async function start(tool: ToolId, options: { recheck?: boolean } = {}) {
     setProblem(undefined);
     setSummary(undefined);
     try {
-      await startJob(libraryId, tool, selected, { recheck: tool === "isbn" && recheck });
+      await startJob(libraryId, tool, selected, { recheck: tool === "isbn" && options.recheck === true });
       setRunning(tool);
       setJob(undefined);
     } catch (error) {
@@ -314,18 +315,36 @@ export function EditorTools({
                 Runs on the server against {scopeLabel}; nothing is written until you save.
               </Text>
               <div style={{ flex: 1 }} />
-              {available.map((tool) => (
-                <Button
-                  key={tool.id}
-                  variant="secondary"
-                  title={tool.hint}
-                  disabled={running !== undefined}
-                  onClick={() => void start(tool.id)}
-                  style={running === tool.id ? { borderColor: "var(--color-accent)", color: "var(--color-accent)" } : undefined}
-                >
-                  {tool.short}
-                </Button>
-              ))}
+              {available.map((tool) =>
+                // The ISBN tool asks a second question — whether to read the books that already have a number — so it
+                // carries that choice on itself. A checkbox that only ever applies to one of four tools was the panel's
+                // one piece of permanent clutter.
+                tool.id === "isbn" ? (
+                  <span key={tool.id} title={tool.hint}>
+                    <Menu
+                      icon={Search}
+                      text={tool.short}
+                      label={`${tool.label}: ${tool.hint}`}
+                      items={[
+                        { id: "new", label: "Books without an ISBN" },
+                        { id: "recheck", label: "Also re-read books that have one" },
+                      ]}
+                      onSelect={(id) => void start("isbn", { recheck: id === "recheck" })}
+                    />
+                  </span>
+                ) : (
+                  <Button
+                    key={tool.id}
+                    variant="secondary"
+                    title={tool.hint}
+                    disabled={running !== undefined}
+                    onClick={() => void start(tool.id)}
+                    style={running === tool.id ? { borderColor: "var(--color-accent)", color: "var(--color-accent)" } : undefined}
+                  >
+                    {tool.short}
+                  </Button>
+                ),
+              )}
               {!calibre && (
                 <Button
                   variant="secondary"
@@ -339,12 +358,6 @@ export function EditorTools({
             </Inline>
 
             <Inline gap={16} align="center" wrap>
-              <label style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", fontSize: "var(--font-size-11)", color: "var(--color-muted)" }}>
-                <input type="checkbox" checked={recheck} onChange={(event) => setRecheck(event.target.checked)} />
-                <span title="Reads the ISBN printed inside every book, including ones that already carry one, so the Found ISBN column can say whether they agree.">
-                  Re-read books that already have an ISBN
-                </span>
-              </label>
               {calibre && (
                 <Text size="11" muted>
                   Calibre owns this library's folders and its own metadata.opf, so writing files stays Calibre's job.
