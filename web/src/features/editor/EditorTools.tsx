@@ -72,6 +72,7 @@ export function EditorTools({
   hermes,
   onStage,
   refetch,
+  open,
 }: {
   libraryId: string;
   books: EditorBook[];
@@ -79,10 +80,11 @@ export function EditorTools({
   editable: readonly EditorField[];
   hermes: HermesAbilities;
   onStage: (changes: EditorChanges) => void;
+  /** Owned by the screen: the trigger lives in the toolbar, the panel expands under it. */
+  open: boolean;
   /** react-query's refetch — a stable identity, so the polling effect does not restart on every render. */
   refetch: () => Promise<unknown>;
 }) {
-  const [open, setOpen] = useState(false);
   const [running, setRunning] = useState<ToolId | undefined>(undefined);
   const [job, setJob] = useState<JobState | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
@@ -173,7 +175,6 @@ export function EditorTools({
       await startJob(libraryId, tool, selected);
       setRunning(tool);
       setJob(undefined);
-      setOpen(true);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That could not be started.");
     }
@@ -190,12 +191,13 @@ export function EditorTools({
 
   const scopeLabel = selected.length > 0 ? `${selected.length} selected` : "the whole library";
 
+  // Closed with nothing to report: render nothing at all, rather than an empty row where a panel would be. Hooks are
+  // all above this point, so the early return is safe.
+  if (!open && running === undefined && problem === undefined && summary === undefined) return null;
+
   return (
     <Stack gap={8}>
       <Inline gap={8} align="center" wrap>
-        <Button variant="secondary" onClick={() => setOpen(!open)}>
-          Tools
-        </Button>
         {running !== undefined && (
           <Text size="11" muted>
             {TOOLS.find((tool) => tool.id === running)?.label ?? "Working"} · {job?.current ?? 0}

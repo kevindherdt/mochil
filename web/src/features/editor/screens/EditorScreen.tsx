@@ -242,6 +242,7 @@ export function EditorScreen() {
   const [cursor, setCursor] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
   const [bulkOpen, setBulkOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   // Books whose edits should be forgotten ("reset to files") — sent as the request's reset list, not as a field change.
   const [resets, setResets] = useState<string[]>([]);
@@ -689,6 +690,9 @@ export function EditorScreen() {
                 }}
               />
             )}
+            <Button variant="secondary" onClick={() => setToolsOpen(!toolsOpen)} aria-expanded={toolsOpen}>
+              Tools
+            </Button>
             <IconButton
               icon={Columns3}
               label={showColumns ? "Hide the column picker" : "Show the column picker"}
@@ -703,6 +707,7 @@ export function EditorScreen() {
             libraryId={libraryId}
             books={books}
             selected={selected}
+            open={toolsOpen}
             editable={editable}
             hermes={hermes}
             onStage={(incoming) => setChanges((current) => mergeChanges(current, incoming))}
