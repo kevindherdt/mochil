@@ -826,7 +826,10 @@ export function EditorScreen() {
                             resizing.current = {
                               id: column.id,
                               x: event.clientX,
-                              width: widthOf(column) + (fitToWindow ? 0 : spareFor(column)),
+                              // The width the user can see, not the width that was stored: with a fitted layout those
+                              // differ by the shared spare, and starting from the stored one made the column jump
+                              // sideways on the first pixel of movement.
+                              width: widthOf(column) + spareFor(column),
                             };
                           }}
                           onResizeReset={() =>
