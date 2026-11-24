@@ -3,7 +3,6 @@ package web
 import (
 	"crypto/sha256"
 	"embed"
-	"encoding/json"
 	"fmt"
 	"mime"
 	"net/http"
@@ -55,30 +54,6 @@ func (m *multiServer) notFoundPage(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(b)
 }
 
-// currentBundle maps a superseded bundle name to the one this build ships. Only the content-hashed
-// files under static/dist qualify: their names change with every build, so a miss means "old build
-// asked", not "typo".
-func currentBundle(missing string, manifestJSON []byte) (string, bool) {
-	if !strings.HasPrefix(missing, "static/dist/") || missing == "static/dist/manifest.json" {
-		return "", false
-	}
-	var manifest assetManifest
-	if json.Unmarshal(manifestJSON, &manifest) != nil {
-		return "", false
-	}
-	switch path.Ext(missing) {
-	case ".css":
-		if manifest.Style != "" {
-			return "static/" + manifest.Style, true
-		}
-	case ".js", ".mjs":
-		if manifest.Script != "" {
-			return "static/" + manifest.Script, true
-		}
-	}
-	return "", false
-}
-
 func (m *multiServer) serveBundleFallback(w http.ResponseWriter, r *http.Request, name string) {
 	b, err := staticFiles.ReadFile(name)
 	if err != nil {
@@ -126,22 +101,8 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 	if !ok {
 		b, err := staticFiles.ReadFile(name)
 		if err != nil {
-			// A browser that still holds the previous shell asks for a bundle hash this build does
-			// not have. Answering 404 is what left the app unstyled and apparently broken until a
-			// hard refresh, so serve the current bundle of the same kind instead — the page is then
-			// merely the wrong build rather than no build, and the next load corrects it.
-			manifestJSON, _ := staticFiles.ReadFile("static/dist/manifest.json")
-			if current, mangled := currentBundle(name, manifestJSON); mangled {
-				m.serveBundleFallback(w, r, current)
-				return
-			}
 			http.NotFound(w, r)
 			return
-		}
-		if name == "static/index.html" {
-			if manifest, manifestErr := staticFiles.ReadFile("static/dist/manifest.json"); manifestErr == nil {
-				b = bundledIndex(b, manifest)
-			}
 		}
 		sum := sha256.Sum256(b)
 		value, _ = staticAssetCache.LoadOrStore(name, staticAsset{data: b, contentType: mime.TypeByExtension(path.Ext(name)), etag: fmt.Sprintf("\"%x\"", sum[:12])})
@@ -153,10 +114,7 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 		w.Header().Set("Content-Type", asset.contentType)
 	}
 	w.Header().Set("ETag", asset.etag)
-	if strings.HasPrefix(name, "static/dist/") && name != "static/dist/manifest.json" {
-		// Bundle file names carry a content hash, so they never change.
-		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
-	} else if strings.HasPrefix(name, "static/") && name != "static/index.html" && name != "static/reader.html" && name != "static/reader-readium.html" && name != "static/editor.html" && name != "static/import.html" && name != "static/hermes.html" {
+	if strings.HasPrefix(name, "static/") && name != "static/index.html" && name != "static/reader.html" && name != "static/reader-readium.html" && name != "static/editor.html" && name != "static/import.html" && name != "static/hermes.html" {
 		if path.Ext(name) == ".js" {
 			// ES modules import one another by URL. Revalidate them so a deploy
 			// cannot combine a new parent with an old, immutable dependency.
@@ -204,4 +162,3 @@ func (m *multiServer) pwaFile(w http.ResponseWriter, r *http.Request) {
 	}
 	m.serveStatic(w, r, "static"+r.URL.Path)
 }
-
