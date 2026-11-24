@@ -61,3 +61,20 @@ describe("ReviewPanel", () => {
     expect(screen.getByRole("button", { name: "Apply 2 changes" })).toBeTruthy();
   });
 });
+
+describe("ReviewPanel — values that mean 'not set'", () => {
+  it("does not print Go's zero time as a year", () => {
+    const zeroTime: EditorChange[] = [
+      { book: "a1", title: "The Hobbit", field: "published", from: "0101-01-01T00:00:00+00:00", to: "1937" },
+    ];
+    render(<ReviewPanel changes={zeroTime} books={[book({ title: "The Hobbit" })]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByText("(not set)")).toBeTruthy();
+    expect(screen.queryByText(/0101-01-01/)).toBeNull();
+    expect(screen.getByText("1937")).toBeTruthy();
+  });
+
+  it("keeps the actions above the list, where they cannot scroll away", () => {
+    render(<ReviewPanel changes={changes} books={[book({})]} busy={false} onApply={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getAllByRole("button", { name: "Apply 2 changes" })).toHaveLength(1);
+  });
+});

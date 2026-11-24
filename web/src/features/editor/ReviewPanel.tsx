@@ -15,6 +15,19 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button, Heading, Inline, Stack, Text } from "../../ui";
 import { FIELD_LABELS, type EditorBook, type EditorChange, type EditorField } from "./api/editor";
 
+/**
+ * How a stored value reads in the panel. Go's zero time travels as "0101-01-01T00:00:00+00:00", which is not a year
+ * anyone set — it means "not set", and printing it beside the new value made the change look like a repair of garbage.
+ */
+function display(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed === "") return "(not set)";
+  // Go's zero time is year 1 or 101 depending on the source; no book was published then.
+  const iso = /^(\d{4})-\d{2}-\d{2}T/.exec(trimmed);
+  if (iso !== null && Number(iso[1]) < 1800) return "(not set)";
+  return trimmed;
+}
+
 /** A comma-separated value (identifiers, tags) as its items — the unit a person reads a change in. */
 function items(value: string): string[] {
   return value
@@ -109,12 +122,12 @@ function ChangeRow({ change }: { change: EditorChange }) {
         ) : (
           <Inline gap={4} wrap>
             <Text size="12" muted>
-              {from === "" ? "(empty)" : from}
+              {display(from)}
             </Text>
             <Text size="11" muted>
               →
             </Text>
-            <Text size="12">{to === "" ? "(empty)" : to}</Text>
+            <Text size="12">{display(to)}</Text>
           </Inline>
         )}
       </div>
@@ -156,12 +169,22 @@ export function ReviewPanel({
     <div style={{ border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", padding: "var(--space-16)", background: "var(--color-surface)" }}>
       <Stack gap={12}>
         <Inline justify="space-between" align="center" wrap gap={8}>
-          <Heading size="16">
-            {changes.length} change{changes.length === 1 ? "" : "s"} in {order.length} book{order.length === 1 ? "" : "s"}
-          </Heading>
-          <Text size="11" muted>
-            Nothing is written until you press Apply.
-          </Text>
+          <Stack gap={4}>
+            <Heading size="16">
+              {changes.length} change{changes.length === 1 ? "" : "s"} in {order.length} book{order.length === 1 ? "" : "s"}
+            </Heading>
+            <Text size="11" muted>
+              Nothing is written until you press Apply.
+            </Text>
+          </Stack>
+          <Inline gap={8}>
+            <Button variant="primary" disabled={busy} onClick={onApply}>
+              Apply {changes.length} change{changes.length === 1 ? "" : "s"}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
+          </Inline>
         </Inline>
 
         <div style={{ maxHeight: 420, overflowY: "auto", paddingRight: "var(--space-4)" }}>
@@ -216,14 +239,7 @@ export function ReviewPanel({
           </Stack>
         </div>
 
-        <Inline gap={8}>
-          <Button variant="primary" disabled={busy} onClick={onApply}>
-            Apply {changes.length} change{changes.length === 1 ? "" : "s"}
-          </Button>
-          <Button variant="secondary" disabled={busy} onClick={onCancel}>
-            Cancel
-          </Button>
-        </Inline>
+
       </Stack>
     </div>
   );
