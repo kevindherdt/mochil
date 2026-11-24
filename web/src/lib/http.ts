@@ -99,6 +99,15 @@ async function rawRequest(path: string, options: RequestOptions = {}): Promise<{
     throw new HttpError(response.status, path, text || response.statusText);
   }
 
+  // Empty is not an error. The playlists API answers a create with `201 Created` and no body at all, and a write
+  // with `204`; parsing either as JSON throws "Unexpected end of JSON input", which is how this was caught — by
+  // creating a playlist in the real app rather than by any test. So: no body, no data, whatever the status says.
   if (response.status === 204) return { data: undefined, response };
-  return { data: await response.json(), response };
+  const text = await response.text();
+  if (text === "") return { data: undefined, response };
+  try {
+    return { data: JSON.parse(text) as unknown, response };
+  } catch {
+    throw new HttpError(response.status, path, `expected JSON, got ${text.slice(0, 60)}`);
+  }
 }
