@@ -586,10 +586,11 @@ export function EditorScreen() {
   }, [columns]);
 
   // Keyboard actions read the newest state through a ref, so the listener is attached once and never goes stale.
-  const handlers = useRef({ books, columns, cursor, editing, editable, preview, dialogOpen: bulkOpen, startEditing, toggleSelected });
+  const selectAll = () => setSelected(books.map((book) => book.id));
+  const handlers = useRef({ books, columns, cursor, editing, editable, preview, dialogOpen: bulkOpen, startEditing, toggleSelected, selectAll });
   // Written after every render, never during one: the listener below always sees the latest values.
   useEffect(() => {
-    handlers.current = { books, columns, cursor, editing, editable, preview, dialogOpen: bulkOpen, startEditing, toggleSelected };
+    handlers.current = { books, columns, cursor, editing, editable, preview, dialogOpen: bulkOpen, startEditing, toggleSelected, selectAll };
   });
 
   useEffect(() => {
@@ -597,7 +598,15 @@ export function EditorScreen() {
       const state = handlers.current;
       if (state.editing !== undefined || state.preview !== undefined || state.dialogOpen) return;
       const target = event.target;
-      if (target instanceof Element && target.closest("input,select,textarea,button")) return;
+      if (target instanceof Element) {
+        // A field being typed into owns its keys, and so does the chrome around the table. A cell is a button only so
+        // it can be clicked, and treating it as chrome is why the whole keyboard went dead after one click on a row:
+        // every keydown then had a <button> as its target and was thrown away.
+        if (target.closest("input, textarea, select")) return;
+        if (target.closest("button:not([data-editor-cell])")) return;
+      }
+      const lastRow = state.books.length - 1;
+      const lastCol = state.columns.length - 1;
       const moves: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
       const move = moves[event.key];
       const book = state.books[state.cursor.row];
@@ -606,10 +615,54 @@ export function EditorScreen() {
       const field = column?.field;
       if (move !== undefined) {
         event.preventDefault();
-        setCursor((current) => ({
-          row: clamp(current.row + move[0], 0, state.books.length - 1),
-          col: clamp(current.col + move[1], 0, state.columns.length - 1),
-        }));
+        const row = clamp(state.cursor.row + move[0], 0, lastRow);
+        const col = clamp(state.cursor.col + move[1], 0, lastCol);
+        // Shift carries the selection, the way Calibre's book list does: put the cursor somewhere and hold Shift to
+        // take the rows in between.
+        if (event.shiftKey && row !== state.cursor.row) {
+          const reached = state.books[row];
+          if (reached !== undefined) state.toggleSelected(reached, true);
+        }
+        setCursor({ row, col });
+        return;
+      }
+      // Tab is "next field" in a spreadsheet — and the cells are not in the browser's tab order at all, so without
+      // this it did nothing useful here.
+      if (event.key === "Tab") {
+        event.preventDefault();
+        let row = state.cursor.row;
+        let col = state.cursor.col + (event.shiftKey ? -1 : 1);
+        if (col > lastCol) {
+          col = 0;
+          row = clamp(row + 1, 0, lastRow);
+        } else if (col < 0) {
+          col = lastCol;
+          row = clamp(row - 1, 0, lastRow);
+        }
+        setCursor({ row, col });
+        return;
+      }
+      if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        const edge = event.key === "Home";
+        setCursor((current) =>
+          event.ctrlKey || event.metaKey
+            ? { row: edge ? 0 : lastRow, col: edge ? 0 : lastCol }
+            : { row: current.row, col: edge ? 0 : lastCol },
+        );
+        return;
+      }
+      if (event.key === "PageDown" || event.key === "PageUp") {
+        event.preventDefault();
+        const visible = Math.floor((scrollRef.current?.clientHeight ?? 400) / ROW_HEIGHT);
+        const page = Math.max(1, visible - 1);
+        const delta = event.key === "PageDown" ? page : -page;
+        setCursor((current) => ({ row: clamp(current.row + delta, 0, lastRow), col: current.col }));
+        return;
+      }
+      if ((event.key === "a" || event.key === "A") && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        state.selectAll();
         return;
       }
       if ((event.key === "Enter" || event.key === "F2") && book !== undefined && field !== undefined) {
@@ -854,7 +907,17 @@ export function EditorScreen() {
               <Stack gap={12}>
                 <div
                   ref={scrollRef}
+                  // Focusable so the arrow keys have somewhere to belong: clicking a row focuses the table, and the
+                  // keyboard listener then acts on it instead of on whichever cell was clicked.
+                  tabIndex={0}
+                  role="grid"
+                  aria-label="Books"
                   onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+                  onMouseDown={(event) => {
+                    // Clicking the table's own background takes focus, so the keys land here without having to click a
+                    // cell first (clicking a cell would open it for editing instead).
+                    if (event.target === event.currentTarget) event.currentTarget.focus();
+                  }}
                   style={{ height: "clamp(340px, 70vh, 800px)", overflow: "auto", border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", position: "relative" }}
                 >
                   <div style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--color-bg)", minWidth: 760 }}>
@@ -942,6 +1005,11 @@ export function EditorScreen() {
                     {data.total === 0
                       ? "No books match"
                       : `${data.total}${appliedSearch === "" && filter === "" ? ` of ${data.libraryTotal}` : ""} books — scroll the whole library`}
+                  </Text>
+                  {/* One line, because the keys are the editor's real interface and Calibre's are what people already
+                      have in their fingers: arrows move, Tab is the next field, Enter or F2 edits, Space selects. */}
+                  <Text size="11" muted>
+                    Arrows move · Tab next field · Enter/F2 edit · Space select · Shift+arrows select a range · Ctrl+A all
                   </Text>
                   <div style={{ flex: 1 }} />
                   <Text size="11" muted>
@@ -1311,6 +1379,10 @@ function Row({
             ) : (
               <button
                 type="button"
+                // In the table, not in the browser's tab order: Tab means "next field" here, and five thousand cell
+                // buttons in the tab order made it mean "walk through the library".
+                tabIndex={-1}
+                data-editor-cell=""
                 disabled={locked}
                 onClick={() => onStart(book, field)}
                 style={{
