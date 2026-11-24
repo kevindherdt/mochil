@@ -90,6 +90,8 @@ export function EditorTools({
   open,
   pending,
   calibre,
+  dismissed,
+  onRestore,
 }: {
   libraryId: string;
   books: EditorBook[];
@@ -101,6 +103,9 @@ export function EditorTools({
   pending: number;
   /** Calibre owns this library's folders and its own metadata.opf, so writing files there is not offered at all. */
   calibre: boolean;
+  /** Books the person discarded from staging. They are already left out of `books`; this is how many, and the way back. */
+  dismissed: number;
+  onRestore: () => void;
   /** Owned by the screen: the trigger lives in the toolbar, the panel expands under it. */
   open: boolean;
   /** react-query's refetch — a stable identity, so the polling effect does not restart on every render. */
@@ -358,6 +363,17 @@ export function EditorTools({
             </Inline>
 
             <Inline gap={16} align="center" wrap>
+              {dismissed > 0 && (
+                // A discard that cannot be undone is a trap, so the count is visible and one click brings them back.
+                <Inline gap={4} align="center">
+                  <Text size="11" muted>
+                    {dismissed} set aside
+                  </Text>
+                  <Button variant="secondary" onClick={onRestore}>
+                    Bring back
+                  </Button>
+                </Inline>
+              )}
               {calibre && (
                 <Text size="11" muted>
                   Calibre owns this library's folders and its own metadata.opf, so writing files stays Calibre's job.

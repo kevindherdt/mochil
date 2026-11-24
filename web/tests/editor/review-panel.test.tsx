@@ -21,6 +21,7 @@ const props = (changes: EditorChange[], books: EditorBook[]) => ({
   onCancel: noop,
   onApplyBook: noop,
   onDiscardBook: noop,
+  onDiscardAll: noop,
 });
 
 const changes: EditorChange[] = [
@@ -111,5 +112,16 @@ describe("ReviewPanel — per-book actions", () => {
     expect(applyBook).toHaveBeenCalledWith("b2");
     screen.getAllByRole("button", { name: "Discard" })[0]?.click();
     expect(discardBook).toHaveBeenCalledWith("a1");
+  });
+
+  it("offers Discard all, because a batch of 38 is often none of them", () => {
+    const discardAll = vi.fn();
+    const three: EditorChange[] = [
+      { book: "a1", title: "One", field: "publisher", from: "", to: "Ace" },
+      { book: "b2", title: "Two", field: "publisher", from: "", to: "Roc" },
+    ];
+    render(<ReviewPanel {...props(three, [book({ id: "a1", title: "One" }), book({ id: "b2", title: "Two" })])} onDiscardAll={discardAll} />);
+    screen.getByRole("button", { name: "Discard all" }).click();
+    expect(discardAll).toHaveBeenCalledTimes(1);
   });
 });

@@ -262,6 +262,10 @@ export function EditorScreen() {
   const [anchor, setAnchor] = useState<string | undefined>(undefined);
   // The keyboard cursor: a row index into the loaded library and a column index into the shown columns.
   const [cursor, setCursor] = useState<{ row: number; col: number }>({ row: 0, col: 0 });
+  // Books the person set aside while staging: discarding a book dropped its pending edits, but the match that produced
+  // them was still there, so pressing "Stage matches" again put the same discarded book straight back. This keeps the
+  // decision until it is undone, and the panel offers the way back.
+  const [dismissed, setDismissed] = useState<string[]>([]);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -514,7 +518,7 @@ export function EditorScreen() {
     }
   }
 
-  /** Drop one book's staged changes without writing anything. */
+  /** Drop one book's staged changes without writing anything, and stop offering it again. */
   function discardBook(bookId: string) {
     setChanges((current) => {
       const next = { ...current };
@@ -522,6 +526,19 @@ export function EditorScreen() {
       return next;
     });
     setPreview((current) => current?.filter((change) => change.book !== bookId) ?? current);
+    setDismissed((current) => (current.includes(bookId) ? current : [...current, bookId]));
+  }
+
+  /** Drop every staged change at once — the batch is often "none of these", and 38 clicks is not an answer. */
+  function discardAll() {
+    setDismissed((current) => [...new Set([...current, ...Object.keys(changes)])]);
+    setChanges({});
+    setResets([]);
+    setPreview(undefined);
+  }
+
+  function restoreDismissed() {
+    setDismissed([]);
   }
 
   async function undo() {
@@ -762,6 +779,7 @@ export function EditorScreen() {
                     setSelected([]);
                     setCursor({ row: 0, col: 0 });
                     setChanges({});
+                    setDismissed([]);
                     setMessage(undefined);
                     setUndoToken(undefined);
                     setScrollTop(0);
@@ -827,8 +845,10 @@ export function EditorScreen() {
         {libraryId !== undefined && all.data !== undefined && (
           <EditorTools
             libraryId={libraryId}
-            books={books}
+            books={books.filter((book) => !dismissed.includes(book.id))}
             selected={selected}
+            dismissed={dismissed.length}
+            onRestore={restoreDismissed}
             open={toolsOpen}
             editable={editable}
             hermes={hermes}
@@ -1030,6 +1050,7 @@ export function EditorScreen() {
                     onCancel={() => setPreview(undefined)}
                     onApplyBook={(bookId) => void applyBook(bookId)}
                     onDiscardBook={discardBook}
+                    onDiscardAll={discardAll}
                   />
                 )}
 

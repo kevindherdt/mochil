@@ -144,6 +144,7 @@ export function ReviewPanel({
   onCancel,
   onApplyBook,
   onDiscardBook,
+  onDiscardAll,
 }: {
   changes: EditorChange[];
   books: EditorBook[];
@@ -154,6 +155,8 @@ export function ReviewPanel({
   onApplyBook: (bookId: string) => void;
   /** Drop just this book's staged changes. */
   onDiscardBook: (bookId: string) => void;
+  /** Drop every staged change: a batch of 38 is often "none of these". */
+  onDiscardAll: () => void;
 }) {
   const byBook = new Map<string, { title: string; changes: EditorChange[] }>();
   for (const change of changes) {
@@ -187,6 +190,9 @@ export function ReviewPanel({
           <Inline gap={8}>
             <Button variant="primary" disabled={busy} onClick={onApply}>
               Apply {changes.length} change{changes.length === 1 ? "" : "s"}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={onDiscardAll} title="Drop every staged change. Nothing is written, and the books are left out of the next staging too.">
+              Discard all
             </Button>
             <Button variant="secondary" disabled={busy} onClick={onCancel}>
               Cancel
