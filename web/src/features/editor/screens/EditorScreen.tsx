@@ -98,13 +98,15 @@ interface Column {
   defaultWidth: number;
   /** Present when the column can be written; absent means the cell is read-only. */
   field?: EditorField;
-  /** Optional columns start hidden, like Calibre's default view. */
-  optional?: boolean;
+  /** Starts hidden; every column except the title can be shown or hidden from the column picker. */
+  startsHidden?: boolean;
+  /** The one column that cannot be hidden: a row with no title cannot be told from the next row. */
+  fixed?: boolean;
   num?: boolean;
 }
 
 const COLUMNS: Column[] = [
-  { id: "title", label: "Title", defaultWidth: 260, field: "title" },
+  { id: "title", label: "Title", defaultWidth: 260, field: "title", fixed: true },
   { id: "authors", label: "Authors", defaultWidth: 180, field: "authors" },
   { id: "series", label: "Series", defaultWidth: 150, field: "series" },
   { id: "series_index", label: "#", defaultWidth: 56, field: "series_index", num: true },
@@ -112,18 +114,18 @@ const COLUMNS: Column[] = [
   { id: "publisher", label: "Publisher", defaultWidth: 140, field: "publisher" },
   { id: "format", label: "Format", defaultWidth: 80 },
   { id: "status", label: "Status", defaultWidth: 170 },
-  { id: "tags", label: "Tags", defaultWidth: 150, field: "tags", optional: true },
-  { id: "language", label: "Language", defaultWidth: 90, field: "language", optional: true },
-  { id: "rating", label: "Rating", defaultWidth: 80, optional: true, num: true },
-  { id: "identifiers", label: "Identifiers", defaultWidth: 150, field: "identifiers", optional: true },
-  { id: "collections", label: "Collections", defaultWidth: 140, optional: true },
-  { id: "progress", label: "Progress", defaultWidth: 90, optional: true, num: true },
-  { id: "words", label: "Words", defaultWidth: 90, optional: true, num: true },
-  { id: "pages", label: "Pages", defaultWidth: 70, optional: true, num: true },
-  { id: "isbn_found", label: "Found ISBN", defaultWidth: 130, optional: true },
-  { id: "match", label: "Match", defaultWidth: 170, optional: true },
-  { id: "hardcover", label: "Hardcover", defaultWidth: 120, optional: true },
-  { id: "path", label: "File", defaultWidth: 180, optional: true },
+  { id: "tags", label: "Tags", defaultWidth: 150, field: "tags", startsHidden: true },
+  { id: "language", label: "Language", defaultWidth: 90, field: "language", startsHidden: true },
+  { id: "rating", label: "Rating", defaultWidth: 80, startsHidden: true, num: true },
+  { id: "identifiers", label: "Identifiers", defaultWidth: 150, field: "identifiers", startsHidden: true },
+  { id: "collections", label: "Collections", defaultWidth: 140, startsHidden: true },
+  { id: "progress", label: "Progress", defaultWidth: 90, startsHidden: true, num: true },
+  { id: "words", label: "Words", defaultWidth: 90, startsHidden: true, num: true },
+  { id: "pages", label: "Pages", defaultWidth: 70, startsHidden: true, num: true },
+  { id: "isbn_found", label: "Found ISBN", defaultWidth: 130, startsHidden: true },
+  { id: "match", label: "Match", defaultWidth: 170, startsHidden: true },
+  { id: "hardcover", label: "Hardcover", defaultWidth: 120, startsHidden: true },
+  { id: "path", label: "File", defaultWidth: 180, startsHidden: true },
 ];
 
 // How each Hardcover state reads; the note behind it is the cell's tooltip.
@@ -222,7 +224,14 @@ export function EditorScreen() {
   const [collection, setCollection] = useState("");
   const [sort, setSort] = useState("title");
   const [dir, setDir] = useState<"asc" | "desc">("asc");
-  const [optional, setOptional] = useState<ColumnId[]>(() => loadLayout<ColumnId[]>("mochil-editor-columns", []));
+  const [hidden, setHidden] = useState<ColumnId[]>(() => {
+    // Older builds stored the *shown* optional columns. Carry that over so nobody's layout jumps back to defaults.
+    const legacy = loadLayout<ColumnId[] | undefined>("mochil-editor-columns", undefined);
+    if (legacy !== undefined) {
+      return COLUMNS.filter((column) => column.startsHidden === true && !legacy.includes(column.id)).map((column) => column.id);
+    }
+    return COLUMNS.filter((column) => column.startsHidden === true).map((column) => column.id);
+  });
   const [order, setOrder] = useState<string[]>(() => loadLayout<string[]>("mochil-editor-order", []));
   const [widths, setWidths] = useState<Record<string, number>>(() => loadLayout<Record<string, number>>("mochil-editor-widths", {}));
   const [showColumns, setShowColumns] = useState(false);
@@ -244,8 +253,8 @@ export function EditorScreen() {
   const [undoToken, setUndoToken] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    saveLayout("mochil-editor-columns", optional);
-  }, [optional]);
+    saveLayout("mochil-editor-hidden", hidden);
+  }, [hidden]);
   useEffect(() => {
     saveLayout("mochil-editor-order", order);
   }, [order]);
@@ -310,7 +319,7 @@ export function EditorScreen() {
 
   const books = useMemo(() => all.data?.items ?? [], [all.data]);
   const columns = useMemo(() => {
-    const available = COLUMNS.filter((column) => !column.optional || optional.includes(column.id));
+    const available = COLUMNS.filter((column) => !hidden.includes(column.id));
     if (order.length === 0) return available;
     const remaining = new Map<ColumnId, Column>(available.map((column) => [column.id, column]));
     const ordered: Column[] = [];
@@ -322,7 +331,7 @@ export function EditorScreen() {
       }
     }
     return [...ordered, ...available.filter((column) => remaining.has(column.id))];
-  }, [optional, order]);
+  }, [hidden, order]);
   const focus = books[cursor.row] ?? books[0];
 
   const chosen = libraries.data?.libraries.find((library) => library.id === libraryId);
@@ -691,22 +700,23 @@ export function EditorScreen() {
 
         {showColumns && (
           <Inline gap={12} wrap>
-            {COLUMNS.filter((column) => column.optional).map((column) => (
+            {COLUMNS.filter((column) => column.fixed !== true).map((column) => (
               <label key={column.id} style={{ display: "flex", gap: "var(--space-8)", alignItems: "center", fontSize: "var(--font-size-12)" }}>
                 <input
                   type="checkbox"
-                  checked={optional.includes(column.id)}
+                  checked={!hidden.includes(column.id)}
                   onChange={() =>
-                    setOptional((current) =>
-                      current.includes(column.id)
-                        ? current.filter((id) => id !== column.id)
-                        : [...current, column.id],
+                    setHidden((current) =>
+                      current.includes(column.id) ? current.filter((id) => id !== column.id) : [...current, column.id],
                     )
                   }
                 />
                 {column.label}
               </label>
             ))}
+            <Text size="11" muted>
+              Title always stays — it is how a row says which book it is.
+            </Text>
           </Inline>
         )}
 
