@@ -17,6 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle, Menu, IconButton } from "../../../ui";
 import { useEditorEnabled } from "../../../lib/useModules";
 import { useThemeContext } from "../../theme/ThemeContext";
+import { useShellVariant } from "../../../shell/ShellVariant";
 import { BulkEditDialog } from "../BulkEditDialog";
 import { EditorTools, type HermesAbilities } from "../EditorTools";
 import { CollectionsDialog } from "../CollectionsDialog";
@@ -267,6 +268,7 @@ export function EditorScreen() {
   const [scrollTop, setScrollTop] = useState(0);
   const [tableWidth, setTableWidth] = useState(0);
   const { mode, setMode } = useThemeContext();
+  const variant = useShellVariant();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -573,6 +575,16 @@ export function EditorScreen() {
     if (top < element.scrollTop + header) element.scrollTop = Math.max(0, top - header);
     else if (top + ROW_HEIGHT > element.scrollTop + element.clientHeight) element.scrollTop = top + ROW_HEIGHT - element.clientHeight;
   }, [cursor.row]);
+
+  // A spreadsheet with resizable columns and a keyboard cursor is not a phone screen. Say so rather than render a
+  // table six hundred pixels wide that nobody can drag.
+  if (variant === "phone") {
+    return (
+      <Page>
+        <EmptyState message="The metadata editor needs a wider screen. Open Mochil on a computer to edit the library." />
+      </Page>
+    );
+  }
 
   if (!editorEnabled) {
     return (
