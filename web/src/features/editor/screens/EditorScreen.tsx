@@ -20,6 +20,7 @@ import { useThemeContext } from "../../theme/ThemeContext";
 import { useShellVariant } from "../../../shell/ShellVariant";
 import { BulkEditDialog } from "../BulkEditDialog";
 import { EditorTools, type HermesAbilities } from "../EditorTools";
+import { ReviewPanel } from "../ReviewPanel";
 import { CollectionsDialog } from "../CollectionsDialog";
 import { TransferDialog } from "../TransferDialog";
 import {
@@ -905,36 +906,13 @@ export function EditorScreen() {
                 </Inline>
 
                 {preview !== undefined && (
-                  <div style={{ border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", padding: "var(--space-16)", background: "var(--color-surface)" }}>
-                    <Stack gap={8}>
-                      <Heading size="16">{preview.length === 0 ? "Nothing would change" : `${preview.length} changes`}</Heading>
-                      <div style={{ maxHeight: 280, overflowY: "auto" }}>
-                        <Stack gap={4}>
-                          {preview.map((change, index) => (
-                            <div key={`${change.book}-${change.field}-${index}`} style={{ display: "flex", gap: "var(--space-8)", flexWrap: "wrap", fontSize: "var(--font-size-12)" }}>
-                              <Text size="12">{change.title}</Text>
-                              <Text size="11" muted>
-                                {FIELD_LABELS[change.field as EditorField] ?? change.field}
-                              </Text>
-                              <Text size="12">{change.from === "" ? "(empty)" : change.from}</Text>
-                              <Text size="11" muted>
-                                →
-                              </Text>
-                              <Text size="12">{change.to === "" ? "(empty)" : change.to}</Text>
-                            </div>
-                          ))}
-                        </Stack>
-                      </div>
-                      <Inline gap={8}>
-                        <Button variant="primary" disabled={preview.length === 0 || busy} onClick={() => void apply()}>
-                          Apply
-                        </Button>
-                        <Button variant="secondary" disabled={busy} onClick={() => setPreview(undefined)}>
-                          Cancel
-                        </Button>
-                      </Inline>
-                    </Stack>
-                  </div>
+                  <ReviewPanel
+                    changes={preview}
+                    books={books}
+                    busy={busy}
+                    onApply={() => void apply()}
+                    onCancel={() => setPreview(undefined)}
+                  />
                 )}
 
                 {focus !== undefined && (
