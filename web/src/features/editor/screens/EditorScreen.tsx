@@ -751,7 +751,7 @@ export function EditorScreen() {
                   style={{ height: "clamp(340px, 70vh, 800px)", overflow: "auto", border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", position: "relative" }}
                 >
                   <div style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--color-bg)", minWidth: 760 }}>
-                    <div style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", padding: "6px 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-text) 18%, transparent)", background: "var(--color-raised)", fontSize: "var(--font-size-12)", fontWeight: 600 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-8)", padding: "6px 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-text) 18%, transparent)", background: "var(--color-raised)", fontSize: "var(--font-size-12)", fontWeight: 600 }}>
                       <input
                         type="checkbox"
                         aria-label="Select every book in the library"
@@ -1057,7 +1057,7 @@ function HeaderCell({
           alignItems: "center",
           minHeight: "var(--space-24)",
           fontSize: "var(--font-size-11)",
-          color: active ? "var(--color-accent)" : "var(--color-text-muted, inherit)",
+          color: active ? "var(--color-accent)" : "var(--color-muted)",
           textAlign: column.num === true ? "right" : "left",
           overflow: "hidden",
           textOverflow: "ellipsis",
@@ -1117,7 +1117,7 @@ function Row({
   focused: boolean;
 }) {
   return (
-    <div data-row-index={rowIndex} style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-6)", height: ROW_HEIGHT, alignItems: "center", padding: "0 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-line) 40%, transparent)" }}>
+    <div data-row-index={rowIndex} style={{ display: "grid", gridTemplateColumns: template, gap: "var(--space-8)", height: ROW_HEIGHT, alignItems: "center", padding: "0 8px", borderBottom: "1px solid color-mix(in srgb, var(--color-line) 40%, transparent)" }}>
       <input type="checkbox" aria-label={`Select ${book.title}`} checked={selected} onChange={(event) => onSelect(event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey)} />
       {columns.map((column, columnIndex) => {
         const isCursor = cursorCol === columnIndex;

@@ -262,7 +262,7 @@ export function EditorTools({
                 off in Settings → Hermes.
               </Text>
             )}
-            {problem !== undefined && <div style={{ fontSize: "var(--font-size-12)", color: "var(--color-danger, #e5484d)" }}>{problem}</div>}
+            {problem !== undefined && <div style={{ fontSize: "var(--font-size-12)", color: "var(--color-error)" }}>{problem}</div>}
             {job !== undefined && job.error !== "" && <Text size="12">{job.error}</Text>}
           </Stack>
         </div>
