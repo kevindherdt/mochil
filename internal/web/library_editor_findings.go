@@ -55,7 +55,10 @@ func (m *multiServer) addFindings(row *editorRow, lib Library, book catalog.Book
 			row.IsbnFound, row.IsbnNote = result.Own, isbnNote(result)
 		}
 	}
-	if m.matchFound != nil && !m.hardcoverKnown(lib, book) {
+	// Shown even for a book already tied to a Hardcover book: applying a match adds that link, and hiding the finding
+	// afterwards would take the series away the moment it was used — "Replace from the match" would work once, on the
+	// first pass, and never again. The badge in findingIssues stays gated, because that one is about work to do.
+	if m.matchFound != nil {
 		if match, looked := m.matchFound.Get(lib.ID, book.ID, book.Size, book.Modified); looked {
 			row.MatchClear, row.MatchNote = match.Clear, matchNote(match)
 			if len(match.Candidates) > 0 {

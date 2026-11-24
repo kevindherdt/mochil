@@ -194,3 +194,42 @@ func TestMatchingNeedsTheHardcoverModuleAndCanBeStopped(t *testing.T) {
 		t.Fatalf("stop: %s", stop.Body)
 	}
 }
+
+// Applying a match is what links the book to Hardcover, and the link used to be the cue to stop showing the finding —
+// so the series disappeared at the moment it had been used, and "Replace from the match" would only ever work on the
+// first pass. The finding stays readable; only the badge that means "needs a look" stops.
+func TestAMatchedBookKeepsItsFindingOnceItIsLinked(t *testing.T) {
+	server, _ := matchServer(t)
+	books := server.libraries[0].Store.Books()
+	var a2 catalog.Book
+	for i := range books {
+		if books[i].ID == "a2" {
+			a2 = books[i]
+			books[i].Identifiers = map[string]string{"isbn": "9780593098271", "hardcover": "6"}
+		}
+	}
+	server.libraries[0].Store = server.metadataOverrides.Wrap("books", staticBackend{books: books})
+	position := 2.0
+	server.matchFound.Put("books", "a2", a2.Size, a2.Modified, bulkMatch{
+		Version: matchFindingVersion, How: "isbn", ISBN: "9780593098271", Clear: true,
+		Candidates: []matchCandidate{{Suggestion: enrichment.Suggestion{Title: "Dune Messiah", ProviderID: "6", Series: "Dune", SeriesIndex: &position}, Score: 1}},
+	})
+	seen := false
+	for _, row := range listEditor(t, server, "").Items {
+		if row.ID != "a2" {
+			continue
+		}
+		seen = true
+		if row.Match == nil || row.Match.Series != "Dune" || row.Match.SeriesIndex == nil || *row.Match.SeriesIndex != 2 {
+			t.Fatalf("a linked book lost its finding, so its series can never be replaced: %+v", row.Match)
+		}
+		for _, issue := range row.Issues {
+			if issue == "match_found" {
+				t.Fatalf("a book that is linked is not work to do: %v", row.Issues)
+			}
+		}
+	}
+	if !seen {
+		t.Fatal("a2 was not in the list")
+	}
+}
