@@ -19,6 +19,11 @@ export interface EditorMatch {
   title: string;
   authors: string[];
   year: number;
+  /** The provider's series name, "" when it does not know one. Carried so a *wrong* series can be renamed, not only an
+   *  empty one filled. */
+  series: string;
+  /** The provider's position in that series, undefined when it does not say. */
+  seriesIndex: number | undefined;
   overview: string;
   provider: string;
   providerId: string;
@@ -93,6 +98,8 @@ const bookSchema = z.looseObject({
       title: z.string().optional(),
       authors: z.array(z.string()).nullable().optional(),
       year: z.number().nullable().optional(),
+      series: z.string().nullable().optional(),
+      series_index: z.number().nullable().optional(),
       overview: z.string().nullable().optional(),
       provider: z.string().nullable().optional(),
       provider_id: z.string().nullable().optional(),
@@ -294,6 +301,8 @@ export async function fetchEditorBooks(query: EditorQuery): Promise<EditorPage> 
               title: book.match.title ?? "",
               authors: book.match.authors ?? [],
               year: book.match.year ?? 0,
+              series: book.match.series ?? "",
+              seriesIndex: book.match.series_index ?? undefined,
               overview: book.match.overview ?? "",
               provider: book.match.provider ?? "",
               providerId: book.match.provider_id ?? "",
@@ -509,6 +518,61 @@ export function matchFills(books: EditorBook[], editable: readonly EditorField[]
   const next: EditorChanges = {};
   for (const book of books) {
     const fields = matchFill(book, editable);
+    if (Object.keys(fields).length > 0) next[book.id] = fields;
+  }
+  return next;
+}
+
+/** A title, a name or a series as a person compares them: case, spacing, accents and punctuation are not the
+ *  difference anyone is looking for. "Dune: Messiah" and "Dune Messiah" are the same book, and rewriting one into the
+ *  other would bury the changes that matter under a page of cosmetic ones. */
+function sameText(left: string, right: string): boolean {
+  const shape = (value: string) =>
+    value
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, "");
+  return shape(left) === shape(right);
+}
+
+/**
+ * What "Replace from the match" would rewrite: the naming fields, where the match disagrees with the book.
+ *
+ * The point is the case the fill mode cannot touch — "The Last Wish (Polish)" is not empty, so filling never fixes it,
+ * and a series spelled "Wiedźmin" next to Hardcover's "The Witcher" stays wrong forever. Only the names are replaced:
+ * description, year and identifiers keep their fill-only behaviour, because a blurb or a year is not obviously wrong
+ * just because it differs, and the fields that name a book are.
+ *
+ * It never blanks a field. A match that does not know the series says nothing about the one the book already has.
+ */
+export function matchReplace(book: EditorBook, editable: readonly EditorField[]): Partial<Record<EditorField, string>> {
+  const match = book.match;
+  if (match === undefined || !book.matchClear) return {};
+  const fields: Partial<Record<EditorField, string>> = {};
+  const take = (field: EditorField, from: string, to: string) => {
+    if (!editable.includes(field)) return;
+    const wanted = to.trim();
+    if (wanted === "" || sameText(from, wanted)) return;
+    fields[field] = wanted;
+  };
+  take("title", book.title, match.title);
+  take("authors", book.authors.join(" & "), match.authors.join(" & "));
+  take("series", book.series, match.series);
+  // 0 is Hardcover's "not placed in this series", and the server reads series_index as a number: writing it would make
+  // the book the zeroth of its series. Undefined means the provider said nothing, not that the book has no position.
+  const index = match.seriesIndex;
+  if (editable.includes("series_index") && index !== undefined && index > 0 && index !== book.seriesIndex) {
+    fields.series_index = String(index);
+  }
+  return fields;
+}
+
+/** Bulk "Replace from the match": every book with a certain match whose names differ, as pending edits. */
+export function matchReplaces(books: EditorBook[], editable: readonly EditorField[]): EditorChanges {
+  const next: EditorChanges = {};
+  for (const book of books) {
+    const fields = matchReplace(book, editable);
     if (Object.keys(fields).length > 0) next[book.id] = fields;
   }
   return next;

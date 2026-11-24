@@ -235,11 +235,14 @@ export function ReviewPanel({
                   </div>
 
                   {/* What the match search chose for this book. Without it the only clue is an id inside the identifiers
-                      string, which says nothing about which edition it picked. */}
+                      string, which says nothing about which edition it picked. The series is named here too, because
+                      it is the field "Replace" is most often used for and the diff alone does not say where it came
+                      from. */}
                   {book?.match !== undefined && (
                     <Text size="11" muted>
                       Hardcover: {book.match.title}
-                      {book.match.year !== undefined ? ` (${book.match.year})` : ""} · {Math.round(book.match.score * 100)}%
+                      {book.match.year !== undefined && book.match.year > 0 ? ` (${book.match.year})` : ""} · {Math.round(book.match.score * 100)}%
+                      {book.match.series !== "" ? ` · ${book.match.series}${book.match.seriesIndex !== undefined ? ` #${book.match.seriesIndex}` : ""}` : ""}
                       {book.matchClear ? "" : " — not confident"}
                     </Text>
                   )}

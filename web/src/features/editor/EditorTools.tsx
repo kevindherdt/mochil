@@ -5,17 +5,20 @@
 //   1. FIND — a background job on the server, scoped to the selection or the whole library. It keeps running if the page
 //      closes, it can be stopped, and starting it again continues where a stop left off. Four of them: find ISBNs, find
 //      Hardcover matches, and the two AI asks that only decide the cases the plain lookups were unsure about.
-//   2. STAGE — put the results into the same pending-edits map a typed cell goes into ("Stage matches" fills only empty
-//      fields, "Stage found ISBNs"
-//      only books without one), which then go through the normal review → save → undo path.
+//   2. STAGE — put the results into the same pending-edits map a typed cell goes into, which then goes through the normal
+//      review → save → undo path. Matches stage one of two ways, chosen beside the button: FILL rewrites only the fields
+//      the book has nothing in (year, description, cover, the usable half of a match), REPLACE rewrites the names the
+//      match disagrees with (title, authors, series, series index) — the "(Polish)" left in a title, a series spelled
+//      one way here and another on Hardcover. "Stage found ISBNs" only ever touches books without one.
 //
 // Nothing here writes metadata by itself. A tool that wrote directly would be a tool nobody dares run on 4 800 books.
 import { useEffect, useMemo, useState } from "react";
-import { Button, Heading, Inline, Stack, Text } from "../../ui";
+import { Button, FilterChips, Heading, Inline, Stack, Text } from "../../ui";
 import {
   isbnFills,
   jobState,
   matchFills,
+  matchReplaces,
   startJob,
   stopJob,
   type EditorBook,
@@ -99,10 +102,21 @@ export function EditorTools({
   const scope = selected.length > 0 ? selected : undefined;
   const scopeBooks = scope === undefined ? books : books.filter((book) => scope.includes(book.id));
 
-  const matchChanges = useMemo(() => matchFills(scopeBooks, editable), [scopeBooks, editable]);
+  // Two ways to take a match, and the difference is the whole point: filling leaves the books that are already named
+  // something alone, replacing is how "The Last Wish (Polish)" becomes "The Last Wish". Both stage into the same
+  // pending map, so both get the same per-book diff, apply and undo.
+  const [matchMode, setMatchMode] = useState<"fill" | "replace">("fill");
+  const fillChanges = useMemo(() => matchFills(scopeBooks, editable), [scopeBooks, editable]);
+  const replaceChanges = useMemo(() => matchReplaces(scopeBooks, editable), [scopeBooks, editable]);
   const isbnChanges = useMemo(() => isbnFills(scopeBooks, editable), [scopeBooks, editable]);
-  const matchCount = Object.keys(matchChanges).length;
+  const fillCount = Object.keys(fillChanges).length;
+  const replaceCount = Object.keys(replaceChanges).length;
   const isbnCount = Object.keys(isbnChanges).length;
+  // A Calibre library keeps its own title, authors and series (the server answers 409 for them), so offering to
+  // replace them there would be offering a refusal.
+  const canReplace = editable.includes("title");
+  const matchChanges = matchMode === "replace" ? replaceChanges : fillChanges;
+  const matchCount = matchMode === "replace" ? replaceCount : fillCount;
 
   // Re-attach to a job that is still running on the server (it survives the page being closed).
   useEffect(() => {
@@ -215,10 +229,35 @@ export function EditorTools({
         )}
         {running === undefined && summary !== undefined && <Text size="11" muted>{summary}</Text>}
         <div style={{ flex: 1 }} />
+        {canReplace && (fillCount > 0 || replaceCount > 0) && (
+          <FilterChips
+            items={[
+              { id: "fill", label: "Fill empty fields" },
+              { id: "replace", label: "Replace names" },
+            ]}
+            activeId={matchMode}
+            onSelect={(id) => setMatchMode(id === "replace" ? "replace" : "fill")}
+          />
+        )}
         {matchCount > 0 && (
-          <Button variant="secondary" onClick={() => onStage(matchChanges)} title="Stage the other fields of each match whose title and author agree: year, description, cover where the book has none. Nothing is written yet.">
-            Stage {matchCount} confident match{matchCount === 1 ? "" : "es"}
+          <Button
+            variant="secondary"
+            onClick={() => onStage(matchChanges)}
+            title={
+              matchMode === "replace"
+                ? "Rewrite the title, authors, series and series position of each book whose match disagrees with it. A field the match does not know is left alone. Nothing is written yet — you review the diff first."
+                : "Stage the other fields of each match whose title and author agree: year, description, cover where the book has none. Nothing is written yet."
+            }
+          >
+            {matchMode === "replace"
+              ? `Stage ${matchCount} replacement${matchCount === 1 ? "" : "s"}`
+              : `Stage ${matchCount} confident match${matchCount === 1 ? "" : "es"}`}
           </Button>
+        )}
+        {matchMode === "replace" && replaceCount === 0 && fillCount > 0 && (
+          <Text size="11" muted>
+            No match disagrees with a title, author or series.
+          </Text>
         )}
         {isbnCount > 0 && (
           <Button variant="secondary" onClick={() => onStage(isbnChanges)} title="Stage the ISBN found inside each book file. Nothing is written yet.">
