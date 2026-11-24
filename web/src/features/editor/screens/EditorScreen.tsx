@@ -352,9 +352,17 @@ export function EditorScreen() {
   // Which columns take the surplus: the ones holding prose. A status chip does not need to grow.
   const GROWABLE: readonly string[] = ["title", "authors", "series", "publisher", "description"];
   const growable = columns.filter((column) => GROWABLE.includes(column.id));
-  const used = 24 + columns.reduce((total, column) => total + widthOf(column), 0);
-  const surplus = tableWidth > used && growable.length > 0 ? Math.floor((tableWidth - used) / growable.length) : 0;
-  const spareFor = (column: Column) => (GROWABLE.includes(column.id) ? surplus : 0);
+  const gap = 8;
+  const used = 24 + columns.reduce((total, column) => total + widthOf(column), 0) + gap * Math.max(0, columns.length - 1);
+  // Positive surplus widens the prose columns; a deficit narrows them, but never below a floor where a title would be
+  // unreadable — past that the table scrolls, which is what a spreadsheet does.
+  const FLOOR = 110;
+  const spareRaw = growable.length > 0 ? Math.floor((tableWidth - used) / growable.length) : 0;
+  const spareFor = (column: Column) => {
+    if (!GROWABLE.includes(column.id)) return 0;
+    if (spareRaw >= 0) return spareRaw;
+    return Math.max(spareRaw, FLOOR - widthOf(column));
+  };
   const template = `24px ${columns.map((column) => `${widthOf(column) + spareFor(column)}px`).join(" ")}`;
 
   function currentValue(book: EditorBook, field: EditorField): string {
