@@ -21,6 +21,8 @@ import {
   matchReplaces,
   startJob,
   stopJob,
+  writeMetadataFiles,
+  type MetadataFileOutcome,
   type EditorBook,
   type EditorChanges,
   type EditorField,
@@ -76,6 +78,8 @@ export function EditorTools({
   onStage,
   refetch,
   open,
+  pending,
+  calibre,
 }: {
   libraryId: string;
   books: EditorBook[];
@@ -83,6 +87,10 @@ export function EditorTools({
   editable: readonly EditorField[];
   hermes: HermesAbilities;
   onStage: (changes: EditorChanges) => void;
+  /** How many edits are staged but not saved. Writing files writes what is saved, so this has to be zero first. */
+  pending: number;
+  /** Calibre owns this library's folders and its own metadata.opf, so writing files there is not offered at all. */
+  calibre: boolean;
   /** Owned by the screen: the trigger lives in the toolbar, the panel expands under it. */
   open: boolean;
   /** react-query's refetch — a stable identity, so the polling effect does not restart on every render. */
@@ -97,6 +105,12 @@ export function EditorTools({
   // Reading a book that already has an ISBN is a different question — "is the number in the metadata the one printed in
   // the file?" — and it costs a file read per book, so it is asked for rather than assumed.
   const [recheck, setRecheck] = useState(false);
+  // Writing metadata.opf beside the books: what makes the work leave Mochil and land in Calibre's import.
+  const [embed, setEmbed] = useState(false);
+  const [overwriteSidecar, setOverwriteSidecar] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [writeOutcome, setWriteOutcome] = useState<MetadataFileOutcome | undefined>(undefined);
+  const [writeProblem, setWriteProblem] = useState<string | undefined>(undefined);
 
   const available = TOOLS.filter((tool) => tool.needs === undefined || (hermes.helper && hermes[tool.needs]));
   const scope = selected.length > 0 ? selected : undefined;
@@ -203,6 +217,19 @@ export function EditorTools({
       await stopJob(libraryId, running);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That could not be stopped.");
+    }
+  }
+
+  async function writeFiles() {
+    setWriteProblem(undefined);
+    setWriteOutcome(undefined);
+    setWriting(true);
+    try {
+      setWriteOutcome(await writeMetadataFiles(libraryId, selected, { embed, overwrite: overwriteSidecar }));
+    } catch (error) {
+      setWriteProblem(error instanceof Error ? error.message : "That could not be written.");
+    } finally {
+      setWriting(false);
     }
   }
 
@@ -315,6 +342,83 @@ export function EditorTools({
             )}
             {problem !== undefined && <div style={{ fontSize: "var(--font-size-12)", color: "var(--color-error)" }}>{problem}</div>}
             {job !== undefined && job.error !== "" && <Text size="12">{job.error}</Text>}
+
+            {/* The other half of "look it up here": making what was found visible to a program that is not Mochil. */}
+            <div style={{ borderTop: "1px solid var(--color-line)", paddingTop: "var(--space-12)" }}>
+              <Stack gap={8}>
+                <Stack gap={4}>
+                  <Heading size="16">Write metadata files</Heading>
+                  {calibre ? (
+                    <Text size="11" muted>
+                      This library's folders and its own metadata.opf belong to Calibre, so writing them stays Calibre's
+                      job. Use a library Mochil owns for the metadata, and add those folders to Calibre.
+                    </Text>
+                  ) : (
+                    <Text size="11" muted>
+                      Writes a metadata.opf beside each selected book, from the saved metadata — Calibre reads it when it
+                      adds a folder, so the titles and series fixed here arrive there too. Nothing is written into a
+                      library Mochil does not own.
+                    </Text>
+                  )}
+                </Stack>
+                {!calibre && (
+                  <>
+                    <label style={{ display: "flex", alignItems: "center", gap: "var(--space-8)", fontSize: "var(--font-size-12)" }}>
+                      <input type="checkbox" checked={embed} onChange={(event) => setEmbed(event.target.checked)} />
+                      <span>Write the fields into the EPUB as well, so the file carries them with no sidecar</span>
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: "var(--space-8)", fontSize: "var(--font-size-12)" }}>
+                      <input
+                        type="checkbox"
+                        checked={overwriteSidecar}
+                        onChange={(event) => setOverwriteSidecar(event.target.checked)}
+                      />
+                      <span>Replace a metadata.opf that is already beside the book</span>
+                    </label>
+                    <Inline gap={8} align="center" wrap>
+                      <Button
+                        variant="secondary"
+                        disabled={selected.length === 0 || selected.length > 100 || pending > 0 || writing}
+                        onClick={() => void writeFiles()}
+                      >
+                        {writing ? "Writing…" : `Write metadata for ${selected.length} book${selected.length === 1 ? "" : "s"}`}
+                      </Button>
+                      {pending > 0 && (
+                        <Text size="11" muted>
+                          Save the pending changes first — this writes what is saved.
+                        </Text>
+                      )}
+                      {pending === 0 && selected.length === 0 && <Text size="11" muted>Select the books to write.</Text>}
+                      {selected.length > 100 && (
+                        <Text size="11" muted>
+                          Write 100 books at a time.
+                        </Text>
+                      )}
+                    </Inline>
+                    {writeProblem !== undefined && (
+                      <div style={{ fontSize: "var(--font-size-12)", color: "var(--color-error)" }}>{writeProblem}</div>
+                    )}
+                    {writeOutcome !== undefined && (
+                      <Stack gap={4}>
+                        <Text size="11" muted>
+                          {writeOutcome.summary.written} written
+                          {writeOutcome.summary.exists > 0 ? `, ${writeOutcome.summary.exists} already there` : ""}
+                          {writeOutcome.summary.failed > 0 ? `, ${writeOutcome.summary.failed} failed` : ""}
+                        </Text>
+                        {writeOutcome.results
+                          .filter((entry) => entry.status === "failed")
+                          .slice(0, 3)
+                          .map((entry) => (
+                            <Text key={entry.id} size="11" muted>
+                              {entry.title}: {entry.message}
+                            </Text>
+                          ))}
+                      </Stack>
+                    )}
+                  </>
+                )}
+              </Stack>
+            </div>
           </Stack>
         </div>
       )}

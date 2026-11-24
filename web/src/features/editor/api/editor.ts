@@ -370,6 +370,56 @@ export async function undoChanges(libraryId: string, token: string): Promise<voi
   await request<unknown>("/api/metadata/editor/undo", { method: "POST", body: { library: libraryId, undo: token } });
 }
 
+/** One book's outcome from writing metadata files. `written` and `exists` mean the folder is fine as it is. */
+export interface MetadataFileResult {
+  id: string;
+  title: string;
+  status: "written" | "exists" | "failed";
+  sidecar: string;
+  message: string;
+}
+
+export interface MetadataFileOutcome {
+  results: MetadataFileResult[];
+  summary: { written: number; exists: number; failed: number };
+}
+
+/**
+ * Write the metadata Mochil already stores back out beside the books, so a program that is not Mochil reads it: Calibre
+ * picks up `metadata.opf` when a folder is added, which is the whole point of "fix it here, drag it into Calibre".
+ *
+ * This writes what is *saved*, not what is pending, and it never touches a Calibre library — the server refuses those,
+ * because the folder and the sidecar in it belong to Calibre. `embed` also writes the fields into the EPUB itself.
+ */
+export async function writeMetadataFiles(
+  libraryId: string,
+  ids: string[],
+  options: { embed: boolean; overwrite: boolean },
+): Promise<MetadataFileOutcome> {
+  const raw = await request<{
+    results?: { id?: string; title?: string; status?: string; sidecar?: string; message?: string }[];
+    summary?: { written?: number; exists?: number; failed?: number };
+  }>("/api/metadata/editor/metadata-files", {
+    method: "POST",
+    body: { library: libraryId, ids, sidecar: true, embed: options.embed, overwrite: options.overwrite },
+  });
+  const results = (raw.results ?? []).map((entry): MetadataFileResult => ({
+    id: entry.id ?? "",
+    title: entry.title ?? "",
+    status: entry.status === "written" || entry.status === "exists" ? entry.status : "failed",
+    sidecar: entry.sidecar ?? "",
+    message: entry.message ?? "",
+  }));
+  return {
+    results,
+    summary: {
+      written: raw.summary?.written ?? results.filter((entry) => entry.status === "written").length,
+      exists: raw.summary?.exists ?? results.filter((entry) => entry.status === "exists").length,
+      failed: raw.summary?.failed ?? results.filter((entry) => entry.status === "failed").length,
+    },
+  };
+}
+
 /** Count of pending field edits, for the save bar. */
 export function changeCount(changes: EditorChanges): number {
   return Object.values(changes).reduce((total, fields) => total + Object.keys(fields).length, 0);

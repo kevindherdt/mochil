@@ -778,6 +778,8 @@ export function EditorScreen() {
             open={toolsOpen}
             editable={editable}
             hermes={hermes}
+            pending={pending}
+            calibre={chosen?.sourceType === "calibre"}
             onStage={(incoming) => setChanges((current) => mergeChanges(current, incoming))}
             refetch={all.refetch}
           />
