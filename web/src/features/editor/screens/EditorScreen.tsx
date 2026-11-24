@@ -265,18 +265,6 @@ export function EditorScreen() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Measure the scroll area once, then on resize, so windowing always knows how much fits on screen.
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => {
-      setViewport(element.clientHeight);
-      setTableWidth(element.clientWidth);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
   const all = useQuery({
     queryKey: ["editor", "books", libraryId, appliedSearch, filter, collection, sort, dir],
     queryFn: () =>
@@ -284,6 +272,23 @@ export function EditorScreen() {
     enabled: libraryId !== undefined,
     staleTime: 15_000,
   });
+
+  // Measure the table once it exists, and on every resize after that. It has to wait for the query: the scroll area is
+  // inside the table's Async, so on the first render there is nothing to measure — which is why this used to run against
+  // a null ref and leave every row count and column width at its default.
+  const tableReady = all.isSuccess && libraryId !== undefined;
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const measure = () => {
+      setViewport(element.clientHeight);
+      setTableWidth(element.clientWidth);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [tableReady]);
 
   const collections = useQuery({
     queryKey: ["editor", "collections", libraryId],
