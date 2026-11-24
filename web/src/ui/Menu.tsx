@@ -8,6 +8,7 @@
 //
 // Deliberately tiny otherwise: no nesting, no icons inside items, closes on pick / outside click / Escape.
 import { useEffect, useId, useRef, useState, type ComponentType } from "react";
+import { ChevronDown } from "lucide-react";
 import styles from "./Menu.module.css";
 
 export interface MenuItem {
@@ -22,12 +23,14 @@ export interface MenuProps {
   /** Every id that is currently selected — the menu shows a tick on each (a browse mode AND a layout). */
   activeIds?: string[];
   onSelect: (id: string) => void;
-  /** The trigger's glyph. It has no visible text, so `label` is required as its accessible name. */
+  /** The trigger's glyph. Without `text` it is the whole button, so `label` carries its accessible name. */
   icon: ComponentType<{ size?: number }>;
   label: string;
+  /** Shown beside the glyph — for menus where the current choice matters ("Books", "All books"). */
+  text?: string;
 }
 
-export function Menu({ items, activeIds = [], onSelect, icon: Icon, label }: MenuProps) {
+export function Menu({ items, activeIds = [], onSelect, icon: Icon, label, text }: MenuProps) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const panelId = useId();
@@ -66,6 +69,8 @@ export function Menu({ items, activeIds = [], onSelect, icon: Icon, label }: Men
         onClick={() => setOpen((value) => !value)}
       >
         <Icon size={16} />
+        {text !== undefined && <span className={styles.text}>{text}</span>}
+        {text !== undefined && <ChevronDown size={14} className={styles.chevron} />}
       </button>
       {open && (
         <div className={styles.panel} id={panelId} role="menu">

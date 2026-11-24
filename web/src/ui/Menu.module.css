@@ -19,6 +19,30 @@
   cursor: pointer;
 }
 
+/* With text the trigger becomes a normal control: same height and radius as a secondary button, so a toolbar of
+   menus and buttons lines up instead of mixing 32px glyphs with 40px pills. */
+.trigger:has(.text) {
+  width: auto;
+  gap: var(--space-6);
+  padding: 0 var(--space-10);
+  border: 1px solid var(--color-line);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-13);
+}
+
+.text {
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
 .trigger[aria-expanded="true"] {
   background: var(--color-raised);
   color: var(--color-accent);

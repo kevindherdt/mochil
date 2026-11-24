@@ -12,10 +12,11 @@
 // beginner's comfort zone. Deliberately not here yet (later phases): keyboard navigation, the bulk-ops dialog, column
 // resize/reorder, the find-ISBNs / find-matches / AI-ask tools, collections and transfer.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Folders } from "lucide-react";
+import { Columns3, Folders, LibraryBig, ListFilter, Moon, Search, Sun } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle, Menu } from "../../../ui";
+import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle, Menu, IconButton } from "../../../ui";
 import { useEditorEnabled } from "../../../lib/useModules";
+import { useThemeContext } from "../../theme/ThemeContext";
 import { BulkEditDialog } from "../BulkEditDialog";
 import { EditorTools, type HermesAbilities } from "../EditorTools";
 import { CollectionsDialog } from "../CollectionsDialog";
@@ -256,6 +257,7 @@ export function EditorScreen() {
   const [viewport, setViewport] = useState(600);
   const [scrollTop, setScrollTop] = useState(0);
   const [tableWidth, setTableWidth] = useState(0);
+  const { mode, setMode } = useThemeContext();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -297,6 +299,10 @@ export function EditorScreen() {
     enabled: libraryId !== undefined,
     staleTime: 30_000,
   });
+
+  /** The library the dropdown trigger shows; it has to read as a library even before the list has arrived. */
+  const chosenLibraryName =
+    libraries.data?.libraries.find((library) => library.id === libraryId)?.name ?? "Choose a library";
 
   /** What the collection filter is currently narrowed to, for the dropdown's accessible name. */
   const collectionName =
@@ -570,7 +576,7 @@ export function EditorScreen() {
   return (
     <Page wide>
       <Stack gap={12}>
-        <Stack gap={4}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-12)" }}>
           <Inline gap={12} align="center" wrap>
             <span title="Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range">
               <Heading size="22">Metadata editor</Heading>
@@ -585,93 +591,70 @@ export function EditorScreen() {
               </span>
             )}
           </Inline>
-          <Text size="13" muted>
-            The library as a spreadsheet. Search and sort the whole library, change a field on one book or on every
-            selected book, and review the changes before anything is written.
-          </Text>
-        </Stack>
+          {/* The editor is the one screen where the mode is a working decision rather than a taste: a wide table is
+              easier to read in light on a bright day, and easier in dark at night. It flips the app's own mode, so
+              the rest of Mochil follows instead of the screen drifting out of step with the settings page. */}
+          <IconButton
+            icon={mode === "dark" ? Sun : Moon}
+            label={mode === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={() => setMode(mode === "dark" ? "light" : "dark")}
+          />
+        </div>
 
 
         <Inline gap={12} align="end" wrap>
           <Async query={libraries}>
-          {(data) =>
-            data.libraries.length === 0 ? (
-              <Text muted>No book libraries yet — add a folder of books first.</Text>
-            ) : (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-8)" }}>
-                {data.libraries.map((library) => {
-                  const active = library.id === libraryId;
-                  return (
-                    <button
-                      key={library.id}
-                      type="button"
-                      onClick={() => {
-                        setChosenLibrary(library.id);
-                        setCollection("");
-                        setSelected([]);
-                        setCursor({ row: 0, col: 0 });
-                        setChanges({});
-                        setMessage(undefined);
-                        setUndoToken(undefined);
-                        setScrollTop(0);
-                      }}
-                      style={{
-                        padding: "6px 12px",
-                        borderRadius: "var(--radius-pill)",
-                        border: active ? "1px solid transparent" : "1px solid var(--color-line)",
-                        background: active ? "var(--color-accent)" : "var(--color-surface)",
-                        color: active ? "var(--color-accent-ink)" : "var(--color-text)",
-                        font: "inherit",
-                        fontSize: "var(--font-size-12)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {library.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )
-          }
+            {(data) =>
+              data.libraries.length === 0 ? (
+                <Text muted>No book libraries yet — add a folder of books first.</Text>
+              ) : (
+                <Menu
+                  icon={LibraryBig}
+                  text={chosenLibraryName}
+                  label={`Library: ${chosenLibraryName}`}
+                  activeIds={[libraryId ?? ""]}
+                  items={data.libraries.map((library) => ({ id: library.id, label: library.name }))}
+                  onSelect={(id) => {
+                    setChosenLibrary(id);
+                    setCollection("");
+                    setSelected([]);
+                    setCursor({ row: 0, col: 0 });
+                    setChanges({});
+                    setMessage(undefined);
+                    setUndoToken(undefined);
+                    setScrollTop(0);
+                  }}
+                />
+              )
+            }
           </Async>
           <div style={{ flex: "1 1 320px", minWidth: 0 }}>
             <TextField
               label="Search the library"
-              placeholder="title, author, series, ISBN…"
+              hideLabel
+              icon={Search}
+              placeholder="Search title, author, series, ISBN…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <div style={{ display: "flex", gap: "var(--space-8)", flexWrap: "wrap" }}>
-            {FILTERS.map((entry) => {
-              const active = filter === entry.value;
-              return (
-                <button
-                  key={entry.label}
-                  type="button"
-                  onClick={() => {
-                    setFilter(entry.value);
-                    setScrollTop(0);
-                    setCursor({ row: 0, col: 0 });
-                  }}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: "var(--radius-pill)",
-                    border: active ? "1px solid transparent" : "1px solid var(--color-line)",
-                    background: active ? "var(--color-accent)" : "transparent",
-                    color: active ? "var(--color-accent-ink)" : "var(--color-text)",
-                    font: "inherit",
-                    fontSize: "var(--font-size-11)",
-                    cursor: "pointer",
-                  }}
-                >
-                  {entry.label}
-                </button>
-              );
-            })}
+          <div style={{ display: "flex", gap: "var(--space-8)", flexWrap: "wrap", alignItems: "center" }}>
+            <Menu
+              icon={ListFilter}
+              text={FILTERS.find((entry) => entry.value === filter)?.label ?? "All books"}
+              label={`Filter: ${FILTERS.find((entry) => entry.value === filter)?.label ?? "All books"}`}
+              activeIds={[filter]}
+              items={FILTERS.map((entry) => ({ id: entry.value, label: entry.label }))}
+              onSelect={(id) => {
+                setFilter(id);
+                setScrollTop(0);
+                setCursor({ row: 0, col: 0 });
+              }}
+            />
             {(collections.data?.length ?? 0) > 0 && (
               <Menu
                 icon={Folders}
+                text={collectionName === "All collections" ? "Collections" : collectionName}
                 label={`Collection filter: ${collectionName}`}
                 activeIds={[collection]}
                 items={[
@@ -685,9 +668,11 @@ export function EditorScreen() {
                 }}
               />
             )}
-            <Button variant="secondary" onClick={() => setShowColumns(!showColumns)}>
-              Columns
-            </Button>
+            <IconButton
+              icon={Columns3}
+              label={showColumns ? "Hide the column picker" : "Show the column picker"}
+              onClick={() => setShowColumns(!showColumns)}
+            />
           </div>
         </Inline>
 
