@@ -14,6 +14,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button, Heading, Inline, Stack, Text } from "../../ui";
 import { FIELD_LABELS, type EditorBook, type EditorChange, type EditorField } from "./api/editor";
+import { scoreTone, toneColor } from "./tone";
 
 /**
  * How a stored value reads in the panel. Go's zero time travels as "0101-01-01T00:00:00+00:00", which is not a year
@@ -241,7 +242,10 @@ export function ReviewPanel({
                   {book?.match !== undefined && (
                     <Text size="11" muted>
                       Hardcover: {book.match.title}
-                      {book.match.year !== undefined && book.match.year > 0 ? ` (${book.match.year})` : ""} · {Math.round(book.match.score * 100)}%
+                      {book.match.year !== undefined && book.match.year > 0 ? ` (${book.match.year})` : ""} ·{" "}
+                      <span style={{ color: toneColor(scoreTone(book.match.score)), fontWeight: 600 }}>
+                        {Math.round(book.match.score * 100)}%
+                      </span>
                       {book.match.series !== "" ? ` · ${book.match.series}${book.match.seriesIndex !== undefined ? ` #${book.match.seriesIndex}` : ""}` : ""}
                       {book.matchClear ? "" : " — not confident"}
                     </Text>

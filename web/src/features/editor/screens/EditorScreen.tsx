@@ -20,6 +20,7 @@ import { useThemeContext } from "../../theme/ThemeContext";
 import { useShellVariant } from "../../../shell/ShellVariant";
 import { BulkEditDialog } from "../BulkEditDialog";
 import { EditorTools, type HermesAbilities } from "../EditorTools";
+import { isbnTone, issueTone, scoreTone, toneColor, toneInk, toneWash, toneWorst } from "../tone";
 import { ReviewPanel } from "../ReviewPanel";
 import { CollectionsDialog } from "../CollectionsDialog";
 import { TransferDialog } from "../TransferDialog";
@@ -1299,14 +1300,27 @@ function Row({
                 {/* One badge, then a count: a row with three issues used to push the last badge out of the cell, where
                     it was clipped mid-word and could not be read or hovered. */}
                 {book.issues.slice(0, 1).map((issue) => (
-                  <span key={issue} title={issue} style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-accent) 18%, transparent)", color: "var(--color-text)", whiteSpace: "nowrap" }}>
+                  <span
+                    key={issue}
+                    title={issue}
+                    style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "var(--radius-pill)", background: toneWash(issueTone(issue)), color: toneInk(issueTone(issue)), whiteSpace: "nowrap" }}
+                  >
                     {issue}
                   </span>
                 ))}
                 {book.issues.length > 1 && (
                   <span
                     title={book.issues.slice(1).join(" · ")}
-                    style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text) 12%, transparent)", color: "var(--color-text)", whiteSpace: "nowrap" }}
+                    // The rest of the badges, coloured by the worst one behind the count: a cell reading "+3" is worth
+                    // the same glance as the badge it hides.
+                    style={{
+                      fontSize: "10px",
+                      padding: "1px 6px",
+                      borderRadius: "var(--radius-pill)",
+                      background: toneWash(toneWorst(book.issues.slice(1).map(issueTone))),
+                      color: toneInk(toneWorst(book.issues.slice(1).map(issueTone))),
+                      whiteSpace: "nowrap",
+                    }}
                   >
                     +{book.issues.length - 1}
                   </span>
@@ -1323,6 +1337,16 @@ function Row({
             );
           }
           const cell = readOnlyText(book, column.id);
+          // Three columns are a judgement rather than a value, so they carry a colour: how sure the match is, whether
+          // the file's ISBN agrees with the book, and what Hardcover already knows.
+          const tone =
+            column.id === "match"
+              ? scoreTone(book.match?.score)
+              : column.id === "isbn_found"
+                ? isbnTone(isbnState(book))
+                : column.id === "hardcover"
+                  ? (book.hardcover === "doubt" || book.hardcover === "nomatch" ? "poor" : book.hardcover === "synced" || book.hardcover === "linked" ? "good" : "quiet")
+                  : "quiet";
           return (
             <div key={column.id} style={{ minWidth: 0, ...ring }}>
               <div
@@ -1331,7 +1355,9 @@ function Row({
                   padding: "3px 6px",
                   fontSize: "var(--font-size-12)",
                   textAlign: column.num === true ? "right" : "left",
-                  opacity: 0.85,
+                  opacity: tone === "quiet" ? 0.85 : 1,
+                  color: tone === "quiet" ? undefined : toneColor(tone),
+                  fontWeight: tone === "poor" ? 600 : undefined,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
