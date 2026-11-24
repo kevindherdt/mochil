@@ -28,9 +28,15 @@ export interface MenuProps {
   label: string;
   /** Shown beside the glyph — for menus where the current choice matters ("Books", "All books"). */
   text?: string;
+  /**
+   * Which edge the panel lines up with. `start` (the default) opens to the right and is right for a trigger on the left
+   * of a row; `end` opens to the left, for triggers near the right edge. Without this the panel was always anchored
+   * right, so a dropdown near the left edge opened off the side of the screen and its labels were cut to "ovels".
+   */
+  align?: "start" | "end";
 }
 
-export function Menu({ items, activeIds = [], onSelect, icon: Icon, label, text }: MenuProps) {
+export function Menu({ items, activeIds = [], onSelect, icon: Icon, label, text, align = "start" }: MenuProps) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const panelId = useId();
@@ -73,7 +79,7 @@ export function Menu({ items, activeIds = [], onSelect, icon: Icon, label, text 
         {text !== undefined && <ChevronDown size={14} className={styles.chevron} />}
       </button>
       {open && (
-        <div className={styles.panel} id={panelId} role="menu">
+        <div className={align === "end" ? `${styles.panel} ${styles.panelEnd}` : styles.panel} id={panelId} role="menu">
           {rows.map(({ item, heading }) => {
             const active = activeIds.includes(item.id);
             return (

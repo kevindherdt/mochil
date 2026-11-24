@@ -114,7 +114,7 @@ const COLUMNS: Column[] = [
   { id: "published", label: "Year", defaultWidth: 70, field: "published" },
   { id: "publisher", label: "Publisher", defaultWidth: 140, field: "publisher" },
   { id: "format", label: "Format", defaultWidth: 80 },
-  { id: "status", label: "Status", defaultWidth: 170 },
+  { id: "status", label: "Status", defaultWidth: 190 },
   { id: "tags", label: "Tags", defaultWidth: 150, field: "tags", startsHidden: true },
   { id: "language", label: "Language", defaultWidth: 90, field: "language", startsHidden: true },
   { id: "rating", label: "Rating", defaultWidth: 80, startsHidden: true, num: true },
@@ -655,7 +655,7 @@ export function EditorScreen() {
               label="Search the library"
               hideLabel
               icon={Search}
-              placeholder="Search title, author, series, ISBN…"
+              placeholder="Search the library"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -665,6 +665,7 @@ export function EditorScreen() {
               icon={ListFilter}
               text={FILTERS.find((entry) => entry.value === filter)?.label ?? "All books"}
               label={`Filter: ${FILTERS.find((entry) => entry.value === filter)?.label ?? "All books"}`}
+              align="end"
               activeIds={[filter]}
               items={FILTERS.map((entry) => ({ id: entry.value, label: entry.label }))}
               onSelect={(id) => {
@@ -678,6 +679,7 @@ export function EditorScreen() {
                 icon={Folders}
                 text={collectionName === "All collections" ? "Collections" : collectionName}
                 label={`Collection filter: ${collectionName}`}
+                align="end"
                 activeIds={[collection]}
                 items={[
                   { id: "", label: "All collections", section: "Collection" },
@@ -1156,11 +1158,21 @@ function Row({
           if (column.id === "status") {
             return (
               <div key={column.id} style={{ minWidth: 0, ...ring, display: "flex", gap: "var(--space-4)", overflow: "hidden", alignItems: "center", padding: "0 2px" }}>
-                {book.issues.map((issue) => (
+                {/* One badge, then a count: a row with three issues used to push the last badge out of the cell, where
+                    it was clipped mid-word and could not be read or hovered. */}
+                {book.issues.slice(0, 1).map((issue) => (
                   <span key={issue} title={issue} style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-accent) 18%, transparent)", color: "var(--color-text)", whiteSpace: "nowrap" }}>
                     {issue}
                   </span>
                 ))}
+                {book.issues.length > 1 && (
+                  <span
+                    title={book.issues.slice(1).join(" · ")}
+                    style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text) 12%, transparent)", color: "var(--color-text)", whiteSpace: "nowrap" }}
+                  >
+                    +{book.issues.length - 1}
+                  </span>
+                )}
                 {book.edited && (
                   <span title="Mochil holds edits for this book" style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text) 10%, transparent)", color: "var(--color-text)", whiteSpace: "nowrap" }}>
                     Edited

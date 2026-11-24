@@ -51,7 +51,8 @@
 .panel {
   position: absolute;
   top: calc(100% + var(--space-4));
-  right: 0;
+  left: 0;
+  right: auto;
   z-index: 20;
   min-width: 176px;
   padding: var(--space-4);
@@ -59,6 +60,11 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-12);
   box-shadow: var(--shadow-2);
+}
+
+.panelEnd {
+  left: auto;
+  right: 0;
 }
 
 .section {
