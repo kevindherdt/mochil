@@ -26,6 +26,7 @@ export * from "./PillRow";
 export * from "./FilterChips";
 export * from "./Toolbar";
 export * from "./Menu";
+export * from "./TaskList";
 export * from "./GroupCard";
 export * from "./IconButton";
 export * from "./SearchField";

@@ -97,7 +97,8 @@ func editorMatches(row editorRow, filter string, search *editorSearch) bool {
 
 func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	switch strings.TrimPrefix(r.URL.Path, "/api/metadata/editor/") {
+	route := strings.TrimPrefix(r.URL.Path, "/api/metadata/editor/")
+	switch route {
 	case "books":
 		m.editorBooks(w, r)
 	case "edit":
@@ -138,7 +139,15 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorTransfer(w, r)
 	case "metadata-files":
 		m.editorMetadataFiles(w, r)
+	case "tasks":
+		m.editorTasks(w, r)
 	default:
+		// The tasks panel's one write is nested under its tool, so it is matched here instead of as a case:
+		// a case per tool would be a second list of tools to keep in step with the first.
+		if parts := strings.Split(route, "/"); len(parts) == 3 && parts[0] == "tasks" && parts[2] == "dismiss" {
+			m.editorTaskDismiss(w, r, parts[1])
+			return
+		}
 		http.NotFound(w, r)
 	}
 }

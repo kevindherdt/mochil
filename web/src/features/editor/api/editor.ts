@@ -345,6 +345,8 @@ export interface EditorChange {
   field: string;
   from: string;
   to: string;
+  /** The tool that proposed this change, set client-side from EditorSources. Absent for a typed cell or a bulk edit. */
+  source?: string;
 }
 
 const changeSchema = z.looseObject({
@@ -553,6 +555,64 @@ export function mergeChanges(base: EditorChanges, incoming: EditorChanges): Edit
   const next: EditorChanges = { ...base };
   for (const [book, fields] of Object.entries(incoming)) {
     next[book] = { ...(next[book] ?? {}), ...fields };
+  }
+  return next;
+}
+
+/** Which tool staged one field of one book. The review panel labels a change with it ("From Find ISBNs"), and a task's
+ *  review is exactly the subset whose fields came from that tool — which is how two tools' results can be reviewed and
+ *  applied independently without a second staging map. */
+export interface FieldSource {
+  tool: string;
+  /** The tool's own name, as the tasks endpoint sends it, so a label cannot drift from the row it came from. */
+  title: string;
+}
+
+export type EditorSources = Record<string, Partial<Record<EditorField, FieldSource>>>;
+
+/** Tag every field in `incoming` with the tool that proposed it. */
+export function tagChanges(sources: EditorSources, incoming: EditorChanges, source: FieldSource): EditorSources {
+  const next: EditorSources = { ...sources };
+  for (const [book, fields] of Object.entries(incoming)) {
+    const forBook = { ...(next[book] ?? {}) };
+    for (const field of Object.keys(fields) as EditorField[]) forBook[field] = source;
+    next[book] = forBook;
+  }
+  return next;
+}
+
+/** The staged changes one tool put there, and nothing else. */
+export function changesFrom(changes: EditorChanges, sources: EditorSources, tool: string): EditorChanges {
+  const next: EditorChanges = {};
+  for (const [book, fields] of Object.entries(changes)) {
+    for (const field of Object.keys(fields) as EditorField[]) {
+      if (sources[book]?.[field]?.tool !== tool) continue;
+      next[book] = { ...(next[book] ?? {}), [field]: fields[field] };
+    }
+  }
+  return next;
+}
+
+/** Drop exactly the fields that were just written, so another tool's staged work survives a save. */
+export function withoutChanges(changes: EditorChanges, applied: EditorChanges): EditorChanges {
+  const next: EditorChanges = { ...changes };
+  for (const [book, fields] of Object.entries(applied)) {
+    const forBook = { ...(next[book] ?? {}) };
+    for (const field of Object.keys(fields) as EditorField[]) delete forBook[field];
+    if (Object.keys(forBook).length === 0) delete next[book];
+    else next[book] = forBook;
+  }
+  return next;
+}
+
+/** The same, for the tags: a field that is no longer staged cannot keep claiming a tool. */
+export function withoutSources(sources: EditorSources, applied: EditorChanges): EditorSources {
+  const next: EditorSources = { ...sources };
+  for (const [book, fields] of Object.entries(applied)) {
+    const forBook = { ...(next[book] ?? {}) };
+    for (const field of Object.keys(fields) as EditorField[]) delete forBook[field];
+    if (Object.keys(forBook).length === 0) delete next[book];
+    else next[book] = forBook;
   }
   return next;
 }
@@ -901,6 +961,75 @@ export async function jobState(libraryId: string, tool: EditorTool): Promise<Job
 
 export async function stopJob(libraryId: string, tool: EditorTool): Promise<void> {
   await request<unknown>(`${jobPath(tool)}?library=${encodeURIComponent(libraryId)}`, { method: "DELETE" });
+}
+
+// ---- tasks (one row per tool run, see docs/editor-tasks-plan.md) ----
+//
+// Each tool owns its results and its own dismissal set, so what one tool's run found can be put aside without hiding
+// the same books from another tool. The server is the count: `found` and `dismissed` come from it and are what the row
+// reports. Which books are dismissed is not in this answer — the panel keeps the ids it dismissed itself (see
+// taskDismissals.ts) and the count is what says whether anything is left.
+export interface EditorTask {
+  /** The server's id for the tool: "isbn", "match", "tidy", …. Used verbatim in the dismiss path. */
+  tool: string;
+  /** The tool's name, from the server, so a row never invents a wording the run does not use. */
+  title: string;
+  state: "idle" | "running" | "finished";
+  found: number;
+  dismissed: number;
+  /** When it last ran, ISO; "" for a tool that never has. */
+  ranAt: string;
+}
+
+/** The tools whose rows can start a run from the panel, mapped to the job the Tools row already starts. A tool that
+ *  is a read (the cleanup rules) is not here: re-running it would be a different action, not a job. */
+export const TASK_JOBS: Record<string, EditorTool> = { isbn: "isbn", match: "matches" };
+
+const taskSchema = z.looseObject({
+  tool: z.string().optional(),
+  title: z.string().optional(),
+  state: z.string().optional(),
+  found: z.number().nullable().optional(),
+  dismissed: z.number().nullable().optional(),
+  ran_at: z.string().nullable().optional(),
+});
+
+export async function fetchEditorTasks(libraryId: string, signal?: AbortSignal): Promise<EditorTask[]> {
+  const raw = await request<{ tasks?: unknown }>(
+    `/api/metadata/editor/tasks?library=${encodeURIComponent(libraryId)}`,
+    signal === undefined ? {} : { signal },
+  );
+  return z
+    .array(taskSchema)
+    .parse(raw.tasks ?? [])
+    .filter((task) => (task.tool ?? "") !== "")
+    .map((task) => {
+      const state = task.state ?? "idle";
+      return {
+        tool: task.tool ?? "",
+        title: task.title ?? task.tool ?? "",
+        state: (["idle", "running", "finished"].includes(state) ? state : "idle") as EditorTask["state"],
+        found: task.found ?? 0,
+        dismissed: task.dismissed ?? 0,
+        ranAt: task.ran_at ?? "",
+      };
+    });
+}
+
+/** Put books aside for one tool. No books means "everything it found" — the server reads an empty list that way, so
+ *  the panel does not have to enumerate a 251-row title run to say "none of these". */
+export async function dismissTask(libraryId: string, tool: string, books: string[] = []): Promise<void> {
+  await request<unknown>(`/api/metadata/editor/tasks/${encodeURIComponent(tool)}/dismiss`, {
+    method: "POST",
+    body: { library: libraryId, books },
+  });
+}
+
+/** Bring back everything one tool had put aside. Only that tool: the other rows keep their own answers. */
+export async function restoreTask(libraryId: string, tool: string): Promise<void> {
+  await request<unknown>(`/api/metadata/editor/tasks/${encodeURIComponent(tool)}/dismiss?library=${encodeURIComponent(libraryId)}`, {
+    method: "DELETE",
+  });
 }
 
 /** Which rows to draw for a box scrolled `scrollTop` pixels down and `viewport` pixels tall, plus blank space above and

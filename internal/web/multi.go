@@ -250,6 +250,9 @@ type multiServer struct {
 	transferJournalOnce sync.Once
 	transferJournal     *transferJournal
 	transferJournalErr  error
+	// What each editor tool has had discarded, per library and per tool, so one tool's discard cannot hide
+	// another tool's results for the same book.
+	taskDismissals *taskDismissals
 }
 
 type managedHandler struct {
