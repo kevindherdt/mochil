@@ -18,6 +18,16 @@ internal object LucideIcons {
     val Sparkles: ImageVector by lazy { lucide("sparkles", PATHS.getValue("sparkles")) }
     val NotebookText: ImageVector by lazy { lucide("notebook-text", PATHS.getValue("notebook-text")) }
     val Settings: ImageVector by lazy { lucide("settings", PATHS.getValue("settings")) }
+    val Server: ImageVector by lazy { lucide("server", PATHS.getValue("server")) }
+    val Palette: ImageVector by lazy { lucide("palette", PATHS.getValue("palette")) }
+    val LibraryBig: ImageVector by lazy { lucide("library-big", PATHS.getValue("library-big")) }
+    val Cloud: ImageVector by lazy { lucide("cloud", PATHS.getValue("cloud")) }
+    val Download: ImageVector by lazy { lucide("download", PATHS.getValue("download")) }
+    val BookOpenText: ImageVector by lazy { lucide("book-open-text", PATHS.getValue("book-open-text")) }
+    val MonitorPlay: ImageVector by lazy { lucide("monitor-play", PATHS.getValue("monitor-play")) }
+    val ShieldCheck: ImageVector by lazy { lucide("shield-check", PATHS.getValue("shield-check")) }
+    val ChevronRight: ImageVector by lazy { lucide("chevron-right", PATHS.getValue("chevron-right")) }
+    val ArrowLeft: ImageVector by lazy { lucide("arrow-left", PATHS.getValue("arrow-left")) }
 
     /** The same glyph with another stroke weight: the dock draws at 1.8 where Lucide's default is 2. */
     fun withStroke(id: String, strokeWidth: Float): ImageVector = lucide(id, PATHS.getValue(id), strokeWidth)
@@ -65,6 +75,57 @@ internal object LucideIcons {
         "settings" to listOf(
             "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915",
             "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+        ),
+        "server" to listOf(
+            "M4 2h16a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2z",
+            "M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2z",
+            "M6 6L6.01 6",
+            "M6 18L6.01 18",
+        ),
+        "palette" to listOf(
+            "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+            "M13 6.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0",
+            "M17 10.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0",
+            "M6 12.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0",
+            "M8 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0",
+        ),
+        "library-big" to listOf(
+            "M4 3h6a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1z",
+            "M7 3v18",
+            "M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z",
+        ),
+        "cloud" to listOf(
+            "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z",
+        ),
+        "download" to listOf(
+            "M12 15V3",
+            "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+            "m7 10 5 5 5-5",
+        ),
+        "book-open-text" to listOf(
+            "M12 5v16",
+            "M16 13h2",
+            "M16 9h2",
+            "M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z",
+            "M6 13h2",
+            "M6 9h2",
+        ),
+        "monitor-play" to listOf(
+            "M15.033 9.44a.647.647 0 0 1 0 1.12l-4.065 2.352a.645.645 0 0 1-.968-.56V7.648a.645.645 0 0 1 .967-.56z",
+            "M12 17v4",
+            "M8 21h8",
+            "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z",
+        ),
+        "shield-check" to listOf(
+            "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+            "m9 12 2 2 4-4",
+        ),
+        "chevron-right" to listOf(
+            "m9 18 6-6-6-6",
+        ),
+        "arrow-left" to listOf(
+            "m12 19-7-7 7-7",
+            "M19 12H5",
         ),
     )
 }

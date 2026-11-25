@@ -177,7 +177,7 @@ fun MochilApp(
             },
             collections = { _, onShowLibrary -> MobileCollectionsRoute(libraryViewModel, onShowLibrary) },
             sources = { onBack -> SourceHubScreen(onBack) },
-            settings = { onBack ->
+            settings = { _ ->
                 val appUpdateViewModel: AppUpdateViewModel = viewModel(key = "updates:$sessionKey")
                 val downloadLocationViewModel: DownloadLocationViewModel = viewModel(key = "downloads:$sessionKey")
                 val crashReportViewModel: CrashReportViewModel = viewModel(key = "crashes:$sessionKey")
@@ -199,7 +199,6 @@ fun MochilApp(
                     showCollections = showCollections,
                     showSources = showSources,
                     onDestinationVisibility = setDestinationVisible,
-                    onBack = onBack,
                 )
             },
         )

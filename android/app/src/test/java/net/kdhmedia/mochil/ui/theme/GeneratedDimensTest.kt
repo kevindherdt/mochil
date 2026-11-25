@@ -30,6 +30,13 @@ class GeneratedDimensTest {
         assertEquals(32.dp, MochilChrome.controlHeight)
     }
 
+    @Test fun `line weights and row icons are tokens too`() {
+        assertEquals(1.dp, MochilChrome.hairline)
+        assertEquals(2.dp, MochilChrome.ring)
+        assertEquals(18.dp, MochilChrome.iconRow)
+        assertEquals(16.dp, MochilChrome.iconSmall)
+    }
+
     @Test fun `radius scale ends in a pill`() {
         assertEquals(12.dp, MochilRadius.r12)
         assertEquals(999.dp, MochilRadius.pill)

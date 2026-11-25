@@ -6,7 +6,7 @@
 //   node scripts/gen-lucide-kt.mjs --check    fail if the committed file differs (needs `npm ci` in web/ first)
 //
 // Add a glyph by adding its kebab-case name to ICONS and re-running. Lucide is ISC licensed (the header of every icon file
-// in node_modules/lucide-react says so); the licence text ships in the app's About screen with the other notices.
+// in node_modules/lucide-react says so); the licence text must ship with the app (an About / Notices page is a release item in docs/android-ui-plan.md step 8).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +17,11 @@ const OUT = "android/app/src/main/java/net/kdhmedia/mochil/ui/kit/LucideIcons.kt
 const lucideDir = path.join(root, "web/node_modules/lucide-react/dist/esm/icons");
 
 /** The glyphs the phone uses. The dock first; grow this list with the screen that needs each one. */
-const ICONS = ["book-open", "compass", "sparkles", "notebook-text", "settings"];
+const ICONS = [
+  "book-open", "compass", "sparkles", "notebook-text", "settings",
+  // Settings hub: one glyph per category, plus the chevron and the page back arrow.
+  "server", "palette", "library-big", "cloud", "download", "book-open-text", "monitor-play", "shield-check", "chevron-right", "arrow-left",
+];
 
 const pascal = (id) => id.replace(/(^|-)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
 const n = (value) => String(Number(value));

@@ -17,6 +17,16 @@ class LucideIconsTest {
         "Sparkles" to LucideIcons.Sparkles,
         "NotebookText" to LucideIcons.NotebookText,
         "Settings" to LucideIcons.Settings,
+        "Server" to LucideIcons.Server,
+        "Palette" to LucideIcons.Palette,
+        "LibraryBig" to LucideIcons.LibraryBig,
+        "Cloud" to LucideIcons.Cloud,
+        "Download" to LucideIcons.Download,
+        "BookOpenText" to LucideIcons.BookOpenText,
+        "MonitorPlay" to LucideIcons.MonitorPlay,
+        "ShieldCheck" to LucideIcons.ShieldCheck,
+        "ChevronRight" to LucideIcons.ChevronRight,
+        "ArrowLeft" to LucideIcons.ArrowLeft,
     )
 
     private fun paths(node: VectorNode): List<VectorPath> = when (node) {
@@ -25,7 +35,7 @@ class LucideIconsTest {
         else -> emptyList()
     }
 
-    @Test fun `every dock glyph is a 24 unit stroke drawing`() {
+    @Test fun `every glyph is a 24 unit stroke drawing`() {
         dock.forEach { (name, icon) ->
             assertEquals("$name viewport", 24f, icon.viewportWidth, 0f)
             assertEquals("$name viewport", 24f, icon.viewportHeight, 0f)

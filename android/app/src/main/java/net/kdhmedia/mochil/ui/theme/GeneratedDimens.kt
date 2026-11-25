@@ -59,4 +59,8 @@ object MochilChrome {
     val pillHeight: Dp = 24.dp
     val touchMin: Dp = 44.dp
     val controlHeight: Dp = 32.dp
+    val hairline: Dp = 1.dp
+    val ring: Dp = 2.dp
+    val iconRow: Dp = 18.dp
+    val iconSmall: Dp = 16.dp
 }

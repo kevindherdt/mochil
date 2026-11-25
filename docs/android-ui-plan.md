@@ -128,6 +128,10 @@ Each step is one commit with screenshots. Each step's preview build goes to your
 - E-ink: no motion, no shadows.
 
 **8. TV check + release.**
+- **Before any release:** an About / Notices page (version, plus the licence texts that ship inside the app: Lucide ISC +
+  Feather MIT, Source Sans 3 and Newsreader under SIL OFL 1.1). The icons and fonts landed in steps 0-2; the notices are
+  owed with the first public build, not with a preview. Settings has no About category yet.
+
 - `MochilTheme(cinema = true)` must still pick `TvTypography`; TV unit tests + one TV screenshot.
 - Then the full gate, one `VERSION` bump for the batch, and a release only on your word.
 
