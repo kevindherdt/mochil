@@ -17,8 +17,10 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { toneInk } from "./tone";
 import { Button, FilterChips, Inline, Menu, Stack, Text, Toolbar } from "../../ui";
+import { MATCH_WRITABLE, useMatchFields } from "./matchFields";
 import { TasksPanel } from "./TasksPanel";
 import {
+  FIELD_LABELS,
   TASK_JOBS,
   isbnFills,
   jobState,
@@ -138,8 +140,15 @@ export function EditorTools({
   // something alone, replacing is how "The Last Wish (Polish)" becomes "The Last Wish". Both stage into the same
   // pending map, so both get the same per-book diff, apply and undo.
   const [matchMode, setMatchMode] = useState<"fill" | "replace">("fill");
-  const fillChanges = useMemo(() => matchFills(scopeBooks, editable), [scopeBooks, editable]);
-  const replaceChanges = useMemo(() => matchReplaces(scopeBooks, editable), [scopeBooks, editable]);
+  // What a match may write here, chosen per library. Everything below that takes the match — the two counts and the
+  // staging itself — narrows to it, so a series name that must not move is never even proposed.
+  const [matchFields, setMatchFields] = useMatchFields(libraryId);
+  const matchEditable = useMemo(
+    () => matchFields.filter((field) => editable.includes(field)),
+    [editable, matchFields],
+  );
+  const fillChanges = useMemo(() => matchFills(scopeBooks, matchEditable), [scopeBooks, matchEditable]);
+  const replaceChanges = useMemo(() => matchReplaces(scopeBooks, matchEditable), [scopeBooks, matchEditable]);
   // A Calibre library keeps its own title, authors and series (the server answers 409 for them), so offering to
   // replace them there would be offering a refusal.
   const canReplace = editable.includes("title");
@@ -260,7 +269,7 @@ export function EditorTools({
     const scoped = skip.size === 0 ? scopeBooks : scopeBooks.filter((book) => !skip.has(book.id));
     if (tool === "tidy") return (await tidyBooks(libraryId, scoped.map((book) => book.id))).changes;
     if (tool === "isbn") return isbnFills(scoped, editable);
-    if (tool === "match") return matchMode === "replace" ? matchReplaces(scoped, editable) : matchFills(scoped, editable);
+    if (tool === "match") return matchMode === "replace" ? matchReplaces(scoped, matchEditable) : matchFills(scoped, matchEditable);
     return {};
   }
 
@@ -308,6 +317,39 @@ export function EditorTools({
             activeId={matchMode}
             onSelect={(id) => setMatchMode(id === "replace" ? "replace" : "fill")}
           />
+        )}
+        {/* Which fields a match may write. A match carries a title, a series, a year and a blurb, and taking it used to
+            mean all of them — sometimes the blurb is the point and the series name is the thing that must not move. */}
+        {available.some((tool) => tool.id === "matches") && (
+          <Inline gap={8} align="center" wrap>
+            <Text size="11" muted>
+              Match may write
+            </Text>
+            {MATCH_WRITABLE.filter((field) => editable.includes(field)).map((field) => (
+              <label
+                key={field}
+                style={{
+                  display: "inline-flex",
+                  gap: "var(--space-4)",
+                  alignItems: "center",
+                  fontSize: "var(--font-size-11)",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={matchFields.includes(field)}
+                  onChange={() =>
+                    setMatchFields(
+                      matchFields.includes(field)
+                        ? matchFields.filter((chosen) => chosen !== field)
+                        : [...matchFields, field],
+                    )
+                  }
+                />
+                {FIELD_LABELS[field]}
+              </label>
+            ))}
+          </Inline>
         )}
       </Inline>
 
