@@ -1269,7 +1269,9 @@ export function EditorScreen() {
                   </Button>
                 </Inline>
 
-                {preview !== undefined && (
+                {/* An empty review panel is a panel with nothing in it: after a save there is no preview to close by hand,
+                    and leaving it open read as "there is still something here" under a bar that said "No pending changes". */}
+                {preview !== undefined && preview.length > 0 && (
                   <ReviewPanel
                     changes={preview}
                     books={books}
