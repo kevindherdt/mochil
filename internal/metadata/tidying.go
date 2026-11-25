@@ -92,7 +92,9 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 		out.Title = trimmed
 		apply(RuleStripSeparator, true)
 	}
-	if series := strings.Trim(out.Series, tidyEdgeSeparators); series != out.Series {
+	// Leading only. "-Starting Life in Another World-" is a publisher's stylisation, and trimming its tail renames the
+	// series to something the books were not published under.
+	if series := strings.TrimLeft(out.Series, tidyEdgeSeparators); series != out.Series {
 		out.Series = series
 		apply(RuleStripSeparator, true)
 	}
@@ -122,7 +124,7 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 				// because "Volume 10" and the bare series name are both worse titles than the one being replaced.
 				out.Series = before
 				out.SeriesIndex = index
-				if rest != "" {
+				if rest != "" && !onlyVolume(rest) {
 					out.Title = rest
 				}
 				apply(RuleSplitVolume, true)
@@ -130,7 +132,7 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 				// The title repeats its own series and then says which volume it is: take the position, and the name after
 				// the marker only when one is there.
 				out.SeriesIndex = index
-				if rest != "" {
+				if rest != "" && !onlyVolume(rest) {
 					out.Title = rest
 				}
 				apply(RuleSplitVolume, true)
@@ -150,7 +152,7 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 	// Only when a real per-book title is left behind. "86--EIGHTY-SIX - Volume 02" in a library where the series and the
 	// position are already correct would become "Volume 02": tidier, and worse — the title of a volume with no name of
 	// its own is not the word "Volume". The separator rule has already taken the dash off, and that was the defect.
-	for pass := 0; pass < 3; pass++ {
+	for pass := 0; pass < 1; pass++ {
 		if out.Series == "" {
 			break
 		}
@@ -163,7 +165,11 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 		}
 		// "Baccano! - Volume 04 - 1932 - Drugs & The Dominos": once the series is off, the volume words are redundant
 		// too, and what is left is the book's own title.
-		if trimmed := strings.Trim(tidyLeadingVolume.ReplaceAllString(stripped, ""), tidyEdgeSeparators); trimmed != "" {
+		trimmed := strings.Trim(tidyLeadingVolume.ReplaceAllString(stripped, ""), tidyEdgeSeparators)
+		if trimmed != "" {
+			if onlyVolume(trimmed) {
+				break // "Girls Kingdom - Volume 01 - 02" would end up a book called "02"
+			}
 			stripped = trimmed
 		}
 		out.Title = stripped
@@ -265,7 +271,10 @@ func namePattern(name string) *regexp.Regexp {
 	if len(quoted) == 0 {
 		return nil
 	}
-	pattern, err := regexp.Compile(`(?i)^\s*` + strings.Join(quoted, `[\s\-–—_]+`) + `[\s\-–—:;,._]+`)
+	// A dash, colon or semicolon after the name — not a space and not a comma. "Harry Potter and the Order of the
+	// Phoenix" and "Totto-chan, the Little Girl at the Window" are one title with the series name inside it, and
+	// stripping there invented "and the Order of the Phoenix".
+	pattern, err := regexp.Compile(`(?i)^\s*` + strings.Join(quoted, `[\s\-–—_]+`) + `\s*[\-–—:;]\s*`)
 	if err != nil {
 		return nil
 	}
@@ -323,6 +332,9 @@ func onlyVolume(value string) bool {
 	if tidyOnlyVolume.MatchString(trimmed) {
 		return true
 	}
+	if strings.Trim(trimmed, "+-–—_ .") == "" {
+		return true // "+", "++" — a separator between two books, not a name
+	}
 	words := strings.Fields(strings.ToLower(trimmed))
 	if len(words) == 0 || len(words) > 3 {
 		return false
@@ -364,7 +376,8 @@ func tidyAuthors(authors []string) ([]string, bool) {
 	seen := map[string]bool{}
 	unknown := -1
 	for _, author := range authors {
-		clean := strings.Trim(author, tidyEdgeSeparators)
+		// No period in the set: "Soori J." and "Rowling, J. K." are initials, and trimming them renames the author.
+		clean := strings.Trim(author, " 	-–—_")
 		clean = tidySpaces.ReplaceAllString(clean, " ")
 		if clean == "" {
 			continue

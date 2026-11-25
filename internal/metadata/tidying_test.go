@@ -1,6 +1,9 @@
 package metadata
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The rows in these tests are copied out of the real `test` library — the shapes the rules exist for, not invented ones.
 
@@ -57,6 +60,28 @@ func TestAPerBookTitleAfterTheVolumeIsRecovered(t *testing.T) {
 }
 
 // A filename tag is not a title: stripping the series prefix must not leave "Complete" behind as the book's name.
+// The six mistakes the real preview showed, one per shape.
+func TestTheSecondIterationOfRealRows(t *testing.T) {
+	// A stylised series name keeps its closing dash.
+	if got, _ := Tidy(TidyInput{Title: "Re-ZERO -Starting Life in Another World- - Volume 08", Series: "Re-ZERO -Starting Life in Another World-"}); got.Series != "Re-ZERO -Starting Life in Another World-" {
+		t.Errorf("series = %q, want the published stylisation", got.Series)
+	}
+	// A bare number or punctuation after the marker is not a title.
+	for _, title := range []string{"Girls Kingdom - Volume 01 - 02", "Grimgar of Fantasy and Ash - Volume 14 - ++"} {
+		if got, changed := Tidy(TidyInput{Title: title, Series: strings.SplitN(title, " - ", 2)[0]}); changed && got.Title != title {
+			t.Errorf("%q became title %q", title, got.Title)
+		}
+	}
+	// The series name inside a longer title is not a prefix to remove.
+	if got, _ := Tidy(TidyInput{Title: "Boogiepop - Volume 05 - Boogiepop Overdrive - The King of Distortion", Series: "Boogiepop"}); got.Title != "Boogiepop Overdrive - The King of Distortion" {
+		t.Errorf("title = %q, want one strip only", got.Title)
+	}
+	// Initials keep their period.
+	if got, _ := Tidy(TidyInput{Title: "Semantic Error", Authors: []string{"Soori J.", "Angy"}}); strings.Join(got.Authors, "/") != "Soori J./Angy" {
+		t.Errorf("authors = %v, want the initials untouched", got.Authors)
+	}
+}
+
 func TestAStatusWordIsNotATitle(t *testing.T) {
 	result, changed := Tidy(TidyInput{
 		Title:  "As The Villainess, I Reject These Happy-Bad Endings! - Complete",
@@ -96,9 +121,16 @@ func TestSpacesAndRepeatedNamesAreCollapsed(t *testing.T) {
 		t.Fatalf("title = %q, want the doubled spaces collapsed", result.Title)
 	}
 
-	result, _ = Tidy(TidyInput{Title: "Dune Dune Messiah", Series: "Dune"})
-	if result.Title != "Messiah" {
+	result, _ = Tidy(TidyInput{Title: "Dune - Dune Messiah", Series: "Dune"})
+	if result.Title != "Dune Messiah" {
 		t.Fatalf("title = %q, want the repeated series name taken off the front", result.Title)
+	}
+	// But a space or a comma is not a break: these are single titles with the series name inside them, and stripping
+	// there invented "and the Order of the Phoenix" and "the Little Girl at the Window - The Sequel".
+	for _, title := range []string{"Harry Potter and the Order of the Phoenix", "Totto-chan, the Little Girl at the Window - The Sequel"} {
+		if kept, changed := Tidy(TidyInput{Title: title, Series: strings.SplitN(title, " ", 2)[0]}); changed {
+			t.Errorf("%q was cut to %q", title, kept.Title)
+		}
 	}
 }
 
