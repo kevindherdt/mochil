@@ -141,6 +141,8 @@ func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
 		m.editorMetadataFiles(w, r)
 	case "tasks":
 		m.editorTasks(w, r)
+	case "match-fields":
+		m.editorMatchFields(w, r)
 	default:
 		// The tasks panel's one write is nested under its tool, so it is matched here instead of as a case:
 		// a case per tool would be a second list of tools to keep in step with the first.

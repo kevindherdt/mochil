@@ -223,6 +223,11 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 		}); err != nil {
 			return fmt.Errorf("open custom columns: %w", err)
 		}
+		if m.matchFields, err = openRecovering("editor match fields", filepath.Join(filepath.Dir(overridePath), "match-fields.json"), func() (*matchFieldsStore, error) {
+			return openMatchFields(filepath.Join(filepath.Dir(overridePath), "match-fields.json"))
+		}); err != nil {
+			return fmt.Errorf("open editor match fields: %w", err)
+		}
 		for index := range m.libraries {
 			if m.libraries[index].Store == nil {
 				continue

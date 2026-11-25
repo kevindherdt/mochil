@@ -1032,6 +1032,30 @@ export async function restoreTask(libraryId: string, tool: string): Promise<void
   });
 }
 
+/** Which fields a Hardcover match may write for one library. The server keeps this per library, so it travels
+ *  with the library rather than with the browser that chose it.
+ *
+ *  The endpoint answers the seven names when nothing has been saved; it is not the client's job to invent that
+ *  default, and a client that did would disagree with a second browser the moment someone saved a narrower list. */
+export async function fetchMatchFields(libraryId: string, signal?: AbortSignal): Promise<string[]> {
+  const raw = await request<{ fields?: unknown }>(
+    `/api/metadata/editor/match-fields?library=${encodeURIComponent(libraryId)}`,
+    signal === undefined ? {} : { signal },
+  );
+  // Loose, like the neighbours here: the names are checked by the server on the way in, and the editor narrows
+  // the answer to the fields it can actually write (matchFields.ts's MATCH_WRITABLE) rather than trusting it.
+  return z.array(z.string()).parse(raw.fields ?? []);
+}
+
+/** Replace one library's list of writable match fields. An empty list is a real choice — a match writes nothing —
+ *  so it is sent as `[]` and never turned into all seven on the way out. */
+export async function saveMatchFields(libraryId: string, fields: readonly string[]): Promise<void> {
+  await request<unknown>("/api/metadata/editor/match-fields", {
+    method: "PUT",
+    body: { library: libraryId, fields },
+  });
+}
+
 /** Which rows to draw for a box scrolled `scrollTop` pixels down and `viewport` pixels tall, plus blank space above and
  *  below them. Ported from the legacy editor's virtual-rows.js so a 20 000-row library scrolls like a desktop app. */
 export function windowFor({
