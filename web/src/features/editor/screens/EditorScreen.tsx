@@ -275,7 +275,27 @@ export function EditorScreen() {
   // Books the person set aside while staging: discarding a book dropped its pending edits, but the match that produced
   // them was still there, so pressing "Stage matches" again put the same discarded book straight back. This keeps the
   // decision until it is undone, and the panel offers the way back.
-  const [dismissed, setDismissed] = useState<string[]>([]);
+  // …and the decision has to outlive the screen. Held only in component state, every remount (a book opened and closed,
+  // a reload, a library switched and back) forgot it, and the same 41 found ISBNs were offered again — which reads as the
+  // editor refusing to accept an answer it had already been given. Stored per library, in this browser, next to the
+  // column layout; switching libraries must not carry one library's answers into another.
+  const [dismissedByLibrary, setDismissedByLibrary] = useState<Record<string, string[]>>(() =>
+    loadLayout<Record<string, string[]>>("mochil-editor-dismissed", {}),
+  );
+  const dismissed = libraryId === undefined ? [] : (dismissedByLibrary[libraryId] ?? []);
+  const setDismissed = (update: string[] | ((current: string[]) => string[])) => {
+    if (libraryId === undefined) return;
+    setDismissedByLibrary((current) => ({
+      ...current,
+      [libraryId]: typeof update === "function" ? update(current[libraryId] ?? []) : update,
+    }));
+  };
+  // Writing to storage is the external system; the state above is the source of truth, so this effect has no setState in
+  // it (and the lint rule that forbids one is right: loading storage inside an effect causes a second render on mount).
+  useEffect(() => {
+    saveLayout("mochil-editor-dismissed", dismissedByLibrary);
+  }, [dismissedByLibrary]);
+
   // The book whose match candidates are open. Choosing one stages its difference like any other edit.
   const [matchFor, setMatchFor] = useState<EditorBook | undefined>(undefined);
   const [bulkOpen, setBulkOpen] = useState(false);
