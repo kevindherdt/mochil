@@ -1,5 +1,6 @@
 package net.kdhmedia.mochil.ui
 
+import net.kdhmedia.mochil.ui.kit.PageHeader
 import net.kdhmedia.mochil.hermes.LocalHermesChatEntry
 import net.kdhmedia.mochil.hermes.ProvideHermesChatEntry
 import androidx.activity.compose.BackHandler
@@ -46,7 +47,7 @@ fun AppShell(
     selectedLibrary: LibrarySummary?,
     onSelectLibrary: (LibrarySummary) -> Unit,
     dashboard: @Composable (onOpenSettings: () -> Unit, onOpenLibrary: () -> Unit, onOpenCollections: () -> Unit, onOpenSources: () -> Unit) -> Unit,
-    library: @Composable (onOpenSettings: () -> Unit, onOpenHome: () -> Unit, onOpenCollections: () -> Unit, onOpenSources: () -> Unit) -> Unit,
+    library: @Composable (onOpenCollections: () -> Unit) -> Unit,
     collections: @Composable (onBack: () -> Unit, onShowLibrary: () -> Unit) -> Unit,
     sources: @Composable (onBack: () -> Unit) -> Unit,
     settings: @Composable (onBack: () -> Unit) -> Unit,
@@ -125,9 +126,9 @@ fun AppShell(
                     openSources,
                 )
                 // Library and Notes share one call site: Notes is the library screen with a vault open.
-                MobileShellDestination.Library -> library(openSettings, openDiscover, openCollections, openSources)
+                MobileShellDestination.Library -> library(openCollections)
                 MobileShellDestination.Notes ->
-                    if (showsNotesEmpty(libraries)) NotesEmpty() else library(openSettings, openDiscover, openCollections, openSources)
+                    if (showsNotesEmpty(libraries)) NotesEmpty() else library(openCollections)
                 MobileShellDestination.Collections -> collections(openLibraryTab) { destination = MobileShellDestination.Library }
                 MobileShellDestination.Sources -> sources(openLibraryTab)
                 MobileShellDestination.Settings -> settings(openLibraryTab)
@@ -171,16 +172,14 @@ fun AppShell(
                         ) { content() }
                     }
                 } else {
-                    // Screens such as Collections hand their icons up to this row, so they sit beside the switcher like in a library.
+                    // Screens such as Collections hand their icons up to this row, so they sit beside the page title.
                     var headerActions by remember { mutableStateOf<List<HeaderAction>?>(null) }
                     val headerSlot = remember { { content: List<HeaderAction>? -> headerActions = content } }
                     CompositionLocalProvider(LocalHeaderActions provides headerSlot) {
                         Column(Modifier.fillMaxSize()) {
-                            if (showsShellRail(destination)) {
+                            shellPageTitle(destination)?.let { title ->
                                 Row(Modifier.padding(horizontal = MOBILE_CONTENT_GUTTER), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f)) {
-                                        MobileLibraryRail(libraries, selectedLibrary, destination, openDiscover, showCollections, showSources, openCollections, openSources, openSettings, openLibrary)
-                                    }
+                                    PageHeader(title, openLibraryTab, Modifier.weight(1f))
                                     headerActions?.let { HeaderActionButtons(it) }
                                 }
                             }
@@ -196,10 +195,6 @@ fun AppShell(
         playerPanel = "player"
     }
 }
-
-/** The screens that have no header of their own get the library switcher above them; Discover and the library screen draw theirs. */
-internal fun showsShellRail(destination: MobileShellDestination): Boolean =
-    destination == MobileShellDestination.Collections || destination == MobileShellDestination.Sources || destination == MobileShellDestination.Settings
 
 /** Notes with no vault on the server: one line that says what it is and one that says what to do. */
 @Composable

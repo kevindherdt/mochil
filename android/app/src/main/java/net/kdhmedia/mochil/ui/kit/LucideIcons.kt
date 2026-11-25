@@ -28,6 +28,18 @@ internal object LucideIcons {
     val ShieldCheck: ImageVector by lazy { lucide("shield-check", PATHS.getValue("shield-check")) }
     val ChevronRight: ImageVector by lazy { lucide("chevron-right", PATHS.getValue("chevron-right")) }
     val ArrowLeft: ImageVector by lazy { lucide("arrow-left", PATHS.getValue("arrow-left")) }
+    val Headphones: ImageVector by lazy { lucide("headphones", PATHS.getValue("headphones")) }
+    val Mic: ImageVector by lazy { lucide("mic", PATHS.getValue("mic")) }
+    val Clapperboard: ImageVector by lazy { lucide("clapperboard", PATHS.getValue("clapperboard")) }
+    val BookImage: ImageVector by lazy { lucide("book-image", PATHS.getValue("book-image")) }
+    val EighthNote: ImageVector by lazy { lucide("eighth-note", PATHS.getValue("eighth-note")) }
+    val FileText: ImageVector by lazy { lucide("file-text", PATHS.getValue("file-text")) }
+    val Search: ImageVector by lazy { lucide("search", PATHS.getValue("search")) }
+    val Layers: ImageVector by lazy { lucide("layers", PATHS.getValue("layers")) }
+    val X: ImageVector by lazy { lucide("x", PATHS.getValue("x")) }
+    val List: ImageVector by lazy { lucide("list", PATHS.getValue("list")) }
+    val LayoutGrid: ImageVector by lazy { lucide("layout-grid", PATHS.getValue("layout-grid")) }
+    val Plus: ImageVector by lazy { lucide("plus", PATHS.getValue("plus")) }
 
     /** The same glyph with another stroke weight: the dock draws at 1.8 where Lucide's default is 2. */
     fun withStroke(id: String, strokeWidth: Float): ImageVector = lucide(id, PATHS.getValue(id), strokeWidth)
@@ -126,6 +138,67 @@ internal object LucideIcons {
         "arrow-left" to listOf(
             "m12 19-7-7 7-7",
             "M19 12H5",
+        ),
+        "headphones" to listOf(
+            "M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3",
+        ),
+        "mic" to listOf(
+            "M12 19v3",
+            "M19 10v2a7 7 0 0 1-14 0v-2",
+            "M12 2h0a3 3 0 0 1 3 3v7a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3v-7a3 3 0 0 1 3 -3z",
+        ),
+        "clapperboard" to listOf(
+            "m12.296 3.464 3.02 3.956",
+            "M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z",
+            "M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+            "m6.18 5.276 3.1 3.899",
+        ),
+        "book-image" to listOf(
+            "m20 13.7-2.1-2.1a2 2 0 0 0-2.8 0L9.7 17",
+            "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20",
+            "M8 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        ),
+        "eighth-note" to listOf(
+            "m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18",
+            "M5 18a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+        ),
+        "file-text" to listOf(
+            "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
+            "M14 2v5a1 1 0 0 0 1 1h5",
+            "M10 9H8",
+            "M16 13H8",
+            "M16 17H8",
+        ),
+        "search" to listOf(
+            "m21 21-4.34-4.34",
+            "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+        ),
+        "layers" to listOf(
+            "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z",
+            "M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12",
+            "M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17",
+        ),
+        "x" to listOf(
+            "M18 6 6 18",
+            "m6 6 12 12",
+        ),
+        "list" to listOf(
+            "M3 5h.01",
+            "M3 12h.01",
+            "M3 19h.01",
+            "M8 5h13",
+            "M8 12h13",
+            "M8 19h13",
+        ),
+        "layout-grid" to listOf(
+            "M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z",
+            "M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z",
+            "M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z",
+            "M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z",
+        ),
+        "plus" to listOf(
+            "M5 12h14",
+            "M12 5v14",
         ),
     )
 }

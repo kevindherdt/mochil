@@ -108,4 +108,12 @@ class ShellRoutesTest {
         assertFalse(dockVisible(expandedNavigation = false, keyboardVisible = true))
         assertFalse(dockVisible(expandedNavigation = true, keyboardVisible = false))
     }
+
+    @Test fun `only the pages opened from a menu get the shell's title row, and no dropdown is left on the phone`() {
+        assertEquals("Collections", shellPageTitle(MobileShellDestination.Collections))
+        // Sources draws its own heading and back arrow, OPDS and WebDAV pages included.
+        listOf(MobileShellDestination.Library, MobileShellDestination.Discover, MobileShellDestination.Notes,
+            MobileShellDestination.Settings, MobileShellDestination.Sources)
+            .forEach { assertNull("$it draws its own header", shellPageTitle(it)) }
+    }
 }

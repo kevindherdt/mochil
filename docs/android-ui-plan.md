@@ -100,11 +100,29 @@ Each step is one commit with screenshots. Each step's preview build goes to your
   Privacy, Sources, About.
 - *Done:* one screenshot per sub-screen; existing settings tests green.
 
-**3. Library header.**
-- Pill row = the libraries, `⋯` at its end = the view menu (Series / Authors / Collections / All), then search + layout.
-- No visible title or count.
-- Chips `All · In progress · Unread` set `?status=` on `/api/android/v1/books`. Empty state: "No books in progress".
-- *Done:* header height measured against the web at 390px; a request test for the parameter.
+**3. Library header.** *(built; preview 3)*
+- Pill row = the libraries, each with its Lucide kind glyph (`libraryGlyphId`, the web's `libraryIcon` rule: id patterns first, then
+  kind). A notes vault has no pill; the dock holds Notes. The chosen pill scrolls into view and the row fades at the edge that has
+  more behind it.
+- Under it: status chips at the left (`All · In Progress · Unread`), the screen's own tools at the right (search, view menu / layout).
+  This is the web as shipped; the plan's `⋯` at the end of the pill row was not what the web does.
+- No visible title or count. No AI button in the header: the dock has AI.
+- Chips set `?status=` on `/api/android/v1/books` (the server already filters there, totals and paging included). They belong to the
+  plain list of books, online only: a grouped view, the downloaded list and an open book have none. A library or a grouping change
+  starts at All; the choice is not saved. Empty state: `No books in progress.` + `Show all`.
+- On a wide screen the chips stay while a book is open (the list is still beside it); on a phone the open book takes their place.
+- Sources draws its own heading and back arrow, so the shell gives it no title row; only Collections gets one.
+- **Calls made, correct any:** (1) a phone with no saved view opens a library on *All books* (web default), not Series; a saved
+  choice is kept, and the television keeps Series. Chips only show on the plain list, so on a phone that saved Series they appear after
+  View options → All books. (2) The view menu's "Only books in progress" is gone: it is the chip now. The chip orders by the chosen
+  order (title / author / recently added), not by last read as the old Continue list did. (3) Collections is one tap from the view
+  menu ("Group by" row). (4) Music keeps its own controls row for now (no tools row above it). (5) The old drop-down is gone from the
+  Library, Settings and Collections; Discover and the chat still draw it until step 5. Collections gets the shell's title row.
+- **Measured against the web at 390px** (headless Chrome on `/next/library`): band 80px (pills 24 at y16, 8 gap, chips 28 at y50,
+  tools 32), covers start at y96. Here every row is a 44dp touch target, so the band is **88dp**; the visuals are the web's sizes.
+  The covers start at 108dp, not 96: the cover grid still has its own 20dp padding (the header's gutter is 16), which step 4 fixes.
+- *Done:* `LibraryHeaderTest` (geometry, chips, tools, offline, font 2x) + goldens, `LibraryHeaderFrameTest` (the slot plumbing),
+  `BookStatusFilterTest` / `LibraryStatusFilterTest` (the request carries `status`, paging keeps it, a library change drops it).
 
 **4. Cards.**
 - Book: drop `CardTagPill` and the series text line; add the kind icon, `Vol. N` plate, headphones badge, bar/check.

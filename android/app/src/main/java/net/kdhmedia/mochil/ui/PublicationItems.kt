@@ -1,5 +1,6 @@
 package net.kdhmedia.mochil.ui
 
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -318,9 +319,13 @@ internal fun InlineError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-internal fun PublicationEmpty(message: String) {
+internal fun PublicationEmpty(message: String, actionLabel: String? = null, onAction: () -> Unit = {}) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // One muted line, and the one thing that can be done about it.
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (actionLabel != null) TextButton(onClick = onAction) { Text(actionLabel) }
+        }
     }
 }
 

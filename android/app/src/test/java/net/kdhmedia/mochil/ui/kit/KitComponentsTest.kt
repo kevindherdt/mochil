@@ -18,6 +18,8 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -185,5 +187,65 @@ class KitComponentsTest {
         }
         compose.onNodeWithText("Annotations, diagnostics and crash reports.", useUnmergedTree = true).assertExists()
         Goldens.assertMatches(compose.onNodeWithTag("host"), "entry-tide-dark-font2")
+    }
+
+    // ---- Library header pieces
+
+    private val shelves = listOf(PillItem("books", "Books", LucideIcons.BookOpen), PillItem("manga", "Manga", LucideIcons.BookImage))
+
+    @Test fun `a pill with a glyph is still found and chosen by its label`() {
+        var chosen = ""
+        compose.setContent { Host { PillRow(shelves, "books", { chosen = it }) } }
+        compose.onNodeWithText("Books").assertIsSelected()
+        compose.onNodeWithText("Manga").performClick()
+        assertEquals("manga", chosen)
+    }
+
+    @Test fun `the pill row brings the chosen pill into view`() {
+        val many = (1..14).map { PillItem("lib$it", "Library number $it", LucideIcons.BookOpen) }
+        compose.setContent { Host { PillRow(many, "lib14", {}) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Library number 14").assertIsDisplayed()
+    }
+
+    @Test fun `a chip is a full touch target in both directions and says whether it is chosen`() {
+        val chips = listOf(PillItem("all", "All"), PillItem("in_progress", "In Progress"), PillItem("unread", "Unread"))
+        var chosen = ""
+        compose.setContent { Host { ChipRow(chips, "all", { chosen = it }) } }
+        chips.forEach {
+            compose.onNodeWithText(it.label).assertHeightIsAtLeast(MochilChrome.touchMin)
+            compose.onNodeWithText(it.label).assertWidthIsAtLeast(MochilChrome.touchMin)
+        }
+        compose.onNodeWithText("All").assertIsSelected()
+        compose.onNodeWithText("Unread").assertIsNotSelected()
+        compose.onNodeWithText("Unread").performClick()
+        assertEquals("unread", chosen)
+    }
+
+    @Test fun `a header icon button is a full touch target, has a name and reports a tap`() {
+        var taps = 0
+        compose.setContent { Host { HeaderIconButton(LucideIcons.Search, "Search", { taps++ }) } }
+        compose.onNodeWithContentDescription("Search").assertHeightIsAtLeast(MochilChrome.touchMin)
+        compose.onNodeWithContentDescription("Search").assertWidthIsAtLeast(MochilChrome.touchMin)
+        compose.onNodeWithContentDescription("Search").performClick()
+        assertEquals(1, taps)
+    }
+
+    @Test fun `a disabled header icon button does not report a tap`() {
+        var taps = 0
+        compose.setContent { Host { HeaderIconButton(LucideIcons.Plus, "Add", { taps++ }, enabled = false) } }
+        compose.onNodeWithContentDescription("Add").performClick()
+        assertEquals(0, taps)
+    }
+
+    @Test fun `golden chips Tide dark`() {
+        val chips = listOf(PillItem("all", "All"), PillItem("in_progress", "In Progress"), PillItem("unread", "Unread"))
+        compose.setContent { Host { ChipRow(chips, "in_progress", {}) } }
+        Goldens.assertMatches(compose.onNodeWithTag("host"), "chips-tide-dark")
+    }
+
+    @Test fun `golden pills with glyphs Tide dark`() {
+        compose.setContent { Host { PillRow(shelves, "books", {}) } }
+        Goldens.assertMatches(compose.onNodeWithTag("host"), "pills-glyphs-tide-dark")
     }
 }

@@ -67,6 +67,16 @@ internal fun dockDestination(id: String): MobileShellDestination? = when (id) {
     else -> null
 }
 
+/**
+ * The title row the shell draws above a page that has no header of its own: the way back, the name, and the tools the page hands up.
+ * Library draws its pills, Discover and Settings their own headings, and no page keeps the old drop-down switcher: the dock is the switcher.
+ */
+internal fun shellPageTitle(destination: MobileShellDestination): String? = when (destination) {
+    MobileShellDestination.Collections -> "Collections"
+    // Sources is not here: SourceHubScreen and its OPDS / WebDAV pages draw their own back arrow and title.
+    else -> null
+}
+
 internal fun isVault(library: LibrarySummary): Boolean = library.kind.equals("vault", ignoreCase = true)
 
 /** A vault opened from the library menu is still Notes, so the dock follows what is on screen, not how it was reached. */

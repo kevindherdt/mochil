@@ -21,6 +21,8 @@ const ICONS = [
   "book-open", "compass", "sparkles", "notebook-text", "settings",
   // Settings hub: one glyph per category, plus the chevron and the page back arrow.
   "server", "palette", "library-big", "cloud", "download", "book-open-text", "monitor-play", "shield-check", "chevron-right", "arrow-left",
+  // Library header: one glyph per library kind (web/src/features/library/kinds.ts), then search / view menu / layout.
+  "headphones", "mic", "clapperboard", "book-image", "eighth-note", "file-text", "search", "layers", "x", "list", "layout-grid", "plus",
 ];
 
 const pascal = (id) => id.replace(/(^|-)([a-z0-9])/g, (_, __, c) => c.toUpperCase());

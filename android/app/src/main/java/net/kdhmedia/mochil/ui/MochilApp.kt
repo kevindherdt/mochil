@@ -151,7 +151,7 @@ fun MochilApp(
                     onWatch = playVideo,
                 )
             },
-            library = { onOpenSettings, onOpenHome, onOpenCollections, onOpenSources ->
+            library = { onOpenCollections ->
                 val collectionViewModel: CollectionViewModel = viewModel(key = "collections:$sessionKey")
                 val wikiViewModel: WikiViewModel = viewModel(key = "wiki:$sessionKey")
                 val playlistState by musicPlaylistViewModel.state.collectAsStateWithLifecycle()
@@ -167,11 +167,7 @@ fun MochilApp(
                     playbackViewModel = playbackViewModel,
                     playlistState = playlistState,
                     showCollections = showCollections,
-                    showSources = showSources,
-                    onOpenSettings = onOpenSettings,
-                    onOpenHome = onOpenHome,
                     onOpenCollections = onOpenCollections,
-                    onOpenSources = onOpenSources,
                     onWatch = playVideo,
                 )
             },
