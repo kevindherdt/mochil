@@ -62,39 +62,6 @@ type editorRow struct {
 	book *catalog.Book
 }
 
-// editorIssues names what a person should look at on each book, one entry per book in the order given. Duplicates
-// need the whole library, so they come first. The result is indexed rather than keyed by book id: the caller builds
-// a row from each book anyway, so the id map bought 5 400 inserts and 13 000 hashes of a value the loop already had.
-func editorIssues(books []catalog.Book) [][]string {
-	issues := make([][]string, len(books))
-	seen := map[string][]int{}
-	for index, book := range books {
-		if book.Series != "" && book.SeriesIndex != nil {
-			key := strings.ToLower(book.Series) + "\x00" + strconv.FormatFloat(*book.SeriesIndex, 'f', -1, 64)
-			seen[key] = append(seen[key], index)
-		}
-	}
-	for _, indexes := range seen {
-		if len(indexes) > 1 {
-			for _, index := range indexes {
-				issues[index] = append(issues[index], "duplicate")
-			}
-		}
-	}
-	for index, book := range books {
-		if len(book.Authors) == 0 || strings.EqualFold(strings.TrimSpace(book.Authors[0]), "unknown") {
-			issues[index] = append(issues[index], "no_author")
-		}
-		if book.Series != "" && book.SeriesIndex == nil {
-			issues[index] = append(issues[index], "no_number")
-		}
-		if strings.Contains(strings.ToLower(book.Title), "side stor") {
-			issues[index] = append(issues[index], "side_story")
-		}
-	}
-	return issues
-}
-
 func editorMatches(row editorRow, filter, query string) bool {
 	switch filter {
 	case "", "all":
