@@ -5,6 +5,7 @@
    "version": "0.2.0",
    "date": "2026-11-25",
    "new": [
+    "The editor remembers which results you put aside, per tool and per library, so each tool's answer survives a restart and stays separate from the others.",
     "Clean up titles: fixed rules propose a cleaner title, series, author list and series position for the rows you select, grouped by the rule that decided each one, so a whole rule's batch can be judged or reverted at once. Nothing is written until you stage the diff and save.",
     "Side stories are folded into the series they belong to as a sub-series, and a title that carried a volume marker now gets that number as its position."
    ],
@@ -22,10 +23,12 @@
    "version": "0.2.0",
    "date": "2026-11-25",
    "new": [
+    "Tasks: every tool in the editor now has its own row — Find ISBNs, Hardcover matches and Clean up titles — showing what it found, how much you have put aside and when it last ran, with Review, Discard rest and Re-run on the row. Putting the ISBN results aside no longer hides those books from the match run, and a batch can be reviewed and applied one task at a time instead of as one blended pile.",
     "Playlists: make one, add tracks from the Now Playing screen, reorder or remove tracks, rename, delete and play the list in order. Every edit is guarded by the playlist's own revision, so a change made on another device is reported instead of overwritten.",
-    "Clean up titles in the editor's Tools row, with each rule's count shown before anything is staged."
+    "Clean up titles in the editor's Tasks panel, with the rules' findings shown before anything is staged."
    ],
    "fixed": [
+    "Selecting a library no longer forgets what you had put aside, which is why the same found ISBNs came back after every reload.",
     "A failed background refresh no longer replaces the list you were reading with an error panel; it keeps the rows and shows a strip you can retry from. The playlist screen opts out on purpose, because a stale revision makes every edit fail.",
     "Creating a playlist reported a failure even though it had been created: a 201 with no body was being parsed as JSON."
    ],
