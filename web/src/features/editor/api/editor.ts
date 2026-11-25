@@ -320,6 +320,25 @@ export async function fetchEditorBooks(query: EditorQuery, signal?: AbortSignal)
 /** `changes` is keyed by book id, then field name — exactly what the server expects. */
 export type EditorChanges = Record<string, Partial<Record<EditorField, string>>>;
 
+/** The deterministic cleanup rules' answer: staged-shaped changes, grouped by the rule that decided them. */
+export interface EditorTidy {
+  changes: EditorChanges;
+  groups: { rule: string; count: number }[];
+  books: number;
+  unsure: number;
+}
+
+/**
+ * Asks the server which rows the cleanup rules would change, and to what.
+ *
+ * The rules are deterministic (internal/metadata/tidying.go), so this is a read: nothing is written, and the answer is
+ * the same every time it is asked. The result is already in the shape `stage` takes, which is why the panel can hand it
+ * straight to the review the editor already has.
+ */
+export async function tidyBooks(libraryId: string, ids: string[]): Promise<EditorTidy> {
+  return request<EditorTidy>("/api/metadata/editor/tidy", { method: "POST", body: { library: libraryId, ids } });
+}
+
 export interface EditorChange {
   book: string;
   title: string;

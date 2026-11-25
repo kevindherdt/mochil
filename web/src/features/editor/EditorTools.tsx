@@ -24,7 +24,9 @@ import {
   matchReplaces,
   startJob,
   stopJob,
+  tidyBooks,
   writeMetadataFiles,
+  type EditorTidy,
   type MetadataFileOutcome,
   type EditorBook,
   type EditorChanges,
@@ -118,6 +120,7 @@ export function EditorTools({
   // What the last job said when it finished. A job can end in under a second, and the progress line only exists while a
   // job is running, so without this the server's own message ("2 already have an ISBN") would never be read.
   const [summary, setSummary] = useState<string | undefined>(undefined);
+  const [tidyResult, setTidy] = useState<EditorTidy | undefined>(undefined);
   // Reading a book that already has an ISBN is a different question — "is the number in the metadata the one printed in
   // the file?" — and it costs a file read per book. It is a second item on the ISBN tool's own menu rather than a
   // checkbox sitting in the panel all day for a question nobody asks about the other three tools.
@@ -228,6 +231,19 @@ export function EditorTools({
     }
   }
 
+  // The cleanup rules run on the server in microseconds, so this is a plain request rather than a job: no polling, no
+  // progress line, nothing to cancel. What comes back is already in the shape `stage` takes.
+  const bookIds = books.map((book) => book.id);
+
+  async function tidy(all: string[]) {
+    setProblem(undefined);
+    try {
+      setTidy(await tidyBooks(libraryId, all));
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "The cleanup rules could not run.");
+    }
+  }
+
   async function stop() {
     if (running === undefined) return;
     try {
@@ -273,6 +289,41 @@ export function EditorTools({
         )}
         {running === undefined && summary !== undefined && <Text size="11" muted>{summary}</Text>}
         <div style={{ flex: 1 }} />
+        {/* Clean up titles — deterministic rules, so this is a read that can be shown before it is staged. The groups
+            are what make it reviewable: each rule's count can be seen, and the staged diff names the same rules. */}
+        {running === undefined && tidyResult === undefined && !calibre && bookIds.length > 0 && (
+          <Button
+            variant="secondary"
+            onClick={() => void tidy(selected.length > 0 ? selected : bookIds)}
+            title="Clean titles, series and authors with fixed rules: a separator a bad split left behind, a repeated series name, a volume marker turned into a position, a distribution tag. Nothing is written — you see the diff and stage what you want."
+          >
+            Clean up titles
+          </Button>
+        )}
+        {tidyResult !== undefined && (
+          <>
+            <Text size="11" muted>
+              {tidyResult.books === 0
+                ? "Nothing to clean in these rows."
+                : `${tidyResult.books} book${tidyResult.books === 1 ? "" : "s"}: ${tidyResult.groups.map((group) => `${group.rule} ${group.count}`).join(" · ")}${tidyResult.unsure > 0 ? ` · ${tidyResult.unsure} unsure` : ""}`}
+            </Text>
+            {tidyResult.books > 0 && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  onStage(tidyResult.changes);
+                  setTidy(undefined);
+                }}
+                title="Stage these changes. Nothing is written yet — review the diff, then save."
+              >
+                Stage {tidyResult.books} cleaned book{tidyResult.books === 1 ? "" : "s"}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => setTidy(undefined)}>
+              Dismiss
+            </Button>
+          </>
+        )}
         {canReplace && (fillCount > 0 || replaceCount > 0) && (
           <FilterChips
             items={[
