@@ -48,9 +48,11 @@ func TestASideStoryBecomesASubSeriesOfItsSeries(t *testing.T) {
 // When the name after the series carries the book's own title, that title is worth recovering — this is the case where
 // restructuring is a real gain rather than a rearrangement.
 func TestAPerBookTitleAfterTheVolumeIsRecovered(t *testing.T) {
+	// The volume stays in the title on purpose: it is how a person recognises which book in the series this is when the
+	// position is missing or wrong, which happens more often than either of us would like.
 	result, _ := Tidy(TidyInput{Title: "Baccano! - Volume 04 - 1932 - Drugs & The Dominos", Series: "Baccano!", SeriesIndex: float64Ptr(4)})
-	if result.Title != "1932 - Drugs & The Dominos" {
-		t.Fatalf("title = %q, want the book's own title", result.Title)
+	if result.Title != "Volume 04 - 1932 - Drugs & The Dominos" {
+		t.Fatalf("title = %q, want the series name gone and the volume kept", result.Title)
 	}
 	// And a volume with no name of its own is left alone, because "Volume 10" is not a title.
 	quiet, changed := Tidy(TidyInput{Title: "Ascendance of a Bookworm - Volume 10", Series: "Ascendance of a Bookworm", SeriesIndex: float64Ptr(10)})
@@ -66,15 +68,17 @@ func TestTheSecondIterationOfRealRows(t *testing.T) {
 	if got, _ := Tidy(TidyInput{Title: "Re-ZERO -Starting Life in Another World- - Volume 08", Series: "Re-ZERO -Starting Life in Another World-"}); got.Series != "Re-ZERO -Starting Life in Another World-" {
 		t.Errorf("series = %q, want the published stylisation", got.Series)
 	}
-	// A bare number or punctuation after the marker is not a title.
+	// A bare number or punctuation after the marker is never the whole title: the volume has to survive, or the row
+	// stops saying which book it is.
 	for _, title := range []string{"Girls Kingdom - Volume 01 - 02", "Grimgar of Fantasy and Ash - Volume 14 - ++"} {
-		if got, changed := Tidy(TidyInput{Title: title, Series: strings.SplitN(title, " - ", 2)[0]}); changed && got.Title != title {
-			t.Errorf("%q became title %q", title, got.Title)
+		got, _ := Tidy(TidyInput{Title: title, Series: strings.SplitN(title, " - ", 2)[0]})
+		if !strings.Contains(strings.ToLower(got.Title), "volume") {
+			t.Errorf("%q became title %q, want the volume kept", title, got.Title)
 		}
 	}
 	// The series name inside a longer title is not a prefix to remove.
-	if got, _ := Tidy(TidyInput{Title: "Boogiepop - Volume 05 - Boogiepop Overdrive - The King of Distortion", Series: "Boogiepop"}); got.Title != "Boogiepop Overdrive - The King of Distortion" {
-		t.Errorf("title = %q, want one strip only", got.Title)
+	if got, _ := Tidy(TidyInput{Title: "Boogiepop - Volume 05 - Boogiepop Overdrive - The King of Distortion", Series: "Boogiepop"}); got.Title != "Volume 05 - Boogiepop Overdrive - The King of Distortion" {
+		t.Errorf("title = %q, want the series gone, the volume kept, and the book's own title intact", got.Title)
 	}
 	// Initials keep their period.
 	if got, _ := Tidy(TidyInput{Title: "Semantic Error", Authors: []string{"Soori J.", "Angy"}}); strings.Join(got.Authors, "/") != "Soori J./Angy" {

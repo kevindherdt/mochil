@@ -111,11 +111,13 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 		apply(RuleDropFormatTag, true)
 	}
 
-	// 4–5. "… - Volume 07" is a position, not part of the title, and "… - Side Stories - Volume 02" is a sub-series.
+	// 4–5. "… - Volume 07" is a position, and "… - Side Stories - Volume 02" is a sub-series. Neither touches the title:
+	// the volume words stay where the person can read them, because a missing or wrong series position is common and the
+	// title is then the only thing that says which book this is.
 	// These run before the series prefix is stripped from the title: after that, "EIGHTY-SIX - Side Stories - Volume 02"
 	// has already lost the part that says it is a sub-series.
 	if out.SeriesIndex == nil || out.Series != "" {
-		before, index, rest, found := splitVolumeMarker(out.Title)
+		before, index, _, found := splitVolumeMarker(out.Title)
 		if found {
 			switch {
 			case out.Series == "" && before != "" && !isBareNumber(before):
@@ -124,17 +126,11 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 				// because "Volume 10" and the bare series name are both worse titles than the one being replaced.
 				out.Series = before
 				out.SeriesIndex = index
-				if rest != "" && !onlyVolume(rest) {
-					out.Title = rest
-				}
 				apply(RuleSplitVolume, true)
 			case out.Series != "" && sameName(before, out.Series):
 				// The title repeats its own series and then says which volume it is: take the position, and the name after
 				// the marker only when one is there.
 				out.SeriesIndex = index
-				if rest != "" && !onlyVolume(rest) {
-					out.Title = rest
-				}
 				apply(RuleSplitVolume, true)
 			case out.Series != "" && hasNamePrefix(before, out.Series):
 				// "86--EIGHTY-SIX - Side Stories - Volume 02": the extra part names a sub-series. The title keeps its
@@ -163,15 +159,10 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 		if onlyVolume(stripped) {
 			break // "Volume 02" or "Complete" is all that would remain: keep the title as it is
 		}
-		// "Baccano! - Volume 04 - 1932 - Drugs & The Dominos": once the series is off, the volume words are redundant
-		// too, and what is left is the book's own title.
-		trimmed := strings.Trim(tidyLeadingVolume.ReplaceAllString(stripped, ""), tidyEdgeSeparators)
-		if trimmed != "" {
-			if onlyVolume(trimmed) {
-				break // "Girls Kingdom - Volume 01 - 02" would end up a book called "02"
-			}
-			stripped = trimmed
-		}
+		// The volume marker stays. Kevin: keeping "Volume 04" in the title is the only way to tell which book in a
+		// series this is when the row's own series position is missing or wrong — so the rule takes the series name off
+		// and nothing else. "Baccano! - Volume 04 - 1932 - Drugs & The Dominos" becomes "Volume 04 - 1932 - Drugs & The
+		// Dominos": the series column says Baccano!, and the volume is still on the row for a person to read.
 		out.Title = stripped
 		apply(RuleStripSeries, true)
 	}
