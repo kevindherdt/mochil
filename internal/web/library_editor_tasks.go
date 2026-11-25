@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -124,10 +125,12 @@ func editorToolJob(tool string) (editorJob, bool) {
 // It is the one place that decides what "found" means, so the count in the panel, the number dismissed by
 // "discard the rest" and the rows the job wrote cannot drift apart:
 //
-//   - isbn counts a book whose file printed one clear ISBN. An unsure reading is a result, but not one the
-//     editor can fill in, so counting it would promise work that staging then refuses.
-//   - match counts a book with at least one candidate, clear or unsure, whether or not it is already linked:
-//     the finding is real either way and the row says which it is.
+//   - isbn counts a book whose file printed one clear ISBN **and** whose metadata does not carry one yet.
+//     An unsure reading is a result, but not one the editor can fill in, so counting it would promise work
+//     that staging then refuses; and a book already holding an ISBN is skipped by staging for the same
+//     reason, so counting it left the row claiming 1080 results after every one of them had been applied.
+//   - match counts a book with at least one candidate that is not linked yet. A linked book has its
+//     hardcover identifier and staging skips it, so counting it had the same fault as the ISBN row.
 //   - tidy has no stored results. Its proposals belong to the set of books the person selected, and are
 //     computed by POST /api/metadata/editor/tidy when the panel asks, so there is nothing here to count and
 //     no cheap helper to borrow; the row reports idle and 0 found rather than guessing at a number that
@@ -156,16 +159,27 @@ func (m *multiServer) taskFoundBooks(tool string, lib Library) []string {
 		book := &books[i]
 		switch tool {
 		case editorToolISBN:
-			if result, ok := m.isbnFound.Get(lib.ID, book.ID, book.Size, book.Modified); ok && result.Own != "" {
+			result, ok := m.isbnFound.Get(lib.ID, book.ID, book.Size, book.Modified)
+			if ok && result.Own != "" && !identifierHas(book.Identifiers, "isbn") {
 				found = append(found, book.ID)
 			}
 		case editorToolMatch:
-			if match, ok := m.matchFound.Get(lib.ID, book.ID, book.Size, book.Modified); ok && len(match.Candidates) > 0 {
+			match, ok := m.matchFound.Get(lib.ID, book.ID, book.Size, book.Modified)
+			if ok && len(match.Candidates) > 0 && !identifierHas(book.Identifiers, "hardcover") {
 				found = append(found, book.ID)
 			}
 		}
 	}
 	return found
+}
+
+// identifierHas reports whether a book's identifier list already carries a scheme ("isbn", "hardcover").
+//
+// It is what makes a row's count mean "still to do" rather than "ever found": both staging rules skip a book that
+// already has the value, so a count that ignored it never fell, and the panel kept offering work that was finished.
+func identifierHas(identifiers map[string]string, scheme string) bool {
+	value, ok := identifiers[scheme]
+	return ok && strings.TrimSpace(value) != ""
 }
 
 // editorTaskDismiss serves POST and DELETE on /api/metadata/editor/tasks/<tool>/dismiss.

@@ -282,3 +282,41 @@ func TestTheRowSaysWhenTheRunIsUnderWayAndWhenItEnded(t *testing.T) {
 		t.Fatal("the ISBN search gave the matches a state of their own")
 	}
 }
+
+// An answer that has been written is not work left to do. Staging skips a book that already carries the value, so a
+// count that ignored it never fell: the row kept offering 1080 ISBNs after every one of them had been applied.
+func TestAResultThatHasBeenWrittenStopsCountingAsWorkLeft(t *testing.T) {
+	server := taskServer(t)
+	seedTaskResults(t, server)
+	if found := tasksByTool(t, server, "books")["isbn"].Found; found != 2 {
+		t.Fatalf("isbn found = %d before any edit, want 2", found)
+	}
+
+	// The identifier the panel would write, written the way the panel writes it.
+	response := editorCall(server, http.MethodPost, "/api/metadata/editor/edit",
+		`{"library":"books","changes":{"a1":{"identifiers":"isbn:9780306406157"}}}`)
+	if response.Code != http.StatusOK {
+		t.Fatalf("edit = %d %s", response.Code, response.Body.String())
+	}
+
+	if found := tasksByTool(t, server, "books")["isbn"].Found; found != 1 {
+		t.Fatalf("isbn found = %d after the ISBN was written, want 1", found)
+	}
+}
+
+func TestAnIdentifierListIsReadByScheme(t *testing.T) {
+	for _, test := range []struct {
+		identifiers map[string]string
+		scheme      string
+		want        bool
+	}{
+		{map[string]string{"isbn": "9780306406157"}, "isbn", true},
+		{map[string]string{"isbn": "  "}, "isbn", false},
+		{map[string]string{"hardcover": "974285"}, "isbn", false},
+		{map[string]string{}, "isbn", false},
+	} {
+		if got := identifierHas(test.identifiers, test.scheme); got != test.want {
+			t.Errorf("identifierHas(%v, %q) = %v, want %v", test.identifiers, test.scheme, got, test.want)
+		}
+	}
+}

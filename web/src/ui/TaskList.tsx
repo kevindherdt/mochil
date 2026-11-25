@@ -35,8 +35,9 @@ export interface TaskRow {
 
 export interface TaskListProps {
   rows: TaskRow[];
-  /** A write is in flight: every row's actions wait rather than racing each other. */
-  busy: boolean;
+  /** The row whose action is in flight. Only that row's buttons dim: dimming all three made the panel flash on
+   *  every click, which read as the whole thing redrawing. */
+  busyTool?: string | undefined;
   onReview: (tool: string) => void;
   /** No books: "the rest of this run", which the server reads as all of them. */
   onDiscardRest: (tool: string, books: string[]) => void;
@@ -56,7 +57,7 @@ function ranClock(iso: string): string {
   return at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-export function TaskList({ rows, busy, onReview, onDiscardRest, onRestore, onRerun, problem }: TaskListProps) {
+export function TaskList({ rows, busyTool, onReview, onDiscardRest, onRestore, onRerun, problem }: TaskListProps) {
   return (
     <div className={styles.panel}>
       {problem !== undefined && (
@@ -75,6 +76,7 @@ export function TaskList({ rows, busy, onReview, onDiscardRest, onRestore, onRer
           {rows.map((row) => {
             const left = Math.max(0, row.found - row.dismissed);
             const running = row.state === "running";
+            const rowBusy = busyTool === row.tool;
             const clock = ranClock(row.ranAt);
             return (
               <li key={row.tool} className={styles.row}>
@@ -102,7 +104,7 @@ export function TaskList({ rows, busy, onReview, onDiscardRest, onRestore, onRer
                   <Button
                     variant="primary"
                     // Nothing left to review is not a failure, it is a finished answer: the button says so by being off.
-                    disabled={busy || running || (!row.preview && left === 0)}
+                    disabled={rowBusy || running || (!row.preview && left === 0)}
                     aria-label={`Review ${row.title}`}
                     title={
                       row.preview
@@ -120,7 +122,7 @@ export function TaskList({ rows, busy, onReview, onDiscardRest, onRestore, onRer
                   {!row.preview && (
                   <Button
                     variant="secondary"
-                    disabled={busy || running || left === 0}
+                    disabled={rowBusy || running || left === 0}
                     aria-label={`Discard the rest of ${row.title}`}
                     title="Put every remaining result of this task aside. Another tool's results for the same books stay."
                     onClick={() => onDiscardRest(row.tool, [])}
@@ -131,7 +133,7 @@ export function TaskList({ rows, busy, onReview, onDiscardRest, onRestore, onRer
                   {row.canRerun && (
                     <Button
                       variant="secondary"
-                      disabled={busy || running}
+                      disabled={rowBusy || running}
                       aria-label={`Run ${row.title} again`}
                       title="Start this tool again. It keeps running if this page closes."
                       onClick={() => onRerun(row.tool)}
@@ -142,7 +144,7 @@ export function TaskList({ rows, busy, onReview, onDiscardRest, onRestore, onRer
                   {row.dismissed > 0 && (
                     <Button
                       variant="secondary"
-                      disabled={busy}
+                      disabled={rowBusy}
                       aria-label={`Bring back ${row.title}`}
                       title="Bring back everything this task had put aside. The other tasks are untouched."
                       onClick={() => onRestore(row.tool)}

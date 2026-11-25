@@ -39,7 +39,8 @@ export function TasksPanel({
   });
   // Subscribed, not read once: a book discarded in the review panel must raise this row's count without a reload.
   const dismissals = useTaskDismissals(libraryId);
-  const [busy, setBusy] = useState(false);
+  // Which row is working, not whether anything is: see TaskList's busyTool.
+  const [busyTool, setBusyTool] = useState<string | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
 
   const rows: TaskRow[] = (query.data ?? []).map((task) => {
@@ -61,8 +62,8 @@ export function TasksPanel({
   });
 
   /** One request, then the counts again from the server: the local set is optimistic, the row is not. */
-  async function run(action: () => Promise<void>): Promise<void> {
-    setBusy(true);
+  async function run(tool: string, action: () => Promise<void>): Promise<void> {
+    setBusyTool(tool);
     setProblem(undefined);
     try {
       await action();
@@ -70,7 +71,7 @@ export function TasksPanel({
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That could not be done.");
     } finally {
-      setBusy(false);
+      setBusyTool(undefined);
     }
   }
 
@@ -81,11 +82,11 @@ export function TasksPanel({
   return (
     <TaskList
       rows={rows}
-      busy={busy}
+      busyTool={busyTool}
       problem={query.isError ? (query.error instanceof Error ? query.error.message : "The tasks could not be loaded.") : problem}
       onReview={(tool) => {
         const title = titleOf(tool);
-        setBusy(true);
+        setBusyTool(tool);
         setProblem(undefined);
         void (async () => {
           try {
@@ -94,24 +95,24 @@ export function TasksPanel({
           } catch (error) {
             setProblem(error instanceof Error ? error.message : `${title} could not be prepared.`);
           } finally {
-            setBusy(false);
+            setBusyTool(undefined);
           }
         })();
       }}
       onDiscardRest={(tool) => {
         // No books: the server reads an empty list as "everything this run found", which is what "the rest" means and
         // keeps a 251-row title run from travelling to the server as 251 ids.
-        void run(async () => {
+        void run(tool, async () => {
           await dismissBooks(libraryId, tool, []);
         });
       }}
       onRestore={(tool) => {
-        void run(async () => {
+        void run(tool, async () => {
           await restoreDismissals(libraryId, tool);
         });
       }}
       onRerun={(tool) => {
-        void run(async () => {
+        void run(tool, async () => {
           await onRerun(tool);
         });
       }}
