@@ -854,7 +854,10 @@ export function EditorScreen() {
                     setSelected([]);
                     setCursor({ row: 0, col: 0 });
                     setChanges({});
-                    setDismissed([]);
+                    // Dismissals are NOT cleared here any more. They are kept per library, so switching shelves already
+                    // shows the right answer for the shelf you land on — and clearing them here meant every reload (a
+                    // rebuild, a new tab) wiped the decision the person had just made, which is how the same 41 found
+                    // ISBNs kept coming back.
                     setMessage(undefined);
                     setUndoToken(undefined);
                     setScrollTop(0);
