@@ -101,7 +101,7 @@ fun MochilTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cine
         LocalReduceMotion provides chosen.reduceMotion,
         LocalEInkPalette provides (chosen.palette == AppPalette.EInk),
     ) {
-        MaterialTheme(colorScheme = colors, typography = if (cinema) TvTypography else Typography()) {
+        MaterialTheme(colorScheme = colors, typography = if (cinema) TvTypography else PhoneTypography) {
             // Every theme but e-ink wears a faint glow of its own accent, like the web; it sits over the screen and never takes touches.
             // The Box is unconditional on purpose: the glow used to be added by wrapping the content, so
             // crossing the e-ink boundary moved the content to a different call site, disposed the whole
@@ -183,6 +183,9 @@ fun AppPalette.swatch(dark: Boolean): Color = when (this) {
  * metres a 14sp caption is roughly 3.4mm of cap height, which is below the readable floor. Every TV
  * screen inherits this through MaterialTheme, so the ramp lives here rather than per screen.
  */
+/** Built once: the families load their font files on first use, and a theme change must not rebuild them. */
+private val PhoneTypography by lazy { mochilTypography() }
+
 private val TvTypography = Typography(
     displaySmall = TextStyle(fontSize = 44.sp, lineHeight = 46.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.5).sp),
     headlineMedium = TextStyle(fontSize = 36.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold),

@@ -108,6 +108,12 @@ android {
             jvmArgs("-Djava.io.tmpdir=$tmp")
         }
     }
+    // Screenshot goldens (src/test/screenshots) verify on a normal run; -PrecordGoldens=true rewrites them.
+    if (providers.gradleProperty("recordGoldens").orNull == "true") {
+        tasks.withType<Test>().configureEach {
+            systemProperty("mochil.goldens", "record")
+        }
+    }
     sourceSets.getByName("test").resources.directories.add(rootProject.file("../contracts").path)
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
