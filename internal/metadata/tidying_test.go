@@ -9,14 +9,13 @@ func TestATitleLeftWithASeparatorLosesItAndKeepsEverythingElse(t *testing.T) {
 	if !changed {
 		t.Fatal("a title starting with a dash was left alone")
 	}
-	// The dash goes, and then the series name that the title was repeating goes with it: the series column already says
-	// 86--EIGHTY-SIX and the position already says 1, so a title of "Volume 01" is the whole of what is particular to
-	// this book. Both rules are named, so either can be reverted on its own.
-	if result.Title != "Volume 01" {
-		t.Fatalf("title = %q, want the series name and the dash gone", result.Title)
+	// The dash goes — and that is all. This library's series and position are already right, so restructuring the title
+	// into "Volume 01" would trade a defect for a title that says less than the one it replaced.
+	if result.Title != "EIGHTY-SIX - Volume 01" {
+		t.Fatalf("title = %q, want only the dash gone", result.Title)
 	}
-	if result.Rules[0] != RuleStripSeparator || result.Rules[len(result.Rules)-1] != RuleStripSeries {
-		t.Fatalf("rules = %v, want %s first and %s last", result.Rules, RuleStripSeparator, RuleStripSeries)
+	if len(result.Rules) != 1 || result.Rules[0] != RuleStripSeparator {
+		t.Fatalf("rules = %v, want exactly %s", result.Rules, RuleStripSeparator)
 	}
 	if result.Unsure {
 		t.Fatal("stripping a separator is not a guess")
@@ -38,9 +37,22 @@ func TestASideStoryBecomesASubSeriesOfItsSeries(t *testing.T) {
 	if result.SeriesIndex == nil || *result.SeriesIndex != 2 {
 		t.Fatalf("volume = %v, want 2", result.SeriesIndex)
 	}
-	// Once the series and position carry the structure, the title is what is left of it.
-	if result.Title != "Volume 02" {
-		t.Fatalf("title = %q, want the volume on its own", result.Title)
+	if result.Title != "EIGHTY-SIX - Side Stories - Volume 02" {
+		t.Fatalf("title = %q, want only the separator gone", result.Title)
+	}
+}
+
+// When the name after the series carries the book's own title, that title is worth recovering — this is the case where
+// restructuring is a real gain rather than a rearrangement.
+func TestAPerBookTitleAfterTheVolumeIsRecovered(t *testing.T) {
+	result, _ := Tidy(TidyInput{Title: "Baccano! - Volume 04 - 1932 - Drugs & The Dominos", Series: "Baccano!", SeriesIndex: float64Ptr(4)})
+	if result.Title != "1932 - Drugs & The Dominos" {
+		t.Fatalf("title = %q, want the book's own title", result.Title)
+	}
+	// And a volume with no name of its own is left alone, because "Volume 10" is not a title.
+	quiet, changed := Tidy(TidyInput{Title: "Ascendance of a Bookworm - Volume 10", Series: "Ascendance of a Bookworm", SeriesIndex: float64Ptr(10)})
+	if changed || quiet.Title != "Ascendance of a Bookworm - Volume 10" {
+		t.Fatalf("changed=%v title=%q, want the title untouched", changed, quiet.Title)
 	}
 }
 

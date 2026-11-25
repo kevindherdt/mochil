@@ -68,6 +68,10 @@ var (
 	tidySpaces = regexp.MustCompile(`\s{2,}`)
 	// A space that should not be there before punctuation: "Vol . 2", "Title : subtitle".
 	tidyBeforePunctuation = regexp.MustCompile(`\s+([,.;:!?])`)
+	// A volume marker at the very front of what is left after the series name: "Volume 04 - 1932 - Drugs & The Dominos".
+	tidyLeadingVolume = regexp.MustCompile(`(?i)^(?:v(?:ol(?:ume)?)?\.?|book)\s*\d+(?:\.\d+)?\b[\s\-–—:;,._]*`)
+	// …and whether what is left is nothing but that marker.
+	tidyOnlyVolume = regexp.MustCompile(`(?i)^(?:v(?:ol(?:ume)?)?\.?|book|#)?\s*\d+(?:\.\d+)?$`)
 	// The number a stylised series name leads with: "86--eighty-six" → "eighty-six".
 	seriesLeadingNumber = regexp.MustCompile(`^\d+(?:\s*-+\s*|\s+)`)
 )
@@ -113,15 +117,22 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 		if found {
 			switch {
 			case out.Series == "" && before != "" && !isBareNumber(before):
-				// No series yet and the name before the marker reads like one: this row is a volume of it.
+				// No series yet and the name before the marker reads like one: this row is a volume of it. The title only
+				// changes when there is a per-book name after the marker; otherwise it keeps the words the row already has,
+				// because "Volume 10" and the bare series name are both worse titles than the one being replaced.
 				out.Series = before
 				out.SeriesIndex = index
-				out.Title = firstNonEmpty(rest, before)
+				if rest != "" {
+					out.Title = rest
+				}
 				apply(RuleSplitVolume, true)
 			case out.Series != "" && sameName(before, out.Series):
-				// The title repeats its own series and then says which volume it is.
+				// The title repeats its own series and then says which volume it is: take the position, and the name after
+				// the marker only when one is there.
 				out.SeriesIndex = index
-				out.Title = firstNonEmpty(rest, out.Series)
+				if rest != "" {
+					out.Title = rest
+				}
 				apply(RuleSplitVolume, true)
 			case out.Series != "" && hasNamePrefix(before, out.Series):
 				// "86--EIGHTY-SIX - Side Stories - Volume 02": the extra part names a sub-series. The title keeps its
@@ -135,6 +146,10 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 	}
 
 	// 6. A title that repeats the series name it already sits in — repeatedly, because a bad import can repeat it twice.
+	//
+	// Only when a real per-book title is left behind. "86--EIGHTY-SIX - Volume 02" in a library where the series and the
+	// position are already correct would become "Volume 02": tidier, and worse — the title of a volume with no name of
+	// its own is not the word "Volume". The separator rule has already taken the dash off, and that was the defect.
 	for pass := 0; pass < 3; pass++ {
 		if out.Series == "" {
 			break
@@ -142,6 +157,13 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 		stripped, changed := stripLeadingName(out.Title, out.Series)
 		if !changed {
 			break
+		}
+		// "Baccano! - Volume 04 - 1932 - Drugs & The Dominos": once the series is off, the volume words are redundant
+		// too, and what is left is the book's own title.
+		if trimmed := strings.Trim(tidyLeadingVolume.ReplaceAllString(stripped, ""), tidyEdgeSeparators); trimmed != "" {
+			stripped = trimmed
+		} else if onlyVolume(stripped) {
+			break // nothing but "Volume 02" would remain: keep the title as it is
 		}
 		out.Title = stripped
 		apply(RuleStripSeries, true)
@@ -159,7 +181,33 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 		out.Title = in.Title
 		out.Unsure = true
 	}
-	return out, len(out.Rules) > 0
+	// "Changed" is the difference from the input, not whether a rule ran: a rule that recognised a volume marker already
+	// reflected in the row's own position has changed nothing, and counting it would put thousands of no-op rows in front
+	// of someone reviewing a diff.
+	changed := out.Title != in.Title || out.Series != in.Series || indexText(out.SeriesIndex) != indexText(in.SeriesIndex) || !sameStrings(out.Authors, in.Authors)
+	if !changed {
+		out.Rules = nil
+	}
+	return out, changed
+}
+
+func indexText(index *float64) string {
+	if index == nil {
+		return ""
+	}
+	return strconv.FormatFloat(*index, 'f', -1, 64)
+}
+
+func sameStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // splitVolumeMarker finds the last "Volume N"-style marker in a title and returns what is before it, the number, and
@@ -266,6 +314,11 @@ func seriesCore(name string) string {
 }
 
 // isBareNumber reports whether the text before a marker is just a number — "1984 - Volume 1" names no series.
+// onlyVolume reports whether a title is nothing but a volume marker — "Volume 02", "Vol. 2", "Book 3", "07".
+func onlyVolume(value string) bool {
+	return tidyOnlyVolume.MatchString(strings.Trim(strings.TrimSpace(value), tidyEdgeSeparators))
+}
+
 func isBareNumber(value string) bool {
 	_, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
 	return err == nil
