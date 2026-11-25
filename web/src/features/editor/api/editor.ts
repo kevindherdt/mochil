@@ -639,6 +639,25 @@ export function isbnOf(book: EditorBook): string {
 
 /** What taking a certain match does to one book: fill the fields it has nothing in, and add the link. Never replaces a
  *  value the book already says — that is the difference between "Use matches" and rewriting metadata. */
+/**
+ * A blurb without the recap marker the publisher leaves at its front.
+ *
+ * Proposals sometimes arrive as "(Volume 6)Accelerator has killed thousands of Sisters…" on the volume 7 record: the text
+ * itself is the right book's, but it opens by naming the volume it follows, which reads as a mismatch on a row that says
+ * "Volume 07". The marker is stripped only when it names a volume other than this book's own, so a blurb that really is
+ * about its own volume keeps whatever it says.
+ */
+function blurbFor(book: EditorBook, overview: string): string {
+  const marker = /^\s*\(?\s*(?:volume|vol\.?|tome|book)\s*0*(\d+(?:\.\d+)?)\s*\)?\s*[:.\u2014-]?\s*/i.exec(overview);
+  if (marker === null) return overview;
+  const named = Number(marker[1]);
+  const own = book.seriesIndex;
+  if (own !== undefined && Number.isFinite(own) && Math.abs(named - own) < 0.01) return overview;
+  const rest = overview.slice(marker[0].length).trim();
+  // Only when something is left: a blurb that is nothing but the marker is not ours to empty.
+  return rest === "" ? overview : rest;
+}
+
 export function matchFill(book: EditorBook, editable: readonly EditorField[]): Partial<Record<EditorField, string>> {
   const match = book.match;
   if (match === undefined || !book.matchClear) return {};
@@ -650,7 +669,7 @@ export function matchFill(book: EditorBook, editable: readonly EditorField[]): P
   take("title", book.title, match.title);
   take("authors", book.authors.join(" & "), match.authors.join(" & "));
   take("published", yearOf(book.published), match.year > 0 ? String(match.year) : "");
-  take("description", book.description, match.overview);
+  take("description", book.description, match.overview === "" ? "" : blurbFor(book, match.overview));
   if (editable.includes("identifiers") && match.providerId !== "" && /hardcover/i.test(match.provider)) {
     const identifiers = identifierWith(book.identifiers, "hardcover", match.providerId);
     if (identifiers !== book.identifiers) fields.identifiers = identifiers;
