@@ -102,7 +102,9 @@ export function TaskList({ rows, busyTool, onReview, onDiscardRest, onRestore, o
                 </div>
                 <Inline gap={8} align="center">
                   <Button
-                    variant="primary"
+                    // Secondary, not primary. A primary button on all three rows made an idle panel look like three things
+                    // waiting to be reviewed — the counts say that, the colour should not.
+                    variant="secondary"
                     // Nothing left to review is not a failure, it is a finished answer: the button says so by being off.
                     disabled={rowBusy || running || (!row.preview && left === 0)}
                     aria-label={`Review ${row.title}`}
@@ -117,7 +119,7 @@ export function TaskList({ rows, busyTool, onReview, onDiscardRest, onRestore, o
                     }
                     onClick={() => onReview(row.tool)}
                   >
-                    Review
+                    {row.preview ? "Review" : `Review ${left}`}
                   </Button>
                   {/* A preview tool has nothing to discard until its answer has been looked at, and then the discards are
                       per book in the review panel. Offering the action here would promise something it cannot do. */}
