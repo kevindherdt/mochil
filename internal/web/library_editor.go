@@ -204,9 +204,6 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	// 5 400) for a caller that edits nothing. Rows point into the copy the wrapper makes, never into the cache.
 	books := publishedBooks(lib.Store)
 	issues, facts := editorIssues(books), m.hardcoverFacts()
-	for index, book := range books {
-		issues[index] = append(issues[index], m.findingIssues(lib, book, facts)...)
-	}
 	custom := map[string]map[string]string{}
 	if m.customColumns != nil {
 		custom = m.customColumns.Library(lib.ID)
@@ -221,12 +218,16 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 		_, edited := m.metadataOverrides.Get(lib.ID, book.ID)
 		row := editorRow{ID: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Series: book.Series, SeriesIndex: book.SeriesIndex, Format: book.Format, Tags: append([]string{}, book.Tags...), Publisher: book.Publisher, Published: book.Published, Language: book.Language,
 			Rating: float64(book.Rating) / 2, Description: book.Description, Identifiers: editorIdentifiers(book.Identifiers), TitleSort: book.TitleSort, AuthorSort: strings.Join(book.AuthorSort, " & "),
-			Path: book.Path, Edited: edited, Issues: issues[i], Custom: custom[book.ID], book: &books[i]}
-		m.addFindings(&row, lib, book, facts)
+			Path: book.Path, Edited: edited, Custom: custom[book.ID], book: &books[i]}
 		row.Collections = append([]string{}, inCollections.names[book.ID]...)
 		if within != "" && !inCollections.books[within][book.ID] {
 			continue
 		}
+		// Everything the background tools know about this book, read once and shared between the badges and the row's
+		// own fields. Read after the collection filter so that a book the request drops costs no lookup at all.
+		found := m.findings(lib, book, facts)
+		row.Issues = found.badges(issues[i], book)
+		found.apply(&row)
 		if stats, counted := m.editorCounts(lib.ID, book); counted {
 			row.Words, row.Pages = stats.Words, stats.Pages
 		}
