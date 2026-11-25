@@ -62,33 +62,34 @@ type editorRow struct {
 	book *catalog.Book
 }
 
-// editorIssues names what a person should look at on each book. Duplicates need the whole library, so they are found
-// first.
-func editorIssues(books []catalog.Book) map[string][]string {
-	issues := map[string][]string{}
-	seen := map[string][]string{}
-	for _, book := range books {
+// editorIssues names what a person should look at on each book, one entry per book in the order given. Duplicates
+// need the whole library, so they come first. The result is indexed rather than keyed by book id: the caller builds
+// a row from each book anyway, so the id map bought 5 400 inserts and 13 000 hashes of a value the loop already had.
+func editorIssues(books []catalog.Book) [][]string {
+	issues := make([][]string, len(books))
+	seen := map[string][]int{}
+	for index, book := range books {
 		if book.Series != "" && book.SeriesIndex != nil {
 			key := strings.ToLower(book.Series) + "\x00" + strconv.FormatFloat(*book.SeriesIndex, 'f', -1, 64)
-			seen[key] = append(seen[key], book.ID)
+			seen[key] = append(seen[key], index)
 		}
 	}
-	for _, ids := range seen {
-		if len(ids) > 1 {
-			for _, id := range ids {
-				issues[id] = append(issues[id], "duplicate")
+	for _, indexes := range seen {
+		if len(indexes) > 1 {
+			for _, index := range indexes {
+				issues[index] = append(issues[index], "duplicate")
 			}
 		}
 	}
-	for _, book := range books {
+	for index, book := range books {
 		if len(book.Authors) == 0 || strings.EqualFold(strings.TrimSpace(book.Authors[0]), "unknown") {
-			issues[book.ID] = append(issues[book.ID], "no_author")
+			issues[index] = append(issues[index], "no_author")
 		}
 		if book.Series != "" && book.SeriesIndex == nil {
-			issues[book.ID] = append(issues[book.ID], "no_number")
+			issues[index] = append(issues[index], "no_number")
 		}
 		if strings.Contains(strings.ToLower(book.Title), "side stor") {
-			issues[book.ID] = append(issues[book.ID], "side_story")
+			issues[index] = append(issues[index], "side_story")
 		}
 	}
 	return issues
@@ -199,10 +200,12 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	books := lib.Store.Books()
+	// Snapshot, not Books: this request only reads, and Books deep-copies every book (16 000 allocations for
+	// 5 400) for a caller that edits nothing. Rows point into the copy the wrapper makes, never into the cache.
+	books := publishedBooks(lib.Store)
 	issues, facts := editorIssues(books), m.hardcoverFacts()
-	for _, book := range books {
-		issues[book.ID] = append(issues[book.ID], m.findingIssues(lib, book, facts)...)
+	for index, book := range books {
+		issues[index] = append(issues[index], m.findingIssues(lib, book, facts)...)
 	}
 	custom := map[string]map[string]string{}
 	if m.customColumns != nil {
@@ -218,7 +221,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 		_, edited := m.metadataOverrides.Get(lib.ID, book.ID)
 		row := editorRow{ID: book.ID, Title: book.Title, Authors: append([]string{}, book.Authors...), Series: book.Series, SeriesIndex: book.SeriesIndex, Format: book.Format, Tags: append([]string{}, book.Tags...), Publisher: book.Publisher, Published: book.Published, Language: book.Language,
 			Rating: float64(book.Rating) / 2, Description: book.Description, Identifiers: editorIdentifiers(book.Identifiers), TitleSort: book.TitleSort, AuthorSort: strings.Join(book.AuthorSort, " & "),
-			Path: book.Path, Edited: edited, Issues: issues[book.ID], Custom: custom[book.ID], book: &books[i]}
+			Path: book.Path, Edited: edited, Issues: issues[i], Custom: custom[book.ID], book: &books[i]}
 		m.addFindings(&row, lib, book, facts)
 		row.Collections = append([]string{}, inCollections.names[book.ID]...)
 		if within != "" && !inCollections.books[within][book.ID] {
