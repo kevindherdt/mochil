@@ -532,6 +532,21 @@ export function EditorScreen() {
     setAnchor(book.id);
   }, [anchor, books]);
 
+  /**
+   * Splits a staged set into requests the server will accept. One request carries at most EDITOR_MAXIMUM_EDITS books;
+   * sending more is refused outright, which is how a 2 859-book review ended with a message and no panel.
+   */
+  function batchesOf(all: EditorChanges, size: number): EditorChanges[] {
+    const ids = Object.keys(all);
+    const out: EditorChanges[] = [];
+    for (let start = 0; start < ids.length; start += size) {
+      const batch: EditorChanges = {};
+      for (const id of ids.slice(start, start + size)) batch[id] = all[id] ?? {};
+      out.push(batch);
+    }
+    return out;
+  }
+
   /** A server preview with each change labelled by the tool that proposed it — the panel's "From Find ISBNs". */
   function labelled(preview: EditorChange[], from: EditorSources): EditorChange[] {
     return preview.map((change) => {
@@ -574,8 +589,15 @@ export function EditorScreen() {
     setMessage(undefined);
     try {
       setActiveTask(tool);
-      // No resets here: a reset is "forget every Mochil edit of this book", which is a bulk-edit decision, not a tool's.
-      setPreview(labelled(await previewChanges(libraryId, subset, []), tagged));
+      // The preview is asked for in batches, because one request carries at most EDITOR_MAXIMUM_EDITS books and a tool
+      // that found 2 859 would otherwise be answered with "Edit between 1 and 2000 books at a time" — the row said
+      // Review, the review never opened, and nothing on screen explained why.
+      const rows: EditorChange[] = [];
+      for (const batch of batchesOf(subset, EDITOR_MAXIMUM_EDITS)) {
+        // No resets here: a reset is "forget every Mochil edit of this book", which is a bulk-edit decision, not a tool's.
+        rows.push(...labelled(await previewChanges(libraryId, batch, []), tagged));
+      }
+      setPreview(rows);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Those changes could not be checked.");
     } finally {
@@ -591,15 +613,28 @@ export function EditorScreen() {
     setBusy(true);
     setMessage(undefined);
     try {
-      const result = await applyChanges(libraryId, applying, applyingResets);
+      // Batched for the same reason the preview is: the server saves at most EDITOR_MAXIMUM_EDITS books per request.
+      // Resets ride on the first batch — they are a whole-book decision, not a per-batch one.
+      let changed = 0;
+      let undo = "";
+      let batches = 0;
+      for (const batch of batchesOf(applying, EDITOR_MAXIMUM_EDITS)) {
+        const result = await applyChanges(libraryId, batch, batches === 0 ? applyingResets : []);
+        changed += result.changed;
+        undo = result.undo || undo;
+        batches += 1;
+      }
       setPreview(undefined);
       setChanges((current) => withoutChanges(current, applying));
       setSources((current) => withoutSources(current, applying));
       if (activeTask === undefined) setResets([]);
       setActiveTask(undefined);
       setSelected([]);
-      setUndoToken(result.undo);
-      setMessage(`Saved ${result.changed} ${result.changed === 1 ? "change" : "changes"}.`);
+      setUndoToken(undo);
+      setMessage(
+        `Saved ${changed} ${changed === 1 ? "change" : "changes"}` +
+          (batches > 1 ? ` in ${batches} batches; undo covers the last one.` : "."),
+      );
       await all.refetch();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Those changes could not be saved.");

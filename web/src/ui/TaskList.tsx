@@ -109,9 +109,11 @@ export function TaskList({ rows, busyTool, onReview, onDiscardRest, onRestore, o
                     title={
                       row.preview
                         ? `Work out what ${row.title} would change.`
-                        : left === 0
-                          ? "Everything this run found has been discarded."
-                          : `Review what is left of ${row.title}.`
+                        : row.found === 0
+                          ? `Nothing found yet: run ${row.title} first.`
+                          : left === 0
+                            ? "Everything this run found has been discarded."
+                            : `Review what is left of ${row.title}.`
                     }
                     onClick={() => onReview(row.tool)}
                   >
