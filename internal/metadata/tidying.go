@@ -158,12 +158,13 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 		if !changed {
 			break
 		}
+		if onlyVolume(stripped) {
+			break // "Volume 02" or "Complete" is all that would remain: keep the title as it is
+		}
 		// "Baccano! - Volume 04 - 1932 - Drugs & The Dominos": once the series is off, the volume words are redundant
 		// too, and what is left is the book's own title.
 		if trimmed := strings.Trim(tidyLeadingVolume.ReplaceAllString(stripped, ""), tidyEdgeSeparators); trimmed != "" {
 			stripped = trimmed
-		} else if onlyVolume(stripped) {
-			break // nothing but "Volume 02" would remain: keep the title as it is
 		}
 		out.Title = stripped
 		apply(RuleStripSeries, true)
@@ -314,9 +315,32 @@ func seriesCore(name string) string {
 }
 
 // isBareNumber reports whether the text before a marker is just a number — "1984 - Volume 1" names no series.
-// onlyVolume reports whether a title is nothing but a volume marker — "Volume 02", "Vol. 2", "Book 3", "07".
+// onlyVolume reports whether what is left after a title's series name is nothing worth keeping as a title: a bare volume
+// marker ("Volume 02", "Vol. 2", "Book 3", "07"), or a status word a release group appended
+// ("As The Villainess, I Reject These Happy-Bad Endings! - Complete" must not become a book called "Complete").
 func onlyVolume(value string) bool {
-	return tidyOnlyVolume.MatchString(strings.Trim(strings.TrimSpace(value), tidyEdgeSeparators))
+	trimmed := strings.Trim(strings.TrimSpace(value), tidyEdgeSeparators)
+	if tidyOnlyVolume.MatchString(trimmed) {
+		return true
+	}
+	words := strings.Fields(strings.ToLower(trimmed))
+	if len(words) == 0 || len(words) > 3 {
+		return false
+	}
+	for _, word := range words {
+		if !tidyFillerWords[word] {
+			return false
+		}
+	}
+	return true
+}
+
+// tidyFillerWords are the words a filename appends instead of a title. They are never a book's name, so a rule that
+// would leave one of them as the title leaves the title alone instead.
+var tidyFillerWords = map[string]bool{
+	"complete": true, "completed": true, "omnibus": true, "extra": true, "extras": true,
+	"bonus": true, "special": true, "edition": true, "full": true, "unabridged": true,
+	"collection": true, "anthology": true, "box": true, "set": true, "retail": true,
 }
 
 func isBareNumber(value string) bool {

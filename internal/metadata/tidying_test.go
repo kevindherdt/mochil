@@ -56,6 +56,17 @@ func TestAPerBookTitleAfterTheVolumeIsRecovered(t *testing.T) {
 	}
 }
 
+// A filename tag is not a title: stripping the series prefix must not leave "Complete" behind as the book's name.
+func TestAStatusWordIsNotATitle(t *testing.T) {
+	result, changed := Tidy(TidyInput{
+		Title:  "As The Villainess, I Reject These Happy-Bad Endings! - Complete",
+		Series: "As The Villainess, I Reject These Happy-Bad Endings!",
+	})
+	if changed || result.Title != "As The Villainess, I Reject These Happy-Bad Endings! - Complete" {
+		t.Fatalf("changed=%v title=%q, want the title untouched", changed, result.Title)
+	}
+}
+
 func TestAVolumeOfANoSuchSeriesNamesTheSeries(t *testing.T) {
 	result, _ := Tidy(TidyInput{Title: "Dune - Volume 3"})
 	if result.Series != "Dune" || result.SeriesIndex == nil || *result.SeriesIndex != 3 {
