@@ -23,7 +23,9 @@ func hardcoverMatchKey(library string) string { return "hardcover-match:" + libr
 // editor now uses — series and its position arrived in version 2 — and there is no way to tell "Hardcover does not know
 // the series" from "this was looked up before we asked". Such a finding is refreshed on the next run rather than shown
 // as if it were complete.
-const matchFindingVersion = 2
+// Bumped to 3 when the bulk recorder started keeping the blurb. Findings written by version 2 are clear and stored,
+// so without this every book looked up before would keep its empty description for ever.
+const matchFindingVersion = 3
 
 // bulkMatch is what looking a book up on Hardcover found. It is only a finding: nothing is applied to the book until
 // the person takes it, and the lookup is kept for as long as the book's file stays the same.
@@ -144,7 +146,7 @@ func titleMatch(ctx context.Context, h *enrichment.Hardcover, book catalog.Book)
 	}
 	candidates := make([]matchCandidate, 0, len(results))
 	for _, result := range results {
-		candidates = append(candidates, matchCandidate{Suggestion: result, Score: matchScore(book.Title, book.Authors, result)})
+		candidates = append(candidates, matchCandidate{Suggestion: result, Overview: result.Overview, Score: matchScore(book.Title, book.Authors, result)})
 	}
 	position := 0.0
 	if book.SeriesIndex != nil {
@@ -218,7 +220,10 @@ var matchJob = editorJob{
 			}
 			for i, book := range batch {
 				if hit, ok := found[wanted[i]]; ok {
-					record(book, bulkMatch{How: "isbn", ISBN: wanted[i], Clear: true, Candidates: []matchCandidate{{Suggestion: hit, Score: 1}}})
+					// The blurb travels with the finding. matchCandidate has its own Overview field that shadows the
+					// suggestion's, so leaving it out wrote "overview":"" to disk: the provider had sent the description
+					// and every later review offered nothing for it.
+					record(book, bulkMatch{How: "isbn", ISBN: wanted[i], Clear: true, Candidates: []matchCandidate{{Suggestion: hit, Overview: hit.Overview, Score: 1}}})
 					byISBN++
 				} else {
 					byName = append(byName, book) // Hardcover does not know that edition: fall back to the title
@@ -257,6 +262,12 @@ var matchJob = editorJob{
 		}
 		if err := store.Save(); err != nil {
 			return "", errFindingsNotSaved
+		}
+		// "Looked up 0 books" for a selection that is entirely cached reads as "found nothing", which is the opposite of
+		// what happened: those books already have their match stored. Say so.
+		if done == 0 && skipped == len(books) && len(books) > 0 {
+			return "Nothing to look up: all " + strconv.Itoa(skipped) + " selected books already have their Hardcover match stored. " +
+				"Pick different books, or re-run after changing their title, authors, series or ISBN.", nil
 		}
 		message := "Looked up " + strconv.Itoa(done) + " books: " + strconv.Itoa(byISBN) + " by ISBN, " + strconv.Itoa(byTitle) + " clear by title, " + strconv.Itoa(unsure) + " unsure, " + strconv.Itoa(none) + " with no match"
 		if failed > 0 {
