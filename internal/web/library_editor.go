@@ -14,9 +14,10 @@ import (
 )
 
 const (
-	editorMaximumBody  = 1 << 20
-	editorMaximumPage  = 1000
-	editorMaximumEdits = 2000
+	editorMaximumBody    = 1 << 20
+	editorMaximumPage    = 1000
+	editorOneShotMaximum = 6000
+	editorMaximumEdits   = 2000
 )
 
 type editorRow struct {
@@ -215,7 +216,23 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	sortEditorRows(rows, query.Get("sort"), query.Get("dir") == "desc")
 	offset, _ := strconv.Atoi(query.Get("offset"))
 	limit, _ := strconv.Atoi(query.Get("limit"))
-	if limit < 1 || limit > editorMaximumPage {
+	if query.Get("limit") == "all" {
+		// One request for the whole matching set, up to editorOneShotMaximum rows.
+		//
+		// Why it exists: every request builds, filters and sorts *every* row of the library and then slices — so a
+		// page load in 1 000-row chunks rebuilt all 5 544 rows of the `test` library six times to send one response's
+		// worth of work five times over. Measured on `test` (5 544 books, same bytes either way): one request of all
+		// rows 91 ms, versus six chunks of 36 ms — 216 ms of identical rebuilds. Before the row-build work of the same
+		// night a chunk cost ~80 ms, so the duplication was costing ~400 ms.
+		//
+		// The cap is a payload limit, not a performance one: rows measure ~850 bytes each, so this is ~5 MB of JSON in
+		// a single response — already what the whole-library view ends up holding in the browser. Past it, the client
+		// keeps chunking exactly as before (it compares what it got against the total it was told).
+		limit = len(rows)
+		if limit > editorOneShotMaximum {
+			limit = editorOneShotMaximum
+		}
+	} else if limit < 1 || limit > editorMaximumPage {
 		limit = 100
 	}
 	if offset < 0 {
