@@ -143,30 +143,6 @@ func Tidy(in TidyInput) (TidyResult, bool) {
 		}
 	}
 
-	// 6. A title that repeats the series name it already sits in — repeatedly, because a bad import can repeat it twice.
-	//
-	// Only when a real per-book title is left behind. "86--EIGHTY-SIX - Volume 02" in a library where the series and the
-	// position are already correct would become "Volume 02": tidier, and worse — the title of a volume with no name of
-	// its own is not the word "Volume". The separator rule has already taken the dash off, and that was the defect.
-	for pass := 0; pass < 1; pass++ {
-		if out.Series == "" {
-			break
-		}
-		stripped, changed := stripLeadingName(out.Title, out.Series)
-		if !changed {
-			break
-		}
-		if onlyVolume(stripped) {
-			break // "Volume 02" or "Complete" is all that would remain: keep the title as it is
-		}
-		// The volume marker stays. Kevin: keeping "Volume 04" in the title is the only way to tell which book in a
-		// series this is when the row's own series position is missing or wrong — so the rule takes the series name off
-		// and nothing else. "Baccano! - Volume 04 - 1932 - Drugs & The Dominos" becomes "Volume 04 - 1932 - Drugs & The
-		// Dominos": the series column says Baccano!, and the volume is still on the row for a person to read.
-		out.Title = stripped
-		apply(RuleStripSeries, true)
-	}
-
 	// 7. Authors: separators left by the same split, blanks, repeats, and "Unknown" next to a real name.
 	if cleaned, changed := tidyAuthors(out.Authors); changed {
 		out.Authors = cleaned

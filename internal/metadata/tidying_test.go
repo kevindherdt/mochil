@@ -48,11 +48,12 @@ func TestASideStoryBecomesASubSeriesOfItsSeries(t *testing.T) {
 // When the name after the series carries the book's own title, that title is worth recovering — this is the case where
 // restructuring is a real gain rather than a rearrangement.
 func TestAPerBookTitleAfterTheVolumeIsRecovered(t *testing.T) {
-	// The volume stays in the title on purpose: it is how a person recognises which book in the series this is when the
-	// position is missing or wrong, which happens more often than either of us would like.
-	result, _ := Tidy(TidyInput{Title: "Baccano! - Volume 04 - 1932 - Drugs & The Dominos", Series: "Baccano!", SeriesIndex: float64Ptr(4)})
-	if result.Title != "Volume 04 - 1932 - Drugs & The Dominos" {
-		t.Fatalf("title = %q, want the series name gone and the volume kept", result.Title)
+	// A complete title is left complete. Kevin, twice: the volume has to stay (it is how a book is recognised when the
+	// position is wrong) and he does not want the series name taken off either — the title he has is the title he wants,
+	// and the only work is removing junk from it.
+	result, changed := Tidy(TidyInput{Title: "Baccano! - Volume 04 - 1932 - Drugs & The Dominos", Series: "Baccano!", SeriesIndex: float64Ptr(4)})
+	if changed || result.Title != "Baccano! - Volume 04 - 1932 - Drugs & The Dominos" {
+		t.Fatalf("changed=%v title=%q, want the title untouched", changed, result.Title)
 	}
 	// And a volume with no name of its own is left alone, because "Volume 10" is not a title.
 	quiet, changed := Tidy(TidyInput{Title: "Ascendance of a Bookworm - Volume 10", Series: "Ascendance of a Bookworm", SeriesIndex: float64Ptr(10)})
@@ -77,8 +78,10 @@ func TestTheSecondIterationOfRealRows(t *testing.T) {
 		}
 	}
 	// The series name inside a longer title is not a prefix to remove.
-	if got, _ := Tidy(TidyInput{Title: "Boogiepop - Volume 05 - Boogiepop Overdrive - The King of Distortion", Series: "Boogiepop"}); got.Title != "Volume 05 - Boogiepop Overdrive - The King of Distortion" {
-		t.Errorf("title = %q, want the series gone, the volume kept, and the book's own title intact", got.Title)
+	// It may gain a series position (which is information, not a rewrite); the title itself stays exactly as written.
+	title := "Boogiepop - Volume 05 - Boogiepop Overdrive - The King of Distortion"
+	if got, _ := Tidy(TidyInput{Title: title, Series: "Boogiepop"}); got.Title != title {
+		t.Errorf("title = %q, want it left exactly as it is", got.Title)
 	}
 	// Initials keep their period.
 	if got, _ := Tidy(TidyInput{Title: "Semantic Error", Authors: []string{"Soori J.", "Angy"}}); strings.Join(got.Authors, "/") != "Soori J./Angy" {
@@ -125,13 +128,12 @@ func TestSpacesAndRepeatedNamesAreCollapsed(t *testing.T) {
 		t.Fatalf("title = %q, want the doubled spaces collapsed", result.Title)
 	}
 
-	result, _ = Tidy(TidyInput{Title: "Dune - Dune Messiah", Series: "Dune"})
-	if result.Title != "Dune Messiah" {
-		t.Fatalf("title = %q, want the repeated series name taken off the front", result.Title)
-	}
-	// But a space or a comma is not a break: these are single titles with the series name inside them, and stripping
-	// there invented "and the Order of the Phoenix" and "the Little Girl at the Window - The Sequel".
-	for _, title := range []string{"Harry Potter and the Order of the Phoenix", "Totto-chan, the Little Girl at the Window - The Sequel"} {
+	// No title is cut down at all now — not to its volume, not past a repeated series name. These all stay as they are.
+	for _, title := range []string{
+		"Dune - Dune Messiah",
+		"Harry Potter and the Order of the Phoenix",
+		"Totto-chan, the Little Girl at the Window - The Sequel",
+	} {
 		if kept, changed := Tidy(TidyInput{Title: title, Series: strings.SplitN(title, " ", 2)[0]}); changed {
 			t.Errorf("%q was cut to %q", title, kept.Title)
 		}
