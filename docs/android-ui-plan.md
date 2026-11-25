@@ -1,0 +1,165 @@
+# Android phone UI: matching the new web app
+
+**Status: APPROVED 25 Nov 2026 (Kevin: "go"). Facts checked against the tree that day. Gate G-PHONE closed No-go.**
+Visual spec: `docs/ui-overhaul-plan.md` + the mobile mock-ups. Reference implementation: `web/` (served at `/`).
+Master plan: `docs/rewrite-plan.md` §7. Scope: the connected phone/tablet shell (`ui/AppShell.kt`). The no-server
+shell (`LocalFirstApp.kt`) gets the new components but keeps its own layout. TV (B8) comes after, in a separate pass. Readers
+keep their own chrome except for the settings sheet (step 6).
+
+Each step below gets its own TDD implementation plan (`superpowers:writing-plans`) when it starts. This file fixes
+*what* and *in what order*; it is not that plan.
+
+## Decision first: G-PHONE (web app in a native shell) or Compose
+
+**Recommendation: record G-PHONE as No-go now, without running the one-week spike, and restyle Compose.** The app
+does things the web app cannot host:
+- no-server mode: `LocalFirstApp`, with a device folder, third-party OPDS and WebDAV sources
+- offline books, music and wiki
+- native EPUB, comic and PDF readers
+- on-device narration and read-along
+
+The gate's bridge list in `rewrite-plan.md` §7 covers none of no-server mode. A shell would therefore still carry a
+second, native UI inside the app, which is the outcome the gate exists to prevent.
+
+**Cost:** the phone stays a second implementation of the design. Three things keep it honest: the tokens (now
+including sizes and type) generated into Kotlin, `design/components.md`, and screenshot goldens.
+
+**If you want the single-codebase path instead,** the spike has to come first and this plan waits. A Go would throw
+away the restyled phone screens; only the theme and the components carry over to TV. (Draft v1 said the restyle survives
+either outcome. It does not.)
+
+## What exists today (verified)
+
+| Area | State | Gap to the web |
+|---|---|---|
+| Colours | `Theme.kt` reads `GeneratedTokens` for Ember, Tide, Magenta Cream, E-ink, the web's four canonical themes | Default differs: app Ember, web Tide (`meta.reference_theme: kiln`) |
+| Sizes, type, radius | `GeneratedTokens.kt` holds colours only. Phone uses Material's default `Typography()` and Roboto. About 900 literal `.dp` and 25 `Color(0x…)` in 80 phone UI files | Web uses the `space`/`radius`/`fontSize`/`chrome` tokens, Source Sans (UI) and Newsreader (display) |
+| Navigation | **No dock.** Compact = a top `MobileLibraryRail` dropdown (Home, libraries, Collections, Sources, chat, Settings); mini player as `Scaffold.bottomBar`. ≥840dp = `PermanentNavigationDrawer` | Web dock: `Library · Discover · AI · Notes · Settings`, with AI only when the chat module exists. Editor is desktop-sidebar only. `/` redirects to `/library` |
+| Home | `DashboardScreen`: continue reading/listening/watching + parked rows | Web Discover = the same three rails + **Recently added** (`?sort=recent`) |
+| Book card | Still has `CardTagPill` and an accent series line under the title | Web (22 Nov ruling): no pill; kind icon on the cover, `Vol. N` plate, headphones badge, bar/check. *v1 called this done. It isn't* |
+| Video card | `VideoItem` does not parse `video_streams[].height` or `direct_play`, which the server's video JSON has | Needed for the `1080p · Direct Play` strip |
+| Music card | `AudioTrack` already has `codec`/`container` | `FLAC` strip; no FLAC chip |
+| Filters | `/api/android/v1/books` dispatches to the same `apiBooks`, so `?status=` and `?sort=recent` already work with Bearer auth | v1 pointed at `/api/books`, the browser namespace |
+| Collections / Sources | Both are top-level destinations | Web: Collections is a "Show" option in Library's view menu. Sources has no web equivalent |
+| Settings | `PillTabs` over 7 device categories | Web: a card list (icon, label, one-line description) → sub-page. Server-admin pages stay on the web |
+| AI | `HermesChatScreen`, administrator-paired devices only, name from the server | Header carries the name only, no subtitle (ruling) |
+| Notes | Vault library, labelled "Wiki" | Web calls it Notes |
+
+Constraints that bind every step: 1,432 `@Test` across 407 files. `MobileShellNavigationTest` (3 tests) and
+`MobileLibraryRailTest` (1) pin today's shell. Robolectric 4.15.1 + Compose BOM are already test dependencies; there is no
+screenshot tool. CI already fails on stale generated tokens (`npm run tokens:check`) and runs `tokens:contrast`. Kotlin
+files have a 550-line budget, and `LibraryViewModel.kt` is at it now. `minSdk` 26, so variable fonts work.
+
+## Calls I made (correct any of them)
+
+1. **Start destination becomes Library**, as on the web (plan §5.1). Back from any tab → Library → exit.
+2. **Home becomes Discover:** renamed, restyled as rails, with Recently added. The parked row stays, because dropping a
+   feature needs your say.
+3. **Collections → Library's view menu**, as on the web. **Sources → a Settings card** ("where content comes from" is
+   configuration). Hidden-destination preferences keep working.
+4. **Settings** uses the web's card list with the app's own categories, plus a **Server** card (URL, connection, account,
+   sign out). No server-admin pages in the app.
+5. **New installs default to Tide.** A stored choice is never changed. The app keeps "Follow device", which the web lacks;
+   on a phone, following the system setting is expected.
+6. **Fonts:** bundle Source Sans + Newsreader as variable TTFs converted from the web's own files (29 KB + 58 KB woff2;
+   expect a few hundred KB as TTF). TV keeps `TvTypography`.
+7. **Icons:** the glyphs the web shows (dock, header, card badges, player) come from the same lucide set, as vector
+   drawables (ISC licence, noted in About). Other screens switch when they are restyled. Material icons go once the last
+   one is gone.
+
+## Steps, in your priority order (dock → settings → pills → cards → theme)
+
+Each step is one commit with screenshots. Each step's preview build goes to your phone (see Delivery).
+
+**0. Foundations.**
+- `scripts/gen-tokens.mjs` also emits sizes (`space`, `radius`, `fontSize` in sp, `chrome`) into Kotlin; `tokens:check`
+  covers it automatically.
+- `ui/theme/Type.kt`: the phone `Typography` from tokens + bundled fonts.
+- New package `ui/kit/`, with names matching `web/src/ui`: `Dock`, `PillRow`, `FilterChips`, `BookCard`, `VideoCard`,
+  `MusicCard`, `Card`/`SettingsRow`, `ScreenHeader` (title hidden visually, kept as a semantics heading), `EmptyState`,
+  `ErrorState`. `design/components.md` maps each one to its web primitive.
+- Law: `ui/kit/` holds no literal dp, sp or colour. A JVM test scans that directory; screens catch up by being rebuilt on
+  the kit, never by a blanket rule that would fail 900 lines on day one.
+- Roborazzi on the existing Robolectric: goldens per kit component × {Tide dark, Ember light, E-ink} × font scale {1.0,
+  2.0}. Record through `scripts/android.sh`; verify inside the normal unit run.
+- *Done:* the kit gallery goldens, looked at beside `/__gallery` at 390px; `tokens:check` green.
+
+**1. Shell + dock.**
+- `MobileShellDestination` becomes `Library, Discover, Ai, Notes, Settings`, with Collections/Sources as sub-routes.
+  Rewrite the shell tests first (RED), then the shell.
+- Dock: 54dp (`chrome.dockHeightPhone`), icon over label, flat, sitting on the navigation-bar inset. It hides while the
+  keyboard is open. The mini player sits on it, and only while something plays.
+- AI appears only when the chat entry exists (administrator + module), so other accounts get a four-place dock.
+- Notes opens the vault library. With no vault: one muted line saying how to add one on the server.
+- The library dropdown retires; its job moves to the pill row (step 3). The ≥840dp drawer takes the web sidebar's
+  anatomy (196dp, same places).
+- *Done:* screenshots at compact and 840dp; tests for the 4- and 5-place docks and the back order.
+
+**2. Settings.**
+- Card list → sub-screens: Server, Appearance (four swatches + mode), Libraries (visibility), Downloads, Reading, Playback,
+  Privacy, Sources, About.
+- *Done:* one screenshot per sub-screen; existing settings tests green.
+
+**3. Library header.**
+- Pill row = the libraries, `⋯` at its end = the view menu (Series / Authors / Collections / All), then search + layout.
+- No visible title or count.
+- Chips `All · In progress · Unread` set `?status=` on `/api/android/v1/books`. Empty state: "No books in progress".
+- *Done:* header height measured against the web at 390px; a request test for the parameter.
+
+**4. Cards.**
+- Book: drop `CardTagPill` and the series text line; add the kind icon, `Vol. N` plate, headphones badge, bar/check.
+- Video: parse `video_streams[].height` + `direct_play` (fixture test; confirm the Android route sends them), add the
+  `1080p · Direct Play` strip, no genre line.
+- Music: square art with a `FLAC` strip.
+- Same text-block height across a row.
+- *Done:* screenshots of the three families + model tests.
+
+**5. Discover, players, AI.**
+- Discover rails (step 1 renamed it), adding Recently added via `?sort=recent`.
+- Now Playing (`FullPlayer.kt`) to sheet 2; mini player to sheet 6 (`chrome.playerMiniHeight`).
+- `HermesChatScreen`: the name only in the header; composer `+`/mic only where a backend already exists.
+
+**6. Notes + reader sheet.**
+- "Wiki" → "Notes" in every label.
+- `ReaderDeviceSettings` regrouped into the web reader's three tabs: Typography / Narration / Display & theme.
+
+**7. Theme pass.**
+- Each palette × mode on Library, Settings and Discover.
+- E-ink: no motion, no shadows.
+
+**8. TV check + release.**
+- `MochilTheme(cinema = true)` must still pick `TvTypography`; TV unit tests + one TV screenshot.
+- Then the full gate, one `VERSION` bump for the batch, and a release only on your word.
+
+## Delivery: how each step reaches your phone
+
+`versionCode` is `(M·10000 + m·100 + p)·100`, so two digits are spare. Add a `-PmochilPreview=N` Gradle property:
+code + N, name `0.2.0-previewN`. A preview then installs over the current app without touching `VERSION`, and the next
+real release (`0.2.1` = 20100) installs over every preview. Build through `scripts/android.sh` so it is signed with the
+installed app's key. Check with `apksigner verify --print-certs` before sending the APK here on Telegram.
+
+## Review focus (the failure modes no step's happy path exercises)
+
+1. **Font scale 2.0:** fixed-height dock and pills clip labels. Goldens at 2.0; use min-heights, not fixed heights.
+2. **Account without chat / no vault / server unreachable:** no dead tab, no blank screen. Each gets its one-line
+   state plus the one action.
+3. **TV regression:** `Theme.kt` and kit edits reach TV through `MochilTheme`. Keep `TvTypography`; TV tests in every
+   step's gate.
+4. **Process death and rotation** keep the tab, the shelf and the scroll (`rememberSaveable`, as the shell does now).
+5. **Gesture navigation and keyboard:** the dock respects the navigation-bar inset and never covers an input.
+
+## Gates (every step)
+
+`scripts/android.sh testDirectDebugUnitTest testStoreDebugUnitTest assembleDirectOptimized assembleStoreOptimized
+lintDirectOptimized lintStoreOptimized`, plus `./scripts/check-module-sizes.sh` and `npm run tokens:check` from the repo root (not `web/`). Never
+run Gradle beside the frontend suite. `./gradlew --stop` after the chain.
+
+## Left to the builder
+
+Exact component APIs, how goldens are stored, lucide → vector conversion tooling, file splits needed to stay under 550
+lines, empty-state copy beyond the examples above.
+
+## Estimate
+
+Step 0 ≈ 3–4 days. Steps 1–4 ≈ 1.5–2 weeks. Steps 5–8 ≈ 1–1.5 weeks. **About 3–4 weeks in all**, rather than v1's 2–3:
+v1 had not seen that sizes, type and fonts were untokenised and that no dock exists yet.

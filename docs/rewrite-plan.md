@@ -38,7 +38,7 @@ those screens get built, not what they look like.
 | Tiny client state | **Zustand** (player, prefs, shell) | Small, unambiguous | Redux |
 | Icons | **One** set (Lucide), normalised | The mock-ups mix icon styles; one set removes it for good | Per-screen inline SVG |
 | Android TV | **Kotlin + Jetpack Compose stays** | D-pad focus model, ExoPlayer/Media3, codec and hardware-decoder access, 10-foot density: a web view on TV SoCs is worse on every axis | WebView-on-TV; Compose-for-web |
-| Android phone | **Compose stays for now. Tentative direction: the web app inside a thin native shell, decided at Gate G-PHONE (§7), not before** | Honest: phone offline downloads, background audio, and readers are real native work; I will not bet the app on a shell before it is proven on the real app | Committing now; or Flutter/KMP (a third UI codebase) |
+| Android phone | **Compose stays. Gate G-PHONE closed No-go on 25 Nov 2026 (see `docs/android-ui-plan.md`); the phone is restyled to the web's tokens and components instead** | Honest: phone offline downloads, background audio, and readers are real native work; I will not bet the app on a shell before it is proven on the real app | Committing now; or Flutter/KMP (a third UI codebase) |
 | Design source of truth | **`design/tokens.json`**, generated into CSS and Kotlin | One edit retunes every surface and every theme | Hand-mirroring tokens into Compose (what exists today) |
 | KOReader plugin | Lua, untouched | Not UI | — |
 
@@ -226,7 +226,7 @@ pill-carries-state rule and diverges — that is fixed here.
 **TV (Compose, permanent):** B8 from the five TV mock-ups on the generated `tv.*` scale; focus ring, rail and poster-wall
 density come from tokens. No web content on TV.
 
-**Gate G-PHONE (after web parity, Phase 5 spike, ~1 week):** build the web app inside the existing app's activity with a
+**Gate G-PHONE (CLOSED, No-go, 25 Nov 2026 — the spike was not run: no-server mode, offline downloads, the native readers and on-device narration have no web equivalent, so a shell would still carry a second native UI):** build the web app inside the existing app's activity with a
 narrow native bridge (auth/pairing token, downloads queue, Media3 background audio + lock-screen controls, offline
 reader, share). **Go only if all pass on a real mid-range phone:** offline EPUB/CBZ opens and syncs position; audio
 continues with the screen off and shows lock-screen controls; download queue survives process death; cold start and
@@ -323,7 +323,7 @@ settings. Small because primitives already respond via container queries; mostly
 **Phase 4 — Cutover and deletion (≈ 1 week).** §11.
 
 **Phase 5 — Android (parallel from Phase 0; the spike after Phase 3).** A0 parity now; **B8 TV** on generated tokens;
-Gate G-PHONE spike; if Go, the phone shell build (≈ 3–4 weeks) — if No, close the gate and keep Compose.
+Gate G-PHONE closed No-go; the phone Compose restyle follows `docs/android-ui-plan.md` (≈ 3–4 weeks).
 
 Total honest range: **roughly 10–14 weeks to cutover**, plus 3–4 more only if the phone shell passes its gate.
 
@@ -377,7 +377,7 @@ written reason Kevin has seen. The 1,388 legacy frontend tests are mined for int
 4. **Lucide** is the single icon set.
 5. **Legacy UI is frozen to real bug fixes** (data loss, security, blocking) while the rewrite runs; polish goes into
    the new app so it is done once.
-6. **The phone-shell decision is deferred** to Gate G-PHONE; until then phone Compose just consumes generated tokens.
+6. **The phone-shell decision is made** (25 Nov 2026): Gate G-PHONE closed No-go; phone Compose is restyled per `docs/android-ui-plan.md`.
 7. New app lives at `/next/` on the dev box first; production is untouched until he approves.
 
 ---

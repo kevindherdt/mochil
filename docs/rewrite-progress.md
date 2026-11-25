@@ -61,7 +61,7 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - Old `/#/…` bookmarks redirect to new paths at cutover [yes].
 - Lucide as the single icon set [yes].
 - Legacy UI frozen to real bug fixes only [yes].
-- Phone-shell decision deferred to Gate G-PHONE [yes].
+- Phone-shell decision deferred to Gate G-PHONE [yes]. **Closed No-go 25 Nov 2026**; phone stays Compose, restyled per `docs/android-ui-plan.md` [yes].
 
 ## Phase checklist
 
@@ -168,8 +168,8 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 - [ ] A0: Compose phone + TV themes read `GeneratedTokens.kt` (see 0.1)
 - [ ] `design/components.md` parity table web ↔ Compose
 - [ ] B8 TV pass on the `tv.*` token scale (read the five TV sheets first)
-- [ ] Gate G-PHONE spike (offline reading, background audio + lock-screen, download queue, cold start, scroll)
-- [ ] Decision recorded here: **Go** or **No-go** (default if ambiguous: No-go)
+- [x] Gate G-PHONE: closed **No-go** on 25 Nov 2026 without running the spike (reasons in `docs/android-ui-plan.md`)
+- [ ] Phone Compose restyle, steps 0–8 in `docs/android-ui-plan.md`
 
 ## Slice evidence log (newest first)
 
