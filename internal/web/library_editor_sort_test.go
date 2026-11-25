@@ -316,3 +316,69 @@ func ids(rows []editorRow) []string {
 	}
 	return out
 }
+
+// Folding a value has to read exactly like strings.ToLower would, because the sort's order is that order: ASCII case
+// is folded a byte at a time into the shared buffer, and a value with a byte outside ASCII takes the Unicode path.
+func TestFoldingAValueReadsLikeToLower(t *testing.T) {
+	values := []string{"Dune", "DUNE", "dune", "Émile Zola", "Ōe no Masafu", "İstanbul", "ß", "", "a\x00B", "\xffabc",
+		"MiXeD Case", strings.Repeat("A Title With Capitals ", 8)}
+	arena := make([]byte, 0, 16)
+	folded := make([]string, 0, 2*len(values))
+	for _, value := range values {
+		var slot []byte
+		arena, slot = appendFolded(arena, value)
+		folded = append(folded, string(slot))
+		// Twice each, so a value appended after it could only be read wrong if the buffer were reused in place.
+		arena, slot = appendFolded(arena, value)
+		folded = append(folded, string(slot))
+	}
+	for i, value := range values {
+		want := strings.ToLower(value)
+		if got := folded[2*i]; got != want {
+			t.Fatalf("%q folded to %q, want %q", value, got, want)
+		}
+		if got := folded[2*i+1]; got != want {
+			t.Fatalf("%q folded to %q on the second append, want %q", value, got, want)
+		}
+	}
+}
+
+// A plain ASCII value is folded without allocating: this is what the sort gained, and a regression would put a short
+// string back on the heap for every row of every chunk.
+func TestFoldingAnASCIIValueDoesNotAllocate(t *testing.T) {
+	arena := make([]byte, 0, 256)
+	allocs := testing.AllocsPerRun(100, func() {
+		arena, _ = appendFolded(arena[:0], "A Mixed Case Series")
+	})
+	if allocs != 0 {
+		t.Fatalf("folding an ASCII value allocated %v times, want 0", allocs)
+	}
+	if got := string(arena); got != "a mixed case series" {
+		t.Fatalf("folded to %q", got)
+	}
+}
+
+// The sort order is applied to the rows in place, one cycle at a time. This is the half of that which the reference
+// comparison in TestSortingAWholeLibraryAgreesWithTheOldComparator cannot pin down on its own: that every position
+// ends up holding the row the order names, for orders made of several cycles, of one cycle, and of none at all.
+func TestApplyingASortOrderInPlaceMovesEveryRowOnce(t *testing.T) {
+	random := rand.New(rand.NewSource(11))
+	for trial := 0; trial < 200; trial++ {
+		size := 1 + random.Intn(40)
+		rows := make([]editorRow, size)
+		for i := range rows {
+			rows[i].ID = strconv.Itoa(i)
+		}
+		order := random.Perm(size)
+		want := make([]editorRow, size)
+		for position, index := range order {
+			want[position] = rows[index]
+		}
+		applyEditorOrder(rows, append([]int(nil), order...))
+		for i := range rows {
+			if rows[i].ID != want[i].ID {
+				t.Fatalf("trial %d: position %d holds %s, want %s", trial, i, rows[i].ID, want[i].ID)
+			}
+		}
+	}
+}

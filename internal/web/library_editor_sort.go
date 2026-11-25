@@ -1,69 +1,102 @@
 package web
 
 import (
+	"bytes"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // editorSortKey is one row's comparable form: the value of the column being sorted and of the series and title every
 // order falls back to, folded to lower case once per row instead of on every comparison. Sorting a 5 000-book library
 // compares about 60 000 pairs, and the comparator used to lower-case both rows on each of them — a hundred thousand
 // short-lived strings, which measured as a third of the request's CPU and drove the garbage collection that followed.
+//
+// The folded values are slices of one buffer rather than strings of their own: strings.ToLower allocated a string per
+// row per column — 10 841 of them, 470 kB and 1.5 ms on the 5 430-book library, for text nothing ever reads as a
+// string again. A comparison only needs the bytes.
 type editorSortKey struct {
-	text    string  // the sorted column's text, folded; for the isbn column, the isbn part of the identifiers
-	series  string  // folded series name, the first fallback
-	title   string  // folded title, the last fallback
-	custom  string  // a "#column" value, folded
+	text    []byte  // the sorted column's text, folded; for the isbn column, the isbn part of the identifiers
+	series  []byte  // folded series name, the first fallback
+	title   []byte  // folded title, the last fallback
+	custom  []byte  // a "#column" value, folded
 	number  float64 // a "#column" value that reads as a number
 	numeric bool
 }
 
-func editorSortKeyOf(row editorRow, column string) editorSortKey {
-	key := editorSortKey{series: strings.ToLower(row.Series), title: strings.ToLower(row.Title)}
+// editorSortKeyOf folds one row's sorted value and its fallback values into arena.
+func editorSortKeyOf(row editorRow, column string, arena []byte) (editorSortKey, []byte) {
+	key := editorSortKey{}
+	arena, key.series = appendFolded(arena, row.Series)
+	arena, key.title = appendFolded(arena, row.Title)
 	if strings.HasPrefix(column, "#") {
-		key.custom = strings.ToLower(row.Custom[column])
+		arena, key.custom = appendFolded(arena, row.Custom[column])
 		if number, err := strconv.ParseFloat(row.Custom[column], 64); err == nil {
 			key.number, key.numeric = number, true
 		}
-		return key
+		return key, arena
 	}
+	var value string
 	switch column {
 	case "title":
 		key.text = key.title
 	case "author":
-		key.text = strings.ToLower(firstAuthor(row))
+		value = firstAuthor(row)
 	case "path":
-		key.text = strings.ToLower(row.Path)
+		value = row.Path
 	case "format":
-		key.text = strings.ToLower(row.Format)
+		value = row.Format
 	case "publisher":
-		key.text = strings.ToLower(row.Publisher)
+		value = row.Publisher
 	case "published":
-		key.text = strings.ToLower(row.Published)
+		value = row.Published
 	case "language":
-		key.text = strings.ToLower(row.Language)
+		value = row.Language
 	case "tags":
-		key.text = strings.ToLower(strings.Join(row.Tags, ", "))
+		value = strings.Join(row.Tags, ", ")
 	case "isbn":
-		key.text = strings.ToLower(rowISBN(row))
+		value = rowISBN(row)
 	case "identifiers":
-		key.text = strings.ToLower(row.Identifiers)
+		value = row.Identifiers
 	case "title_sort":
-		key.text = strings.ToLower(row.TitleSort)
+		value = row.TitleSort
 	case "author_sort":
-		key.text = strings.ToLower(row.AuthorSort)
+		value = row.AuthorSort
 	case "description":
-		key.text = strings.ToLower(row.Description)
+		value = row.Description
 	case "isbn_found":
-		key.text = strings.ToLower(row.IsbnFound)
+		value = row.IsbnFound
 	case "hardcover":
-		key.text = strings.ToLower(row.Hardcover)
+		value = row.Hardcover
 	case "collections":
-		key.text = strings.ToLower(strings.Join(row.Collections, ", "))
+		value = strings.Join(row.Collections, ", ")
 	}
-	return key
+	if value != "" {
+		arena, key.text = appendFolded(arena, value)
+	}
+	return key, arena
+}
+
+// appendFolded appends the lower-case form of s to arena and returns the grown arena and the folded bytes inside it. A
+// plain ASCII value is folded a byte at a time, which is exactly what strings.ToLower does to it; a value with a byte
+// outside ASCII goes through strings.ToLower, so letters such as É keep the case rules the Unicode tables give them.
+func appendFolded(arena []byte, s string) ([]byte, []byte) {
+	start := len(arena)
+	arena = append(arena, s...)
+	for i := start; i < len(arena); i++ {
+		c := arena[i]
+		if c >= utf8.RuneSelf {
+			// Not ASCII: the Unicode path, which may fold to a different number of bytes.
+			arena = append(arena[:start], strings.ToLower(s)...)
+			return arena, arena[start:]
+		}
+		if 'A' <= c && c <= 'Z' {
+			arena[i] = c + 'a' - 'A'
+		}
+	}
+	return arena, arena[start:]
 }
 
 func firstAuthor(row editorRow) string {
@@ -126,11 +159,23 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 		return
 	}
 	custom := strings.HasPrefix(column, "#")
+	// One buffer for every folded value. It is sized from the series and title every order folds plus, for a custom
+	// column, that column too; the isbn, tags and collections keys fold a value that is not in the row's own fields
+	// and grow it by the few kilobytes those columns add.
+	size := 0
+	for i := range rows {
+		size += len(rows[i].Series) + len(rows[i].Title)
+		if custom {
+			size += len(rows[i].Custom[column])
+		}
+	}
+	arena := make([]byte, 0, size)
 	keys := make([]editorSortKey, len(rows))
 	blank := make([]bool, len(rows))
 	order := make([]int, len(rows))
 	for i, row := range rows {
-		keys[i], blank[i], order[i] = editorSortKeyOf(row, column), editorRowBlank(row, column), i
+		keys[i], arena = editorSortKeyOf(row, column, arena)
+		blank[i], order[i] = editorRowBlank(row, column), i
 	}
 	// The fallback every column shares: series, then volume, then title.
 	bySeries := func(i, j int) int {
@@ -140,7 +185,7 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 		if c := numberCompare(rows[i].SeriesIndex, rows[j].SeriesIndex); c != 0 {
 			return c
 		}
-		return strings.Compare(keys[i].title, keys[j].title)
+		return bytes.Compare(keys[i].title, keys[j].title)
 	}
 	compare := func(i, j int) int {
 		left, right := keys[i], keys[j]
@@ -158,7 +203,7 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 		}
 		switch column {
 		case "title", "path", "format":
-			if c := strings.Compare(left.text, right.text); c != 0 {
+			if c := bytes.Compare(left.text, right.text); c != 0 {
 				return c
 			}
 		case "author", "publisher", "published", "language", "tags", "identifiers", "title_sort", "author_sort",
@@ -169,10 +214,10 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 		case "isbn":
 			// Unlike the other columns, books without one are not kept below: ascending puts the books that have an
 			// ISBN first and descending the books that lack one, so either group can be brought to the top.
-			if (left.text == "") != (right.text == "") {
-				return map[bool]int{true: 1, false: -1}[left.text == ""]
+			if (len(left.text) == 0) != (len(right.text) == 0) {
+				return map[bool]int{true: 1, false: -1}[len(left.text) == 0]
 			}
-			if c := strings.Compare(left.text, right.text); c != 0 {
+			if c := bytes.Compare(left.text, right.text); c != 0 {
 				return c
 			}
 		case "number":
@@ -230,24 +275,41 @@ func sortEditorRows(rows []editorRow, column string, descending bool) {
 		}
 		return result
 	})
-	// The order comes back as indices: sorting those and moving each row once costs a fraction of what swapping 300-byte
-	// rows about during the sort did, and leaves the caller's slice holding the order it asked for.
-	sorted := make([]editorRow, len(rows))
-	for position, index := range order {
-		sorted[position] = rows[index]
+	applyEditorOrder(rows, order)
+}
+
+// applyEditorOrder rearranges rows so that position i holds the row the sorted order names there. It moves each row
+// once, chasing one cycle at a time; the version this replaced copied the whole list into a fresh slice and back, which
+// on 5 430 books measured 2.5 ms and 2.4 MB of row moves per chunk — as much as everything else the sort does. The
+// order is consumed: every position it visits is rewritten to point at itself.
+func applyEditorOrder(rows []editorRow, order []int) {
+	for start := range rows {
+		if order[start] == start {
+			continue
+		}
+		held, position := rows[start], start
+		for {
+			next := order[position]
+			order[position] = position // this position now holds its row; no cycle reaches it again
+			if next == start {
+				rows[position] = held
+				break
+			}
+			rows[position] = rows[next]
+			position = next
+		}
 	}
-	copy(rows, sorted)
 }
 
 // emptyLastCompare puts a value that is not there below the ones that are, then compares folded text.
-func emptyLastCompare(a, b string) int {
+func emptyLastCompare(a, b []byte) int {
 	switch {
-	case a == "" && b != "":
+	case len(a) == 0 && len(b) != 0:
 		return 1
-	case a != "" && b == "":
+	case len(a) != 0 && len(b) == 0:
 		return -1
 	}
-	return strings.Compare(a, b)
+	return bytes.Compare(a, b)
 }
 
 // numberCompare puts a book without a volume number below the ones with one.
