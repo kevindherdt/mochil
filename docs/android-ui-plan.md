@@ -124,13 +124,19 @@ Each step is one commit with screenshots. Each step's preview build goes to your
 - *Done:* `LibraryHeaderTest` (geometry, chips, tools, offline, font 2x) + goldens, `LibraryHeaderFrameTest` (the slot plumbing),
   `BookStatusFilterTest` / `LibraryStatusFilterTest` (the request carries `status`, paging keeps it, a library change drops it).
 
-**4. Cards.**
-- Book: drop `CardTagPill` and the series text line; add the kind icon, `Vol. N` plate, headphones badge, bar/check.
-- Video: parse `video_streams[].height` + `direct_play` (fixture test; confirm the Android route sends them), add the
-  `1080p · Direct Play` strip, no genre line.
-- Music: square art with a `FLAC` strip.
-- Same text-block height across a row.
-- *Done:* screenshots of the three families + model tests.
+**4. Cards.** *(built; preview 4)*
+- The card is the web's: page-surface fill, hairline line, radius 12, poster inset at radius 8, padded text block.
+- Book: `CardTagPill` and the series text line are gone; the kind glyph sits top-left on the artwork, the `Vol. N` plate and a
+  headphones mark top-right, a thin accent bar along the foot while reading (no "42% read" words, as on the web) and a green tick
+  when read. The percentage label went with the pill: the bar is the only reading chrome.
+- The Android videos route already forwards the probe (`video_streams[]`, `direct_play` are embedded in the web's view); the client
+  now reads them, and the card prints `1080p · Direct Play` on a scrim with the progress bar under it. No probe, no strip.
+- Music: square art, name and one muted line, no badge — a group has no position and no single format. **The plan's `FLAC` strip is
+  not built: the web's strip prints a track's `container`, which an album group does not carry, and inventing one would be a claim
+  about every track in it.** Kevin's ruling also removed the FLAC pill from the mock-ups.
+- Equal text heights come from two title lines and one subtitle line, not a fixed height, so they hold at every font scale.
+- *Done:* `CardGoldenTest` (three families, Tide dark), `BookCardTextTest` (plate, bar), `VideoFormatLabelTest` (the ladder),
+  `VideoStreamsParseTest` (the parse against the real JSON).
 
 **5. Discover, players, AI.**
 - Discover rails (step 1 renamed it), adding Recently added via `?sort=recent`.

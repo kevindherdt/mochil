@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import net.kdhmedia.mochil.ui.kit.MochilCard
+import net.kdhmedia.mochil.ui.theme.MochilChrome
+import net.kdhmedia.mochil.ui.theme.MochilRadius
 import net.kdhmedia.mochil.ui.theme.MochilSpace
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,9 +77,9 @@ internal fun StatusPill(text: String, positive: Boolean = false, modifier: Modif
 /** A cover card in a grid: the same bordered surface the web uses, so a cover and its title read as one object. */
 @Composable
 internal fun Modifier.gridCard(): Modifier = this
-    .clip(RoundedCornerShape(18.dp))
-    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .5f))
-    .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .22f)), RoundedCornerShape(18.dp))
+    .clip(RoundedCornerShape(MochilRadius.r12))
+    .background(MaterialTheme.colorScheme.surface)
+    .border(BorderStroke(MochilChrome.hairline, MaterialTheme.colorScheme.outlineVariant), RoundedCornerShape(MochilRadius.r12))
 
 /** The small round "add to a collection" button on a cover. */
 @Composable

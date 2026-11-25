@@ -311,7 +311,7 @@ private fun VideoShowGrid(state: VideoState, artworkUrl: (String) -> String, aut
             VideoCard(
                 art = { AuthenticatedArtwork(artworkUrl(show.artworkPath), authorizationHeader, show.name, it) }, aspect = 2f / 3f,
                 title = show.name, caption = show.caption(),
-                modifier = Modifier.gridCard().clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) }.padding(10.dp),
+                modifier = Modifier.clickable(onClickLabel = "Open ${show.name}", role = Role.Button) { onOpen(show) },
             )
         }
         videoPaging(state, onLoadMore, onRetry)
@@ -345,8 +345,8 @@ private fun VideoItems(state: VideoState, artworkUrl: (String) -> String, author
                     VideoCard(
                         art = { AuthenticatedArtwork(artworkUrl(item.artworkPath), authorizationHeader, item.displayTitle, it) },
                         aspect = if (item.episode > 0) 16f / 9f else 2f / 3f,
-                        title = item.displayTitle, caption = item.caption(),
-                        modifier = actionModifier.gridCard().padding(10.dp),
+                        title = item.displayTitle, caption = item.caption(), formatLabel = videoFormatLabel(item.videoHeight, item.directPlay),
+                        modifier = actionModifier,
                     )
                 }
             }
