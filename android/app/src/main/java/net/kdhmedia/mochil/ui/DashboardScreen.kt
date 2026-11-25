@@ -81,7 +81,7 @@ fun DashboardScreen(
 ) {
   Column(Modifier.fillMaxSize()) {
     if (!LocalExpandedMobileNavigation.current) Row(Modifier.fillMaxWidth().padding(horizontal = MOBILE_CONTENT_GUTTER)) {
-        MobileLibraryRail(libraries, selectedLibrary, MobileShellDestination.Home, {}, showCollections, showSources, onOpenCollections, onOpenSources, onOpenSettings, onSelectLibrary)
+        MobileLibraryRail(libraries, selectedLibrary, MobileShellDestination.Discover, {}, showCollections, showSources, onOpenCollections, onOpenSources, onOpenSettings, onSelectLibrary)
     }
     PullToRefreshBox(isRefreshing = state.loading, onRefresh = onRefresh, modifier = Modifier.weight(1f)) {
       LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,7 +152,7 @@ private fun WatchingRow(item: VideoItem, kind: String, artworkUrl: String, autho
     Box {
     Row(
         Modifier.homeCard().combinedClickable(onClickLabel = "Continue watching ${item.displayTitle}", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
-            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(12.dp),
+            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Discover") { onDismiss(); true }) }.padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         AuthenticatedArtwork(artworkUrl, authorizationHeader, item.displayTitle, Modifier.size(width = 72.dp, height = 44.dp))
@@ -165,7 +165,7 @@ private fun WatchingRow(item: VideoItem, kind: String, artworkUrl: String, autho
         MediaTypeBadge(kind)
     }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-            DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
+            DropdownMenuItem(text = { Text("Remove from Discover") }, onClick = { menuExpanded = false; onDismiss() })
         }
     }
 }
@@ -196,7 +196,7 @@ private fun ReadingRow(item: ContinueReading, kind: String, coverUrl: String, au
     Box {
     Row(
         Modifier.homeCard().combinedClickable(onClickLabel = "Continue reading $title", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
-            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(12.dp),
+            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Discover") { onDismiss(); true }) }.padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         AuthenticatedArtwork(coverUrl, authorizationHeader, item.book.title, Modifier.size(width = 40.dp, height = 56.dp))
@@ -209,7 +209,7 @@ private fun ReadingRow(item: ContinueReading, kind: String, coverUrl: String, au
         MediaTypeBadge(kind)
     }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-            DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
+            DropdownMenuItem(text = { Text("Remove from Discover") }, onClick = { menuExpanded = false; onDismiss() })
         }
     }
 }
@@ -227,7 +227,7 @@ private fun ListeningRow(item: ContinueListening, kind: String, artworkUrl: Stri
     Box {
     Row(
         Modifier.homeCard().combinedClickable(onClickLabel = "Continue listening to ${item.track.title}", role = Role.Button, onClick = onClick, onLongClickLabel = "More options", onLongClick = { menuExpanded = true })
-            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Home") { onDismiss(); true }) }.padding(12.dp),
+            .semantics { customActions = listOf(CustomAccessibilityAction("Remove from Discover") { onDismiss(); true }) }.padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         AuthenticatedArtwork(artworkUrl, authorizationHeader, item.track.title, Modifier.size(48.dp))
@@ -239,7 +239,7 @@ private fun ListeningRow(item: ContinueListening, kind: String, artworkUrl: Stri
         MediaTypeBadge(kind)
     }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-            DropdownMenuItem(text = { Text("Remove from Home") }, onClick = { menuExpanded = false; onDismiss() })
+            DropdownMenuItem(text = { Text("Remove from Discover") }, onClick = { menuExpanded = false; onDismiss() })
         }
     }
 }

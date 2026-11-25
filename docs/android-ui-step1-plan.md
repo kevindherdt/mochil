@@ -15,6 +15,17 @@ Spec: `docs/android-ui-plan.md` (approved 25 Nov 2026). Web reference: `web/src/
 - **AI is a launcher, not a destination.** The chat is its own activity (`HermesChatActivity`), so the AI tab starts it
   and never shows as active.
 
+## Review outcome (25 Nov, independent read-only review of the shell diff)
+
+Fixed before the first preview: Back from Notes left the vault on screen (Notes is now just "a vault is selected"; Back and
+the Library tab always select a book library); Notes lit while a book library showed; a false "No notes" before the library
+list loaded; the bottom inset lost on ≥840dp when nothing plays; per-frame recomposition from the keyboard inset; "Discover"
+wording leaking onto TV through the shared dashboard view model; `BuildConfigVersionTest` failing under `-PmochilPreview`;
+the saved destination now stored by name; AI announced as a button; double-tap on AI starting two chats.
+Known and left alone: every Notes ↔ Library hop calls `LibraryViewModel.select()`, which clears the open series/author and
+reloads the shelf (they share one selected-library slot; a separate vault selection is a later refactor). Not verifiable
+without a device: Back inside a vault page (the wiki's own handler must win over the shell's), the nav-bar inset on a tablet.
+
 ## Global constraints
 
 - `design/tokens.json` is the only source of sizes: `space`, `radius`, `fontSize`, `chrome`. Dock: 54dp

@@ -11,7 +11,7 @@ class DashboardLongPressActionsSourceTest {
 
     @Test fun `home removal stays behind the established long press menu`() {
         assertTrue(source.contains("onLongClick = { menuExpanded = true }"))
-        assertTrue(source.contains("DropdownMenuItem(text = { Text(\"Remove from Home\") }"))
+        assertTrue(source.contains("DropdownMenuItem(text = { Text(\"Remove from Discover\") }"))
         assertFalse(source.contains("Button(onClick = onDismiss"))
         assertFalse(source.contains("TextButton(onClick = onDismiss"))
         assertFalse(source.contains("IconButton(onClick = onDismiss"))

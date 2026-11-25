@@ -175,8 +175,8 @@ fun HermesChatScreen(viewModel: HermesChatViewModel, onClose: () -> Unit, onPlay
                             // The same Home / library switcher as the rest of the app; choosing something leaves the chat and the app goes there.
                             if (state.libraries.isNotEmpty()) Box(Modifier.width(84.dp)) {
                                 MobileLibraryRail(
-                                    state.libraries, null, MobileShellDestination.Home,
-                                    { PendingShellOpen.target = PendingShellOpen.HOME; onClose() },
+                                    state.libraries, null, MobileShellDestination.Discover,
+                                    { PendingShellOpen.target = PendingShellOpen.DISCOVER; onClose() },
                                     false, false, {}, {},
                                     { PendingShellOpen.target = PendingShellOpen.SETTINGS; onClose() },
                                     { library -> PendingShellOpen.target = PendingShellOpen.library(library.id); onClose() },

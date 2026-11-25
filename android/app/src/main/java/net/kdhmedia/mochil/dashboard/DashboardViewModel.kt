@@ -123,7 +123,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.dismissReading(saved, book) } }
                 .onSuccess { mutableState.value = mutableState.value.copy(reading = mutableState.value.reading.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id }, loading = false) }
-                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not remove this book from Home.", loading = false) }
+                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not remove this book from the list.", loading = false) }
         }
     }
 
@@ -134,7 +134,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { videoClient.dismissContinueWatching(saved, item) } }
                 .onSuccess { mutableState.value = mutableState.value.copy(watching = mutableState.value.watching.filterNot { it.libraryId == item.libraryId && it.id == item.id }, loading = false) }
-                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not remove this video from Home.", loading = false) }
+                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not remove this video from the list.", loading = false) }
         }
     }
 
@@ -159,7 +159,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                         mutableState.value.listening.filterNot { it.track.libraryId == item.track.libraryId && it.track.id == item.track.id }
                     } else homeItems(listOf(item) + mutableState.value.listening), loading = false)
                 }
-                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not update this item on Home.", loading = false) }
+                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not update this item.", loading = false) }
         }
     }
 }

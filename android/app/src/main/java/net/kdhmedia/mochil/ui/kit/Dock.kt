@@ -1,6 +1,7 @@
 package net.kdhmedia.mochil.ui.kit
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -34,8 +35,11 @@ import net.kdhmedia.mochil.ui.theme.MochilSpace
  */
 private const val MAX_LABEL_FONT_SCALE = 1.3f
 
-/** One place in the dock. [id] is what the shell routes on; [label] is what is shown and what TalkBack reads. */
-internal data class DockPlace(val id: String, val label: String, val icon: ImageVector)
+/**
+ * One place in the dock. [id] is what the shell routes on; [label] is what is shown and what TalkBack reads. A [launcher]
+ * opens a screen of its own (the chat) instead of becoming the current place, so it is announced as a button, not a tab.
+ */
+internal data class DockPlace(val id: String, val label: String, val icon: ImageVector, val launcher: Boolean = false)
 
 /**
  * The phone's navigation: icon over label, flat, on the surface colour with no top border (web/src/shell/Dock.tsx).
@@ -67,7 +71,10 @@ private fun DockItem(place: DockPlace, selected: Boolean, onClick: () -> Unit, m
         modifier
             .fillMaxHeight()
             .heightIn(min = MochilChrome.touchMin)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+            .then(
+                if (place.launcher) Modifier.clickable(role = Role.Button, onClick = onClick)
+                else Modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick),
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MochilSpace.s4, Alignment.CenterVertically),
     ) {

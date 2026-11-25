@@ -31,9 +31,9 @@ import net.kdhmedia.mochil.playback.PlaybackDockState
 import net.kdhmedia.mochil.playback.PlaybackTimelineState
 
 @Composable
-fun MiniPlayer(state: PlaybackDockState, timeline: StateFlow<PlaybackTimelineState>, onToggle: () -> Unit, onClose: () -> Unit, onExpand: () -> Unit) {
+fun MiniPlayer(state: PlaybackDockState, timeline: StateFlow<PlaybackTimelineState>, onToggle: () -> Unit, onClose: () -> Unit, onExpand: () -> Unit, navigationInset: Boolean = true) {
     val track = state.current ?: return
-    Surface(modifier = Modifier.navigationBarsPadding().clickable(onClickLabel = "Open player", role = Role.Button, onClick = onExpand), tonalElevation = 3.dp) {
+    Surface(modifier = (if (navigationInset) Modifier.navigationBarsPadding() else Modifier).clickable(onClickLabel = "Open player", role = Role.Button, onClick = onExpand), tonalElevation = 3.dp) {
         Column {
             MobileMiniPlayerProgress(timeline)
             Row(
