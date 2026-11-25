@@ -13,7 +13,7 @@
 // AI-ask tools, collections and transfer.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Columns3, Folders, LibraryBig, ListFilter, Moon, Search, Sun } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Page, Heading, Text, Button, TextField, Stack, Inline, Async, EmptyState, ResizeHandle, Menu, IconButton, Toolbar } from "../../../ui";
 import { useEditorEnabled } from "../../../lib/useModules";
 import { useThemeContext } from "../../theme/ThemeContext";
@@ -206,6 +206,7 @@ const FILTERS = [
 export function EditorScreen() {
   // Off means no editor at all, not a half-working one: the module switch has to mean something.
   const editorEnabled = useEditorEnabled();
+  const queryClient = useQueryClient();
   const libraries = useQuery({
     queryKey: ["editor", "libraries"],
     queryFn: async (): Promise<EditorLibraries> => {
@@ -635,7 +636,10 @@ export function EditorScreen() {
         `Saved ${changed} ${changed === 1 ? "change" : "changes"}` +
           (batches > 1 ? ` in ${batches} batches; undo covers the last one.` : "."),
       );
-      await all.refetch();
+      // The Tasks rows count what is left to do, so they are wrong the moment something is saved. Without this the
+      // panel kept its old counts: the row still read "2 859 found" after all 2 859 had been written, which reads as
+      // "did that work, or is there something else to review?"
+      await Promise.all([all.refetch(), queryClient.invalidateQueries({ queryKey: ["editor", "tasks"] })]);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Those changes could not be saved.");
     } finally {
@@ -667,7 +671,7 @@ export function EditorScreen() {
       setPreview((current) => current?.filter((change) => change.book !== bookId) ?? current);
       setUndoToken(result.undo);
       setMessage(`Saved ${result.changed} ${result.changed === 1 ? "change" : "changes"} for one book.`);
-      await all.refetch();
+      await Promise.all([all.refetch(), queryClient.invalidateQueries({ queryKey: ["editor", "tasks"] })]);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Those changes could not be saved.");
     } finally {
@@ -737,7 +741,7 @@ export function EditorScreen() {
       await undoChanges(libraryId, undoToken);
       setUndoToken(undefined);
       setMessage("Undone.");
-      await all.refetch();
+      await Promise.all([all.refetch(), queryClient.invalidateQueries({ queryKey: ["editor", "tasks"] })]);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "That undo could not be applied.");
     } finally {
