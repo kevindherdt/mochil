@@ -62,7 +62,9 @@ type editorRow struct {
 	book *catalog.Book
 }
 
-func editorMatches(row editorRow, filter, query string) bool {
+// editorMatches applies the list's filter and its search to one row. The search is prepared once per request — see
+// editorSearch — because folding the query and its four fields per book was three allocations per row.
+func editorMatches(row editorRow, filter string, search *editorSearch) bool {
 	switch filter {
 	case "", "all":
 	case "issues":
@@ -86,16 +88,10 @@ func editorMatches(row editorRow, filter, query string) bool {
 			return false
 		}
 	}
-	if query == "" {
+	if search == nil {
 		return true
 	}
-	haystack := strings.ToLower(row.Title + " " + strings.Join(row.Authors, " ") + " " + row.Series + " " + row.Path)
-	for _, word := range strings.Fields(strings.ToLower(query)) {
-		if !strings.Contains(haystack, word) {
-			return false
-		}
-	}
-	return true
+	return search.matches(row)
 }
 
 func (m *multiServer) apiEditor(w http.ResponseWriter, r *http.Request) {
@@ -179,7 +175,7 @@ func (m *multiServer) editorBooks(w http.ResponseWriter, r *http.Request) {
 	inCollections, within := m.editorMemberships(account, lib), query.Get("collection")
 	rows := make([]editorRow, 0, len(books))
 	counts := map[string]int{}
-	filter, search := query.Get("filter"), strings.TrimSpace(query.Get("q"))
+	filter, search := query.Get("filter"), newEditorSearch(strings.TrimSpace(query.Get("q")))
 	for i := range books {
 		book := books[i]
 		_, edited := m.metadataOverrides.Get(lib.ID, book.ID)
