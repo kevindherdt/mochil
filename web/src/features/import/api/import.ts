@@ -90,3 +90,48 @@ export async function fetchImportLibraries() {
   const rows = z.array(library).parse(await request<unknown>("/api/libraries"));
   return rows.filter((entry) => PUBLICATION_KINDS.has(entry.kind));
 }
+
+export interface ImportEdit {
+  title: string;
+  authors: string[];
+  series: string;
+  seriesIndex: number | null;
+}
+
+const named = z.object({ source_path: z.string(), target: z.string() });
+
+/**
+ * What each book will be called inside the managed folder, from the fields as they stand — the same layouts discovery
+ * uses. The server names at most 100 books per call, which is why the screen sends the page and not the whole folder.
+ */
+export async function fetchImportNames(naming: string, items: { source: string; edit: ImportEdit }[]): Promise<Map<string, string>> {
+  if (items.length === 0) return new Map();
+  const reply = z
+    .object({ items: z.array(named) })
+    .parse(
+      await request<unknown>("/api/metadata/editor/import-names", {
+        method: "POST",
+        body: JSON.stringify({
+          naming,
+          items: items.map(({ source, edit }) => ({
+            source_path: source,
+            title: edit.title,
+            authors: edit.authors,
+            series: edit.series,
+            series_index: edit.seriesIndex,
+          })),
+        }),
+      }),
+    );
+  return new Map(reply.items.map((entry) => [entry.source_path, entry.target]));
+}
+
+/** A row's fields as the list offers them, before anyone edits. */
+export function editFromRow(row: ImportRow): ImportEdit {
+  return {
+    title: row.proposal?.title ?? "",
+    authors: row.proposal?.authors ?? [],
+    series: row.proposal?.series ?? "",
+    seriesIndex: row.proposal?.series_index ?? null,
+  };
+}
