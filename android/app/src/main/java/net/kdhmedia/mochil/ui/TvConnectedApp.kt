@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import net.kdhmedia.mochil.ui.theme.MochilSpace
 import net.kdhmedia.mochil.catalogue.LibraryShellProjection
 import net.kdhmedia.mochil.catalogue.LibraryKind
 import net.kdhmedia.mochil.catalogue.LibraryCategory
@@ -137,6 +138,11 @@ internal fun TvConnectedApp(
     val showRail = route != TvRoute.NowPlaying
     // Back from the top of any screen lands on the navigation rail; Back from the rail goes Home.
     val leaveToRail = { railFocus.requestFocus(); Unit }
+    // Above the content, below the rail: the sheets' corner cluster. Hidden on Now Playing, which is a full-bleed surface.
+    if (showRail) BoxWithConstraints(Modifier.fillMaxSize()) {
+        val corner = tvOverscan(maxWidth.value, maxHeight.value)
+        TvStatusCluster(Modifier.align(Alignment.TopEnd).padding(end = corner + MochilSpace.s24, top = corner + MochilSpace.s12))
+    }
     TvContentFrame(showRail, playbackDockVisible) { when (route) {
         TvRoute.Settings -> TvSettingsRoute(loginViewModel, libraryViewModel, appUpdateViewModel, themeSelection, onThemeSelection, leaveToRail)
         TvRoute.NowPlaying -> TvNowPlayingScreen(
