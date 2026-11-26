@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import net.kdhmedia.mochil.ui.theme.LocalEInkPalette
 
 /**
  * The marks the web draws on a card's artwork (web/src/ui/CoverImage.tsx): a kind glyph in the top-left, a plate or
@@ -44,7 +45,8 @@ private val ArtworkInk = Color.White
 private fun plateBackground(): Color {
     // The web's --elev-rgb is an *artwork* overlay, always dark: black in dark and e-ink, a brown in light
     // (tokens.css). The theme's raised fill is pale in light themes, and white ink on it vanished (1.1-1.9:1).
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    // E-ink takes black whatever the ground is: the web's --elev-rgb is 0 0 0 there too, and a brown plate would print mid-grey.
+    val dark = LocalEInkPalette.current || MaterialTheme.colorScheme.background.luminance() < 0.5f
     return (if (dark) Color.Black else Color(0xFF6B5035)).copy(alpha = .82f)
 }
 
@@ -102,7 +104,7 @@ private fun ArtworkBar(progress: () -> Float, stateDescription: String?) {
                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                 if (stateDescription != null) this.stateDescription = stateDescription
             }
-            .background(ArtworkInk.copy(alpha = .25f)),
+            .background(ArtworkInk.copy(alpha = .38f)),
     ) {
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
     }

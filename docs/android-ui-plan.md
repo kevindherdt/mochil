@@ -156,9 +156,15 @@ Each step is one commit with screenshots. Each step's preview build goes to your
   Narration, is not there:** the phone has no narration settings in `ReaderPreferences`, and the read-aloud controls are the
   bar above the sheet, always one tap away — a Narration tab would be empty. Say if you want the bar moved inside it.
 
-**7. Theme pass.**
-- Each palette × mode on Library, Settings and Discover.
-- E-ink: no motion, no shadows.
+**7. Theme pass.** *(built; preview 8)*
+- One sheet per palette and mode — Ember, Tide, Magenta Cream and E-ink, each light and dark — carrying the book card with
+  its marks, the status chips and a settings card. Eight goldens under `palette-*`; the four with the most contrast risk
+  (Ember light, Magenta light, E-ink light and dark) were looked at, and two faults were fixed from that look: the settings
+  card's label was clipped, and the E-ink plate for the marks was a brown that would print mid-grey.
+- E-ink: the artwork's plates (kind glyph, Vol. N, headphones) are black on every ground, as the web's `--elev-rgb` is; the
+  mini player and the opening banner lose their shadow; reduce-motion already defaults on for e-ink devices, so nothing glides.
+- The faint card and chip borders in the light palettes are the web's own `line` token (about 1.4:1) and are left as parity,
+  not as a defect to fix in one place.
 
 **8. TV check + release.**
 - **Before any release:** an About / Notices page (version, plus the licence texts that ship inside the app: Lucide ISC +
