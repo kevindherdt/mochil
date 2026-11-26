@@ -111,7 +111,9 @@ export async function fetchImportNames(naming: string, items: { source: string; 
     .parse(
       await request<unknown>("/api/metadata/editor/import-names", {
         method: "POST",
-        body: JSON.stringify({
+        // `request` serialises the body itself; handing it a string would send a JSON-encoded string and the server
+        // would answer 400 — which the screen would silently render as "needs a title".
+        body: {
           naming,
           items: items.map(({ source, edit }) => ({
             source_path: source,
@@ -120,7 +122,7 @@ export async function fetchImportNames(naming: string, items: { source: string; 
             series: edit.series,
             series_index: edit.seriesIndex,
           })),
-        }),
+        },
       }),
     );
   return new Map(reply.items.map((entry) => [entry.source_path, entry.target]));
