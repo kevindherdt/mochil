@@ -336,6 +336,8 @@ internal fun TvMediaCard(
     onClick: () -> Unit,
     progress: Float = 0f,
     completed: Boolean = false,
+    /** The library kind behind this card, drawn as a small badge on the artwork; blank draws nothing. */
+    kind: String = "",
     onLongClick: (() -> Unit)? = null,
     focusIdentity: TvGridFocusIdentity? = null,
     onFocused: () -> Unit = {},
@@ -380,6 +382,11 @@ internal fun TvMediaCard(
                     }
                 }
                 if (progress > 0f || completed) TvProgressBar(if (completed) 1f else progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
+                // Which shelf this came from, the same badge the phone and the web put on their cards. Decorative: the
+                // title and the library you are inside already say what it is, so it carries no description.
+                if (kind.isNotBlank()) Surface(Modifier.align(Alignment.TopStart).padding(8.dp).size(26.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.Black.copy(alpha = .55f)) {
+                    Icon(tvRailIcon(kind), contentDescription = null, tint = Color.White, modifier = Modifier.padding(5.dp))
+                }
                 if (completed) Surface(Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.Black.copy(alpha = .55f)) {
                     Icon(Icons.Default.Check, contentDescription = "Finished", tint = Color.White, modifier = Modifier.padding(5.dp))
                 }
