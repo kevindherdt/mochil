@@ -60,6 +60,22 @@ export function LibrariesScreen() {
             >
               Open the metadata editor
             </Link>
+            {/* Adding a library is here; filling it from a folder of files is Import, which was legacy-only until now. */}
+            <Text size="12" muted>
+              ·
+            </Text>
+            <Link
+              to="/import"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                minHeight: "var(--space-24)",
+                fontSize: "var(--font-size-12)",
+                color: "var(--color-accent)",
+              }}
+            >
+              Import books from a folder
+            </Link>
           </Inline>
         )}
         <Async query={session}>{(me) => <LibrariesBody isAdministrator={me.role === "administrator"} />}</Async>
