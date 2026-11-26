@@ -148,9 +148,13 @@ Each step is one commit with screenshots. Each step's preview build goes to your
 - Still to do in this step: Now Playing (`FullPlayer.kt`) to sheet 2; mini player to sheet 6 (`chrome.playerMiniHeight`);
   `HermesChatScreen`: the name only in the header, composer `+`/mic only where a backend already exists.
 
-**6. Notes + reader sheet.**
-- "Wiki" → "Notes" in every label.
-- `ReaderDeviceSettings` regrouped into the web reader's three tabs: Typography / Narration / Display & theme.
+**6. Notes + reader sheet.** *(built; preview 7)*
+- "Wiki" → "Notes" in every label: the vault kind reads "Notes", the editor's button is "Note link", and the missing-note
+  dialog says "This note link does not exist yet".
+- Reader settings are the web's `Typography` / `Display & theme`, with the font and font-size controls under Typography and
+  paging, tap zones, theme, sharper text, reading progress and status icons under Display & theme. **The web's third tab,
+  Narration, is not there:** the phone has no narration settings in `ReaderPreferences`, and the read-aloud controls are the
+  bar above the sheet, always one tap away — a Narration tab would be empty. Say if you want the bar moved inside it.
 
 **7. Theme pass.**
 - Each palette × mode on Library, Settings and Discover.
