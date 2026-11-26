@@ -2,7 +2,6 @@ package web
 
 import (
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"path"
@@ -168,9 +167,6 @@ func (m *multiServer) apiBooks(w http.ResponseWriter, r *http.Request) {
 		request.Author = &wantAuthor[0]
 	}
 	result := m.query.Books(request)
-	// Temporary diagnosis: the phone opens a group and sees nothing, so the exact request and total are logged until the
-	// cause is known. Remove with the fix.
-	slog.Info("books api", "library", wantLibrary, "query", r.URL.RawQuery, "series", seriesValue, "standalone", request.Standalone, "total", result.Total, "items", len(result.Items))
 	if cursor.Kind != "" && !result.AnchorFound || version != m.query.Version(wantLibrary) {
 		http.Error(w, "Book cursor expired; reload the shelf", http.StatusConflict)
 		return
