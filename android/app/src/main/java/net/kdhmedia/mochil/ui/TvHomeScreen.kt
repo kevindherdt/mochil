@@ -119,9 +119,19 @@ internal fun TvHomeScreen(
         Column(Modifier.fillMaxSize().padding(start = 4.dp, end = 44.dp, top = 28.dp)) {
             Column(Modifier.fillMaxWidth(.7f).padding(start = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (shown != null) {
+                    // The sheets put a small caps eyebrow over the billboard title saying which rail it came from; it was
+                    // already carried in TvHomeFocus and never drawn, so Home read as a poster with no label.
+                    Text(
+                        shown.label.uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
                     Text(shown.title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 28.sp), fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% watched" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
                     if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // A billboard without its progress is just a poster: how far in you are is the reason to resume.
+                    if (shown.progress >= .01f) TvProgressBar(shown.progress, Modifier.widthIn(max = 220.dp).fillMaxWidth(.45f).padding(top = 2.dp), height = 4.dp)
                 }
             }
             LazyColumn(
