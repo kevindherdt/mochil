@@ -138,10 +138,15 @@ Each step is one commit with screenshots. Each step's preview build goes to your
 - *Done:* `CardGoldenTest` (three families, Tide dark), `BookCardTextTest` (plate, bar), `VideoFormatLabelTest` (the ladder),
   `VideoStreamsParseTest` (the parse against the real JSON).
 
-**5. Discover, players, AI.**
-- Discover rails (step 1 renamed it), adding Recently added via `?sort=recent`.
-- Now Playing (`FullPlayer.kt`) to sheet 2; mini player to sheet 6 (`chrome.playerMiniHeight`).
-- `HermesChatScreen`: the name only in the header; composer `+`/mic only where a backend already exists.
+**5. Discover, players, AI.** *(Discover built; preview 5. Players and AI still to do.)*
+- Discover is four rails of the shelf's own cards, as the web: Continue reading, Continue listening, Continue watching, and
+  **Recently added** from `/books?sort=recent` (first browsable library). An empty rail is not drawn; the screen's empty state
+  covers "nothing at all". The old mixed "Jump back in" list is gone with `dashboardJumpBackIn`.
+- Removal from Discover stays behind a long press ("Remove … from Discover") on any rail card, never a visible button.
+- Discover no longer draws the library drop-down: the dock switches places, the library's pills switch shelves, Settings has
+  the Sources page. `DashboardScreen` lost six parameters with it.
+- Still to do in this step: Now Playing (`FullPlayer.kt`) to sheet 2; mini player to sheet 6 (`chrome.playerMiniHeight`);
+  `HermesChatScreen`: the name only in the header, composer `+`/mic only where a backend already exists.
 
 **6. Notes + reader sheet.**
 - "Wiki" → "Notes" in every label.

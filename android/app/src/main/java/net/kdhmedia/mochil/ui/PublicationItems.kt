@@ -161,11 +161,17 @@ internal fun BookCard(
     onRead: (BookSummary) -> Unit, onCollect: (BookSummary) -> Unit,
     /** A synthetic cover for goldens; the shelf passes null and the real artwork is loaded. */
     art: (@Composable (Modifier) -> Unit)? = null,
+    /** Long press removes this card from Discover; null means the long press adds it to a collection instead. */
+    onDismiss: (() -> Unit)? = null,
 ) {
     val glyph = remember(kind, book.libraryId) { libraryGlyph(kind, book.libraryId) }
     val fraction = if (book.finished) 1f else (book.readingFraction ?: 0.0).toFloat()
     Column(
-        Modifier.gridCard().combinedClickable(onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) }, onLongClickLabel = "Add ${book.title} to collection", onLongClick = { onCollect(book) }).padding(8.dp),
+        Modifier.gridCard().combinedClickable(
+            onClickLabel = "Read ${book.title}", role = Role.Button, onClick = { onRead(book) },
+            onLongClickLabel = if (onDismiss != null) "Remove ${book.title} from Discover" else "Add ${book.title} to collection",
+            onLongClick = { if (onDismiss != null) onDismiss() else onCollect(book) },
+        ).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // The poster is inset in the card at radius 8, as on the web; the marks sit on it, never on a text line below.

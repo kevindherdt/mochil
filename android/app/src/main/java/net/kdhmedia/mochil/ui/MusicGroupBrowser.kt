@@ -1,6 +1,7 @@
 package net.kdhmedia.mochil.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import net.kdhmedia.mochil.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -204,9 +205,13 @@ private fun GroupActionMenu(state: MusicState, tracks: List<AudioTrack>, onDownl
  * heights come from two title lines and one subtitle line, not from a fixed height.
  */
 @Composable
-internal fun MusicAlbumCard(title: String, subtitle: String, art: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun MusicAlbumCard(title: String, subtitle: String, art: @Composable () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = null) {
     Column(
-        modifier.gridCard().clickable(onClickLabel = "Open $title", role = Role.Button, onClick = onClick).padding(8.dp),
+        modifier.gridCard().combinedClickable(
+            onClickLabel = "Open $title", role = Role.Button, onClick = onClick,
+            onLongClickLabel = if (onDismiss != null) "Remove $title from Discover" else null,
+            onLongClick = onDismiss,
+        ).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))) { art() }
