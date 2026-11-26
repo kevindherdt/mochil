@@ -151,10 +151,11 @@ Each step is one commit with screenshots. Each step's preview build goes to your
 **6. Notes + reader sheet.** *(built; preview 7)*
 - "Wiki" → "Notes" in every label: the vault kind reads "Notes", the editor's button is "Note link", and the missing-note
   dialog says "This note link does not exist yet".
-- Reader settings are the web's `Typography` / `Display & theme`, with the font and font-size controls under Typography and
-  paging, tap zones, theme, sharper text, reading progress and status icons under Display & theme. **The web's third tab,
-  Narration, is not there:** the phone has no narration settings in `ReaderPreferences`, and the read-aloud controls are the
-  bar above the sheet, always one tap away — a Narration tab would be empty. Say if you want the bar moved inside it.
+- Reader settings carry the web's three tabs. **Typography** holds the font and font size; **Display & theme** holds paging,
+  tap zones, theme, sharper text, reading progress and status icons. **Narration** appears only for a book that can be read
+  aloud, and carries the same speed, sleep-timer and voice settings as the read-aloud bar's menu, set out as rows; the bar
+  keeps its play button and menu, so pausing never needs the sheet, and a book without narration has no Narration tab at all
+  rather than an empty one.
 
 **7. Theme pass.** *(built; preview 8)*
 - One sheet per palette and mode — Ember, Tide, Magenta Cream and E-ink, each light and dark — carrying the book card with
