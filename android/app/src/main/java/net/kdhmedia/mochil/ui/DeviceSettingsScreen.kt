@@ -178,6 +178,7 @@ fun DeviceSettingsScreen(
                     LibraryVisibilitySettings(libraries, visibleLibraryIds, deviceClass, onLibraryVisibility, showCollections = showCollections, showSources = showSources, onDestinationVisibility = onDestinationVisibility)
                 }
                 SettingsCategory.Sources -> Unit // drawn full screen above: the source hub has its own header
+                SettingsCategory.About -> AboutContent()
                 SettingsCategory.Downloads -> DownloadSettings(downloadLocation, onChooseDownloadFolder, onUseAppStorage)
                 SettingsCategory.Reading -> {
                     ReaderDefaultSettings()

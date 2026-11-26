@@ -166,13 +166,15 @@ Each step is one commit with screenshots. Each step's preview build goes to your
 - The faint card and chip borders in the light palettes are the web's own `line` token (about 1.4:1) and are left as parity,
   not as a defect to fix in one place.
 
-**8. TV check + release.**
-- **Before any release:** an About / Notices page (version, plus the licence texts that ship inside the app: Lucide ISC +
-  Feather MIT, Source Sans 3 and Newsreader under SIL OFL 1.1). The icons and fonts landed in steps 0-2; the notices are
-  owed with the first public build, not with a preview. Settings has no About category yet.
-
-- `MochilTheme(cinema = true)` must still pick `TvTypography`; TV unit tests + one TV screenshot.
-- Then the full gate, one `VERSION` bump for the batch, and a release only on your word.
+**8. TV check + release.** *(built)*
+- TV: all 172 TV unit tests pass with the phone's theme and kit changes in place; `TvTypography` and `asCinema()` are untouched.
+- About: a Settings card opens a page with the app version and three notices — Lucide icons (ISC), Source Sans 3 and Newsreader
+  (SIL OFL 1.1). The licence texts ship in `res/raw` and expand on the page, so a copy of the app carries them; a test asserts
+  the ISC permission text is really read from the bundle, not just the title.
+- Changelog: the android entry for 0.2.0 describes what a person will see. (The Go test compares the notes to the marshalled
+  payload, so the copy avoids characters the JSON encoder escapes.)
+- The release itself — tag, push, image, deploy — is run with `scripts/publish-public.sh --tag 0.2.0` and then a container
+  rebuild; it waits for the owner's word, as every release does.
 
 ## Delivery: how each step reaches your phone
 

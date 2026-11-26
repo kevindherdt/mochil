@@ -13,7 +13,8 @@ internal enum class SettingsCategory(val label: String, val description: String,
     Downloads("Downloads", "Where offline copies are kept.", "download"),
     Reading("Reading", "Reader defaults, page turns, read aloud.", "book-open-text"),
     Playback("Playback", "Streaming quality, ReplayGain, subtitles.", "monitor-play"),
-    Privacy("Privacy", "Annotations, diagnostics, crash reports.", "shield-check");
+    Privacy("Privacy", "Annotations, diagnostics, crash reports.", "shield-check"),
+    About("About", "Version and the notices this app owes.", "info");
 
     companion object {
         fun fromName(name: String?): SettingsCategory? = entries.firstOrNull { it.name == name }

@@ -40,6 +40,7 @@ internal object LucideIcons {
     val List: ImageVector by lazy { lucide("list", PATHS.getValue("list")) }
     val LayoutGrid: ImageVector by lazy { lucide("layout-grid", PATHS.getValue("layout-grid")) }
     val Plus: ImageVector by lazy { lucide("plus", PATHS.getValue("plus")) }
+    val Info: ImageVector by lazy { lucide("info", PATHS.getValue("info")) }
 
     /** The same glyph with another stroke weight: the dock draws at 1.8 where Lucide's default is 2. */
     fun withStroke(id: String, strokeWidth: Float): ImageVector = lucide(id, PATHS.getValue(id), strokeWidth)
@@ -199,6 +200,11 @@ internal object LucideIcons {
         "plus" to listOf(
             "M5 12h14",
             "M12 5v14",
+        ),
+        "info" to listOf(
+            "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0",
+            "M12 16v-4",
+            "M12 8h.01",
         ),
     )
 }

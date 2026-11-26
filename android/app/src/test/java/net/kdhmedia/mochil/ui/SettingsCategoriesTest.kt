@@ -8,7 +8,7 @@ import org.junit.Test
 class SettingsCategoriesTest {
     @Test fun `the hub lists the phone's settings in the order people look for them`() {
         assertEquals(
-            listOf("Server", "Appearance", "Libraries", "Sources", "Downloads", "Reading", "Playback", "Privacy"),
+            listOf("Server", "Appearance", "Libraries", "Sources", "Downloads", "Reading", "Playback", "Privacy", "About"),
             SettingsCategory.entries.map { it.label },
         )
     }
