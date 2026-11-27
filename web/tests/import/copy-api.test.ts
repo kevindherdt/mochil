@@ -76,3 +76,34 @@ describe("plan and execute", () => {
     expect(calls[1]?.body).toEqual({ confirmation: "tx-42" });
   });
 });
+
+describe("sidecars and embeds", () => {
+  it("carry only the four fields the screen knows, and send series_index as a number", async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init: RequestInit) => {
+        calls.push({ url, body: JSON.parse(String(init.body)) });
+        return reply({ results: [{ target_path: "A/a.epub", sidecar: "A/a.opf", status: "written" }] });
+      }),
+    );
+    const { writeSidecars, embedMetadata } = await import("../../src/features/import/api/import");
+    const entries = [
+      { target: "A/a.epub", metadata: { title: "Dune", authors: ["Frank Herbert"], series: "Dune", seriesIndex: 2 } },
+    ];
+    const results = await writeSidecars(entries);
+    await embedMetadata(entries);
+    expect(results[0]?.status).toBe("written");
+    expect(calls[0]?.url).toContain("/api/metadata/managed-ingest/sidecars");
+    expect(calls[1]?.url).toContain("/api/metadata/managed-ingest/embed");
+    // The server's own field names, and nothing invented: a tag list or publisher the screen never showed must not appear.
+    expect(calls[0]?.body).toEqual({
+      entries: [
+        {
+          target_path: "A/a.epub",
+          metadata: { title: "Dune", authors: ["Frank Herbert"], series: "Dune", series_index: 2 },
+        },
+      ],
+    });
+  });
+});

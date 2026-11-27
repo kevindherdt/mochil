@@ -94,6 +94,17 @@ export function ImportScreen() {
     .map((row) => ({ source: row.source_path, target: targetFor(row) }));
   const queryClient = useQueryClient();
 
+  // The four fields a sidecar carries, per copyable book. Only what the screen actually knows: inventing tags or a publisher
+  // would write them into the book.
+  const copyMetadata = Object.fromEntries(
+    rows
+      .filter((row) => !row.copied && targetFor(row) !== "")
+      .map((row) => {
+        const edit = editOf(row);
+        return [row.source_path, { title: edit.title, authors: edit.authors, series: edit.series, seriesIndex: edit.seriesIndex }];
+      }),
+  );
+
   return (
     <Page wide>
       <Stack gap={16}>
@@ -194,6 +205,7 @@ export function ImportScreen() {
                             </Card>
                             <CopyPanel
                               entries={copyable}
+                              metadata={copyMetadata}
                               onCopied={() => {
                                 void queryClient.invalidateQueries({ queryKey: ["import", "page"] });
                               }}

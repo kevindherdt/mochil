@@ -10,13 +10,43 @@ import { Card } from "../../../ui/Card";
 import { Inline } from "../../../ui/Inline";
 import { Stack } from "../../../ui/Stack";
 import { Text, Heading } from "../../../ui/Text";
-import { executeCopy, fetchTransaction, planCopy, previewCopy, type BatchPreview, type CopyEntry } from "../api/import";
+import {
+  embedMetadata,
+  executeCopy,
+  fetchTransaction,
+  planCopy,
+  previewCopy,
+  writeSidecars,
+  type BatchPreview,
+  type CopyEntry,
+  type CopyMetadata,
+  type CopyWriteResult,
+} from "../api/import";
 
 const FINAL_STATES = new Set(["committed", "failed", "rolled_back"]);
 
-export function CopyPanel({ entries, onCopied }: { entries: CopyEntry[]; onCopied: () => void }) {
+/** What a sidecar or embed run did, in one line: the successes are uninteresting, the failures are the whole point. */
+function writtenLabel(written: { kind: string; results: CopyWriteResult[] }) {
+  const ok = written.results.filter((result) => result.status === "written" || result.status === "embedded").length;
+  const failed = written.results.filter((result) => result.status === "failed");
+  if (failed.length === 0) return `${ok} ${written.kind === "embedded" ? "embedded" : "written"}, none failed.`;
+  return `${ok} written, ${failed.length} failed: ${failed[0]?.target_path ?? ""} — ${failed[0]?.message ?? "unknown error"}`;
+}
+
+export function CopyPanel({
+  entries,
+  metadata,
+  onCopied,
+}: {
+  entries: CopyEntry[];
+  /** Each copyable book's fields by source path: what a sidecar or an embed would write. */
+  metadata: Record<string, CopyMetadata>;
+  onCopied: () => void;
+}) {
   const [preview, setPreview] = useState<BatchPreview | undefined>(undefined);
   const [transactionId, setTransactionId] = useState<string | undefined>(undefined);
+  const [refreshed, setRefreshed] = useState(false);
+  const [written, setWritten] = useState<{ kind: string; results: CopyWriteResult[] } | undefined>(undefined);
 
   const review = useMutation({
     mutationFn: () => previewCopy(entries),
@@ -32,6 +62,20 @@ export function CopyPanel({ entries, onCopied }: { entries: CopyEntry[]; onCopie
 
   // The transaction's own state is the only proof of a copy. Polling carries it, and a committed one refreshes the list so
   // the rows that moved out stop being offered.
+  // The copied books' metadata, by target path: what a sidecar or an embed would write.
+  const writtenEntries = entries
+    .map((entry) => ({ target: entry.target, metadata: metadata[entry.source] }))
+    .filter((entry): entry is { target: string; metadata: CopyMetadata } => entry.metadata !== undefined);
+
+  const write = useMutation({
+    mutationFn: () => writeSidecars(writtenEntries),
+    onSuccess: (results) => setWritten({ kind: "metadata.opf", results }),
+  });
+  const embed = useMutation({
+    mutationFn: () => embedMetadata(writtenEntries),
+    onSuccess: (results) => setWritten({ kind: "embedded", results }),
+  });
+
   const watched = useQuery({
     queryKey: ["import", "transaction", transactionId],
     queryFn: () => fetchTransaction(transactionId ?? ""),
@@ -44,12 +88,12 @@ export function CopyPanel({ entries, onCopied }: { entries: CopyEntry[]; onCopie
 
   const state = watched.data?.state;
   const copied = state === "committed";
-  if (copied && transactionId && watched.isSuccess) {
-    // Once per commit: refresh the table and forget the transaction so the panel returns to its first step.
+  if (copied && !refreshed) {
+    // Once per commit: the table behind the panel should stop offering books that just moved. The panel itself stays, because
+    // a copy is rarely the last thing a person wants to do with these books.
     queueMicrotask(() => {
+      setRefreshed(true);
       onCopied();
-      setTransactionId(undefined);
-      setPreview(undefined);
     });
   }
 
@@ -125,6 +169,33 @@ export function CopyPanel({ entries, onCopied }: { entries: CopyEntry[]; onCopie
                     {state ? `Transaction ${state}.` : "Waiting for the server…"}
                     {watched.data?.error ? ` ${watched.data.error}` : ""}
                   </Text>
+                ) : null}
+                {copied ? (
+                  <Stack gap={8}>
+                    <Text size="12">
+                      Copied {ready} {ready === 1 ? "book" : "books"} into the managed folder. The files in the drop folder
+                      are still there.
+                    </Text>
+                    <Inline gap={8}>
+                      <Button
+                        variant="secondary"
+                        onClick={() => write.mutate()}
+                        disabled={write.isPending}
+                        aria-label="Write metadata.opf beside the copied books"
+                      >
+                        Write metadata.opf
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => embed.mutate()}
+                        disabled={embed.isPending}
+                        aria-label="Embed the metadata into the copied EPUBs"
+                      >
+                        Embed into the EPUBs
+                      </Button>
+                    </Inline>
+                    {written ? <Text size="12" muted>{writtenLabel(written)}</Text> : null}
+                  </Stack>
                 ) : null}
               </Stack>
             )}

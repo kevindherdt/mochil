@@ -222,3 +222,51 @@ export async function executeCopy(id: string): Promise<IngestTransaction> {
 export async function fetchTransaction(id: string): Promise<IngestTransaction> {
   return transaction.parse(await request<unknown>(`/api/metadata/managed-ingest/${encodeURIComponent(id)}`));
 }
+
+/** The metadata a sidecar or an embed carries. The import screen knows these four fields and nothing else, so it sends
+ *  exactly those: a made-up tag list or publisher would be written into the book's own metadata. */
+export interface CopyMetadata {
+  title: string;
+  authors: string[];
+  series: string;
+  seriesIndex: number | null;
+}
+
+const writeResult = z.object({
+  target_path: z.string(),
+  sidecar: z.string().optional().default(""),
+  status: z.string().optional().default(""),
+  message: z.string().optional().default(""),
+});
+const writeResults = z.object({ results: z.array(writeResult).optional().default([]) });
+export type CopyWriteResult = z.infer<typeof writeResult>;
+
+function metadataBody(entries: { target: string; metadata: CopyMetadata }[]) {
+  return {
+    entries: entries.map((entry) => ({
+      target_path: entry.target,
+      metadata: {
+        title: entry.metadata.title,
+        authors: entry.metadata.authors,
+        series: entry.metadata.series,
+        series_index: entry.metadata.seriesIndex,
+      },
+    })),
+  };
+}
+
+/** Writes a `metadata.opf` beside each copied book, which is what Calibre and KOReader read. */
+export async function writeSidecars(entries: { target: string; metadata: CopyMetadata }[]): Promise<CopyWriteResult[]> {
+  const reply = writeResults.parse(
+    await request<unknown>("/api/metadata/managed-ingest/sidecars", { method: "POST", body: metadataBody(entries) }),
+  );
+  return reply.results;
+}
+
+/** Rewrites the EPUB's own metadata in place. Slower and more invasive than a sidecar, which is why it is a separate choice. */
+export async function embedMetadata(entries: { target: string; metadata: CopyMetadata }[]): Promise<CopyWriteResult[]> {
+  const reply = writeResults.parse(
+    await request<unknown>("/api/metadata/managed-ingest/embed", { method: "POST", body: metadataBody(entries) }),
+  );
+  return reply.results;
+}
