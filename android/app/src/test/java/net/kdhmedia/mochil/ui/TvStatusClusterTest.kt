@@ -17,7 +17,10 @@ import org.robolectric.annotation.Config
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-/** The corner cluster shows a real clock and one honest claim: the server is reachable. No invented latency. */
+/**
+ * The corner cluster shows a real clock and nothing else. The sheets draw a "Connected" pill beside it, but no reachability
+ * signal reaches this corner, and a pill that says Connected while the server is down is worse than an empty corner.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-xhdpi")
 class TvStatusClusterTest {
@@ -27,10 +30,13 @@ class TvStatusClusterTest {
     private fun Host() = MochilTheme(AppThemeSelection(AppPalette.Tide, AppThemeMode.Dark), glow = false, cinema = true) { TvStatusCluster() }
 
     @Test
-    fun itPrintsTheTimeAndSaysTheServerIsConnected() {
+    fun itPrintsTheTimeAndClaimsNothingElse() {
         compose.setContent { Host() }
         val expected = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
         compose.onNodeWithText(expected).assertExists()
-        compose.onNode(hasStateDescription("Server connected")).assertExists()
+        // No connection claim: the app cannot know one here, and the whole point of removing the pill was that it asserted
+        // a state nothing measured.
+        compose.onNodeWithText("Connected").assertDoesNotExist()
+        compose.onNode(hasStateDescription("Server connected")).assertDoesNotExist()
     }
 }

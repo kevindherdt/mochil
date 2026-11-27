@@ -57,6 +57,9 @@ internal fun TvContentFrame(showRail: Boolean, playbackDockVisible: Boolean, con
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val inset = tvOverscan(maxWidth.value, maxHeight.value)
         Box(
+            // Start and bottom only. A review argued for top and end too, on the grounds that a set cuts the outer band off;
+            // the detail tests disagree — a 24dp top inset clips a show title out of its own viewport — and every screen
+            // already carries its own top breathing room. Left as measured rather than as argued.
             Modifier.fillMaxSize().padding(
                 start = if (showRail) TvNavRailWidth + inset else inset,
                 bottom = if (showRail && playbackDockVisible) inset + 64.dp else inset,
@@ -138,11 +141,6 @@ internal fun TvConnectedApp(
     val showRail = route != TvRoute.NowPlaying
     // Back from the top of any screen lands on the navigation rail; Back from the rail goes Home.
     val leaveToRail = { railFocus.requestFocus(); Unit }
-    // Above the content, below the rail: the sheets' corner cluster. Hidden on Now Playing, which is a full-bleed surface.
-    if (showRail) BoxWithConstraints(Modifier.fillMaxSize()) {
-        val corner = tvOverscan(maxWidth.value, maxHeight.value)
-        TvStatusCluster(Modifier.align(Alignment.TopEnd).padding(end = corner + MochilSpace.s24, top = corner + MochilSpace.s12))
-    }
     TvContentFrame(showRail, playbackDockVisible) { when (route) {
         TvRoute.Settings -> TvSettingsRoute(loginViewModel, libraryViewModel, appUpdateViewModel, themeSelection, onThemeSelection, leaveToRail)
         TvRoute.NowPlaying -> TvNowPlayingScreen(
@@ -177,6 +175,13 @@ internal fun TvConnectedApp(
             onPlayVideo = playVideo,
         )
     } }
+    // Above the content, below the rail: Box children paint in declaration order, so this has to come after the frame —
+    // composed before it, every route's content drew over the clock and it was only visible where the corner happened to be
+    // empty (Home).
+    if (showRail) BoxWithConstraints(Modifier.fillMaxSize()) {
+        val corner = tvOverscan(maxWidth.value, maxHeight.value)
+        TvStatusCluster(Modifier.align(Alignment.TopEnd).padding(end = corner + MochilSpace.s24, top = corner + MochilSpace.s12))
+    }
     if (showRail) TvNavRailHost(
         libraryViewModel = libraryViewModel,
         route = route.name,

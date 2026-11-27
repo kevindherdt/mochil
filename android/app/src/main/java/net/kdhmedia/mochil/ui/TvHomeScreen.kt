@@ -98,7 +98,7 @@ internal fun TvHomeScreen(
     LaunchedEffect(state.error, state.loading, empty) {
         when {
             state.loading && empty -> Unit
-            state.error != null -> retryFocus.requestFocus()
+            state.error != null -> runCatching { retryFocus.requestFocus() }
             empty -> focusRail()
             else -> runCatching { firstFocus.requestFocus() }
         }
@@ -128,7 +128,7 @@ internal fun TvHomeScreen(
                         maxLines = 1,
                     )
                     Text(shown.title, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 28.sp), fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% watched" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
+                    val line = listOf(shown.detail, shown.progress.takeIf { it >= .01f }?.let { "${(it * 100).toInt()}% ${if (shown.label == "Continue listening") "listened" else "watched"}" }.orEmpty()).filter(String::isNotBlank).joinToString(" · ")
                     if (line.isNotBlank()) Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // A billboard without its progress is just a poster: how far in you are is the reason to resume.
                     if (shown.progress >= .01f) TvProgressBar(shown.progress, Modifier.widthIn(max = 220.dp).fillMaxWidth(.45f).padding(top = 2.dp), height = 4.dp)

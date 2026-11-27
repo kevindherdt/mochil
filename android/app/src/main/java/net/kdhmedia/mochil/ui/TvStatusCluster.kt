@@ -12,6 +12,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,32 +29,25 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /**
- * The corner cluster the TV sheets put over every screen: the time, and whether the server is reachable. It draws nothing
- * it cannot know — there is no latency figure here, because the app has no measurement to show, and a made-up "18ms"
- * would be the one thing on screen that is a lie.
+ * The corner cluster the TV sheets put over every screen. It is the clock and nothing else, deliberately: the sheets also
+ * draw a "Connected" pill, but the app has no reachability signal threaded to this corner, and a pill that says Connected
+ * while the server is down is worse than an empty corner. The same reasoning keeps a latency figure out of it.
  */
 @Composable
 internal fun TvStatusCluster(modifier: Modifier = Modifier) {
-    val clock by produceState(initialValue = nowText()) {
+    val start = remember { nowText() }
+    val clock by produceState(initialValue = start) {
         while (true) {
             delay(20_000)
             value = nowText()
         }
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MochilSpace.s12)) {
-        Text(clock, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(
-            Modifier.clip(RoundedCornerShape(MochilRadius.pill)).background(MaterialTheme.colorScheme.surface.copy(alpha = .70f))
-                .padding(horizontal = MochilSpace.s12, vertical = MochilSpace.s4)
-                // Read as one phrase rather than "dot, Connected".
-                .semantics(mergeDescendants = true) { stateDescription = "Server connected" },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MochilSpace.s8),
-        ) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-            Text("Connected", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+    Text(
+        clock,
+        modifier,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 private val clockFormat = DateTimeFormatter.ofPattern("HH:mm")
