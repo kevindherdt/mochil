@@ -56,6 +56,7 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 	cursor := query.Get("cursor")
 	items := make([]importRow, 0, limit)
 	scanned := 0
+	truncated := false
 	for page := 0; page < importScanPages && len(items) < limit; page++ {
 		found, err := m.managedIngest.DiscoverNamed(r.Context(), ingest.Publication, cursor, ingest.MaximumDiscoveryItems, naming)
 		if err != nil {
@@ -63,6 +64,9 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		scanned += len(found.Items)
+		// A drop folder larger than the discovery walk's visit cap is a partial answer, and saying so is the difference
+		// between "these are your books" and "these are the books I could see".
+		truncated = truncated || found.Truncated
 		for _, row := range matchImports(found.Items, books) {
 			row.Copied = m.managedIngest.Imported().Has(row.SourcePath)
 			if len(wanted) == 0 || wanted[row.Status] {
@@ -80,7 +84,7 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		next = items[limit-1].SourcePath
 		items = items[:limit]
 	}
-	reply := map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned, "incoming_directory": m.managedIngest.SourceRoot(), "managed_directory": m.managedIngest.TargetRoot(), "destinations": m.importDestinations()}
+	reply := map[string]any{"enabled": true, "items": items, "next_cursor": next, "scanned": scanned, "truncated": truncated, "incoming_directory": m.managedIngest.SourceRoot(), "managed_directory": m.managedIngest.TargetRoot(), "destinations": m.importDestinations()}
 	if library, found := m.libraryHolding(m.managedIngest.TargetRoot()); found {
 		reply["managed_library"] = map[string]string{"id": library.ID, "name": library.Name}
 	}
@@ -114,7 +118,12 @@ func (m *multiServer) editorImportNames(w http.ResponseWriter, r *http.Request) 
 	}
 	out := make([]named, 0, len(input.Items))
 	for _, item := range input.Items {
-		target, _ := ingest.TargetFor(input.Naming, item.SourcePath, ingest.Proposal{Kind: ingest.Publication, Title: item.Title, Authors: item.Authors, Series: item.Series, SeriesIndex: item.SeriesIndex})
+		// ok is false for a book that cannot be named, and a target plan would refuse must not be shown as the name a book
+		// is going to get — both come back empty, which the screen reads as "needs a look".
+		target, ok := ingest.TargetFor(input.Naming, item.SourcePath, ingest.Proposal{Kind: ingest.Publication, Title: item.Title, Authors: item.Authors, Series: item.Series, SeriesIndex: item.SeriesIndex})
+		if !ok || !ingest.ValidManagedPath(target) {
+			target = ""
+		}
 		out = append(out, named{SourcePath: item.SourcePath, Target: target})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})
