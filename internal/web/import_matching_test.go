@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"testing"
 
 	"mochil/internal/catalog"
@@ -77,3 +78,33 @@ func TestMatchingFromAPrebuiltIndexMatchesTheOldPerPageCall(t *testing.T) {
 		t.Errorf("a duplicate should still be recognised, got %q", fromIndex[0].Status)
 	}
 }
+
+// The cost this refactor removed, as a number rather than an adjective: sixty discovery pages over a 5,000-book library,
+// rebuilding the whole index per page versus building it once.
+func benchmarkImportMatching(b *testing.B, perPageRebuild bool) {
+	books := make([]catalog.Book, 5000)
+	for i := range books {
+		index := float64(i%40 + 1)
+		books[i] = catalog.Book{ID: fmt.Sprintf("%05d", i), Title: fmt.Sprintf("Book %05d", i), Authors: []string{"A. Author"}, Series: "Series", SeriesIndex: &index}
+	}
+	items := make([]ingest.DiscoveryItem, 100)
+	for i := range items {
+		items[i] = ingest.DiscoveryItem{SourcePath: fmt.Sprintf("incoming/%03d.epub", i), Proposal: ingest.Proposal{Kind: ingest.Publication, Title: fmt.Sprintf("Book %05d", i), Authors: []string{"A. Author"}, Series: "Series"}}
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if perPageRebuild {
+			for page := 0; page < 60; page++ {
+				_ = matchImports(items, books)
+			}
+		} else {
+			index := buildImportIndex(books)
+			for page := 0; page < 60; page++ {
+				_ = index.match(items)
+			}
+		}
+	}
+}
+
+func BenchmarkImportMatchingRebuiltPerPage(b *testing.B) { benchmarkImportMatching(b, true) }
+func BenchmarkImportMatchingFromOneIndex(b *testing.B)   { benchmarkImportMatching(b, false) }
