@@ -192,12 +192,12 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
 
 
 /**
- * How wide a card has to be on a television. A portrait poster wall at 118dp put six books or shows across a
- * 1080p set, where each cover was about an eighth of the screen height -- small enough that the wall read as a
- * contact sheet rather than as something to choose from. Leaning back, four across is the shape the covers
- * deserve; a shelf of wide stills stays narrower than a poster, because it has less to show.
+ * How wide a card has to be on a television. Two rulings have been measured against a real couch and they disagree, so the
+ * newer one wins: 118dp put six posters across a 1080p set and read as a contact sheet, four felt enormous (Kevin, 26 Nov:
+ * "way way way too big"), and six is the shape that reads as a wall you can choose from without leaning forward. A shelf of
+ * wide stills takes fewer, because a still has less to show across the same height.
  */
-internal fun tvCardMinWidth(posterShelf: Boolean): Dp = if (posterShelf) 176.dp else 210.dp
+internal fun tvCardMinWidth(posterShelf: Boolean): Dp = if (posterShelf) 132.dp else 208.dp
 
 /** The columns [tvCardMinWidth] actually produces, so the intent can be asserted instead of eyeballed. */
 internal fun tvGridColumns(widthDp: Float, minColumnWidth: Dp, spacingDp: Float = 16f, contentPaddingDp: Float = 80f): Int {

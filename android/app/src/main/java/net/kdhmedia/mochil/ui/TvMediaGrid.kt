@@ -384,8 +384,10 @@ internal fun TvMediaCard(
                 if (progress > 0f || completed) TvProgressBar(if (completed) 1f else progress, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
                 // Which shelf this came from, the same badge the phone and the web put on their cards. Decorative: the
                 // title and the library you are inside already say what it is, so it carries no description.
-                if (kind.isNotBlank()) Surface(Modifier.align(Alignment.TopStart).padding(8.dp).size(26.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.Black.copy(alpha = .55f)) {
-                    Icon(tvRailIcon(kind), contentDescription = null, tint = Color.White, modifier = Modifier.padding(5.dp))
+                // 22dp, not 26: the wall settled at six posters across a 1080p set, and a badge sized for a four-across card
+                // took a fifth of the cover and read as a sticker.
+                if (kind.isNotBlank()) Surface(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.Black.copy(alpha = .55f)) {
+                    Icon(tvRailIcon(kind), contentDescription = null, tint = Color.White, modifier = Modifier.padding(4.dp))
                 }
                 if (completed) Surface(Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp), shape = androidx.compose.foundation.shape.CircleShape, color = Color.Black.copy(alpha = .55f)) {
                     Icon(Icons.Default.Check, contentDescription = "Finished", tint = Color.White, modifier = Modifier.padding(5.dp))
