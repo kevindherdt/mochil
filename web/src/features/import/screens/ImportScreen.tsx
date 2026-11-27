@@ -171,29 +171,19 @@ export function ImportScreen() {
                                   { key: "target", label: "Will be saved as" },
                                   { key: "source", label: "From the drop folder" },
                                 ]}
+                                actionColumnLabel="Correct"
                                 rows={data.items.map((row) => ({
                                   key: row.source_path,
                                   cells: cellsFor(row, editOf(row), targetFor(row), destinationName(row, data)),
+                                  action: {
+                                    label: "Correct…",
+                                    ariaLabel: `Correct ${editOf(row).title || row.source_path}`,
+                                    onClick: () => setEditing(row.source_path),
+                                  },
+                                  selected: editing === row.source_path,
                                 }))}
                               />
                             </Card>
-                            <Inline gap={8} align="center" wrap>
-                              <Text size="12" muted>
-                                Correct a book and the name it is saved as follows:
-                              </Text>
-                              <Inline gap={8} wrap>
-                                {data.items.map((row) => (
-                                  <Button
-                                    key={row.source_path}
-                                    variant="secondary"
-                                    onClick={() => setEditing(row.source_path)}
-                                    title={editOf(row).title || row.source_path}
-                                  >
-                                    {(editOf(row).title || row.source_path).slice(0, 28)}
-                                  </Button>
-                                ))}
-                              </Inline>
-                            </Inline>
                             {editingRow ? (
                               <RowEditor
                                 key={editingRow.source_path}
