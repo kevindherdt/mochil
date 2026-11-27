@@ -30,7 +30,7 @@ stale APK still land on a real screen. The app has owned `/` since `e1422178` (2
 | Path | Why | What removes it |
 |---|---|---|
 | `/legacy/editor` | The spreadsheet grid. Superseded by `/editor`; kept only because deleting it was a separate decision. | Deleting the file |
-| `/legacy/editor/import` | **Import is the one real feature with no app equivalent** — `import.js` (478 lines) drives `/api/metadata/editor/import`, `/import-names` and the managed-ingest preview/plan/execute/sidecars endpoints, with naming rules and per-row edits | Building Import in the app |
+| `/legacy/editor/import` | **Ported**: `/import` lists the drop folder, corrects a book's four fields with the saved name recomputed, reviews what a copy would do, copies through a polled transaction, and offers `metadata.opf` or an embed afterwards | Nothing — the page can be deleted |
 | `/legacy/hermes` | Old chat page, superseded by `/lyana` | Deleting the file |
 
 Also still legacy and staying: `/reader/…` (the reader), `/pair` (TV pairing code), `/login`, the 404 page and `/sw.js`
@@ -47,8 +47,10 @@ Also still legacy and staying: `/reader/…` (the reader), `/pair` (TV pairing c
 
 ## What deleting the legacy tree needs
 
-1. Port Import into the app — the only functional gap left.
-2. Delete `/legacy/editor` and `/legacy/hermes`, their static JS/CSS, the `assetbuild` entries and the `?v=` machinery.
+1. ~~Port Import into the app~~ — done, 27 Nov: the screen at `/import` covers listing, correcting, reviewing, copying and the
+   two follow-ups.
+2. Delete `/legacy/editor` and `/legacy/hermes`, their static JS/CSS, the `assetbuild` entries and the `?v=` machinery, and
+   point `/editor/import` at `/import` instead of `/legacy/editor/import`.
 3. Keep the reader, `/pair`, `/login`, the 404 page and the kill-switch service worker.
 
-Until step 1 lands, the legacy tree ships, and that is the only reason it does.
+Nothing functional stands in the way now; what remains is the deletion itself and one redirect.
