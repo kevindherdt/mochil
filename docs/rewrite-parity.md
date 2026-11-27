@@ -15,7 +15,7 @@ or dropped on purpose.
 | Library | `/library` | Shelf pills, status chips (`?status=`), search, grid/list, series/author/collection drill-down |
 | Detail | `/library/book/…`, `/library/video/…`, `/library/show/…`, `/library/audio/…` | One route per family |
 | Playback | `/play/:libraryId/:itemId`, `/playlists`, `/playlists/:name` | Queue, scrubber, mini player, chapters |
-| Reader | `/reader/…` | **Legacy page, by ruling** (23 Nov): it is the reader, not a leftover |
+| Reader | `/reader/…` | **Legacy page, by ruling** (23 Nov): it is the reader, not a leftover — see the sync note below |
 | Metadata editor | `/editor` | Replaces the legacy spreadsheet grid |
 | Lyana AI | `/lyana` | Supersedes `/legacy/hermes` |
 | Notes | `/notes` | Wiki, vault documents, editor |
@@ -35,6 +35,20 @@ stale APK still land on a real screen. The app has owned `/` since `e1422178` (2
 
 Also still legacy and staying: `/reader/…` (the reader), `/pair` (TV pairing code), `/login`, the 404 page and `/sw.js`
 (which unregisters itself and caches nothing — the kill-switch for the old shell's service worker).
+
+## Why the reader stayed legacy (verified 27 Nov 2026)
+
+The replacement was dropped because its progress and sync were never right, not because porting it was hard. What the legacy
+reader does, and what the server showed when asked:
+
+- `/api/reading/<library>/<book>` returns `revision`, `device_id`, `device_name`, `kosync_document`, `kosync_documents`,
+  `koreader_locator` and `web_anchor` beside the fraction. A live record (revision 46, device "Linux armv81") proves the
+  three parties — web reader, KOReader plugin, Android app — write to one ledger and read each other's position.
+- `reader-*.js` (position sync, locator, history, KOReader offers) is the client half of that. It lives beside the reader page,
+  not inside the legacy shell, so it is *not* part of the deletion below.
+
+Deleting the legacy tree must therefore keep `/reader`, its scripts and the `/api/reading/*` endpoints. Anything that removes
+them removes the sync the phone and the e-reader depend on.
 
 ## Dropped, with the reason on record
 
