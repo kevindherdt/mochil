@@ -50,6 +50,20 @@ reader does, and what the server showed when asked:
 Deleting the legacy tree must therefore keep `/reader`, its scripts and the `/api/reading/*` endpoints. Anything that removes
 them removes the sync the phone and the e-reader depend on.
 
+### The gate a ported reader would have to pass
+
+"Sync did not work right" was never measurable, which is why the port stalled. `scripts/reader-sync-contract.mjs` makes it four
+assertions against a real browser:
+
+1. the reader writes its position to `/api/reading/<library>/<book>`;
+2. the record carries a locator (and a KoSync document once linked), without which no other client can resume;
+3. a second, independent session opens at that shared position;
+4. the position survives a reload.
+
+It restores the position it found, so it is safe against a real library, and it needs `MOCHIL_COOKIE` or
+`MOCHIL_E2E_USER`/`MOCHIL_E2E_PASS` — with neither it says so and exits 0 rather than passing quietly. Wire it into the
+nightly job with a credential and a reader port has a target to hit instead of a complaint to answer.
+
 ## Dropped, with the reason on record
 
 | Legacy feature | Why |
