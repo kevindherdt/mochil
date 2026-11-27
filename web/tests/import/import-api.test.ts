@@ -4,7 +4,7 @@
 // `?status=` value (an empty one means "everything", not "no status"), and how a row's status reads to a person when the
 // server sends one this app has never seen.
 import { describe, expect, it } from "vitest";
-import { IMPORT_FILTERS, STATUS_TEXT, importRow } from "../../src/features/import/api/import";
+import { IMPORT_FILTERS, NAMING_PRESETS, PUBLICATION_KINDS, STATUS_TEXT, importRow } from "../../src/features/import/api/import";
 
 describe("IMPORT_FILTERS", () => {
   it("sends an empty status for Everything, because that is what the server treats as unfiltered", () => {
@@ -32,5 +32,20 @@ describe("a row", () => {
   it("keeps a status this app has never seen, so nothing disappears from the list", () => {
     const row = importRow.parse({ source_path: "drop/two.epub", status: "quarantined" });
     expect(STATUS_TEXT[row.status] ?? row.status).toBe("quarantined");
+  });
+});
+
+describe("the naming presets", () => {
+  it("are the three the server accepts, and nothing invented", () => {
+    // internal/ingest/naming.go's ValidNamingPreset: default, calibre, kavita. "folder" was offered for a while and every
+    // request carrying it came back 400, which blanked the list instead of renaming anything.
+    expect(NAMING_PRESETS.map((entry) => entry.id).sort()).toEqual(["calibre", "default", "kavita"]);
+  });
+});
+
+describe("the shelves Import offers", () => {
+  it("match the kinds the server treats as publications", () => {
+    // internal/web's publicationKind: anything else makes the import endpoint answer 404.
+    expect([...PUBLICATION_KINDS].sort()).toEqual(["books", "comics", "manga", "mixed"]);
   });
 });

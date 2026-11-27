@@ -25,7 +25,9 @@ export const importRow = z.object({
   proposal: proposal.optional(),
   existing: z.object({ title: z.string().optional().default("") }).nullable().optional(),
   copied: z.boolean().optional().default(false),
-  target: z.string().optional().default(""),
+  /** The name the discovery pass itself worked out; the screen shows it before anyone edits, so the naming POST is only
+   *  needed for rows a person changed. */
+  suggested_target: z.string().optional().default(""),
   destination: z.string().optional().default(""),
 });
 
@@ -42,6 +44,8 @@ const page = z.object({
   items: z.array(importRow),
   next_cursor: z.string().optional().default(""),
   scanned: z.number().optional().default(0),
+  /** The discovery walk hit its visit cap: the list is a partial answer, not the folder. */
+  truncated: z.boolean().optional().default(false),
 });
 
 export type ImportPage = z.infer<typeof page>;
@@ -67,6 +71,17 @@ export const STATUS_TEXT: Record<string, string> = {
   in_library: "Already in library",
 };
 
+/**
+ * The naming presets the server accepts (internal/ingest/naming.go). Kept here rather than in the screen so a test can hold
+ * them against the wire values: the screen once offered "folder", which the server rejects with 400 and which blanked the
+ * whole list.
+ */
+export const NAMING_PRESETS: { id: string; label: string }[] = [
+  { id: "default", label: "Author / Series / Title" },
+  { id: "calibre", label: "Author / Title (Calibre)" },
+  { id: "kavita", label: "Series / Volume (Kavita)" },
+];
+
 export interface ImportQuery {
   library: string;
   naming: string;
@@ -83,8 +98,11 @@ export async function fetchImportPage({ library, naming, filter, cursor }: Impor
 
 const library = z.object({ id: z.string(), name: z.string(), kind: z.string() });
 
-/** Only shelves that hold publications: a video library has nothing to sort a book into. */
-export const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed", "light-novels", "calibre", "audiobooks"]);
+/**
+ * Only the kinds the server itself treats as publications (internal/web's publicationKind). An audiobooks or calibre
+ * entry here would be offered by the screen and then refused with a 404 by the import endpoint, with no way back.
+ */
+export const PUBLICATION_KINDS = new Set(["books", "comics", "manga", "mixed"]);
 
 export async function fetchImportLibraries() {
   const rows = z.array(library).parse(await request<unknown>("/api/libraries"));

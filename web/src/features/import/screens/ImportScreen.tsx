@@ -4,8 +4,8 @@
 // Slice two of the Import port: the list, the filters, the naming choice, and the four fields a person can correct —
 // title, author, series and volume — with the server recomputing what each book will be called. Copying is still absent and
 // the screen says so: nothing here moves a file.
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { FilterChips } from "../../../ui/FilterChips";
 import { Page } from "../../../ui/Page";
 import { Stack } from "../../../ui/Stack";
@@ -19,6 +19,7 @@ import { DataTable, type DataTableCell } from "../../../ui/DataTable";
 import { Async } from "../../../ui/Async";
 import {
   IMPORT_FILTERS,
+  NAMING_PRESETS,
   STATUS_TEXT,
   editFromRow,
   fetchImportLibraries,
@@ -29,10 +30,6 @@ import {
   type ImportRow,
 } from "../api/import";
 
-const NAMINGS = [
-  { id: "default", label: "Author / Series / Title" },
-  { id: "folder", label: "Keep the folder's own names" },
-];
 
 export function ImportScreen() {
   const [filter, setFilter] = useState("fresh");
@@ -58,22 +55,34 @@ export function ImportScreen() {
   const editOf = (row: ImportRow) => edits[row.source_path] ?? editFromRow(row);
   // A signature of the fields as they stand: the naming call is keyed by it, so an edit re-asks the server what that book
   // will be called and nothing else does.
-  const signature = rows.map((row) => `${row.source_path}#${JSON.stringify(editOf(row))}`).join("|");
+  // Only the rows a person changed go to the naming call, and only once typing pauses: a key over the whole page fired a
+  // hundred-row POST per keystroke, each one cached and none cancelled.
+  const changed = rows
+    .filter((row) => !sameEdit(editOf(row), editFromRow(row)))
+    .map((row) => ({ source: row.source_path, edit: editOf(row) }));
+  const signature = changed.map((row) => `${row.source}#${JSON.stringify(row.edit)}`).join("|");
+  const debouncedSignature = useDebounced(signature, 300);
 
   const targets = useQuery({
-    queryKey: ["import", "names", naming, signature],
-    queryFn: () => fetchImportNames(naming, rows.map((row) => ({ source: row.source_path, edit: editOf(row) }))),
-    enabled: rows.length > 0,
+    queryKey: ["import", "names", naming, debouncedSignature],
+    queryFn: () => fetchImportNames(naming, changed),
+    enabled: changed.length > 0 && debouncedSignature === signature,
+    placeholderData: keepPreviousData,
   });
 
   const editRow = (row: ImportRow, change: Partial<ImportEdit>) =>
-    setEdits((current) => ({ ...current, [row.source_path]: { ...editOf(row), ...change } }));
+    setEdits((current) => ({ ...current, [row.source_path]: { ...(current[row.source_path] ?? editFromRow(row)), ...change } }));
   const resetRow = (source: string) =>
     setEdits((current) => {
       const next = { ...current };
       delete next[source];
       return next;
     });
+
+  const targetFor = (row: ImportRow) =>
+    sameEdit(editOf(row), editFromRow(row)) && row.suggested_target
+      ? row.suggested_target
+      : targets.data?.get(row.source_path) ?? "";
 
   const editingRow = rows.find((row) => row.source_path === editing);
 
@@ -104,8 +113,8 @@ export function ImportScreen() {
                     <Text size="12" muted>
                       Names
                     </Text>
-                    <select value={naming} onChange={(event) => setNaming(event.target.value)}>
-                      {NAMINGS.map((entry) => (
+                    <select aria-label="Naming" value={naming} onChange={(event) => setNaming(event.target.value)}>
+                      {NAMING_PRESETS.map((entry) => (
                         <option key={entry.id} value={entry.id}>
                           {entry.label}
                         </option>
@@ -130,6 +139,12 @@ export function ImportScreen() {
                       </Card>
                     ) : (
                       <Stack gap={12}>
+                        {targets.isError ? (
+                          <Text size="12" tone="error">
+                            The new names could not be worked out, so the column shows the server's first guess. Editing a
+                            book will try again.
+                          </Text>
+                        ) : null}
                         <Text muted>
                           Reading <code>{data.incoming_directory}</code>
                           {data.managed_directory ? (
@@ -140,11 +155,12 @@ export function ImportScreen() {
                           ) : null}
                         </Text>
                         {data.items.length === 0 ? (
-                          <EmptyState message="Everything in the drop folder is already copied." />
+                          <EmptyState message={emptyMessage(filter, data)} />
                         ) : (
                           <>
                             <Card>
                               <DataTable
+                                caption="Books in the drop folder"
                                 columns={[
                                   { key: "status", label: "Status" },
                                   { key: "title", label: "Title" },
@@ -157,7 +173,7 @@ export function ImportScreen() {
                                 ]}
                                 rows={data.items.map((row) => ({
                                   key: row.source_path,
-                                  cells: cellsFor(row, editOf(row), targets.data?.get(row.source_path) ?? "", destinationName(row, data)),
+                                  cells: cellsFor(row, editOf(row), targetFor(row), destinationName(row, data)),
                                 }))}
                               />
                             </Card>
@@ -179,63 +195,21 @@ export function ImportScreen() {
                               </Inline>
                             </Inline>
                             {editingRow ? (
-                              <Card>
-                                <Stack gap={12}>
-                                  <Heading size="18" level={3}>
-                                    {editOf(editingRow).title || editingRow.source_path}
-                                  </Heading>
-                                  <TextField
-                                    label="Title"
-                                    value={editOf(editingRow).title}
-                                    onChange={(event) => editRow(editingRow, { title: event.target.value })}
-                                  />
-                                  <TextField
-                                    label="Author"
-                                    value={editOf(editingRow).authors.join(", ")}
-                                    onChange={(event) =>
-                                      editRow(editingRow, {
-                                        authors: event.target.value
-                                          .split(",")
-                                          .map((value) => value.trim())
-                                          .filter(Boolean),
-                                      })
-                                    }
-                                  />
-                                  <Inline gap={12} align="start" wrap>
-                                    <TextField
-                                      label="Series"
-                                      value={editOf(editingRow).series}
-                                      onChange={(event) => editRow(editingRow, { series: event.target.value })}
-                                    />
-                                    <TextField
-                                      label="Volume"
-                                      inputMode="decimal"
-                                      value={editOf(editingRow).seriesIndex ?? ""}
-                                      onChange={(event) =>
-                                        editRow(editingRow, {
-                                          seriesIndex: event.target.value.trim() === "" ? null : Number(event.target.value),
-                                        })
-                                      }
-                                    />
-                                  </Inline>
-                                  <Text size="12" muted>
-                                    Will be saved as{" "}
-                                    <code>{targets.data?.get(editingRow.source_path) || "— needs a title"}</code>
-                                  </Text>
-                                  <Inline gap={8}>
-                                    <Button variant="secondary" onClick={() => resetRow(editingRow.source_path)}>
-                                      Undo my edits
-                                    </Button>
-                                    <Button onClick={() => setEditing(undefined)}>Done</Button>
-                                  </Inline>
-                                </Stack>
-                              </Card>
+                              <RowEditor
+                                key={editingRow.source_path}
+                                row={editingRow}
+                                edit={editOf(editingRow)}
+                                onChange={(change) => editRow(editingRow, change)}
+                                onReset={() => resetRow(editingRow.source_path)}
+                                onDone={() => setEditing(undefined)}
+                                target={targetFor(editingRow)}
+                              />
                             ) : null}
                           </>
                         )}
                         <Text muted size="12">
-                          {data.items.length} shown. Choosing a library per book and the copy itself come in the next
-                          slice; this one is the reading and correcting half, so nothing can move by accident.
+                          {shownMessage(data)} Choosing a library per book and the copy itself come in the next slice;
+                          this one is the reading and correcting half, so nothing can move by accident.
                         </Text>
                       </Stack>
                     )
@@ -247,6 +221,128 @@ export function ImportScreen() {
         </Async>
       </Stack>
     </Page>
+  );
+}
+
+/** True when a row still holds exactly what the server proposed. */
+function sameEdit(left: ImportEdit, right: ImportEdit) {
+  return (
+    left.title === right.title &&
+    left.series === right.series &&
+    left.seriesIndex === right.seriesIndex &&
+    left.authors.join("\u0000") === right.authors.join("\u0000")
+  );
+}
+
+/** A value that follows `value` once it has stopped changing, so a request is not sent per keystroke. */
+function useDebounced<T>(value: T, delay: number): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), delay);
+    return () => window.clearTimeout(timer);
+  }, [value, delay]);
+  return settled;
+}
+
+/** What an empty list actually means under each filter — "already copied" is only ever true of Everything. */
+function emptyMessage(filter: string, data: ImportPage) {
+  if (data.truncated) return "This folder is larger than one pass can walk, so there is more in it than is listed here.";
+  switch (filter) {
+    case "possible":
+      return "No possible duplicates: nothing here matches a book you already have.";
+    case "in_library":
+      return "Nothing in the drop folder is already in the library.";
+    case "new_volume":
+      return "No new volumes of series you already have.";
+    case "new":
+      return "No books from series you do not have yet.";
+    case "fresh":
+      return "Nothing new: everything in the drop folder is already in the library or copied.";
+    default:
+      return "The drop folder is empty.";
+  }
+}
+
+/** How many of the folder's books this page is showing, without implying the folder ends at the page. */
+function shownMessage(data: ImportPage) {
+  if (data.truncated) return `${data.items.length} shown, and this folder is too large to walk in one pass.`;
+  if (data.next_cursor) return `${data.items.length} shown of at least ${data.scanned}; more are in the folder.`;
+  return `${data.items.length} shown of ${data.scanned} read.`;
+}
+
+/**
+ * One book's four fields. Author and volume are kept as the text a person is typing — splitting authors on every keystroke
+ * made a comma impossible to type ("Le Guin," came out "Le Guin"), and Number("1e") is NaN, which rendered as "NaN" and
+ * silently dropped the volume on send.
+ */
+function RowEditor({
+  row,
+  edit,
+  onChange,
+  onReset,
+  onDone,
+  target,
+}: {
+  row: ImportRow;
+  edit: ImportEdit;
+  onChange: (change: Partial<ImportEdit>) => void;
+  onReset: () => void;
+  onDone: () => void;
+  target: string;
+}) {
+  const [authorsText, setAuthorsText] = useState(edit.authors.join(", "));
+  const [volumeText, setVolumeText] = useState(edit.seriesIndex === null ? "" : String(edit.seriesIndex));
+  const volume = volumeText.trim() === "" ? null : Number(volumeText.replace(",", "."));
+  const volumeBad = volume !== null && !Number.isFinite(volume);
+  return (
+    <Card>
+      <Stack gap={12}>
+        <Heading size="18" level={3}>
+          {edit.title || row.source_path}
+        </Heading>
+        <TextField label="Title" value={edit.title} onChange={(event) => onChange({ title: event.target.value })} />
+        <TextField
+          label="Author"
+          value={authorsText}
+          onChange={(event) => {
+            setAuthorsText(event.target.value);
+            onChange({
+              authors: event.target.value
+                .split(",")
+                .map((value) => value.trim())
+                .filter(Boolean),
+            });
+          }}
+        />
+        <Inline gap={12} align="start" wrap>
+          <TextField label="Series" value={edit.series} onChange={(event) => onChange({ series: event.target.value })} />
+          <TextField
+            label="Volume"
+            inputMode="decimal"
+            value={volumeText}
+            onChange={(event) => {
+              setVolumeText(event.target.value);
+              const next = event.target.value.trim() === "" ? null : Number(event.target.value.replace(",", "."));
+              onChange({ seriesIndex: next !== null && Number.isFinite(next) ? next : null });
+            }}
+          />
+        </Inline>
+        {volumeBad ? (
+          <Text size="12" tone="error">
+            A volume has to be a number; this one is being ignored.
+          </Text>
+        ) : null}
+        <Text size="12" muted>
+          Will be saved as <code>{target || "— needs a title"}</code>
+        </Text>
+        <Inline gap={8}>
+          <Button variant="secondary" onClick={onReset}>
+            Undo my edits
+          </Button>
+          <Button onClick={onDone}>Done</Button>
+        </Inline>
+      </Stack>
+    </Card>
   );
 }
 
