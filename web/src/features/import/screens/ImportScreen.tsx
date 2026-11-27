@@ -4,7 +4,7 @@
 // Slice two of the Import port: the list, the filters, the naming choice, and the four fields a person can correct —
 // title, author, series and volume — with the server recomputing what each book will be called. Copying is still absent and
 // the screen says so: nothing here moves a file.
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { FilterChips } from "../../../ui/FilterChips";
 import { Page } from "../../../ui/Page";
@@ -16,6 +16,7 @@ import { Button } from "../../../ui/Button";
 import { TextField } from "../../../ui/TextField";
 import { EmptyState } from "../../../ui/EmptyState";
 import { DataTable, type DataTableCell } from "../../../ui/DataTable";
+import { CopyPanel } from "./CopyPanel";
 import { Async } from "../../../ui/Async";
 import {
   IMPORT_FILTERS,
@@ -85,6 +86,13 @@ export function ImportScreen() {
       : targets.data?.get(row.source_path) ?? "";
 
   const editingRow = rows.find((row) => row.source_path === editing);
+
+  // What copying would act on: books with a name worked out and not already copied. A book whose name is still empty is not
+  // offered, because the server would refuse it and there is nothing to gain from saying so twice.
+  const copyable = rows
+    .filter((row) => !row.copied && targetFor(row) !== "")
+    .map((row) => ({ source: row.source_path, target: targetFor(row) }));
+  const queryClient = useQueryClient();
 
   return (
     <Page wide>
@@ -184,6 +192,12 @@ export function ImportScreen() {
                                 }))}
                               />
                             </Card>
+                            <CopyPanel
+                              entries={copyable}
+                              onCopied={() => {
+                                void queryClient.invalidateQueries({ queryKey: ["import", "page"] });
+                              }}
+                            />
                             {editingRow ? (
                               <RowEditor
                                 key={editingRow.source_path}
@@ -198,8 +212,7 @@ export function ImportScreen() {
                           </>
                         )}
                         <Text muted size="12">
-                          {shownMessage(data)} Choosing a library per book and the copy itself come in the next slice;
-                          this one is the reading and correcting half, so nothing can move by accident.
+                          {shownMessage(data)} Nothing is copied until you review the list and press copy.
                         </Text>
                       </Stack>
                     )

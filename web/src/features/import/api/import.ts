@@ -155,3 +155,70 @@ export function editFromRow(row: ImportRow): ImportEdit {
     seriesIndex: row.proposal?.series_index ?? null,
   };
 }
+
+const previewEntry = z.object({
+  source_path: z.string(),
+  target_path: z.string().optional().default(""),
+  ready: z.boolean().optional().default(false),
+  issues: z
+    .array(z.object({ code: z.string().optional().default(""), message: z.string().optional().default("") }))
+    .optional()
+    .default([]),
+});
+
+export const batchPreview = z.object({
+  entries: z.array(previewEntry).optional().default([]),
+  ready: z.boolean().optional().default(false),
+  conflicts: z.number().optional().default(0),
+});
+export type BatchPreview = z.infer<typeof batchPreview>;
+
+export const transaction = z.object({
+  id: z.string(),
+  state: z.string(),
+  entries: z.array(z.object({ source_path: z.string(), target_path: z.string() })).optional().default([]),
+  error: z.string().optional().default(""),
+});
+export type IngestTransaction = z.infer<typeof transaction>;
+
+export interface CopyEntry {
+  source: string;
+  target: string;
+}
+
+/**
+ * What copying would do, before it does it. The server checks every entry — source present and inside the drop folder, target
+ * free, sizes sane — and answers per entry, which is the only honest way to offer a "copy" button over a hundred files.
+ */
+export async function previewCopy(entries: CopyEntry[]): Promise<BatchPreview> {
+  return batchPreview.parse(
+    await request<unknown>("/api/metadata/managed-ingest/preview", {
+      method: "POST",
+      body: { entries: entries.map((entry) => ({ source_path: entry.source, target_path: entry.target })) },
+    }),
+  );
+}
+
+/** Queues the copy. It is a transaction: it can be polled, and a failure leaves a record rather than half-copied shelves. */
+export async function planCopy(entries: CopyEntry[]): Promise<IngestTransaction> {
+  return transaction.parse(
+    await request<unknown>("/api/metadata/managed-ingest/plan", {
+      method: "POST",
+      body: { entries: entries.map((entry) => ({ source_path: entry.source, target_path: entry.target })) },
+    }),
+  );
+}
+
+/** Runs a planned transaction. The server answers as soon as the work is queued; progress is the transaction's state. */
+export async function executeCopy(id: string): Promise<IngestTransaction> {
+  return transaction.parse(
+    await request<unknown>(`/api/metadata/managed-ingest/${encodeURIComponent(id)}/execute`, {
+      method: "POST",
+      body: { confirmation: id },
+    }),
+  );
+}
+
+export async function fetchTransaction(id: string): Promise<IngestTransaction> {
+  return transaction.parse(await request<unknown>(`/api/metadata/managed-ingest/${encodeURIComponent(id)}`));
+}
