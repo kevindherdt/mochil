@@ -46,6 +46,9 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		}
 		books = lib.Store.Books()
 	}
+	// Built once for the whole request: the page loop below can walk sixty discovery pages, and each one used to rebuild four
+	// maps over the entire library before matching a hundred rows.
+	matches := buildImportIndex(books)
 	wanted := map[string]bool{}
 	for _, status := range strings.Split(query.Get("status"), ",") {
 		if status = strings.TrimSpace(status); status != "" {
@@ -70,7 +73,7 @@ func (m *multiServer) editorImport(w http.ResponseWriter, r *http.Request) {
 		// A drop folder larger than the discovery walk's visit cap is a partial answer, and saying so is the difference
 		// between "these are your books" and "these are the books I could see".
 		truncated = truncated || found.Truncated
-		for _, row := range matchImports(found.Items, books) {
+		for _, row := range matches.match(found.Items) {
 			row.Copied = m.managedIngest.Imported().Has(row.SourcePath)
 			if len(wanted) == 0 || wanted[row.Status] {
 				items = append(items, row)

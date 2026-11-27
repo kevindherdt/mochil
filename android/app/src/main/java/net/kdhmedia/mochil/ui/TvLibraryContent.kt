@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
@@ -216,8 +217,10 @@ private fun TvVideoPosters(state: VideoState, auth: String?, artwork: (String) -
         val index = if (state.selectedShow == null && state.shows.isNotEmpty()) state.shows.indexOfFirst { videoShowFocusKey(it) == key } else state.items.indexOfFirst { videoFocusKey(it) == key }
         if (index < 0) -1 else index + 1 // spotlight occupies the first grid slot
     }) {
-        // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed panel.
-        item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().height(236.dp)) }
+        // The spotlight is the first row of the grid, so it scrolls away with it instead of clipping the cards under a fixed
+        // panel — and it is a floor, not a fixed height: at a raised text scale the two-line title and the overview outgrew
+        // 236dp and painted over the first row of posters instead of pushing it down.
+        item(key = "spotlight", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, contentType = "spotlight") { TvSpotlightPanel(spotlight, auth, Modifier.fillMaxWidth().heightIn(min = 236.dp)) }
         if (state.selectedShow == null && state.shows.isNotEmpty()) items(state.shows, key = VideoShow::name, contentType = { "video-show-cover" }) { value -> TvMediaCard(tvCleanTitle(value.name), listOfNotNull(value.year.takeIf { it > 0 && posterShelf }?.toString(), tvCount(value.count, "episode")).joinToString(" · "), artwork(value.artworkPath), auth, ratio, { onShow(value) }, progress = value.watchFraction, completed = value.completed, kind = state.libraryKind, focusIdentity = TvGridFocusIdentity(positionKey, videoShowFocusKey(value), positions)) { onSpotlight(TvSpotlight(tvCleanTitle(value.name), tvShowMeta(value), value.overview, artwork(value.artworkPath), value.backdropPath.takeIf(String::isNotBlank)?.let(artwork).orEmpty())); onFocus(TvFocusDetail(value.name, "")) } }
         else items(state.items, key = VideoItem::id, contentType = { "video-episode-cover" }) { value ->
             var menu by remember(value.libraryId, value.id) { mutableStateOf(false) }

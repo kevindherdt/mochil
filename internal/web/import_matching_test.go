@@ -49,3 +49,31 @@ func TestMatchingAnEmptyLibraryMarksEverythingNew(t *testing.T) {
 		t.Fatalf("%+v", rows)
 	}
 }
+
+// The index is built once per request now; matching must behave exactly as the old per-page rebuild did. This is the
+// equivalence pin, and it is also the cheap one: one library, two calls, same rows.
+func TestMatchingFromAPrebuiltIndexMatchesTheOldPerPageCall(t *testing.T) {
+	index := 2.0
+	books := []catalog.Book{
+		{ID: "a", Title: "Dune", Authors: []string{"Frank Herbert"}, Series: "Dune", SeriesIndex: &index},
+		{ID: "b", Title: "Neuromancer", Authors: []string{"William Gibson"}},
+	}
+	items := []ingest.DiscoveryItem{
+		{SourcePath: "incoming/dune-2.epub", Proposal: ingest.Proposal{Kind: ingest.Publication, Title: "Dune", Authors: []string{"Frank Herbert"}, Series: "Dune", SeriesIndex: &index}},
+		{SourcePath: "incoming/neuromancer.epub", Proposal: ingest.Proposal{Kind: ingest.Publication, Title: "Neuromancer", Authors: []string{"William Gibson"}}},
+	}
+	built := buildImportIndex(books)
+	fromIndex := built.match(items)
+	fromCall := matchImports(items, books)
+	if len(fromIndex) != len(fromCall) {
+		t.Fatalf("index matching returned %d rows, the wrapper %d", len(fromIndex), len(fromCall))
+	}
+	for i := range fromIndex {
+		if fromIndex[i].Status != fromCall[i].Status || fromIndex[i].SourcePath != fromCall[i].SourcePath {
+			t.Errorf("row %d differs: %+v vs %+v", i, fromIndex[i], fromCall[i])
+		}
+	}
+	if fromIndex[0].Status != importInLibrary {
+		t.Errorf("a duplicate should still be recognised, got %q", fromIndex[0].Status)
+	}
+}
