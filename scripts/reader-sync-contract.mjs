@@ -15,13 +15,16 @@
 // script prints why and exits 0 — a missing credential is not a failing test, but it is never a passing one either.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 // Playwright is installed for the web workspace, not at the repository root; resolving it from there means this script runs
 // from a plain checkout without a second install.
 const { chromium } = createRequire(new URL("../web/package.json", import.meta.url))("playwright");
 
 const baseURL = process.env.MOCHIL_BASE_URL || "http://127.0.0.1:8099";
 const executablePath = process.env.CHROMIUM_PATH || "/usr/bin/chromium";
-const cookie = process.env.MOCHIL_COOKIE || "";
+// A cookie header can come straight from the environment or from a file (0600), which keeps it out of `ps`.
+const cookieFile = process.env.MOCHIL_COOKIE_FILE || "";
+const cookie = process.env.MOCHIL_COOKIE || (cookieFile ? readFileSync(cookieFile, "utf8").trim() : "");
 const user = process.env.MOCHIL_E2E_USER || "";
 const pass = process.env.MOCHIL_E2E_PASS || "";
 
@@ -134,8 +137,17 @@ try {
     return advanced ? current : false;
   });
   console.log(`reader-sync-contract: reader wrote fraction ${Number(written.fraction).toFixed(4)} (revision ${written.revision})`);
-  const locator = written.koreader_locator || written.web_anchor?.locator || written.web_anchor?.text;
-  assert.ok(locator, "the saved position must carry a locator, or no other client can resume from it");
+  // The shape the server actually stores: a text anchor (prefix/exact/suffix plus the spine index) and the engine's own
+  // locator. Looking for a single "locator" field is what this assertion did first, and it failed a record that had both.
+  const anchor = written.web_anchor?.exact ? written.web_anchor : undefined;
+  const engineLocator = written.locators?.readium || written.koreader_locator;
+  assert.ok(
+    anchor || engineLocator,
+    `the saved position must carry a locator, or no other client can resume from it (got ${JSON.stringify(Object.keys(written))})`,
+  );
+  console.log(
+    `reader-sync-contract: locator present (${anchor ? `text anchor, spine ${anchor.spine_index}` : "engine locator"}${engineLocator ? ", plus the engine's own" : ""})`,
+  );
   if (written.kosync_document) {
     console.log(`reader-sync-contract: linked to KoSync document ${written.kosync_document}`);
   } else {
