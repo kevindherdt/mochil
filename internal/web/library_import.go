@@ -2,7 +2,10 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -198,7 +201,14 @@ func (m *multiServer) editorImportLibrary(w http.ResponseWriter, r *http.Request
 	}
 	folder := filepath.Join(m.managedIngest.TargetRoot(), id)
 	if err := os.Mkdir(folder, 0o755); err != nil {
-		http.Error(w, "That folder already exists in the managed folder, so it was not used.", http.StatusConflict)
+		// Only an existing folder is the reader's problem. A permission, read-only or full-disk failure used to be reported as
+		// "that folder already exists", which sent an admin looking for a name collision that was not there.
+		if errors.Is(err, fs.ErrExist) {
+			http.Error(w, "That folder already exists in the managed folder, so it was not used.", http.StatusConflict)
+			return
+		}
+		slog.Error("could not create the managed folder", "folder", folder, "error", err)
+		http.Error(w, "The folder could not be created.", http.StatusInternalServerError)
 		return
 	}
 	document["libraries"] = append(libraries, map[string]any{
