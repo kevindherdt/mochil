@@ -180,7 +180,8 @@ func (s *Store) Scan() (Stats, error) {
 				for job := range queue {
 					metadata, probeErr := probeContained(s.prober, job.path)
 					if probeErr != nil {
-						items[job.index].ProbeVersion = probeVersion
+						// Leave the version alone: stamping it here claimed current probe data for an item that has none, so
+						// every later scan reused it and the file was never probed again until its size or mtime changed.
 						failures.Add(1)
 						continue
 					}
