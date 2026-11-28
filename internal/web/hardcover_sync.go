@@ -250,10 +250,10 @@ func (m *multiServer) sendToHardcover(job hardcoverJob) (bool, error) {
 // hardcoverAccount says whose reading goes to Hardcover. The token belongs to one Hardcover account that an
 // administrator connected, so only an administrator's reading (or the single login of a one-user server) is sent.
 func (m *multiServer) hardcoverAccount(account string) bool {
-	if m.accounts == nil {
+	if m.accountStore() == nil {
 		return true
 	}
-	identity, ok := m.accounts.IdentityByID(account)
+	identity, ok := m.accountStore().IdentityByID(account)
 	return ok && identity.Administrator()
 }
 

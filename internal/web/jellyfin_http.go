@@ -48,8 +48,8 @@ func (m *multiServer) jellyfinIdentity(r *http.Request) (accounts.Identity, bool
 	if !ok {
 		return accounts.Identity{}, false
 	}
-	if m.accounts != nil {
-		return m.accounts.IdentityByID(account)
+	if m.accountStore() != nil {
+		return m.accountStore().IdentityByID(account)
 	}
 	return accounts.Identity{ID: account, Username: account, Role: accounts.RoleAdministrator}, true
 }

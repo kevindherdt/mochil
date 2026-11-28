@@ -69,7 +69,7 @@ func (m *multiServer) authorizeAdministrator(w http.ResponseWriter, r *http.Requ
 // authorizeAdministratorFor applies the policy to the website path a request stands for. The Android routes reach the same
 // handlers under another prefix, so they ask with the shared path.
 func (m *multiServer) authorizeAdministratorFor(w http.ResponseWriter, r *http.Request, path string) bool {
-	if !administratorOnly(path, r.Method) || m.accounts == nil {
+	if !administratorOnly(path, r.Method) || m.accountStore() == nil {
 		return true
 	}
 	identity, ok := identityFromRequest(r)
@@ -86,7 +86,7 @@ func (m *multiServer) mayEditVaults(r *http.Request) bool { return m.isAdministr
 
 // isAdministrator is true for an administrator, and always when the server has no accounts (a single owner).
 func (m *multiServer) isAdministrator(r *http.Request) bool {
-	if m.accounts == nil {
+	if m.accountStore() == nil {
 		return true
 	}
 	identity, ok := identityFromRequest(r)

@@ -140,7 +140,8 @@ func TestOnlyAdministratorsSeeTheVaultAsEditable(t *testing.T) {
 	if !(&multiServer{}).mayEditVaults(r) {
 		t.Fatal("without accounts the single owner may edit")
 	}
-	server := &multiServer{accounts: &accounts.Store{}}
+	server := &multiServer{}
+	server.accountsStoreField.Store(&accounts.Store{})
 	reader := r.WithContext(contextWithIdentity(r.Context(), accounts.Identity{ID: "r", Username: "r", Role: accounts.RoleUser}))
 	owner := r.WithContext(contextWithIdentity(r.Context(), accounts.Identity{ID: "o", Username: "o", Role: accounts.RoleAdministrator}))
 	if server.mayEditVaults(reader) || server.mayEditVaults(r) {
@@ -167,7 +168,8 @@ func TestNarrationStatusTellsWhoMayManageVoices(t *testing.T) {
 		}
 		return body.Manage
 	}
-	server := &multiServer{accounts: &accounts.Store{}}
+	server := &multiServer{}
+	server.accountsStoreField.Store(&accounts.Store{})
 	if status(server, &accounts.Identity{ID: "r", Role: accounts.RoleUser}) {
 		t.Fatal("an ordinary account must not be offered voice management")
 	}

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"mochil/internal/accounts"
@@ -231,8 +232,11 @@ type multiServer struct {
 	androidDiagnosticStore *androidDiagnosticStore
 	narration              *narration.Engine
 	narrationVoices        *narration.Voices
-	accounts               *accounts.Store
-	stores                 *StoreSet
+	// accountsStore is read on every request and written once when the first account is created, or when a live
+	// reload adopts the previous store. A plain field made that a data race, and a request that sampled nil was
+	// treated as administrator because isAdministrator returns true while there is no account store.
+	accountsStoreField atomic.Pointer[accounts.Store]
+	stores             *StoreSet
 	// Where the first account will be written on an install that has none yet; empty once it has one.
 	firstRunAccountsPath string
 	accountMutationMu    sync.Mutex
@@ -387,7 +391,7 @@ func NewMulti(cfg MultiConfig, libraries []Library, logger *slog.Logger) (http.H
 	}
 	m.reconcileTransfers()
 	var handler http.Handler = m
-	if (cfg.Username != "" || m.accounts != nil || m.needsFirstAccount()) && !cfg.AllowOpen {
+	if (cfg.Username != "" || m.accountStore() != nil || m.needsFirstAccount()) && !cfg.AllowOpen {
 		sessions := cfg.Sessions
 		if sessions == nil {
 			sessions = NewSessionContinuity()
@@ -545,3 +549,8 @@ func serveRewritten(handler http.Handler, w http.ResponseWriter, r *http.Request
 // narrationEnabled reports the switch, not the runtime: "off" and "no runtime installed" are
 // different problems for the person reading the settings page, and one of them is a two-tap fix.
 func (m *multiServer) narrationEnabled() bool { return m.moduleOn("narration") }
+
+// accountStore returns the account store, or nil during the first run before one exists. Every read goes through the atomic
+// so a request cannot observe a half-published store -- and, more importantly, cannot be treated as administrator merely
+// because the field still held nil while the first account was being created (or a live reload was adopting the previous one).
+func (m *multiServer) accountStore() *accounts.Store { return m.accountsStoreField.Load() }
