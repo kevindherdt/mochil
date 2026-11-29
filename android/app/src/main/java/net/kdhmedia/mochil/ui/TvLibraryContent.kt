@@ -198,7 +198,10 @@ internal fun TvVideoGrid(state: VideoState, auth: String?, artwork: (String) -> 
  * "way way way too big"), and six is the shape that reads as a wall you can choose from without leaning forward. A shelf of
  * wide stills takes fewer, because a still has less to show across the same height.
  */
-internal fun tvCardMinWidth(posterShelf: Boolean): Dp = if (posterShelf) 132.dp else 208.dp
+// Measured on the 1080p golden (tv-poster-wall-1080p): 132dp produced six columns, a 268x492px card and exactly one full
+// row plus most of a second under the page header — each row nearly half the screen. 96dp gives eight columns, a 192px-wide
+// poster and two and a half rows, which is the density a television poster wall wants.
+internal fun tvCardMinWidth(posterShelf: Boolean): Dp = if (posterShelf) 96.dp else 208.dp
 
 /** The columns [tvCardMinWidth] actually produces, so the intent can be asserted instead of eyeballed. */
 internal fun tvGridColumns(widthDp: Float, minColumnWidth: Dp, spacingDp: Float = 16f, contentPaddingDp: Float = 80f): Int {

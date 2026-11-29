@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "component": "android",
+   "version": "0.2.8",
+   "date": "2026-11-29",
+   "changes": [
+    "On Android TV the movie and series wall now shows eight posters across and two and a half rows, instead of six across and a single full row: each card was nearly half the screen tall.",
+    "Card captions on the wall are tighter, and the gaps between rows are smaller, so more of the library is visible without scrolling."
+   ]
+  },
+  {
    "component": "server",
    "version": "0.2.8",
    "date": "2026-11-29",
