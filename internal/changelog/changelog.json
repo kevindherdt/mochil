@@ -2,6 +2,16 @@
  "entries": [
   {
    "component": "server",
+   "version": "0.2.6",
+   "date": "2026-11-28",
+   "fixed": [
+    "An import whose rollback could not remove a file is no longer recorded as rolled back: the leftover stayed in the library, was never looked at again, and the same book could not be imported to that name after that.",
+    "Two import operations can no longer lose each other's records when the settings are reloaded, which could make an acknowledged import vanish.",
+    "A series index too large to be a volume number no longer becomes part of a filename."
+   ]
+  },
+  {
+   "component": "server",
    "version": "0.2.5",
    "date": "2026-11-28",
    "fixed": [

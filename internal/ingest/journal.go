@@ -61,7 +61,23 @@ type JournalStore struct {
 	mu   sync.Mutex
 }
 
-func NewJournalStore(path string) *JournalStore { return &JournalStore{path: path} }
+// journalStores hands out one store per path for the life of the process. A live reload builds a new executor over the same
+// managed-ingest.json, and each generation used to get its own mutex: two of them could read the same journal, apply
+// different changes and write them back, so an acknowledged transaction disappeared (40 plans through two executors left 20
+// in the journal).
+var journalStores sync.Map
+
+func NewJournalStore(path string) *JournalStore {
+	if path == "" {
+		return &JournalStore{}
+	}
+	if existing, ok := journalStores.Load(path); ok {
+		return existing.(*JournalStore)
+	}
+	created := &JournalStore{path: path}
+	actual, _ := journalStores.LoadOrStore(path, created)
+	return actual.(*JournalStore)
+}
 
 func (s *JournalStore) Load() (Journal, error) {
 	s.mu.Lock()

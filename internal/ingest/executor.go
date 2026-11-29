@@ -372,7 +372,12 @@ func (e *Executor) failAndRollback(journal Journal, index int, transaction Trans
 	}
 	message := boundedError(cause)
 	if manual {
-		message = boundedError(fmt.Errorf("%w; manual review is required", cause))
+		// A file that could not be removed stays in the library, so this is not a rollback: recording rolled_back made Recover
+		// treat it as terminal (zero steps, no error), left the leftover on disk, and made Plan refuse that target forever.
+		// Staying in rolling_back means the next recovery looks again.
+		transaction.Error = boundedError(fmt.Errorf("%w; manual review is required", cause))
+		_ = e.saveTransaction(&journal, index, transaction)
+		return transaction, cause
 	}
 	if next, transitionErr := Transition(transaction, TransactionRolledBack, e.now(), message); transitionErr == nil {
 		transaction = next

@@ -310,3 +310,21 @@ func TestDiscoverPaginationNeverDropsASiblingThatSortsBeforeASubdirectory(t *tes
 		}
 	}
 }
+
+// An absurd index must not become a filename. discovery.go built its volume name without the guard naming.go already has,
+// so a client-supplied 1e20 produced "Vol -9223372036854775808".
+func TestSuggestedTargetIgnoresAnAbsurdSeriesIndex(t *testing.T) {
+	index := 1e20
+	target := suggestedTarget("x.epub", Proposal{Kind: Publication, Title: "Some Book", Authors: []string{"A"}, Series: "Some Series", SeriesIndex: &index})
+	if target == "" {
+		t.Skip("no target proposed for this shape")
+	}
+	for _, absurd := range []string{"9223372036854775808", "1e+20", "Vol 100000000000000000000"} {
+		if strings.Contains(target, absurd) {
+			t.Fatalf("target %q carries the absurd index", target)
+		}
+	}
+	if strings.Contains(target, "Vol ") || strings.Contains(target, "Some Series -") {
+		t.Fatalf("target %q invented a volume for an index it cannot trust", target)
+	}
+}
