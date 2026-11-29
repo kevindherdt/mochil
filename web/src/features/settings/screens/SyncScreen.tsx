@@ -11,7 +11,7 @@ import { useState } from "react";
 import { Async, Button, Card, Heading, Inline, Page, PillRow, Stack, Text, TextField, Switch } from "../../../ui";
 import { useSession } from "../../auth/useSession";
 import { useSaveSync, useSync } from "../useSync";
-import { SYNC_PROVIDERS, type SyncProvider, type SyncSettings } from "../api/sync";
+import { fetchKoReaderPlugin, saveArchive, SYNC_PROVIDERS, type SyncProvider, type SyncSettings } from "../api/sync";
 import { messageFromError } from "../api/accounts";
 
 export function SyncScreen() {
@@ -20,9 +20,60 @@ export function SyncScreen() {
     <Page>
       <Stack gap={24}>
         <Heading level={1}>Reading sync</Heading>
+        {/* The plugin is per account, not per server, so it is offered to everyone rather than only to the administrator
+            who happens to own the settings above. */}
+        <PluginCard />
         <Async query={session}>{(me) => <SyncBody isAdministrator={me.role === "administrator"} />}</Async>
       </Stack>
     </Page>
+  );
+}
+
+/** The KOReader plugin archive: built by this server, with this account's device token inside it.
+ *
+ *  It was reachable at `POST /api/koreader/plugin.zip` and nowhere in the app, so the only way to get it was to know the
+ *  endpoint existed. Installing is a folder drop into KOReader's `plugins/`, which the caption says. */
+function PluginCard() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+
+  const download = async () => {
+    setBusy(true);
+    setError("");
+    setDone(false);
+    try {
+      saveArchive(await fetchKoReaderPlugin(), "mochil.koplugin.zip");
+      setDone(true);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <Stack gap={12}>
+        <Heading level={2} size="16">The KOReader plugin</Heading>
+        <Text muted size="13">
+          Adds this server to KOReader: browse the library, open a book, and keep its reading position in step.
+          The archive is made for your account and already knows this server, so do not share it.
+        </Text>
+        <Text muted size="13">
+          Unzip it into KOReader&apos;s{" "}
+          <code>koreader/plugins/</code> folder as{" "}
+          <code>mochil.koplugin</code>, then restart KOReader.
+        </Text>
+        <Inline gap={12}>
+          <Button onClick={download} disabled={busy}>
+            {busy ? "Preparing…" : "Download plugin"}
+          </Button>
+          {done && <Text size="13">Saved as mochil.koplugin.zip.</Text>}
+        </Inline>
+        {error !== "" && <Text size="13" tone="error">{error}</Text>}
+      </Stack>
+    </Card>
   );
 }
 
