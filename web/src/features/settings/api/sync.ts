@@ -80,3 +80,33 @@ export async function saveSync(update: SyncUpdate): Promise<SettingsApplyResult>
     ...typedSecret("password", update.newPassword),
   });
 }
+
+/** Downloads the KOReader plugin archive.
+ *
+ *  The server builds the archive per account and embeds a device token in it, so this is a POST answering `application/zip`
+ *  — not JSON — which is why it uses `fetch` rather than lib/http's JSON request. A refusal (sync off, no public address) is
+ *  plain text from `http.Error`, so that message is what gets shown. */
+export async function fetchKoReaderPlugin(): Promise<Blob> {
+  const response = await fetch("/api/koreader/plugin.zip", {
+    method: "POST",
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    const message = (await response.text()).trim();
+    throw new Error(message === "" ? `The server answered ${response.status}.` : message);
+  }
+  return await response.blob();
+}
+
+/** Saves a fetched archive through a temporary link, which is the only way to name a blob download. */
+export function saveArchive(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Revoking immediately can cancel the download in some browsers; one turn of the event loop is enough for the click.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

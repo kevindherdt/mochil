@@ -2,6 +2,18 @@
  "entries": [
   {
    "component": "server",
+   "version": "0.2.8",
+   "date": "2026-11-29",
+   "new": [
+    "Settings, Reading sync now offers the KOReader plugin: one button downloads this server's own build, with your device token already inside, and the card says where to unzip it.",
+    "The plugin archive is offered to every account, not only the administrator, because each build belongs to the account that asks for it."
+   ],
+   "changes": [
+    "The plugin was reachable only at POST /api/koreader/plugin.zip, which nothing in the app linked to."
+   ]
+  },
+  {
+   "component": "server",
    "version": "0.2.7",
    "date": "2026-11-29",
    "fixed": [
