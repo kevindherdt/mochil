@@ -102,7 +102,7 @@ func TestEngineOpenWakesPromptlyWhenSegmentArrives(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go watchSegments(ctx, current)
+	go watchSegments(ctx, current, 1)
 
 	go func() {
 		time.Sleep(120 * time.Millisecond)

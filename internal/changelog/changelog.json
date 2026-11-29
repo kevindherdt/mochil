@@ -1,6 +1,15 @@
 {
  "entries": [
   {
+   "component": "server",
+   "version": "0.2.9",
+   "date": "2026-11-29",
+   "fixed": [
+    "Seeking in an audiobook no longer loses the timeline: the encoder was writing the new segments as if the track started at zero while the playlist said otherwise, which made a player stall or drop sound at the seek point.",
+    "The same correction applies to any seeked fMP4 encode, so a resumed video stream keeps its clock too."
+   ]
+  },
+  {
    "component": "android",
    "version": "0.2.8",
    "date": "2026-11-29",
