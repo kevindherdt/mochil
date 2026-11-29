@@ -223,7 +223,7 @@ func suggestedTarget(source string, proposal Proposal) string {
 			parts = append(parts, component(proposal.Series))
 		}
 		name := component(proposal.Title)
-		if proposal.SeriesIndex != nil {
+		if proposal.SeriesIndex != nil && sensibleVolume(*proposal.SeriesIndex) {
 			volume := "Vol " + strconv.FormatFloat(*proposal.SeriesIndex, 'f', -1, 64)
 			if proposal.Series != "" {
 				volume = component(proposal.Series) + " - " + volume
