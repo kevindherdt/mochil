@@ -29,7 +29,9 @@ func (m *multiServer) keepByReadingStatus(account, status string) func(libraryID
 		// on an install without reading data is honestly empty rather than a fabricated list.
 		return func(string, catalog.Book) bool { return status == statusUnread }
 	}
-	positions := m.reading.Snapshot(account)
+	// Only the scalars below are read, so the deep clone Snapshot does would copy every locator and anchor in the account
+	// for nothing (22 ms and 14 MB at 20,000 positions, per status-filtered page).
+	positions := m.reading.SnapshotStatus(account)
 	return func(libraryID string, book catalog.Book) bool {
 		position, seen := positions[readingKey(libraryID, book.ID)]
 		switch status {

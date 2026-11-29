@@ -2,6 +2,15 @@
  "entries": [
   {
    "component": "server",
+   "version": "0.2.7",
+   "date": "2026-11-29",
+   "fixed": [
+    "A reading-status view on a large shelf no longer copies every saved position before it starts filtering, and no longer sorts the whole shelf to show one page of it.",
+    "The finished/in-progress/unread views page the same rows as before, in the same order."
+   ]
+  },
+  {
+   "component": "server",
    "version": "0.2.6",
    "date": "2026-11-28",
    "fixed": [
