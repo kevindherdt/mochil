@@ -54,6 +54,14 @@ type session struct {
 
 	notifyMu sync.Mutex
 	notifyCh chan struct{}
+
+	// A seeked encode (start > 0) is written with its own clock starting at zero, so every segment it produces has to be
+	// shifted onto the track's timeline before anything reads it. shifted is idempotence: the watcher polls, and a segment
+	// must not be shifted twice.
+	timelineMu      sync.Mutex
+	timelineOffset  uint64
+	timelineKnown   bool
+	timelineShifted map[string]bool
 }
 
 // wake notifies every goroutine blocked in waitChannel that something about
@@ -86,7 +94,7 @@ func (s *session) waitChannel() chan struct{} {
 // and future waiter, and wakes them all the moment it observes a change.
 // This replaces N concurrent Open() callers each sleeping on their own fixed
 // interval with one lightweight watcher per active session.
-func watchSegments(ctx context.Context, current *session) {
+func watchSegments(ctx context.Context, current *session, segmentSeconds int) {
 	// Segments appear complete (ffmpeg's temp_file + rename), so counting names is
 	// enough to notice progress. Stat-ing every entry ten times a second made a
 	// long recording cost a full core for the whole encode.
@@ -109,11 +117,66 @@ func watchSegments(ctx context.Context, current *session) {
 				count++
 			}
 		}
+		// Every tick, not only when the count moves: the init segment can land after the first media segment, and the last
+		// segment of an encode produces no further count change, so a shift tied to the count would miss both.
+		shiftNewSegments(current, segmentSeconds)
 		if count != lastCount {
 			lastCount = count
 			current.wake()
 		}
 	}
+}
+
+// shiftNewSegments moves every segment this encode has produced onto the track's timeline. Only a seeked encode needs it:
+// ffmpeg starts a `-ss` run's fMP4 clock at zero, so segment N is written as if it were segment 0.
+func shiftNewSegments(current *session, segmentSeconds int) {
+	if current.start <= 0 {
+		return
+	}
+	current.timelineMu.Lock()
+	defer current.timelineMu.Unlock()
+	if !current.timelineKnown {
+		// The timescale lives in the init segment, which ffmpeg writes before the first media segment.
+		if init, err := os.ReadFile(filepath.Join(current.directory, "init.mp4")); err == nil {
+			if timescale := FragmentTimescale(init); timescale > 0 {
+				current.timelineOffset = uint64(current.start) * uint64(segmentSeconds) * uint64(timescale)
+				current.timelineKnown = true
+			}
+		}
+		if !current.timelineKnown {
+			// Not fMP4 (an MPEG-TS segment carries its own absolute clock) or the init file has not landed yet.
+			return
+		}
+	}
+	if current.timelineShifted == nil {
+		current.timelineShifted = make(map[string]bool)
+	}
+	entries, err := os.ReadDir(current.directory)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !SegmentName.MatchString(name) || current.timelineShifted[name] {
+			continue
+		}
+		if index, ok := segmentIndex(name); ok && index < current.start {
+			continue
+		}
+		if err := shiftSegmentFile(filepath.Join(current.directory, name), current.timelineOffset); err != nil {
+			continue // try again on the next poll
+		}
+		current.timelineShifted[name] = true
+	}
+}
+
+// segmentIndex reads the number out of seg00042.m4s.
+func segmentIndex(name string) (int, bool) {
+	if len(name) < 8 {
+		return 0, false
+	}
+	value, err := strconv.Atoi(name[3:8])
+	return value, err == nil
 }
 
 func NewEngine(root, command string, maxBytes int64, workers, segmentSeconds int) (*Engine, error) {
@@ -262,7 +325,7 @@ func (e *Engine) start(file *os.File, request Request, start int, force bool) (s
 func (e *Engine) run(ctx context.Context, current *session, jobKey string, file *os.File, args []string) error {
 	defer file.Close()
 	watchCtx, stopWatch := context.WithCancel(ctx)
-	go safely.Run("transcode segment watch", func() { watchSegments(watchCtx, current) })
+	go safely.Run("transcode segment watch", func() { watchSegments(watchCtx, current, e.segmentSeconds) })
 	defer stopWatch()
 	command := exec.CommandContext(ctx, e.command, args...)
 	command.ExtraFiles = []*os.File{file}
