@@ -2,6 +2,7 @@ package statefile
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 )
@@ -18,16 +19,53 @@ type WriteOptions struct {
 	Prefix   string      // temp-file prefix, so a stray file names its writer
 }
 
-// WriteJSON replaces path with value atomically: the bytes go to a dot-prefixed temp file in the same
-// directory, are flushed to the platter, and only then renamed over the target. A rename can be
-// durable while the data pages are not, which is how a crash leaves a zero-length file that the
-// decoder refuses to start on — so the Sync comes before the rename, and the directory is synced after
-// it so the rename itself is not the thing lost.
-//
-// This is the only place in the module that may call os.CreateTemp for state; TestStateWritesGoThrough
-// ThisHelper fails if a sixth hand-copied version appears, because the failure mode above is exactly the
-// kind of bug that gets fixed in one copy and silently left in the others.
+// WriteJSON writes value as JSON through Write. Compact unless Indent is set.
 func WriteJSON(path string, value any, options WriteOptions) error {
+	return Write(path, options, func(writer *os.File) error {
+		if options.Indent == "" {
+			raw, err := json.Marshal(value)
+			if err != nil {
+				return err
+			}
+			_, err = writer.Write(raw)
+			return err
+		}
+		encoder := json.NewEncoder(writer)
+		encoder.SetIndent("", options.Indent)
+		return encoder.Encode(value)
+	})
+}
+
+// WriteJSONBounded is WriteJSON for values whose encoded form must stay under a size cap. The cap is
+// enforced while encoding, so an oversized value cannot replace a good file with a bad one.
+func WriteJSONBounded(path string, value any, maximumBytes int64, options WriteOptions) error {
+	return Write(path, options, func(writer *os.File) error {
+		return EncodeJSON(writer, maximumBytes, value, options.Indent != "")
+	})
+}
+
+// WriteBytes writes data through Write.
+func WriteBytes(path string, data []byte, options WriteOptions) error {
+	return Write(path, options, func(writer *os.File) error {
+		_, err := writer.Write(data)
+		return err
+	})
+}
+
+// Write replaces path atomically: the payload is streamed into a dot-prefixed temp file in the same
+// directory, flushed to the platter, and only then renamed over the target. A rename can be durable
+// while the data pages are not, which is how a crash leaves a zero-length file the loader refuses to
+// start on — so the Sync comes before the rename, and the directory is synced after it so the rename
+// itself is not the thing lost.
+//
+// The payload is streamed rather than buffered on purpose. Encoding a whole store into memory first
+// doubles the write cost and makes it scale with total store size; internal/annotations and
+// internal/catalog have tests that measure exactly that, and they are what caught it.
+//
+// This is the only place in the module that may perform that dance for state. Files that still do it by
+// hand are listed in filesStillDoingTheDanceByHand in the package's test; TestNoNewHandCopiedStateWrites
+// fails when the list grows and when a listed file stops.
+func Write(path string, options WriteOptions, emit func(*os.File) error) error {
 	if path == "" {
 		return nil
 	}
@@ -55,23 +93,9 @@ func WriteJSON(path string, value any, options WriteOptions) error {
 			return err
 		}
 	}
-	if options.Indent != "" {
-		encoder := json.NewEncoder(temporary)
-		encoder.SetIndent("", options.Indent)
-		if err := encoder.Encode(value); err != nil {
-			temporary.Close()
-			return err
-		}
-	} else {
-		raw, err := json.Marshal(value)
-		if err != nil {
-			temporary.Close()
-			return err
-		}
-		if _, err := temporary.Write(raw); err != nil {
-			temporary.Close()
-			return err
-		}
+	if err := emit(temporary); err != nil {
+		temporary.Close()
+		return err
 	}
 	// Flush before the rename: a rename can be durable while the data pages are not.
 	if err := temporary.Sync(); err != nil {
@@ -95,5 +119,8 @@ func syncDirectory(dir string) error {
 		return err
 	}
 	defer handle.Close()
-	return handle.Sync()
+	if err := handle.Sync(); err != nil && !errors.Is(err, os.ErrInvalid) {
+		return err
+	}
+	return nil
 }

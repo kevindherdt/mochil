@@ -81,6 +81,30 @@ func TestWriteJSONIgnoresAnEmptyPath(t *testing.T) {
 	}
 }
 
+// WriteBytes carries the same guarantees for payloads that are not JSON at all — EPUBs, MP4 fragments,
+// images — which is why it exists: those are most of the files still doing the dance by hand.
+func TestWriteBytesWritesAnyPayloadIncludingNulBytes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "blob.bin")
+	payload := []byte{0x00, 0xff, 'M', 'P', 0x00}
+	if err := WriteBytes(path, payload, WriteOptions{Prefix: ".blob-*", FilePerm: 0o600}); err != nil {
+		t.Fatalf("WriteBytes: %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read back: %v", err)
+	}
+	if string(raw) != string(payload) {
+		t.Fatalf("bytes changed: got %v want %v", raw, payload)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("mode = %o, want 600", got)
+	}
+}
+
 // filesStillDoingTheDanceByHand is the ratchet, and it is a list of debt rather than a blessing. Every
 // file here writes bytes through temp → Sync → Close → Rename on its own. Convergence is a project, not
 // a patch: these payloads include EPUBs, MP4 fragments and images as well as JSON, so the shared helper
@@ -99,7 +123,6 @@ var filesStillDoingTheDanceByHand = []string{
 	"internal/metadata/calibre_apply.go",
 	"internal/metadata/jobs.go",
 	"internal/acquisition/publication_cache.go",
-	"internal/video/progress.go",
 	"internal/video/preferences.go",
 	"internal/video/metadata.go",
 	"internal/video/store.go",
@@ -109,13 +132,9 @@ var filesStillDoingTheDanceByHand = []string{
 	"internal/document/store.go",
 	"internal/document/search.go",
 	"internal/wiki/store.go",
-	"internal/reading/persist.go",
-	"internal/jobs/persistence.go",
 	"internal/transcode/tfdt.go",
 	"internal/enrichment/artwork.go",
-	"internal/annotations/store.go",
 	"internal/externallibrary/store.go",
-	"internal/accounts/store.go",
 	"internal/ingest/journal.go",
 	"internal/ingest/embed.go",
 	"internal/ingest/imported.go",

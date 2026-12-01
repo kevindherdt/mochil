@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -311,31 +310,11 @@ func (s *Store) snapshotLocked() storeData {
 }
 
 func (s *Store) saveLocked() error {
-	if s.path == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".annotation-state-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = temporary.Chmod(0o600); err == nil {
-		err = statefile.EncodeJSON(temporary, maximumStateBytes, s.data, false)
-	}
-	if err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
+	return statefile.WriteJSONBounded(s.path, s.data, maximumStateBytes, statefile.WriteOptions{
+		Prefix:   ".annotation-state-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+	})
 }
 
 func cloneAnnotation(annotation Annotation) Annotation {

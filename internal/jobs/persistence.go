@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
+
+	"mochil/internal/statefile"
 )
 
 const persistentStateVersion = 1
@@ -73,34 +74,21 @@ func (p *Pool) persistLocked() error {
 	if p.persistPath == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(p.persistPath), 0o750); err != nil {
-		return fmt.Errorf("create job state directory: %w", err)
-	}
 	states := make([]State, 0, len(p.order))
 	for _, key := range p.order {
 		if state, ok := p.states[key]; ok {
 			states = append(states, state)
 		}
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(p.persistPath), ".jobs-*")
-	if err != nil {
-		return fmt.Errorf("create job state: %w", err)
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = temporary.Chmod(0o600); err == nil {
-		err = json.NewEncoder(temporary).Encode(persistentState{Version: persistentStateVersion, States: states})
-	}
-	if err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(name, p.persistPath)
-	}
-	if err != nil {
+	// Streamed through the shared helper rather than marshalled to a buffer first: the encode goes
+	// straight into the temp file, so a large pool costs one write, not a full in-memory copy too.
+	if err := statefile.Write(p.persistPath, statefile.WriteOptions{
+		Prefix:   ".jobs-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+	}, func(writer *os.File) error {
+		return json.NewEncoder(writer).Encode(persistentState{Version: persistentStateVersion, States: states})
+	}); err != nil {
 		return fmt.Errorf("save job state: %w", err)
 	}
 	return nil

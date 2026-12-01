@@ -2,8 +2,6 @@ package reading
 
 import (
 	"log/slog"
-	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -275,33 +273,14 @@ func (p *persistState) storedError() error {
 	return p.lastErr
 }
 
-// writeStateFile replaces the state file atomically and durably: a temporary
-// file in the same directory, flushed with Sync, then renamed over the target.
-// A crash leaves either the old state or the new one, never a truncated file.
+// writeStateFile replaces the state file atomically and durably, through the one helper that owns that
+// dance (statefile.WriteJSONBounded): a temporary file in the same directory, flushed with Sync, then
+// renamed over the target. A crash leaves either the old state or the new one, never a truncated file.
 func writeStateFile(path string, state storeData) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".reading-state-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := statefile.EncodeJSON(temporary, maximumStateBytes, state, true); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, path)
+	return statefile.WriteJSONBounded(path, state, maximumStateBytes, statefile.WriteOptions{
+		Prefix:   ".reading-state-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
