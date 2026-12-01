@@ -33,6 +33,13 @@ so read the rest of this section as history:
 - **Gallery baselines: done, not open.** 42 PNGs (7 shots × 2 viewports × 3 engines) are committed in
   `web/e2e/gallery.spec.ts-snapshots` (1ca33b91, 22 Nov) and `gallery.spec.ts` asserts them. The "nothing has taken
   the shots yet" line below is stale, and this file already contradicts itself further down.
+- **Gallery baselines in CI: now a gate (1 Dec).** `npm run test:visual` was a package script nothing ran. It is a
+  `visual` job now, in the pinned `mcr.microsoft.com/playwright:v1.65.1-jammy` image, because pixel baselines are
+  only meaningful in the environment they were taken in. That claim needed checking rather than assuming: the suite
+  passes 42/42 inside that image against the committed shots, so the image is the canonical environment and the
+  old comment saying "CI's font stack is not this machine's" was wrong for this baseline set. A drift step fails the
+  job if the image tag and the lockfile's Playwright version disagree. The `web` job also runs `npm run test:e2e`
+  now, which its own header had claimed since 22 Nov without the step existing.
 - **Library editor depth: shipped, not open.** `LibrariesScreen.tsx` edits name, kind, rescan interval, page
   streaming, metadata writes and preferred formats through `updateLibrary` → `PUT /api/settings` (dcf31bee, 23 Nov).
 - **Bundle budget: claim was false, now true.** `npm run size` existed but **was never a CI step** — the workflow
