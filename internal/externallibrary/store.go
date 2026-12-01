@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -328,31 +327,12 @@ func readiumTextLocation(encoded string) (textLocation, bool) {
 }
 
 func (s *Store) saveLocked() error {
-	if s.path == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(filepath.Dir(s.path), ".external-library-*")
-	if err != nil {
-		return err
-	}
-	name := file.Name()
-	defer os.Remove(name)
-	if err = file.Chmod(0o600); err == nil {
-		err = statefile.EncodeJSON(file, maximumStateBytes, s.data, true)
-	}
-	if err == nil {
-		err = file.Sync()
-	}
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(name, s.path)
-	}
-	return err
+	return statefile.WriteJSONBounded(s.path, s.data, maximumStateBytes, statefile.WriteOptions{
+		Prefix:   ".external-library-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 func normalizedAccount(value accountData) accountData {

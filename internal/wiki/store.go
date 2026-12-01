@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -394,33 +393,20 @@ func newID() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 func (s *Store) saveLocked() error {
-	if err := os.MkdirAll(filepath.Dir(s.path), 0700); err != nil {
+	return statefile.Write(s.path, statefile.WriteOptions{
+		Prefix:   "wiki-*.tmp",
+		DirPerm:  0o700,
+		FilePerm: 0o600,
+	}, func(writer *os.File) error {
+		encoded, err := json.MarshalIndent(s.data, "", "  ")
+		if err != nil {
+			return err
+		}
+		// Checked before the write, so an oversized state never replaces a good file.
+		if int64(len(encoded)) > maxStateBytes {
+			return fmt.Errorf("wiki state would exceed its %d byte limit", maxStateBytes)
+		}
+		_, err = writer.Write(encoded)
 		return err
-	}
-	b, err := json.MarshalIndent(s.data, "", "  ")
-	if err != nil {
-		return err
-	}
-	if int64(len(b)) > maxStateBytes {
-		return fmt.Errorf("wiki state would exceed its %d byte limit", maxStateBytes)
-	}
-	f, err := os.CreateTemp(filepath.Dir(s.path), "wiki-*.tmp")
-	if err != nil {
-		return err
-	}
-	name := f.Name()
-	defer os.Remove(name)
-	if err = f.Chmod(0600); err == nil {
-		_, err = f.Write(b)
-	}
-	if err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
+	})
 }

@@ -277,28 +277,10 @@ func (s *Store) load() []Item {
 	return cached.Items
 }
 func (s *Store) save(items []Item) error {
-	if s.cache == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.cache), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.cache), ".audio-cache-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = statefile.EncodeJSON(temporary, statefile.MaximumCatalogueBytes, cacheFile{cacheVersion, items, time.Now().UTC()}, false); err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, s.cache)
+	return statefile.WriteJSONBounded(s.cache, cacheFile{cacheVersion, items, time.Now().UTC()}, statefile.MaximumCatalogueBytes, statefile.WriteOptions{
+		Prefix:  ".audio-cache-*",
+		DirPerm: 0o750,
+	})
 }
 
 func (s *Store) Open(id string) (*os.File, Item, error) {

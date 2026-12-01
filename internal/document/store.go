@@ -358,28 +358,10 @@ func (s *Store) load() []Item {
 }
 
 func (s *Store) save(items []Item) error {
-	if s.cache == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.cache), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.cache), ".document-cache-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = statefile.EncodeJSON(temporary, statefile.MaximumCatalogueBytes, cacheFile{Version: cacheVersion, Items: items, Scanned: time.Now().UTC()}, false); err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, s.cache)
+	return statefile.WriteJSONBounded(s.cache, cacheFile{Version: cacheVersion, Items: items, Scanned: time.Now().UTC()}, statefile.MaximumCatalogueBytes, statefile.WriteOptions{
+		Prefix:  ".document-cache-*",
+		DirPerm: 0o750,
+	})
 }
 
 // Properties lists the front-matter values of Markdown pages, with the pages that carry each.

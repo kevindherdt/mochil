@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -138,33 +137,10 @@ func (s *MetadataStore) set(key, libraryID, identity string, value MetadataOverr
 }
 
 func (s *MetadataStore) saveLocked() error {
-	if s.path == "" {
-		return nil
-	}
-	directory := filepath.Dir(s.path)
-	if err := os.MkdirAll(directory, 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(directory, ".video-metadata-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := statefile.EncodeJSON(temporary, maximumMetadataStateBytes, s.data, true); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
+	return statefile.WriteJSONBounded(s.path, s.data, maximumMetadataStateBytes, statefile.WriteOptions{
+		Prefix:   ".video-metadata-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }

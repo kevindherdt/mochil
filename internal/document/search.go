@@ -2,8 +2,6 @@ package document
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -511,28 +509,10 @@ func (i *TextIndex) load() []textEntry {
 }
 
 func (i *TextIndex) save(entries []textEntry) error {
-	if i.cache == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(i.cache), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(i.cache), ".document-text-index-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = statefile.EncodeJSON(temporary, statefile.MaximumCatalogueBytes, textIndexFile{Version: textIndexVersion, Entries: entries, Built: time.Now().UTC()}, false); err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, i.cache)
+	return statefile.WriteJSONBounded(i.cache, textIndexFile{Version: textIndexVersion, Entries: entries, Built: time.Now().UTC()}, statefile.MaximumCatalogueBytes, statefile.WriteOptions{
+		Prefix:  ".document-text-index-*",
+		DirPerm: 0o750,
+	})
 }
 
 // readTextContained keeps a parser panic on one malformed document from ending the index.

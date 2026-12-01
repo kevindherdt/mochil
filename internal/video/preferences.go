@@ -1,10 +1,8 @@
 package video
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 
@@ -88,37 +86,10 @@ func (s *PreferenceStore) Set(library, show string, value LanguagePreferences) e
 }
 
 func (s *PreferenceStore) saveLocked() error {
-	if s.path == "" {
-		return nil
-	}
-	directory := filepath.Dir(s.path)
-	if err := os.MkdirAll(directory, 0755); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(s.shows, "", "  ")
-	if err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(directory, ".video-preferences-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err := temporary.Chmod(0600); err != nil {
-		temporary.Close()
-		return err
-	}
-	if _, err := temporary.Write(data); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
+	return statefile.WriteJSON(s.path, s.shows, statefile.WriteOptions{
+		Prefix:   ".video-preferences-*",
+		DirPerm:  0o755,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
