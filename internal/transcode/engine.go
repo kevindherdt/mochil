@@ -127,6 +127,16 @@ func watchSegments(ctx context.Context, current *session, segmentSeconds int) {
 	}
 }
 
+// resetTimeline forgets what the previous encode of this session worked out. A seek restarts ffmpeg on the same
+// session, and the offset (derived from the OLD start segment) and the set of already-shifted names both belonged to
+// that run: keeping them shifted the new encode's segments by the wrong amount and skipped every file whose name the
+// last run had already handled.
+func (s *session) resetTimeline() {
+	s.timelineMu.Lock()
+	defer s.timelineMu.Unlock()
+	s.timelineOffset, s.timelineKnown, s.timelineShifted = 0, false, nil
+}
+
 // shiftNewSegments moves every segment this encode has produced onto the track's timeline. Only a seeked encode needs it:
 // ffmpeg starts a `-ss` run's fMP4 clock at zero, so segment N is written as if it were segment 0.
 func shiftNewSegments(current *session, segmentSeconds int) {
@@ -300,6 +310,7 @@ func (e *Engine) start(file *os.File, request Request, start int, force bool) (s
 	}
 	jobKey := "hls:" + key + ":" + strconv.Itoa(start) + ":" + strconv.FormatUint(e.sequence.Add(1), 10)
 	current.jobKey, current.failed, current.start = jobKey, nil, start
+	current.resetTimeline()
 	current.mu.Unlock()
 	args := request.Arguments(start, directory)
 	if err := e.pool.SubmitWithCleanup(jobKey, func(ctx context.Context) error { return e.run(ctx, current, jobKey, file, args) }, func() {

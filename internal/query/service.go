@@ -16,6 +16,10 @@ import (
 
 const MaxPageSize = 500
 
+// DefaultPageSize is what a missing or non-positive limit means. Books always did this; series and
+// authors treated 0 as "everything", so a malformed ?limit= returned the whole list.
+const DefaultPageSize = 120
+
 type Library struct {
 	ID    string
 	Name  string

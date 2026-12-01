@@ -204,11 +204,20 @@ func TestEngineShiftsEverySegmentOfASeekedEncode(t *testing.T) {
 	if timescale == 0 {
 		t.Fatal("no timescale")
 	}
-	segment, err := os.ReadFile(filepath.Join(directory, "seg00005.m4s"))
-	if err != nil {
-		t.Fatal(err)
+	// The watcher shifts a segment on its next tick after the file lands, so reading the instant it is ready
+	// races it; wait for the shift the way a player's next request would.
+	want := uint64(5*2) * uint64(timescale)
+	var segment []byte
+	for shiftDeadline := time.Now().Add(10 * time.Second); time.Now().Before(shiftDeadline); time.Sleep(25 * time.Millisecond) {
+		segment, err = os.ReadFile(filepath.Join(directory, "seg00005.m4s"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tfdtValue(segment) == want {
+			break
+		}
 	}
-	if got, want := tfdtValue(segment), uint64(5*2)*uint64(timescale); got != want {
+	if got := tfdtValue(segment); got != want {
 		t.Fatalf("segment 5 carries tfdt %d, want %d (10s): the engine did not shift the seeked encode", got, want)
 	}
 }

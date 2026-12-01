@@ -357,6 +357,11 @@ func (cfg Config) ScanDuration() (time.Duration, error) {
 	if d < 0 {
 		return 0, errors.New("scan_every cannot be negative")
 	}
+	// The per-library setting has always had this floor; the global one did not, so "scan_every": "1s"
+	// was valid at the top and rejected on a library — and rescanned every library every second.
+	if d > 0 && d < time.Minute {
+		return 0, errors.New("scan_every must be 0 or at least 1m")
+	}
 	return d, nil
 }
 

@@ -439,8 +439,10 @@ func (s *OverrideStore) ResetMany(libraryID string, targets map[string][]string)
 	changed := false
 	for bookID, fields := range targets {
 		value, had := books[bookID]
-		prior[bookID] = priorEntry{value: value, had: had}
 		if resetFieldsLocked(books, bookID, fields) {
+			// Only a book the reset changed belongs in the undo. Restoring an untouched one would erase whatever
+			// the reader wrote to it between the reset and the undo.
+			prior[bookID] = priorEntry{value: value, had: had}
 			changed = true
 		}
 	}

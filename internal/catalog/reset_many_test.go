@@ -74,3 +74,32 @@ func TestResetManyRejectsAnUnknownFieldBeforeWriting(t *testing.T) {
 		t.Fatalf("the rejected batch still changed the store: %#v", value)
 	}
 }
+
+// A batch that mixes edited and untouched books is the normal selection. Undoing it must give back only what the
+// reset removed: a write to an untouched book after the reset is the reader's own and is not the undo's to erase.
+func TestResetManyUndoLeavesUnchangedBooksAlone(t *testing.T) {
+	store, err := OpenOverrideStore(filepath.Join(t.TempDir(), "o.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Apply("books", map[string]map[string]string{"one": {"title": "Edited One"}}); err != nil {
+		t.Fatal(err)
+	}
+	undo, err := store.ResetMany("books", map[string][]string{"one": nil, "two": nil})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// "two" had no override, so the reset did not touch it; the reader then edits it.
+	if err := store.Apply("books", map[string]map[string]string{"two": {"title": "Written After"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := undo(); err != nil {
+		t.Fatal(err)
+	}
+	if value, ok := store.Get("books", "one"); !ok || value.Title != "Edited One" {
+		t.Fatalf("undo did not bring back the reset book: %#v ok=%v", value, ok)
+	}
+	if value, ok := store.Get("books", "two"); !ok || value.Title != "Written After" {
+		t.Fatalf("undo erased a write to a book the reset never changed: %#v ok=%v", value, ok)
+	}
+}

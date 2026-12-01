@@ -121,10 +121,13 @@ func (s *Service) Series(request SeriesRequest) SeriesPage {
 
 func paginateSeries(out []SeriesResult, request SeriesRequest) SeriesPage {
 	total := len(out)
-	if request.Limit <= 0 {
-		return SeriesPage{Items: out, Total: total, AnchorFound: request.AfterID == "", HasMore: false}
-	}
+	// A limit of zero is not "everything": the handlers start from 0 and keep it when the query is missing,
+	// unparsable, negative or too large, so `?limit=abc` returned the entire list (and /api/books, which
+	// clamps, returned 120 for the same request). Missing means the default; anything else is clamped.
 	limit := request.Limit
+	if limit <= 0 {
+		limit = DefaultPageSize
+	}
 	if limit > MaxPageSize {
 		limit = MaxPageSize
 	}
@@ -164,10 +167,16 @@ func sortSeriesResults(out []SeriesResult) {
 			return !out[i].Unsorted
 		}
 		left, right := keys[out[i].Name], keys[out[j].Name]
+		// SortKey strips a leading "the"/"a"/"an", so "The Wire" and "Wire" compare equal and used to keep
+		// whatever order the map produced — the same request could return two different orders, and an
+		// offset page could skip or repeat rows between fetches.
 		if left != right {
 			return catalog.NaturalKeyLess(left, right)
 		}
-		return out[i].LibraryID < out[j].LibraryID
+		if out[i].LibraryID != out[j].LibraryID {
+			return out[i].LibraryID < out[j].LibraryID
+		}
+		return out[i].Name < out[j].Name
 	})
 }
 
@@ -237,7 +246,10 @@ func sortAuthorResults(out []AuthorResult) {
 		if left != right {
 			return catalog.NaturalKeyLess(left, right)
 		}
-		return out[i].LibraryID < out[j].LibraryID
+		if out[i].LibraryID != out[j].LibraryID {
+			return out[i].LibraryID < out[j].LibraryID
+		}
+		return out[i].Name < out[j].Name
 	})
 }
 
