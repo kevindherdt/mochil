@@ -14,12 +14,6 @@ func ID(kind, value string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-type User struct {
-	Name, ServerID, ID string
-	HasPassword        bool
-	Policy             map[string]any `json:"Policy"`
-}
-
 func NewUser(name, serverID string, hasPassword bool) map[string]any {
 	return map[string]any{"Name": name, "ServerId": serverID, "Id": ID("user", name), "HasPassword": hasPassword, "HasConfiguredPassword": hasPassword, "Policy": map[string]any{"IsAdministrator": true, "EnableMediaPlayback": true, "EnableVideoPlaybackTranscoding": true, "EnableAudioPlaybackTranscoding": true}}
 }

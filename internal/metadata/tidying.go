@@ -47,11 +47,9 @@ const (
 	RuleStripSeparator = "strip-separator"
 	RuleCollapseSpaces = "collapse-spaces"
 	RuleDropFormatTag  = "drop-format-tag"
-	RuleStripSeries    = "strip-series-prefix"
 	RuleSplitVolume    = "split-volume"
 	RuleSubSeries      = "sub-series"
 	RuleCleanAuthors   = "clean-authors"
-	RuleTitleCase      = "title-case" // never on by default: EIGHTY-SIX is stylised, not shouting
 )
 
 var (

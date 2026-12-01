@@ -145,11 +145,6 @@ func Open(path string, client *http.Client) (*Store, error) {
 	}
 	return s, nil
 }
-func (s *Store) Version() uint64 {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.version
-}
 func (s *Store) Feeds() []Feed {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

@@ -57,11 +57,6 @@ func (s *Store) Count() int {
 	defer s.mu.RUnlock()
 	return len(s.items)
 }
-func (s *Store) Version() uint64 {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.version
-}
 
 // IDs lists the catalogue's item ids without copying item data; see the video
 // store's equivalent for why a single-item lookup needs only the keys.
