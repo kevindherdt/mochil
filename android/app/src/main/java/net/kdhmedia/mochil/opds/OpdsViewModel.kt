@@ -54,17 +54,26 @@ class OpdsViewModel @JvmOverloads constructor(
     // Read-side seam for the same reason: navigating needs the connection list, and a test can supply one without the
     // device keystore the real store is encrypted with.
     private val connections: () -> List<OpdsConnection> = { OpdsConnectionStore(application).list() },
+    // Where the saved connections are read. Decrypting them touches the device keystore, which is not main-thread work;
+    // a test passes an unconfined dispatcher to keep the load synchronous.
+    private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) : AndroidViewModel(application) {
     private val store by lazy { OpdsConnectionStore(application) }
     private val opener = PublicationOpener(application)
     private val artworkRepository = OpdsArtworkRepository(application)
     private val loadingArtwork = mutableSetOf<String>()
     private var loadJob: Job? = null
-    private val mutableState = MutableStateFlow(OpdsState(connections = connections()))
+    private val mutableState = MutableStateFlow(OpdsState())
     val state = mutableState.asStateFlow()
 
     init {
-        connections().firstOrNull()?.let { select(it.id) }
+        // Reading the list decrypts it with the keystore, and this constructor runs on the main thread when the screen
+        // opens. The screen starts empty and fills in; a keystore that cannot answer leaves it empty rather than crashing.
+        viewModelScope.launch {
+            val saved = runCatching { withContext(ioDispatcher) { connections() } }.getOrDefault(emptyList())
+            mutableState.update { it.copy(connections = saved) }
+            saved.firstOrNull()?.let { select(it.id) }
+        }
     }
 
     fun add(name: String, url: String, username: String, password: String) {

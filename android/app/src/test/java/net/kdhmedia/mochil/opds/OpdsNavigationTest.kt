@@ -39,7 +39,7 @@ class OpdsNavigationTest {
         val context = ApplicationProvider.getApplicationContext<android.app.Application>()
         // The real store is encrypted with the device keystore, so the connection list comes through the read seam.
         val feed = OpdsConnection("test", "Test feed", "https://example.test/opds")
-        return OpdsViewModel(context, loader, { listOf(feed) }) to feed.id
+        return OpdsViewModel(context, loader, { listOf(feed) }, kotlinx.coroutines.Dispatchers.Unconfined) to feed.id
     }
 
     @Test
