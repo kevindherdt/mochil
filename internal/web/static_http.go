@@ -54,19 +54,6 @@ func (m *multiServer) notFoundPage(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(b)
 }
 
-func (m *multiServer) serveBundleFallback(w http.ResponseWriter, r *http.Request, name string) {
-	b, err := staticFiles.ReadFile(name)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if contentType := mime.TypeByExtension(path.Ext(name)); contentType != "" {
-		w.Header().Set("Content-Type", contentType)
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write(b)
-}
-
 // assets serves /assets/… for two builds now that the new app lives at the root: its own content-hashed files are
 // emitted under static/next/assets/, and everything the legacy pages still need (reader, login, pairing, icons, design
 // tokens) lives under static/assets/. The new build wins where it has the file, because a hash in the name means the
