@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import net.kdhmedia.mochil.auth.DeviceCredential
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
@@ -76,7 +77,8 @@ class LibraryViewModel @JvmOverloads constructor(
                     else {
                         val visibleLibraries = visibility.filter(cached)
                         val selected = navigation.selected(visibleLibraries)
-                        val offlineBooks = downloads.list().map(DownloadedPublication::asBookSummary)
+                        // Decoding the index and stat-ing every file is disk work; this coroutine runs on Main.
+                        val offlineBooks = withContext(Dispatchers.IO) { downloads.list().map(DownloadedPublication::asBookSummary) }
                         val hasOfflinePublications = selected?.isPublicationLibrary() == true && offlineBooks.any { it.libraryId == selected.id }
                         if (hasOfflinePublications && offlineGrouping == null) offlineGrouping = navigation.grouping(visibility.deviceClass)
                         update { copy(
@@ -160,8 +162,11 @@ class LibraryViewModel @JvmOverloads constructor(
         navigation.select(library.id)
         navigation.setGrouping(mutableState.value.grouping)
         if (mutableState.value.offlineOnly) {
-            val available = downloads.list().map(DownloadedPublication::asBookSummary)
-            update { copy(downloadedBooks = available, downloadedOnly = library.isPublicationLibrary() && available.any { it.libraryId == library.id }, grouping = if (library.isPublicationLibrary()) PublicationGrouping.Books else grouping) }
+            // Reading the index decodes JSON and stats every file: not on the main thread, as refreshDownloadedBooks already knew.
+            viewModelScope.launch {
+                val available = withContext(Dispatchers.IO) { downloads.list().map(DownloadedPublication::asBookSummary) }
+                update { copy(downloadedBooks = available, downloadedOnly = library.isPublicationLibrary() && available.any { it.libraryId == library.id }, grouping = if (library.isPublicationLibrary()) PublicationGrouping.Books else grouping) }
+            }
             return
         }
         if (library.isPublicationLibrary()) loadFirstPage(library)

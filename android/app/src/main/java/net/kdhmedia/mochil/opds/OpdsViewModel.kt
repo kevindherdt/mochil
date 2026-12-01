@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kdhmedia.mochil.catalogue.PublicationOpener
@@ -69,25 +70,25 @@ class OpdsViewModel @JvmOverloads constructor(
     fun add(name: String, url: String, username: String, password: String) {
         runCatching { store.put(name, url, username, password) }
             .onSuccess { connection ->
-                mutableState.value = mutableState.value.copy(connections = store.list(), message = null)
+                mutableState.update { it.copy(connections = store.list(), message = null) }
                 select(connection.id)
             }
-            .onFailure { mutableState.value = mutableState.value.copy(message = it.message ?: "Could not save this OPDS catalogue.") }
+            .onFailure { mutableState.update { it.copy(message = it.message ?: "Could not save this OPDS catalogue.") } }
     }
 
     fun update(connection: OpdsConnection, name: String, url: String, username: String, password: String) {
         runCatching { store.update(connection.id, name, url, username, password) }
             .onSuccess { updated ->
-                mutableState.value = mutableState.value.copy(connections = store.list(), message = "${updated.name} updated.")
+                mutableState.update { it.copy(connections = store.list(), message = "${updated.name} updated.") }
                 select(updated.id)
             }
-            .onFailure { mutableState.value = mutableState.value.copy(message = it.message ?: "Could not update this OPDS catalogue.") }
+            .onFailure { mutableState.update { it.copy(message = it.message ?: "Could not update this OPDS catalogue.") } }
     }
 
     fun remove(connection: OpdsConnection) {
         runCatching { store.remove(connection.id) }
             .onSuccess { mutableState.value = OpdsState(connections = store.list(), message = "${connection.name} removed. Downloaded books are unchanged.") }
-            .onFailure { mutableState.value = mutableState.value.copy(message = it.message ?: "Could not remove this OPDS catalogue.") }
+            .onFailure { mutableState.update { it.copy(message = it.message ?: "Could not remove this OPDS catalogue.") } }
     }
 
     fun select(id: String) = load(id, null, emptyList(), append = false)
@@ -125,7 +126,7 @@ class OpdsViewModel @JvmOverloads constructor(
     private fun open(connection: OpdsConnection, item: SourceItem) {
         val url = item.acquisitionUrl ?: return
         if (item.id in mutableState.value.openingIds) return
-        mutableState.value = mutableState.value.copy(openingIds = mutableState.value.openingIds + item.id, message = null)
+        mutableState.update { it.copy(openingIds = it.openingIds + item.id, message = null) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { download(connection, item, url) } }
                 .onSuccess { file ->
@@ -133,9 +134,9 @@ class OpdsViewModel @JvmOverloads constructor(
                     val remoteID = item.id.ifBlank { item.acquisitionUrl.orEmpty() }
                     val intent = opener.prepareFile(file, item.mediaType, item.title, "opds:${connection.id}:$remoteID", format).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     getApplication<Application>().startActivity(intent)
-                    mutableState.value = mutableState.value.copy(openingIds = mutableState.value.openingIds - item.id)
+                    mutableState.update { it.copy(openingIds = it.openingIds - item.id) }
                 }
-                .onFailure { failure -> mutableState.value = mutableState.value.copy(openingIds = mutableState.value.openingIds - item.id, message = failure.message ?: "Could not open this publication.") }
+                .onFailure { failure -> mutableState.update { it.copy(openingIds = it.openingIds - item.id, message = failure.message ?: "Could not open this publication.") } }
         }
     }
 
@@ -146,7 +147,7 @@ class OpdsViewModel @JvmOverloads constructor(
         if (url in mutableState.value.artwork || !loadingArtwork.add(url)) return
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { artworkRepository.load(connection, url) } }
-                .onSuccess { file -> mutableState.value = mutableState.value.copy(artwork = mutableState.value.artwork + (url to file.toURI().toString())) }
+                .onSuccess { file -> mutableState.update { it.copy(artwork = it.artwork + (url to file.toURI().toString())) } }
             loadingArtwork.remove(url)
         }
     }
@@ -159,17 +160,17 @@ class OpdsViewModel @JvmOverloads constructor(
         loadJob?.cancel()
         // Record where this load is going as it starts, not only when it lands: Back must be able to leave a folder
         // that is still loading instead of finding an empty stack and closing the whole OPDS screen.
-        mutableState.value = mutableState.value.copy(selectedId = id, loading = true, message = null, backStack = stack)
+        mutableState.update { it.copy(selectedId = id, loading = true, message = null, backStack = stack) }
         loadJob = viewModelScope.launch {
             val result = runCatching { withContext(Dispatchers.IO) { pageLoader(connection, url, query) } }
             // A cancelled load is not a failure: the state already belongs to whatever replaced it.
             if (!isActive) return@launch
-            result.onSuccess { page -> mutableState.value = mutableState.value.copy(
-                pageTitle = page.title, items = if (append) (mutableState.value.items + page.items).distinctBy(SourceItem::id) else page.items,
-                currentUrl = if (append) mutableState.value.currentUrl else url ?: connection.catalogueUrl,
+            result.onSuccess { page -> mutableState.update { it.copy(
+                pageTitle = page.title, items = if (append) (it.items + page.items).distinctBy(SourceItem::id) else page.items,
+                currentUrl = if (append) it.currentUrl else url ?: connection.catalogueUrl,
                 backStack = stack, nextUrl = page.nextUrl, searchAvailable = page.searchAvailable, loading = false,
-            ) }
-                .onFailure { failure -> mutableState.value = mutableState.value.copy(loading = false, message = failure.message ?: "Could not load this OPDS catalogue.") }
+            ) } }
+                .onFailure { failure -> mutableState.update { it.copy(loading = false, message = failure.message ?: "Could not load this OPDS catalogue.") } }
         }
     }
 
@@ -230,16 +231,20 @@ internal fun opdsTarget(store: PublicationDownloadStore, connectionId: String, i
         opdsBookId(item), item.title, format, identity = item.id.ifBlank { item.acquisitionUrl.orEmpty() },
     )
 
-internal fun recordOpdsDownload(context: android.content.Context, connectionId: String, item: SourceItem, file: File, format: String): File {
+internal fun recordOpdsDownload(
+    context: android.content.Context, connectionId: String, item: SourceItem, file: File, format: String,
+    downloads: PublicationDownloadStore = PublicationDownloadStore(context),
+): File {
     val libraryId = "opds:$connectionId"
     val bookId = opdsBookId(item)
     val book = BookSummary(bookId, libraryId, item.title, item.authors, "", null, format, item.mediaType, "", "", file.length())
-    val downloads = PublicationDownloadStore(context)
     val previous = downloads.find(libraryId, bookId)
     val location = DownloadLocationStore(context)
     val externalUri = if (location.shouldMirror(previous?.externalUri)) location.mirror(file, "${item.title}.$format", item.mediaType) else previous?.externalUri
     if (externalUri != null && externalUri != previous?.externalUri) location.delete(previous?.externalUri)
-    downloads.record(book, file, externalUri)
+    // The bytes are on disk but the index would not take them: say so, as PublicationOpener does, instead of
+    // reporting a download that vanishes from the offline shelf after a restart.
+    if (!downloads.record(book, file, externalUri)) throw java.io.IOException("The downloaded book could not be added to the offline library.")
     return file
 }
 
