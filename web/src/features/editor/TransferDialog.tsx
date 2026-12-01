@@ -7,6 +7,7 @@
 // A transfer moves files on disk, so pending edits must be saved first — a book that moves takes its saved changes with
 // it, and an unsaved edit would be left pointing at a book that is no longer in this library.
 import { useState } from "react";
+import { useModalFocus } from "../../lib/useModalFocus";
 import { Button, Heading, Inline, Stack, Text } from "../../ui";
 import { applyTransfer, previewTransfer, type TransferPreview, type TransferTarget } from "./api/editor";
 
@@ -66,12 +67,11 @@ export function TransferDialog({
     }
   }
 
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose);
+
   return (
     <div
       data-transfer-dialog
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}
       style={{
         position: "fixed",
         inset: 0,
@@ -84,6 +84,8 @@ export function TransferDialog({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Move or copy books"

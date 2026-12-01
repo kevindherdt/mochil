@@ -5,6 +5,7 @@
 // title, author, series and volume — with the server recomputing what each book will be called. Copying is still absent and
 // the screen says so: nothing here moves a file.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { emptyTargetText, type EmptyTargetReason } from "../targetText";
 import { useEffect, useMemo, useState } from "react";
 import { FilterChips } from "../../../ui/FilterChips";
 import { Page } from "../../../ui/Page";
@@ -84,6 +85,15 @@ export function ImportScreen() {
     sameEdit(editOf(row), editFromRow(row)) && row.suggested_target
       ? row.suggested_target
       : targets.data?.get(row.source_path) ?? "";
+
+  // Why a name is empty matters: a book with no title needs one, but a name the server has not answered (or could not
+  // work out) is not the person's mistake, and telling them to add a title sends them to fix the wrong thing.
+  const targetPending = (row: ImportRow) =>
+    !sameEdit(editOf(row), editFromRow(row)) && !targets.data?.has(row.source_path) && (targets.isError || targets.isFetching);
+  const emptyReason = (row: ImportRow): EmptyTargetReason => {
+    if (!targetPending(row)) return "title";
+    return targets.isError ? "failed" : "pending";
+  };
 
   const editingRow = rows.find((row) => row.source_path === editing);
 
@@ -193,7 +203,7 @@ export function ImportScreen() {
                                 actionColumnLabel="Correct"
                                 rows={data.items.map((row) => ({
                                   key: row.source_path,
-                                  cells: cellsFor(row, editOf(row), targetFor(row), destinationName(row, data)),
+                                  cells: cellsFor(row, editOf(row), targetFor(row), destinationName(row, data), emptyReason(row)),
                                   action: {
                                     label: "Correct…",
                                     ariaLabel: `Correct ${editOf(row).title || row.source_path}`,
@@ -367,7 +377,13 @@ function destinationName(row: ImportRow, data: ImportPage) {
   return data.managed_library?.name ?? "Not sorted yet";
 }
 
-function cellsFor(row: ImportRow, edit: ImportEdit, target: string, destination: string): DataTableCell[] {
+function cellsFor(
+  row: ImportRow,
+  edit: ImportEdit,
+  target: string,
+  destination: string,
+  emptyReason: EmptyTargetReason = "title",
+): DataTableCell[] {
   const conflicts = row.proposal?.conflicts ?? [];
   const guessedAuthor = (row.proposal?.evidence ?? []).some(
     (entry) => entry.field === "authors" && entry.confidence === "low",
@@ -391,7 +407,11 @@ function cellsFor(row: ImportRow, edit: ImportEdit, target: string, destination:
     { text: edit.series || "—" },
     { text: edit.seriesIndex ?? "" },
     { text: destination },
-    { text: target || "needs a title", ...(target ? { tone: "muted" as const } : { tone: "warn" as const }) },
+    {
+      text: target || emptyTargetText(emptyReason),
+      ...(target ? { tone: "muted" as const } : { tone: "warn" as const }),
+      ...(!target && emptyReason === "failed" ? { title: "The name could not be worked out. Editing the book tries again." } : {}),
+    },
     { text: row.source_path, tone: "muted", title: row.source_path },
   ];
 }

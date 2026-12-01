@@ -28,12 +28,17 @@ export function ModulesScreen() {
 
   const switchFor = (module: ModuleInfo) => moved[module.id] ?? module.enabled;
 
+  // What each switch read before it was first moved. Moving a switch and moving it back changes nothing, so the restart
+  // card is about the difference from this, not about whether anything was ever touched.
+  const [original, setOriginal] = useState<Record<string, boolean>>({});
+
   function toggle(module: ModuleInfo, enabled: boolean) {
+    setOriginal((previous) => (module.id in previous ? previous : { ...previous, [module.id]: module.enabled }));
     setMoved((previous) => ({ ...previous, [module.id]: enabled }));
     switcher.toggle(module.id, enabled);
   }
 
-  const restartNeeded = Object.keys(moved).length > 0;
+  const restartNeeded = Object.entries(moved).some(([id, value]) => original[id] !== value);
 
   return (
     <Page>

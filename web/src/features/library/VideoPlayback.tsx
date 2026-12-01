@@ -335,7 +335,7 @@ export function VideoPlayback({
         // Nothing to do: the browser will restore its own orientation on the next rotation.
       }
     };
-    window.addEventListener("pointerup", () => {
+    const onPointerUp = () => {
       if (lockedOrientation.current) return;
       orientation.lock?.("landscape").then(
         () => {
@@ -345,8 +345,11 @@ export function VideoPlayback({
           // Refused (not fullscreen, or unsupported): portrait playback stays letterboxed, which is fine.
         },
       );
-    }, { once: true });
+    };
+    window.addEventListener("pointerup", onPointerUp, { once: true });
     return () => {
+      // Left in place, an unmounted player still locked the orientation on the next tap anywhere in the app.
+      window.removeEventListener("pointerup", onPointerUp);
       unlock();
     };
   }, []);
