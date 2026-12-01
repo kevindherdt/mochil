@@ -253,6 +253,13 @@ type multiServer struct {
 	transferJournalOnce sync.Once
 	transferJournal     *transferJournal
 	transferJournalErr  error
+	// Journal entries whose steps a request is applying right now. Reconcile replays every open entry, and
+	// the files step deliberately runs outside metadataApplyMu (a 25 GB move held it for a minute), so
+	// without this the scheduler could replay a move that is still in progress: it would remove the
+	// source, the live request's unlink would then fail, and that failure path removes the destination
+	// too — the book gone from both libraries.
+	transferInFlightMu sync.Mutex
+	transferInFlight   map[string]struct{}
 	// What each editor tool has had discarded, per library and per tool, so one tool's discard cannot hide
 	// another tool's results for the same book.
 	taskDismissals *taskDismissals

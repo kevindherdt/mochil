@@ -110,6 +110,8 @@ func (m *multiServer) editorTransfer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	undos := make([]func() error, 0, len(transferStepsInOrder))
+	m.markTransferInFlight(entry.ID)
+	defer m.clearTransferInFlight(entry.ID)
 	for _, step := range m.transferSteps(from, to, ids, paths, move) {
 		// The file step is where the seconds are: 3.14 s/GB cross-device, so a 25 GB move pinned the global metadata lock for
 		// over a minute and every editor edit and undo in the app waited behind it. Only the bookkeeping steps need it; the

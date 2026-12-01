@@ -176,6 +176,41 @@ func TestReconcileTransfersLeavesAnEmptyJournalAlone(t *testing.T) {
 	}
 }
 
+func TestReconcileLeavesAnInFlightTransferAlone(t *testing.T) {
+	server, journal, one, two := journalTransferServer(t)
+	entry, err := journal.begin(transferJournalEntry{
+		From:  "books",
+		To:    "shelf",
+		Mode:  "move",
+		Books: map[string]string{"n1": catalog.BookID("n.epub")},
+		Paths: []string{"n.epub"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What the live request looks like mid-way: the entry is open, the files step is in progress (it runs
+	// outside metadataApplyMu, which is why the lock does not exclude reconcile), and nothing has moved.
+	server.markTransferInFlight(entry.ID)
+
+	server.reconcileTransfers()
+
+	if !present(one, "n.epub") {
+		t.Fatal("reconcile moved a file out from under the request that is moving it")
+	}
+	if present(two, "n.epub") {
+		t.Fatal("reconcile replayed the files step of a live transfer — in the move path that can delete the book from both libraries")
+	}
+	if len(journal.open()) != 1 {
+		t.Fatalf("the live transfer's entry must stay open for the request to finish it: %+v", journal.open())
+	}
+	// Once the request is done, the same entry is fair game again.
+	server.clearTransferInFlight(entry.ID)
+	server.reconcileTransfers()
+	if len(journal.open()) != 0 {
+		t.Fatalf("after the request finished, reconcile must complete the entry: %+v", journal.open())
+	}
+}
+
 func TestReconcileTransfersResumesAfterTheFilesStepWithoutRepeatingIt(t *testing.T) {
 	server, journal, one, two := journalTransferServer(t)
 	if err := server.metadataOverrides.Apply("books", map[string]map[string]string{"n1": {"title": "Neuromancer (fixed)"}}); err != nil {

@@ -48,8 +48,19 @@ func (m *multiServer) apiVideoMetadataMatch(w http.ResponseWriter, r *http.Reque
 	}
 	apply := r.URL.Query().Get("apply") == "1"
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	after := r.URL.Query().Get("after")
 	targets := m.videoMatchTargets(library, libraryID)
-	start, end := pageWindow(offset, maximumMatchesPerRequest, len(targets))
+	// Continue from the last name processed, not from an index. With apply=1 every saved match drops out
+	// of targets, so `next_offset = end` pointed past whatever had just been matched — up to a full page
+	// of movies were never offered, and the reply still looked complete. names are sorted, so a cursor
+	// stays valid however much the list shrinks.
+	start := 0
+	if after != "" {
+		start = sort.Search(len(targets), func(i int) bool { return targets[i].name > after })
+	} else if offset > 0 {
+		start = min(offset, len(targets))
+	}
+	end := min(start+maximumMatchesPerRequest, len(targets))
 	ctx, cancel := context.WithTimeout(r.Context(), 100*time.Second)
 	defer cancel()
 	matched, uncertain := []videoMatchRow{}, []videoMatchRow{}
@@ -106,7 +117,8 @@ func (m *multiServer) apiVideoMetadataMatch(w http.ResponseWriter, r *http.Reque
 		matched = append(matched, videoMatchRow{Name: target.name, Title: pick.Title, Year: pick.Year, ProviderID: pick.ProviderID, Reason: reason})
 	}
 	body := map[string]any{"applied": apply, "matched": matched, "uncertain": uncertain, "unmatched_total": len(targets)}
-	if end < len(targets) {
+	if end < len(targets) && end > start {
+		body["next_after"] = targets[end-1].name
 		body["next_offset"] = end
 	}
 	writeJSON(w, http.StatusOK, body)

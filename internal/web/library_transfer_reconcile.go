@@ -11,6 +11,31 @@ func (m *multiServer) transfers() (*transferJournal, error) {
 	return m.transferJournal, m.transferJournalErr
 }
 
+// markTransferInFlight records that a request is applying this entry's steps, so reconcile leaves it
+// alone until it is done. The files step runs outside the metadata lock on purpose; this is what keeps
+// the replay from racing it.
+func (m *multiServer) markTransferInFlight(id string) {
+	m.transferInFlightMu.Lock()
+	defer m.transferInFlightMu.Unlock()
+	if m.transferInFlight == nil {
+		m.transferInFlight = map[string]struct{}{}
+	}
+	m.transferInFlight[id] = struct{}{}
+}
+
+func (m *multiServer) clearTransferInFlight(id string) {
+	m.transferInFlightMu.Lock()
+	defer m.transferInFlightMu.Unlock()
+	delete(m.transferInFlight, id)
+}
+
+func (m *multiServer) transferIsInFlight(id string) bool {
+	m.transferInFlightMu.Lock()
+	defer m.transferInFlightMu.Unlock()
+	_, ok := m.transferInFlight[id]
+	return ok
+}
+
 // reconcileTransfers completes every transfer whose journal entry is still
 // open: it replays the steps that are not recorded as done, in order, and then
 // removes the entry. It runs at startup and with the catalogue rescan, so a
@@ -32,6 +57,11 @@ func (m *multiServer) reconcileTransfers() {
 	// Re-read under the transfer lock: a transfer that started between the
 	// check above and this lock must not be replayed half-applied.
 	for _, entry := range journal.open() {
+		// A request is applying this entry right now: replaying it would race the files step (which runs
+		// outside this lock on purpose) and, in the move path, could delete the book from both libraries.
+		if m.transferIsInFlight(entry.ID) {
+			continue
+		}
 		from, foundFrom := m.library(entry.From)
 		to, foundTo := m.library(entry.To)
 		if !foundFrom || !foundTo {

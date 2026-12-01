@@ -90,6 +90,15 @@ func (m *multiServer) editorMetadataFiles(w http.ResponseWriter, r *http.Request
 	}
 	// A sidecar is the default because it never touches the book file; embedding is asked for.
 	sidecar := req.Sidecar || !req.Embed
+	// Embedding rewrites the same book files that the review apply and the editor undo rewrite, and both of
+	// those hold this lock with a backup so a failure can be rolled back. Without it a concurrent embed can
+	// be reverted by an apply that captured the older file (or the apply captures the embedded one and its
+	// backup no longer matches what it wrote).
+	if !m.metadataApplyMu.TryLock() {
+		http.Error(w, "Another metadata write is in progress. Try again in a moment.", http.StatusConflict)
+		return
+	}
+	defer m.metadataApplyMu.Unlock()
 	// A LibraryWriter rather than the ingest executor: a folder of books dragged in — which is often the library a
 	// person is fixing — is exactly the case the executor refuses as a copy target, and a sidecar is not a copy.
 	writer, err := ingest.NewLibraryWriter(lib.SourcePath)

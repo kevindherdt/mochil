@@ -114,7 +114,12 @@ func (m *multiServer) apiMetadataJob(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Invalid review decisions", http.StatusBadRequest)
 			return
 		}
+		// An apply snapshots the job's decisions and then writes files from that snapshot. A decision that
+		// changes mid-apply keeps the job "resolved", so CommitReview would mark it applied with a set of
+		// decisions that were never written. Taking the same lock serialises the two.
+		m.metadataApplyMu.Lock()
 		job, err := m.metadataJobs.DecideMany(parts[0], input.Decisions)
+		m.metadataApplyMu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -141,7 +146,10 @@ func (m *multiServer) apiMetadataJob(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Invalid decision", http.StatusBadRequest)
 			return
 		}
+		// Same reason as the batch handler above: a decision must not change under an apply.
+		m.metadataApplyMu.Lock()
 		job, err := m.metadataJobs.Decide(parts[0], bookID, code, input.Decision, input.Value)
+		m.metadataApplyMu.Unlock()
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
