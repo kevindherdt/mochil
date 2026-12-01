@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"mochil/internal/statefile"
 )
 
 type entry[T any] struct {
@@ -97,33 +99,8 @@ func (s *Store[T]) Save() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	raw, err := json.Marshal(s.data)
-	if err != nil {
-		return err
-	}
 	if saveTestHook != nil {
 		saveTestHook()
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".facts-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temporary.Name())
-	if _, err := temporary.Write(raw); err != nil {
-		temporary.Close()
-		return err
-	}
-	// Flush before the rename: a rename can be durable while the data pages are not,
-	// which is how a crash leaves a zero-length file that Open() refuses to start on.
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temporary.Name(), s.path)
+	return statefile.WriteJSON(s.path, s.data, statefile.WriteOptions{Prefix: ".facts-*"})
 }
