@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"mochil/internal/musicnames"
+	"mochil/internal/statefile"
 )
 
 // Move is one file: its path relative to the library folder before and after, and the track ids that go with them.
@@ -114,25 +115,13 @@ func (e *Engine) plan(moves []Move) ([]Move, error) {
 }
 
 func (e *Engine) save(l Ledger) error {
-	if err := os.MkdirAll(e.Dir, 0o750); err != nil {
-		return err
-	}
-	raw, _ := json.MarshalIndent(l, "", " ")
-	temporary, err := os.CreateTemp(e.Dir, ".ledger-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temporary.Name())
-	if _, err = temporary.Write(raw); err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(temporary.Name(), filepath.Join(e.Dir, l.ID+".json"))
+	// The ledger is one small JSON file per operation, rewritten wholesale; the prefix keeps a
+	// stray temp file identifiable as the ledger's.
+	return statefile.WriteJSON(filepath.Join(e.Dir, l.ID+".json"), l, statefile.WriteOptions{
+		Prefix:  ".ledger-*",
+		DirPerm: 0o750,
+		Indent:  " ",
+	})
 }
 
 // Apply renames the files. On any failure the files already moved are put back and the error says why.

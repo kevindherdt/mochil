@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"mochil/internal/statefile"
 )
 
 // Metadata is what goes into the sidecar. Rating is 0 to 10, as Calibre stores it.
@@ -173,26 +175,13 @@ func WriteBeside(bookPath string, meta Metadata, overwrite bool) (string, error)
 		}
 		return target, nil
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(target), ".opf-*")
-	if err != nil {
+	// Temp file → Sync → Rename, now through the shared helper, which also syncs the directory
+	// entry: without both a crash leaves a truncated metadata.opf where a good one used to be.
+	if err := statefile.WriteBytes(target, content, statefile.WriteOptions{
+		Prefix:   ".opf-*",
+		FilePerm: 0o644,
+	}); err != nil {
 		return "", err
 	}
-	defer os.Remove(temporary.Name())
-	if _, err := temporary.Write(content); err != nil {
-		temporary.Close()
-		return "", err
-	}
-	// Temp file → Sync → Rename, the rule the rest of the repo follows: without the sync the rename can be committed
-	// while the bytes are not, and a crash leaves a truncated metadata.opf where a good one used to be.
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return "", err
-	}
-	if err := temporary.Close(); err != nil {
-		return "", err
-	}
-	if err := os.Chmod(temporary.Name(), 0o644); err != nil {
-		return "", err
-	}
-	return target, os.Rename(temporary.Name(), target)
+	return target, nil
 }

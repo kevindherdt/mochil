@@ -112,11 +112,15 @@ func TestWriteBytesWritesAnyPayloadIncludingNulBytes(t *testing.T) {
 // and names itself, which is the point: the failure mode (a rename that outruns the data pages, leaving
 // a zero-length file the loader refuses) used to be fixed in one copy and left in the others.
 //
-// Some entries cannot call this helper without changing their own API and are listed deliberately:
-// acquisition/publication_cache.go hands the open temp file back to the caller to stream a download
-// into and syncs it in a separate Commit, and the ingest/transcode/vault writers produce final
-// artefacts (EPUBs, MP4 fragments, images) rather than state, so they are candidates for WriteBytes
-// but not for WriteJSON.
+// Some entries cannot call this helper without changing their own API or losing a check, and are
+// listed deliberately:
+//
+//   - acquisition/publication_cache.go and enrichment/artwork.go hand the open temp file back to the
+//     caller to stream a download or an HTTP body into, then publish it in a separate step
+//   - metadata/epub_apply.go, metadata/calibre_apply.go and transcode/tfdt.go hand a file to a zip
+//     writer or rewrite an MP4 in place, so the payload is never a []byte in hand
+//   - vaultwriter re-reads and re-checks the temp file between writing and renaming, which is exactly
+//     the window inside Write(); folding it in would drop the check
 var filesStillDoingTheDanceByHand = []string{
 	"internal/metadata/epub_apply.go",
 	"internal/metadata/calibre_apply.go",
@@ -125,8 +129,6 @@ var filesStillDoingTheDanceByHand = []string{
 	"internal/enrichment/artwork.go",
 	"internal/ingest/embed.go",
 	"internal/vaultwriter/writer.go",
-	"internal/opf/opf.go",
-	"internal/musicrename/musicrename.go",
 }
 
 // TestNoNewHandCopiedStateWrites fails when a file starts doing the temp → Sync → Rename dance itself,
