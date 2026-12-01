@@ -9,11 +9,11 @@ import (
 	"errors"
 	"io"
 	"mochil/internal/catalog"
+	"mochil/internal/statefile"
 	"mochil/internal/webpub"
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -152,32 +152,12 @@ func (s *androidDeviceStore) saveLocked() error {
 	if s.path == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(s.devices, "", "  ")
-	if err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".android-devices-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = temporary.Chmod(0o600); err == nil {
-		_, err = temporary.Write(data)
-	}
-	if syncErr := temporary.Sync(); err == nil {
-		err = syncErr
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(name, s.path)
-	}
-	return err
+	return statefile.WriteJSON(s.path, s.devices, statefile.WriteOptions{
+		Prefix:   ".android-devices-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 func (m *multiServer) androidLoginAPI(w http.ResponseWriter, r *http.Request) {

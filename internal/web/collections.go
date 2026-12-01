@@ -3,7 +3,6 @@ package web
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -139,30 +138,12 @@ func (s *collectionStore) saveLocked() error {
 	if s.path == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0750); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(filepath.Dir(s.path), ".collections-*")
-	if err != nil {
-		return err
-	}
-	name := f.Name()
-	defer os.Remove(name)
-	if err = f.Chmod(0600); err == nil {
-		e := json.NewEncoder(f)
-		e.SetIndent("", "  ")
-		err = e.Encode(s.data)
-	}
-	if err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
+	return statefile.WriteJSON(s.path, s.data, statefile.WriteOptions{
+		Prefix:   ".collections-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 func (s *collectionStore) persistLocked(previous collectionData) error {
 	if err := s.saveLocked(); err != nil {

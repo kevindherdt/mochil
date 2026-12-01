@@ -106,22 +106,21 @@ func TestWriteBytesWritesAnyPayloadIncludingNulBytes(t *testing.T) {
 }
 
 // filesStillDoingTheDanceByHand is the ratchet, and it is a list of debt rather than a blessing. Every
-// file here writes bytes through temp → Sync → Close → Rename on its own. Convergence is a project, not
-// a patch: these payloads include EPUBs, MP4 fragments and images as well as JSON, so the shared helper
-// needs a byte form before most of them can move.
+// file here writes bytes through temp → Sync → Close → Rename on its own.
 //
 // What the list buys is that the population stops growing. A new file doing the dance fails this test
 // and names itself, which is the point: the failure mode (a rename that outruns the data pages, leaving
-// a zero-length file the loader refuses) used to be fixed in one copy and left in the other thirty-two.
+// a zero-length file the loader refuses) used to be fixed in one copy and left in the others.
+//
+// Some entries cannot call this helper without changing their own API and are listed deliberately:
+// acquisition/publication_cache.go hands the open temp file back to the caller to stream a download
+// into and syncs it in a separate Commit, and the ingest/transcode/vault writers produce final
+// artefacts (EPUBs, MP4 fragments, images) rather than state, so they are candidates for WriteBytes
+// but not for WriteJSON.
 var filesStillDoingTheDanceByHand = []string{
 	"internal/catalog/catalog.go",
-	"internal/web/collections.go",
-	"internal/web/android_devices.go",
-	"internal/web/hardcover_links.go",
-	"internal/web/library_transfer_journal.go",
 	"internal/metadata/epub_apply.go",
 	"internal/metadata/calibre_apply.go",
-	"internal/metadata/jobs.go",
 	"internal/acquisition/publication_cache.go",
 	"internal/transcode/tfdt.go",
 	"internal/enrichment/artwork.go",

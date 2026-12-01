@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -87,33 +86,12 @@ func (s *hardcoverLinkStore) saveLocked() error {
 
 // writeJSONFile replaces a small state file in one step, so a crash never leaves half of it.
 func writeJSONFile(path string, value any, tempPattern string) error {
-	data, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return err
-	}
-	temp, err := os.CreateTemp(filepath.Dir(path), tempPattern)
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temp.Name())
-	if _, err = temp.Write(data); err == nil {
-		err = temp.Chmod(0o600)
-	}
-	// Renaming an unflushed file is how a crash turns a good state file into an
-	// empty one, and these files are read at startup.
-	if err == nil {
-		err = temp.Sync()
-	}
-	if closeErr := temp.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(temp.Name(), path)
+	return statefile.WriteJSON(path, value, statefile.WriteOptions{
+		Prefix:   tempPattern,
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 // hardcoverMatch is what one library book was matched to on Hardcover, kept so the reader can check it.

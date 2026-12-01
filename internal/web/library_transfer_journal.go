@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -112,32 +111,12 @@ func (journal *transferJournal) saveLocked() error {
 	if journal.path == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(journal.path), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(journal.path), ".library-transfers-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return err
-	}
-	encoded := transferJournalData{Version: transferJournalVersion, Transfers: journal.entries}
-	if err := statefile.EncodeJSON(temporary, transferJournalMaximumBytes, encoded, true); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, journal.path)
+	return statefile.WriteJSONBounded(journal.path, transferJournalData{Version: transferJournalVersion, Transfers: journal.entries}, transferJournalMaximumBytes, statefile.WriteOptions{
+		Prefix:   ".library-transfers-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 // open returns every entry that is still waiting to be completed,
