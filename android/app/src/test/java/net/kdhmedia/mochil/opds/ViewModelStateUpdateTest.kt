@@ -11,11 +11,11 @@ import org.junit.Test
  * concurrency to show; it keeps the pattern from returning.
  */
 class ViewModelStateUpdateTest {
-    @Test fun `OPDS and WebDAV view models never copy state through a read-then-write`() {
+    @Test fun `no view model copies state through a read-then-write`() {
         val root = File("src/main/java/net/kdhmedia/mochil")
-        val offenders = listOf("opds/OpdsViewModel.kt", "webdav/WebDavViewModel.kt").filter { name ->
-            Regex("""mutableState\.value\s*=\s*mutableState\.value\.copy\(""").containsMatchIn(File(root, name).readText())
-        }
-        assertTrue("read-copy-write on mutableState in: $offenders", offenders.isEmpty())
+        val pattern = Regex("""\b(mutableState|mutable)\.value\s*=\s*(mutableState|state)\.value\.copy\(""")
+        val offenders = root.walkTopDown().filter { it.isFile && it.extension == "kt" && pattern.containsMatchIn(it.readText()) }
+            .map { it.relativeTo(root).path }.toList()
+        assertTrue("read-copy-write on a state flow in: $offenders", offenders.isEmpty())
     }
 }

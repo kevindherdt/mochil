@@ -7,6 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -25,7 +26,7 @@ class CrashReportViewModel(application: Application) : AndroidViewModel(applicat
         val report = store.pending() ?: return
         val saved = credential ?: return updateMessage("This device is no longer connected.")
         if (mutableState.value.sending) return
-        mutableState.value = mutableState.value.copy(sending = true, message = null)
+        mutableState.update { it.copy(sending = true, message = null) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { upload(saved.serverUrl, saved.token, report) } }
                 .onSuccess {
@@ -56,5 +57,5 @@ class CrashReportViewModel(application: Application) : AndroidViewModel(applicat
         } finally { connection.disconnect() }
     }
 
-    private fun updateMessage(message: String) { mutableState.value = mutableState.value.copy(message = message) }
+    private fun updateMessage(message: String) { mutableState.update { it.copy(message = message) } }
 }

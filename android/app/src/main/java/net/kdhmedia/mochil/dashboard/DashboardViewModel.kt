@@ -7,6 +7,7 @@ import net.kdhmedia.mochil.auth.DeviceCredential
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -51,7 +52,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         val saved = credential ?: return run { mutableState.value = DashboardState(loading = false, error = "This device is no longer connected.") }
         refreshInFlight = true
         val generation = ++refreshGeneration
-        if (showLoading) mutableState.value = mutableState.value.copy(loading = true, error = null)
+        if (showLoading) mutableState.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             val snapshot = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) {
                 PerformanceDiagnostics.measure("network", "load_dashboard_home") { client.home(saved) }
@@ -102,7 +103,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     client.books(saved, library.id, null, "", "", "recent").items
                 }
             }.getOrDefault(emptyList())
-            if (generation == refreshGeneration) mutableState.value = mutableState.value.copy(recent = items)
+            if (generation == refreshGeneration) mutableState.update { it.copy(recent = items) }
         }
     }
 
@@ -113,7 +114,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             val finished = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.finished(saved) } }.getOrNull()
             if (mutationAtStart != mutationGeneration || generation < lastHeldGeneration) return@launch
             lastHeldGeneration = generation
-            mutableState.value = mutableState.value.copy(held = held ?: mutableState.value.held, finished = finished ?: mutableState.value.finished)
+            mutableState.update { it.copy(held = held ?: it.held, finished = finished ?: it.finished) }
         }
     }
 
@@ -127,13 +128,13 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                 .onSuccess {
                     // Invalidate held/finished requests that started while the resume was in flight.
                     mutationGeneration++
-                    mutableState.value = mutableState.value.copy(
-                        held = mutableState.value.held.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id },
-                        finished = mutableState.value.finished.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id },
-                    )
+                    mutableState.update { it.copy(
+                        held = it.held.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id },
+                        finished = it.finished.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id },
+                    ) }
                     refresh()
                 }
-                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not resume this book.", loading = false) }
+                .onFailure { mutableState.update { it.copy(error = "Could not resume this book.", loading = false) } }
         }
     }
 
@@ -143,8 +144,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         mutationGeneration++
         viewModelScope.launch {
             runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.dismissReading(saved, book) } }
-                .onSuccess { mutableState.value = mutableState.value.copy(reading = mutableState.value.reading.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id }, loading = false) }
-                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not remove this book from the list.", loading = false) }
+                .onSuccess { mutableState.update { it.copy(reading = it.reading.filterNot { it.book.libraryId == book.libraryId && it.book.id == book.id }, loading = false) } }
+                .onFailure { mutableState.update { it.copy(error = "Could not remove this book from the list.", loading = false) } }
         }
     }
 
@@ -154,8 +155,8 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         mutationGeneration++
         viewModelScope.launch {
             runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { videoClient.dismissContinueWatching(saved, item) } }
-                .onSuccess { mutableState.value = mutableState.value.copy(watching = mutableState.value.watching.filterNot { it.libraryId == item.libraryId && it.id == item.id }, loading = false) }
-                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not remove this video from the list.", loading = false) }
+                .onSuccess { mutableState.update { it.copy(watching = it.watching.filterNot { it.libraryId == item.libraryId && it.id == item.id }, loading = false) } }
+                .onFailure { mutableState.update { it.copy(error = "Could not remove this video from the list.", loading = false) } }
         }
     }
 
@@ -176,11 +177,11 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { client.setListeningDismissed(saved, item, dismissed) } }
                 .onSuccess {
-                    mutableState.value = mutableState.value.copy(listening = if (dismissed) {
-                        mutableState.value.listening.filterNot { it.track.libraryId == item.track.libraryId && it.track.id == item.track.id }
-                    } else homeItems(listOf(item) + mutableState.value.listening), loading = false)
+                    mutableState.update { it.copy(listening = if (dismissed) {
+                        it.listening.filterNot { it.track.libraryId == item.track.libraryId && it.track.id == item.track.id }
+                    } else homeItems(listOf(item) + it.listening), loading = false) }
                 }
-                .onFailure { mutableState.value = mutableState.value.copy(error = "Could not update this item.", loading = false) }
+                .onFailure { mutableState.update { it.copy(error = "Could not update this item.", loading = false) } }
         }
     }
 }

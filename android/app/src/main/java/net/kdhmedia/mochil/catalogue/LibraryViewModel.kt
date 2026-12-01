@@ -38,7 +38,7 @@ class LibraryViewModel @JvmOverloads constructor(
     private var summaryRetryPending = false
     internal val mutableState = MutableStateFlow(LibraryState())
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
-    private val layoutListener = navigation.listenLayout { layout -> mutableState.value = mutableState.value.copy(seriesLayout = layout, booksLayout = layout) }
+    private val layoutListener = navigation.listenLayout { layout -> mutableState.update { it.copy(seriesLayout = layout, booksLayout = layout) } }
 	private var lastLibraryRefreshAt = 0L
 
     init {

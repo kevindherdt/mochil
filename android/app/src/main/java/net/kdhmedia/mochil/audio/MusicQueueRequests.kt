@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,7 +45,7 @@ internal class MusicQueueRequests(
         // not replace it with an older server queue (including a cleared queue).
         if (unsavedChanges) { persist(state.value.tracks); return }
         val request = ++generation
-        mutable.value = state.value.copy(loading = true, error = null)
+        mutable.update { it.copy(loading = true, error = null) }
         scope.launch {
             try {
                 val tracks = load().toList()
@@ -61,7 +62,7 @@ internal class MusicQueueRequests(
                 currentCoroutineContext().ensureActive()
                 if (request == generation) {
                     pendingEdits.clear()
-                    mutable.value = state.value.copy(loading = false, error = "Could not load the queue.")
+                    mutable.update { it.copy(loading = false, error = "Could not load the queue.") }
                 }
             }
         }
@@ -73,7 +74,7 @@ internal class MusicQueueRequests(
         val snapshot = tracks.toList()
         val request = ++generation
         unsavedChanges = true
-        mutable.value = state.value.copy(tracks = snapshot, loaded = true, loading = false, saving = true, error = null)
+        mutable.update { it.copy(tracks = snapshot, loaded = true, loading = false, saving = true, error = null) }
         scope.launch {
             writes.withLock {
                 if (request != generation) return@withLock
@@ -82,12 +83,12 @@ internal class MusicQueueRequests(
                     currentCoroutineContext().ensureActive()
                     if (request == generation) {
                         unsavedChanges = false
-                        mutable.value = state.value.copy(saving = false)
+                        mutable.update { it.copy(saving = false) }
                     }
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) {
                     currentCoroutineContext().ensureActive()
-                    if (request == generation) mutable.value = state.value.copy(saving = false, error = "Could not save the queue.")
+                    if (request == generation) mutable.update { it.copy(saving = false, error = "Could not save the queue.") }
                 }
             }
         }

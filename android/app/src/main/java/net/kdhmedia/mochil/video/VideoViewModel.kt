@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,7 +31,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     private var detailsLibraryGeneration = 0L
     private val mutableState = MutableStateFlow(VideoState())
     val state = mutableState.asStateFlow()
-    private val layoutListener = preferences.listen { layout -> mutableState.value = mutableState.value.copy(layout = layout) }
+    private val layoutListener = preferences.listen { layout -> mutableState.update { it.copy(layout = layout) } }
 
     fun open(libraryId: String, kind: String) {
         if (mutableState.value.libraryId == libraryId && mutableState.value.libraryKind == kind) return
@@ -40,12 +41,12 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openShow(show: VideoShow, season: Int? = show.seasons.firstOrNull()) {
-        mutableState.value = mutableState.value.copy(selectedShow = show, selectedSeason = season, loading = true, error = null, items = emptyList())
+        mutableState.update { it.copy(selectedShow = show, selectedSeason = season, loading = true, error = null, items = emptyList()) }
         loadItems(show, season)
     }
 
     fun selectSeason(season: Int) = mutableState.value.selectedShow?.let { openShow(it, season) }
-    fun closeShow() { mutableState.value = mutableState.value.copy(selectedShow = null, selectedSeason = null, items = emptyList()); loadRoot() }
+    fun closeShow() { mutableState.update { it.copy(selectedShow = null, selectedSeason = null, items = emptyList()) }; loadRoot() }
     fun retry() {
         if (mutableState.value.pagingError != null) loadMore()
         else if (mutableState.value.selectedShow == null) loadRoot()
@@ -68,14 +69,14 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setSearchOpen(open: Boolean) {
-        mutableState.value = mutableState.value.copy(searchOpen = open)
+        mutableState.update { it.copy(searchOpen = open) }
         if (!open && mutableState.value.query.isNotBlank()) search("")
     }
 
     fun search(query: String) {
         loadJob?.cancel()
         pageJob?.cancel()
-        mutableState.value = mutableState.value.copy(
+        mutableState.update { it.copy(
             query = query, loading = true, error = null,
             // A new query replaces the list rather than filtering it in place: the previous query's rows must not sit
             // under the new one while it loads (the screen keeps content visible during a background refresh, so the
@@ -83,7 +84,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             shows = emptyList(), items = emptyList(),
             showLoadingMore = false, showNextOffset = null, showPagingError = null,
             itemLoadingMore = false, itemNextOffset = null, itemPagingError = null,
-        )
+        ) }
         searchDebounce.submit {
             if (mutableState.value.selectedShow == null) loadRoot() else loadItems(mutableState.value.selectedShow, mutableState.value.selectedSeason)
         }
@@ -136,10 +137,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         val generation = contentRequests.snapshot()
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.dismissContinueWatching(saved, item) } }
-                .onSuccess { mutableState.value = mutableState.value.copy(continueWatching = mutableState.value.continueWatching.filterNot { it.libraryId == item.libraryId && it.id == item.id }) }
+                .onSuccess { mutableState.update { it.copy(continueWatching = it.continueWatching.filterNot { it.libraryId == item.libraryId && it.id == item.id }) } }
                 .onFailure { failure ->
                     contentRequests.onCurrentFailure(generation, failure) {
-                        mutableState.value = mutableState.value.copy(error = "Could not remove this video from Continue watching.")
+                        mutableState.update { it.copy(error = "Could not remove this video from Continue watching.") }
                     }
                 }
         }
@@ -155,7 +156,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 .onFailure { failure ->
                     contentRequests.onCurrentFailure(generation, failure) {
-                        mutableState.value = mutableState.value.copy(error = "Could not mark this episode as ${if (watched) "watched" else "unwatched"}.")
+                        mutableState.update { it.copy(error = "Could not mark this episode as ${if (watched) "watched" else "unwatched"}.") }
                     }
                 }
         }
@@ -170,7 +171,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         val generation = detailsLibraryGeneration
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.details(saved, libraryId, show?.sourceName, item?.id) } }.onSuccess { found ->
-                if (generation == detailsLibraryGeneration) mutableState.value = mutableState.value.copy(details = mutableState.value.details + (key to found))
+                if (generation == detailsLibraryGeneration) mutableState.update { it.copy(details = it.details + (key to found)) }
             }
         }
     }
@@ -247,14 +248,14 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 }.take(12) else emptyList()
                 root.copy(watching = watching)
             } }.onSuccess { root ->
-                if (contentRequests.isCurrent(generation)) mutableState.value = mutableState.value.copy(
+                if (contentRequests.isCurrent(generation)) mutableState.update { it.copy(
                     shows = root.shows.items,
                     items = root.items.items,
                     continueWatching = root.watching,
                     showNextOffset = root.shows.nextOffset,
                     itemNextOffset = root.items.nextOffset,
                     loading = false,
-                )
+                ) }
             }.onFailure { failure ->
                 if (failure !is CancellationException && contentRequests.isCurrent(generation)) fail(failure.message ?: "Could not load this video library.")
             }
@@ -267,18 +268,18 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         val query = mutableState.value.query
         val generation = contentRequests.advance().also { pageGeneration = it }
         pageJob?.cancel()
-        mutableState.value = mutableState.value.copy(itemLoadingMore = false, itemNextOffset = null, itemPagingError = null)
+        mutableState.update { it.copy(itemLoadingMore = false, itemNextOffset = null, itemPagingError = null) }
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.videos(saved, libraryId, show, season, query) } }
-                .onSuccess { if (contentRequests.isCurrent(generation)) mutableState.value = mutableState.value.copy(items = it.items, itemNextOffset = it.nextOffset, loading = false) }
+                .onSuccess { page -> if (contentRequests.isCurrent(generation)) mutableState.update { it.copy(items = page.items, itemNextOffset = page.nextOffset, loading = false) } }
                 .onFailure { failure ->
                     if (failure !is CancellationException && contentRequests.isCurrent(generation)) fail(failure.message ?: "Could not load these videos.")
                 }
         }
     }
 
-    private fun fail(message: String) { mutableState.value = mutableState.value.copy(loading = false, error = message) }
+    private fun fail(message: String) { mutableState.update { it.copy(loading = false, error = message) } }
 }
 
 private data class VideoNextPage(

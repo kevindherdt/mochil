@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,7 +49,7 @@ class LocalSourceViewModel(application: Application) : AndroidViewModel(applicat
         runCatching { getApplication<Application>().contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         folderStore.add(uri.toString())
         val source = LocalFolderSource(uri.toString(), folderName(uri), scanning = true)
-        mutableState.value = mutableState.value.copy(folders = (mutableState.value.folders.filterNot { it.uri == source.uri } + source).sortedBy { it.name.lowercase() })
+        mutableState.update { it.copy(folders = (it.folders.filterNot { it.uri == source.uri } + source).sortedBy { it.name.lowercase() }) }
         scan(source.uri)
     }
 
@@ -56,7 +57,7 @@ class LocalSourceViewModel(application: Application) : AndroidViewModel(applicat
         folderStore.remove(source.uri)
         viewModelScope.launch(Dispatchers.IO) { indexStore.remove(source.uri) }
         runCatching { getApplication<Application>().contentResolver.releasePersistableUriPermission(Uri.parse(source.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        mutableState.value = mutableState.value.copy(folders = mutableState.value.folders.filterNot { it.uri == source.uri }, items = mutableState.value.items.filterNot { it.sourceUri == source.uri })
+        mutableState.update { it.copy(folders = it.folders.filterNot { it.uri == source.uri }, items = it.items.filterNot { it.sourceUri == source.uri }) }
     }
 
     fun refresh(source: LocalFolderSource) = scan(source.uri)
@@ -81,7 +82,7 @@ class LocalSourceViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun scan(encodedUri: String) {
-        mutableState.value = mutableState.value.copy(folders = mutableState.value.folders.map { if (it.uri == encodedUri) it.copy(scanning = true, error = null) else it })
+        mutableState.update { it.copy(folders = it.folders.map { if (it.uri == encodedUri) it.copy(scanning = true, error = null) else it }) }
         viewModelScope.launch {
             val previous = mutableState.value.items.filter { it.sourceUri == encodedUri }
             val result = runCatching {
@@ -98,7 +99,7 @@ class LocalSourceViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun updateFolderError(sourceUri: String, message: String) {
-        mutableState.value = mutableState.value.copy(folders = mutableState.value.folders.map { if (it.uri == sourceUri) it.copy(error = message) else it })
+        mutableState.update { it.copy(folders = it.folders.map { if (it.uri == sourceUri) it.copy(error = message) else it }) }
     }
 }
 
