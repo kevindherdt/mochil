@@ -91,36 +91,14 @@ func (s *JournalStore) Save(journal Journal) error {
 	if err := validateJournal(journal); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".ingest-journal-*.tmp")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = temporary.Chmod(0o600); err == nil {
-		err = statefile.EncodeJSON(temporary, maximumJournalBytes, journal, true)
-	}
-	if err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	if err := os.Rename(name, s.path); err != nil {
-		return err
-	}
-	directory, err := os.Open(filepath.Dir(s.path))
-	if err != nil {
-		return err
-	}
-	defer directory.Close()
-	return directory.Sync()
+	// The helper syncs the directory as well, which is what the hand-written close-and-fsync
+	// below it used to do separately.
+	return statefile.WriteJSONBounded(s.path, journal, maximumJournalBytes, statefile.WriteOptions{
+		Prefix:   ".ingest-journal-*.tmp",
+		DirPerm:  0o700,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 func loadJournal(path string) (Journal, error) {

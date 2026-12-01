@@ -118,19 +118,15 @@ func TestWriteBytesWritesAnyPayloadIncludingNulBytes(t *testing.T) {
 // artefacts (EPUBs, MP4 fragments, images) rather than state, so they are candidates for WriteBytes
 // but not for WriteJSON.
 var filesStillDoingTheDanceByHand = []string{
-	"internal/catalog/catalog.go",
 	"internal/metadata/epub_apply.go",
 	"internal/metadata/calibre_apply.go",
 	"internal/acquisition/publication_cache.go",
 	"internal/transcode/tfdt.go",
 	"internal/enrichment/artwork.go",
-	"internal/ingest/journal.go",
 	"internal/ingest/embed.go",
-	"internal/ingest/imported.go",
 	"internal/vaultwriter/writer.go",
 	"internal/opf/opf.go",
 	"internal/musicrename/musicrename.go",
-	"cmd/mochil/main.go",
 }
 
 // TestNoNewHandCopiedStateWrites fails when a file starts doing the temp → Sync → Rename dance itself,

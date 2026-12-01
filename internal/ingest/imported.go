@@ -3,9 +3,10 @@ package ingest
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
+
+	"mochil/internal/statefile"
 )
 
 // ImportedStore remembers which drop-folder files have been copied, so every device sees the same "copied" marks.
@@ -50,35 +51,14 @@ func (s *ImportedStore) Mark(paths ...string) {
 	for p := range s.set {
 		all = append(all, p)
 	}
-	data, err := json.Marshal(all)
-	if err != nil || os.MkdirAll(filepath.Dir(s.path), 0o700) != nil {
-		return
-	}
-	// A unique temp file, synced, then renamed: the fixed ".tmp" name meant two writers could be inside the same file at
-	// once and publish a mixture of both lists, and an unsynced rename can leave an empty file that the next load
-	// silently discards — losing every "already copied" mark.
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".imported-*.tmp")
-	if err != nil {
-		return
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return
-	}
-	if _, err := temporary.Write(data); err != nil {
-		temporary.Close()
-		return
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return
-	}
-	if err := temporary.Close(); err != nil {
-		return
-	}
-	_ = os.Rename(name, s.path)
+	// Best effort by contract: this is a cache of "already copied" marks, so a failed write is
+	// logged by the caller's next scan rather than surfaced here. The unique temp name is what
+	// makes two concurrent writers safe, and it now comes from the shared helper.
+	_ = statefile.WriteJSON(s.path, all, statefile.WriteOptions{
+		Prefix:   ".imported-*.tmp",
+		DirPerm:  0o700,
+		FilePerm: 0o600,
+	})
 }
 
 // Has reports whether a source path was copied.
