@@ -122,6 +122,11 @@ jobs:
       - run: npm test
       # The bundle budget from docs/rewrite-plan.md §9 — now a real gate instead of a number re-measured by hand
       # after each deploy, which is how three slices in a row landed within 1 kB of the limit unnoticed.
+      # `size` measures the built entry graph, so the build has to run first (22 Nov 2026 the step was described in
+      # this comment but never actually added — docs/rewrite-progress.md claimed the gate was enforced; it was not).
+      - run: npm run build
+      - name: Bundle budget (entry ≤ 170 kB gz, each lazy chunk ≤ 60 kB)
+        run: npm run size
       - run: npx playwright install --with-deps chromium firefox webkit
 
   frontend:

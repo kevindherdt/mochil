@@ -27,6 +27,22 @@ Consequences, which are now the plan:
 
 ## Next action
 
+**1 Dec 2026 — corrections to the list below.** An audit compared every claim here against the code; five were false,
+so read the rest of this section as history:
+
+- **Gallery baselines: done, not open.** 42 PNGs (7 shots × 2 viewports × 3 engines) are committed in
+  `web/e2e/gallery.spec.ts-snapshots` (1ca33b91, 22 Nov) and `gallery.spec.ts` asserts them. The "nothing has taken
+  the shots yet" line below is stale, and this file already contradicts itself further down.
+- **Library editor depth: shipped, not open.** `LibrariesScreen.tsx` edits name, kind, rescan interval, page
+  streaming, metadata writes and preferred formats through `updateLibrary` → `PUT /api/settings` (dcf31bee, 23 Nov).
+- **Bundle budget: claim was false, now true.** `npm run size` existed but **was never a CI step** — the workflow
+  had only the comment describing it. Added to the `web` job (build + size, 1 Dec); locally the entry is
+  121.81 kB gz of 170 (48.19 kB headroom).
+- **`/next` framing: superseded.** Cutover shipped 23 Nov (e1422178): the SPA owns `/`, and `/next/…` 308-redirects
+  to the unprefixed path. Legacy survives only as `/reader/…` and `/pair`.
+- **Bulk import: ported.** The app has its own `/import` screen (`router.tsx`, `ImportScreen.tsx`), so the
+  "not ported, needs the legacy tree" note below no longer holds.
+
 **Phase 1 is underway** (scaffold + shell skeleton + Dock/Sidebar composed at the app root + lint laws +
 primitive set v1 (incl. the 3 card types + `TextField` + `PillRow`/`FilterChips`) + `lib/http`'s real
 session-expiry path + `useSession` + the first three real screens (Settings → About, Login, **Library**) +
