@@ -40,7 +40,11 @@ data class OpdsState(
     val message: String? = null,
 )
 
-class OpdsViewModel(
+// @JvmOverloads is load-bearing: OpdsScreen builds this with viewModel(), whose factory reflects for
+// exactly (Application). Kotlin emits no such constructor for a class with further defaulted parameters
+// unless it is annotated, and the failure is a crash the first time the OPDS screen opens — which is how
+// this was found. The contract test now lists this class so the shape cannot silently regress again.
+class OpdsViewModel @JvmOverloads constructor(
     application: Application,
     // The page fetch is a seam so a test can hold one page open and prove the newest navigation still wins.
     private val pageLoader: suspend (OpdsConnection, String?, String?) -> OpdsPage = { connection, url, query ->
