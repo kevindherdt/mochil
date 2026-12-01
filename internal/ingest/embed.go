@@ -196,6 +196,19 @@ func embedInPackage(document string, meta opf.Metadata) (string, error) {
 	if !strings.Contains(document, dublinCoreNamespace) {
 		return "", errors.New("the package does not declare the Dublin Core namespace, so it was not changed")
 	}
+	// Embedding rewrites the metadata block from the fields Mochil knows, so anything it does not model is
+	// destroyed: a second dc:title (an EPUB3 subtitle, a collection title) and every creator whose role is
+	// not author (translator, illustrator, editor) were simply removed, and the book lost credits it can
+	// never get back. The sidecar is the right answer for those, and metadata/epub_apply.go already refuses
+	// multi-title packages for the same reason.
+	if count := strings.Count(document, "<dc:title"); count > 1 {
+		return "", fmt.Errorf("this book declares %d titles and embedding would drop the rest; write the sidecar instead", count)
+	}
+	for _, role := range embeddedCreatorRoles(document) {
+		if role != "" && !strings.EqualFold(role, "aut") {
+			return "", fmt.Errorf("this book credits a contributor with role %q and embedding would drop it; write the sidecar instead", role)
+		}
+	}
 	match := metadataElement.FindStringSubmatchIndex(document)
 	if match == nil {
 		return "", errors.New("the package has no metadata block")

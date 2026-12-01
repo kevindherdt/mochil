@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -174,6 +175,23 @@ func WriteBeside(bookPath string, meta Metadata, overwrite bool) (string, error)
 			return "", errors.Join(writeErr, closeErr)
 		}
 		return target, nil
+	}
+	// Overwriting regenerates the sidecar from the fields Mochil knows, which discards everything else the
+	// file carried — Calibre custom columns, its cover/manifest entries, the original uuid (which moves
+	// whenever the title or authors change). The copy costs nothing and is the only way back, so keep it.
+	if existing, statErr := os.Stat(target); statErr == nil && existing.Mode().IsRegular() {
+		backupPath := target + ".bak"
+		if err := statefile.Write(backupPath, statefile.WriteOptions{Prefix: ".opf-backup-*", FilePerm: 0o644}, func(writer *os.File) error {
+			current, openErr := os.Open(target)
+			if openErr != nil {
+				return openErr
+			}
+			defer current.Close()
+			_, copyErr := io.Copy(writer, current)
+			return copyErr
+		}); err != nil {
+			return "", fmt.Errorf("keep a copy of the sidecar before replacing it: %w", err)
+		}
 	}
 	// Temp file → Sync → Rename, now through the shared helper, which also syncs the directory
 	// entry: without both a crash leaves a truncated metadata.opf where a good one used to be.

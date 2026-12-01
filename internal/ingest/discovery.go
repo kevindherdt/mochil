@@ -237,6 +237,13 @@ func suggestedTarget(source string, proposal Proposal) string {
 		}
 		parts = append(parts, name+extension)
 	case Music:
+		// Same rule as a book with no title: with an empty title and no track number the file part is
+		// exactly ".mp3", the clean loop drops it, and the target becomes the album folder with no file
+		// name at all — a directory path that plan accepts and execute writes a nameless file into, which
+		// the catalogue never indexes. An empty target puts the row back in front of a person.
+		if component(proposal.Title) == "" && proposal.Track == 0 {
+			return ""
+		}
 		parts = append(parts, component(proposal.AlbumArtist), component(proposal.Album))
 		prefix := ""
 		if proposal.Track > 0 {
@@ -244,6 +251,11 @@ func suggestedTarget(source string, proposal Proposal) string {
 		}
 		parts = append(parts, prefix+component(proposal.Title)+extension)
 	case Video:
+		// And the same for a movie with no title: the parts would be an empty name plus the extension,
+		// which the clean loop drops, leaving a bare folder as the target.
+		if component(proposal.Title) == "" && !(proposal.Series != "" && proposal.Episode > 0) {
+			return ""
+		}
 		if proposal.Series != "" && proposal.Episode > 0 {
 			parts = append(parts, component(proposal.Series), fmt.Sprintf("Season %02d", proposal.Season), fmt.Sprintf("%s - S%02dE%02d - %s%s", component(proposal.Series), proposal.Season, proposal.Episode, component(proposal.Title), extension))
 		} else {

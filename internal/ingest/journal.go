@@ -173,6 +173,14 @@ func safeJournalPath(value string) bool {
 	if value == "" || len(value) > 2048 || filepath.IsAbs(value) || strings.ContainsRune(value, '\x00') || strings.ContainsRune(value, '\\') {
 		return false
 	}
+	// A whole-path cap is not enough: the filesystem limits each component (255 bytes), and a target whose
+	// folder name was under 2048 but over 255 passed preview and plan and then failed at commit — after the
+	// batch had copied every file into staging, so the rollback cost the whole copy.
+	for _, component := range strings.Split(filepath.ToSlash(value), "/") {
+		if len(component) > maximumPathComponentBytes {
+			return false
+		}
+	}
 	clean := filepath.ToSlash(filepath.Clean(value))
 	return clean != "." && clean != ".." && !strings.HasPrefix(clean, "../") && clean == filepath.ToSlash(value)
 }

@@ -226,12 +226,6 @@ func rewriteEPUB(source, target string, changes map[string]string, mode os.FileM
 	found := false
 	for _, entry := range reader.File {
 		header := entry.FileHeader
-		destination, createErr := writer.CreateHeader(&header)
-		if createErr != nil {
-			writer.Close()
-			output.Close()
-			return createErr
-		}
 		sourceEntry, openErr := entry.Open()
 		if openErr != nil {
 			writer.Close()
@@ -239,6 +233,12 @@ func rewriteEPUB(source, target string, changes map[string]string, mode os.FileM
 			return openErr
 		}
 		if filepath.ToSlash(entry.Name) == filepath.ToSlash(opfPath) {
+			destination, createErr := writer.CreateHeader(&header)
+			if createErr != nil {
+				writer.Close()
+				output.Close()
+				return createErr
+			}
 			found = true
 			data, readErr := io.ReadAll(io.LimitReader(sourceEntry, maximumPackageBytes+1))
 			sourceEntry.Close()
@@ -255,7 +255,25 @@ func rewriteEPUB(source, target string, changes map[string]string, mode os.FileM
 			}
 			_, err = io.WriteString(destination, updated)
 		} else {
-			_, err = io.Copy(destination, sourceEntry)
+			// Copy the entry raw instead of inflating and re-deflating it: this rewrites a book in place,
+			// and `io.Copy` on a hostile (or merely huge) archive entry would expand a small file into
+			// gigabytes of work and disk while only the package entry had a size limit. ingest/embed.go
+			// already copies entries this way for the same reason.
+			raw, rawErr := entry.OpenRaw()
+			if rawErr != nil {
+				sourceEntry.Close()
+				writer.Close()
+				output.Close()
+				return rawErr
+			}
+			rawDestination, rawCreateErr := writer.CreateRaw(&header)
+			if rawCreateErr != nil {
+				sourceEntry.Close()
+				writer.Close()
+				output.Close()
+				return rawCreateErr
+			}
+			_, err = io.Copy(rawDestination, raw)
 			sourceEntry.Close()
 		}
 		if err != nil {
