@@ -51,6 +51,32 @@ func TestApplyEPUBBacksUpValidatesAndReplaces(t *testing.T) {
 	}
 }
 
+// A failed apply used to leave its backup behind, and both apply paths refuse to start when a backup
+// exists — so one failure made that job unappliable for good, and the only cure was to find and delete a
+// file nothing in the product points at. The book is untouched on every failure before the rename, which
+// is why the backup can go.
+func TestApplyEPUBRemovesItsBackupWhenTheRewriteFails(t *testing.T) {
+	dir := t.TempDir()
+	book := filepath.Join(dir, "book.epub")
+	backup := filepath.Join(dir, "backups", "job", "book.epub")
+	if err := os.MkdirAll(filepath.Dir(backup), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	// Not a zip: the backup is taken, then the rewrite fails.
+	if err := os.WriteFile(book, []byte("not an epub"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ApplyEPUB(book, backup, map[string]string{"title": "New"}); err == nil {
+		t.Fatal("wanted a rewrite failure")
+	}
+	if _, err := os.Stat(backup); !os.IsNotExist(err) {
+		t.Fatalf("the backup survived a failed apply (%v), so the retry is blocked by 'a backup for this job already exists'", err)
+	}
+	if _, err := os.Stat(book); err != nil {
+		t.Fatalf("the book must be untouched: %v", err)
+	}
+}
+
 func TestApplyEPUBRefusesExistingBackup(t *testing.T) {
 	dir := t.TempDir()
 	book := filepath.Join(dir, "book.epub")

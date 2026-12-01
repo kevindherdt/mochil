@@ -48,7 +48,12 @@ func ApplyEPUBBatch(targets []EPUBTarget) (func() error, error) {
 		for index := len(applied) - 1; index >= 0; index-- {
 			if err := RestoreEPUB(applied[index].Path, applied[index].Backup); err != nil {
 				failures = append(failures, err.Error())
+				continue
 			}
+			// The book is back to its original bytes, so the copy taken to make that possible has done
+			// its job. Keeping it would leave the job unappliable for good: both apply paths refuse to
+			// overwrite an existing backup and nothing else deletes one.
+			_ = os.Remove(applied[index].Backup)
 		}
 		if len(failures) != 0 {
 			return errors.New(strings.Join(failures, "; "))
@@ -97,25 +102,33 @@ func ApplyEPUB(path, backupPath string, changes map[string]string) error {
 	if err := createExclusiveBackup(path, backupPath, info.Mode()); err != nil {
 		return fmt.Errorf("create backup: %w", err)
 	}
+	// Everything past this point either replaces the book (the rename, last) or leaves it exactly as it
+	// was. In the second case the copy we just took is dead weight, and a kept backup is what makes the
+	// retry impossible: ApplyEPUB and ApplyEPUBBatch both refuse to overwrite an existing one, the job
+	// stays resolved, and nothing else ever deletes a backup.
+	abandon := func(err error) error {
+		_ = os.Remove(backupPath)
+		return err
+	}
 	temporary, err := os.CreateTemp(filepath.Dir(path), ".mochil-repair-*.epub")
 	if err != nil {
-		return err
+		return abandon(err)
 	}
 	temporaryPath := temporary.Name()
 	if err := temporary.Close(); err != nil {
-		return err
+		return abandon(err)
 	}
 	defer os.Remove(temporaryPath)
 	if err := rewriteEPUB(path, temporaryPath, changes, info.Mode()); err != nil {
-		return err
+		return abandon(err)
 	}
 	if err := validateEPUB(temporaryPath); err != nil {
-		return fmt.Errorf("validate rewritten EPUB: %w", err)
+		return abandon(fmt.Errorf("validate rewritten EPUB: %w", err))
 	}
 	// The original is already backed up outside the library, so one rename replaces it atomically: the book is never
 	// missing, even for a moment.
 	if err := os.Rename(temporaryPath, path); err != nil {
-		return fmt.Errorf("replace publication: %w", err)
+		return abandon(fmt.Errorf("replace publication: %w", err))
 	}
 	return nil
 }

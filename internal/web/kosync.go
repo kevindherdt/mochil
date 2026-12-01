@@ -103,13 +103,26 @@ func (s *koSyncStore) koSyncAttempt(address, username string, failed, check bool
 	}
 	if expired {
 		if len(s.failures) >= koSyncFailureTable {
+			// Make room, and make sure it is made: a full table used to drop the attempt on the floor
+			// (`return false` with nothing recorded), which left the key permanently below the limit.
+			// Varying the username fills 4096 keys in one burst, so that was a way to guess a key forever.
+			// Expired entries go first; if none have expired, the oldest attempt does.
 			for old, value := range s.failures {
 				if now.Sub(value.started) >= koSyncFailureWindow {
 					delete(s.failures, old)
 				}
 			}
-			if len(s.failures) >= koSyncFailureTable {
-				return false
+			for len(s.failures) >= koSyncFailureTable {
+				oldestKey, oldestStart := "", now
+				for candidate, value := range s.failures {
+					if oldestKey == "" || value.started.Before(oldestStart) {
+						oldestKey, oldestStart = candidate, value.started
+					}
+				}
+				if oldestKey == "" {
+					break
+				}
+				delete(s.failures, oldestKey)
 			}
 		}
 		attempt = loginAttempts{started: now}

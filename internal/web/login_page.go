@@ -1,6 +1,6 @@
 package web
 
-import "text/template"
+import "html/template"
 
 var loginPageTemplate = template.Must(template.New("login").Parse(`<!doctype html>
 <html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>Sign in · Mochil</title><link rel="stylesheet" href="/assets/design-tokens.css"><link rel="stylesheet" href="/assets/login.css?v=5"></head>

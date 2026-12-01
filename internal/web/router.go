@@ -30,10 +30,12 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/next" || strings.HasPrefix(r.URL.Path, "/next/"):
 		// The app used to live here. Old bookmarks, home-screen icons and links inside a stale APK still
 		// ask for /next/…, so send them to the same path without the prefix rather than 404ing them.
-		target := strings.TrimPrefix(r.URL.Path, "/next")
-		if target == "" {
-			target = "/"
-		}
+		//
+		// The leading run is collapsed to exactly one slash: "/next//host/path" trims to "//host/path",
+		// and http.Redirect passes the target through verbatim — a browser reads a Location starting
+		// with "//" as another origin, so that would be an unauthenticated open redirect off a made-up
+		// link. Backslashes count too, because some browsers treat "\" as "/".
+		target := "/" + strings.TrimLeft(strings.TrimPrefix(r.URL.Path, "/next"), "/\\")
 		if r.URL.RawQuery != "" {
 			target += "?" + r.URL.RawQuery
 		}

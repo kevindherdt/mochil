@@ -3,10 +3,10 @@ package web
 import (
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"os"
 	"sync"
-	"text/template"
 
 	"mochil/internal/accounts"
 )
