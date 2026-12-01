@@ -289,9 +289,21 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// A path that names a file (it has an extension) is a typo, not an app route — keep the branded 404
 		// rather than answering a missing .js or .ico with an HTML shell. Everything else belongs to the app
 		// router, which shows its own Not-found screen for a real dead end.
+		//
+		// Two exceptions, both found by loading the app the way a person does. A built file that really
+		// exists in static/next (favicon.svg, icons.svg) is served instead of 404ing, because the shell
+		// links to it. And a navigation to a dotted path is an app route, not a typo: a playlist named
+		// "Vol. 2" is `/playlists/Vol.%202`, which worked in-app and died on reload, bookmark or share.
 		if path.Ext(r.URL.Path) != "" {
-			m.notFoundPage(w, r)
-			return
+			cleaned := path.Clean(r.URL.Path)
+			if !strings.Contains(cleaned, "..") && fileExistsInFS(staticFiles, "static/next"+cleaned) {
+				m.serveNextFile(w, r, "static/next"+cleaned)
+				return
+			}
+			if !navigationRequest(r) {
+				m.notFoundPage(w, r)
+				return
+			}
 		}
 		m.nextApp(w, r)
 	}

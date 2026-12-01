@@ -51,8 +51,13 @@ func (m *multiServer) readBook(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(response.StatusCode)
 	if response.StatusCode == http.StatusOK && r.Header.Get("Range") == "" && m.publications != nil {
 		if temporary, target, cacheable := m.publications.Begin(lib.ID, book); cacheable {
-			_, copyErr := io.Copy(io.MultiWriter(w, temporary), response.Body)
-			if copyErr == nil {
+			// The cache file is an optimisation; the download is the point. MultiWriter stops at the first
+			// writer to fail, and the upstream Content-Length has already been sent — so a cache write
+			// failure (full disk, permissions) used to truncate the reader's book mid-stream while the
+			// upstream copy was fine.
+			sink := &cacheSink{writer: temporary}
+			_, copyErr := io.Copy(io.MultiWriter(w, sink), response.Body)
+			if copyErr == nil && !sink.failed {
 				if m.publications.Commit(temporary, target) {
 					m.schedulePublicationMaintenance()
 				}
@@ -63,6 +68,24 @@ func (m *multiServer) readBook(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, _ = io.Copy(w, response.Body)
+}
+
+// cacheSink writes to the publication cache while a download is in flight and remembers whether that copy
+// failed. It always reports success upward: the reader's stream must not be cut short because the cache
+// could not keep up, and the cache is only committed if every byte reached it.
+type cacheSink struct {
+	writer io.Writer
+	failed bool
+}
+
+func (s *cacheSink) Write(p []byte) (int, error) {
+	if s.failed {
+		return len(p), nil
+	}
+	if _, err := s.writer.Write(p); err != nil {
+		s.failed = true
+	}
+	return len(p), nil
 }
 
 func (m *multiServer) scheduleCoverMaintenance() {

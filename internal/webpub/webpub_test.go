@@ -50,7 +50,7 @@ func TestBuildReadsMetadataSpineResourcesAndNestedNavigation(t *testing.T) {
 	if manifest.Metadata.Title != "Neuromancer" || manifest.Metadata.Author[0] != "William Gibson" || manifest.Metadata.ReadingProgress != "ltr" {
 		t.Fatalf("metadata: %+v", manifest.Metadata)
 	}
-	if len(manifest.ReadingOrder) != 2 || manifest.ReadingOrder[0].Href != "OEBPS/text/c 1.xhtml" {
+	if len(manifest.ReadingOrder) != 2 || manifest.ReadingOrder[0].Href != "OEBPS/text/c%201.xhtml" {
 		t.Fatalf("reading order: %+v", manifest.ReadingOrder)
 	}
 	var cover bool

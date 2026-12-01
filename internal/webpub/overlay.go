@@ -56,20 +56,23 @@ func BuildOverlay(reader io.ReaderAt, size int64) (*Overlay, error) {
 		if file == nil {
 			continue
 		}
-		chapter := OverlayChapter{Href: resolveIn(base, pkg.Manifest[i].Href), Clips: [][]any{}}
+		chapterHref := resolveIn(base, pkg.Manifest[i].Href)
+		chapter := OverlayChapter{Href: manifestHref(chapterHref), Clips: [][]any{}}
 		pars, err := readSMIL(file, path.Dir(smilPath))
 		if err != nil {
 			continue
 		}
 		for _, par := range pars {
-			if par.text != chapter.Href || files[par.audio] == nil || par.end <= par.begin {
+			// The SMIL names archive paths, not URLs: compare against the decoded href, and escape only
+			// what goes into the manifest.
+			if par.text != chapterHref || files[par.audio] == nil || par.end <= par.begin {
 				continue
 			}
 			index, seen := audioIndex[par.audio]
 			if !seen {
 				index = len(overlay.Audio)
 				audioIndex[par.audio] = index
-				overlay.Audio = append(overlay.Audio, par.audio)
+				overlay.Audio = append(overlay.Audio, manifestHref(par.audio))
 			}
 			chapter.Clips = append(chapter.Clips, []any{par.id, index, par.begin, par.end})
 			if total++; total > maximumOverlayClips {
