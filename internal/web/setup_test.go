@@ -49,6 +49,7 @@ func TestFreshInstallAsksForTheFirstAccount(t *testing.T) {
 	form := url.Values{"csrf": {csrfToken(t, page.Body.String())}, "username": {"owner"}, "password": {"a long enough password"}, "confirm": {"a long enough password"}}
 	created := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/setup", strings.NewReader(form.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	handler.ServeHTTP(created, request)
 	if created.Code != http.StatusSeeOther || created.Header().Get("Location") != "/login" {
@@ -70,6 +71,7 @@ func TestFreshInstallAsksForTheFirstAccount(t *testing.T) {
 	signedIn := url.Values{"csrf": {csrfToken(t, login.Body.String())}, "username": {"owner"}, "password": {"a long enough password"}}
 	session := httptest.NewRecorder()
 	request = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(signedIn.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: signedIn.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	handler.ServeHTTP(session, request)
 	if session.Code != http.StatusSeeOther {
@@ -104,6 +106,7 @@ func TestSetupRejectsAMismatchedConfirmation(t *testing.T) {
 	form := url.Values{"csrf": {csrfToken(t, page.Body.String())}, "username": {"owner"}, "password": {"a long enough password"}, "confirm": {"something else entirely"}}
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/setup", strings.NewReader(form.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusBadRequest {
@@ -162,6 +165,7 @@ func TestSetupLocksOutAfterRepeatedFailures(t *testing.T) {
 			"password": {"a long enough password"}, "confirm": {"a different password"}}
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodPost, "/setup", strings.NewReader(form.Encode()))
+		request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		handler.ServeHTTP(response, request)
 		// Each page hands out a fresh token, and the token is consumed by the attempt.
@@ -197,6 +201,7 @@ func TestASecondAttemptWorksAfterTheFirstIsRejected(t *testing.T) {
 			"password": {password}, "confirm": {password}}
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodPost, "/setup", strings.NewReader(form.Encode()))
+		request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		handler.ServeHTTP(response, request)
 		return response.Code

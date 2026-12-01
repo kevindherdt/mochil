@@ -95,6 +95,7 @@ func (a *sessionAuth) setupPage(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	a.rememberLoginToken(csrf)
+	bindLoginToken(w, r, csrf)
 	w.WriteHeader(status)
 	_ = setupPageTemplate.Execute(w, map[string]string{"Message": message, "CSRF": csrf})
 }
@@ -105,7 +106,7 @@ func (a *sessionAuth) createAccount(w http.ResponseWriter, r *http.Request) {
 		a.setupPage(w, r, http.StatusBadRequest, "Could not read that request.")
 		return
 	}
-	if !a.consumeLoginToken(r.Form.Get("csrf")) {
+	if !a.consumeBoundLoginToken(r, r.Form.Get("csrf")) {
 		a.setupPage(w, r, http.StatusBadRequest, "That page expired. Please try again.")
 		return
 	}

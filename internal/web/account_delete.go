@@ -37,6 +37,12 @@ func (m *multiServer) deleteAccount(w http.ResponseWriter, r *http.Request, id, 
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Deletion was interrupted. The account remains disabled; retry to finish deleting its data"})
 		return
 	}
+	if m.kosync != nil {
+		if err := m.kosync.deleteUser(summary.Username); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Deletion was interrupted. The account remains disabled; retry to finish deleting its data"})
+			return
+		}
+	}
 	if err := m.accountStore().DeleteDisabled(id); err != nil {
 		writeAccountError(w, err)
 		return

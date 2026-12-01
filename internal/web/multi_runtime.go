@@ -266,6 +266,22 @@ func (m *multiServer) configureKoSync(cfg MultiConfig) error {
 				return fmt.Errorf("initialize KoSync account: %w", err)
 			}
 		}
+		m.kosync.reserved = func(name string) bool {
+			if name = strings.TrimSpace(name); name == "" {
+				return false
+			}
+			if strings.EqualFold(name, cfg.Username) || strings.EqualFold(name, syncUsername) {
+				return true
+			}
+			if store := m.accountStore(); store != nil {
+				for _, account := range store.List() {
+					if strings.EqualFold(account.Username, name) {
+						return true
+					}
+				}
+			}
+			return false
+		}
 		m.kosync.onProgress = m.recordKoSyncProgress
 		m.kosync.newerProgress = m.koReaderProgressForWeb
 	}

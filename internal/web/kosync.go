@@ -55,9 +55,12 @@ type koSyncData struct {
 type koSyncStore struct {
 	path              string
 	allowRegistration bool
-	mu                sync.RWMutex
-	data              koSyncData
-	onProgress        func(string, koSyncProgress)
+	// reserved reports a name that belongs to a Mochil account. Open registration must not hand it out: whoever
+	// registers it first holds the KOSync key for that person's reading positions.
+	reserved   func(username string) bool
+	mu         sync.RWMutex
+	data       koSyncData
+	onProgress func(string, koSyncProgress)
 	// newerProgress may substitute a newer position recorded elsewhere, such
 	// as the web reader, for what the client asked about.
 	newerProgress func(username, document string, stored koSyncProgress, hasStored bool) (koSyncProgress, bool)
@@ -314,7 +317,8 @@ func (s *koSyncStore) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.data.Users[request.Username] != nil {
+	if s.data.Users[request.Username] != nil || (s.reserved != nil && s.reserved(request.Username)) {
+		// The same answer for both, so registration cannot be used to find out which accounts exist.
 		koSyncJSON(w, http.StatusPaymentRequired, map[string]string{"message": "Username is already registered"})
 		return
 	}
@@ -419,4 +423,40 @@ func (s *koSyncStore) latestProgressAmong(username string, documents []string) (
 		}
 	}
 	return latest, found
+}
+
+// deleteUser removes a KOSync user and every position stored under it. Deleting a Mochil account used to leave its
+// KOSync key (and reading history) behind, so the old credential kept working and the name could be re-registered with
+// the previous owner's progress attached.
+func (s *koSyncStore) deleteUser(username string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous, existed := s.data.Users[username]
+	if !existed {
+		return nil
+	}
+	delete(s.data.Users, username)
+	if err := s.saveLocked(); err != nil {
+		s.data.Users[username] = previous
+		return err
+	}
+	return nil
+}
+
+// revokeKey invalidates the stored key without discarding the positions, for a password reset: the old password's
+// derived key must stop working, and the reader's progress is still theirs.
+func (s *koSyncStore) revokeKey(username string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	user := s.data.Users[username]
+	if user == nil || user.KeyHash == "" {
+		return nil
+	}
+	previous := user.KeyHash
+	user.KeyHash = ""
+	if err := s.saveLocked(); err != nil {
+		user.KeyHash = previous
+		return err
+	}
+	return nil
 }

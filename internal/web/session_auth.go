@@ -259,6 +259,7 @@ func (a *sessionAuth) loginPage(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	a.rememberLoginToken(csrf)
+	bindLoginToken(w, r, csrf)
 	w.WriteHeader(status)
 	_ = loginPageTemplate.Execute(w, map[string]string{"Next": safeNext(r.URL.Query().Get("next")), "Message": message, "CSRF": csrf})
 }
@@ -269,7 +270,7 @@ func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
 		a.loginPage(w, r, http.StatusBadRequest, "Could not read that sign-in request.")
 		return
 	}
-	if !a.consumeLoginToken(r.Form.Get("csrf")) {
+	if !a.consumeBoundLoginToken(r, r.Form.Get("csrf")) {
 		a.loginPage(w, r, http.StatusBadRequest, "That sign-in page expired. Please try again.")
 		return
 	}
@@ -304,7 +305,8 @@ func (a *sessionAuth) login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	a.clearFailure(remote)
+	// Deliberately no clearFailure here: see the note on failures. A success is not evidence about the guesses that
+	// came before it from the same address.
 	remember := r.Form.Get("remember") == "1"
 	token, ok := a.createSession(identity, remember)
 	if !ok {
@@ -371,10 +373,14 @@ func (a *sessionAuth) requireBasic(w http.ResponseWriter, r *http.Request, next 
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	a.clearFailure(remote)
+	// Deliberately no clearFailure here: see the note on failures. A success is not evidence about the guesses that
+	// came before it from the same address.
 	next.ServeHTTP(w, r.WithContext(contextWithIdentity(r.Context(), identity)))
 }
 
+// clearFailure is only for first-run setup, where the counter belongs to a one-time flow. It must not run after a
+// normal sign-in: the count is per address, so an attacker with any valid account (or anyone behind the same proxy)
+// could alternate nine wrong guesses with one correct sign-in and never reach the limit.
 func (a *sessionAuth) clearFailure(address string) {
 	a.mu.Lock()
 	delete(a.failures, address)

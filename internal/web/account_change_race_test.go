@@ -30,6 +30,7 @@ func createFirstRunInstall(t *testing.T) http.Handler {
 	form := url.Values{"csrf": {csrfToken(t, page.Body.String())}, "username": {"owner"}, "password": {"a long enough password"}, "confirm": {"a long enough password"}}
 	created := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/setup", strings.NewReader(form.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	handler.ServeHTTP(created, request)
 	if created.Code != http.StatusSeeOther {
@@ -48,13 +49,14 @@ func TestBlankCredentialsCannotSignIn(t *testing.T) {
 	handler.ServeHTTP(login, httptest.NewRequest(http.MethodGet, "/login", nil))
 	empty := url.Values{"csrf": {csrfToken(t, login.Body.String())}, "username": {""}, "password": {""}}
 	request := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(empty.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: empty.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code == http.StatusSeeOther {
 		t.Fatalf("a blank sign-in was accepted: %d to %q", response.Code, response.Header().Get("Location"))
 	}
-	if cookies := response.Result().Cookies(); len(cookies) != 0 {
+	if cookies := sessionCookies(response.Result().Cookies()); len(cookies) != 0 {
 		t.Fatalf("a blank sign-in set a session cookie: %v", cookies)
 	}
 
@@ -72,6 +74,7 @@ func TestBlankCredentialsCannotSignIn(t *testing.T) {
 	handler.ServeHTTP(again, httptest.NewRequest(http.MethodGet, "/login", nil))
 	valid := url.Values{"csrf": {csrfToken(t, again.Body.String())}, "username": {"owner"}, "password": {"a long enough password"}}
 	request = httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(valid.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: valid.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	signedIn := httptest.NewRecorder()
 	handler.ServeHTTP(signedIn, request)
@@ -159,6 +162,7 @@ func TestASignInThatLosesAResetGetsNoSession(t *testing.T) {
 
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	done := make(chan struct{})
 	go func() {
@@ -173,7 +177,18 @@ func TestASignInThatLosesAResetGetsNoSession(t *testing.T) {
 	if response.Code != http.StatusUnauthorized {
 		t.Fatalf("sign-in after a reset = %d, want 401", response.Code)
 	}
-	if cookies := response.Result().Cookies(); len(cookies) != 0 {
+	if cookies := sessionCookies(response.Result().Cookies()); len(cookies) != 0 {
 		t.Fatalf("sign-in after a reset issued a session: %v", cookies)
 	}
+}
+
+// sessionCookies drops the single-use form cookie, which a re-rendered sign-in page legitimately sets.
+func sessionCookies(all []*http.Cookie) []*http.Cookie {
+	var kept []*http.Cookie
+	for _, cookie := range all {
+		if cookie.Name != loginTokenCookieName {
+			kept = append(kept, cookie)
+		}
+	}
+	return kept
 }

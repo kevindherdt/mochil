@@ -87,7 +87,9 @@ func (s *androidPairingStore) approvalToken(code string) (string, bool) {
 	defer s.mu.Unlock()
 	s.pruneLocked(now)
 	for key, pairing := range s.pending {
-		if subtle.ConstantTimeCompare([]byte(pairing.Code), []byte(strings.ToUpper(strings.TrimSpace(code)))) == 1 {
+		// An approved pairing is spent. Handing out a fresh approval token for it let a second signed-in account
+		// approve the same code again and replace the account the TV was about to be signed in as.
+		if !pairing.Approved && subtle.ConstantTimeCompare([]byte(pairing.Code), []byte(strings.ToUpper(strings.TrimSpace(code)))) == 1 {
 			pairing.Approval = sha256.Sum256([]byte(token))
 			s.pending[key] = pairing
 			return token, true
@@ -106,7 +108,7 @@ func (s *androidPairingStore) approve(code, token, account string) (string, bool
 	defer s.mu.Unlock()
 	s.pruneLocked(now)
 	for key, pairing := range s.pending {
-		if subtle.ConstantTimeCompare([]byte(pairing.Code), []byte(strings.ToUpper(strings.TrimSpace(code)))) == 1 && subtle.ConstantTimeCompare(pairing.Approval[:], want[:]) == 1 {
+		if !pairing.Approved && subtle.ConstantTimeCompare([]byte(pairing.Code), []byte(strings.ToUpper(strings.TrimSpace(code)))) == 1 && subtle.ConstantTimeCompare(pairing.Approval[:], want[:]) == 1 {
 			pairing.Approved = true
 			pairing.Account = account
 			pairing.Approval = [32]byte{}

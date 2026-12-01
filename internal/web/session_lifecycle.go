@@ -40,6 +40,12 @@ func (a *sessionAuth) createSession(identity accounts.Identity, remember bool) (
 func (a *sessionAuth) revokeAccount(account string) error {
 	// Ending someone's sign-ins also invalidates any password check still in
 	// flight for them: see credentialGeneration.
+	//
+	// Under transitionMu, because login checks the generation and then issues its session while holding it. Without
+	// that, the bump and the sweep below could both land between the check and the issue, and the sign-in would
+	// finish with a fresh session for the credentials that had just been revoked.
+	a.transitionMu.Lock()
+	defer a.transitionMu.Unlock()
 	a.credentialGeneration.Add(1)
 	a.mu.Lock()
 	for key, session := range a.sessions {

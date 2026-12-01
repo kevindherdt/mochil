@@ -119,6 +119,12 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 			// if ending the old sign-ins then fails; the early return below used
 			// to skip the invalidation and leave the memo serving the old password.
 			m.forgetBasicCredentials()
+			if m.kosync != nil {
+				if summary, ok := m.accountSummary(id); ok {
+					// The KOReader key is derived from the old password; it must stop working with it.
+					err = m.kosync.revokeKey(summary.Username)
+				}
+			}
 			if revokeErr := m.revokeCredentials(id); revokeErr != nil {
 				// The password is already changed; resetting again retries ending the old sign-ins.
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "The password was changed, but some old sign-ins could not be ended. Reset it again to retry"})
