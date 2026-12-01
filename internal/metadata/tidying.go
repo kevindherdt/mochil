@@ -66,8 +66,6 @@ var (
 	tidySpaces = regexp.MustCompile(`\s{2,}`)
 	// A space that should not be there before punctuation: "Vol . 2", "Title : subtitle".
 	tidyBeforePunctuation = regexp.MustCompile(`\s+([,.;:!?])`)
-	// A volume marker at the very front of what is left after the series name: "Volume 04 - 1932 - Drugs & The Dominos".
-	tidyLeadingVolume = regexp.MustCompile(`(?i)^(?:v(?:ol(?:ume)?)?\.?|book)\s*\d+(?:\.\d+)?\b[\s\-–—:;,._]*`)
 	// The number a stylised series name leads with: "86--eighty-six" → "eighty-six".
 	seriesLeadingNumber = regexp.MustCompile(`^\d+(?:\s*-+\s*|\s+)`)
 )
@@ -238,14 +236,6 @@ func seriesCore(name string) string {
 		return strings.Trim(core, tidyEdgeSeparators)
 	}
 	return ""
-}
-
-// tidyFillerWords are the words a filename appends instead of a title. They are never a book's name, so a rule that
-// would leave one of them as the title leaves the title alone instead.
-var tidyFillerWords = map[string]bool{
-	"complete": true, "completed": true, "omnibus": true, "extra": true, "extras": true,
-	"bonus": true, "special": true, "edition": true, "full": true, "unabridged": true,
-	"collection": true, "anthology": true, "box": true, "set": true, "retail": true,
 }
 
 // isBareNumber reports whether the text before a marker is just a number — "1984 - Volume 1" names no series.
