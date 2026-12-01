@@ -277,14 +277,17 @@ func (s *Store) Scan() (Stats, error) {
 	sort.Slice(items, func(i, j int) bool {
 		return titleLess(items[i], items[j])
 	})
-	if err = s.save(items); err != nil {
-		return Stats{}, err
-	}
+	// Publish first, for the same reason the video and audio scans do: the walk did discover these items,
+	// and losing them because the cache file could not be written turns a full disk into an empty library.
+	// The directories go in the same publish, so a reader cannot see new items beside an old folder list.
 	s.publish(items)
 	s.mu.Lock()
 	s.directories = directories
 	s.mu.Unlock()
 	stats.Items = len(items)
+	if err = s.save(items); err != nil {
+		return stats, err
+	}
 	return stats, nil
 }
 

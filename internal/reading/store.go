@@ -353,9 +353,17 @@ func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncPro
 		position.WebAnchor = &anchorCopy
 	}
 	position.Dismissed = false
+	// Reviving a book means clearing the parked label too, not just the dismissed flag: Parked() reads
+	// Status alone, so a book left at "dropped" stays out of Continue even though it is no longer
+	// dismissed — the exact state SetDismissed(false) goes out of its way to avoid.
+	position.Status = ""
 	position.Finished = progress.Percentage >= .98
 	if position.Finished {
-		position.FinishedAt = updatedAt
+		// The finish date is when the book was first finished, not when it was last synced: KOReader
+		// pushes on every close, so rewriting it here would move the date forward every time.
+		if !before.Finished || before.FinishedAt == 0 {
+			position.FinishedAt = updatedAt
+		}
 	} else {
 		position.FinishedAt = 0
 	}
@@ -461,25 +469,53 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 	defer s.mu.Unlock()
 	previous := s.snapshotLocked()
 	changed := false
-	for account, places := range s.data.Accounts {
+	// What the move overwrites at the destination. Without this the undo is only the inverse move, so a
+	// reader who already had a place in the target book comes back to nothing at all — the displaced
+	// position and its history are simply gone (annotations.Transfer keeps the same list for this reason).
+	type displacedPlace struct {
+		account    string
+		key        string
+		position   Position
+		history    []Position
+		hasHistory bool
+	}
+	var displaced []displacedPlace
+	for account := range previous.Accounts {
+		places := s.data.Accounts[account]
 		for oldID, newID := range ids {
 			oldKey := readingKey(fromLibrary, oldID)
-			position, ok := places[oldKey]
+			// The source is read from the snapshot, not from the map being mutated: with chained ids
+			// (a→b, b→c) or a swap, reading what a previous iteration already wrote makes the result
+			// depend on map iteration order.
+			position, ok := previous.Accounts[account][oldKey]
 			if !ok {
 				continue
 			}
+			newKey := readingKey(toLibrary, newID)
+			if newKey != oldKey {
+				if existing, taken := places[newKey]; taken {
+					entry := displacedPlace{account: account, key: newKey, position: existing}
+					if entries, ok := previous.History[account][newKey]; ok {
+						entry.history = append([]Position(nil), entries...)
+						entry.hasHistory = true
+					}
+					displaced = append(displaced, entry)
+				}
+			}
 			position.LibraryID, position.BookID = toLibrary, newID
-			places[readingKey(toLibrary, newID)] = position
+			places[newKey] = position
 			delete(places, oldKey)
 			changed = true
-			if history := s.data.History[account]; history != nil {
-				if entries, ok := history[oldKey]; ok {
-					for i := range entries {
-						entries[i].LibraryID, entries[i].BookID = toLibrary, newID
-					}
-					history[readingKey(toLibrary, newID)] = entries
-					delete(history, oldKey)
+			if entries, ok := previous.History[account][oldKey]; ok {
+				moved := append([]Position(nil), entries...)
+				for i := range moved {
+					moved[i].LibraryID, moved[i].BookID = toLibrary, newID
 				}
+				if s.data.History[account] == nil {
+					s.data.History[account] = map[string][]Position{}
+				}
+				s.data.History[account][newKey] = moved
+				delete(s.data.History[account], oldKey)
 			}
 		}
 	}
@@ -492,14 +528,42 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 		s.markDirtyLocked()
 		return nil, err
 	}
+	undoDisplaced := func() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		restored := false
+		for _, entry := range displaced {
+			places := s.data.Accounts[entry.account]
+			if places == nil {
+				places = map[string]Position{}
+				s.data.Accounts[entry.account] = places
+			}
+			// A key someone has written to since the transfer belongs to them, not to the undo.
+			if _, taken := places[entry.key]; taken {
+				continue
+			}
+			places[entry.key] = entry.position
+			if entry.hasHistory && len(s.data.History[entry.account][entry.key]) == 0 {
+				s.data.History[entry.account][entry.key] = entry.history
+			}
+			restored = true
+		}
+		if !restored {
+			return nil
+		}
+		s.markDirtyLocked()
+		return s.saveLocked()
+	}
 	// Undoing moves the same books back rather than restoring a snapshot, so progress saved since is kept.
 	return func() error {
 		inverse := make(map[string]string, len(ids))
 		for oldID, newID := range ids {
 			inverse[newID] = oldID
 		}
-		_, err := s.Transfer(toLibrary, fromLibrary, inverse)
-		return err
+		if _, err := s.Transfer(toLibrary, fromLibrary, inverse); err != nil {
+			return err
+		}
+		return undoDisplaced()
 	}, nil
 }
 
