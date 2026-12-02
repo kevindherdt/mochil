@@ -131,9 +131,29 @@ func watchSegments(ctx context.Context, current *session, segmentSeconds int) {
 // session, and the offset (derived from the OLD start segment) and the set of already-shifted names both belonged to
 // that run: keeping them shifted the new encode's segments by the wrong amount and skipped every file whose name the
 // last run had already handled.
-func (s *session) resetTimeline() {
+//
+// The previous run's segments at or after the new start are deleted first, and that is the half that matters most.
+// They are the files shiftNewSegments would otherwise shift a second time, moving a fragment that was already on the
+// old timeline onto the new one; and they are the files Ensure would hand back as ready without re-encoding, because a
+// name that is on disk is a name this encoder is assumed to have written. A stale segment whose name the new run is
+// about to reuse is worse than a missing one: the missing one is re-encoded, the stale one is served.
+func (s *session) resetTimeline(start int) {
 	s.timelineMu.Lock()
 	defer s.timelineMu.Unlock()
+	if s.directory != "" {
+		if entries, err := os.ReadDir(s.directory); err == nil {
+			for _, entry := range entries {
+				name := entry.Name()
+				if !SegmentName.MatchString(name) {
+					continue
+				}
+				if index, ok := segmentIndex(name); !ok || index < start {
+					continue
+				}
+				_ = os.Remove(filepath.Join(s.directory, name))
+			}
+		}
+	}
 	s.timelineOffset, s.timelineKnown, s.timelineShifted = 0, false, nil
 }
 
@@ -310,7 +330,7 @@ func (e *Engine) start(file *os.File, request Request, start int, force bool) (s
 	}
 	jobKey := "hls:" + key + ":" + strconv.Itoa(start) + ":" + strconv.FormatUint(e.sequence.Add(1), 10)
 	current.jobKey, current.failed, current.start = jobKey, nil, start
-	current.resetTimeline()
+	current.resetTimeline(start)
 	current.mu.Unlock()
 	args := request.Arguments(start, directory)
 	if err := e.pool.SubmitWithCleanup(jobKey, func(ctx context.Context) error { return e.run(ctx, current, jobKey, file, args) }, func() {

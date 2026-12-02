@@ -221,3 +221,77 @@ func TestEngineShiftsEverySegmentOfASeekedEncode(t *testing.T) {
 		t.Fatalf("segment 5 carries tfdt %d, want %d (10s): the engine did not shift the seeked encode", got, want)
 	}
 }
+
+// A second seek can land on a segment index the previous seek already wrote. That file belongs to the previous run's
+// timeline: keeping it means the watcher shifts an already-shifted fragment, and Ensure hands it back as ready instead
+// of re-encoding. resetTimeline therefore has to delete it, and only the ones at or after the new start -- everything
+// before it is the track's own past and is still correct.
+func TestResetTimelineDropsThePreviousSeeksSegments(t *testing.T) {
+	directory := t.TempDir()
+	write := func(name string, value uint64) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(directory, name), fragment(value), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("seg00002.m4s", 4000)
+	write("seg00010.m4s", 20000)
+	write("seg00012.m4s", 24000)
+
+	current := &session{directory: directory, start: 10}
+	current.timelineKnown = true
+	current.timelineOffset = 20000
+	current.timelineShifted = map[string]bool{"seg00010.m4s": true}
+	current.resetTimeline(3)
+
+	if _, err := os.Stat(filepath.Join(directory, "seg00002.m4s")); err != nil {
+		t.Fatalf("a segment before the new start was dropped: %v", err)
+	}
+	for _, name := range []string{"seg00010.m4s", "seg00012.m4s"} {
+		if _, err := os.Stat(filepath.Join(directory, name)); !os.IsNotExist(err) {
+			t.Fatalf("%s survived a seek that will rewrite it", name)
+		}
+	}
+	if current.timelineKnown || current.timelineOffset != 0 || len(current.timelineShifted) != 0 {
+		t.Fatalf("timeline state survived the reset: known=%v offset=%d shifted=%v",
+			current.timelineKnown, current.timelineOffset, current.timelineShifted)
+	}
+}
+
+// The same seek, end to end through the watcher: the fragment the new encode writes at a name the old one used must end
+// up on the new offset exactly once, not on the old offset plus the new one.
+func TestASeekBackOntoAnOldIndexIsShiftedOnce(t *testing.T) {
+	directory := t.TempDir()
+	init := makeBox("moov", makeBox("trak", makeBox("mdia", makeBox("mdhd", mdhdBody(1, 1000)))))
+	if err := os.WriteFile(filepath.Join(directory, "init.mp4"), init, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// What the previous seek to segment 10 left behind: already on segment 10's timeline.
+	if err := os.WriteFile(filepath.Join(directory, "seg00005.m4s"), fragment(20000), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	current := &session{directory: directory, start: 3}
+	current.resetTimeline(3)
+	// ffmpeg restarts at segment 3 and rewrites segment 5 with a zero clock.
+	if err := os.WriteFile(filepath.Join(directory, "seg00005.m4s"), fragment(0), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	shiftNewSegments(current, 2)
+	segment, err := os.ReadFile(filepath.Join(directory, "seg00005.m4s"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Segment 3 of a 2 s playlist is 6 s in at 1000 ticks/s.
+	if got, want := tfdtValue(segment), uint64(3*2*1000); got != want {
+		t.Fatalf("tfdt after the seek back = %d, want %d", got, want)
+	}
+	// And the watcher's next tick leaves it alone rather than shifting it again.
+	shiftNewSegments(current, 2)
+	segment, err = os.ReadFile(filepath.Join(directory, "seg00005.m4s"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := tfdtValue(segment), uint64(3*2*1000); got != want {
+		t.Fatalf("a second tick moved the segment again: tfdt = %d, want %d", got, want)
+	}
+}

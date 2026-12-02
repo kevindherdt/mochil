@@ -190,7 +190,9 @@ func TestReconcileLeavesAnInFlightTransferAlone(t *testing.T) {
 	}
 	// What the live request looks like mid-way: the entry is open, the files step is in progress (it runs
 	// outside metadataApplyMu, which is why the lock does not exclude reconcile), and nothing has moved.
-	server.markTransferInFlight(entry.ID)
+	if err := journal.claim(entry.ID); err != nil {
+		t.Fatal(err)
+	}
 
 	server.reconcileTransfers()
 
@@ -204,10 +206,67 @@ func TestReconcileLeavesAnInFlightTransferAlone(t *testing.T) {
 		t.Fatalf("the live transfer's entry must stay open for the request to finish it: %+v", journal.open())
 	}
 	// Once the request is done, the same entry is fair game again.
-	server.clearTransferInFlight(entry.ID)
+	journal.release(entry.ID)
 	server.reconcileTransfers()
 	if len(journal.open()) != 0 {
 		t.Fatalf("after the request finished, reconcile must complete the entry: %+v", journal.open())
+	}
+}
+
+// A settings save builds a new server while a transfer is running. That server's reconcile reads the same journal
+// file and nothing else of the old one, so a claim kept in memory there was invisible: the rebuild replayed the live
+// move, moved the file out from under the request, and the move path could then leave the book in neither library.
+func TestAReplacedServerStillLeavesAnInFlightTransferAlone(t *testing.T) {
+	server, journal, one, two := journalTransferServer(t)
+	entry, err := journal.begin(transferJournalEntry{
+		From:  "books",
+		To:    "shelf",
+		Mode:  "move",
+		Books: map[string]string{"n1": catalog.BookID("n.epub")},
+		Paths: []string{"n.epub"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := journal.claim(entry.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// The server a settings apply builds: same config and stores, its own mutexes -- and, because a journal is one
+	// object per state path in this process, the same journal the running transfer wrote its claim into.
+	replacement := &multiServer{
+		cfg:               server.cfg,
+		libraries:         server.libraries,
+		metadataOverrides: server.metadataOverrides,
+		customColumns:     server.customColumns,
+		reading:           server.reading,
+		annotations:       server.annotations,
+	}
+	replacementJournal, err := replacement.transfers()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replacementJournal != journal {
+		t.Fatal("the rebuilt server opened a second journal for the same path: its copy cannot see the live request's claim")
+	}
+	replacement.reconcileTransfers()
+
+	if !present(one, "n.epub") {
+		t.Fatal("the replacement server replayed the files step of a transfer that is still running")
+	}
+	if present(two, "n.epub") {
+		t.Fatal("the replacement server moved the book while the original request was moving it")
+	}
+	if len(journal.open()) != 1 {
+		t.Fatalf("the live transfer must stay recorded: %+v", journal.open())
+	}
+
+	// Once the request is done -- here, or in a process that then died before finishing the steps -- the entry is
+	// fair game again, and reconcile must repair it rather than skip it forever.
+	journal.release(entry.ID)
+	replacement.reconcileTransfers()
+	if open := journal.open(); len(open) != 0 {
+		t.Fatalf("a released entry must be replayed to the end: %+v", open)
 	}
 }
 

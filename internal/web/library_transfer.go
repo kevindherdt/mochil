@@ -117,10 +117,19 @@ func (m *multiServer) editorTransfer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Nothing was changed: the transfer could not be recorded. "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	m.markTransferInFlight(entry.ID)
+	// The claim goes in the journal file, so the reconcile inside a server built by a later settings save honours it
+	// too: the in-memory version died with the server that held it, and the rebuilt one replayed the live move.
+	if err := journal.claim(entry.ID); err != nil {
+		// Nothing has been applied yet, so dropping the entry is safe and leaves no open entry for reconcile to
+		// replay underneath this request.
+		_ = journal.finish(entry.ID)
+		m.metadataApplyMu.Unlock()
+		http.Error(w, "Nothing was changed: the transfer could not be started safely. "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 	m.metadataApplyMu.Unlock()
 	undos := make([]func() error, 0, len(transferStepsInOrder))
-	defer m.clearTransferInFlight(entry.ID)
+	defer journal.release(entry.ID)
 	for _, step := range m.transferSteps(from, to, ids, paths, move) {
 		// The file step is where the seconds are: 3.14 s/GB cross-device, so a 25 GB move pinned the global metadata lock for
 		// over a minute and every editor edit and undo in the app waited behind it. Only the bookkeeping steps need it; the

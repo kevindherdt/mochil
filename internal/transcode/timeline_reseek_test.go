@@ -20,11 +20,12 @@ func TestASecondSeekIsShiftedByItsOwnOffset(t *testing.T) {
 	current := &session{directory: directory}
 
 	first := filepath.Join(directory, "seg00005.m4s")
+	current.start = 5
+	current.resetTimeline(current.start)
+	// The reset runs before the new encode writes anything (see Engine.start); the fragment lands after it.
 	if err := os.WriteFile(first, fragment(0), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	current.start = 5
-	current.resetTimeline()
 	shiftNewSegments(current, segmentSeconds)
 	if got, want := tfdtValue(mustRead(t, first)), uint64(5*segmentSeconds*timescale); got != want {
 		t.Fatalf("first seek: tfdt = %d, want %d", got, want)
@@ -32,11 +33,11 @@ func TestASecondSeekIsShiftedByItsOwnOffset(t *testing.T) {
 
 	// The viewer seeks again, earlier. The same session restarts, and ffmpeg writes a zero-clock segment.
 	second := filepath.Join(directory, "seg00003.m4s")
+	current.start = 3
+	current.resetTimeline(current.start)
 	if err := os.WriteFile(second, fragment(0), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	current.start = 3
-	current.resetTimeline()
 	shiftNewSegments(current, segmentSeconds)
 	if got, want := tfdtValue(mustRead(t, second)), uint64(3*segmentSeconds*timescale); got != want {
 		t.Fatalf("second seek: tfdt = %d, want %d (the first seek's offset was reused)", got, want)
