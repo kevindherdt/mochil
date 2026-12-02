@@ -12,7 +12,7 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 6 · **Last updated:** 2026-12-02
+**Total pages:** 7 · **Last updated:** 2026-12-02
 
 ## Architecture
 
@@ -28,3 +28,4 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
 - [[config-json-duplicates]] — the live config is the repo one; the copy in the data volume is a leftover.
 - [[changelog-json-fields]] — there is no `added` key, and Go drops unknown fields silently.
+- [[state-a-rebuild-replaces]] — a settings save builds a new server; a guard kept on it is a guard the rebuild loses.

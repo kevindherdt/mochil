@@ -9,3 +9,7 @@
   architecture/settings-and-modules.md, decisions/legacy-shell-frozen.md,
   gotchas/config-json-duplicates.md, gotchas/changelog-json-fields.md.
 - Every claim verified against the cited line at write time.
+
+## [2026-12-02] create | gotchas/state-a-rebuild-replaces.md
+- Harvested from commit 6138cd96: the transfer claim and the transcode seek segments.
+- One page, both halves; cites the rebuild site, the shared journal and resetTimeline.
