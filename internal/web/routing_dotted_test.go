@@ -22,6 +22,11 @@ func dottedRouteServer(t *testing.T) http.Handler {
 // bookmark or a shared link did not, because the default branch treated any dotted path as a missing file
 // and answered the branded 404 instead of the app — which then routed it.
 func TestADottedAppRouteSurvivesAReload(t *testing.T) {
+	if !nextAppBuilt(t) {
+		// CI runs this suite without building the frontend, and there is no shell to answer with. The rule under
+		// test is the routing decision, which needs the shell present to be observable at all.
+		t.Skip("internal/web/static/next/ not built — run `npm run build` in web/ first")
+	}
 	handler := dottedRouteServer(t)
 	request := httptest.NewRequest(http.MethodGet, "/playlists/Vol.%202", nil)
 	request.Header.Set("Sec-Fetch-Dest", "document")
