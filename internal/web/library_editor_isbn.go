@@ -118,7 +118,7 @@ var isbnJob = editorJob{
 			default:
 				none++
 			}
-			store.Put(lib.ID, book.ID, book.Size, book.Modified, result)
+			store.Update(lib.ID, book.ID, book.Size, book.Modified, mergeISBNFinding(result))
 			if index%50 == 49 {
 				_ = store.Save()
 			}

@@ -67,7 +67,7 @@ var isbnAskJob = editorJob{
 				continue
 			}
 			if result.Own != "" || (len(result.Candidates) == 0 && evidence.FrontMatter == "") {
-				store.Put(lib.ID, book.ID, book.Size, book.Modified, result) // nothing for Hermes to judge
+				store.Update(lib.ID, book.ID, book.Size, book.Modified, mergeISBNFinding(result)) // nothing for Hermes to judge
 				if result.Own != "" {
 					clear++
 				} else {
@@ -99,11 +99,11 @@ var isbnAskJob = editorJob{
 			answer, ok := isbn.ParseAnswer(reply)
 			chosen, verified := isbn.Verify(answer, result, evidence)
 			if ok && verified && (answer.Confidence == "high" || answer.Confidence == "medium") {
-				store.Put(lib.ID, book.ID, book.Size, book.Modified, isbn.Choose(result, chosen, answer))
+				store.Update(lib.ID, book.ID, book.Size, book.Modified, mergeISBNFinding(isbn.Choose(result, chosen, answer)))
 				picked++
 			} else {
 				result.Asked = true
-				store.Put(lib.ID, book.ID, book.Size, book.Modified, result)
+				store.Update(lib.ID, book.ID, book.Size, book.Modified, mergeISBNFinding(result))
 				unsure++
 			}
 			if asked%10 == 0 {

@@ -22,7 +22,6 @@ import (
 
 	"mochil/internal/catalog"
 	"mochil/internal/ingest"
-	"mochil/internal/isbn"
 	"mochil/internal/opf"
 )
 
@@ -117,19 +116,8 @@ func (m *multiServer) editorMetadataFiles(w http.ResponseWriter, r *http.Request
 		result := metadataFileResult{ID: id, Title: book.Title}
 		// Embedding rewrites the book, and every finding about a book is keyed on its size and modification time — so
 		// the match would disappear at the moment it was used, and a staged Replace would have nothing left to apply.
-		// The finding is still true; it is the file that moved, so it is filed under the file as it is afterwards.
-		var matchFinding bulkMatch
-		hadMatch := false
-		var isbnFinding isbn.Result
-		hadISBN := false
-		if req.Embed {
-			if m.matchFound != nil {
-				matchFinding, hadMatch = m.matchFound.Get(lib.ID, id, book.Size, book.Modified)
-			}
-			if m.isbnFound != nil {
-				isbnFinding, hadISBN = m.isbnFound.Get(lib.ID, id, book.Size, book.Modified)
-			}
-		}
+		// The finding is still true; it is the file that moved, so Rekey moves it onto the file as it is afterwards,
+		// under the store's lock, so a job writing at the same time cannot be overwritten by this move.
 		meta := sidecarMetadata(book)
 		if strings.TrimSpace(meta.Title) == "" {
 			result.Status, result.Message = "failed", "A book without a title cannot be written."
@@ -170,12 +158,10 @@ func (m *multiServer) editorMetadataFiles(w http.ResponseWriter, r *http.Request
 		}
 		if req.Embed && result.Status == "written" {
 			if info, statErr := os.Stat(filepath.Join(lib.SourcePath, filepath.FromSlash(book.Path))); statErr == nil {
-				if hadMatch && m.matchFound != nil {
-					m.matchFound.Put(lib.ID, id, info.Size(), info.ModTime(), matchFinding)
+				if m.matchFound != nil && m.matchFound.Rekey(lib.ID, id, book.Size, book.Modified, info.Size(), info.ModTime(), rekeyMatchFinding) {
 					rekeyed = true
 				}
-				if hadISBN && m.isbnFound != nil {
-					m.isbnFound.Put(lib.ID, id, info.Size(), info.ModTime(), isbnFinding)
+				if m.isbnFound != nil && m.isbnFound.Rekey(lib.ID, id, book.Size, book.Modified, info.Size(), info.ModTime(), rekeyISBNFinding) {
 					rekeyed = true
 				}
 			}
