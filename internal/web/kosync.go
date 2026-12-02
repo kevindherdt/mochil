@@ -61,6 +61,10 @@ type koSyncStore struct {
 	mu         sync.RWMutex
 	data       koSyncData
 	onProgress func(string, koSyncProgress)
+	// accountActive reports whether a Mochil account by this name exists and may still sign in. This store
+	// authorises on its own key hash, so a disabled account would otherwise keep syncing: the key outlives the
+	// account it belongs to, and an administrator's disable has to mean something to the device holding it.
+	accountActive func(username string) (exists, active bool)
 	// newerProgress may substitute a newer position recorded elsewhere, such
 	// as the web reader, for what the client asked about.
 	newerProgress func(username, document string, stored koSyncProgress, hasStored bool) (koSyncProgress, bool)
@@ -259,6 +263,11 @@ func (s *koSyncStore) authenticate(r *http.Request) (string, bool) {
 	user := s.data.Users[username]
 	s.mu.RUnlock()
 	ok := user != nil && authenticateKoSyncUser(user, key)
+	if ok && s.accountActive != nil {
+		if exists, active := s.accountActive(username); exists && !active {
+			ok = false
+		}
+	}
 	s.koSyncAttempt(address, username, !ok, false)
 	return username, ok
 }
@@ -377,9 +386,9 @@ func (s *koSyncStore) getProgress(w http.ResponseWriter, r *http.Request) {
 		koSyncJSON(w, http.StatusBadRequest, map[string]string{"message": "Invalid document"})
 		return
 	}
-	s.mu.RLock()
-	progress, exists := s.data.Users[username].Progress[document]
-	s.mu.RUnlock()
+	// Through progress() rather than the map: authenticate releases the lock, and an account deleted between the
+	// two used to leave this dereferencing a nil user while the request was already authorised.
+	progress, exists := s.progress(username, document)
 	if s.newerProgress != nil {
 		if newer, ok := s.newerProgress(username, document, progress, exists); ok {
 			koSyncJSON(w, http.StatusOK, newer)
@@ -443,20 +452,8 @@ func (s *koSyncStore) deleteUser(username string) error {
 	return nil
 }
 
-// revokeKey invalidates the stored key without discarding the positions, for a password reset: the old password's
-// derived key must stop working, and the reader's progress is still theirs.
-func (s *koSyncStore) revokeKey(username string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	user := s.data.Users[username]
-	if user == nil || user.KeyHash == "" {
-		return nil
-	}
-	previous := user.KeyHash
-	user.KeyHash = ""
-	if err := s.saveLocked(); err != nil {
-		user.KeyHash = previous
-		return err
-	}
-	return nil
-}
+// revokeKey used to empty a user's stored key on a password reset, keeping the positions. That stopped the old
+// credential but left the account unable to sync at all: the name stays reserved to its Mochil account, so it can
+// neither register again (createUser answers "already registered") nor be re-keyed by ensureUser, which only runs for
+// the configured user at startup. A reset now re-derives the key from the new password with ensureUser, which keeps
+// the positions and stops the old key at the same time.

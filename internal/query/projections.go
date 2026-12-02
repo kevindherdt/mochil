@@ -15,6 +15,10 @@ type SeriesRequest struct {
 	Offset         int
 	AfterLibraryID string
 	AfterID        string
+	// Unpaged asks for every row, and is the only way to get them: a zero Limit means the default page. The
+	// KOReader browse list is the caller that needs this, because the plugin draws the whole group list at once
+	// and pages it itself.
+	Unpaged bool
 }
 
 type SeriesResult struct {
@@ -121,16 +125,11 @@ func (s *Service) Series(request SeriesRequest) SeriesPage {
 
 func paginateSeries(out []SeriesResult, request SeriesRequest) SeriesPage {
 	total := len(out)
-	// A limit of zero is not "everything": the handlers start from 0 and keep it when the query is missing,
-	// unparsable, negative or too large, so `?limit=abc` returned the entire list (and /api/books, which
-	// clamps, returned 120 for the same request). Missing means the default; anything else is clamped.
-	limit := request.Limit
-	if limit <= 0 {
-		limit = DefaultPageSize
-	}
-	if limit > MaxPageSize {
-		limit = MaxPageSize
-	}
+	// A limit of zero is not "everything" and neither is a limit the handler could not parse: the handlers start
+	// from 0 and keep it when the query is missing, unparsable, negative or too large, so `?limit=abc` used to
+	// return the entire list (and /api/books, which clamps, returned 120 for the same request). Missing means the
+	// default page; anything else is clamped; Unpaged is how a caller asks for every row.
+	limit := pageLimit(request.Limit, total, request.Unpaged)
 	offset := request.Offset
 	anchorFound := request.AfterID == ""
 	if request.AfterID != "" {
@@ -212,12 +211,7 @@ func (s *Service) Authors(request SeriesRequest) AuthorPage {
 
 func paginateAuthors(out []AuthorResult, request SeriesRequest) AuthorPage {
 	total := len(out)
-	limit := request.Limit
-	if limit <= 0 {
-		limit = total
-	} else if limit > MaxPageSize {
-		limit = MaxPageSize
-	}
+	limit := pageLimit(request.Limit, total, request.Unpaged)
 	start := max(request.Offset, 0)
 	anchorFound := request.AfterID == ""
 	if request.AfterID != "" {
@@ -272,12 +266,7 @@ func (i *libraryIndex) seriesPage(request SeriesRequest) SeriesPage {
 		}
 	}
 	start = min(start, len(i.series))
-	limit := request.Limit
-	if limit <= 0 {
-		limit = len(i.series)
-	} else if limit > MaxPageSize {
-		limit = MaxPageSize
-	}
+	limit := pageLimit(request.Limit, len(i.series), request.Unpaged)
 	end := min(start+limit, len(i.series))
 	if !anchorFound {
 		end = start
@@ -305,12 +294,7 @@ func (i *libraryIndex) authorPage(request SeriesRequest) AuthorPage {
 		}
 	}
 	start = min(start, len(i.authors))
-	limit := request.Limit
-	if limit <= 0 {
-		limit = len(i.authors)
-	} else if limit > MaxPageSize {
-		limit = MaxPageSize
-	}
+	limit := pageLimit(request.Limit, len(i.authors), request.Unpaged)
 	end := min(start+limit, len(i.authors))
 	if !anchorFound {
 		end = start

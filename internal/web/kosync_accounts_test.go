@@ -1,6 +1,8 @@
 package web
 
 import (
+	"crypto/md5"
+	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -49,8 +51,9 @@ func TestDeletingAKoSyncUserRemovesItsKeyAndPositions(t *testing.T) {
 	}
 }
 
-// A password reset has to end the old password's derived key, without throwing the positions away.
-func TestRevokingTheKeyStopsTheOldPasswordButKeepsProgress(t *testing.T) {
+// A password reset has to end the old password's derived key, without throwing the positions away and without
+// leaving the account unable to sync again. Its name is reserved to it, so a cleared key could never be re-issued.
+func TestAResetReKeysToTheNewPasswordAndKeepsProgress(t *testing.T) {
 	store, err := newKoSyncStore(filepath.Join(t.TempDir(), "kosync.json"), false)
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +62,8 @@ func TestRevokingTheKeyStopsTheOldPasswordButKeepsProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.data.Users["alice"].Progress["doc"] = koSyncProgress{Document: "doc", Percentage: 0.5}
-	if err := store.revokeKey("alice"); err != nil {
+	// What the reset handler does: the new password's key replaces the old one.
+	if err := store.ensureUser("alice", "a newer secret"); err != nil {
 		t.Fatal(err)
 	}
 	user := store.data.Users["alice"]
@@ -68,5 +72,39 @@ func TestRevokingTheKeyStopsTheOldPasswordButKeepsProgress(t *testing.T) {
 	}
 	if authenticateKoSyncUser(user, "5ebe2294ecd0e0f08eab7690d2a6ee69") { // md5("secret")
 		t.Fatal("the old password still authenticates")
+	}
+	if !authenticateKoSyncUser(user, md5Hex(t, "a newer secret")) {
+		t.Fatal("the new password does not authenticate: the account would be locked out of its own sync")
+	}
+}
+
+// md5Hex is the key a KOReader sends: the md5 of the password.
+func md5Hex(t *testing.T, password string) string {
+	t.Helper()
+	sum := md5.Sum([]byte(password))
+	return hex.EncodeToString(sum[:])
+}
+
+// This store authorises on its own key hash, so a disabled Mochil account kept reading and writing its positions with
+// the key it already held. An administrator's disable has to reach the device.
+func TestADisabledAccountCannotSyncWithAKeyThatStillMatches(t *testing.T) {
+	store, err := newKoSyncStore(filepath.Join(t.TempDir(), "kosync.json"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ensureUser("alice", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	for _, attempt := range []struct {
+		active bool
+		want   int
+	}{{true, http.StatusOK}, {false, http.StatusUnauthorized}} {
+		active := attempt.active
+		store.accountActive = func(name string) (bool, bool) { return name == "alice", active }
+		response := httptest.NewRecorder()
+		store.serveHTTP(response, koSyncRequest(http.MethodGet, "/users/auth", "alice", md5Hex(t, "secret"), ""))
+		if response.Code != attempt.want {
+			t.Fatalf("account active=%v: auth = %d, want %d", active, response.Code, attempt.want)
+		}
 	}
 }

@@ -77,27 +77,37 @@ class OpdsViewModel @JvmOverloads constructor(
     }
 
     fun add(name: String, url: String, username: String, password: String) {
-        runCatching { store.put(name, url, username, password) }
-            .onSuccess { connection ->
-                mutableState.update { it.copy(connections = store.list(), message = null) }
-                select(connection.id)
-            }
-            .onFailure { mutableState.update { it.copy(message = it.message ?: "Could not save this OPDS catalogue.") } }
+        // The store encrypts with the device keystore, so writing it and re-reading the list happen off the main
+        // thread: this view model used to do both inline on whatever thread the screen's click arrived on.
+        viewModelScope.launch {
+            runCatching { withContext(ioDispatcher) { store.put(name, url, username, password) to store.list() } }
+                .onSuccess { (connection, saved) ->
+                    mutableState.update { it.copy(connections = saved, message = null) }
+                    select(connection.id)
+                }
+                .onFailure { failure -> mutableState.update { it.copy(message = failure.message ?: "Could not save this OPDS catalogue.") } }
+        }
     }
 
     fun update(connection: OpdsConnection, name: String, url: String, username: String, password: String) {
-        runCatching { store.update(connection.id, name, url, username, password) }
-            .onSuccess { updated ->
-                mutableState.update { it.copy(connections = store.list(), message = "${updated.name} updated.") }
-                select(updated.id)
-            }
-            .onFailure { mutableState.update { it.copy(message = it.message ?: "Could not update this OPDS catalogue.") } }
+        viewModelScope.launch {
+            runCatching { withContext(ioDispatcher) { store.update(connection.id, name, url, username, password) to store.list() } }
+                .onSuccess { (updated, saved) ->
+                    mutableState.update { it.copy(connections = saved, message = "${updated.name} updated.") }
+                    select(updated.id)
+                }
+                .onFailure { failure -> mutableState.update { it.copy(message = failure.message ?: "Could not update this OPDS catalogue.") } }
+        }
     }
 
     fun remove(connection: OpdsConnection) {
-        runCatching { store.remove(connection.id) }
-            .onSuccess { mutableState.value = OpdsState(connections = store.list(), message = "${connection.name} removed. Downloaded books are unchanged.") }
-            .onFailure { mutableState.update { it.copy(message = it.message ?: "Could not remove this OPDS catalogue.") } }
+        viewModelScope.launch {
+            runCatching { withContext(ioDispatcher) { store.remove(connection.id) to store.list() } }
+                .onSuccess { (_, saved) ->
+                    mutableState.value = OpdsState(connections = saved, message = "${connection.name} removed. Downloaded books are unchanged.")
+                }
+                .onFailure { failure -> mutableState.update { it.copy(message = failure.message ?: "Could not remove this OPDS catalogue.") } }
+        }
     }
 
     fun select(id: String) = load(id, null, emptyList(), append = false)
@@ -162,7 +172,9 @@ class OpdsViewModel @JvmOverloads constructor(
     }
 
     private fun load(id: String, url: String?, stack: List<String>, append: Boolean, query: String? = null) {
-        val connection = connections().firstOrNull { it.id == id } ?: return
+        // From the state the constructor already read off the main thread. Re-reading the store here decrypted every
+        // saved connection again on the main thread on every tap -- open, folder, search, back and load-more alike.
+        val connection = mutableState.value.connections.firstOrNull { it.id == id } ?: return
         // The newest navigation wins. A page still arriving used to swallow the next tap outright, so on a slow feed a
         // folder row, the search button and the Back arrow all looked dead until the request finished (Back even
         // reported that it had handled the press). Cancel the older load and let the newer intent own the state.
@@ -183,7 +195,7 @@ class OpdsViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun selected() = mutableState.value.selectedId?.let { id -> connections().firstOrNull { it.id == id } }
+    private fun selected() = mutableState.value.connections.firstOrNull { it.id == mutableState.value.selectedId }
 
     private fun download(connection: OpdsConnection, item: SourceItem, initialUrl: String): File {
         val origin = validatedHttps(connection.catalogueUrl)

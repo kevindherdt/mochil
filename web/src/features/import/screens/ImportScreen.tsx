@@ -81,15 +81,22 @@ export function ImportScreen() {
       return next;
     });
 
+  // A name may only come from an answer that belongs to the current signature. keepPreviousData holds the previous
+  // answer while a new one is in flight, so without this an edited row was offered the name the server computed for the
+  // title it had *before* the edit -- and that name is what the copy would write to disk, under a sidecar carrying the
+  // new fields.
+  const namesSettled = debouncedSignature === signature && !targets.isFetching && !targets.isPlaceholderData;
+  const nameOf = (row: ImportRow) => (namesSettled ? targets.data?.get(row.source_path) : undefined);
+
   const targetFor = (row: ImportRow) =>
     sameEdit(editOf(row), editFromRow(row)) && row.suggested_target
       ? row.suggested_target
-      : targets.data?.get(row.source_path) ?? "";
+      : nameOf(row) ?? "";
 
   // Why a name is empty matters: a book with no title needs one, but a name the server has not answered (or could not
   // work out) is not the person's mistake, and telling them to add a title sends them to fix the wrong thing.
   const targetPending = (row: ImportRow) =>
-    !sameEdit(editOf(row), editFromRow(row)) && !targets.data?.has(row.source_path) && (targets.isError || targets.isFetching);
+    !sameEdit(editOf(row), editFromRow(row)) && nameOf(row) === undefined;
   const emptyReason = (row: ImportRow): EmptyTargetReason => {
     if (!targetPending(row)) return "title";
     return targets.isError ? "failed" : "pending";

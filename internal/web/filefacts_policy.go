@@ -18,11 +18,13 @@ func mergeISBNFinding(incoming isbn.Result) func(isbn.Result, bool) isbn.Result 
 	}
 }
 
-// mergeMatchFinding is the same rule for Hardcover matches: a clear match is not replaced by a job
-// that could not decide.
+// mergeMatchFinding is the same rule for Hardcover matches: a clear match is not replaced by a job that
+// could not decide. A finding written by an older build is the exception: it carries no version, so it is
+// the one thing that must be replaced even by an unresolved answer, which is the whole point of
+// re-running the lookup after the finding's shape changes.
 func mergeMatchFinding(incoming bulkMatch) func(bulkMatch, bool) bulkMatch {
 	return func(stored bulkMatch, haveStored bool) bulkMatch {
-		if haveStored && stored.Clear && !incoming.Clear {
+		if haveStored && stored.Clear && !incoming.Clear && stored.Version >= incoming.Version {
 			return stored
 		}
 		return incoming

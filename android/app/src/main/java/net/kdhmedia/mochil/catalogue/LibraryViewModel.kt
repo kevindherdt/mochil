@@ -6,10 +6,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import net.kdhmedia.mochil.auth.DeviceCredential
 import net.kdhmedia.mochil.auth.DeviceCredentialStore
@@ -25,10 +23,10 @@ class LibraryViewModel @JvmOverloads constructor(
 ) : AndroidViewModel(application) {
     private val navigation = LibraryNavigationStore(application)
     internal val credential = DeviceCredentialStore(application).load()
-    private val catalogue = PublicationCatalogueRepository()
+    internal val downloads = PublicationDownloadStore(application)
+    private val catalogue = PublicationCatalogueRepository(downloads = downloads)
     private val collectionEdits = LibraryCollectionEdits(this, catalogue)
     internal val opener = PublicationOpener(application)
-    internal val downloads = PublicationDownloadStore(application)
     private val visibility = LibraryVisibilityStore(application)
     private val contentRequests = LibraryRequestGeneration()
     // Offline fallback can temporarily force downloads; retain the user's independent choice.
@@ -77,8 +75,9 @@ class LibraryViewModel @JvmOverloads constructor(
                     else {
                         val visibleLibraries = visibility.filter(cached)
                         val selected = navigation.selected(visibleLibraries)
-                        // Decoding the index and stat-ing every file is disk work; this coroutine runs on Main.
-                        val offlineBooks = withContext(Dispatchers.IO) { downloads.list().map(DownloadedPublication::asBookSummary) }
+                        // Decoding the index and stat-ing every file is disk work: the repository does it off the main
+                        // thread, where this coroutine already is.
+                        val offlineBooks = catalogue.downloadedBooks()
                         val hasOfflinePublications = selected?.isPublicationLibrary() == true && offlineBooks.any { it.libraryId == selected.id }
                         if (hasOfflinePublications && offlineGrouping == null) offlineGrouping = navigation.grouping(visibility.deviceClass)
                         update { copy(
@@ -162,9 +161,12 @@ class LibraryViewModel @JvmOverloads constructor(
         navigation.select(library.id)
         navigation.setGrouping(mutableState.value.grouping)
         if (mutableState.value.offlineOnly) {
-            // Reading the index decodes JSON and stats every file: not on the main thread, as refreshDownloadedBooks already knew.
+            // Reading the index decodes JSON and stats every file, so the repository does it off the main thread. Two
+            // taps in a row mean two reads in flight: the slower one must not relabel the shelf the reader has moved
+            // on from, which is how B's shelf ended up listing A's downloads.
             viewModelScope.launch {
-                val available = withContext(Dispatchers.IO) { downloads.list().map(DownloadedPublication::asBookSummary) }
+                val available = catalogue.downloadedBooks()
+                if (mutableState.value.selected?.id != library.id) return@launch
                 update { copy(downloadedBooks = available, downloadedOnly = library.isPublicationLibrary() && available.any { it.libraryId == library.id }, grouping = if (library.isPublicationLibrary()) PublicationGrouping.Books else grouping) }
             }
             return

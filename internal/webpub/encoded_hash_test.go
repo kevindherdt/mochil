@@ -32,7 +32,10 @@ func TestBuildKeepsAnEncodedHashInAChapterName(t *testing.T) {
 	if got := manifest.ReadingOrder[0].Href; got != "OEBPS/text/chapter%231.xhtml" {
 		t.Fatalf("href = %q, want the escaped %q", got, "OEBPS/text/chapter%231.xhtml")
 	}
-	if size := manifest.sizes["OEBPS/text/chapter#1.xhtml"]; size == 0 {
+	// The size is filed under the href the manifest publishes, not the archive path: Positions() looks it up by
+	// the published href, so a decoded key here made every escaped chapter one position long. The archive path
+	// stays where the "#" belongs — in the zip entry the bytes are read from.
+	if size := manifest.sizes[manifest.ReadingOrder[0].Href]; size == 0 {
 		t.Fatalf("chapter was not matched to its archive entry; sizes = %v", manifest.sizes)
 	}
 }

@@ -34,8 +34,42 @@ func TestAuthorsWithTheSameSortKeyHaveOneOrder(t *testing.T) {
 	}
 }
 
-// The handlers hand over 0 for a missing, unparsable or out-of-range ?limit=, and 0 used to mean
-// "return everything".
+// The handlers hand over 0 for a missing, unparsable or out-of-range ?limit=.
+func TestAZeroLimitIsTheDefaultPageOnEveryPathNotOnlyTheAggregate(t *testing.T) {
+	// The aggregate callers page, but a request that names one library goes through libraryIndex.seriesPage and
+	// authorPage instead, and those two still read 0 as "everything" -- ?library=books answered with the whole list
+	// while the same request without a library answered with a page. All four now resolve the limit here.
+	items := make([]SeriesResult, DefaultPageSize+50)
+	authors := make([]AuthorResult, DefaultPageSize+50)
+	for i := range items {
+		items[i].Name = fmt.Sprintf("series %04d", i)
+		authors[i].Name = fmt.Sprintf("author %04d", i)
+	}
+
+	for _, request := range []SeriesRequest{{Limit: 0}, {Limit: -1}, {Limit: MaxPageSize + 400}, {}} {
+		if page := paginateSeries(items, request); len(page.Items) != min(pageLimit(request.Limit, len(items), false), len(items)) {
+			t.Fatalf("paginateSeries%s returned %d rows", fmt.Sprint(request), len(page.Items))
+		}
+		if page := paginateAuthors(authors, request); len(page.Items) != min(pageLimit(request.Limit, len(authors), false), len(authors)) {
+			t.Fatalf("paginateAuthors%s returned %d rows", fmt.Sprint(request), len(page.Items))
+		}
+	}
+	if got := len(paginateSeries(items, SeriesRequest{Limit: 0}).Items); got != DefaultPageSize {
+		t.Fatalf("limit 0 returned %d rows, want the default page of %d", got, DefaultPageSize)
+	}
+	if got := len(paginateAuthors(authors, SeriesRequest{Limit: -1}).Items); got != DefaultPageSize {
+		t.Fatalf("a negative limit returned %d authors, want the default page of %d", got, DefaultPageSize)
+	}
+
+	// The one caller that wants everything says so, and gets it -- which is what the KOReader group list needs.
+	if got := len(paginateSeries(items, SeriesRequest{Unpaged: true}).Items); got != len(items) {
+		t.Fatalf("an unpaged request returned %d series, want %d", got, len(items))
+	}
+	if got := len(paginateAuthors(authors, SeriesRequest{Unpaged: true}).Items); got != len(authors) {
+		t.Fatalf("an unpaged request returned %d authors, want %d", got, len(authors))
+	}
+}
+
 func TestAZeroLimitIsTheDefaultPageNotEverything(t *testing.T) {
 	items := make([]SeriesResult, DefaultPageSize+50)
 	for i := range items {

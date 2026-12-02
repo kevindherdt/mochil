@@ -148,7 +148,10 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 			continue
 		}
 		link := Link{Href: manifestHref(href), Type: item.MediaType}
-		manifest.sizes[href] = min(int64(min(files[href].UncompressedSize64, uint64(maximumEntryBytes))), maximumEntryBytes)
+		// Under the manifest's own key, not the archive path: the two differ for any name manifestHref escapes
+		// (a space, '#', '?', '%'), and Positions() looks the size up by the href it publishes. Keying by the
+		// archive path made every chapter with such a name one position long, silently.
+		manifest.sizes[link.Href] = min(int64(min(files[href].UncompressedSize64, uint64(maximumEntryBytes))), maximumEntryBytes)
 		if ref.Linear == "no" {
 			link.Properties = map[string]any{"linear": "no"}
 		}

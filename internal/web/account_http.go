@@ -121,8 +121,10 @@ func (m *multiServer) applyAccountAction(w http.ResponseWriter, r *http.Request,
 			m.forgetBasicCredentials()
 			if m.kosync != nil {
 				if summary, ok := m.accountSummary(id); ok {
-					// The KOReader key is derived from the old password; it must stop working with it.
-					err = m.kosync.revokeKey(summary.Username)
+					// The KOReader key is derived from the password, so the new password is what it must now
+					// answer to. Clearing it instead left the account unable to sync ever again: its name is
+					// reserved to it, so it cannot re-register, and nothing else re-issues a key.
+					err = m.kosync.ensureUser(summary.Username, password)
 				}
 			}
 			if revokeErr := m.revokeCredentials(id); revokeErr != nil {

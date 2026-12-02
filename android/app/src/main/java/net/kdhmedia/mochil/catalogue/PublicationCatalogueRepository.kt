@@ -8,6 +8,7 @@ import net.kdhmedia.mochil.auth.DeviceCredential
 internal class PublicationCatalogueRepository(
     private val catalogue: CatalogueClient = CatalogueClient(),
     private val collections: CollectionClient = CollectionClient(),
+    private val downloads: PublicationDownloadStore? = null,
 ) {
     suspend fun libraries(credential: DeviceCredential, refresh: Boolean = false) = io {
         librarySummaries.load(credential, refresh) { catalogue.libraries(credential) }
@@ -34,6 +35,14 @@ internal class PublicationCatalogueRepository(
     suspend fun collectionSnapshot(credential: DeviceCredential, libraryId: String, selectedId: String?) = io {
         collections.list(credential, libraryId) to selectedId?.let { collections.books(credential, it) }
     }
+
+    /**
+     * The downloaded publications, ready for the shelf. Decoding the index and stat-ing every file it names is disk
+     * work, and it belongs on this side of the boundary: the view model used to wrap its own call in
+     * withContext(Dispatchers.IO), which is exactly what this class exists to keep out of a view model.
+     */
+    suspend fun downloadedBooks(): List<BookSummary> =
+        io { downloads?.list()?.map(DownloadedPublication::asBookSummary).orEmpty() }
 
     fun coverUrl(credential: DeviceCredential, book: BookSummary) = catalogue.coverUrl(credential, book)
     fun seriesCoverUrl(credential: DeviceCredential, series: SeriesSummary) = catalogue.seriesCoverUrl(credential, series)

@@ -349,37 +349,6 @@ func applyDefaults(cfg *Config, configDir string) {
 	applyMetadataProviders(cfg)
 }
 
-func (cfg Config) ScanDuration() (time.Duration, error) {
-	d, err := time.ParseDuration(cfg.ScanEvery)
-	if err != nil {
-		return 0, fmt.Errorf("invalid scan_every %q: %w", cfg.ScanEvery, err)
-	}
-	if d < 0 {
-		return 0, errors.New("scan_every cannot be negative")
-	}
-	// The per-library setting has always had this floor; the global one did not, so "scan_every": "1s"
-	// was valid at the top and rejected on a library — and rescanned every library every second.
-	if d > 0 && d < time.Minute {
-		return 0, errors.New("scan_every must be 0 or at least 1m")
-	}
-	return d, nil
-}
-
-// ScanDuration is how often this library is rescanned; fallback is the global interval.
-func (library Library) ScanDuration(fallback time.Duration) (time.Duration, error) {
-	if strings.TrimSpace(library.ScanEvery) == "" {
-		return fallback, nil
-	}
-	d, err := time.ParseDuration(strings.TrimSpace(library.ScanEvery))
-	if err != nil {
-		return 0, fmt.Errorf("invalid scan_every %q: %w", library.ScanEvery, err)
-	}
-	if d < 0 || (d > 0 && d < time.Minute) {
-		return 0, errors.New("scan_every must be 0 or at least 1m")
-	}
-	return d, nil
-}
-
 func (cfg Config) Validate() error {
 	if err := cfg.validateModules(); err != nil {
 		return err
