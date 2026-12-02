@@ -1,0 +1,30 @@
+---
+title: Mochil codex index
+created: 2026-12-02
+updated: 2026-12-02
+type: index
+tags: [project]
+sources: []
+---
+
+# Mochil codex index
+
+Read this before exploring an unfamiliar area, then the 2–3 pages it names.
+Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
+
+**Total pages:** 6 · **Last updated:** 2026-12-02
+
+## Architecture
+
+- [[overview]] — the process, the two shells, the two device namespaces, where state lives.
+- [[reading-state]] — one `ListContinue` decision serves all three clients; atomic writes everywhere.
+- [[settings-and-modules]] — module gating answers 503; display-only settings fields must be dropped before saving.
+
+## Decisions
+
+- [[legacy-shell-frozen]] — why the old UI only takes data-loss/security fixes until cutover.
+
+## Gotchas
+
+- [[config-json-duplicates]] — the live config is the repo one; the copy in the data volume is a leftover.
+- [[changelog-json-fields]] — there is no `added` key, and Go drops unknown fields silently.

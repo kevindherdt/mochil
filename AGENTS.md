@@ -31,6 +31,25 @@ retired legacy shell is at `/legacy`, and `/next/…` 308s to the new path. The 
 | `scripts/` | `check-module-sizes.sh`, install/smoke helpers |
 | `hindsight/` | Hindsight memory stack (separate compose project) |
 
+## Knowledge codex
+
+`docs/codex/` holds compiled knowledge about this codebase — architecture, decisions
+and traps — where every claim about code cites `path:line`. This file keeps the hand-curated
+gates, deploy recipe and top traps; the codex is where findings go, which is what the note at
+the end of this file asks for. Read `docs/codex/index.md` before exploring an unfamiliar area,
+then the 2–3 pages it names.
+
+After a non-trivial fix: if it taught something durable — a trap, a reason a design won, an
+invariant — write or update **one** page plus its index line, and append a line to
+`docs/codex/log.md`. Cite `path:line`. Procedures go to a skill, not here. Never mass-update
+codex pages mid-task.
+
+Lint, also wired as a pre-commit hook on staged `docs/codex/**`:
+
+```sh
+python3 "/mnt/data/media/resilio/data/obsidian/notes/Wiki/_tools/wiki_lint.py" docs/codex --codex --repo .
+```
+
 ## Gates — run before claiming anything is done
 
 From `.github/workflows/ci.yml`:
