@@ -2,6 +2,45 @@
  "entries": [
   {
    "component": "server",
+   "version": "0.2.10",
+   "date": "2026-12-03",
+   "new": [
+    "A download that is interrupted can be resumed. The bytes a reader already has are kept, and the server now answers a range request with the same version of the book it sent the first time.",
+    "Books read in the browser report page positions that match the file: a chapter whose name contains a space, a # or a % was counted as a single page however long it was, which also skewed the saved position."
+   ],
+   "fixed": [
+    "A book moved between libraries gives back the reading place it displaced at the destination, and the date it was finished stops moving forward every time a KOReader closes it.",
+    "Moving a large book between libraries could be replayed by the background repair pass while it was still running, which in the move case could leave the book in neither library.",
+    "Syncing positions from KOReader keeps working after a password reset: the account's sync key is re-derived from the new password instead of being cleared, which had left the account unable to sync at all. A disabled account no longer syncs with a key it already holds.",
+    "Seeking twice in a stream no longer leaves a segment whose timestamps disagree with the playlist, so playback does not stall after seeking forward and then back.",
+    "A link to a page inside the app survives a reload or a bookmark even when the name contains a dot, such as a playlist called Vol. 2.",
+    "Importing names books the filesystem accepts: a title long enough to push the file name over the limit is shortened before its extension is added, where it used to produce a name preview showed and the copy then refused.",
+    "Importing no longer deletes credits it cannot represent. A book that credits a translator, illustrator or editor is written as a sidecar instead of being rewritten with those credits removed.",
+    "Saving a book's metadata a second time keeps the original sidecar: the first save copies it aside, and the second used to overwrite that copy with the regenerated file, losing Calibre's custom columns and the book's original identifier.",
+    "A batch reset only reverts the books it actually changed. Resetting one field across a collection used to record every book that carried any edit, so undoing the batch could undo later edits as well.",
+    "The library editor's Enter key opens the match column, the same as a click.",
+    "A failed login is still counted against the rate limit, sign-in forms are bound to the browser that opened them, and a device key stops working when its account is disabled or deleted.",
+    "Two copies of a film with the same title are both offered for matching: the run's bookmark carried only the title, so the second copy was skipped.",
+    "A settings change made during a large transfer no longer interrupts it, and a book transfer that cannot be started safely reports that nothing was changed instead of leaving half a record.",
+    "A failed write to the media cache no longer truncates the download; the reader gets the whole file and the cache is simply not kept.",
+    "The series and author lists page the same way whichever library is chosen, and a malformed page-size value returns one page instead of the entire list.",
+    "Dialogs in the editor and the library behave like dialogs: focus moves into them, stays inside them, and returns to the control that opened them.",
+    "The import screen no longer offers a book under the name it had before the last edit; while a name is being worked out the row says so and leaves the copy set."
+   ]
+  },
+  {
+   "component": "android",
+   "version": "0.2.10",
+   "date": "2026-12-03",
+   "fixed": [
+    "The OPDS screen opens again; its view model was left without the constructor the system uses to create it.",
+    "Saved OPDS connections are read off the main thread, so opening the screen, browsing into a folder, searching and going back no longer spend that time decrypting them, and adding or editing a connection does the same.",
+    "A failed network write is recorded as a failure instead of disappearing, and two screens updating at once no longer overwrite each other's state.",
+    "In offline mode, choosing two libraries in quick succession no longer leaves one library's downloads listed under the other."
+   ]
+  },
+  {
+   "component": "server",
    "version": "0.2.9",
    "date": "2026-11-29",
    "fixed": [
