@@ -255,8 +255,12 @@ pointer here if it matters.
 
 ## Conventions
 
-- One changelog note per day under `mochil changelog/YYYY-MM-DD.md` in the
-  Obsidian vault, and a matching entry in `internal/changelog/changelog.json`.
+- One **devlog** note per day of work under
+  `Projects/Mochil/Devlog/YYYY-MM/YYYY-MM-DD.md` in the Obsidian vault. That is the engineering log: what
+  changed, how it was verified, what is still open. The **changelog** is the versioned, user-facing history in
+  this repo — `CHANGELOG.md` and `internal/changelog/changelog.json` — and its entries are written once per
+  release from those notes, not per day. Do not call the vault folder a changelog; two things with that name
+  cost a round trip every time.
 - **UI work starts at `docs/ui-overhaul-plan.md`**, and the mock-ups in
   `/mnt/data/DEV/app mockups/mochil/mobile mockups/` outrank it: their filenames carry rulings
   (`dont take the genre showing or ai sorted`, `except for that flac lossless pill`).
