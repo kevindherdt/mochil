@@ -26,9 +26,13 @@ func (m *multiServer) readBook(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Accept-Ranges", "bytes")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	if m.publications != nil {
-		if cached, info, hit := m.publications.Open(lib.ID, book); hit {
+		if cached, _, hit := m.publications.Open(lib.ID, book); hit {
 			defer cached.Close()
-			http.ServeContent(w, r, path.Base(book.Path), info.ModTime(), cached)
+			// The book's own modification time, not the cache file's. The cache entry is keyed by that time
+			// (PublicationCache.Path), and Open touches the file's mtime on every hit as its expiry clock, so
+			// serving the file's mtime made the validator change at the cache transition and then advance on
+			// every read: If-Range never matched a resumed download and If-Modified-Since never produced a 304.
+			http.ServeContent(w, r, path.Base(book.Path), book.Modified, cached)
 			return
 		}
 	}

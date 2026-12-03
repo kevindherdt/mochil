@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -363,7 +364,11 @@ func resetFieldsLocked(books map[string]MetadataOverride, bookID string, fields 
 	} else {
 		books[bookID] = value
 	}
-	return true
+	// Whether this book was actually changed, not whether it had any override at all: a batch reset of `series` over
+	// 2000 books used to report every book carrying a title as changed, and the batch's undo then wrote those whole
+	// records back over anything edited between the reset and the undo. Comparing the value against what was there
+	// keeps the answer honest without repeating each field's emptiness rule above, which can drift from that one.
+	return !reflect.DeepEqual(priorValue, value)
 }
 
 // Reset forgets the named edits of one book (title, authors, series, series_index), so it reads from its files

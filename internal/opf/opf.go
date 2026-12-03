@@ -181,16 +181,21 @@ func WriteBeside(bookPath string, meta Metadata, overwrite bool) (string, error)
 	// whenever the title or authors change). The copy costs nothing and is the only way back, so keep it.
 	if existing, statErr := os.Stat(target); statErr == nil && existing.Mode().IsRegular() {
 		backupPath := target + ".bak"
-		if err := statefile.Write(backupPath, statefile.WriteOptions{Prefix: ".opf-backup-*", FilePerm: 0o644}, func(writer *os.File) error {
-			current, openErr := os.Open(target)
-			if openErr != nil {
-				return openErr
+		// Only the first save keeps a copy. A second save would copy the file Mochil itself generated — lossy for
+		// the Calibre custom columns, the manifest and the original uuid — over the one thing the backup exists
+		// for, so the reader's second edit was the one that destroyed the original.
+		if _, backupErr := os.Stat(backupPath); errors.Is(backupErr, os.ErrNotExist) {
+			if err := statefile.Write(backupPath, statefile.WriteOptions{Prefix: ".opf-backup-*", FilePerm: 0o644}, func(writer *os.File) error {
+				current, openErr := os.Open(target)
+				if openErr != nil {
+					return openErr
+				}
+				defer current.Close()
+				_, copyErr := io.Copy(writer, current)
+				return copyErr
+			}); err != nil {
+				return "", fmt.Errorf("keep a copy of the sidecar before replacing it: %w", err)
 			}
-			defer current.Close()
-			_, copyErr := io.Copy(writer, current)
-			return copyErr
-		}); err != nil {
-			return "", fmt.Errorf("keep a copy of the sidecar before replacing it: %w", err)
 		}
 	}
 	// Temp file → Sync → Rename, now through the shared helper, which also syncs the directory

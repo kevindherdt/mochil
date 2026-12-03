@@ -44,13 +44,15 @@ func pathPart(value string) string {
 const maximumPathComponentBytes = 255
 
 // truncatePart cuts a name to the filesystem limit without splitting a UTF-8 sequence, and leaves room for
-// the extension the caller appends afterwards.
+// the extension the caller appends afterwards. The room is reserved even when the name is under the limit:
+// a 251-byte component is inside NAME_MAX on its own and 255 after ".pdf", so the target was invalid while
+// every check inside the function looked satisfied.
 func truncatePart(value string) string {
-	if len(value) <= maximumPathComponentBytes {
-		return value
-	}
 	const reserved = 8 // room for "-123.pdf" style suffixes and an ellipsis
 	limit := maximumPathComponentBytes - reserved
+	if len(value) <= limit {
+		return value
+	}
 	cut := limit
 	for cut > 0 && !utf8.RuneStart(value[cut]) {
 		cut--

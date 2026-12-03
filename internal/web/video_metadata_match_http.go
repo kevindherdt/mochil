@@ -56,7 +56,7 @@ func (m *multiServer) apiVideoMetadataMatch(w http.ResponseWriter, r *http.Reque
 	// stays valid however much the list shrinks.
 	start := 0
 	if after != "" {
-		start = sort.Search(len(targets), func(i int) bool { return targets[i].name > after })
+		start = sort.Search(len(targets), func(i int) bool { return videoMatchKey(targets[i]) > after })
 	} else if offset > 0 {
 		start = min(offset, len(targets))
 	}
@@ -118,7 +118,7 @@ func (m *multiServer) apiVideoMetadataMatch(w http.ResponseWriter, r *http.Reque
 	}
 	body := map[string]any{"applied": apply, "matched": matched, "uncertain": uncertain, "unmatched_total": len(targets)}
 	if end < len(targets) && end > start {
-		body["next_after"] = targets[end-1].name
+		body["next_after"] = videoMatchKey(targets[end-1])
 		body["next_offset"] = end
 	}
 	writeJSON(w, http.StatusOK, body)
@@ -149,8 +149,15 @@ func (m *multiServer) videoMatchTargets(library Library, libraryID string) []vid
 			targets = append(targets, videoMatchTarget{id: item.ID, name: item.Title, saved: &saved})
 		}
 	}
-	sort.Slice(targets, func(i, j int) bool { return targets[i].name < targets[j].name })
+	sort.Slice(targets, func(i, j int) bool { return videoMatchKey(targets[i]) < videoMatchKey(targets[j]) })
 	return targets
+}
+
+// videoMatchKey is what a run sorts on and what the `after` cursor carries: the name it is ordered by plus the
+// identity that makes it unique. Two copies of one film share a title, and a cursor that was only the title skipped
+// the second of them for good -- the next run started after every target with that name.
+func videoMatchKey(target videoMatchTarget) string {
+	return target.name + "\x00" + target.id + target.show
 }
 
 // needsBackdrop marks TMDB matches saved before backdrops were kept.

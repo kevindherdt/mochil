@@ -204,7 +204,10 @@ func suggestedTarget(source string, proposal Proposal) string {
 			}
 			return character
 		}, value)
-		return strings.Trim(value, " .")
+		// Through truncatePart, like every other name this package builds: without it a title of 251 bytes
+		// produced a component that is valid alone and 260 with ".epub", so preview showed the name and Plan
+		// then refused the whole batch with "unsafe path".
+		return truncatePart(strings.Trim(value, " ."))
 	}
 	var parts []string
 	switch proposal.Kind {
