@@ -19,6 +19,7 @@
     "Saving a book's metadata a second time keeps the original sidecar: the first save copies it aside, and the second used to overwrite that copy with the regenerated file, losing Calibre's custom columns and the book's original identifier.",
     "A batch reset only reverts the books it actually changed. Resetting one field across a collection used to record every book that carried any edit, so undoing the batch could undo later edits as well.",
     "The library editor's Enter key opens the match column, the same as a click.",
+    "A note's numbered list keeps its numbers when an item wraps onto a second line: a recipe step spread over three lines was read as three separate lists, so every step printed 1. and the wrapped remainder fell out of the list as a loose paragraph. Indented sub-lists now sit inside their item instead of flattening, a list that starts at a number other than one keeps that number, and a blank line between items no longer splits one list into several.",
     "A failed login is still counted against the rate limit, sign-in forms are bound to the browser that opened them, and a device key stops working when its account is disabled or deleted.",
     "Two copies of a film with the same title are both offered for matching: the run's bookmark carried only the title, so the second copy was skipped.",
     "A settings change made during a large transfer no longer interrupts it, and a book transfer that cannot be started safely reports that nothing was changed instead of leaving half a record.",

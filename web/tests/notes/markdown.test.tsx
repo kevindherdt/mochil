@@ -60,4 +60,58 @@ describe("Markdown", () => {
     expect(html).toContain('type="checkbox"');
     expect(html).toContain("checked");
   });
+
+  // A real vault writes its lists like a person: the sentence wraps, so the item's remaining lines sit on
+  // continuation lines. Before this was handled, every wrapped item became its OWN one-item list — the
+  // recipe's Bereiding section rendered "1. 1. 1." — and the wrapped remainder came out as a loose paragraph
+  // between the items. Both are in this one fixture, which is Kevin's actual note.
+  const count = (html: string, needle: string) => html.split(needle).length - 1;
+
+  it("keeps a wrapped numbered recipe in one list, numbered from one", () => {
+    const source = [
+      "## Bereiding",
+      "",
+      "1. Verhit een flinke klont boter in een pan en schroei het vlees rondom dicht — best",
+      "   in porties, zodat het vlees bakt en niet kookt. Schep het uit de pan en zet even",
+      "   opzij.",
+      "2. Fruit in dezelfde pan de ui in wat extra boter. Doe er het vlees weer bij en de",
+      "   laurier. Kruid met peper en zout.",
+      "3. Overgiet met het bier en een scheutje azijn.",
+      "",
+    ].join("\n");
+    const html = render(source);
+    expect(count(html, "<ol")).toBe(1);
+    expect(count(html, "<li")).toBe(3);
+    expect(html).toContain("zet even opzij.");
+    expect(html).toContain("Kruid met peper en zout.");
+    // No list restarts: one <ol>, no start attribute, and no paragraph wedged between the items.
+    expect(html).not.toContain("<ol start=");
+    expect(html).not.toMatch(/<\/li><p>/);
+  });
+
+  it("numbers from the source when a list does not start at one", () => {
+    const html = render("5. five\n6. six\n");
+    expect(html).toContain('<ol start="5"');
+    expect(count(html, "<li")).toBe(2);
+  });
+
+  it("nests an indented list inside its item instead of flattening it", () => {
+    const html = render("- Reference\n  - Hermes\n  - Linux\n- Projects\n");
+    expect(count(html, "<ul")).toBe(2);
+    expect(count(html, "<li")).toBe(4);
+    expect(html).toMatch(/<li[^>]*>Reference<ul/);
+  });
+
+  it("keeps items separated by a blank line in the same list", () => {
+    const html = render("1. one\n\n2. two\n");
+    expect(count(html, "<ol")).toBe(1);
+    expect(count(html, "<li")).toBe(2);
+  });
+
+  it("keeps a sub-list that starts after a blank line inside its item", () => {
+    const html = render("- Reference:\n\n  - Hermes\n  - Linux\n\n- People\n");
+    expect(count(html, "<ul")).toBe(2);
+    expect(count(html, "<li")).toBe(4);
+    expect(html).toMatch(/<li[^>]*>Reference:<ul/);
+  });
 });
