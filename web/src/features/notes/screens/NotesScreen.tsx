@@ -62,6 +62,7 @@ import {
 import { Markdown } from "../markdown";
 import { isVaultPage, type VaultEntry, type VaultPage } from "../api/vault";
 import { useShellVariant } from "../../../shell/ShellVariant";
+import { Drafts, type DraftScope } from "../drafts";
 
 type Selection = { kind: "existing"; page: VaultPage; folder: string; name: string } | { kind: "new"; folder: string } | null;
 
@@ -69,6 +70,7 @@ const WIDTH_KEY = "mochil.notes.sidebarWidth";
 const MIN_WIDTH = 220;
 const MAX_WIDTH = 560;
 
+/** A note being written has no path yet, so its draft is keyed by the folder it would be created in. */
 function rememberedWidth(): number {
   if (typeof localStorage === "undefined") return 300;
   const saved = Number(localStorage.getItem(WIDTH_KEY));
@@ -101,6 +103,18 @@ function NotesScreenBody({ library }: { library: string }) {
   const [content, setContent] = useState("");
   const [revision, setRevision] = useState("");
   const [dirty, setDirty] = useState(false);
+  // A note's typed body belongs to the note, not to the view: leaving it and coming back must not discard it.
+  // Drafts live per path for the life of the screen and are cleared by a successful save.
+  const drafts = useRef(new Drafts());
+  // Only the newest open may write into the editor. Without this, a slow note opened first lands last and replaces
+  // whatever was opened — and typed — after it.
+  const openTicket = useRef(0);
+  // A mutation's completion handler captured the selection of the render that started it; the note that is open
+  // when it finishes is the one a stale capture gets wrong.
+  const liveSelection = useRef<Selection>(null);
+  useEffect(() => {
+    liveSelection.current = selection;
+  }, [selection]);
   const [search, setSearch] = useState("");
   // The entry list carries metadata only, so opening a note fetches its body — a real gap between click and
   // editor that needs its own state.
@@ -170,31 +184,57 @@ function NotesScreenBody({ library }: { library: string }) {
     };
   }, [resize]);
 
+  /** Keeps an unsaved body when the reader moves elsewhere, so returning to that note restores it. */
+  const draftScope = (open: Selection): DraftScope =>
+    open?.kind === "existing" ? { kind: "existing", path: open.page.path } : open?.kind === "new" ? { kind: "new", folder: open.folder } : null;
+
+  const stashDraft = () => {
+    if (dirty) drafts.current.stash(draftScope(selection), content);
+  };
+
   const openPage = (page: VaultPage) => {
+    stashDraft();
+    const ticket = openTicket.current + 1;
+    openTicket.current = ticket;
     setOpeningId(page.id);
     setOpenError(null);
+    // An armed delete for some other row must not survive a visit to a note: one click on it would otherwise
+    // trash something the reader has since forgotten about.
+    setPendingDelete(null);
     loadPage(page.text_url)
       .then((text) => {
+        if (openTicket.current !== ticket) return; // a newer open won; this response is stale
+        const draft = drafts.current.read({ kind: "existing", path: page.path });
         setSelection({ kind: "existing", page, folder: folderOf(page.path), name: noteName(page) });
-        setContent(text.content);
+        setContent(draft ?? text.content);
         setRevision(text.editRevision);
         setWritable(text.writable);
-        setDirty(false);
-        setEditing(false);
+        setDirty(draft !== undefined);
+        setEditing(draft !== undefined);
         setConfirmingDelete(false);
         setRenaming(undefined);
         mutations.reset();
       })
-      .catch((error: unknown) => setOpenError(messageFromError(error)))
-      .finally(() => setOpeningId(null));
+      .catch((error: unknown) => {
+        if (openTicket.current === ticket) setOpenError(messageFromError(error));
+      })
+      .finally(() => {
+        if (openTicket.current === ticket) setOpeningId(null);
+      });
   };
 
   const openNew = (folder = "") => {
+    stashDraft();
+    openTicket.current += 1; // a note still loading must not land on the new one
+    const draft = drafts.current.read({ kind: "new", folder });
+    setOpeningId(null);
+    setOpenError(null);
+    setPendingDelete(null);
     setSelection({ kind: "new", folder });
     setNewFolder(folder);
     setNewName("");
-    setContent("");
-    setDirty(false);
+    setContent(draft ?? "");
+    setDirty(draft !== undefined);
     setEditing(true);
     setConfirmingDelete(false);
     setRenaming(undefined);
@@ -202,6 +242,14 @@ function NotesScreenBody({ library }: { library: string }) {
   };
 
   const close = () => {
+    stashDraft();
+    closeWithoutStash();
+  };
+
+  /** Leaves the reader without touching drafts — for the paths that have already deleted the one that mattered. */
+  const closeWithoutStash = () => {
+    openTicket.current += 1;
+    setOpeningId(null);
     setSelection(null);
     setRenaming(undefined);
     mutations.reset();
@@ -209,7 +257,8 @@ function NotesScreenBody({ library }: { library: string }) {
 
   /** A row whose file or folder no longer exists at the path the reader is looking at has to stop being "open". */
   const closeIfTouched = (path: string) => {
-    if (selection?.kind === "existing" && isInside(selection.page.path, path)) close();
+    const open = liveSelection.current;
+    if (open?.kind === "existing" && isInside(open.page.path, path)) close();
   };
 
   const commitRename = (target: NoteRowTarget, name: string) => {
@@ -304,10 +353,14 @@ function NotesScreenBody({ library }: { library: string }) {
       const folder = newFolder.trim().replace(/^\/+|\/+$/g, "");
       const name = cleanName(newName);
       if (name === "") return;
-      mutations.create({ library, path: joinPath(folder, `${name}.md`), content }, close);
+      mutations.create({ library, path: joinPath(folder, `${name}.md`), content }, () => {
+        drafts.current.clear({ kind: "new", folder });
+        closeWithoutStash();
+      });
       return;
     }
     mutations.save({ library, itemId: selection.page.id, content, revision }, (next) => {
+      drafts.current.clear({ kind: "existing", path: selection.page.path });
       setRevision(next);
       setDirty(false);
     });
@@ -511,11 +564,6 @@ function NotesScreenBody({ library }: { library: string }) {
       >
         {() => (
           <Stack gap={16}>
-            {openError !== null && (
-              <Text size="13" tone="error">
-                {openError}
-              </Text>
-            )}
             {search.trim() !== "" ? (
               visible.length === 0 ? (
                 <Text size="13" muted>
@@ -595,6 +643,13 @@ function NotesScreenBody({ library }: { library: string }) {
 
   return (
     <div ref={body} style={{ position: "relative" }}>
+      {/* A failed open has to be visible in every layout. Rendered inside the explorer it disappears exactly when a
+          note is already open on a phone, which is when a dead wikilink or a 404 tap most often lands. */}
+      {openError !== null && (
+        <Text size="13" tone="error">
+          {openError}
+        </Text>
+      )}
       {page}
       {menu === null ? null : (
         <ContextMenu

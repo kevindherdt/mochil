@@ -4,7 +4,7 @@
 //
 // It closes on Escape, on the next press outside it, and on scroll or resize — a panel pinned to coordinates that
 // stays put while the page moves under it points at the wrong row.
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import styles from "./ContextMenu.module.css";
 
 export interface ContextMenuItem {
@@ -82,9 +82,24 @@ export function ContextMenu({ container, request, onSelect, onClose }: ContextMe
   const width = bounds?.width ?? PANEL_WIDTH + 16;
   const left = Math.max(8, Math.min(request.x - (bounds?.left ?? 0), width - PANEL_WIDTH - 8));
   const top = Math.max(8, request.y - (bounds?.top ?? 0));
+  // A row near the bottom of the screen opens a menu that does not fit under it, and the only way to reach those
+  // items — scrolling — is what closes the menu. Measuring before paint lets the panel move up instead, so the
+  // whole menu is on screen where it was asked for.
+  const [lift, setLift] = useState(0);
+  useLayoutEffect(() => {
+    const panelBox = panel.current?.getBoundingClientRect();
+    if (panelBox === undefined) return;
+    // The visible height, published by lib/useVisibleViewport — the one place allowed to read the real viewport.
+    const visible = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--vvh"));
+    if (!Number.isFinite(visible) || visible <= 0) return;
+    const bottom = panelBox.bottom - lift; // the un-lifted position this request asked for
+    const overflow = bottom - visible + 8;
+    setLift(overflow > 0 ? Math.min(overflow, top - 8) : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- remeasuring is per request, not per lift
+  }, [request]);
 
   return (
-    <div ref={panel} role="menu" aria-label={request.title ?? "Actions"}      className={styles.panel} style={{ left, top, width: PANEL_WIDTH }}>
+    <div ref={panel} role="menu" aria-label={request.title ?? "Actions"}      className={styles.panel} style={{ left, top: top - lift, width: PANEL_WIDTH }}>
       {request.title === undefined ? null : <span className={styles.heading}>{request.title}</span>}
       {request.items.map((item, index) => {
         // A heading belongs to the first row of its section and to no other: comparing against the previous row
