@@ -40,3 +40,10 @@
   three recovered blips spent the allowance and the fourth was fatal for the rest of the film.
 - Page records why the clearing signal must be `FRAG_LOADED` and not `MANIFEST_PARSED` — the latter
   would restore the unbounded `loadSource` loop the cap exists to stop. Locked by a unit test.
+
+## [2026-12-04] create | gotchas/a-cutover-drops-the-head-tags-nothing-asserts.md
+- Found while auditing what Phase 4 still owes: the move to the React app dropped the manifest link, the
+  apple-touch-icon and `theme-color` from `web/index.html`, and the manifest itself still called the app
+  `BoboBooks` in `name` and `short_name`.
+- Page records the two-layer trap — a URL nobody requests passes every server test forever, and the test that
+  guarded the manifest checked the content type and display mode but never the name. Both are now asserted.
