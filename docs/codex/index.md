@@ -30,3 +30,4 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 - [[changelog-json-fields]] — there is no `added` key, and Go drops unknown fields silently.
 - [[state-a-rebuild-replaces]] — a settings save builds a new server; a guard kept on it is a guard the rebuild loses.
 - [[streaming-without-a-write-timeout]] — no global WriteTimeout, so long transfers need a per-write deadline or a stalled peer holds the slot.
+- [[a-csrf-token-must-survive-a-second-render]] — Firefox re-fetches the page as an image; minting per render bricks the form.

@@ -18,3 +18,6 @@
 - Found while auditing the media handlers: no WriteTimeout is what makes long downloads work, and the
   price is a stalled peer holding a download slot or a descriptor until it gives up.
 - Page records the guard and its five call sites; `stall_guard.go` is the authority.
+- Found via a red `verify / layout-gate` job: Firefox fetched `/login` a second time as an image, the
+  second render replaced the CSRF cookie, and every Firefox sign-in died as "expired". Rendering now
+  reuses a live bound token; page records the trap and the two-render check `path:line`.
