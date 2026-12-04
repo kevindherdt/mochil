@@ -253,13 +253,11 @@ func (a *sessionAuth) loginPage(w http.ResponseWriter, r *http.Request, status i
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
-	csrf, ok := randomToken(24)
+	csrf, ok := a.issueBoundLoginToken(w, r)
 	if !ok {
 		http.Error(w, "Could not prepare a secure sign-in", http.StatusServiceUnavailable)
 		return
 	}
-	a.rememberLoginToken(csrf)
-	bindLoginToken(w, r, csrf)
 	w.WriteHeader(status)
 	_ = loginPageTemplate.Execute(w, map[string]string{"Next": safeNext(r.URL.Query().Get("next")), "Message": message, "CSRF": csrf})
 }
@@ -405,8 +403,26 @@ func (a *sessionAuth) rememberLoginToken(token string) {
 	a.mu.Unlock()
 }
 
+func validLoginTokenShape(token string) bool {
+	return len(token) >= 24 && len(token) <= 64
+}
+
+// loginTokenLive reports whether a token was issued and is still unspent. Rendering a form asks this before minting
+// another: a browser that loads the page a second time (a prefetch, a reload, the same tab restored) would otherwise
+// hold a form whose token the second render has already replaced.
+func (a *sessionAuth) loginTokenLive(token string) bool {
+	if !validLoginTokenShape(token) {
+		return false
+	}
+	key, now := sessionKey(token), a.now()
+	a.mu.Lock()
+	created, ok := a.loginTokens[key]
+	a.mu.Unlock()
+	return ok && now.Sub(created) <= loginTokenLifetime
+}
+
 func (a *sessionAuth) consumeLoginToken(token string) bool {
-	if len(token) < 24 || len(token) > 64 {
+	if !validLoginTokenShape(token) {
 		return false
 	}
 	key, now := sessionKey(token), a.now()

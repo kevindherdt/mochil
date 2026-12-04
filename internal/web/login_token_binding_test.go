@@ -34,3 +34,45 @@ func TestALoginTokenFromAnotherBrowserIsRefused(t *testing.T) {
 		t.Fatalf("a spent token = %d, want 400", code)
 	}
 }
+
+// A browser that renders the page twice — a prefetch, a reload, a restored tab — must not end up with a form whose
+// token the second render replaced. Firefox loads the login document a second time as an image, so an unconditional
+// mint bricked sign-in there for everyone while Chromium signed in fine.
+func TestASecondRenderKeepsTheTokenTheBrowserHolds(t *testing.T) {
+	auth := newSessionAuth("reader", "secret")
+	handler := auth.wrap(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}), func(*http.Request) bool { return false })
+	render := func(cookie string) (*httptest.ResponseRecorder, string) {
+		request := httptest.NewRequest(http.MethodGet, "/login", nil)
+		if cookie != "" {
+			request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: cookie})
+		}
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		for _, c := range response.Result().Cookies() {
+			if c.Name == loginTokenCookieName {
+				return response, c.Value
+			}
+		}
+		t.Fatalf("the rendered page carried no %s cookie", loginTokenCookieName)
+		return nil, ""
+	}
+	first, firstCookie := render("")
+	if token := csrfToken(t, first.Body.String()); token != firstCookie {
+		t.Fatalf("first render: form token %q does not match its cookie %q", token, firstCookie)
+	}
+	// The image fetch: same document, cookie already held.
+	second, secondCookie := render(firstCookie)
+	if secondCookie != firstCookie {
+		t.Fatalf("the second render replaced the bound token: %q then %q", firstCookie, secondCookie)
+	}
+	// And the form the reader is looking at still signs them in: the token was reused, not merely re-set.
+	form := url.Values{"csrf": {csrfToken(t, second.Body.String())}, "username": {"reader"}, "password": {"secret"}}
+	request := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: secondCookie})
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusSeeOther {
+		t.Fatalf("signing in after a second render = %d, want 303", response.Code)
+	}
+}
