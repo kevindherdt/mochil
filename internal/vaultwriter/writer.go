@@ -22,6 +22,8 @@ var (
 	ErrConflict    = errors.New("vault page changed since it was opened")
 	ErrExists      = errors.New("vault entry already exists")
 	ErrInvalidPath = errors.New("invalid vault path")
+	// A name the vault cannot address: distinct from a path outside it, because the reader can fix this one.
+	ErrInvalidName = errors.New("vault name has characters the vault cannot address")
 )
 
 const MaximumPageBytes = 8 << 20
@@ -271,16 +273,19 @@ func (w *Writer) resolve(relative string, markdown bool) (string, error) {
 func checkName(relative string) error {
 	clean := filepath.Clean(filepath.FromSlash(strings.TrimSpace(relative)))
 	for _, part := range strings.Split(clean, string(filepath.Separator)) {
-		if part == "" || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") || strings.ContainsAny(part, `\:*?"<>|#^[]`) {
-			return ErrInvalidPath
+		if part == "" || part == ".." || part == "." {
+			return ErrInvalidPath // where the path points, not what a name is
+		}
+		if strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") || strings.ContainsAny(part, `\:*?"<>|#^[]`) {
+			return ErrInvalidName
 		}
 		for _, character := range part {
 			if character < 0x20 || character == 0x7f {
-				return ErrInvalidPath
+				return ErrInvalidName
 			}
 		}
 		if reservedNames[strings.ToUpper(strings.TrimSuffix(part, filepath.Ext(part)))] {
-			return ErrInvalidPath
+			return ErrInvalidName
 		}
 	}
 	return nil

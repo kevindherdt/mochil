@@ -28,13 +28,13 @@ func TestWriterRefusesNamesObsidianCannotAddress(t *testing.T) {
 		"Notes/CON.md",      // reserved on Windows regardless of extension
 		"Notes/lpt9.md",     //
 	} {
-		if _, err := writer.CreatePage(name, []byte("x")); !errors.Is(err, ErrInvalidPath) {
+		if _, err := writer.CreatePage(name, []byte("x")); !errors.Is(err, ErrInvalidName) {
 			t.Fatalf("%q was written: %v", name, err)
 		}
 	}
 	// A trailing space or dot is trimmed from the whole path, but not from a component in the middle of one.
 	for _, folder := range []string{"Notes/name.", "Notes/name /child", "Notes/name./child", "Notes/nul"} {
-		if err := writer.CreateFolder(folder); !errors.Is(err, ErrInvalidPath) {
+		if err := writer.CreateFolder(folder); !errors.Is(err, ErrInvalidName) {
 			t.Fatalf("folder %q was created: %v", folder, err)
 		}
 	}
@@ -43,7 +43,7 @@ func TestWriterRefusesNamesObsidianCannotAddress(t *testing.T) {
 	if _, err := writer.CreatePage("Notes/Why the sea is salt (a note).md", []byte("x")); err != nil {
 		t.Fatalf("an ordinary name was refused: %v", err)
 	}
-	if err := writer.MoveFolder("Notes", "Notes/what?"); !errors.Is(err, ErrInvalidPath) {
+	if err := writer.MoveFolder("Notes", "Notes/what?"); !errors.Is(err, ErrInvalidName) {
 		t.Fatalf("rename to an unaddressable folder: %v", err)
 	}
 }

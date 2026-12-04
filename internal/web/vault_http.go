@@ -109,6 +109,8 @@ func writeVaultMutationError(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "This page changed in Obsidian or another browser. Reload it before saving."})
 	case errors.Is(err, vaultwriter.ErrExists):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "A page or folder with that name already exists"})
+	case errors.Is(err, vaultwriter.ErrInvalidName):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": `A name cannot contain * " \ / < > : | ? # ^ [ ] and cannot end in a dot or a space`})
 	case errors.Is(err, vaultwriter.ErrInvalidPath):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Choose a valid location inside the vault"})
 	case errors.Is(err, vaultwriter.ErrUnsupportedAttachment):
