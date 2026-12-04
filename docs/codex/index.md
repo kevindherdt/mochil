@@ -12,7 +12,7 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 8 · **Last updated:** 2026-12-04
+**Total pages:** 9 · **Last updated:** 2026-12-04
 
 ## Architecture
 
@@ -31,3 +31,4 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 - [[state-a-rebuild-replaces]] — a settings save builds a new server; a guard kept on it is a guard the rebuild loses.
 - [[streaming-without-a-write-timeout]] — no global WriteTimeout, so long transfers need a per-write deadline or a stalled peer holds the slot.
 - [[a-csrf-token-must-survive-a-second-render]] — Firefox re-fetches the page as an image; minting per render bricks the form.
+- [[a-retry-allowance-counts-consecutive-failures]] — a bounded retry must clear on real progress (`FRAG_LOADED`), not on a parsed manifest.

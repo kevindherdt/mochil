@@ -25,7 +25,7 @@ export interface HlsEventData {
 interface HlsConstructor {
   new (config: Record<string, unknown>): HlsInstance;
   isSupported(): boolean;
-  Events: { MEDIA_ATTACHED: string; MANIFEST_PARSED: string; ERROR: string };
+  Events: { MEDIA_ATTACHED: string; MANIFEST_PARSED: string; FRAG_LOADED: string; ERROR: string };
 }
 
 declare global {

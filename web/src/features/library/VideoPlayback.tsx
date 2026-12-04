@@ -27,6 +27,7 @@ import { PlaybackSettingsSheet } from "../../ui/PlaybackSettingsSheet";
 import { VideoPlayerSurface } from "../../ui/VideoPlayerSurface";
 import { useActiveCues } from "./useActiveCues";
 import { loadHls, nativeHlsSupport, type HlsInstance } from "../../lib/hls";
+import { hlsRetries } from "../../lib/hlsRetries";
 import {
   cueStyle,
   loadSubtitlePreferences,
@@ -145,7 +146,7 @@ export function VideoPlayback({
     const startAt = carry?.at ?? openAtRef.current;
     let hls: HlsInstance | undefined;
     let cancelled = false;
-    let networkRetries = 0;
+    const retries = hlsRetries();
 
     async function attach() {
       const element = videoRef.current;
@@ -170,20 +171,22 @@ export function VideoPlayback({
             // Only a track switch resumes by itself; an ordinary open still waits for the person to press play.
             if (carry?.playing === true) void videoRef.current.play().catch(() => undefined);
           });
+          hls.on(Hls.Events.FRAG_LOADED, () => retries.healthy());
           hls.on(Hls.Events.ERROR, (_event, data) => {
             if (data.fatal !== true) return;
             if (data.type === "networkError") {
               // Bounded: a manifest 404, an offline client or an expired session fails again the instant it is
               // retried, so reloading without a limit is a request loop against our own server that never
-              // reaches the error message.
-              if (networkRetries >= 3) {
+              // reaches the error message. The bound is on *consecutive* failures — a fragment that arrived
+              // clears it, or three transient blips would spend the allowance for the rest of the film.
+              const delay = retries.fail();
+              if (delay === undefined) {
                 setError("Playback stopped. Try again.");
                 return;
               }
-              networkRetries += 1;
               window.setTimeout(() => {
                 if (!cancelled) hls?.loadSource(playlist!);
-              }, 500 * 2 ** (networkRetries - 1));
+              }, delay);
               return;
             }
             setError("Playback stopped. Try again.");

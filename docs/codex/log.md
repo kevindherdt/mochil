@@ -21,3 +21,9 @@
 - Found via a red `verify / layout-gate` job: Firefox fetched `/login` a second time as an image, the
   second render replaced the CSRF cookie, and every Firefox sign-in died as "expired". Rendering now
   reuses a live bound token; page records the trap and the two-render check `path:line`.
+
+## [2026-12-04] create | gotchas/a-retry-allowance-counts-consecutive-failures.md
+- Found by a cold read of `796f49ae..HEAD`: the HLS retry cap added hours earlier never cleared, so
+  three recovered blips spent the allowance and the fourth was fatal for the rest of the film.
+- Page records why the clearing signal must be `FRAG_LOADED` and not `MANIFEST_PARSED` — the latter
+  would restore the unbounded `loadSource` loop the cap exists to stop. Locked by a unit test.
