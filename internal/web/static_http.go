@@ -22,21 +22,21 @@ type staticAsset struct {
 
 var staticAssetCache sync.Map
 
-// legacyApp serves the three pages that have not been ported: the spreadsheet editor, managed import and the old
-// chat. The retired shell that used to answer /legacy itself is gone — its 245 modules and 19 000 lines existed only to
-// render a library screen the app owns now — so anything else under /legacy is a stale bookmark and goes home.
-func (m *multiServer) legacyApp(w http.ResponseWriter, r *http.Request) {
-	trimmed := strings.TrimPrefix(path.Clean(r.URL.Path), "/legacy")
-	switch trimmed {
-	case "/editor":
-		m.serveStatic(w, r, "static/editor.html")
-	case "/editor/import":
-		m.serveStatic(w, r, "static/import.html")
-	case "/hermes":
-		m.serveStatic(w, r, "static/hermes.html")
-	default:
-		http.Redirect(w, r, "/", http.StatusTemporaryRedirect)
+// legacyRedirect retires the old shell's last addresses. The three pages it served — the spreadsheet editor, managed
+// import and the old chat — are all ported now (`/editor`, `/import`, `/lyana`), so every path under /legacy goes to
+// the app instead of to a page that no longer exists. Old bookmarks and the retired editor's own links still point
+// here; landing on the working screen beats a 404.
+func (m *multiServer) legacyRedirect(w http.ResponseWriter, r *http.Request) {
+	target := map[string]string{
+		"/legacy/editor":        "/editor",
+		"/legacy/editor/import": "/import",
+		"/legacy/import":        "/import",
+		"/legacy/hermes":        "/lyana",
+	}[path.Clean(r.URL.Path)]
+	if target == "" {
+		target = "/"
 	}
+	http.Redirect(w, r, target, http.StatusTemporaryRedirect)
 }
 
 // notFoundPage answers a request for a path no route recognizes with the app's
@@ -101,7 +101,7 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 		w.Header().Set("Content-Type", asset.contentType)
 	}
 	w.Header().Set("ETag", asset.etag)
-	if strings.HasPrefix(name, "static/") && name != "static/reader.html" && name != "static/reader-readium.html" && name != "static/editor.html" && name != "static/import.html" && name != "static/hermes.html" {
+	if strings.HasPrefix(name, "static/") && name != "static/reader.html" && name != "static/reader-readium.html" {
 		if path.Ext(name) == ".js" {
 			// ES modules import one another by URL. Revalidate them so a deploy
 			// cannot combine a new parent with an old, immutable dependency.
@@ -123,11 +123,10 @@ func (m *multiServer) serveStatic(w http.ResponseWriter, r *http.Request, name s
 		options.Script = []string{"blob:"}
 		options.BaseSelf = true
 	}
-	if name == "static/hermes.html" {
-		// The optional avatar draws a Live2D model whose Cubism core is WebAssembly. This allows compiling
-		// WebAssembly on this page only; it does not allow eval.
-		options.Script = []string{"'wasm-unsafe-eval'"}
-	}
+	// The avatar's WebAssembly allowance (script-src 'wasm-unsafe-eval') lived here for static/hermes.html, which
+	// is gone with the retired shell. The avatar itself survives: android/app/src/main/assets/hermes_avatar.html
+	// imports /assets/hermes-avatar.js, and that file is served as a script, not a document, so no document policy
+	// of ours applies to it. The new app's assistant sheet only lists and selects models.
 	policy := documentPolicy(inlineScriptHashes(string(asset.data)), options)
 	w.Header().Set("Content-Security-Policy", policy)
 	if r.Header.Get("If-None-Match") == asset.etag {

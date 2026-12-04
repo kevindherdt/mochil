@@ -9,31 +9,15 @@ import (
 	"testing"
 )
 
-// The page's theme pre-paint script is inline, so a policy of script-src 'self' blocks it: a light, paper
-// or e-ink reader then sees the dark palette on every load, which is exactly what the script exists to
-// prevent. The hash has to come from the bytes that are served, not from a constant somebody remembers to
-// update.
-func TestTheAppShellAllowsItsOwnInlineScript(t *testing.T) {
-	server := &multiServer{}
-	response := httptest.NewRecorder()
-	server.serveStatic(response, httptest.NewRequest(http.MethodGet, "/", nil), "static/hermes.html")
-	if response.Code != http.StatusOK {
-		t.Fatalf("status=%d", response.Code)
-	}
-	policy := response.Header().Get("Content-Security-Policy")
-	if !strings.Contains(policy, "'sha256-") {
-		t.Fatalf("the inline script is not allowed by %q", policy)
-	}
-	body := response.Body.String()
-	open := strings.Index(body, "<script>")
-	if open < 0 {
-		t.Fatal("the shell no longer carries the theme pre-paint script")
-	}
-	closeAt := strings.Index(body[open:], "</script>")
-	if closeAt < 0 {
-		t.Fatal("unterminated inline script")
-	}
-	inline := body[open+len("<script>") : open+closeAt]
+// The theme pre-paint script and the avatar's inline bootstrap both lived in the retired shell. Nothing the server
+// still answers carries an inline script, so the hash path has no page to exercise it through any more — but the
+// policy builder keeps it, because a page that grew one would otherwise be silently blocked and the failure looks like
+// "my theme is wrong", not "my script was refused". Assert the builder itself rather than a page that no longer exists.
+func TestPolicyCarriesTheHashOfAnInlineScript(t *testing.T) {
+	inline := `document.documentElement.dataset.palette = "eink";`
+	body := `<!doctype html><html><head><script>` + inline + `</script></head><body></body></html>`
+
+	policy := documentPolicy(inlineScriptHashes(body), policyOptions{})
 	sum := sha256.Sum256([]byte(inline))
 	want := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 	if !strings.Contains(policy, want) {
@@ -41,12 +25,24 @@ func TestTheAppShellAllowsItsOwnInlineScript(t *testing.T) {
 	}
 }
 
-func TestTheShellStillAllowsGeneratedCovers(t *testing.T) {
+// A page with no inline script must not carry a stray empty hash directive.
+func TestPolicyOmitsTheHashWhenThereIsNoInlineScript(t *testing.T) {
+	policy := documentPolicy(inlineScriptHashes(`<!doctype html><html><body></body></html>`), policyOptions{})
+	if strings.Contains(policy, "sha256-") {
+		t.Fatalf("policy %q carries a hash for a page with no inline script", policy)
+	}
+}
+
+// The reader ships and draws covers as data: and blob: images — the foliate build paints stand-in covers and scene
+// backgrounds that way, and a policy of img-src 'self' alone renders them blank.
+func TestTheReaderStillAllowsGeneratedCovers(t *testing.T) {
 	server := &multiServer{}
 	response := httptest.NewRecorder()
-	server.serveStatic(response, httptest.NewRequest(http.MethodGet, "/", nil), "static/hermes.html")
+	server.serveStatic(response, httptest.NewRequest(http.MethodGet, "/reader", nil), "static/reader.html")
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d", response.Code)
+	}
 	policy := response.Header().Get("Content-Security-Policy")
-	// Cover placeholders and scene backgrounds are drawn as data: and blob: images.
 	for _, directive := range []string{"img-src 'self' data: blob:", "media-src 'self' data: blob:"} {
 		if !strings.Contains(policy, directive) {
 			t.Fatalf("policy %q dropped %q", policy, directive)

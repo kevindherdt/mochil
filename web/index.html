@@ -17,15 +17,26 @@
       // The legacy shell routed with a fragment ("/#/library"), and the fragment never reaches the server. Anyone
       // following an old bookmark or a link from a phone's home screen lands on /#/library, which the new router
       // reads as the home page. Turn the fragment into the path it always meant before the app mounts.
+      //
+      // One shape needs translating rather than passing through: the old shell linked a library as
+      // "#/library/<id>" (library-menu.js), and the new app makes that a query on the shelf ("/library?lib=<id>")
+      // because a library is a view of the shelf, not its own screen. Passing it through unchanged lands on
+      // /library/<id>, which the router does not know, so the commonest old bookmark met the 404 screen.
       (function () {
         var hash = window.location.hash.replace(/^#/, "");
         if (hash.charAt(0) !== "/") return;
-        var target = hash === "/" ? "/" : hash;
-        if (target === window.location.pathname) {
-          history.replaceState(null, "", target + window.location.search);
+        var target = hash;
+        var legacyLibrary = hash.match(/^\/library\/([^/?#]+)$/);
+        if (legacyLibrary) {
+          target = "/library?lib=" + legacyLibrary[1];
+        } else if (window.location.search) {
+          target += window.location.search;
+        }
+        if (target === window.location.pathname + window.location.search) {
+          history.replaceState(null, "", target);
           return;
         }
-        window.location.replace(target + window.location.search);
+        window.location.replace(target);
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

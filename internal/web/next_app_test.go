@@ -50,6 +50,12 @@ func TestAppServesIndexAndFallsBackForClientRoutes(t *testing.T) {
 			t.Errorf("%s Cache-Control = %q, want no-store (index.html must never be cached, it names the\n"+
 				"current content-hashed assets)", path, recorder.Header().Get("Cache-Control"))
 		}
+		// The app carries an inline theme pre-paint script, so a page served with no policy at all is the one
+		// state that cannot work: either the script is refused by a policy that lacks its hash, or nothing is
+		// enforced on the page that every session passes through.
+		if recorder.Header().Get("Content-Security-Policy") == "" {
+			t.Errorf("%s carries no Content-Security-Policy; the SPA is the one page every session loads", path)
+		}
 	}
 }
 
@@ -103,29 +109,43 @@ func TestAppCachesHashedAssetsForever(t *testing.T) {
 	}
 }
 
-// The retired shell is gone: /legacy sends stale bookmarks home, and only the pages nobody has ported yet still answer.
-//
-// It used to serve the shell's own page at /legacy/. The shell is deleted (245 modules, 19 000 lines), so a request for
-// it is a bookmark from another year — a redirect is the honest answer, and the three unported pages must keep working
-// or the editor's import and the old chat would go with it.
-func TestLegacyPathsSendBookmarksHomeAndKeepTheUnportedPages(t *testing.T) {
+// The retired shell is gone, and so are its last three pages. Every /legacy address is now a bookmark from another
+// year, so it forwards into the app — the editor to /editor, import to /import, the old chat to /lyana, anything else
+// home. Landing on the working screen beats a 404, and the old /editor/import path (which the retired editor's own tab
+// and real bookmarks still use) forwards to the app's import rather than taking a second hop through /legacy.
+func TestLegacyPathsForwardIntoTheApp(t *testing.T) {
 	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
 
-	for _, path := range []string{"/legacy/", "/legacy", "/legacy/library", "/legacy/settings"} {
+	cases := map[string]string{
+		"/legacy/":              "/",
+		"/legacy":               "/",
+		"/legacy/library":       "/",
+		"/legacy/settings":      "/",
+		"/legacy/editor":        "/editor",
+		"/legacy/editor/import": "/import",
+		"/legacy/hermes":        "/lyana",
+		"/editor/import":        "/import",
+	}
+	for path, want := range cases {
 		request := httptest.NewRequest(http.MethodGet, path, nil)
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, request)
-		if recorder.Code != http.StatusTemporaryRedirect || recorder.Header().Get("Location") != "/" {
-			t.Errorf("%s = %d %q, want 307 to /", path, recorder.Code, recorder.Header().Get("Location"))
+		if recorder.Code != http.StatusTemporaryRedirect && recorder.Code != http.StatusPermanentRedirect {
+			t.Errorf("%s = %d, want a redirect to %s", path, recorder.Code, want)
+			continue
+		}
+		if got := recorder.Header().Get("Location"); got != want {
+			t.Errorf("%s → %q, want %q", path, got, want)
 		}
 	}
 
+	// Nothing may still serve a deleted page: a 200 here would mean a stale file answering.
 	for _, path := range []string{"/legacy/editor", "/legacy/editor/import", "/legacy/hermes"} {
 		request := httptest.NewRequest(http.MethodGet, path, nil)
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, request)
-		if recorder.Code != http.StatusOK {
-			t.Errorf("%s = %d, want 200: this page has not been ported", path, recorder.Code)
+		if recorder.Code == http.StatusOK {
+			t.Errorf("%s = 200; that page is deleted and must only redirect", path)
 		}
 	}
 

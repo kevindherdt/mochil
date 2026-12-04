@@ -39,13 +39,8 @@ test("every chip reads at 4.5:1 or better", () => {
   }
 });
 
-test("the book family reads its colour from the token instead of a hardcoded blue", () => {
-  const kinds = readFileSync(new URL("../static/kind-colors.css", import.meta.url), "utf8");
-  const rule = kinds.match(/\(\[data-kind=books\][^}]*\}/)?.[0] || "";
-  assert.match(rule, /--kind:var\(--kind-book\)/, "books should follow the palette token");
-  assert.match(rule, /--kind-ink:var\(--kind-book-ink\)/);
-  assert.doesNotMatch(kinds, /#7fb2f7/, "the old blue should be gone from the kind colours");
-});
+// The `[data-kind=books]` rule this asserted lived in kind-colors.css, which went with the retired shell; the palette
+// it pinned is now a token in card-surface.css, which the three tests above already read. Nothing left to guard.
 
 test("the read-along slot is as tall as the badge it holds", () => {
   const css = readFileSync(new URL("../static/dashboard.css", import.meta.url), "utf8");

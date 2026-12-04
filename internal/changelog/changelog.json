@@ -1,6 +1,25 @@
 {
  "entries": [
   {
+   "component": "web",
+   "version": "0.2.11",
+   "date": "2026-12-05",
+   "fixed": [
+    "A bookmark or a home-screen shortcut saved by the previous interface opens the library again. The old app kept its pages behind a #, and a library was a page of its own there, so a shortcut such as #/library/books now leads to that library's shelf instead of the page saying nothing lives there.",
+    "The web app can be installed to a home screen again. The page that makes it installable was no longer linked from the app, so a browser offered no install prompt and an added shortcut opened without a manifest; the link, the icon and the status bar colour are back.",
+    "An installed copy is called Mochil. Its manifest still carried the retired product name, so the icon on a home screen was labelled with a product that no longer exists.",
+    "The web app no longer runs without a content security policy. Every page it serves names which scripts and styles it is allowed to load, so a script injected into a page from somewhere other than the app cannot run."
+   ]
+  },
+  {
+   "component": "server",
+   "version": "0.2.11",
+   "date": "2026-12-05",
+   "fixed": [
+    "Shutting down no longer leaves the Hardcover sync working in the background: it finishes the request it had begun and then stops, instead of possibly starting another after being told to stop."
+   ]
+  },
+  {
    "component": "server",
    "version": "0.2.10",
    "date": "2026-12-04",

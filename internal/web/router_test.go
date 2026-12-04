@@ -12,17 +12,32 @@ import (
 // Import is a basic need (bringing files into a library), not the optional spreadsheet editor
 // that shares the /editor URL prefix. It must stay reachable even when a fresh install has never
 // turned the editor module on, or nothing links to it and nobody finds it.
-// Import lived in the retired shell and moved with it. It stays reachable — bringing files into a library is a basic
-// need, not the optional spreadsheet editor that shared its prefix — and it is still not gated behind that module.
+// It lives in the app at /import now, and the old /legacy/editor/import address forwards there, so both have to
+// keep working without the editor module — a redirect is the reachable answer for the old one.
 func TestEditorImportPageIsReachableWithoutTheEditorModule(t *testing.T) {
 	handler, err := NewMulti(MultiConfig{AllowOpen: true, Modules: map[string]bool{"editor": false}}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Import lives in the app at /import now, so reachability is the app's answer, not a page of its own. That route
+	// needs the built bundle, which CI does not have — skip rather than assert a build-dependent status, the same way
+	// the other /next tests do.
+	if !fileExistsInFS(staticFiles, "static/next/index.html") {
+		t.Skip("internal/web/static/next/ not built — run `npm run build` in web/ first")
+	}
 	imp := httptest.NewRecorder()
-	handler.ServeHTTP(imp, httptest.NewRequest(http.MethodGet, "/legacy/editor/import", nil))
-	if imp.Code != http.StatusOK {
-		t.Fatalf("/legacy/editor/import = %d, want 200", imp.Code)
+	handler.ServeHTTP(imp, httptest.NewRequest(http.MethodGet, "/import", nil))
+	if imp.Code == http.StatusNotFound || imp.Code == http.StatusForbidden {
+		t.Fatalf("/import = %d, want it reachable while the editor module is off", imp.Code)
+	}
+	// The retired address stays reachable too, by forwarding instead of 404ing.
+	old := httptest.NewRecorder()
+	handler.ServeHTTP(old, httptest.NewRequest(http.MethodGet, "/legacy/editor/import", nil))
+	if old.Code != http.StatusTemporaryRedirect && old.Code != http.StatusPermanentRedirect {
+		t.Fatalf("/legacy/editor/import = %d, want a redirect to /import", old.Code)
+	}
+	if loc := old.Header().Get("Location"); loc != "/import" {
+		t.Fatalf("/legacy/editor/import → %q, want /import", loc)
 	}
 }
 

@@ -48,16 +48,6 @@ const cases = [
   ["collection-rows.css", ".collection-row-cover"],
   ["document-library.css", ".document-paper"],
   ["document-library.css", ".document-open:hover .document-paper"],
-  ["editor.css", "dialog"],
-  ["editor.css", ".ed-columns-list"],
-  ["editor.css", ".ed-grid td[data-field]:hover"],
-  ["hermes.css", ".hm-voice"],
-  ["hermes.css", ".hm-side.open"],
-  ["hermes.css", ".hm-stage"],
-  ["hermes.css", ".hm-vm-mic"],
-  ["hermes.css", ".hm-vm-mic.on"],
-  ["hermes.css", ".hm-quickmenu"],
-  ["hermes.css", ".hm-memory"],
   ["login.css", "section"],
   ["login.css", ".wordmark span"],
   ["login.css", "button"],
@@ -90,18 +80,3 @@ for (const [file, selector] of cases) {
 // decoration, same glow already excluded on .hm-vm-mic itself). Unlike the cases above, this
 // selector must have an UNCONDITIONAL rule carrying the ring so the "listening" state is never
 // lost on e-ink, in addition to the eink-excluded rule carrying both layers for every other palette.
-test("hermes.css .hm-vm-mic.on keeps its listening ring unconditionally, even on the e-ink palette", async () => {
-  const css = await load("hermes.css");
-  const unconditional = css.match(/(?<!:not\(\[data-palette=eink\]\)\s)\.hm-vm-mic\.on\s*\{([^}]*)\}/);
-  assert.ok(unconditional, "expected an unconditional .hm-vm-mic.on rule");
-  assert.match(
-    unconditional[1],
-    /box-shadow:\s*0 0 0 6px/,
-    ".hm-vm-mic.on's unconditional rule must still set the crisp listening ring regardless of palette",
-  );
-  assert.doesNotMatch(
-    unconditional[1],
-    /22px/,
-    ".hm-vm-mic.on's unconditional rule must not carry the blurred decorative glow (that belongs only in the eink-excluded rule)",
-  );
-});

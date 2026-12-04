@@ -15,8 +15,8 @@
 
 /* Section accents. Each section re-points --accent at the palette-supplied token of the same
    name, so the chosen palette is untouched and only the accent shifts per section. A bare
-   :root[data-section=x] rule (0,2,0) loses to the palette blocks in theme-tokens.css (0,3,0),
-   which load after this file, so these selectors carry one extra attribute and win outright.
+   :root[data-section=x] rule (0,2,0) loses to the palette blocks in app.css (0,3,0), which
+   also set --accent, so these selectors carry one extra attribute and win outright.
    Pages that opt in set data-section; without it nothing here applies. */
 :root[data-palette][data-theme][data-section=video]{--accent:var(--accent-video)}
 :root[data-palette][data-theme][data-section=music]{--accent:var(--accent-music)}

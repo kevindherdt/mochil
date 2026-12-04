@@ -116,13 +116,22 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 			mu.Unlock()
 		}
 	})
+	m.hardcoverWorkers.Add(1)
 	go func() {
+		defer m.hardcoverWorkers.Done()
 		for {
 			var job hardcoverJob
 			select {
 			case <-m.hardcoverStop:
 				return
 			case job = <-jobs:
+			}
+			// A job can become readable at the same moment stop is signalled, and select picks randomly among
+			// ready cases. Retiring is supposed to drop new work rather than perform it, so check before doing it.
+			select {
+			case <-m.hardcoverStop:
+				return
+			default:
 			}
 			contained("hardcover sync", func() {
 				send := m.sendToHardcover
@@ -147,35 +156,39 @@ func (m *multiServer) startHardcoverSync(linksPath string) error {
 			})
 		}
 	}()
-	go contained("hardcover maintenance", func() {
-		for {
-			select {
-			case <-m.hardcoverStop:
-				return
-			case <-time.After(hardcoverTimings().maintenanceEvery):
+	m.hardcoverWorkers.Add(1)
+	go func() {
+		defer m.hardcoverWorkers.Done()
+		contained("hardcover maintenance", func() {
+			for {
+				select {
+				case <-m.hardcoverStop:
+					return
+				case <-time.After(hardcoverTimings().maintenanceEvery):
+				}
+				contained("hardcover maintenance tick", func() {
+					now := time.Now()
+					var ready []hardcoverJob
+					mu.Lock()
+					for k, job := range latest {
+						if progressDue(sent[k], true, job.progress, now) {
+							sent[k] = progressSent{at: now, fraction: job.progress}
+							delete(latest, k)
+							ready = append(ready, job)
+						}
+					}
+					mu.Unlock()
+					ready = append(ready, retries.due(now)...)
+					for _, job := range ready {
+						select {
+						case jobs <- job:
+						default:
+						}
+					}
+				})
 			}
-			contained("hardcover maintenance tick", func() {
-				now := time.Now()
-				var ready []hardcoverJob
-				mu.Lock()
-				for k, job := range latest {
-					if progressDue(sent[k], true, job.progress, now) {
-						sent[k] = progressSent{at: now, fraction: job.progress}
-						delete(latest, k)
-						ready = append(ready, job)
-					}
-				}
-				mu.Unlock()
-				ready = append(ready, retries.due(now)...)
-				for _, job := range ready {
-					select {
-					case jobs <- job:
-					default:
-					}
-				}
-			})
-		}
-	})
+		})
+	}()
 	return nil
 }
 
@@ -192,6 +205,11 @@ func (m *multiServer) stopHardcoverSync() {
 			close(m.hardcoverStop)
 		}
 		m.hardcoverEnqueue = nil
+		// Closing the channel only asks the workers to return; it does not make them have returned. The hand-over
+		// to t.TempDir's cleanup happens immediately after this call, so without the wait a job already inside
+		// sendToHardcover writes hardcover-*.json into the directory being deleted and the cleanup fails with
+		// "directory not empty" — the same flake this function exists to prevent, just narrower.
+		m.hardcoverWorkers.Wait()
 	})
 }
 

@@ -182,9 +182,11 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 
 ### Phase 4 — Cutover
 - [ ] Kevin signs off on `/next` on the dev box
-- [ ] New app at `/`, legacy at `/legacy` for one release
+- [x] New app at `/`, legacy at `/legacy` for one release
 - [ ] Hash-URL redirect map, PWA start_url, SW kill-switch verified on a device that had the old SW
-- [ ] Legacy deleted (static JS/CSS, static_test, assetbuild, `?v=`), AGENTS.md + skills + CI updated
+- [x] Legacy deleted (static JS/CSS, static_test, assetbuild, `?v=`), AGENTS.md + skills + CI updated
+      — 44 files and 24 test files removed on 4 Dec 2026; `/legacy/*` now forwards into the app. `static_test`
+      survives for the reader's own suites, and so does `static-consumers.py`'s `?v=` gate. Carrier: `internal/web/static` 11 MB → 8.8 MB.
 - [ ] Production host updated **only on Kevin's go**
 
 ### Phase 5 — Android

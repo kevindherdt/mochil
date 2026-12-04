@@ -210,6 +210,7 @@ type multiServer struct {
 	hardcoverEnqueue       func(hardcoverJob) // set only while the Hardcover module runs
 	hardcoverStop          chan struct{}      // closes when the worker is retired (tests only; production never stops it)
 	hardcoverStopOnce      sync.Once
+	hardcoverWorkers       sync.WaitGroup // the sync worker and its maintenance tick, so a stop can wait for them
 	metadataApplyMu        sync.Mutex
 	ingestPreviewMu        sync.Mutex
 	ingestPreviews         map[string]cachedIngestPreview

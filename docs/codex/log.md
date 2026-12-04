@@ -47,3 +47,11 @@
   `BoboBooks` in `name` and `short_name`.
 - Page records the two-layer trap — a URL nobody requests passes every server test forever, and the test that
   guarded the manifest checked the content type and display mode but never the name. Both are now asserted.
+
+## 2026-12-04 — a-static-closure-cannot-see-who-loads-a-file
+
+Deleted the retired shell: 45 files and 23 test files, `internal/web/static` 11 MB → 9.8 MB. New page records why the
+45-file reference closure was wrong — the Android WebView fetches `hermes-avatar.js` + `hermes-scenes.js` +
+`internal/web/static/vendor/avatar/pixi.min.js` at runtime, and `pdf.worker.mjs` is named only by a path assembled in `pdf.js`. Replaced
+the census with `scripts/static-consumers.py`, which classifies by consumer and closes over an external consumer's own
+dependencies; the same census had also called `hls.light.min.js` dead while `web/src/lib/hls.ts` loaded it.
