@@ -95,6 +95,9 @@ func (w *Writer) MoveFolder(relative, target string) error {
 	if err != nil {
 		return err
 	}
+	if err := checkName(target); err != nil {
+		return err
+	}
 	targetPath, err := w.resolve(target, false)
 	if err != nil || sourcePath == targetPath || strings.HasPrefix(targetPath, sourcePath+string(filepath.Separator)) {
 		return ErrInvalidPath

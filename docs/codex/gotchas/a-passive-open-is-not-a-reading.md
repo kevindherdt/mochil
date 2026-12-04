@@ -26,10 +26,13 @@ eight document digests), so the next pull from that device hits the fast path an
 than the server clock, precisely because device clocks drift. That guard decides whether a push carries new
 information; it cannot decide whether a position is a reading.
 
-**Still open (client half).** `push()` in `core.lua` skips only when the payload equals an in-memory
-`last_sent_position`, so after the "Mochil has a newer reading position" prompt is declined and the book is closed,
-the device re-pushes its older position over the newer one. The client needs to remember the position it declined
-for and stop pushing it until the reader actually moves.
+**The client half is the same trap from the other side.** Declining "Mochil has a newer reading position" used to
+clear nothing: `push()` in `core.lua` skips only when the payload equals `last_sent_position`, which the declined
+position never became, so closing the book re-pushed the stale position over the newer one — the same rewind as the
+first link, from a device that is already linked. The decline now records the position it kept
+(`declined_position`) and a passive push equal to it returns early; turning a page changes the payload and the push
+resumes. The field is deliberately in memory only: a fresh open asks again, which is the right time to ask.
 
-**Locked by** `TestPluginFirstLinkDoesNotRewindAnExistingPosition`: link `books/a1` at 0.62 through one digest, then
+**Locked by** `TestPluginFirstLinkDoesNotRewindAnExistingPosition` and, for the client, the Lua test "a position the
+reader declined to replace is not pushed back over it": link `books/a1` at 0.62 through one digest, then
 PUT a second digest at 0.01 with a fresh timestamp — the fraction must still be 0.62.

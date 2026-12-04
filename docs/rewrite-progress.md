@@ -196,6 +196,19 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 
 ## Slice evidence log (newest first)
 
+- **4 Dec 2026 — the deferred four, closed.** Everything the cold read left open, in one batch. (1) **KOReader,
+  client half:** declining the "newer reading position" prompt used to leave the stale position pushable, so closing
+  the book rewound it again from a device that was already linked; the decline now records the position it kept and a
+  passive push equal to it returns early until the reader turns a page (plugin 1.28.1). (2) **Annotations:** a client
+  cursor ahead of its publication's revision matched nothing, forever, because revisions restart when a publication's
+  history is rebuilt; a cursor past the end now resyncs from zero, which is idempotent, instead of staying silent
+  (`internal/annotations/store.go`). (3) **Ingest:** committing a verified import used `os.Link` as its no-clobber
+  primitive, which fails outright on filesystems without hard links (exFAT, most network shares) — those now fall back
+  to an exclusive create and copy, keeping the no-clobber guarantee (`internal/ingest/filesystem.go`). (4) **Vault
+  writer:** new page and folder names are held to the same rules Obsidian enforces (`* " \ / < > : | ? # ^ [ ]`,
+  trailing dots and spaces, reserved device names), because a name outside them is a file the vault's own index never
+  lists — and `resolve` now returns the directory it actually verified instead of the spelling that was asked for.
+  Existing names stay readable: the rules apply to names being chosen, not to names already stored.
 - **4 Dec 2026 — cold read of `796f49ae..HEAD`: three defects found, three fixed, one deferred.** The audit was
   scoped to the four commits written after the 1 Dec sweep. (1) **Player:** a retry allowance that counted failures
   for the whole session let three *recovered* blips spend the budget, so the fourth killed playback; the allowance is

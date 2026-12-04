@@ -20,7 +20,7 @@ local loader = ... or {}
 local Mochil = WidgetContainer:extend{name = "mochil", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-Mochil.release = "1.28.0"
+Mochil.release = "1.28.1"
 
 -- A paired plugin carries the address it was built with, and that address stops being the right one the moment the
 -- server moves to a domain, a new port or a new IP. Re-downloading and reinstalling the plugin on every device
@@ -889,7 +889,11 @@ function Mochil:push(interactive)
 	if not progress then return end
     local finished = self:markedFinished()
     local signature = tostring(progress) .. ":" .. string.format("%.6f", percentage or 0) .. (finished and ":finished" or "")
+    local base = tostring(progress) .. ":" .. string.format("%.6f", percentage or 0)
     if not interactive and signature == self.last_sent_position then return end
+    -- The reader looked at a newer position and chose to stay where they were. Until they turn a page, a passive
+    -- push would only overwrite the newer position with the stale one they just declined.
+    if not interactive and base == self.declined_position then return end
     local filename = self.ui.document.file and self.ui.document.file:match("([^/]+)$") or ""
     local props = self.ui.doc_props or {}
 	local timestamp = os.time()
@@ -980,9 +984,10 @@ function Mochil:pull(interactive, linked_retry)
 		self.ui.doc_settings:saveSetting("mochil_seen_at", position.updated_at or 0)
 		return
 	end
-    local go=function() if self:apply(position) then self.ui.doc_settings:saveSetting("mochil_seen_at",position.updated_at or 0) end end
+    local go=function() if self:apply(position) then self.declined_position = nil; self.ui.doc_settings:saveSetting("mochil_seen_at",position.updated_at or 0) end end
     if interactive then go(); return end
-    UIManager:show(ConfirmBox:new{text=_("Mochil has a newer reading position. Continue there?"),ok_callback=go,cancel_callback=function() self.ui.doc_settings:saveSetting("mochil_seen_at",position.updated_at or 0) end})
+    local stayed = tostring(local_progress or "") .. ":" .. string.format("%.6f", local_percentage or 0)
+    UIManager:show(ConfirmBox:new{text=_("Mochil has a newer reading position. Continue there?"),ok_callback=go,cancel_callback=function() self.declined_position = stayed; self.ui.doc_settings:saveSetting("mochil_seen_at",position.updated_at or 0) end})
 end
 
 function Mochil:onReaderReady()

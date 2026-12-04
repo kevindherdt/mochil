@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 func (e *Executor) observe(transaction Transaction) []EntryObservation {
@@ -102,12 +103,23 @@ func (e *Executor) commitEntry(entry JournalEntry) (bool, error) {
 	temporary := e.target(entry.TemporaryPath)
 	// Link is the POSIX no-clobber commit primitive here: unlike Rename it
 	// atomically fails when target already exists. Both names are below the same
-	// managed root, so they are guaranteed to share a filesystem.
+	// managed root, so they share a filesystem.
 	if err := os.Link(temporary, target); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return false, errors.New("ingest target exists; refusing to overwrite it")
 		}
-		return false, fmt.Errorf("create verified ingest target: %w", err)
+		if !hardLinksUnavailable(err) {
+			return false, fmt.Errorf("create verified ingest target: %w", err)
+		}
+		// Some filesystems have no hard links at all — exFAT, most network shares, some container overlay
+		// layouts — where linking is refused outright. Creating the target exclusively and copying keeps the
+		// same no-clobber guarantee; only the cheap deduplication is lost.
+		if err := copyExclusive(temporary, target); err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return false, errors.New("ingest target exists; refusing to overwrite it")
+			}
+			return false, fmt.Errorf("create verified ingest target: %w", err)
+		}
 	}
 	if err := syncDirectory(filepath.Dir(target)); err != nil {
 		return true, err
@@ -222,3 +234,35 @@ const (
 	managedFileMode      os.FileMode = 0o644
 	managedDirectoryMode os.FileMode = 0o755
 )
+
+// hardLinksUnavailable reports whether a link failure means this filesystem has no hard links, rather than a real
+// error. A share that simply never supported them must not fail every import in the library.
+func hardLinksUnavailable(err error) bool {
+	return errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EOPNOTSUPP) || errors.Is(err, syscall.ENOSYS) ||
+		errors.Is(err, syscall.EXDEV) || errors.Is(err, syscall.EMLINK)
+}
+
+// copyExclusive creates target only when it does not already exist, so the commit stays no-clobber without a link.
+func copyExclusive(source, target string) error {
+	input, err := os.Open(source)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, managedFileMode)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(file, input)
+	if err == nil {
+		err = file.Sync()
+	}
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(target)
+		return err
+	}
+	return nil
+}

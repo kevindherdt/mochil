@@ -3,6 +3,10 @@
 > Append-only. Format: `## [YYYY-MM-DD] action | subject`
 > Actions: create, ingest, update, lint, archive.
 
+## [2026-12-04] update | gotchas/a-passive-open-is-not-a-reading.md
+- The client half is fixed (plugin 1.28.1): a declined position is remembered and not pushed back until the reader
+  moves. In memory only, so a fresh open asks again. Locked by the Lua test in `internal/web/koreader_plugin/test/run.lua`.
+
 ## [2026-12-02] create | codex initialized
 - Scaffold: SCHEMA.md, index.md, log.md, architecture/, decisions/, gotchas/, lessons/.
 - Seed pages: architecture/overview.md, architecture/reading-state.md,
