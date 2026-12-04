@@ -278,5 +278,5 @@ func (m *multiServer) serveDocument(w http.ResponseWriter, r *http.Request) {
 		// capability instead of trusting the file.
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:")
 	}
-	http.ServeContent(w, r, filepath.Base(item.Path), item.Modified, file)
+	http.ServeContent(newStallGuard(w), r, filepath.Base(item.Path), item.Modified, file)
 }

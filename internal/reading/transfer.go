@@ -88,6 +88,12 @@ func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (
 			}
 			places[entry.key] = entry.position
 			if entry.hasHistory && len(s.data.History[entry.account][entry.key]) == 0 {
+				// The account may have been purged between the move and the undo, which deletes its
+				// History map along with everything else; recreating it here is what keeps the write
+				// below from panicking on a nil map.
+				if s.data.History[entry.account] == nil {
+					s.data.History[entry.account] = map[string][]Position{}
+				}
 				s.data.History[entry.account][entry.key] = entry.history
 			}
 			restored = true

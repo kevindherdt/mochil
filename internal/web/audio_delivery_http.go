@@ -216,5 +216,5 @@ func (m *multiServer) streamAudio(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("download") == "1" {
 		w.Header().Set("Content-Disposition", `attachment; filename*=UTF-8''`+url.PathEscape(path.Base(item.Path)))
 	}
-	http.ServeContent(w, r, path.Base(item.Path), item.Modified, file)
+	http.ServeContent(newStallGuard(w), r, path.Base(item.Path), item.Modified, file)
 }

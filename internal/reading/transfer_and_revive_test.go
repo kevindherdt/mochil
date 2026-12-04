@@ -49,6 +49,38 @@ func TestTransferGivesBackThePositionItDisplaced(t *testing.T) {
 	}
 }
 
+// The undo restores displaced history into the account's History map. When the account was cleared between the
+// move and the undo, that map is gone — and assigning into a nil map panics, which turned the editor's "undo"
+// into a 500 instead of a rollback.
+func TestUndoAfterTheAccountWasClearedDoesNotPanic(t *testing.T) {
+	store, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceKey := readingKey("from", "book")
+	destinationKey := readingKey("to", "moved")
+	store.data.Accounts["reader"] = map[string]Position{
+		sourceKey:      {LibraryID: "from", BookID: "book", Fraction: .1, Revision: 4},
+		destinationKey: {LibraryID: "to", BookID: "moved", Fraction: .9, Revision: 7},
+	}
+	store.data.History["reader"] = map[string][]Position{
+		destinationKey: {{LibraryID: "to", BookID: "moved", Fraction: .5, Revision: 2}},
+	}
+	undo, err := store.Transfer("from", "to", map[string]string{"book": "moved"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(store.data.Accounts, "reader")
+	delete(store.data.History, "reader")
+
+	if err := undo(); err != nil {
+		t.Fatalf("undo: %v", err)
+	}
+	if entries := store.data.History["reader"][destinationKey]; len(entries) != 1 || entries[0].Fraction != .5 {
+		t.Fatalf("the displaced history was not put back: %#v", entries)
+	}
+}
+
 // Chained ids (a→b, b→c) used to depend on map iteration order: the second iteration read what the first
 // had already written. Every source is now read from the snapshot taken before the move.
 func TestTransferOfChainedIDsIsOrderIndependent(t *testing.T) {

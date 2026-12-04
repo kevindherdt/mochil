@@ -13,3 +13,8 @@
 ## [2026-12-02] create | gotchas/state-a-rebuild-replaces.md
 - Harvested from commit 6138cd96: the transfer claim and the transcode seek segments.
 - One page, both halves; cites the rebuild site, the shared journal and resetTimeline.
+
+## [2026-12-04] create | gotchas/streaming-without-a-write-timeout.md
+- Found while auditing the media handlers: no WriteTimeout is what makes long downloads work, and the
+  price is a stalled peer holding a download slot or a descriptor until it gives up.
+- Page records the guard and its five call sites; `stall_guard.go` is the authority.

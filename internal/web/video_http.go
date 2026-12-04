@@ -292,7 +292,7 @@ func (m *multiServer) videoHLS(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	http.ServeContent(w, r, resource, info.ModTime(), file)
+	http.ServeContent(newStallGuard(w), r, resource, info.ModTime(), file)
 }
 
 func (m *multiServer) videoSubtitle(w http.ResponseWriter, r *http.Request) {

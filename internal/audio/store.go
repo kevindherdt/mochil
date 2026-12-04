@@ -86,9 +86,18 @@ func (s *Store) Scan() (Stats, error) {
 	}
 	info, err := os.Stat(root)
 	if err != nil || !info.IsDir() {
+		// The live catalogue is newer than the cache file — the cache write after the last scan may have
+		// failed, or the root may have vanished before it landed. Publishing the cache here would replace
+		// what this process already knows with an older snapshot and bump the version, so prefer memory and
+		// only fall back to the file when nothing has been scanned yet. The error is still returned: a scan
+		// that could not read the library did not succeed, and reporting success would hide a missing mount
+		// behind a "scanned" banner.
+		if s.Count() > 0 {
+			return Stats{Items: s.Count(), Errors: 1}, fmt.Errorf("audio library is unavailable: %s", root)
+		}
 		if cached := s.load(); len(cached) > 0 {
 			s.publish(cached)
-			return Stats{Items: len(cached), Reused: len(cached), Errors: 1}, nil
+			return Stats{Items: len(cached), Reused: len(cached), Errors: 1}, fmt.Errorf("audio library is unavailable: %s", root)
 		}
 		return Stats{}, fmt.Errorf("audio library is unavailable: %s", root)
 	}

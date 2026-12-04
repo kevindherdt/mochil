@@ -208,7 +208,7 @@ func (m *multiServer) androidPairingPage(w http.ResponseWriter, r *http.Request)
 		if name, ok := m.androidPairings.approve(code, r.FormValue("approval"), m.readingAccount(r)); ok {
 			data["Device"] = name
 		} else {
-			data["Message"] = "That approval expired. Enter the code again."
+			data["Message"] = "That code is no longer valid, or this account already has the maximum of 16 paired devices. Enter a new code, or remove a device first."
 			status = http.StatusBadRequest
 		}
 	} else {
