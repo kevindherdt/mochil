@@ -89,13 +89,11 @@ func (a *sessionAuth) setupPage(w http.ResponseWriter, r *http.Request, status i
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
-	csrf, ok := randomToken(24)
+	csrf, ok := a.issueBoundLoginToken(w, r)
 	if !ok {
 		http.Error(w, "Could not prepare the first-run page", http.StatusServiceUnavailable)
 		return
 	}
-	a.rememberLoginToken(csrf)
-	bindLoginToken(w, r, csrf)
 	w.WriteHeader(status)
 	_ = setupPageTemplate.Execute(w, map[string]string{"Message": message, "CSRF": csrf})
 }

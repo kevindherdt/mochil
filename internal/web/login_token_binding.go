@@ -16,6 +16,25 @@ func bindLoginToken(w http.ResponseWriter, r *http.Request, token string) {
 	http.SetCookie(w, &http.Cookie{Name: loginTokenCookieName, Value: token, Path: "/", HttpOnly: true, Secure: requestIsHTTPS(r), SameSite: http.SameSiteStrictMode, MaxAge: int(loginTokenLifetime.Seconds())})
 }
 
+// issueBoundLoginToken mints the token a fresh form is rendered with, and re-binds the one this browser already
+// holds when it is still unspent. Rendering used to mint unconditionally: any second render of the same page — a
+// prefetch, a reload, a restored tab — replaced the cookie while the form on screen kept the older token, and the
+// sign-in died with "That sign-in page expired". Firefox loads the login document once more as an image, which is
+// how a plain visit to /login bricked every Firefox sign-in.
+func (a *sessionAuth) issueBoundLoginToken(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if cookie, err := r.Cookie(loginTokenCookieName); err == nil && a.loginTokenLive(cookie.Value) {
+		bindLoginToken(w, r, cookie.Value)
+		return cookie.Value, true
+	}
+	token, ok := randomToken(24)
+	if !ok {
+		return "", false
+	}
+	a.rememberLoginToken(token)
+	bindLoginToken(w, r, token)
+	return token, true
+}
+
 // consumeBoundLoginToken accepts a form token only from the browser it was issued to, and spends it either way.
 func (a *sessionAuth) consumeBoundLoginToken(r *http.Request, token string) bool {
 	valid := a.consumeLoginToken(token)
