@@ -116,6 +116,12 @@ export function VideoPlayback({
     positionSeconds > RESUME_THRESHOLD_S && (durationSeconds === 0 || positionSeconds < durationSeconds - RESUME_END_GUARD_S)
       ? positionSeconds
       : 0;
+  // The position to open at is captured once. `positionSeconds` is live: it is the saved progress, and this
+  // player writes progress every few seconds, so a refetch of the detail query hands back a new value. Reading
+  // the prop directly put it in the source effect's dependencies, and every such change tore the stream down
+  // and re-attached at the saved position — mid-film, without resuming. The screen does not mount this
+  // component until the detail has loaded, so the first value is the real one.
+  const openAtRef = useRef(openAt);
 
   const playlist = useMemo(() => {
     if (streamUrl !== undefined) return undefined;
@@ -136,9 +142,10 @@ export function VideoPlayback({
     // rather than seek back to a stale switch position.
     const carry = switchAt.current;
     switchAt.current = undefined;
-    const startAt = carry?.at ?? openAt;
+    const startAt = carry?.at ?? openAtRef.current;
     let hls: HlsInstance | undefined;
     let cancelled = false;
+    let networkRetries = 0;
 
     async function attach() {
       const element = videoRef.current;
@@ -166,7 +173,17 @@ export function VideoPlayback({
           hls.on(Hls.Events.ERROR, (_event, data) => {
             if (data.fatal !== true) return;
             if (data.type === "networkError") {
-              hls?.loadSource(playlist!);
+              // Bounded: a manifest 404, an offline client or an expired session fails again the instant it is
+              // retried, so reloading without a limit is a request loop against our own server that never
+              // reaches the error message.
+              if (networkRetries >= 3) {
+                setError("Playback stopped. Try again.");
+                return;
+              }
+              networkRetries += 1;
+              window.setTimeout(() => {
+                if (!cancelled) hls?.loadSource(playlist!);
+              }, 500 * 2 ** (networkRetries - 1));
               return;
             }
             setError("Playback stopped. Try again.");
@@ -189,7 +206,7 @@ export function VideoPlayback({
       cancelled = true;
       hls?.destroy();
     };
-  }, [playlist, streamUrl, openAt]);
+  }, [playlist, streamUrl]);
 
   // ---- media events drive the chrome --------------------------------------------------------------------------
   useEffect(() => {
@@ -229,7 +246,10 @@ export function VideoPlayback({
     if (video === null) return;
 
     function write(force: boolean) {
-      const element = videoRef.current;
+      // `video`, not `videoRef.current`: React detaches refs before it runs this effect's cleanup, so on unmount
+      // the ref is already null and the final save silently did nothing — the last few seconds of the film were
+      // lost every time someone left the player.
+      const element = video;
       if (element === null || element.currentTime === 0 || !Number.isFinite(element.duration)) return;
       if (!force && Math.abs(element.currentTime - reported.current) < 1) return;
       reported.current = element.currentTime;
@@ -292,7 +312,10 @@ export function VideoPlayback({
       const track = tracks[i];
       if (track === undefined) continue;
       const index = track.id === "" ? Number.NaN : Number(track.id);
-      track.mode = index === subtitleIndex ? "showing" : "disabled";
+      // "hidden", not "showing": the visible cues are drawn by useActiveCues, which sets the chosen track to
+      // hidden and paints them itself so the size and position settings apply. This effect runs again after
+      // every audio switch (ready flips) and setting "showing" here drew every cue twice.
+      track.mode = index === subtitleIndex ? "hidden" : "disabled";
     }
   }, [subtitleIndex, subtitleTracks, ready]);
 

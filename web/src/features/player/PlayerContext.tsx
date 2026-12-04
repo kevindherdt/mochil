@@ -224,6 +224,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         src={track?.streamUrl}
         onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
         onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
+        // The event handlers, not only the isPlaying effect: the OS pauses on a media key, a headset button or a
+        // call, and none of that reaches togglePlay. On error nothing else clears the state either, so a stream
+        // that 404s used to leave the transport showing "pause" over silence.
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onError={() => setIsPlaying(false)}
         onEnded={advance}
         style={{ display: "none" }}
       />
