@@ -94,11 +94,15 @@ jobs:
             sleep 1
           done
           [ "$code" = 200 ] || { echo "server never became healthy"; docker logs layout-gate; exit 1; }
-          token=$(curl -s http://127.0.0.1:18199/setup | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -1)
+          # The form token is bound to a SameSite=Strict cookie (login CSRF), so the POST must carry the cookie
+          # the GET set — curl needs telling, a browser does not.
+          jar=$(mktemp)
+          token=$(curl -s -c "$jar" http://127.0.0.1:18199/setup | sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' | head -1)
           [ -n "$token" ] || { echo "setup page had no csrf token"; exit 1; }
-          curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18199/setup \
+          code=$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18199/setup \
             --data-urlencode "csrf=$token" --data-urlencode "username=layout-gate" \
-            --data-urlencode "password=a long enough password" --data-urlencode "confirm=a long enough password"
+            --data-urlencode "password=a long enough password" --data-urlencode "confirm=a long enough password")
+          [ "$code" = 303 ] || { echo "creating the first account returned $code, want 303"; docker logs layout-gate; exit 1; }
       - name: Run the layout gate in Chromium, Firefox and WebKit
         env:
           MOCHIL_BASE_URL: http://127.0.0.1:18199
@@ -152,6 +156,11 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-jammy
+    # The image's home is owned by uid 1001 and the job runs as root, so Firefox refuses to launch: "$HOME is
+    # /github/home which is owned by uid 1001". Chromium does not care, so the job dies on the firefox gallery
+    # alone, two milliseconds per shot — which reads like a rendering bug rather than a harness one.
+    env:
+      HOME: /root
     defaults:
       run:
         working-directory: web
