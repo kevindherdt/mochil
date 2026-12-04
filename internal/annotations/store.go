@@ -59,6 +59,12 @@ func (s *Store) List(account, libraryID, bookID string, since int64) Result {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	publication := s.data.Accounts[account][publicationKey(libraryID, bookID)]
+	// A cursor from the future cannot be honoured. Revision numbers are per publication and start again when its
+	// history is rebuilt (a re-import, an account restored from an export), so a client still holding the old
+	// maximum would never see another change for that book. Re-sending everything is idempotent; silence is not.
+	if since > publication.Revision || since < 0 {
+		since = 0
+	}
 	items := make([]Annotation, 0, len(publication.Items))
 	for _, item := range publication.Items {
 		if item.Revision > since {

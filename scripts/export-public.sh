@@ -90,7 +90,7 @@ echo "copied $copied paths into $dest"
 # the android app module's build files, and docs the README links to). So the allowlist has to
 # agree with the tree: every tracked file either ships or is named as private here.
 private_paths=(
-  'hindsight/' 'artifacts/' '.ornith-proposals/' '.qwen-proposals/' '.claude/' '.impeccable/'
+  'artifacts/' '.ornith-proposals/' '.qwen-proposals/' '.claude/' '.impeccable/'
   'android/.signing/' 'android/local.properties' 'android/.maestro/' 'keystore.properties'
   'config/' 'docs/' 'tools/' 'notes/' 'media/' 'packaging/' 'references/'
   'dogfood-output-2026-11-07/' 'chatgpt-audit.md' 'android-perf-audit.md' 'AGENTS.md'

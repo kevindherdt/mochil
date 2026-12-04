@@ -22,6 +22,8 @@ var (
 	ErrConflict    = errors.New("vault page changed since it was opened")
 	ErrExists      = errors.New("vault entry already exists")
 	ErrInvalidPath = errors.New("invalid vault path")
+	// A name the vault cannot address: distinct from a path outside it, because the reader can fix this one.
+	ErrInvalidName = errors.New("vault name has characters the vault cannot address")
 )
 
 const MaximumPageBytes = 8 << 20
@@ -55,6 +57,9 @@ func Revision(content []byte) string {
 func (w *Writer) CreateFolder(relative string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if err := checkName(relative); err != nil {
+		return err
+	}
 	path, err := w.resolve(relative, false)
 	if err != nil {
 		return err
@@ -73,6 +78,9 @@ func (w *Writer) CreatePage(relative string, content []byte) (string, error) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if err := checkName(relative); err != nil {
+		return "", err
+	}
 	path, err := w.resolve(relative, true)
 	if err != nil {
 		return "", err
@@ -167,6 +175,9 @@ func (w *Writer) MovePage(relative, target, expectedRevision string) error {
 	if err != nil {
 		return err
 	}
+	if err := checkName(target); err != nil {
+		return err
+	}
 	targetPath, err := w.resolve(target, true)
 	if err != nil || sourcePath == targetPath {
 		return ErrInvalidPath
@@ -251,7 +262,42 @@ func (w *Writer) resolve(relative string, markdown bool) (string, error) {
 	if err != nil || (parent != w.root && !strings.HasPrefix(parent, w.root+string(filepath.Separator))) {
 		return "", ErrInvalidPath
 	}
-	return resolved, nil
+	// Return the directory that was actually verified, not the spelling that was asked for: the confinement check
+	// above is only meaningful for the path the caller then opens.
+	return filepath.Join(parent, filepath.Base(resolved)), nil
+}
+
+// checkName holds new names to the rules Obsidian itself enforces. A name outside them is a file the vault's own
+// index will never list, and on a network share or Windows client it cannot exist at all; the attachment path
+// already rewrites this set, so accepting it here only created notes the rest of the vault could not address.
+func checkName(relative string) error {
+	clean := filepath.Clean(filepath.FromSlash(strings.TrimSpace(relative)))
+	for _, part := range strings.Split(clean, string(filepath.Separator)) {
+		if part == "" || part == ".." || part == "." {
+			return ErrInvalidPath // where the path points, not what a name is
+		}
+		if strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") || strings.ContainsAny(part, `\:*?"<>|#^[]`) {
+			return ErrInvalidName
+		}
+		for _, character := range part {
+			if character < 0x20 || character == 0x7f {
+				return ErrInvalidName
+			}
+		}
+		// Windows reserves the device name before the *first* dot: `CON.tar.md` is `CON` as far as it is concerned.
+		if reservedNames[strings.ToUpper(strings.SplitN(part, ".", 2)[0])] {
+			return ErrInvalidName
+		}
+	}
+	return nil
+}
+
+// Device names Windows reserves regardless of extension; a vault synced to a phone or a Windows machine cannot
+// hold them, so refusing them here keeps the vault portable.
+var reservedNames = map[string]bool{
+	"CON": true, "PRN": true, "AUX": true, "NUL": true,
+	"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true, "COM6": true, "COM7": true, "COM8": true, "COM9": true,
+	"LPT1": true, "LPT2": true, "LPT3": true, "LPT4": true, "LPT5": true, "LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true,
 }
 
 func readPage(path string) ([]byte, fs.FileMode, error) {

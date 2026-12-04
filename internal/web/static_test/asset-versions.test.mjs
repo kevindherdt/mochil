@@ -28,10 +28,11 @@ function references() {
 
 test("every versioned stylesheet is recorded, and recorded at its current contents", () => {
   const found = references();
-  // Twelve, not twenty: the legacy shell that carried most of these references is gone, and what is left is the
-  // handful of pages that have not been ported (editor, import, chat) plus the reader. The guard is here to catch the
-  // scan looking in the wrong place, so it tracks what the tree actually holds rather than a remembered number.
-  assert.ok(found.size > 8, "the scan found almost no stylesheets; it is not looking where it thinks");
+  // Six: the retired shell carried every other reference, and all that is left is the reader, the sign-in page and
+  // Not-found. The guard exists to catch the scan looking in the wrong place, so it tracks what the tree actually
+  // holds rather than a remembered number — it was left at twelve when the shell was deleted and fired on an empty
+  // scan instead.
+  assert.ok(found.size >= 6, "the scan found almost no stylesheets; it is not looking where it thinks");
 
   if (process.env.RECORD_ASSET_VERSIONS === "1") {
     const lock = {};

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 func (e *Executor) observe(transaction Transaction) []EntryObservation {
@@ -102,20 +103,50 @@ func (e *Executor) commitEntry(entry JournalEntry) (bool, error) {
 	temporary := e.target(entry.TemporaryPath)
 	// Link is the POSIX no-clobber commit primitive here: unlike Rename it
 	// atomically fails when target already exists. Both names are below the same
-	// managed root, so they are guaranteed to share a filesystem.
+	// managed root, so they share a filesystem.
+	moved := false
 	if err := os.Link(temporary, target); err != nil {
 		if errors.Is(err, os.ErrExist) {
-			return false, errors.New("ingest target exists; refusing to overwrite it")
+			return false, errTargetExists
 		}
-		return false, fmt.Errorf("create verified ingest target: %w", err)
+		if !hardLinksUnavailable(err) {
+			return false, fmt.Errorf("create verified ingest target: %w", err)
+		}
+		// Some filesystems have no hard links at all — exFAT, most network shares, some container overlay
+		// layouts — where linking is refused outright. The temporary is already complete and synced, so
+		// publishing it with a rename never exposes a partial file at the final path: a crash before the
+		// rename leaves only a temporary, which recovery already cleans up or resumes.
+		if err := publishByRename(temporary, target); err != nil {
+			return false, err
+		}
+		moved = true
 	}
 	if err := syncDirectory(filepath.Dir(target)); err != nil {
 		return true, err
 	}
-	if err := os.Remove(temporary); err != nil {
-		return true, err
+	if !moved {
+		if err := os.Remove(temporary); err != nil {
+			return true, err
+		}
 	}
 	return true, syncDirectory(filepath.Dir(temporary))
+}
+
+// publishByRename moves a complete, synced temporary onto a target that must not already exist. The existence check
+// and the rename cannot be one atomic step without hard links, so in principle a second writer of the same target
+// could slip in between; the executor commits one entry at a time and a target name comes from the item's own
+// identity, so the only candidate is a second import of the same book, which the journal serialises.
+func publishByRename(temporary, target string) error {
+	switch _, err := os.Lstat(target); {
+	case err == nil:
+		return errTargetExists
+	case !errors.Is(err, os.ErrNotExist):
+		return fmt.Errorf("check verified ingest target: %w", err)
+	}
+	if err := os.Rename(temporary, target); err != nil {
+		return fmt.Errorf("publish verified ingest target: %w", err)
+	}
+	return nil
 }
 
 func (e *Executor) resolveSource(relative string) (string, os.FileInfo, error) {
@@ -222,3 +253,13 @@ const (
 	managedFileMode      os.FileMode = 0o644
 	managedDirectoryMode os.FileMode = 0o755
 )
+
+// errTargetExists is the one answer to "an import found its target already there", whichever commit primitive asked.
+var errTargetExists = errors.New("ingest target exists; refusing to overwrite it")
+
+// hardLinksUnavailable reports whether a link failure means this filesystem has no hard links, rather than a real
+// error. A share that simply never supported them must not fail every import in the library.
+func hardLinksUnavailable(err error) bool {
+	return errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EOPNOTSUPP) || errors.Is(err, syscall.ENOSYS) ||
+		errors.Is(err, syscall.EXDEV) || errors.Is(err, syscall.EMLINK)
+}

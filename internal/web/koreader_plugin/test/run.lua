@@ -84,6 +84,35 @@ test("pulling a newer position moves the reader there", function()
     eq(H.events[1].args[1], "/body/DocFragment[7]/p[1]")
 end)
 
+test("a position the reader declined to replace is not pushed back over it", function()
+    local plugin, ui = H.newPlugin()
+    local puts = function()
+        local n = 0
+        for _, request in ipairs(H.requests) do if request.method == "PUT" then n = n + 1 end end
+        return n
+    end
+    H.respond = function(req)
+        if req.method == "GET" then return 200, H.encode{position = {koreader_locator = "/body/DocFragment[7]/p[1]", updated_at = 50, fraction = 0.6}} end
+        return 200, H.encode{saved = true, linked = true}
+    end
+    plugin:pull(false)
+    local prompt = H.shown[#H.shown]
+    assert(prompt and prompt.cancel_callback, "the reader was not offered the newer position")
+    prompt.cancel_callback()
+    plugin:push(false)
+    eq(puts(), 0, "the declined position was pushed over the newer one")
+    -- turning a page makes the position theirs again
+    local place, placeFraction = ui.rolling.getLastProgress, ui.rolling.getLastPercent
+    ui.rolling.getLastProgress = function() return "/body/DocFragment[4]/p[1]" end
+    ui.rolling.getLastPercent = function() return 0.3 end
+    plugin:push(false)
+    eq(puts(), 1, "a real read was not pushed")
+    -- Going back to the place they declined is a move too: the guard must not outlive the push that ended it.
+    ui.rolling.getLastProgress, ui.rolling.getLastPercent = place, placeFraction
+    plugin:push(false)
+    eq(puts(), 2, "returning to the declined place was swallowed")
+end)
+
 test("a highlight deleted elsewhere is removed through KOReader's own annotation list", function()
     local removed
     local plugin, ui, settings = H.newPlugin()

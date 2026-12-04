@@ -70,8 +70,14 @@ func (m *multiServer) serveNextFile(w http.ResponseWriter, r *http.Request, name
 		return
 	}
 	if name == "static/next/index.html" {
-		// The one file whose own name never changes, so it must never be cached — every deploy needs
-		// a fresh index.html to pick up the new, content-hashed asset filenames it links to.
+		// The app carries one inline script — the fragment-to-path rewrite that keeps an old "#/library"
+		// bookmark working — so index.html goes through the same policy builder as every other page the server
+		// answers, with its hash computed from the bytes actually served. Without this the SPA was the only page
+		// in the app with no policy at all, which is backwards: it is the page every session loads.
+		//
+		// Assets under assets/ are JS, CSS and fonts, never a document, so they carry no policy. index.html is
+		// the only file here whose name never changes, so it also must never be cached.
+		w.Header().Set("Content-Security-Policy", documentPolicy(inlineScriptHashes(string(asset.data)), policyOptions{}))
 		w.Header().Set("Cache-Control", "no-store")
 	} else if strings.HasPrefix(name, "static/next/assets/") {
 		// Files under assets/ are named by Vite with a content hash; the name changes when the content
