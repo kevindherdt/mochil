@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"mochil/internal/jobs"
@@ -19,6 +20,15 @@ type Generator struct {
 	root, command string
 	maxBytes      int64
 	pool          *jobs.Pool
+
+	// total is what the .jpg files in root occupy, maintained as files land and are evicted. Without it
+	// every finished image job walked the whole cache directory — a 512 MB cache of ~320 px previews
+	// holds tens of thousands of files, and scrubbing a timeline issues a burst of them.
+	evictMu sync.Mutex
+	total   int64
+	// seeded records whether total came from a successful walk; a failed walk leaves the next eviction
+	// to measure again rather than trusting a zero.
+	seeded bool
 }
 
 func NewGenerator(root, command string, maxBytes int64, workers int) (*Generator, error) {
@@ -35,7 +45,9 @@ func NewGenerator(root, command string, maxBytes int64, workers int) (*Generator
 	if err = os.MkdirAll(root, 0o750); err != nil {
 		return nil, err
 	}
-	return &Generator{root: root, command: resolved, maxBytes: maxBytes, pool: jobs.New(workers, 64)}, nil
+	generator := &Generator{root: root, command: resolved, maxBytes: maxBytes, pool: jobs.New(workers, 64)}
+	generator.total, generator.seeded = generator.measure()
+	return generator, nil
 }
 func (g *Generator) Image(file *os.File, key string, args ...string) (string, error) {
 	if file == nil || key == "" {
@@ -71,7 +83,11 @@ func (g *Generator) Image(file *os.File, key string, args ...string) (string, er
 			_ = os.Remove(temporary)
 			return renameErr
 		}
-		g.evict(target)
+		if got, statErr := os.Stat(target); statErr == nil {
+			g.evict(target, got.Size())
+		} else {
+			g.evict(target, 0)
+		}
 		return nil
 	})
 	if err != nil {
@@ -81,9 +97,37 @@ func (g *Generator) Image(file *os.File, key string, args ...string) (string, er
 }
 
 func (g *Generator) Close() { g.pool.Close() }
-func (g *Generator) evict(keep string) {
+
+// measure totals the .jpg files in the cache root. It is the only place that reads the directory in the
+// steady state: once at startup, and again only when the running total says the cap was crossed.
+func (g *Generator) measure() (int64, bool) {
 	entries, err := os.ReadDir(g.root)
 	if err != nil {
+		return 0, false
+	}
+	var total int64
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".jpg" {
+			continue
+		}
+		if info, e := entry.Info(); e == nil {
+			total += info.Size()
+		}
+	}
+	return total, true
+}
+
+// evict accounts for a newly written file and, only if the cache is over its cap, walks it once to
+// delete the oldest entries down to a low-water mark. Evicting to the mark rather than to the cap is
+// what keeps a burst of previews from walking the directory on every frame.
+func (g *Generator) evict(keep string, added int64) {
+	g.evictMu.Lock()
+	defer g.evictMu.Unlock()
+	if !g.seeded {
+		g.total, g.seeded = g.measure()
+	}
+	g.total += added
+	if g.total <= g.maxBytes {
 		return
 	}
 	type cached struct {
@@ -91,7 +135,11 @@ func (g *Generator) evict(keep string) {
 		size     int64
 		modified time.Time
 	}
-	files := []cached{}
+	entries, err := os.ReadDir(g.root)
+	if err != nil {
+		return
+	}
+	files := make([]cached, 0, len(entries))
 	var total int64
 	for _, entry := range entries {
 		if entry.IsDir() || filepath.Ext(entry.Name()) != ".jpg" {
@@ -104,19 +152,22 @@ func (g *Generator) evict(keep string) {
 		files = append(files, cached{filepath.Join(g.root, entry.Name()), info.Size(), info.ModTime()})
 		total += info.Size()
 	}
+	// The walk is authoritative: it also absorbs files another process added or removed.
+	g.total = total
 	if total <= g.maxBytes {
 		return
 	}
+	lowWater := g.maxBytes - g.maxBytes/10
 	sort.Slice(files, func(i, j int) bool { return files[i].modified.Before(files[j].modified) })
 	for _, file := range files {
-		if total <= g.maxBytes {
+		if g.total <= lowWater {
 			break
 		}
 		if file.path == keep {
 			continue
 		}
 		if os.Remove(file.path) == nil {
-			total -= file.size
+			g.total -= file.size
 		}
 	}
 }

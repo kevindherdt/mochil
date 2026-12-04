@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kdhmedia.mochil.catalogue.PublicationOpener
@@ -40,7 +41,11 @@ data class OpdsState(
     val message: String? = null,
 )
 
-class OpdsViewModel(
+// @JvmOverloads is load-bearing: OpdsScreen builds this with viewModel(), whose factory reflects for
+// exactly (Application). Kotlin emits no such constructor for a class with further defaulted parameters
+// unless it is annotated, and the failure is a crash the first time the OPDS screen opens — which is how
+// this was found. The contract test now lists this class so the shape cannot silently regress again.
+class OpdsViewModel @JvmOverloads constructor(
     application: Application,
     // The page fetch is a seam so a test can hold one page open and prove the newest navigation still wins.
     private val pageLoader: suspend (OpdsConnection, String?, String?) -> OpdsPage = { connection, url, query ->
@@ -49,41 +54,60 @@ class OpdsViewModel(
     // Read-side seam for the same reason: navigating needs the connection list, and a test can supply one without the
     // device keystore the real store is encrypted with.
     private val connections: () -> List<OpdsConnection> = { OpdsConnectionStore(application).list() },
+    // Where the saved connections are read. Decrypting them touches the device keystore, which is not main-thread work;
+    // a test passes an unconfined dispatcher to keep the load synchronous.
+    private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) : AndroidViewModel(application) {
     private val store by lazy { OpdsConnectionStore(application) }
     private val opener = PublicationOpener(application)
     private val artworkRepository = OpdsArtworkRepository(application)
     private val loadingArtwork = mutableSetOf<String>()
     private var loadJob: Job? = null
-    private val mutableState = MutableStateFlow(OpdsState(connections = connections()))
+    private val mutableState = MutableStateFlow(OpdsState())
     val state = mutableState.asStateFlow()
 
     init {
-        connections().firstOrNull()?.let { select(it.id) }
+        // Reading the list decrypts it with the keystore, and this constructor runs on the main thread when the screen
+        // opens. The screen starts empty and fills in; a keystore that cannot answer leaves it empty rather than crashing.
+        viewModelScope.launch {
+            val saved = runCatching { withContext(ioDispatcher) { connections() } }.getOrDefault(emptyList())
+            mutableState.update { it.copy(connections = saved) }
+            saved.firstOrNull()?.let { select(it.id) }
+        }
     }
 
     fun add(name: String, url: String, username: String, password: String) {
-        runCatching { store.put(name, url, username, password) }
-            .onSuccess { connection ->
-                mutableState.value = mutableState.value.copy(connections = store.list(), message = null)
-                select(connection.id)
-            }
-            .onFailure { mutableState.value = mutableState.value.copy(message = it.message ?: "Could not save this OPDS catalogue.") }
+        // The store encrypts with the device keystore, so writing it and re-reading the list happen off the main
+        // thread: this view model used to do both inline on whatever thread the screen's click arrived on.
+        viewModelScope.launch {
+            runCatching { withContext(ioDispatcher) { store.put(name, url, username, password) to store.list() } }
+                .onSuccess { (connection, saved) ->
+                    mutableState.update { it.copy(connections = saved, message = null) }
+                    select(connection.id)
+                }
+                .onFailure { failure -> mutableState.update { it.copy(message = failure.message ?: "Could not save this OPDS catalogue.") } }
+        }
     }
 
     fun update(connection: OpdsConnection, name: String, url: String, username: String, password: String) {
-        runCatching { store.update(connection.id, name, url, username, password) }
-            .onSuccess { updated ->
-                mutableState.value = mutableState.value.copy(connections = store.list(), message = "${updated.name} updated.")
-                select(updated.id)
-            }
-            .onFailure { mutableState.value = mutableState.value.copy(message = it.message ?: "Could not update this OPDS catalogue.") }
+        viewModelScope.launch {
+            runCatching { withContext(ioDispatcher) { store.update(connection.id, name, url, username, password) to store.list() } }
+                .onSuccess { (updated, saved) ->
+                    mutableState.update { it.copy(connections = saved, message = "${updated.name} updated.") }
+                    select(updated.id)
+                }
+                .onFailure { failure -> mutableState.update { it.copy(message = failure.message ?: "Could not update this OPDS catalogue.") } }
+        }
     }
 
     fun remove(connection: OpdsConnection) {
-        runCatching { store.remove(connection.id) }
-            .onSuccess { mutableState.value = OpdsState(connections = store.list(), message = "${connection.name} removed. Downloaded books are unchanged.") }
-            .onFailure { mutableState.value = mutableState.value.copy(message = it.message ?: "Could not remove this OPDS catalogue.") }
+        viewModelScope.launch {
+            runCatching { withContext(ioDispatcher) { store.remove(connection.id) to store.list() } }
+                .onSuccess { (_, saved) ->
+                    mutableState.value = OpdsState(connections = saved, message = "${connection.name} removed. Downloaded books are unchanged.")
+                }
+                .onFailure { failure -> mutableState.update { it.copy(message = failure.message ?: "Could not remove this OPDS catalogue.") } }
+        }
     }
 
     fun select(id: String) = load(id, null, emptyList(), append = false)
@@ -121,7 +145,7 @@ class OpdsViewModel(
     private fun open(connection: OpdsConnection, item: SourceItem) {
         val url = item.acquisitionUrl ?: return
         if (item.id in mutableState.value.openingIds) return
-        mutableState.value = mutableState.value.copy(openingIds = mutableState.value.openingIds + item.id, message = null)
+        mutableState.update { it.copy(openingIds = it.openingIds + item.id, message = null) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { download(connection, item, url) } }
                 .onSuccess { file ->
@@ -129,9 +153,9 @@ class OpdsViewModel(
                     val remoteID = item.id.ifBlank { item.acquisitionUrl.orEmpty() }
                     val intent = opener.prepareFile(file, item.mediaType, item.title, "opds:${connection.id}:$remoteID", format).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     getApplication<Application>().startActivity(intent)
-                    mutableState.value = mutableState.value.copy(openingIds = mutableState.value.openingIds - item.id)
+                    mutableState.update { it.copy(openingIds = it.openingIds - item.id) }
                 }
-                .onFailure { failure -> mutableState.value = mutableState.value.copy(openingIds = mutableState.value.openingIds - item.id, message = failure.message ?: "Could not open this publication.") }
+                .onFailure { failure -> mutableState.update { it.copy(openingIds = it.openingIds - item.id, message = failure.message ?: "Could not open this publication.") } }
         }
     }
 
@@ -142,34 +166,36 @@ class OpdsViewModel(
         if (url in mutableState.value.artwork || !loadingArtwork.add(url)) return
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { artworkRepository.load(connection, url) } }
-                .onSuccess { file -> mutableState.value = mutableState.value.copy(artwork = mutableState.value.artwork + (url to file.toURI().toString())) }
+                .onSuccess { file -> mutableState.update { it.copy(artwork = it.artwork + (url to file.toURI().toString())) } }
             loadingArtwork.remove(url)
         }
     }
 
     private fun load(id: String, url: String?, stack: List<String>, append: Boolean, query: String? = null) {
-        val connection = connections().firstOrNull { it.id == id } ?: return
+        // From the state the constructor already read off the main thread. Re-reading the store here decrypted every
+        // saved connection again on the main thread on every tap -- open, folder, search, back and load-more alike.
+        val connection = mutableState.value.connections.firstOrNull { it.id == id } ?: return
         // The newest navigation wins. A page still arriving used to swallow the next tap outright, so on a slow feed a
         // folder row, the search button and the Back arrow all looked dead until the request finished (Back even
         // reported that it had handled the press). Cancel the older load and let the newer intent own the state.
         loadJob?.cancel()
         // Record where this load is going as it starts, not only when it lands: Back must be able to leave a folder
         // that is still loading instead of finding an empty stack and closing the whole OPDS screen.
-        mutableState.value = mutableState.value.copy(selectedId = id, loading = true, message = null, backStack = stack)
+        mutableState.update { it.copy(selectedId = id, loading = true, message = null, backStack = stack) }
         loadJob = viewModelScope.launch {
             val result = runCatching { withContext(Dispatchers.IO) { pageLoader(connection, url, query) } }
             // A cancelled load is not a failure: the state already belongs to whatever replaced it.
             if (!isActive) return@launch
-            result.onSuccess { page -> mutableState.value = mutableState.value.copy(
-                pageTitle = page.title, items = if (append) (mutableState.value.items + page.items).distinctBy(SourceItem::id) else page.items,
-                currentUrl = if (append) mutableState.value.currentUrl else url ?: connection.catalogueUrl,
+            result.onSuccess { page -> mutableState.update { it.copy(
+                pageTitle = page.title, items = if (append) (it.items + page.items).distinctBy(SourceItem::id) else page.items,
+                currentUrl = if (append) it.currentUrl else url ?: connection.catalogueUrl,
                 backStack = stack, nextUrl = page.nextUrl, searchAvailable = page.searchAvailable, loading = false,
-            ) }
-                .onFailure { failure -> mutableState.value = mutableState.value.copy(loading = false, message = failure.message ?: "Could not load this OPDS catalogue.") }
+            ) } }
+                .onFailure { failure -> mutableState.update { it.copy(loading = false, message = failure.message ?: "Could not load this OPDS catalogue.") } }
         }
     }
 
-    private fun selected() = mutableState.value.selectedId?.let { id -> connections().firstOrNull { it.id == id } }
+    private fun selected() = mutableState.value.connections.firstOrNull { it.id == mutableState.value.selectedId }
 
     private fun download(connection: OpdsConnection, item: SourceItem, initialUrl: String): File {
         val origin = validatedHttps(connection.catalogueUrl)
@@ -226,16 +252,20 @@ internal fun opdsTarget(store: PublicationDownloadStore, connectionId: String, i
         opdsBookId(item), item.title, format, identity = item.id.ifBlank { item.acquisitionUrl.orEmpty() },
     )
 
-internal fun recordOpdsDownload(context: android.content.Context, connectionId: String, item: SourceItem, file: File, format: String): File {
+internal fun recordOpdsDownload(
+    context: android.content.Context, connectionId: String, item: SourceItem, file: File, format: String,
+    downloads: PublicationDownloadStore = PublicationDownloadStore(context),
+): File {
     val libraryId = "opds:$connectionId"
     val bookId = opdsBookId(item)
     val book = BookSummary(bookId, libraryId, item.title, item.authors, "", null, format, item.mediaType, "", "", file.length())
-    val downloads = PublicationDownloadStore(context)
     val previous = downloads.find(libraryId, bookId)
     val location = DownloadLocationStore(context)
     val externalUri = if (location.shouldMirror(previous?.externalUri)) location.mirror(file, "${item.title}.$format", item.mediaType) else previous?.externalUri
     if (externalUri != null && externalUri != previous?.externalUri) location.delete(previous?.externalUri)
-    downloads.record(book, file, externalUri)
+    // The bytes are on disk but the index would not take them: say so, as PublicationOpener does, instead of
+    // reporting a download that vanishes from the offline shelf after a restart.
+    if (!downloads.record(book, file, externalUri)) throw java.io.IOException("The downloaded book could not be added to the offline library.")
     return file
 }
 

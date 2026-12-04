@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -144,11 +143,6 @@ func Open(path string, client *http.Client) (*Store, error) {
 		}
 	}
 	return s, nil
-}
-func (s *Store) Version() uint64 {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.version
 }
 func (s *Store) Feeds() []Feed {
 	s.mu.RLock()
@@ -411,26 +405,10 @@ func (s *Store) fetch(ctx context.Context, current Feed) (Feed, error) {
 }
 
 func (s *Store) saveLocked() error {
-	if s.path == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".podcasts-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = json.NewEncoder(temporary).Encode(dataFile{1, s.feeds}); err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
+	return statefile.Write(s.path, statefile.WriteOptions{
+		Prefix:  ".podcasts-*",
+		DirPerm: 0o750,
+	}, func(writer *os.File) error {
+		return json.NewEncoder(writer).Encode(dataFile{1, s.feeds})
+	})
 }

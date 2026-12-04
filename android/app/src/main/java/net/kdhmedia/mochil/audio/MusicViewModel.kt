@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -32,7 +33,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         grouping = runCatching { MusicGrouping.valueOf(preferences.getString("grouping", MusicGrouping.Discover.name)!!) }.getOrDefault(MusicGrouping.Discover),
         layout = if (layouts.isList()) MusicLayout.List else MusicLayout.Covers,
     ))
-    private val layoutListener = layouts.listen { list -> mutableState.value = mutableState.value.copy(layout = if (list) MusicLayout.List else MusicLayout.Covers) }
+    private val layoutListener = layouts.listen { list -> mutableState.update { it.copy(layout = if (list) MusicLayout.List else MusicLayout.Covers) } }
     val state: StateFlow<MusicState> = mutableState.asStateFlow()
 
     private val favorites by lazy {
@@ -96,7 +97,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setLayout(layout: MusicLayout) {
         layouts.setList(layout == MusicLayout.List)
-        mutableState.value = mutableState.value.copy(layout = layout)
+        mutableState.update { it.copy(layout = layout) }
     }
 
     fun refreshOfflineDownloads() {
@@ -129,8 +130,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         contentRequests.launch {
             val grouping = if (current.selectedArtist != null) MusicGrouping.Albums else current.grouping
             runCatching { repository.groupTracks(current.libraryId, grouping, group, current.selectedArtist) }
-                .onSuccess { tracks -> if (contentRequests.isCurrent(generation)) mutableState.value = mutableState.value.copy(tracks = tracks, loading = false) }
-                .onFailure { if (it !is CancellationException && contentRequests.isCurrent(generation)) mutableState.value = mutableState.value.copy(loading = false, error = "Could not open this music group.") }
+                .onSuccess { tracks -> if (contentRequests.isCurrent(generation)) mutableState.update { it.copy(tracks = tracks, loading = false) } }
+                .onFailure { if (it !is CancellationException && contentRequests.isCurrent(generation)) mutableState.update { it.copy(loading = false, error = "Could not open this music group.") } }
         }
     }
 
@@ -192,20 +193,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun artworkUrl(group: AudioGroup) = credential?.let { client.artworkUrl(it, group) }.orEmpty()
 
     fun setDownloadedOnly(enabled: Boolean) {
-        mutableState.value = mutableState.value.copy(
+        mutableState.update { it.copy(
             downloadedOnly = enabled,
             favoritesOnly = false,
-            error = if (enabled) null else mutableState.value.error,
+            error = if (enabled) null else it.error,
             loading = false,
-        )
+        ) }
     }
 
     fun setFavoritesOnly(enabled: Boolean) {
-        mutableState.value = mutableState.value.copy(favoritesOnly = enabled, downloadedOnly = false, loading = false, error = null)
+        mutableState.update { it.copy(favoritesOnly = enabled, downloadedOnly = false, loading = false, error = null) }
     }
 
     fun showAllTracks() {
-        mutableState.value = mutableState.value.copy(downloadedOnly = false, favoritesOnly = false)
+        mutableState.update { it.copy(downloadedOnly = false, favoritesOnly = false) }
     }
 
     fun toggleFavorite(track: AudioTrack) {
@@ -227,19 +228,19 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             }
             refreshOfflineDownloads()
             if (!libraryVisits.isCurrent(visit) || mutableState.value.libraryId != libraryId) return@launch
-            mutableState.value = mutableState.value.copy(
+            mutableState.update { it.copy(
                 downloadingId = null,
                 downloadMessage = result.exceptionOrNull()?.message,
-            )
+            ) }
             if (result.isSuccess) notifyAction(if (result.getOrDefault(false)) "Available offline." else "Removed offline download.")
         }
     }
 
     fun notifyAction(message: String) {
-        mutableState.value = mutableState.value.copy(actionMessage = message)
+        mutableState.update { it.copy(actionMessage = message) }
         viewModelScope.launch {
             delay(2_600)
-            if (mutableState.value.actionMessage == message) mutableState.value = mutableState.value.copy(actionMessage = null)
+            if (mutableState.value.actionMessage == message) mutableState.update { it.copy(actionMessage = null) }
         }
     }
 
@@ -260,7 +261,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 notifyAction("This $label is already available offline.")
                 return@launch
             }
-            mutableState.value = mutableState.value.copy(batchDownloadCompleted = 0, batchDownloadTotal = pending.size, batchDownloadLabel = label, downloadMessage = null)
+            mutableState.update { it.copy(batchDownloadCompleted = 0, batchDownloadTotal = pending.size, batchDownloadLabel = label, downloadMessage = null) }
             val result = withContext(Dispatchers.IO) { downloadCoordinator.downloadBatch(saved, pending) { completed, track ->
                 withContext(Dispatchers.Main.immediate) {
                     if (libraryVisits.isCurrent(visit)) {
@@ -271,12 +272,12 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             } }
             refreshOfflineDownloads()
             if (!libraryVisits.isCurrent(visit) || mutableState.value.libraryId != libraryId) return@launch
-            mutableState.value = mutableState.value.copy(
+            mutableState.update { it.copy(
                 batchDownloadCompleted = 0,
                 batchDownloadTotal = 0,
                 batchDownloadLabel = "",
                 downloadMessage = result.failure?.message,
-            )
+            ) }
             if (result.failure == null) notifyAction("Downloaded ${result.completed} ${if (result.completed == 1) "track" else "tracks"}.")
         }
     }
@@ -293,22 +294,22 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 notifyAction("This $label has no offline downloads.")
                 return@launch
             }
-            mutableState.value = mutableState.value.copy(batchDownloadCompleted = 0, batchDownloadTotal = downloaded.size, batchDownloadLabel = label, downloadMessage = null)
+            mutableState.update { it.copy(batchDownloadCompleted = 0, batchDownloadTotal = downloaded.size, batchDownloadLabel = label, downloadMessage = null) }
             val result = withContext(Dispatchers.IO) { downloadCoordinator.removeBatch(downloaded) { completed, _ ->
                 withContext(Dispatchers.Main.immediate) {
                     if (libraryVisits.isCurrent(visit)) {
-                        mutableState.value = mutableState.value.copy(batchDownloadCompleted = completed)
+                        mutableState.update { it.copy(batchDownloadCompleted = completed) }
                     }
                 }
             } }
             refreshOfflineDownloads()
             if (!libraryVisits.isCurrent(visit) || mutableState.value.libraryId != libraryId) return@launch
-            mutableState.value = mutableState.value.copy(
+            mutableState.update { it.copy(
                 batchDownloadCompleted = 0,
                 batchDownloadTotal = 0,
                 batchDownloadLabel = "",
                 downloadMessage = result.failure?.message,
-            )
+            ) }
             if (result.failure == null) notifyAction("Removed ${result.completed} offline ${if (result.completed == 1) "track" else "tracks"}.")
         }
     }
@@ -321,7 +322,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             throw cancelled
         } catch (_: Exception) {
             if (libraryVisits.isCurrent(visit)) {
-                mutableState.value = mutableState.value.copy(downloadMessage = "Could not check offline downloads. Check storage access and try again.")
+                mutableState.update { it.copy(downloadMessage = "Could not check offline downloads. Check storage access and try again.") }
             }
             null
         } finally {
@@ -337,7 +338,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         contentRequests.launch {
             runCatching { repository.artistTracks(current.libraryId, artist) }
                 .onSuccess { tracks -> if (contentRequests.isCurrent(generation)) onReady(if (shuffle) tracks.shuffled() else tracks) }
-                .onFailure { if (it !is CancellationException && contentRequests.isCurrent(generation)) mutableState.value = mutableState.value.copy(error = "Could not prepare this artist.") }
+                .onFailure { if (it !is CancellationException && contentRequests.isCurrent(generation)) mutableState.update { it.copy(error = "Could not prepare this artist.") } }
         }
     }
 
@@ -348,8 +349,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         val repository = catalogue ?: return showUnavailableMusic()
         contentRequests.launch {
             runCatching { repository.artistAlbums(current.libraryId, artist) }
-                .onSuccess { albums -> if (contentRequests.isCurrent(generation)) mutableState.value = mutableState.value.copy(artistAlbums = albums, loading = false) }
-                .onFailure { if (it !is CancellationException && contentRequests.isCurrent(generation)) mutableState.value = mutableState.value.copy(loading = false, error = "Could not load this artist's albums.") }
+                .onSuccess { albums -> if (contentRequests.isCurrent(generation)) mutableState.update { it.copy(artistAlbums = albums, loading = false) } }
+                .onFailure { if (it !is CancellationException && contentRequests.isCurrent(generation)) mutableState.update { it.copy(loading = false, error = "Could not load this artist's albums.") } }
         }
     }
 
@@ -480,7 +481,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         if (failure is CancellationException || !contentRequests.isCurrent(generation)) return
         if ((failure as? AudioClientException)?.status == 401) {
             net.kdhmedia.mochil.auth.DeviceSessionEvents.expired()
-            mutableState.value = mutableState.value.copy(loading = false, loadingMore = false, error = "This device connection expired. Sign in again.")
+            mutableState.update { it.copy(loading = false, loadingMore = false, error = "This device connection expired. Sign in again.") }
             return
         }
         val current = mutableState.value

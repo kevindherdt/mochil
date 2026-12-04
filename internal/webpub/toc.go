@@ -54,7 +54,7 @@ func ncxTOC(file *zip.File, document string, files map[string]*zip.File) []Link 
 	convert = func(points []point) []Link {
 		var out []Link
 		for _, p := range points {
-			link := Link{Title: strings.TrimSpace(p.Label.Text), Href: tocHref(document, p.Content.Src, files), Children: convert(p.Children)}
+			link := Link{Title: strings.TrimSpace(p.Label.Text), Href: manifestHref(tocHref(document, p.Content.Src, files)), Children: convert(p.Children)}
 			if link.Href != "" || len(link.Children) > 0 {
 				out = append(out, link)
 			}

@@ -26,10 +26,16 @@ func TestBuildKeepsAnEncodedHashInAChapterName(t *testing.T) {
 	if len(manifest.ReadingOrder) != 2 {
 		t.Fatalf("reading order: %+v", manifest.ReadingOrder)
 	}
-	if got := manifest.ReadingOrder[0].Href; got != "OEBPS/text/chapter#1.xhtml" {
-		t.Fatalf("href = %q, want %q: an encoded # belongs to the file name", got, "OEBPS/text/chapter#1.xhtml")
+	// The manifest emits the escaped form: the reader resolves hrefs with `new URL(href, base)`, where a
+	// literal "#" starts a fragment and the chapter is fetched from a path that does not exist. The
+	// archive lookup below stays on the decoded name — that is where the "#" really belongs.
+	if got := manifest.ReadingOrder[0].Href; got != "OEBPS/text/chapter%231.xhtml" {
+		t.Fatalf("href = %q, want the escaped %q", got, "OEBPS/text/chapter%231.xhtml")
 	}
-	if size := manifest.sizes["OEBPS/text/chapter#1.xhtml"]; size == 0 {
+	// The size is filed under the href the manifest publishes, not the archive path: Positions() looks it up by
+	// the published href, so a decoded key here made every escaped chapter one position long. The archive path
+	// stays where the "#" belongs — in the zip entry the bytes are read from.
+	if size := manifest.sizes[manifest.ReadingOrder[0].Href]; size == 0 {
 		t.Fatalf("chapter was not matched to its archive entry; sizes = %v", manifest.sizes)
 	}
 }
@@ -59,13 +65,16 @@ func TestOverlayResolvesEncodedHashesInChapterAndAudioNames(t *testing.T) {
 	if len(overlay.Chapters) != 1 {
 		t.Fatalf("chapters = %+v, want the narrated chapter", overlay.Chapters)
 	}
-	if got := overlay.Chapters[0].Href; got != "OEBPS/text/chapter#1.xhtml" {
-		t.Fatalf("chapter href = %q, want %q: an encoded # belongs to the file name", got, "OEBPS/text/chapter#1.xhtml")
+	// Escaped, to match the reading order the client looks the chapter up in: the two are compared as
+	// strings, so an unescaped overlay href would silently stop matching its chapter.
+	if got := overlay.Chapters[0].Href; got != "OEBPS/text/chapter%231.xhtml" {
+		t.Fatalf("chapter href = %q, want the escaped %q", got, "OEBPS/text/chapter%231.xhtml")
 	}
 	if clips := overlay.Chapters[0].Clips; len(clips) != 1 || clips[0][0] != "p1" {
 		t.Fatalf("clips = %v, want the clip that plays track#2.mp3", clips)
 	}
-	if len(overlay.Audio) != 1 || overlay.Audio[0] != "OEBPS/audio/track#2.mp3" {
+	// Audio is a URL the player fetches, so it is escaped too — a literal "#" there truncates the path.
+	if len(overlay.Audio) != 1 || overlay.Audio[0] != "OEBPS/audio/track%232.mp3" {
 		t.Fatalf("audio = %v", overlay.Audio)
 	}
 	manifest, err := Build(bytes.NewReader(data), int64(len(data)))

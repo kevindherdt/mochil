@@ -91,36 +91,14 @@ func (s *JournalStore) Save(journal Journal) error {
 	if err := validateJournal(journal); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".ingest-journal-*.tmp")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = temporary.Chmod(0o600); err == nil {
-		err = statefile.EncodeJSON(temporary, maximumJournalBytes, journal, true)
-	}
-	if err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	if err := os.Rename(name, s.path); err != nil {
-		return err
-	}
-	directory, err := os.Open(filepath.Dir(s.path))
-	if err != nil {
-		return err
-	}
-	defer directory.Close()
-	return directory.Sync()
+	// The helper syncs the directory as well, which is what the hand-written close-and-fsync
+	// below it used to do separately.
+	return statefile.WriteJSONBounded(s.path, journal, maximumJournalBytes, statefile.WriteOptions{
+		Prefix:   ".ingest-journal-*.tmp",
+		DirPerm:  0o700,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 func loadJournal(path string) (Journal, error) {
@@ -194,6 +172,14 @@ func ValidManagedPath(value string) bool { return safeJournalPath(value) }
 func safeJournalPath(value string) bool {
 	if value == "" || len(value) > 2048 || filepath.IsAbs(value) || strings.ContainsRune(value, '\x00') || strings.ContainsRune(value, '\\') {
 		return false
+	}
+	// A whole-path cap is not enough: the filesystem limits each component (255 bytes), and a target whose
+	// folder name was under 2048 but over 255 passed preview and plan and then failed at commit — after the
+	// batch had copied every file into staging, so the rollback cost the whole copy.
+	for _, component := range strings.Split(filepath.ToSlash(value), "/") {
+		if len(component) > maximumPathComponentBytes {
+			return false
+		}
 	}
 	clean := filepath.ToSlash(filepath.Clean(value))
 	return clean != "." && clean != ".." && !strings.HasPrefix(clean, "../") && clean == filepath.ToSlash(value)

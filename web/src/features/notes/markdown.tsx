@@ -285,6 +285,162 @@ function WikiLink({ page, label, context }: { page: VaultPage | null; label: str
 const tableRow = /^\s*\|(.+)\|\s*$/;
 const tableDivider = /^\s*\|?[\s:-]*-[\s|:-]*\|?\s*$/;
 
+// Markdown lists are the one block that cannot be read line-by-line, which is exactly how a wrapped item used
+// to break: `1. Verhit … / "   in porties, …"` became item + paragraph + a NEW `<ol>`, so a three-step recipe
+// printed "1. 1. 1.". An item therefore owns its continuation lines (indented or lazy), its nested lists, and
+// keeps the source's own number. Read as a small recursive parser instead of a per-line scan.
+const LIST_MARKER = /^(\s*)([-*+]|\d{1,9}[.)])(\s+)(.*)$/;
+
+interface MarkdownList {
+  ordered: boolean;
+  start: number;
+  items: MarkdownItem[];
+}
+
+interface MarkdownItem {
+  text: string;
+  checked: boolean | null;
+  children: MarkdownList[];
+}
+
+/** Columns of leading whitespace, with a tab counted as four so indentation comparisons hold. */
+function indentOf(line: string): number {
+  const leading = /^[ \t]*/.exec(line)?.[0] ?? "";
+  let columns = 0;
+  for (const character of leading) columns += character === "\t" ? 4 : 1;
+  return columns;
+}
+
+/** A line that opens a different block, so it ends an open list item rather than continuing it. */
+function opensOtherBlock(line: string): boolean {
+  return /^\s*(#{1,6}\s|```|>|\|)/.test(line) || /^\s*([-*_])\s*\1\s*\1[\s-*_]*$/.test(line);
+}
+
+function parseList(lines: string[], from: number): { list: MarkdownList; next: number } {
+  const opening = LIST_MARKER.exec(lines[from] ?? "");
+  if (opening === null) return { list: { ordered: false, start: 1, items: [] }, next: from + 1 };
+  const base = indentOf(opening[1] ?? "");
+  const ordered = !/^[-*+]$/.test(opening[2] ?? "");
+  const numbered = ordered ? Number.parseInt(opening[2] ?? "1", 10) : 1;
+  const list: MarkdownList = { ordered, start: Number.isNaN(numbered) ? 1 : numbered, items: [] };
+  let i = from;
+
+  while (i < lines.length) {
+    const marker = LIST_MARKER.exec(lines[i] ?? "");
+    if (marker === null || indentOf(marker[1] ?? "") !== base) break;
+    // A bullet after numbers (or the reverse) is a new list, not more items of this one.
+    if (/^[-*+]$/.test(marker[2] ?? "") === ordered) break;
+
+    const contentColumn = (marker[1] ?? "").length + (marker[2] ?? "").length + (marker[3] ?? "").length;
+    const parts: string[] = [marker[4] ?? ""];
+    const children: MarkdownList[] = [];
+    let endList = false;
+    i += 1;
+
+    while (i < lines.length) {
+      const line = lines[i] ?? "";
+      const nested = LIST_MARKER.exec(line);
+      const indent = indentOf(line);
+
+      if (line.trim() === "") {
+        // A blank line either separates items of this list or ends it — the next real line decides.
+        let peek = i + 1;
+        while (peek < lines.length && (lines[peek] ?? "").trim() === "") peek += 1;
+        const nextLine = lines[peek] ?? "";
+        const nextMarker = LIST_MARKER.exec(nextLine);
+        const nextIndent = indentOf(nextLine);
+        if (nextMarker !== null && nextIndent === base) {
+          i = peek;
+          break;
+        }
+        // A sub-list after a blank line still belongs to the open item (Obsidian's "loose" list).
+        if (nextMarker !== null && nextIndent > base) {
+          const child = parseList(lines, peek);
+          children.push(child.list);
+          i = child.next;
+          continue;
+        }
+        if (peek < lines.length && nextMarker === null && nextIndent >= contentColumn && !opensOtherBlock(nextLine)) {
+          parts.push(nextLine.trim());
+          i = peek + 1;
+          continue;
+        }
+        endList = true;
+        i = peek;
+        break;
+      }
+
+      if (nested !== null) {
+        if (indentOf(nested[1] ?? "") > base) {
+          const child = parseList(lines, i);
+          children.push(child.list);
+          i = child.next;
+          continue;
+        }
+        break;
+      }
+
+      if (opensOtherBlock(line) && indent <= base) {
+        endList = true;
+        break;
+      }
+
+      // Lazy continuation: the item's sentence, hard-wrapped in the source.
+      parts.push(line.trim());
+      i += 1;
+    }
+
+    const text = parts.join(" ").replace(/\s+/g, " ").trim();
+    const task = /^\[([ xX])\]\s*(.*)$/.exec(text);
+    list.items.push(
+      task === null
+        ? { text, checked: null, children }
+        : { text: task[2] ?? "", checked: (task[1] ?? " ") !== " ", children },
+    );
+    if (endList) break;
+  }
+
+  return { list, next: i };
+}
+
+const LIST_STYLE = { margin: "0 0 var(--space-12)", paddingLeft: "var(--space-24)" } as const;
+
+function renderList(list: MarkdownList, context: MarkdownContext, key: string): ReactNode {
+  const items = list.items.map((item, itemIndex) => {
+    const itemKey = `${key}-${itemIndex}`;
+    const body: ReactNode[] = [
+      item.checked === null ? (
+        renderInline(item.text, context, itemKey)
+      ) : (
+        <label key="task" style={{ display: "flex", gap: "var(--space-8)", alignItems: "baseline" }}>
+          <input type="checkbox" checked={item.checked} readOnly aria-label="Task" />
+          <span style={{ textDecoration: item.checked ? "line-through" : "none", opacity: item.checked ? 0.7 : 1 }}>
+            {renderInline(item.text, context, itemKey)}
+          </span>
+        </label>
+      ),
+      ...item.children.map((child, childIndex) => renderList(child, context, `${itemKey}-${childIndex}`)),
+    ];
+    return (
+      <li
+        key={itemKey}
+        style={{ marginBottom: "var(--space-4)", listStyle: item.checked === null ? undefined : "none" }}
+      >
+        {body}
+      </li>
+    );
+  });
+  return list.ordered ? (
+    <ol key={key} start={list.start === 1 ? undefined : list.start} style={LIST_STYLE}>
+      {items}
+    </ol>
+  ) : (
+    <ul key={key} style={LIST_STYLE}>
+      {items}
+    </ul>
+  );
+}
+
 /** Renders a note. A component rather than a bare function so this module exports components only (the
  *  react-refresh rule) and callers write `<Markdown source={text} context={ctx} />`. */
 export function Markdown({ source, context }: { source: string; context: MarkdownContext }) {
@@ -453,42 +609,11 @@ export function Markdown({ source, context }: { source: string; context: Markdow
     const ordered = line.match(/^(\s*)\d+[.)]\s+(.*)$/);
     if (unordered !== null || ordered !== null) {
       flush();
-      const bulleted = unordered !== null;
-      const items: string[] = [];
-      while (i < lines.length) {
-        const candidate = lines[i] ?? "";
-        const match = bulleted ? candidate.match(/^(\s*)[-*+]\s+(.*)$/) : candidate.match(/^(\s*)\d+[.)]\s+(.*)$/);
-        if (match === null) break;
-        items.push(match[2] ?? "");
-        i += 1;
-      }
-      i -= 1;
-      const key = `l${blocks.length}`;
-      const ListTag = bulleted ? "ul" : "ol";
-      blocks.push(
-        <ListTag key={key} style={{ margin: "0 0 var(--space-12)", paddingLeft: "var(--space-24)" }}>
-          {items.map((item, itemIndex) => {
-            const task = item.match(/^\[([ xX])\]\s*(.*)$/);
-            if (task !== null) {
-              return (
-                <li key={`${key}-${itemIndex}`} style={{ marginBottom: "var(--space-4)", listStyle: "none" }}>
-                  <label style={{ display: "flex", gap: "var(--space-8)", alignItems: "baseline" }}>
-                    <input type="checkbox" checked={task[1] !== " "} readOnly aria-label="Task" />
-                    <span style={{ textDecoration: task[1] === " " ? "none" : "line-through", opacity: task[1] === " " ? 1 : 0.7 }}>
-                      {renderInline(task[2] ?? "", context, `${key}-${itemIndex}`)}
-                    </span>
-                  </label>
-                </li>
-              );
-            }
-            return (
-              <li key={`${key}-${itemIndex}`} style={{ marginBottom: "var(--space-4)" }}>
-                {renderInline(item, context, `${key}-${itemIndex}`)}
-              </li>
-            );
-          })}
-        </ListTag>,
-      );
+      // parseList owns the whole list: continuation lines, nesting and the source's numbering.
+      const parsed = parseList(lines, i);
+      blocks.push(renderList(parsed.list, context, `l${blocks.length}`));
+      // The outer loop steps by one, so land on the last line the list consumed.
+      i = parsed.next - 1;
       continue;
     }
 

@@ -440,30 +440,13 @@ func (s *Store) loadCache() cacheFile {
 }
 
 func (s *Store) saveCache(c cacheFile) error {
-	dir := filepath.Dir(s.cache)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".mochil-cache-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer os.Remove(name)
-	if err = statefile.EncodeJSON(tmp, statefile.MaximumCatalogueBytes, c, true); err == nil {
-		err = tmp.Sync()
-	}
-	if closeErr := tmp.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	if err = os.Rename(name, s.cache); err != nil {
-		_ = os.Remove(s.cache)
-		err = os.Rename(name, s.cache)
-	}
-	return err
+	// No retry that deletes the live cache: if the rename fails, the old catalogue is still
+	// good and the caller should hear about it rather than lose both copies.
+	return statefile.WriteJSONBounded(s.cache, c, statefile.MaximumCatalogueBytes, statefile.WriteOptions{
+		Prefix:  ".mochil-cache-*",
+		DirPerm: 0o755,
+		Indent:  "  ",
+	})
 }
 
 func readPublication(path, rel string, info os.FileInfo) (Book, error) {

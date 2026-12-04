@@ -841,6 +841,13 @@ export function EditorScreen() {
 
     const book = books[cursor.row];
     const field = columns[cursor.col]?.field;
+    // The match cell opens the candidates dialog on a click; the keyboard needs the same way in, or the column that
+    // answers "is this even the same book" is a mouse-only control in a grid that is otherwise all keys.
+    if ((event.key === "Enter" || event.key === "F2") && book !== undefined && columns[cursor.col]?.id === "match") {
+      event.preventDefault();
+      setMatchFor(book);
+      return;
+    }
     if ((event.key === "Enter" || event.key === "F2") && book !== undefined && field !== undefined) {
       event.preventDefault();
       if (editable.includes(field)) startEditing(book, field);

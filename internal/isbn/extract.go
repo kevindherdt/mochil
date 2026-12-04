@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"mochil/internal/epubread"
 )
@@ -131,14 +132,18 @@ func (f *finder) scan(text string, copyrightDoc bool) {
 	}
 	runes := []rune(text)
 	var hits []hit
+	// Rune offsets are advanced from the previous match instead of recounted from the start of the text:
+	// converting text[:span[0]] per candidate made a long page full of numbers quadratic.
+	runeOffset, byteOffset := 0, 0
 	for _, span := range candidatePattern.FindAllStringIndex(text, -1) {
+		runeOffset += utf8.RuneCountInString(text[byteOffset:span[0]])
+		byteOffset = span[0]
 		raw := text[span[0]:span[1]]
 		isbn, ok := normalizeRun(raw)
 		if !ok {
 			continue
 		}
-		start := len([]rune(text[:span[0]]))
-		hits = append(hits, hit{isbn, start, start + len([]rune(raw))})
+		hits = append(hits, hit{isbn, runeOffset, runeOffset + utf8.RuneCountInString(raw)})
 	}
 	for index, h := range hits {
 		window := string(runes[max(0, h.start-windowRunes):min(len(runes), h.end+windowRunes)])

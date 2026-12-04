@@ -139,9 +139,9 @@ func TestABookAlreadyInProgressIsAnnouncedOncePerRun(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got := waitForShelf(t, recorder, 1)
+	waitForShelf(t, recorder, 1)
 	time.Sleep(1500 * time.Millisecond)
-	if got = recorder.got(); len(got) != 1 {
+	if got := recorder.got(); len(got) != 1 {
 		t.Fatalf("shelf writes = %d, want one even after three page turns", len(got))
 	}
 }

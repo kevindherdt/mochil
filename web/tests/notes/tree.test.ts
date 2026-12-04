@@ -3,7 +3,17 @@
 // goes wrong, so it gets a test rather than a hope: numeric-aware date folders, case-insensitive names, and
 // folders before notes at every level.
 import { describe, expect, it } from "vitest";
-import { buildTree, countNotes, noteName } from "../../src/features/notes/tree";
+import {
+  buildTree,
+  canMoveFolder,
+  countNotes,
+  folderOf,
+  isInside,
+  joinPath,
+  noteName,
+  parentFolder,
+  renamedPath,
+} from "../../src/features/notes/tree";
 import type { VaultPage } from "../../src/features/notes/api/vault";
 
 const page = (path: string): VaultPage => ({
@@ -56,5 +66,36 @@ describe("buildTree", () => {
     );
     expect(countNotes(tree)).toBe(4);
     expect(countNotes(tree.folders[0] as never)).toBe(3);
+  });
+});
+
+describe("vault paths", () => {
+  it("splits a path into its folder and keeps the root as \"\"", () => {
+    expect(folderOf("HOME.md")).toBe("");
+    expect(folderOf("Personal/Reference/Kitchen/stew.md")).toBe("Personal/Reference/Kitchen");
+    expect(joinPath("", "HOME.md")).toBe("HOME.md");
+    expect(joinPath("Personal", "People.md")).toBe("Personal/People.md");
+    expect(parentFolder("Personal/Reference")).toBe("Personal");
+    expect(parentFolder("Personal")).toBe("");
+  });
+
+  it("knows when a path is inside another, which is what stops a folder being dropped into itself", () => {
+    expect(isInside("Personal/Reference", "Personal")).toBe(true);
+    expect(isInside("Personal", "Personal")).toBe(true);
+    expect(isInside("PersonalBackup", "Personal")).toBe(false);
+    expect(isInside("anything", "")).toBe(true);
+    expect(canMoveFolder("Personal/Reference", "Work")).toBe(true);
+    expect(canMoveFolder("Personal/Reference", "Personal")).toBe(true);
+    expect(canMoveFolder("Personal/Reference", "Personal/Reference/Science")).toBe(false);
+    expect(canMoveFolder("Personal/Reference", "Personal/Reference")).toBe(false);
+  });
+
+  it("renames in place and never lets a typed slash grow a new folder", () => {
+    expect(renamedPath("Personal/stew.md", "Stoofvlees", true)).toBe("Personal/Stoofvlees.md");
+    expect(renamedPath("Personal/stew.md", "Stoofvlees.md", true)).toBe("Personal/Stoofvlees.md");
+    expect(renamedPath("Personal/Kitchen", " Recipes ", false)).toBe("Personal/Recipes");
+    expect(renamedPath("Personal/Kitchen", "a/b", false)).toBe("Personal/a-b");
+    expect(renamedPath("Personal/stew.md", "stew", true)).toBeUndefined();
+    expect(renamedPath("Personal/stew.md", "   ", true)).toBeUndefined();
   });
 });

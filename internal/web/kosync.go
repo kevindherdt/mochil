@@ -14,7 +14,6 @@ import (
 	"math"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -56,9 +55,16 @@ type koSyncData struct {
 type koSyncStore struct {
 	path              string
 	allowRegistration bool
-	mu                sync.RWMutex
-	data              koSyncData
-	onProgress        func(string, koSyncProgress)
+	// reserved reports a name that belongs to a Mochil account. Open registration must not hand it out: whoever
+	// registers it first holds the KOSync key for that person's reading positions.
+	reserved   func(username string) bool
+	mu         sync.RWMutex
+	data       koSyncData
+	onProgress func(string, koSyncProgress)
+	// accountActive reports whether a Mochil account by this name exists and may still sign in. This store
+	// authorises on its own key hash, so a disabled account would otherwise keep syncing: the key outlives the
+	// account it belongs to, and an administrator's disable has to mean something to the device holding it.
+	accountActive func(username string) (exists, active bool)
 	// newerProgress may substitute a newer position recorded elsewhere, such
 	// as the web reader, for what the client asked about.
 	newerProgress func(username, document string, stored koSyncProgress, hasStored bool) (koSyncProgress, bool)
@@ -104,13 +110,26 @@ func (s *koSyncStore) koSyncAttempt(address, username string, failed, check bool
 	}
 	if expired {
 		if len(s.failures) >= koSyncFailureTable {
+			// Make room, and make sure it is made: a full table used to drop the attempt on the floor
+			// (`return false` with nothing recorded), which left the key permanently below the limit.
+			// Varying the username fills 4096 keys in one burst, so that was a way to guess a key forever.
+			// Expired entries go first; if none have expired, the oldest attempt does.
 			for old, value := range s.failures {
 				if now.Sub(value.started) >= koSyncFailureWindow {
 					delete(s.failures, old)
 				}
 			}
-			if len(s.failures) >= koSyncFailureTable {
-				return false
+			for len(s.failures) >= koSyncFailureTable {
+				oldestKey, oldestStart := "", now
+				for candidate, value := range s.failures {
+					if oldestKey == "" || value.started.Before(oldestStart) {
+						oldestKey, oldestStart = candidate, value.started
+					}
+				}
+				if oldestKey == "" {
+					break
+				}
+				delete(s.failures, oldestKey)
 			}
 		}
 		attempt = loginAttempts{started: now}
@@ -244,41 +263,22 @@ func (s *koSyncStore) authenticate(r *http.Request) (string, bool) {
 	user := s.data.Users[username]
 	s.mu.RUnlock()
 	ok := user != nil && authenticateKoSyncUser(user, key)
+	if ok && s.accountActive != nil {
+		if exists, active := s.accountActive(username); exists && !active {
+			ok = false
+		}
+	}
 	s.koSyncAttempt(address, username, !ok, false)
 	return username, ok
 }
 
 func (s *koSyncStore) saveLocked() error {
-	if s.path == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".kosync-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return err
-	}
-	encoder := json.NewEncoder(temporary)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(s.data); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
+	return statefile.WriteJSON(s.path, s.data, statefile.WriteOptions{
+		Prefix:   ".kosync-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 func koSyncJSON(w http.ResponseWriter, status int, value any) {
@@ -326,7 +326,8 @@ func (s *koSyncStore) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.data.Users[request.Username] != nil {
+	if s.data.Users[request.Username] != nil || (s.reserved != nil && s.reserved(request.Username)) {
+		// The same answer for both, so registration cannot be used to find out which accounts exist.
 		koSyncJSON(w, http.StatusPaymentRequired, map[string]string{"message": "Username is already registered"})
 		return
 	}
@@ -385,9 +386,9 @@ func (s *koSyncStore) getProgress(w http.ResponseWriter, r *http.Request) {
 		koSyncJSON(w, http.StatusBadRequest, map[string]string{"message": "Invalid document"})
 		return
 	}
-	s.mu.RLock()
-	progress, exists := s.data.Users[username].Progress[document]
-	s.mu.RUnlock()
+	// Through progress() rather than the map: authenticate releases the lock, and an account deleted between the
+	// two used to leave this dereferencing a nil user while the request was already authorised.
+	progress, exists := s.progress(username, document)
 	if s.newerProgress != nil {
 		if newer, ok := s.newerProgress(username, document, progress, exists); ok {
 			koSyncJSON(w, http.StatusOK, newer)
@@ -432,3 +433,27 @@ func (s *koSyncStore) latestProgressAmong(username string, documents []string) (
 	}
 	return latest, found
 }
+
+// deleteUser removes a KOSync user and every position stored under it. Deleting a Mochil account used to leave its
+// KOSync key (and reading history) behind, so the old credential kept working and the name could be re-registered with
+// the previous owner's progress attached.
+func (s *koSyncStore) deleteUser(username string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous, existed := s.data.Users[username]
+	if !existed {
+		return nil
+	}
+	delete(s.data.Users, username)
+	if err := s.saveLocked(); err != nil {
+		s.data.Users[username] = previous
+		return err
+	}
+	return nil
+}
+
+// revokeKey used to empty a user's stored key on a password reset, keeping the positions. That stopped the old
+// credential but left the account unable to sync at all: the name stays reserved to its Mochil account, so it can
+// neither register again (createUser answers "already registered") nor be re-keyed by ensureUser, which only runs for
+// the configured user at startup. A reset now re-derives the key from the new password with ensureUser, which keeps
+// the positions and stops the old key at the same time.

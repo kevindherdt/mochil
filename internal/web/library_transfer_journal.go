@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -53,6 +52,38 @@ type transferJournalEntry struct {
 	Failed   string            `json:"failed,omitempty"`
 	Failure  string            `json:"failure,omitempty"`
 	Attempts int               `json:"attempts,omitempty"`
+	// InFlight marks the entry a request in this process is applying right now. It is deliberately not persisted:
+	// the claim is about a request that is running here, and a request from a previous process is gone, so an entry
+	// it left claimed must be replayed rather than skipped forever. It lives on the entry instead of in a map beside
+	// the journal so that every server in the process -- including one a settings save builds mid-transfer -- sees
+	// the same claim, because they all share the journal (see sharedTransferJournal).
+	InFlight bool `json:"-"`
+}
+
+// journals holds one journal per state path, shared by every server this process builds. Two handles over one file
+// each keep their own copy of it, and they diverge the moment one of them writes: the server a settings save builds
+// reads the file before the live request has claimed its entry (so its reconcile replays a move that is under way) and
+// keeps that snapshot after the request has finished it (so it replays it again). Sharing the object removes both.
+var (
+	journalsMu     sync.Mutex
+	journalsByPath = map[string]*transferJournal{}
+	journalOpenErr = map[string]error{}
+)
+
+// sharedTransferJournal returns the process's journal for a state path, opening it on first use. An empty path is an
+// in-memory journal of its own: there is no file there to be shared, which is only the case in tests.
+func sharedTransferJournal(path string) (*transferJournal, error) {
+	if path == "" {
+		return &transferJournal{}, nil
+	}
+	journalsMu.Lock()
+	defer journalsMu.Unlock()
+	if journal, opened := journalsByPath[path]; opened {
+		return journal, journalOpenErr[path]
+	}
+	journal, err := openTransferJournal(path)
+	journalsByPath[path], journalOpenErr[path] = journal, err
+	return journal, err
 }
 
 func (entry transferJournalEntry) done(step string) bool {
@@ -112,32 +143,12 @@ func (journal *transferJournal) saveLocked() error {
 	if journal.path == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(journal.path), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(journal.path), ".library-transfers-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return err
-	}
-	encoded := transferJournalData{Version: transferJournalVersion, Transfers: journal.entries}
-	if err := statefile.EncodeJSON(temporary, transferJournalMaximumBytes, encoded, true); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, journal.path)
+	return statefile.WriteJSONBounded(journal.path, transferJournalData{Version: transferJournalVersion, Transfers: journal.entries}, transferJournalMaximumBytes, statefile.WriteOptions{
+		Prefix:   ".library-transfers-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 // open returns every entry that is still waiting to be completed,
@@ -224,6 +235,33 @@ func (journal *transferJournal) fail(id, step string, failure error) error {
 		entry.Attempts++
 		return true
 	})
+}
+
+// claim marks the entry a request in this process is applying. Reconcile skips a claimed entry, and every server in
+// this process shares the journal the claim is written to, so a server built by a settings save still sees it.
+func (journal *transferJournal) claim(id string) error {
+	journal.mu.Lock()
+	defer journal.mu.Unlock()
+	for i := range journal.entries {
+		if journal.entries[i].ID == id {
+			journal.entries[i].InFlight = true
+			return nil
+		}
+	}
+	return errors.New("the recorded transfer is gone")
+}
+
+// release gives the entry back, so reconcile may replay whatever the request could not finish. A finished entry has
+// already been removed and is not affected.
+func (journal *transferJournal) release(id string) {
+	journal.mu.Lock()
+	defer journal.mu.Unlock()
+	for i := range journal.entries {
+		if journal.entries[i].ID == id {
+			journal.entries[i].InFlight = false
+			return
+		}
+	}
 }
 
 // finish removes an entry once every step is done.

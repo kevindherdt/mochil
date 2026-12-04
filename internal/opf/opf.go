@@ -8,12 +8,15 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+
+	"mochil/internal/statefile"
 )
 
 // Metadata is what goes into the sidecar. Rating is 0 to 10, as Calibre stores it.
@@ -173,26 +176,35 @@ func WriteBeside(bookPath string, meta Metadata, overwrite bool) (string, error)
 		}
 		return target, nil
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(target), ".opf-*")
-	if err != nil {
+	// Overwriting regenerates the sidecar from the fields Mochil knows, which discards everything else the
+	// file carried — Calibre custom columns, its cover/manifest entries, the original uuid (which moves
+	// whenever the title or authors change). The copy costs nothing and is the only way back, so keep it.
+	if existing, statErr := os.Stat(target); statErr == nil && existing.Mode().IsRegular() {
+		backupPath := target + ".bak"
+		// Only the first save keeps a copy. A second save would copy the file Mochil itself generated — lossy for
+		// the Calibre custom columns, the manifest and the original uuid — over the one thing the backup exists
+		// for, so the reader's second edit was the one that destroyed the original.
+		if _, backupErr := os.Stat(backupPath); errors.Is(backupErr, os.ErrNotExist) {
+			if err := statefile.Write(backupPath, statefile.WriteOptions{Prefix: ".opf-backup-*", FilePerm: 0o644}, func(writer *os.File) error {
+				current, openErr := os.Open(target)
+				if openErr != nil {
+					return openErr
+				}
+				defer current.Close()
+				_, copyErr := io.Copy(writer, current)
+				return copyErr
+			}); err != nil {
+				return "", fmt.Errorf("keep a copy of the sidecar before replacing it: %w", err)
+			}
+		}
+	}
+	// Temp file → Sync → Rename, now through the shared helper, which also syncs the directory
+	// entry: without both a crash leaves a truncated metadata.opf where a good one used to be.
+	if err := statefile.WriteBytes(target, content, statefile.WriteOptions{
+		Prefix:   ".opf-*",
+		FilePerm: 0o644,
+	}); err != nil {
 		return "", err
 	}
-	defer os.Remove(temporary.Name())
-	if _, err := temporary.Write(content); err != nil {
-		temporary.Close()
-		return "", err
-	}
-	// Temp file → Sync → Rename, the rule the rest of the repo follows: without the sync the rename can be committed
-	// while the bytes are not, and a crash leaves a truncated metadata.opf where a good one used to be.
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return "", err
-	}
-	if err := temporary.Close(); err != nil {
-		return "", err
-	}
-	if err := os.Chmod(temporary.Name(), 0o644); err != nil {
-		return "", err
-	}
-	return target, os.Rename(temporary.Name(), target)
+	return target, nil
 }

@@ -353,9 +353,17 @@ func (s *Store) RecordKoSync(account, libraryID, bookID string, progress SyncPro
 		position.WebAnchor = &anchorCopy
 	}
 	position.Dismissed = false
+	// Reviving a book means clearing the parked label too, not just the dismissed flag: Parked() reads
+	// Status alone, so a book left at "dropped" stays out of Continue even though it is no longer
+	// dismissed — the exact state SetDismissed(false) goes out of its way to avoid.
+	position.Status = ""
 	position.Finished = progress.Percentage >= .98
 	if position.Finished {
-		position.FinishedAt = updatedAt
+		// The finish date is when the book was first finished, not when it was last synced: KOReader
+		// pushes on every close, so rewriting it here would move the date forward every time.
+		if !before.Finished || before.FinishedAt == 0 {
+			position.FinishedAt = updatedAt
+		}
 	} else {
 		position.FinishedAt = 0
 	}
@@ -448,59 +456,6 @@ func (s *Store) DeleteAccount(account string) error {
 		return err
 	}
 	return nil
-}
-
-// Transfer moves everyone's place in books from one library to the same books in another (ids maps old book ID to
-// new), so a book moved between libraries is still where each reader left it. The returned action restores the
-// previous state.
-func (s *Store) Transfer(fromLibrary, toLibrary string, ids map[string]string) (func() error, error) {
-	if fromLibrary == "" || toLibrary == "" || fromLibrary == toLibrary {
-		return nil, fmt.Errorf("a transfer needs two different libraries")
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	previous := s.snapshotLocked()
-	changed := false
-	for account, places := range s.data.Accounts {
-		for oldID, newID := range ids {
-			oldKey := readingKey(fromLibrary, oldID)
-			position, ok := places[oldKey]
-			if !ok {
-				continue
-			}
-			position.LibraryID, position.BookID = toLibrary, newID
-			places[readingKey(toLibrary, newID)] = position
-			delete(places, oldKey)
-			changed = true
-			if history := s.data.History[account]; history != nil {
-				if entries, ok := history[oldKey]; ok {
-					for i := range entries {
-						entries[i].LibraryID, entries[i].BookID = toLibrary, newID
-					}
-					history[readingKey(toLibrary, newID)] = entries
-					delete(history, oldKey)
-				}
-			}
-		}
-	}
-	if !changed {
-		return func() error { return nil }, nil
-	}
-	s.markDirtyLocked()
-	if err := s.saveLocked(); err != nil {
-		s.data = previous
-		s.markDirtyLocked()
-		return nil, err
-	}
-	// Undoing moves the same books back rather than restoring a snapshot, so progress saved since is kept.
-	return func() error {
-		inverse := make(map[string]string, len(ids))
-		for oldID, newID := range ids {
-			inverse[newID] = oldID
-		}
-		_, err := s.Transfer(toLibrary, fromLibrary, inverse)
-		return err
-	}, nil
 }
 
 // snapshotLocked is a deep copy of the stored positions.

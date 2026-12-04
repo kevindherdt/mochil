@@ -73,9 +73,9 @@ func TestReadingProgressReachesHardcoverOnceAndNotWithEveryPageTurn(t *testing.T
 		}
 		revision = saved.Revision
 	}
-	got := waitForShelf(t, recorder, 1)
+	waitForShelf(t, recorder, 1)
 	time.Sleep(300 * time.Millisecond)
-	got = recorder.got()
+	got := recorder.got()
 	if len(got) != 1 || !strings.Contains(got[0], `"progress_pages":100`) || !strings.Contains(got[0], `"id":11`) {
 		t.Fatalf("progress writes = %v, want one read started at page 100 of 400", got)
 	}

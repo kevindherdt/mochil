@@ -48,7 +48,12 @@ func ApplyEPUBBatch(targets []EPUBTarget) (func() error, error) {
 		for index := len(applied) - 1; index >= 0; index-- {
 			if err := RestoreEPUB(applied[index].Path, applied[index].Backup); err != nil {
 				failures = append(failures, err.Error())
+				continue
 			}
+			// The book is back to its original bytes, so the copy taken to make that possible has done
+			// its job. Keeping it would leave the job unappliable for good: both apply paths refuse to
+			// overwrite an existing backup and nothing else deletes one.
+			_ = os.Remove(applied[index].Backup)
 		}
 		if len(failures) != 0 {
 			return errors.New(strings.Join(failures, "; "))
@@ -97,25 +102,33 @@ func ApplyEPUB(path, backupPath string, changes map[string]string) error {
 	if err := createExclusiveBackup(path, backupPath, info.Mode()); err != nil {
 		return fmt.Errorf("create backup: %w", err)
 	}
+	// Everything past this point either replaces the book (the rename, last) or leaves it exactly as it
+	// was. In the second case the copy we just took is dead weight, and a kept backup is what makes the
+	// retry impossible: ApplyEPUB and ApplyEPUBBatch both refuse to overwrite an existing one, the job
+	// stays resolved, and nothing else ever deletes a backup.
+	abandon := func(err error) error {
+		_ = os.Remove(backupPath)
+		return err
+	}
 	temporary, err := os.CreateTemp(filepath.Dir(path), ".mochil-repair-*.epub")
 	if err != nil {
-		return err
+		return abandon(err)
 	}
 	temporaryPath := temporary.Name()
 	if err := temporary.Close(); err != nil {
-		return err
+		return abandon(err)
 	}
 	defer os.Remove(temporaryPath)
 	if err := rewriteEPUB(path, temporaryPath, changes, info.Mode()); err != nil {
-		return err
+		return abandon(err)
 	}
 	if err := validateEPUB(temporaryPath); err != nil {
-		return fmt.Errorf("validate rewritten EPUB: %w", err)
+		return abandon(fmt.Errorf("validate rewritten EPUB: %w", err))
 	}
 	// The original is already backed up outside the library, so one rename replaces it atomically: the book is never
 	// missing, even for a moment.
 	if err := os.Rename(temporaryPath, path); err != nil {
-		return fmt.Errorf("replace publication: %w", err)
+		return abandon(fmt.Errorf("replace publication: %w", err))
 	}
 	return nil
 }
@@ -213,12 +226,6 @@ func rewriteEPUB(source, target string, changes map[string]string, mode os.FileM
 	found := false
 	for _, entry := range reader.File {
 		header := entry.FileHeader
-		destination, createErr := writer.CreateHeader(&header)
-		if createErr != nil {
-			writer.Close()
-			output.Close()
-			return createErr
-		}
 		sourceEntry, openErr := entry.Open()
 		if openErr != nil {
 			writer.Close()
@@ -226,6 +233,12 @@ func rewriteEPUB(source, target string, changes map[string]string, mode os.FileM
 			return openErr
 		}
 		if filepath.ToSlash(entry.Name) == filepath.ToSlash(opfPath) {
+			destination, createErr := writer.CreateHeader(&header)
+			if createErr != nil {
+				writer.Close()
+				output.Close()
+				return createErr
+			}
 			found = true
 			data, readErr := io.ReadAll(io.LimitReader(sourceEntry, maximumPackageBytes+1))
 			sourceEntry.Close()
@@ -242,7 +255,25 @@ func rewriteEPUB(source, target string, changes map[string]string, mode os.FileM
 			}
 			_, err = io.WriteString(destination, updated)
 		} else {
-			_, err = io.Copy(destination, sourceEntry)
+			// Copy the entry raw instead of inflating and re-deflating it: this rewrites a book in place,
+			// and `io.Copy` on a hostile (or merely huge) archive entry would expand a small file into
+			// gigabytes of work and disk while only the package entry had a size limit. ingest/embed.go
+			// already copies entries this way for the same reason.
+			raw, rawErr := entry.OpenRaw()
+			if rawErr != nil {
+				sourceEntry.Close()
+				writer.Close()
+				output.Close()
+				return rawErr
+			}
+			rawDestination, rawCreateErr := writer.CreateRaw(&header)
+			if rawCreateErr != nil {
+				sourceEntry.Close()
+				writer.Close()
+				output.Close()
+				return rawCreateErr
+			}
+			_, err = io.Copy(rawDestination, raw)
 			sourceEntry.Close()
 		}
 		if err != nil {

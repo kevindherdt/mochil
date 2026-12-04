@@ -378,3 +378,17 @@ func TestDecodeReplacesAnExplicitProviderThatNoLongerFits(t *testing.T) {
 		})
 	}
 }
+
+// The per-library floor existed; the global one did not, so the top-level setting accepted "1s".
+func TestValidateRejectsAGlobalScanIntervalUnderAMinute(t *testing.T) {
+	for _, setting := range []string{"1s", "30s", "59s"} {
+		if _, err := (Config{ScanEvery: setting}).ScanDuration(); err == nil {
+			t.Errorf("global scan_every %q was accepted", setting)
+		}
+	}
+	for _, setting := range []string{"0", "1m", "10m"} {
+		if _, err := (Config{ScanEvery: setting}).ScanDuration(); err != nil {
+			t.Errorf("global scan_every %q rejected: %v", setting, err)
+		}
+	}
+}

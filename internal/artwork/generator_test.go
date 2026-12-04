@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestGeneratorCoalescesMatchingImageRequests(t *testing.T) {
@@ -59,5 +60,48 @@ func TestGeneratorCoalescesMatchingImageRequests(t *testing.T) {
 	}
 	if string(runs) != "x" {
 		t.Fatalf("extractor ran %d times", len(runs))
+	}
+}
+
+// The cache used to be walked and every entry stat-ed after each image job. The running total makes that walk
+// rare, and eviction stops at a low-water mark so a burst of previews does not walk once per frame.
+func TestEvictionGoesToALowWaterMarkAndKeepsTheNewest(t *testing.T) {
+	cache := t.TempDir()
+	paths := make([]string, 4)
+	for index := range paths {
+		paths[index] = filepath.Join(cache, "frame-"+strconv.Itoa(index)+".jpg")
+		if err := os.WriteFile(paths[index], make([]byte, 30), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		stamp := time.Unix(int64(index+1), 0)
+		if err := os.Chtimes(paths[index], stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	generator := &Generator{root: cache, maxBytes: 100}
+	generator.evict(paths[3], 0)
+	if generator.total != 90 {
+		t.Fatalf("total after eviction = %d, want 90", generator.total)
+	}
+	if _, err := os.Stat(paths[0]); !os.IsNotExist(err) {
+		t.Fatal("the oldest frame survived eviction")
+	}
+	for _, path := range paths[1:] {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s was evicted below the low-water mark: %v", filepath.Base(path), err)
+		}
+	}
+	// Under the cap, nothing is even read: one more small file must not evict anything.
+	if err := os.WriteFile(filepath.Join(cache, "extra.jpg"), make([]byte, 5), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	generator.evict(filepath.Join(cache, "extra.jpg"), 5)
+	if generator.total != 95 {
+		t.Fatalf("total under the cap = %d, want 95", generator.total)
+	}
+	for _, path := range paths[1:] {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s was evicted while under the cap", filepath.Base(path))
+		}
 	}
 }

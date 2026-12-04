@@ -52,6 +52,9 @@ func (m *multiServer) apiVaultMutation(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPatch && len(parts) == 2 && parts[1] == "folders":
 		status = http.StatusOK
 		err = library.VaultWriter.MoveFolder(input.From, input.Path)
+	case r.Method == http.MethodDelete && len(parts) == 2 && parts[1] == "folders":
+		status = http.StatusOK
+		err = library.VaultWriter.TrashFolder(input.Path)
 	case r.Method == http.MethodPost && len(parts) == 2 && parts[1] == "pages":
 		_, err = library.VaultWriter.CreatePage(input.Path, []byte(input.Content))
 	case r.Method == http.MethodPut && len(parts) == 3 && parts[1] == "pages":

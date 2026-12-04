@@ -95,8 +95,14 @@ export function CollectionBooks({
         </Text>
       </Inline>
       <Async query={query} empty={(result) => result.books.length === 0} emptyMessage="This collection is empty.">
-        {(result) =>
-          layout === "list" ? (
+        {(result) => (
+          <>
+            {result.total !== null && result.total > result.books.length ? (
+              <Text size="13" muted>
+                Showing the first {result.books.length} of {result.total} books in this collection.
+              </Text>
+            ) : null}
+            {layout === "list" ? (
             <MediaList
               items={result.books.map((book) => ({
                 id: book.id,
@@ -122,8 +128,9 @@ export function CollectionBooks({
                 />
               ))}
             </MediaGrid>
-          )
-        }
+            )}
+          </>
+        )}
       </Async>
     </>
   );

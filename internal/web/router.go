@@ -30,10 +30,12 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/next" || strings.HasPrefix(r.URL.Path, "/next/"):
 		// The app used to live here. Old bookmarks, home-screen icons and links inside a stale APK still
 		// ask for /next/…, so send them to the same path without the prefix rather than 404ing them.
-		target := strings.TrimPrefix(r.URL.Path, "/next")
-		if target == "" {
-			target = "/"
-		}
+		//
+		// The leading run is collapsed to exactly one slash: "/next//host/path" trims to "//host/path",
+		// and http.Redirect passes the target through verbatim — a browser reads a Location starting
+		// with "//" as another origin, so that would be an unauthenticated open redirect off a made-up
+		// link. Backslashes count too, because some browsers treat "\" as "/".
+		target := "/" + strings.TrimLeft(strings.TrimPrefix(r.URL.Path, "/next"), "/\\")
 		if r.URL.RawQuery != "" {
 			target += "?" + r.URL.RawQuery
 		}
@@ -287,9 +289,21 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// A path that names a file (it has an extension) is a typo, not an app route — keep the branded 404
 		// rather than answering a missing .js or .ico with an HTML shell. Everything else belongs to the app
 		// router, which shows its own Not-found screen for a real dead end.
+		//
+		// Two exceptions, both found by loading the app the way a person does. A built file that really
+		// exists in static/next (favicon.svg, icons.svg) is served instead of 404ing, because the shell
+		// links to it. And a navigation to a dotted path is an app route, not a typo: a playlist named
+		// "Vol. 2" is `/playlists/Vol.%202`, which worked in-app and died on reload, bookmark or share.
 		if path.Ext(r.URL.Path) != "" {
-			m.notFoundPage(w, r)
-			return
+			cleaned := path.Clean(r.URL.Path)
+			if !strings.Contains(cleaned, "..") && fileExistsInFS(staticFiles, "static/next"+cleaned) {
+				m.serveNextFile(w, r, "static/next"+cleaned)
+				return
+			}
+			if !navigationRequest(r) {
+				m.notFoundPage(w, r)
+				return
+			}
 		}
 		m.nextApp(w, r)
 	}

@@ -57,11 +57,6 @@ func (s *Store) Count() int {
 	defer s.mu.RUnlock()
 	return len(s.items)
 }
-func (s *Store) Version() uint64 {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.version
-}
 
 // IDs lists the catalogue's item ids without copying item data; see the video
 // store's equivalent for why a single-item lookup needs only the keys.
@@ -91,9 +86,18 @@ func (s *Store) Scan() (Stats, error) {
 	}
 	info, err := os.Stat(root)
 	if err != nil || !info.IsDir() {
+		// The live catalogue is newer than the cache file — the cache write after the last scan may have
+		// failed, or the root may have vanished before it landed. Publishing the cache here would replace
+		// what this process already knows with an older snapshot and bump the version, so prefer memory and
+		// only fall back to the file when nothing has been scanned yet. The error is still returned: a scan
+		// that could not read the library did not succeed, and reporting success would hide a missing mount
+		// behind a "scanned" banner.
+		if s.Count() > 0 {
+			return Stats{Items: s.Count(), Errors: 1}, fmt.Errorf("audio library is unavailable: %s", root)
+		}
 		if cached := s.load(); len(cached) > 0 {
 			s.publish(cached)
-			return Stats{Items: len(cached), Reused: len(cached), Errors: 1}, nil
+			return Stats{Items: len(cached), Reused: len(cached), Errors: 1}, fmt.Errorf("audio library is unavailable: %s", root)
 		}
 		return Stats{}, fmt.Errorf("audio library is unavailable: %s", root)
 	}
@@ -282,28 +286,10 @@ func (s *Store) load() []Item {
 	return cached.Items
 }
 func (s *Store) save(items []Item) error {
-	if s.cache == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.cache), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.cache), ".audio-cache-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = statefile.EncodeJSON(temporary, statefile.MaximumCatalogueBytes, cacheFile{cacheVersion, items, time.Now().UTC()}, false); err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, s.cache)
+	return statefile.WriteJSONBounded(s.cache, cacheFile{cacheVersion, items, time.Now().UTC()}, statefile.MaximumCatalogueBytes, statefile.WriteOptions{
+		Prefix:  ".audio-cache-*",
+		DirPerm: 0o750,
+	})
 }
 
 func (s *Store) Open(id string) (*os.File, Item, error) {

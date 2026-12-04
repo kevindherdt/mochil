@@ -21,10 +21,11 @@ const VIEWPORTS = [
 const SECTIONS = ["colors", "scale", "buttons", "media-grid-books", "media-grid-music", "states"] as const;
 
 for (const viewport of VIEWPORTS) {
-  // Tagged @visual and excluded from `npm run test:e2e` (see package.json): baselines are per-environment, and CI's
-  // font stack is not this machine's, so running them there would fail on rendering rather than on a regression —
-  // a gate that cries wolf gets ignored, which is worse than no gate. `npm run test:visual` runs them where the
-  // baselines were taken; a real design change shows up there as a diff on the section that changed.
+  // Tagged @visual and excluded from `npm run test:e2e` (see package.json), because these are pixel
+  // comparisons and the suite must run where the baselines are canonical. That environment is the pinned
+  // Playwright container in .github/workflows/ci.yml (`visual` job), which is verified against these
+  // baselines: a real design change shows up there as a diff on the section that changed. Updating the
+  // shots on a different font stack turns the gate into noise, which is worse than having none.
   test.describe(`gallery at ${viewport.name} @visual`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 

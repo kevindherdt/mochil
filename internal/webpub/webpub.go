@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"io"
+	"net/url"
 	"path"
 	"strings"
 )
@@ -146,8 +147,11 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 		if _, ok := files[href]; !ok {
 			continue
 		}
-		link := Link{Href: href, Type: item.MediaType}
-		manifest.sizes[href] = min(int64(min(files[href].UncompressedSize64, uint64(maximumEntryBytes))), maximumEntryBytes)
+		link := Link{Href: manifestHref(href), Type: item.MediaType}
+		// Under the manifest's own key, not the archive path: the two differ for any name manifestHref escapes
+		// (a space, '#', '?', '%'), and Positions() looks the size up by the href it publishes. Keying by the
+		// archive path made every chapter with such a name one position long, silently.
+		manifest.sizes[link.Href] = min(int64(min(files[href].UncompressedSize64, uint64(maximumEntryBytes))), maximumEntryBytes)
 		if ref.Linear == "no" {
 			link.Properties = map[string]any{"linear": "no"}
 		}
@@ -174,7 +178,7 @@ func Build(reader io.ReaderAt, size int64) (*Manifest, error) {
 		if _, ok := files[href]; !ok || inSpine[href] {
 			continue
 		}
-		link := Link{Href: href, Type: item.MediaType}
+		link := Link{Href: manifestHref(href), Type: item.MediaType}
 		for _, property := range strings.Fields(item.Properties) {
 			if property == "cover-image" {
 				link.Rel = append(link.Rel, "cover")
@@ -244,6 +248,18 @@ func splitImageDocument(file *zip.File, href string, specIndex int, names map[st
 		links = append(links, Link{Href: virtual, Type: "application/xhtml+xml"})
 	}
 	return links
+}
+
+// manifestHref percent-encodes each segment of an archive path for the manifest. The reader resolves these
+// with `new URL(href, base)`, so a name carrying a literal '#', '?' or '%' was split into a fragment or a
+// query and fetched from the wrong path — a chapter called "chapter#1.xhtml" was simply unreachable,
+// which is the same bug the OPF resolver fixed on the parsing side.
+func manifestHref(href string) string {
+	segments := strings.Split(href, "/")
+	for index, segment := range segments {
+		segments[index] = url.PathEscape(segment)
+	}
+	return strings.Join(segments, "/")
 }
 
 // Open returns one archive entry's reader and size, or false when absent.

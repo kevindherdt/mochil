@@ -4,9 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
+
+	"mochil/internal/statefile"
 )
 
 // A stored count belongs to one version of a file: if its size or date changes, the count is stale and is ignored.
@@ -81,34 +82,8 @@ func (s *Store) Save() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	raw, err := json.Marshal(s.data)
-	if err != nil {
-		return err
-	}
 	if saveTestHook != nil {
 		saveTestHook()
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".book-stats-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temporary.Name())
-	if _, err := temporary.Write(raw); err != nil {
-		temporary.Close()
-		return err
-	}
-	// Flush before the rename: a rename can be durable while the data pages are
-	// not, which is how a crash leaves a zero-length file that Open() refuses to
-	// start on.
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temporary.Name(), s.path)
+	return statefile.WriteJSON(s.path, s.data, statefile.WriteOptions{Prefix: ".book-stats-*"})
 }

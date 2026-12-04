@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -84,15 +83,6 @@ var formats = map[string]format{
 	".mp4": {"video/mp4", true}, ".m4v": {"video/mp4", true},
 	".mov": {"video/quicktime", true}, ".webm": {"video/webm", true},
 	".ogv": {"video/ogg", true}, ".mkv": {"video/x-matroska", false},
-}
-
-func SupportedExtensions() []string {
-	extensions := make([]string, 0, len(formats))
-	for extension := range formats {
-		extensions = append(extensions, extension)
-	}
-	sort.Strings(extensions)
-	return extensions
 }
 
 var videoTitleSeparators = strings.NewReplacer("_", " ", ".", " ")

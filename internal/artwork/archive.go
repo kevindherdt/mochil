@@ -26,21 +26,24 @@ func FromArchiveReader(source io.ReaderAt, size int64) ([]byte, string, bool) {
 	if err != nil {
 		return nil, "", false
 	}
-	var candidates []*zip.File
+	var best *zip.File
+	bestRank := -1
 	for _, file := range reader.File {
 		extension := strings.ToLower(path.Ext(file.Name))
 		if extension != ".jpg" && extension != ".jpeg" && extension != ".png" && extension != ".webp" {
 			continue
 		}
-		if strings.Contains(strings.ToLower(file.Name), "cover") {
-			candidates = append([]*zip.File{file}, candidates...)
-		} else {
-			candidates = append(candidates, file)
+		// First match of the best rank wins. Prepending every "cover" entry made the LAST one win, so
+		// "back-cover.jpg" listed after "cover.jpg" became the book's cover; and a plain image was only
+		// ever chosen by archive order.
+		if rank := coverRank(file.Name); rank > bestRank {
+			best, bestRank = file, rank
 		}
 	}
-	if len(candidates) == 0 {
+	if best == nil {
 		return nil, "", false
 	}
+	candidates := []*zip.File{best}
 	input, err := candidates[0].Open()
 	if err != nil {
 		return nil, "", false
@@ -56,4 +59,19 @@ func FromArchiveReader(source io.ReaderAt, size int64) ([]byte, string, bool) {
 	}
 	image = buffer.Bytes()
 	return image, mime.TypeByExtension(path.Ext(candidates[0].Name)), true
+}
+
+// coverRank scores an archive entry as a cover: a file named cover.* beats one that merely mentions it,
+// which beats any other image; back and spine covers are never preferred over a plain image.
+func coverRank(name string) int {
+	base := strings.ToLower(strings.TrimSuffix(path.Base(name), path.Ext(name)))
+	switch {
+	case base == "cover" || base == "cover-image" || base == "cover_image" || base == "front" || base == "frontcover" || base == "front-cover":
+		return 3
+	case strings.Contains(base, "back") || strings.Contains(base, "spine"):
+		return 0
+	case strings.Contains(base, "cover"):
+		return 2
+	}
+	return 1
 }

@@ -266,8 +266,40 @@ func (m *multiServer) configureKoSync(cfg MultiConfig) error {
 				return fmt.Errorf("initialize KoSync account: %w", err)
 			}
 		}
+		m.kosync.reserved = func(name string) bool {
+			if name = strings.TrimSpace(name); name == "" {
+				return false
+			}
+			if strings.EqualFold(name, cfg.Username) || strings.EqualFold(name, syncUsername) {
+				return true
+			}
+			if store := m.accountStore(); store != nil {
+				for _, account := range store.List() {
+					if strings.EqualFold(account.Username, name) {
+						return true
+					}
+				}
+			}
+			return false
+		}
 		m.kosync.onProgress = m.recordKoSyncProgress
 		m.kosync.newerProgress = m.koReaderProgressForWeb
+		// A disabled account keeps its key (so re-enabling restores sync), but the key must stop working while it is
+		// disabled: this store authorises on its own hash and never asks the account store, so the check goes here.
+		m.kosync.accountActive = func(name string) (bool, bool) {
+			if store := m.accountStore(); store != nil {
+				for _, account := range store.List() {
+					if strings.EqualFold(account.Username, name) {
+						return true, !account.Disabled
+					}
+				}
+			}
+			if strings.EqualFold(name, cfg.Username) || strings.EqualFold(name, syncUsername) {
+				// The configured single-user deployment has no account record; it is always active.
+				return true, true
+			}
+			return false, true
+		}
 	}
 	return nil
 }

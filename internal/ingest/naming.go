@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Naming presets decide where an imported book lands in the managed library.
@@ -33,7 +34,30 @@ func pathPart(value string) string {
 		}
 		return character
 	}, strings.TrimSpace(value))
-	return strings.Trim(strings.Join(strings.Fields(value), " "), " .-")
+	return truncatePart(strings.Trim(strings.Join(strings.Fields(value), " "), " .-"))
+}
+
+// maximumPathComponentBytes is the filesystem's own limit (NAME_MAX on Linux). A title is capped at 4 MiB
+// by the EPUB reader and nothing truncated it here, so a long dc:title produced a target that preview and
+// plan both accepted and `os.Link` then refused with ENAMETOOLONG — after the batch had already copied
+// every file into the staging folder, so the whole thing rolled back for a name.
+const maximumPathComponentBytes = 255
+
+// truncatePart cuts a name to the filesystem limit without splitting a UTF-8 sequence, and leaves room for
+// the extension the caller appends afterwards. The room is reserved even when the name is under the limit:
+// a 251-byte component is inside NAME_MAX on its own and 255 after ".pdf", so the target was invalid while
+// every check inside the function looked satisfied.
+func truncatePart(value string) string {
+	const reserved = 8 // room for "-123.pdf" style suffixes and an ellipsis
+	limit := maximumPathComponentBytes - reserved
+	if len(value) <= limit {
+		return value
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(value[cut]) {
+		cut--
+	}
+	return strings.TrimRight(value[:cut], " .-")
 }
 
 // paddedVolume writes a volume number with a two-digit whole part: 3 becomes 03 and 1.5 becomes 01.5.

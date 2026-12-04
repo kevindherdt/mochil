@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -279,7 +280,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
     }
     fun setReplayGainMode(mode: ReplayGainMode) {
         replayGainPreferences.setMode(mode)
-        mutableState.value = mutableState.value.copy(replayGainMode = mode)
+        mutableState.update { it.copy(replayGainMode = mode) }
     }
 
     fun addAudiobookBookmark() {

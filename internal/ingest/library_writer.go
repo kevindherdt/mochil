@@ -39,9 +39,6 @@ func NewLibraryWriter(root string) (*LibraryWriter, error) {
 	return &LibraryWriter{root: resolved}, nil
 }
 
-// Root is the resolved library folder every path is judged against.
-func (w *LibraryWriter) Root() string { return w.root }
-
 // resolve turns a catalog path into the file it names, or refuses it.
 func (w *LibraryWriter) resolve(bookPath string, publicationsOnly bool) (string, error) {
 	if !safeJournalPath(bookPath) || strings.HasPrefix(bookPath, ".ingest/") {

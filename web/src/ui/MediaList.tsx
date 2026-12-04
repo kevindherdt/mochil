@@ -26,7 +26,8 @@ export function MediaList({ items }: MediaListProps) {
   return (
     <div className={styles.list} role="list">
       {items.map((item) => (
-        <button key={item.id} type="button" role="listitem" className={styles.row} onClick={item.onClick}>
+        <div key={item.id} role="listitem" style={{ display: "contents" }}>
+        <button type="button" className={styles.row} onClick={item.onClick}>
           <span className={styles.thumb}>
             <img className={styles.thumbImage} src={item.coverUrl} alt="" loading="lazy" />
           </span>
@@ -45,6 +46,7 @@ export function MediaList({ items }: MediaListProps) {
             </span>
           )}
         </button>
+        </div>
       ))}
     </div>
   );

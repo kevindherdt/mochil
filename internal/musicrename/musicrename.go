@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"mochil/internal/musicnames"
+	"mochil/internal/statefile"
 )
 
 // Move is one file: its path relative to the library folder before and after, and the track ids that go with them.
@@ -114,25 +115,13 @@ func (e *Engine) plan(moves []Move) ([]Move, error) {
 }
 
 func (e *Engine) save(l Ledger) error {
-	if err := os.MkdirAll(e.Dir, 0o750); err != nil {
-		return err
-	}
-	raw, _ := json.MarshalIndent(l, "", " ")
-	temporary, err := os.CreateTemp(e.Dir, ".ledger-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temporary.Name())
-	if _, err = temporary.Write(raw); err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(temporary.Name(), filepath.Join(e.Dir, l.ID+".json"))
+	// The ledger is one small JSON file per operation, rewritten wholesale; the prefix keeps a
+	// stray temp file identifiable as the ledger's.
+	return statefile.WriteJSON(filepath.Join(e.Dir, l.ID+".json"), l, statefile.WriteOptions{
+		Prefix:  ".ledger-*",
+		DirPerm: 0o750,
+		Indent:  " ",
+	})
 }
 
 // Apply renames the files. On any failure the files already moved are put back and the error says why.
@@ -176,18 +165,35 @@ func (e *Engine) Apply(library string, moves []Move) (Ledger, error) {
 	return ledger, nil
 }
 
-// revert moves every done move back, newest first, and reports how many could not be put back.
+// revert moves every done move back, newest first, and reports how many could not be put back. A move is
+// judged by where the files actually are, not only by its Done flag: Apply sets that flag *after* the
+// rename and saves it separately, so a crash (or a failed save) in between leaves a file renamed on disk
+// and an entry that says it was not — and undo would then skip it, report success, and leave the file
+// under its new name with no record of why.
 func (e *Engine) revert(l *Ledger) (stuck int) {
 	for i := len(l.Moves) - 1; i >= 0; i-- {
 		move := &l.Moves[i]
-		if !move.Done {
-			continue
-		}
 		from, _ := e.abs(move.From)
 		to, _ := e.abs(move.To)
-		if missing(from) && !missing(to) && os.Rename(to, from) == nil {
+		fromHere, toThere := missing(from), missing(to)
+		if !move.Done && !(fromHere && !toThere) {
+			continue
+		}
+		switch {
+		case fromHere && !toThere:
+			// The file is at its new name: put it back.
+			if os.Rename(to, from) == nil {
+				move.Done = false
+			} else {
+				stuck++
+			}
+		case !fromHere && toThere:
+			// Already back under its old name (a previous revert did it): nothing to do, and not a
+			// failure — counting it as stuck made a second undo inflate the error.
 			move.Done = false
-		} else {
+		default:
+			// Both names exist (someone wrote a file there since) or neither does. Refuse to overwrite
+			// and say so, rather than guessing which one is the book.
 			stuck++
 		}
 	}

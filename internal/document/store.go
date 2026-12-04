@@ -50,7 +50,7 @@ func newStore(libraryID, root, cache string, allowVaultAssets bool) *Store {
 	s := &Store{libraryID: libraryID, root: root, cache: cache, allowVaultAssets: allowVaultAssets}
 	s.text = NewTextIndex(s, textCachePath(cache))
 	if cached := s.load(); len(cached) > 0 {
-		s.publish(cached)
+		s.publish(cached, nil)
 	}
 	return s
 }
@@ -197,7 +197,7 @@ func (s *Store) Scan() (Stats, error) {
 		if len(items) == 0 {
 			items = s.load()
 			if len(items) > 0 {
-				s.publish(items)
+				s.publish(items, nil)
 			}
 		}
 		if len(items) > 0 {
@@ -277,14 +277,14 @@ func (s *Store) Scan() (Stats, error) {
 	sort.Slice(items, func(i, j int) bool {
 		return titleLess(items[i], items[j])
 	})
-	if err = s.save(items); err != nil {
-		return Stats{}, err
-	}
-	s.publish(items)
-	s.mu.Lock()
-	s.directories = directories
-	s.mu.Unlock()
+	// Publish first, for the same reason the video and audio scans do: the walk did discover these items,
+	// and losing them because the cache file could not be written turns a full disk into an empty library.
+	// The directories go in the same publish, so a reader cannot see new items beside an old folder list.
+	s.publish(items, directories)
 	stats.Items = len(items)
+	if err = s.save(items); err != nil {
+		return stats, err
+	}
 	return stats, nil
 }
 
@@ -313,7 +313,11 @@ func (s *Store) Open(id string) (*os.File, Item, error) {
 	return file, item, err
 }
 
-func (s *Store) publish(items []Item) {
+// publish replaces the served snapshot under one lock. directories is the full folder list a scan just walked; nil
+// means "this is not a scan, keep the folders as they are", while an empty non-nil slice means the library has no
+// folders left. They are published together on purpose: two separate lock acquisitions let a reader land between them
+// and see new items beside an old folder list.
+func (s *Store) publish(items []Item, directories []string) {
 	byID := make(map[string]Item, len(items))
 	titlePositions := make(map[string]int, len(items))
 	markdownTitleCounts := make(map[string]int)
@@ -338,6 +342,9 @@ func (s *Store) publish(items []Item) {
 	s.mu.Lock()
 	s.items, s.recentItems, s.byID = append([]Item(nil), items...), recent, byID
 	s.titlePositions, s.recentPositions, s.markdownTitleCounts, s.version = titlePositions, recentPositions, markdownTitleCounts, s.version+1
+	if directories != nil {
+		s.directories = directories
+	}
 	s.mu.Unlock()
 }
 
@@ -358,28 +365,10 @@ func (s *Store) load() []Item {
 }
 
 func (s *Store) save(items []Item) error {
-	if s.cache == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.cache), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.cache), ".document-cache-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = statefile.EncodeJSON(temporary, statefile.MaximumCatalogueBytes, cacheFile{Version: cacheVersion, Items: items, Scanned: time.Now().UTC()}, false); err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, s.cache)
+	return statefile.WriteJSONBounded(s.cache, cacheFile{Version: cacheVersion, Items: items, Scanned: time.Now().UTC()}, statefile.MaximumCatalogueBytes, statefile.WriteOptions{
+		Prefix:  ".document-cache-*",
+		DirPerm: 0o750,
+	})
 }
 
 // Properties lists the front-matter values of Markdown pages, with the pages that carry each.

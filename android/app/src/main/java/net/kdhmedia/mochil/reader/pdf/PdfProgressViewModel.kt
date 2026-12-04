@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -109,7 +110,7 @@ class PdfProgressViewModel(application: Application) : AndroidViewModel(applicat
         drain()
     }
 
-    fun consumedRequestedPage() { mutableState.value = mutableState.value.copy(requestedPage = null) }
+    fun consumedRequestedPage() { mutableState.update { it.copy(requestedPage = null) } }
 
     /** Retries one durable position without spinning while the device is offline. */
     fun retryPending() {
@@ -134,7 +135,7 @@ class PdfProgressViewModel(application: Application) : AndroidViewModel(applicat
                                 val acknowledgedPage = result.position.pageFor(pageCount)
                                 if (fixedLayoutSaveAcknowledgesPage(page, acknowledgedPage)) {
                                     store.markSynchronized(publicationKey, baseRevision, page, pendingPageAfterSuccessfulWrite(desiredPage))
-                                    mutableState.value = mutableState.value.copy(message = null)
+                                    mutableState.update { it.copy(message = null) }
                                 } else {
                                     store.markPending(publicationKey, page)
                                     mutableState.value = PdfProgressState(prompt = PdfProgressPrompt(page, acknowledgedPage, baseRevision))
@@ -146,7 +147,7 @@ class PdfProgressViewModel(application: Application) : AndroidViewModel(applicat
                                 baseRevision = result.position.revision
                                 if (remotePage == page) {
                                     store.markSynchronized(publicationKey, baseRevision, page, pendingPageAfterSuccessfulWrite(desiredPage))
-                                    mutableState.value = mutableState.value.copy(message = null)
+                                    mutableState.update { it.copy(message = null) }
                                 } else {
                                     store.markPending(publicationKey, page)
                                     mutableState.value = PdfProgressState(prompt = PdfProgressPrompt(page, remotePage, baseRevision))
@@ -161,7 +162,7 @@ class PdfProgressViewModel(application: Application) : AndroidViewModel(applicat
                         // this request was in flight; otherwise retain this page.
                         desiredPage = pageToRetainAfterFailedWrite(page, desiredPage)
                         store.markPending(publicationKey, desiredPage!!)
-                        mutableState.value = mutableState.value.copy(message = "PDF progress could not be synchronized yet.")
+                        mutableState.update { it.copy(message = "PDF progress could not be synchronized yet.") }
                         break
                     }
                     if (mutableState.value.prompt != null) break

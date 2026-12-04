@@ -88,7 +88,10 @@ var matchAskJob = editorJob{
 			} else {
 				unsure++
 			}
-			store.Put(lib.ID, book.ID, book.Size, book.Modified, match)
+			// Update, not Put: the title search runs under a different job key and may have settled this book for
+			// the same version of the file while the model was thinking. An unresolved answer must not replace a
+			// clear match -- the search would then skip the book as already looked up and never recompute it.
+			store.Update(lib.ID, book.ID, book.Size, book.Modified, mergeMatchFinding(match))
 			if asked%10 == 0 {
 				_ = store.Save()
 			}

@@ -478,16 +478,18 @@ func (m *multiServer) editorEdit(w http.ResponseWriter, r *http.Request) {
 		}
 		undos = append(undos, undo)
 	}
+	// One persisted change for the whole batch, not one per book: the editor applies this as a single user
+	// action with a single revision, and a thousand fsyncs under the global lock showed readers a
+	// half-applied batch in between.
+	batched := make(map[string][]string, len(resets)+len(req.Reset))
 	for id, fields := range resets {
-		undo, err := m.metadataOverrides.Reset(lib.ID, id, fields...)
-		if err != nil {
-			rollback(err)
-			return
-		}
-		undos = append(undos, undo)
+		batched[id] = fields
 	}
 	for _, id := range req.Reset {
-		undo, err := m.metadataOverrides.Reset(lib.ID, id)
+		batched[id] = nil
+	}
+	if len(batched) > 0 {
+		undo, err := m.metadataOverrides.ResetMany(lib.ID, batched)
 		if err != nil {
 			rollback(err)
 			return

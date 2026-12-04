@@ -26,9 +26,6 @@ func NewArtworkStore(root, command string, maxBytes int64, workers int) (*Artwor
 	}
 	return &ArtworkStore{generator}, nil
 }
-func (s *ArtworkStore) Cover(file *os.File, item Item) (string, error) {
-	return s.CoverVariant(file, item, ArtworkCard, item.Revision)
-}
 
 // CoverVariant extracts or resizes artwork into one of the bounded display
 // profiles. sourceRevision must change when a sidecar changes.

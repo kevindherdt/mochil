@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.kdhmedia.mochil.catalogue.PublicationOpener
@@ -53,8 +54,8 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
 
     fun add(name: String, url: String, username: String, password: String) {
         runCatching { store.put(name, url, username, password) }
-            .onSuccess { value -> mutableState.value = mutableState.value.copy(connections = store.list(), message = null); select(value.id) }
-            .onFailure { mutableState.value = mutableState.value.copy(message = it.message ?: "Could not save this WebDAV connection.", messageIsError = true) }
+            .onSuccess { value -> mutableState.update { it.copy(connections = store.list(), message = null) }; select(value.id) }
+            .onFailure { mutableState.update { it.copy(message = it.message ?: "Could not save this WebDAV connection.", messageIsError = true) } }
     }
 
     fun update(connection: WebDavConnection, name: String, url: String, username: String, password: String) {
@@ -69,11 +70,11 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
                             streamReferences.removeConnection(connection.id)
                         }
                     }
-                    mutableState.value = mutableState.value.copy(connections = store.list(), message = "${updated.name} updated.", messageIsError = false)
+                    mutableState.update { it.copy(connections = store.list(), message = "${updated.name} updated.", messageIsError = false) }
                     select(updated.id)
                 }
             }
-            .onFailure { mutableState.value = mutableState.value.copy(message = it.message ?: "Could not update this WebDAV connection.", messageIsError = true) }
+            .onFailure { mutableState.update { it.copy(message = it.message ?: "Could not update this WebDAV connection.", messageIsError = true) } }
     }
 
     fun remove(connection: WebDavConnection) {
@@ -81,7 +82,7 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val removed = withContext(Dispatchers.IO) { runCatching { store.remove(connection.id) } }
             if (removed.isFailure) {
-                mutableState.value = mutableState.value.copy(message = removed.exceptionOrNull()?.message ?: "Could not remove this WebDAV connection.", messageIsError = true)
+                mutableState.update { it.copy(message = removed.exceptionOrNull()?.message ?: "Could not remove this WebDAV connection.", messageIsError = true) }
                 return@launch
             }
             val connections = withContext(Dispatchers.IO) {
@@ -95,10 +96,10 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
     fun select(id: String) {
         val connection = store.list().firstOrNull { it.id == id } ?: return
         indexJob?.cancel()
-        mutableState.value = mutableState.value.copy(indexedEntries = emptyList(), indexComplete = true, indexing = false, indexedFolders = 0, indexedMedia = 0)
+        mutableState.update { it.copy(indexedEntries = emptyList(), indexComplete = true, indexing = false, indexedFolders = 0, indexedMedia = 0) }
         indexJob = viewModelScope.launch {
             val index = withContext(Dispatchers.IO) { indexStore.get(connection) }
-            if (mutableState.value.selectedId == id) mutableState.value = mutableState.value.copy(indexedEntries = index?.entries.orEmpty(), indexComplete = index?.complete ?: true)
+            if (mutableState.value.selectedId == id) mutableState.update { it.copy(indexedEntries = index?.entries.orEmpty(), indexComplete = index?.complete ?: true) }
         }
         load(connection, connection.rootUrl, emptyList())
     }
@@ -106,20 +107,20 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
     fun indexSelected() {
         val connection = selected() ?: return
         if (mutableState.value.indexing) return
-        mutableState.value = mutableState.value.copy(indexing = true, indexedFolders = 0, indexedMedia = 0, message = null, messageIsError = false)
+        mutableState.update { it.copy(indexing = true, indexedFolders = 0, indexedMedia = 0, message = null, messageIsError = false) }
         indexJob = viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) {
                 PerformanceDiagnostics.measure("network", "index_webdav_library") {
                     WebDavIndexer(pageCache).scan(connection) { folders, media ->
-                        mutableState.value = mutableState.value.copy(indexedFolders = folders, indexedMedia = media)
+                        mutableState.update { it.copy(indexedFolders = folders, indexedMedia = media) }
                     }.also(indexStore::put)
                 }
             } }.onSuccess { index -> if (mutableState.value.selectedId == connection.id) {
-                mutableState.value = mutableState.value.copy(indexing = false, indexedEntries = index.entries, indexComplete = index.complete,
-                    message = if (index.complete) "Indexed ${index.entries.size} media files." else "Saved the first ${index.entries.size} media files. This library reached the device index limit.", messageIsError = false)
+                mutableState.update { it.copy(indexing = false, indexedEntries = index.entries, indexComplete = index.complete,
+                    message = if (index.complete) "Indexed ${index.entries.size} media files." else "Saved the first ${index.entries.size} media files. This library reached the device index limit.", messageIsError = false) }
             } }.onFailure { failure -> if (failure !is kotlinx.coroutines.CancellationException && mutableState.value.selectedId == connection.id) {
                 PerformanceDiagnostics.record("network", webDavDiagnosticName(failure), outcome = "error")
-                mutableState.value = mutableState.value.copy(indexing = false, message = failure.message ?: "Could not index this WebDAV library.", messageIsError = true)
+                mutableState.update { it.copy(indexing = false, message = failure.message ?: "Could not index this WebDAV library.", messageIsError = true) }
             } }
         }
     }
@@ -128,7 +129,7 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
         val connection = selected() ?: return
         if (entry.collection) return load(connection, entry.href, mutableState.value.backStack + (mutableState.value.pageUrl ?: connection.rootUrl))
         if (mutableState.value.openingHref != null) return
-        mutableState.value = mutableState.value.copy(openingHref = entry.href, message = null)
+        mutableState.update { it.copy(openingHref = entry.href, message = null) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { prepareMedia(connection, entry) } }
                 .onSuccess { prepared ->
@@ -140,7 +141,7 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
                                 opener.prepareFile(file, type, entry.name.substringBeforeLast('.'), "webdav:${connection.id}:${webDavResourceId(entry.href, entry.etag)}", entry.extension)
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
-                            mutableState.value = mutableState.value.copy(openingHref = null)
+                            mutableState.update { it.copy(openingHref = null) }
                         }
                         in VIDEO_EXTENSIONS -> {
                             getApplication<Application>().startActivity(Intent(getApplication(), VideoPlayerActivity::class.java).apply {
@@ -151,15 +152,15 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
                                 putExtra(VideoPlayerActivity.EXTRA_LOCAL, true)
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             })
-                            mutableState.value = mutableState.value.copy(openingHref = null)
+                            mutableState.update { it.copy(openingHref = null) }
                         }
-                        else -> mutableState.value = mutableState.value.copy(
+                        else -> mutableState.update { it.copy(
                             openingHref = null,
                             readyAudio = AudioTrack(prepared.uri, "webdav:${connection.id}", entry.name.substringBeforeLast('.'), "", connection.name, 0.0, entry.contentType.ifBlank { mediaType(entry.extension) }, libraryKind = "music"),
-                        )
+                        ) }
                     }
                 }
-                .onFailure { failure -> PerformanceDiagnostics.record("network", webDavDiagnosticName(failure), outcome = "error"); mutableState.value = mutableState.value.copy(openingHref = null, message = failure.message ?: "Could not download this publication.", messageIsError = true) }
+                .onFailure { failure -> PerformanceDiagnostics.record("network", webDavDiagnosticName(failure), outcome = "error"); mutableState.update { it.copy(openingHref = null, message = failure.message ?: "Could not download this publication.", messageIsError = true) } }
         }
     }
 
@@ -170,7 +171,7 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
         return true
     }
 
-    fun consumeReadyAudio() { mutableState.value = mutableState.value.copy(readyAudio = null) }
+    fun consumeReadyAudio() { mutableState.update { it.copy(readyAudio = null) } }
 
     private fun prepareMedia(connection: WebDavConnection, entry: WebDavEntry): PreparedWebDavMedia {
         if (entry.extension in PUBLICATION_EXTENSIONS) {
@@ -185,20 +186,20 @@ class WebDavViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun load(connection: WebDavConnection, url: String, stack: List<String>) {
         loadJob?.cancel()
-        mutableState.value = mutableState.value.copy(selectedId = connection.id, pageUrl = url, entries = emptyList(), backStack = stack, loading = true, message = null)
+        mutableState.update { it.copy(selectedId = connection.id, pageUrl = url, entries = emptyList(), backStack = stack, loading = true, message = null) }
         loadJob = viewModelScope.launch {
             val cached = withContext(Dispatchers.IO) { pageCache.get(connection, url) }
             if (mutableState.value.selectedId != connection.id) return@launch
-            if (cached != null) mutableState.value = mutableState.value.copy(entries = cached.entries)
+            if (cached != null) mutableState.update { it.copy(entries = cached.entries) }
             try {
                 val fetched = withContext(Dispatchers.IO) { PerformanceDiagnostics.measure("network", "load_webdav_folder") { WebDavClient(connection).list(url, cached?.validator.orEmpty()) } }
                 val page = resolveWebDavPage(cached, fetched)
                 if (!fetched.notModified) withContext(Dispatchers.IO) { pageCache.put(connection, page) }
-                if (mutableState.value.selectedId == connection.id) mutableState.value = mutableState.value.copy(pageUrl = page.url, entries = page.entries, backStack = stack, loading = false)
+                if (mutableState.value.selectedId == connection.id) mutableState.update { it.copy(pageUrl = page.url, entries = page.entries, backStack = stack, loading = false) }
             } catch (failure: Throwable) {
                 if (failure is kotlinx.coroutines.CancellationException) throw failure
                 PerformanceDiagnostics.record("network", webDavDiagnosticName(failure), outcome = "error")
-                if (mutableState.value.selectedId == connection.id) mutableState.value = mutableState.value.copy(loading = false, message = if (cached != null) "Showing the last saved folder. ${failure.message ?: "WebDAV is unavailable."}" else failure.message ?: "Could not browse this WebDAV folder.", messageIsError = true)
+                if (mutableState.value.selectedId == connection.id) mutableState.update { it.copy(loading = false, message = if (cached != null) "Showing the last saved folder. ${failure.message ?: "WebDAV is unavailable."}" else failure.message ?: "Could not browse this WebDAV folder.", messageIsError = true) }
             }
         }
     }

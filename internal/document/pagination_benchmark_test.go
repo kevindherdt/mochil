@@ -12,7 +12,7 @@ func BenchmarkDocumentPagination100K(b *testing.B) {
 		items[index] = Item{ID: fmt.Sprintf("%06d", index), Title: fmt.Sprintf("Document %06d", index), Path: fmt.Sprintf("%06d.txt", index), Modified: time.Unix(int64(index), 0)}
 	}
 	store := NewStore("notes", "", "")
-	store.publish(items)
+	store.publish(items, nil)
 	b.Run("keyset-page", func(b *testing.B) {
 		for range b.N {
 			page, _, _, _, _ := store.Page("title", "050000", 0, 120)

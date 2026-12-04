@@ -1,12 +1,11 @@
 package catalog
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -291,22 +290,24 @@ func (s *OverrideStore) ApplyWithUndo(libraryID string, changes map[string]map[s
 	return undo, nil
 }
 
-// Reset forgets the named edits of one book (title, authors, series, series_index), so it reads from its files
-// again. No fields means every edit of the book except its artwork. It returns an undo like ApplyWithUndo.
-func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func() error, error) {
+// validateOverrideFields rejects a field name the store does not own.
+func validateOverrideFields(fields []string) error {
 	for _, field := range fields {
 		switch field {
 		case "title", "authors", "series", "series_index", "tags", "publisher", "published", "language", "rating", "description", "identifiers", "title_sort", "author_sort":
 		default:
-			return nil, fmt.Errorf("unsupported metadata override field %q", field)
+			return fmt.Errorf("unsupported metadata override field %q", field)
 		}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	books := s.data.Libraries[libraryID]
+	return nil
+}
+
+// resetFieldsLocked clears the named fields of one book's override (no names means every field) and drops
+// the record when nothing is left. It reports whether it changed anything. Callers hold s.mu.
+func resetFieldsLocked(books map[string]MetadataOverride, bookID string, fields []string) bool {
 	priorValue, ok := books[bookID]
 	if !ok {
-		return func() error { return nil }, nil
+		return false
 	}
 	all := len(fields) == 0
 	has := func(name string) bool {
@@ -363,6 +364,27 @@ func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func(
 	} else {
 		books[bookID] = value
 	}
+	// Whether this book was actually changed, not whether it had any override at all: a batch reset of `series` over
+	// 2000 books used to report every book carrying a title as changed, and the batch's undo then wrote those whole
+	// records back over anything edited between the reset and the undo. Comparing the value against what was there
+	// keeps the answer honest without repeating each field's emptiness rule above, which can drift from that one.
+	return !reflect.DeepEqual(priorValue, value)
+}
+
+// Reset forgets the named edits of one book (title, authors, series, series_index), so it reads from its files
+// again. No fields means every edit of the book except its artwork. It returns an undo like ApplyWithUndo.
+func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func() error, error) {
+	if err := validateOverrideFields(fields); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	books := s.data.Libraries[libraryID]
+	priorValue, ok := books[bookID]
+	if !ok {
+		return func() error { return nil }, nil
+	}
+	resetFieldsLocked(books, bookID, fields)
 	if err := s.saveLocked(); err != nil {
 		books[bookID] = priorValue
 		return nil, err
@@ -394,35 +416,101 @@ func (s *OverrideStore) Reset(libraryID, bookID string, fields ...string) (func(
 	}, nil
 }
 
-func (s *OverrideStore) saveLocked() error {
-	if s.path == "" {
+// ResetMany forgets edits for many books in one locked, persisted change. The editor applies a batch as one
+// user action and reports one revision; doing this one book at a time meant up to a couple of thousand
+// writes (each an fsync and a directory sync) under the global lock, so the request took seconds and every
+// reader could observe a half-applied batch between them. An empty field list means every edit of that book.
+// It returns a single undo for the whole batch.
+func (s *OverrideStore) ResetMany(libraryID string, targets map[string][]string) (func() error, error) {
+	for _, fields := range targets {
+		if err := validateOverrideFields(fields); err != nil {
+			return nil, err
+		}
+	}
+	if len(targets) == 0 {
+		return func() error { return nil }, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	books := s.data.Libraries[libraryID]
+	if books == nil {
+		return func() error { return nil }, nil
+	}
+	type priorEntry struct {
+		value MetadataOverride
+		had   bool
+	}
+	prior := make(map[string]priorEntry, len(targets))
+	changed := false
+	for bookID, fields := range targets {
+		value, had := books[bookID]
+		if resetFieldsLocked(books, bookID, fields) {
+			// Only a book the reset changed belongs in the undo. Restoring an untouched one would erase whatever
+			// the reader wrote to it between the reset and the undo.
+			prior[bookID] = priorEntry{value: value, had: had}
+			changed = true
+		}
+	}
+	if !changed {
+		return func() error { return nil }, nil
+	}
+	restore := func() {
+		for bookID, entry := range prior {
+			if entry.had {
+				books[bookID] = entry.value
+			} else {
+				delete(books, bookID)
+			}
+		}
+	}
+	if err := s.saveLocked(); err != nil {
+		restore()
+		return nil, err
+	}
+	s.generation++
+	return func() error {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		currentBooks := s.data.Libraries[libraryID]
+		createdLibrary := false
+		if currentBooks == nil {
+			currentBooks = map[string]MetadataOverride{}
+			s.data.Libraries[libraryID] = currentBooks
+			createdLibrary = true
+		}
+		current := make(map[string]priorEntry, len(prior))
+		for bookID := range prior {
+			value, had := currentBooks[bookID]
+			current[bookID] = priorEntry{value: value, had: had}
+			if entry := prior[bookID]; entry.had {
+				currentBooks[bookID] = entry.value
+			} else {
+				delete(currentBooks, bookID)
+			}
+		}
+		if err := s.saveLocked(); err != nil {
+			for bookID, entry := range current {
+				if entry.had {
+					currentBooks[bookID] = entry.value
+				} else {
+					delete(currentBooks, bookID)
+				}
+			}
+			if createdLibrary {
+				delete(s.data.Libraries, libraryID)
+			}
+			return err
+		}
+		s.generation++
 		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".metadata-overrides-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return err
-	}
-	encoder := json.NewEncoder(temporary)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(s.data); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
+	}, nil
+}
+
+func (s *OverrideStore) saveLocked() error {
+	return statefile.WriteJSON(s.path, s.data, statefile.WriteOptions{
+		Prefix:   ".metadata-overrides-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }

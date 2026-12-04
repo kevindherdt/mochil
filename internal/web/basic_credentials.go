@@ -83,6 +83,10 @@ func (a *sessionAuth) rememberBasic(key [32]byte, identity accounts.Identity, no
 // creation, password reset, disabling and deletion call it so a cached
 // check cannot outlive the credentials it was made from.
 func (a *sessionAuth) forgetCredentials() {
+	// Under transitionMu for the same reason as revokeAccount: a sign-in checks the generation and issues its session
+	// as one step, and the bump must not fall between the two.
+	a.transitionMu.Lock()
+	defer a.transitionMu.Unlock()
 	a.credentialGeneration.Add(1)
 	a.mu.Lock()
 	a.credentials = nil

@@ -50,7 +50,7 @@ func TestBuildReadsMetadataSpineResourcesAndNestedNavigation(t *testing.T) {
 	if manifest.Metadata.Title != "Neuromancer" || manifest.Metadata.Author[0] != "William Gibson" || manifest.Metadata.ReadingProgress != "ltr" {
 		t.Fatalf("metadata: %+v", manifest.Metadata)
 	}
-	if len(manifest.ReadingOrder) != 2 || manifest.ReadingOrder[0].Href != "OEBPS/text/c 1.xhtml" {
+	if len(manifest.ReadingOrder) != 2 || manifest.ReadingOrder[0].Href != "OEBPS/text/c%201.xhtml" {
 		t.Fatalf("reading order: %+v", manifest.ReadingOrder)
 	}
 	var cover bool
@@ -117,6 +117,35 @@ func TestPositionsSpanTheBookInOrder(t *testing.T) {
 	last := list.Positions[3]["locations"].(map[string]any)
 	if list.Positions[3]["href"] != "OEBPS/b.html" || last["position"].(int64) != 4 || last["totalProgression"].(float64) != 0.75 {
 		t.Fatalf("last position: %+v", list.Positions[3])
+	}
+}
+
+func TestPositionsCountChaptersWhoseNameNeedsEscaping(t *testing.T) {
+	// The manifest publishes an escaped href but the size used to be filed under the archive path, so a chapter
+	// called "chapter one.xhtml" was one position long however long it was: the reader's page count, its
+	// progression inside the chapter and the saved position all came from that number.
+	data := buildEPUB(t, map[string]string{
+		"META-INF/container.xml":  container,
+		"OEBPS/content.opf":       `<package><metadata><title>T</title></metadata><manifest><item id="a" href="chapter%20one.xhtml" media-type="application/xhtml+xml"/><item id="b" href="two.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`,
+		"OEBPS/chapter one.xhtml": string(make([]byte, 2500)),
+		"OEBPS/two.xhtml":         "tiny",
+	})
+	manifest, err := Build(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := manifest.Positions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list.Total != 4 {
+		t.Fatalf("want 3 positions in the spaced chapter and 1 in the other, got %d", list.Total)
+	}
+	if href := list.Positions[0]["href"]; href != "OEBPS/chapter%20one.xhtml" {
+		t.Fatalf("a position must name the href the manifest publishes: %v", href)
+	}
+	if last := list.Positions[3]["locations"].(map[string]any); last["totalProgression"].(float64) != 0.75 {
+		t.Fatalf("totalProgression = %v, want 0.75", last["totalProgression"])
 	}
 }
 

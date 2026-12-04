@@ -208,13 +208,13 @@ func (m *multiServer) koReaderBrowseView(account string, r *http.Request) (koRea
 // koReaderGroups lists the series or authors the plugin can open. "Standalone books" and "Unknown author" are
 // catch-alls rather than real groups, so they are left out, and the home page counts the same list.
 //
-// Fetches everything in one unlimited (Limit<=0) call instead of paging through MaxPageSize chunks: the query
-// layer already treats Limit<=0 as "return every item" (paginateSeries/paginateAuthors and the per-library
-// seriesPage/authorPage fast paths in internal/query all honor this), so one call does the same work the old
-// chunked loop did across several -- except a search query re-scans the library per call, so the old loop paid
-// for that rescan once per MaxPageSize-sized chunk of matching groups instead of once.
+// Asks for every row in one call (Unpaged) instead of paging through MaxPageSize chunks: the plugin draws the whole
+// list itself, and a search query re-scans the library per call, so the old chunked loop paid for that rescan once per
+// MaxPageSize-sized chunk of matching groups instead of once.
 func (m *multiServer) koReaderGroups(kind, search, libraryID string) []koReaderGroup {
-	request := catalogquery.SeriesRequest{LibraryID: libraryID, Query: search}
+	// Unpaged on purpose: the plugin draws the whole group list in one screen and pages it itself, so a default
+	// page here would silently hide every group past the first 120 and report a total to match.
+	request := catalogquery.SeriesRequest{LibraryID: libraryID, Query: search, Unpaged: true}
 	var groups []koReaderGroup
 	if kind == "series" {
 		for _, item := range m.query.Series(request).Items {
@@ -235,7 +235,7 @@ func (m *multiServer) koReaderGroups(kind, search, libraryID string) []koReaderG
 // koReaderGroupCount is koReaderGroups' count-only sibling: the library picker only needs how many series or
 // authors a library has, not their names, so this skips building a koReaderGroup per entry.
 func (m *multiServer) koReaderGroupCount(kind, libraryID string) int {
-	request := catalogquery.SeriesRequest{LibraryID: libraryID}
+	request := catalogquery.SeriesRequest{LibraryID: libraryID, Unpaged: true}
 	count := 0
 	if kind == "series" {
 		for _, item := range m.query.Series(request).Items {

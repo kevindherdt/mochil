@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -29,7 +30,7 @@ class CollectionViewModel(application: Application) : AndroidViewModel(applicati
         val target = mutableState.value.target ?: return
         if (mutableState.value.busyId != null) return
         val removing = collection.contains(target.member)
-        mutableState.value = mutableState.value.copy(busyId = collection.id, message = null)
+        mutableState.update { it.copy(busyId = collection.id, message = null) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) {
                 client.setMember(saved, collection.id, target.member, !removing)
@@ -54,7 +55,7 @@ class CollectionViewModel(application: Application) : AndroidViewModel(applicati
         val saved = credential ?: return fail("This device is no longer connected.")
         val book = mutableState.value.book ?: return
         if (mutableState.value.statusBusy) return
-        mutableState.value = mutableState.value.copy(statusBusy = true, message = null)
+        mutableState.update { it.copy(statusBusy = true, message = null) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { ReadingStatusClient().set(saved, book.libraryId, book.id, status.wire) } }
                 .onSuccess {
@@ -72,14 +73,14 @@ class CollectionViewModel(application: Application) : AndroidViewModel(applicati
         val target = mutableState.value.target ?: return
         val saved = credential ?: return fail("This device is no longer connected.")
         if (normalized.isBlank() || mutableState.value.creating) return
-        mutableState.value = mutableState.value.copy(creating = true, message = null)
+        mutableState.update { it.copy(creating = true, message = null) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) {
                 val created = client.create(saved, normalized, target)
                 created to client.list(saved, target.member.libraryId)
             } }
                 .onSuccess { (created, collections) -> if (mutableState.value.target == target) {
-                    mutableState.value = mutableState.value.copy(creating = false, collections = collections, message = "Created ${created.name}.")
+                    mutableState.update { it.copy(creating = false, collections = collections, message = "Created ${created.name}.") }
                     mutableChanges.tryEmit(target.member.libraryId)
                 } }
                 .onFailure { if (mutableState.value.target == target) fail("Could not create this collection.") }
@@ -97,10 +98,10 @@ class CollectionViewModel(application: Application) : AndroidViewModel(applicati
         if (saved == null) return
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.list(saved, target.member.libraryId) } }
-                .onSuccess { if (mutableState.value.target == target) mutableState.value = mutableState.value.copy(collections = it, loading = false) }
+                .onSuccess { loaded -> if (mutableState.value.target == target) mutableState.update { it.copy(collections = loaded, loading = false) } }
                 .onFailure { if (mutableState.value.target == target) fail("Could not load collections.") }
         }
     }
 
-    private fun fail(message: String) { mutableState.value = mutableState.value.copy(loading = false, busyId = null, creating = false, statusBusy = false, message = message) }
+    private fun fail(message: String) { mutableState.update { it.copy(loading = false, busyId = null, creating = false, statusBusy = false, message = message) } }
 }

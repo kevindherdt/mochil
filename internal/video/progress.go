@@ -4,7 +4,6 @@ import (
 	"errors"
 	"math"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
@@ -243,26 +242,8 @@ func (s *ProgressStore) DeleteAccount(account string) error {
 }
 
 func (s *ProgressStore) saveLocked() error {
-	if s.path == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".video-progress-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = statefile.EncodeJSON(temporary, maximumProgressStateBytes, s.data, false); err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(name, s.path)
+	return statefile.WriteJSONBounded(s.path, s.data, maximumProgressStateBytes, statefile.WriteOptions{
+		Prefix:  ".video-progress-*",
+		DirPerm: 0o750,
+	})
 }

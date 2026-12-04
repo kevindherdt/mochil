@@ -338,5 +338,5 @@ func (m *multiServer) streamVideo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", item.MediaType)
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	w.Header().Set("Accept-Ranges", "bytes")
-	http.ServeContent(w, r, path.Base(item.Path), item.Modified, file)
+	http.ServeContent(newStallGuard(w), r, path.Base(item.Path), item.Modified, file)
 }

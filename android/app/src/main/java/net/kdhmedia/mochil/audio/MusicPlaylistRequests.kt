@@ -6,6 +6,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,7 +45,7 @@ internal class MusicPlaylistRequests(
 
     private fun requestDetail(name: String?) {
         val selection = ++detailGeneration
-        mutable.value = state.value.copy(selectedName = name, selectedPlaylist = null, detailLoading = name != null, error = null)
+        mutable.update { it.copy(selectedName = name, selectedPlaylist = null, detailLoading = name != null, error = null) }
         if (name == null) return
         scope.launch {
             operations.withLock {
@@ -52,20 +53,20 @@ internal class MusicPlaylistRequests(
                 try {
                     val detail = loadDetail(name)
                     currentCoroutineContext().ensureActive()
-                    if (selection == detailGeneration) mutable.value = state.value.copy(selectedPlaylist = detail, detailLoading = false)
+                    if (selection == detailGeneration) mutable.update { it.copy(selectedPlaylist = detail, detailLoading = false) }
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) {
                     currentCoroutineContext().ensureActive()
-                    if (selection == detailGeneration) mutable.value = state.value.copy(detailLoading = false, error = "Could not load this playlist.")
+                    if (selection == detailGeneration) mutable.update { it.copy(detailLoading = false, error = "Could not load this playlist.") }
                 }
             }
         }
     }
-    fun error(message: String) { mutable.value = state.value.copy(error = message, loading = false) }
+    fun error(message: String) { mutable.update { it.copy(error = message, loading = false) } }
 
     fun refresh() {
         val request = ++readGeneration
-        mutable.value = state.value.copy(loading = true, error = null)
+        mutable.update { it.copy(loading = true, error = null) }
         scope.launch {
             operations.withLock {
                 if (request != readGeneration) return@withLock
@@ -86,7 +87,7 @@ internal class MusicPlaylistRequests(
         readGeneration++
         pendingWrites++
         val selection = selectionGeneration
-        mutable.value = state.value.copy(saving = true, loading = false, error = null)
+        mutable.update { it.copy(saving = true, loading = false, error = null) }
         scope.launch {
             try {
                 operations.withLock {
@@ -96,7 +97,7 @@ internal class MusicPlaylistRequests(
                         currentCoroutineContext().ensureActive()
                         saved = true
                         if (rename != null && selection == selectionGeneration && state.value.selectedName.equals(rename.first, ignoreCase = true)) {
-                            mutable.value = state.value.copy(selectedName = rename.second)
+                            mutable.update { it.copy(selectedName = rename.second) }
                         }
                         val lists = load()
                         currentCoroutineContext().ensureActive()
@@ -113,23 +114,23 @@ internal class MusicPlaylistRequests(
                 }
             } finally {
                 pendingWrites--
-                mutable.value = state.value.copy(saving = pendingWrites > 0)
+                mutable.update { it.copy(saving = pendingWrites > 0) }
             }
         }
     }
 
     private fun publish(lists: List<MusicPlaylistOverview>) {
         val selected = state.value.selectedName?.let { name -> lists.firstOrNull { it.name.equals(name, ignoreCase = true) }?.name }
-        mutable.value = state.value.copy(playlists = lists, loading = false, selectedName = selected)
+        mutable.update { it.copy(playlists = lists, loading = false, selectedName = selected) }
         requestDetail(selected)
     }
 
     private fun notify(message: String) {
         val request = ++noticeGeneration
-        mutable.value = state.value.copy(notice = message, error = null)
+        mutable.update { it.copy(notice = message, error = null) }
         scope.launch {
             delay(2_600)
-            if (request == noticeGeneration) mutable.value = state.value.copy(notice = null)
+            if (request == noticeGeneration) mutable.update { it.copy(notice = null) }
         }
     }
 }

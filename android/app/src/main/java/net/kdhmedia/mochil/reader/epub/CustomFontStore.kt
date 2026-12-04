@@ -12,6 +12,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,7 +29,7 @@ class CustomFontViewModel(application: Application) : AndroidViewModel(applicati
 
     fun import(uris: List<Uri>) {
         if (uris.isEmpty() || mutableState.value.importing) return
-        mutableState.value = mutableState.value.copy(importing = true, message = null)
+        mutableState.update { it.copy(importing = true, message = null) }
         viewModelScope.launch {
             val results = withContext(Dispatchers.IO) { uris.take(CustomFontStore.MAX_IMPORT_COUNT).map { runCatching { store.import(it) } } }
             val imported = results.count { it.isSuccess }
@@ -46,7 +47,7 @@ class CustomFontViewModel(application: Application) : AndroidViewModel(applicati
 
     fun remove(font: CustomReaderFont) {
         store.remove(font)
-        mutableState.value = mutableState.value.copy(fonts = store.list(), message = "Removed ${font.name}.")
+        mutableState.update { it.copy(fonts = store.list(), message = "Removed ${font.name}.") }
     }
 }
 

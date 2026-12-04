@@ -4,6 +4,7 @@
 // takes effect immediately (there is no pending-edit stage for membership — the collections endpoint is the write).
 // A smart collection is a saved rule, so books cannot be pushed into it by hand; it is offered for *filtering* only.
 import { useState } from "react";
+import { useModalFocus } from "../../lib/useModalFocus";
 import { Button, Heading, Inline, Stack, Text, TextField } from "../../ui";
 import { setCollectionMembers, type EditorCollection } from "./api/editor";
 
@@ -48,12 +49,11 @@ export function CollectionsDialog({
     }
   }
 
+  const dialogRef = useModalFocus<HTMLDivElement>(onClose);
+
   return (
     <div
       data-collections-dialog
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}
       style={{
         position: "fixed",
         inset: 0,
@@ -66,6 +66,8 @@ export function CollectionsDialog({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Collections"

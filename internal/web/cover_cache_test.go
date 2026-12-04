@@ -96,8 +96,12 @@ func TestCoverCacheMaintainDoesNotHoldLockDuringOptimize(t *testing.T) {
 
 	lockAcquired := make(chan struct{})
 	go func() {
+		// Taking the lock is the assertion: it blocks for as long as maintenance holds it, which is how
+		// this test proves the expensive image work runs under the lock rather than beside the reader.
+		// The signal is sent from inside the section, so what the test observes is a lock it actually
+		// owns, not one that was merely available.
 		cache.mu.Lock()
-		cache.mu.Unlock()
+		defer cache.mu.Unlock()
 		close(lockAcquired)
 	}()
 	defer func() {
@@ -160,8 +164,12 @@ func TestCoverCacheReadDoesNotHoldLockDuringOptimize(t *testing.T) {
 	// free to acquire; if read() held it across optimize, this would block.
 	lockAcquired := make(chan struct{})
 	go func() {
+		// Taking the lock is the assertion: it blocks for as long as maintenance holds it, which is how
+		// this test proves the expensive image work runs under the lock rather than beside the reader.
+		// The signal is sent from inside the section, so what the test observes is a lock it actually
+		// owns, not one that was merely available.
 		cache.mu.Lock()
-		cache.mu.Unlock()
+		defer cache.mu.Unlock()
 		close(lockAcquired)
 	}()
 	select {

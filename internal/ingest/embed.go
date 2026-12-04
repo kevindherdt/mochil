@@ -196,6 +196,27 @@ func embedInPackage(document string, meta opf.Metadata) (string, error) {
 	if !strings.Contains(document, dublinCoreNamespace) {
 		return "", errors.New("the package does not declare the Dublin Core namespace, so it was not changed")
 	}
+	// Embedding rewrites the metadata block from the fields Mochil knows, so anything it does not model is
+	// destroyed: a second dc:title (an EPUB3 subtitle, a collection title) and every creator whose role is
+	// not author (translator, illustrator, editor) were simply removed, and the book lost credits it can
+	// never get back. The sidecar is the right answer for those, and metadata/epub_apply.go already refuses
+	// multi-title packages for the same reason.
+	if count := strings.Count(document, "<dc:title"); count > 1 {
+		return "", fmt.Errorf("this book declares %d titles and embedding would drop the rest; write the sidecar instead", count)
+	}
+	roles := embeddedCreatorRoles(document)
+	for _, role := range roles {
+		if role != "" && !strings.EqualFold(role, "aut") {
+			return "", fmt.Errorf("this book credits a contributor with role %q and embedding would drop it; write the sidecar instead", role)
+		}
+	}
+	// Roleless creators are authors by convention, so a non-author role is not the only way credits get lost: the
+	// rewrite keeps exactly the authors Mochil knows, and any extra roleless creator -- a second author the scan did
+	// not parse, a contributor credited without a role -- disappears with the rest. Only when there are authors to
+	// write, though: with none, the creator list is left exactly as it is.
+	if known := len(trimmed(meta.Authors)); known > 0 && len(roles) > known {
+		return "", fmt.Errorf("this book credits %d contributors and Mochil knows %d, so embedding would drop the rest; write the sidecar instead", len(roles), known)
+	}
 	match := metadataElement.FindStringSubmatchIndex(document)
 	if match == nil {
 		return "", errors.New("the package has no metadata block")

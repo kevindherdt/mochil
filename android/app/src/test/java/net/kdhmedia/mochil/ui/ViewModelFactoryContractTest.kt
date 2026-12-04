@@ -37,6 +37,10 @@ class ViewModelFactoryContractTest {
         VideoViewModel::class.java,
         DashboardViewModel::class.java,
         net.kdhmedia.mochil.update.AppUpdateViewModel::class.java,
+        // Found by an audit on 1 Dec 2026, not by this test: it was missing from the list, so the class
+        // whose constructor actually broke the OPDS screen was the one nobody checked.
+        net.kdhmedia.mochil.opds.OpdsViewModel::class.java,
+        net.kdhmedia.mochil.webdav.WebDavViewModel::class.java,
     )
 
     @Test

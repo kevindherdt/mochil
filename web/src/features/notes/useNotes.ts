@@ -12,10 +12,14 @@ import {
   createPage,
   listEntries,
   listVaultLibraries,
+  moveFolder,
+  movePage,
   readPage,
   savePage,
+  trashFolder,
   trashPage,
   type VaultEntry,
+  type VaultPage,
 } from "./api/vault";
 
 const VAULTS_KEY = ["notes", "vaults"] as const;
@@ -42,6 +46,12 @@ export function useVaultEntries(library: string | undefined): AsyncQueryLike<Vau
   };
 }
 
+/**
+ * A note the tree can act on without opening it. The tree only has list metadata, whose `revision` fingerprints
+ * path+size+mtime — useless to the writer — so anything that renames, moves or trashes a row straight from the tree
+ * reads the note's content revision first. That is one extra request, and it is the price of not overwriting a note
+ * the reader never saw.
+ */
 interface Mutations {
   create: (input: { library: string; path: string; content: string }, onDone?: () => void) => void;
   save: (
@@ -49,7 +59,14 @@ interface Mutations {
     onDone?: (revision: string) => void,
   ) => void;
   remove: (input: { library: string; itemId: string; revision: string }, onDone?: () => void) => void;
+  /** Trash a note picked from the tree, by row rather than by open editor state. */
+  removeRow: (input: { library: string; page: VaultPage }, onDone?: () => void) => void;
   addFolder: (input: { library: string; path: string }, onDone?: () => void) => void;
+  /** Rename or move one note from the tree; `path` is the complete new vault path. */
+  moveRow: (input: { library: string; page: VaultPage; path: string }, onDone?: () => void) => void;
+  /** Rename or move a folder, with everything inside it. */
+  moveFolderRow: (input: { library: string; from: string; path: string }, onDone?: () => void) => void;
+  removeFolder: (input: { library: string; path: string }, onDone?: () => void) => void;
   isPending: boolean;
   error: unknown;
   reset: () => void;
@@ -84,24 +101,45 @@ export function useNotesMutations(): Mutations {
     mutationFn: (input: { library: string; path: string }) => createFolder(input.library, input.path),
     onSuccess: (_result, input) => invalidate(input.library),
   });
+  const removeRow = useMutation({
+    mutationFn: async (input: { library: string; page: VaultPage }) => {
+      const { editRevision } = await readPage(input.page.text_url);
+      await trashPage(input.library, input.page.id, editRevision);
+    },
+    onSuccess: (_result, input) => invalidate(input.library),
+  });
+  const moveRow = useMutation({
+    mutationFn: async (input: { library: string; page: VaultPage; path: string }) => {
+      const { editRevision } = await readPage(input.page.text_url);
+      await movePage(input.library, input.page.id, input.path, editRevision);
+    },
+    onSuccess: (_result, input) => invalidate(input.library),
+  });
+  const moveFolderRow = useMutation({
+    mutationFn: (input: { library: string; from: string; path: string }) =>
+      moveFolder(input.library, input.from, input.path),
+    onSuccess: (_result, input) => invalidate(input.library),
+  });
+  const removeFolder = useMutation({
+    mutationFn: (input: { library: string; path: string }) => trashFolder(input.library, input.path),
+    onSuccess: (_result, input) => invalidate(input.library),
+  });
 
-  const errors = [create.error, save.error, remove.error, folder.error].filter(
-    (error) => error !== null && error !== undefined,
-  );
+  const all = [create, save, remove, folder, removeRow, moveRow, moveFolderRow, removeFolder];
+  const errors = all.map((mutation) => mutation.error).filter((error) => error !== null && error !== undefined);
 
   return {
     create: (input, onDone) => create.mutate(input, { onSuccess: () => onDone?.() }),
     save: (input, onDone) => save.mutate(input, { onSuccess: (revision) => onDone?.(revision) }),
     remove: (input, onDone) => remove.mutate(input, { onSuccess: () => onDone?.() }),
+    removeRow: (input, onDone) => removeRow.mutate(input, { onSuccess: () => onDone?.() }),
     addFolder: (input, onDone) => folder.mutate(input, { onSuccess: () => onDone?.() }),
-    isPending: create.isPending || save.isPending || remove.isPending || folder.isPending,
+    moveRow: (input, onDone) => moveRow.mutate(input, { onSuccess: () => onDone?.() }),
+    moveFolderRow: (input, onDone) => moveFolderRow.mutate(input, { onSuccess: () => onDone?.() }),
+    removeFolder: (input, onDone) => removeFolder.mutate(input, { onSuccess: () => onDone?.() }),
+    isPending: all.some((mutation) => mutation.isPending),
     error: errors[0] ?? null,
-    reset: () => {
-      create.reset();
-      save.reset();
-      remove.reset();
-      folder.reset();
-    },
+    reset: () => all.forEach((mutation) => mutation.reset()),
   };
 }
 

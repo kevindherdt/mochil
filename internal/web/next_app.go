@@ -53,7 +53,10 @@ func (m *multiServer) serveNextFile(w http.ResponseWriter, r *http.Request, name
 		value, _ = staticAssetCache.LoadOrStore(name, staticAsset{
 			data:        b,
 			contentType: mime.TypeByExtension(path.Ext(name)),
-			etag:        fmt.Sprintf("%q", sum[:12]),
+			// %x, not %q: %q formats a []byte as a Go-quoted string, so the validator came out with
+			// backslash escapes and non-ASCII runes in it ("\xcĉc\xf6…") and a 0x22 byte would have put
+			// an escaped quote inside the tag. Every other ETag in the app is hex.
+			etag: fmt.Sprintf(`"%x"`, sum[:12]),
 		})
 	}
 	asset := value.(staticAsset)
@@ -61,14 +64,22 @@ func (m *multiServer) serveNextFile(w http.ResponseWriter, r *http.Request, name
 		w.Header().Set("Content-Type", asset.contentType)
 	}
 	w.Header().Set("ETag", asset.etag)
+	// Revalidating must cost a 304, not a second body: this answered 200 with the whole file every time.
+	if r.Header.Get("If-None-Match") == asset.etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
 	if name == "static/next/index.html" {
 		// The one file whose own name never changes, so it must never be cached — every deploy needs
 		// a fresh index.html to pick up the new, content-hashed asset filenames it links to.
 		w.Header().Set("Cache-Control", "no-store")
-	} else {
-		// Every other built file is named by Vite with a content hash; the name changes when the
-		// content does, so it is safe to cache forever.
+	} else if strings.HasPrefix(name, "static/next/assets/") {
+		// Files under assets/ are named by Vite with a content hash; the name changes when the content
+		// does, so it is safe to cache forever. Anything else in static/next (favicon.svg, icons.svg)
+		// keeps its name across deploys, so a year would freeze an old icon on every device.
 		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
 	}
 	_, _ = w.Write(asset.data)
 }

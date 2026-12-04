@@ -208,16 +208,9 @@ func (w *Writer) TrashPage(relative, expectedRevision string) error {
 	if Revision(content) != expectedRevision {
 		return ErrConflict
 	}
-	trash := filepath.Join(w.root, ".trash")
-	if info, statErr := os.Lstat(trash); errors.Is(statErr, fs.ErrNotExist) {
-		if err = os.Mkdir(trash, 0o750); err != nil {
-			return fmt.Errorf("create vault trash: %w", err)
-		}
-		if err = syncDirectory(w.root); err != nil {
-			return err
-		}
-	} else if statErr != nil || !info.IsDir() || info.Mode()&fs.ModeSymlink != 0 {
-		return ErrInvalidPath
+	trash, err := w.trashDirectory()
+	if err != nil {
+		return err
 	}
 	base := filepath.Base(sourcePath)
 	extension := filepath.Ext(base)

@@ -2,14 +2,19 @@ package web
 
 import "fmt"
 
-// transfers opens the transfer journal once, on first use. An empty state path
+// transfers opens the process's transfer journal, on first use. An empty state path
 // keeps it in memory.
 func (m *multiServer) transfers() (*transferJournal, error) {
 	m.transferJournalOnce.Do(func() {
-		m.transferJournal, m.transferJournalErr = openTransferJournal(m.cfg.TransferJournalState)
+		m.transferJournal, m.transferJournalErr = sharedTransferJournal(m.cfg.TransferJournalState)
 	})
 	return m.transferJournal, m.transferJournalErr
 }
+
+// markTransferInFlight used to live here as a map on the server. It could not hold the invariant it was written for:
+// a settings save builds a new multiServer, whose map started empty, so its reconcile replayed a move that was still
+// running. The claim is the journal's now (transferJournal.claim), because the journal file is the one thing the
+// server that starts a transfer and the server that replaces it both read.
 
 // reconcileTransfers completes every transfer whose journal entry is still
 // open: it replays the steps that are not recorded as done, in order, and then
@@ -32,6 +37,13 @@ func (m *multiServer) reconcileTransfers() {
 	// Re-read under the transfer lock: a transfer that started between the
 	// check above and this lock must not be replayed half-applied.
 	for _, entry := range journal.open() {
+		// A request in this process is applying this entry right now: replaying it would race the files step (which
+		// runs outside this lock on purpose) and, in the move path, could delete the book from both libraries. The
+		// claim lives on the entry in the journal this process shares, so a server a settings save built after the
+		// transfer began still sees it.
+		if entry.InFlight {
+			continue
+		}
 		from, foundFrom := m.library(entry.From)
 		to, foundTo := m.library(entry.To)
 		if !foundFrom || !foundTo {

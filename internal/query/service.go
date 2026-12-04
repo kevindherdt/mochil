@@ -16,6 +16,24 @@ import (
 
 const MaxPageSize = 500
 
+// DefaultPageSize is what a missing or non-positive limit means. Books always did this; series and
+// authors treated 0 as "everything", so a malformed ?limit= returned the whole list.
+const DefaultPageSize = 120
+
+// pageLimit resolves how many rows a request wants. A limit that is missing, unparsable, zero or negative asks for
+// the default page -- never for the whole list, because the handlers start from zero and a client that sends
+// `?limit=abc` must not receive a library. A caller that genuinely needs every row says so with SeriesRequest.Unpaged
+// instead of passing zero, so the one place that wants everything is visible rather than implied by an absence.
+func pageLimit(requested, available int, unpaged bool) int {
+	if unpaged {
+		return available
+	}
+	if requested <= 0 {
+		requested = DefaultPageSize
+	}
+	return min(requested, MaxPageSize)
+}
+
 type Library struct {
 	ID    string
 	Name  string

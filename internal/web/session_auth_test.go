@@ -225,6 +225,7 @@ func TestLoginRejectsMissingCSRFAndExternalNext(t *testing.T) {
 	handler := authenticatedMulti(t)
 	form := url.Values{"username": {"reader"}, "password": {"secret"}, "next": {"https://evil.example/"}}
 	request := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -258,6 +259,7 @@ func loginPOST(t *testing.T, handler http.Handler, form url.Values) *http.Reques
 	}
 	form.Set("csrf", body[start:start+end])
 	request := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return request
 }

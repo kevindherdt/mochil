@@ -47,11 +47,9 @@ const (
 	RuleStripSeparator = "strip-separator"
 	RuleCollapseSpaces = "collapse-spaces"
 	RuleDropFormatTag  = "drop-format-tag"
-	RuleStripSeries    = "strip-series-prefix"
 	RuleSplitVolume    = "split-volume"
 	RuleSubSeries      = "sub-series"
 	RuleCleanAuthors   = "clean-authors"
-	RuleTitleCase      = "title-case" // never on by default: EIGHTY-SIX is stylised, not shouting
 )
 
 var (
@@ -68,10 +66,6 @@ var (
 	tidySpaces = regexp.MustCompile(`\s{2,}`)
 	// A space that should not be there before punctuation: "Vol . 2", "Title : subtitle".
 	tidyBeforePunctuation = regexp.MustCompile(`\s+([,.;:!?])`)
-	// A volume marker at the very front of what is left after the series name: "Volume 04 - 1932 - Drugs & The Dominos".
-	tidyLeadingVolume = regexp.MustCompile(`(?i)^(?:v(?:ol(?:ume)?)?\.?|book)\s*\d+(?:\.\d+)?\b[\s\-–—:;,._]*`)
-	// …and whether what is left is nothing but that marker.
-	tidyOnlyVolume = regexp.MustCompile(`(?i)^(?:v(?:ol(?:ume)?)?\.?|book|#)?\s*\d+(?:\.\d+)?$`)
 	// The number a stylised series name leads with: "86--eighty-six" → "eighty-six".
 	seriesLeadingNumber = regexp.MustCompile(`^\d+(?:\s*-+\s*|\s+)`)
 )
@@ -202,52 +196,6 @@ func splitVolumeMarker(title string) (before string, index *float64, rest string
 	return prefix, &value, suffix, true
 }
 
-// stripLeadingName removes a series name from the front of a title, and reports whether it did.
-//
-// It matches on words with any separator between them, and against the series' core as well as its full name: the folder
-// says "86--EIGHTY-SIX" where the title says "EIGHTY-SIX", and a match that insisted on one spelling would miss the
-// rows this exists for. The text it returns keeps the original's case — an earlier version returned the lower-cased
-// comparison string, which would have quietly lower-cased a title.
-func stripLeadingName(title, name string) (string, bool) {
-	for _, candidate := range []string{name, seriesCore(name)} {
-		pattern := namePattern(candidate)
-		if pattern == nil {
-			continue
-		}
-		match := pattern.FindString(title)
-		if match == "" {
-			continue
-		}
-		if rest := strings.Trim(title[len(match):], tidyEdgeSeparators); rest != "" {
-			return rest, true
-		}
-	}
-	return title, false
-}
-
-// namePattern matches a name at the start of a title, allowing any run of separators between its words and after it.
-func namePattern(name string) *regexp.Regexp {
-	quoted := make([]string, 0, 4)
-	for _, field := range strings.Fields(normaliseName(name)) {
-		// A standalone dash is a separator, not a word: as a pattern token it would demand a literal one.
-		if strings.Trim(field, "-–—_") == "" {
-			continue
-		}
-		quoted = append(quoted, regexp.QuoteMeta(field))
-	}
-	if len(quoted) == 0 {
-		return nil
-	}
-	// A dash, colon or semicolon after the name — not a space and not a comma. "Harry Potter and the Order of the
-	// Phoenix" and "Totto-chan, the Little Girl at the Window" are one title with the series name inside it, and
-	// stripping there invented "and the Order of the Phoenix".
-	pattern, err := regexp.Compile(`(?i)^\s*` + strings.Join(quoted, `[\s\-–—_]+`) + `\s*[\-–—:;]\s*`)
-	if err != nil {
-		return nil
-	}
-	return pattern
-}
-
 // normaliseName lower-cases, folds the dashes a filename may use, and collapses spaces so two spellings of one name
 // compare equal without changing the text that is stored.
 func normaliseName(value string) string {
@@ -291,49 +239,9 @@ func seriesCore(name string) string {
 }
 
 // isBareNumber reports whether the text before a marker is just a number — "1984 - Volume 1" names no series.
-// onlyVolume reports whether what is left after a title's series name is nothing worth keeping as a title: a bare volume
-// marker ("Volume 02", "Vol. 2", "Book 3", "07"), or a status word a release group appended
-// ("As The Villainess, I Reject These Happy-Bad Endings! - Complete" must not become a book called "Complete").
-func onlyVolume(value string) bool {
-	trimmed := strings.Trim(strings.TrimSpace(value), tidyEdgeSeparators)
-	if tidyOnlyVolume.MatchString(trimmed) {
-		return true
-	}
-	if strings.Trim(trimmed, "+-–—_ .") == "" {
-		return true // "+", "++" — a separator between two books, not a name
-	}
-	words := strings.Fields(strings.ToLower(trimmed))
-	if len(words) == 0 || len(words) > 3 {
-		return false
-	}
-	for _, word := range words {
-		if !tidyFillerWords[word] {
-			return false
-		}
-	}
-	return true
-}
-
-// tidyFillerWords are the words a filename appends instead of a title. They are never a book's name, so a rule that
-// would leave one of them as the title leaves the title alone instead.
-var tidyFillerWords = map[string]bool{
-	"complete": true, "completed": true, "omnibus": true, "extra": true, "extras": true,
-	"bonus": true, "special": true, "edition": true, "full": true, "unabridged": true,
-	"collection": true, "anthology": true, "box": true, "set": true, "retail": true,
-}
-
 func isBareNumber(value string) bool {
 	_, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
 	return err == nil
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, value := range values {
-		if strings.TrimSpace(value) != "" {
-			return value
-		}
-	}
-	return ""
 }
 
 // tidyAuthors drops blank and repeated names, strips the separators a split leaves behind, and keeps "Unknown" only

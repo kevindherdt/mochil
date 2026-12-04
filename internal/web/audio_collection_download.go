@@ -139,7 +139,7 @@ func streamAudioArchive(w http.ResponseWriter, r *http.Request, name string, ite
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": archiveName + ".zip"}))
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	writer := zip.NewWriter(w)
+	writer := zip.NewWriter(newStallGuard(w))
 	var err error
 	width := len(fmt.Sprint(len(items)))
 	for index, entry := range items {

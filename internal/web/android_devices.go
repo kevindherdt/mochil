@@ -3,17 +3,17 @@ package web
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mochil/internal/catalog"
+	"mochil/internal/statefile"
 	"mochil/internal/webpub"
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -37,14 +37,25 @@ type androidDeviceFile struct {
 }
 
 type androidDeviceStore struct {
-	path    string
-	now     func() time.Time
-	mu      sync.Mutex
+	path string
+	now  func() time.Time
+	// RWMutex: every Android request authenticates, and each one only reads.
+	mu      sync.RWMutex
 	devices androidDeviceFile
+	// index maps the stored token hash to its owner, so authenticate is one map lookup instead of a walk
+	// over every device of every account. Every authenticated request used to pay that walk — covers,
+	// streams and HLS segments included — under the exclusive lock.
+	index map[string]androidDeviceRef
+}
+
+// androidDeviceRef is what an index entry resolves to.
+type androidDeviceRef struct {
+	account string
+	device  string
 }
 
 func newAndroidDeviceStore(path string) (*androidDeviceStore, error) {
-	store := &androidDeviceStore{path: path, now: time.Now, devices: androidDeviceFile{Version: 1, Accounts: map[string][]androidDevice{}}}
+	store := &androidDeviceStore{path: path, now: time.Now, devices: androidDeviceFile{Version: 1, Accounts: map[string][]androidDevice{}}, index: map[string]androidDeviceRef{}}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return store, nil
@@ -59,8 +70,25 @@ func newAndroidDeviceStore(path string) (*androidDeviceStore, error) {
 		if len(devices) > androidMaximumDevices {
 			store.devices.Accounts[account] = devices[len(devices)-androidMaximumDevices:]
 		}
+		store.reindex(account)
 	}
 	return store, nil
+}
+
+// reindex rebuilds one account's entries. It is O(devices of that account), so it can run on every
+// issue, revoke and revokeAccount without the bookkeeping turning into the cost it replaced.
+func (s *androidDeviceStore) reindex(account string) {
+	if s.index == nil {
+		s.index = map[string]androidDeviceRef{}
+	}
+	for hash, ref := range s.index {
+		if ref.account == account {
+			delete(s.index, hash)
+		}
+	}
+	for _, device := range s.devices.Accounts[account] {
+		s.index[device.TokenHash] = androidDeviceRef{account: account, device: device.ID}
+	}
 }
 
 func (s *androidDeviceStore) issue(account, name string) (string, string, error) {
@@ -82,31 +110,39 @@ func (s *androidDeviceStore) issue(account, name string) (string, string, error)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	previous := append([]androidDevice(nil), s.devices.Accounts[account]...)
-	devices := append(previous, androidDevice{ID: deviceID, Name: name, TokenHash: base64.RawStdEncoding.EncodeToString(digest[:]), CreatedAt: s.now().UTC()})
-	if len(devices) > androidMaximumDevices {
-		devices = devices[len(devices)-androidMaximumDevices:]
+	// Refusing here rather than evicting the oldest entry: a silently revoked device only finds out when its
+	// next sync answers 401, and nothing on either side says why. The pairing UI can then tell the person to
+	// remove a device first.
+	if len(previous) >= androidMaximumDevices {
+		return "", "", fmt.Errorf("this account already has %d paired devices; remove one before pairing another", androidMaximumDevices)
 	}
+	devices := append(previous, androidDevice{ID: deviceID, Name: name, TokenHash: base64.RawStdEncoding.EncodeToString(digest[:]), CreatedAt: s.now().UTC()})
 	s.devices.Accounts[account] = devices
 	if err := s.saveLocked(); err != nil {
 		s.devices.Accounts[account] = previous
 		return "", "", err
 	}
+	s.reindex(account)
 	return token, deviceID, nil
 }
 
 func (s *androidDeviceStore) authenticate(token string) (string, string, bool) {
-	digest := sha256.Sum256([]byte(strings.TrimSpace(token)))
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for account, devices := range s.devices.Accounts {
-		for _, device := range devices {
-			want, err := base64.RawStdEncoding.DecodeString(device.TokenHash)
-			if err == nil && len(want) == len(digest) && subtle.ConstantTimeCompare(want, digest[:]) == 1 {
-				return account, device.ID, true
-			}
-		}
+	// The index is keyed by the hash of the token, so a lookup is the comparison. Recovering a token from
+	// it would mean guessing 256 random bits, which is why there is no second constant-time compare here
+	// the way a stored plaintext secret would need.
+	hash := base64.RawStdEncoding.EncodeToString(digestOf(token))
+	s.mu.RLock()
+	ref, found := s.index[hash]
+	s.mu.RUnlock()
+	if !found {
+		return "", "", false
 	}
-	return "", "", false
+	return ref.account, ref.device, true
+}
+
+func digestOf(token string) []byte {
+	digest := sha256.Sum256([]byte(strings.TrimSpace(token)))
+	return digest[:]
 }
 
 func (s *androidDeviceStore) revoke(account, deviceID string) error {
@@ -125,8 +161,10 @@ func (s *androidDeviceStore) revoke(account, deviceID string) error {
 	s.devices.Accounts[account] = remaining
 	if err := s.saveLocked(); err != nil {
 		s.devices.Accounts[account] = previous
+		s.reindex(account)
 		return err
 	}
+	s.reindex(account)
 	return nil
 }
 
@@ -143,8 +181,10 @@ func (s *androidDeviceStore) revokeAccount(account string) error {
 	delete(s.devices.Accounts, account)
 	if err := s.saveLocked(); err != nil {
 		s.devices.Accounts[account] = previous
+		s.reindex(account)
 		return err
 	}
+	s.reindex(account)
 	return nil
 }
 
@@ -152,32 +192,12 @@ func (s *androidDeviceStore) saveLocked() error {
 	if s.path == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(s.devices, "", "  ")
-	if err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".android-devices-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	defer os.Remove(name)
-	if err = temporary.Chmod(0o600); err == nil {
-		_, err = temporary.Write(data)
-	}
-	if syncErr := temporary.Sync(); err == nil {
-		err = syncErr
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(name, s.path)
-	}
-	return err
+	return statefile.WriteJSON(s.path, s.devices, statefile.WriteOptions{
+		Prefix:   ".android-devices-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 func (m *multiServer) androidLoginAPI(w http.ResponseWriter, r *http.Request) {

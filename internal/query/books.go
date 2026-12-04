@@ -13,7 +13,7 @@ func (s *Service) Books(request BooksRequest) BooksResult {
 	bucket := strings.ToUpper(strings.TrimSpace(request.Bucket))
 	limit := request.Limit
 	if limit <= 0 {
-		limit = 120
+		limit = DefaultPageSize
 	} else if limit > MaxPageSize {
 		limit = MaxPageSize
 	}
@@ -242,7 +242,7 @@ func (i *libraryIndex) recentPage(request BooksRequest) BooksResult {
 	start = min(start, len(i.recent))
 	limit := request.Limit
 	if limit <= 0 {
-		limit = 120
+		limit = DefaultPageSize
 	} else if limit > MaxPageSize {
 		limit = MaxPageSize
 	}
@@ -266,7 +266,7 @@ func (i *libraryIndex) recentFilteredPage(request BooksRequest) BooksResult {
 	defer i.mu.RUnlock()
 	limit := request.Limit
 	if limit <= 0 {
-		limit = 120
+		limit = DefaultPageSize
 	} else if limit > MaxPageSize {
 		limit = MaxPageSize
 	}

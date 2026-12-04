@@ -3,11 +3,9 @@ package metadata
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -314,35 +312,12 @@ func cloneJob(job Job) Job {
 }
 
 func (s *JobStore) saveLocked() error {
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o750); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(jobFile{Version: jobFileVersion, Jobs: s.jobs}, "", "  ")
-	if err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".metadata-reviews-*")
-	if err != nil {
-		return err
-	}
-	temporaryName := temporary.Name()
-	defer os.Remove(temporaryName)
-	if err := temporary.Chmod(0o600); err != nil {
-		temporary.Close()
-		return err
-	}
-	if _, err := temporary.Write(data); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temporaryName, s.path)
+	return statefile.WriteJSON(s.path, jobFile{Version: jobFileVersion, Jobs: s.jobs}, statefile.WriteOptions{
+		Prefix:   ".metadata-reviews-*",
+		DirPerm:  0o750,
+		FilePerm: 0o600,
+		Indent:   "  ",
+	})
 }
 
 func propose(issue Issue, seriesAuthors map[string]string) *Proposal {

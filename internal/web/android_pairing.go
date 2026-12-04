@@ -87,7 +87,9 @@ func (s *androidPairingStore) approvalToken(code string) (string, bool) {
 	defer s.mu.Unlock()
 	s.pruneLocked(now)
 	for key, pairing := range s.pending {
-		if subtle.ConstantTimeCompare([]byte(pairing.Code), []byte(strings.ToUpper(strings.TrimSpace(code)))) == 1 {
+		// An approved pairing is spent. Handing out a fresh approval token for it let a second signed-in account
+		// approve the same code again and replace the account the TV was about to be signed in as.
+		if !pairing.Approved && subtle.ConstantTimeCompare([]byte(pairing.Code), []byte(strings.ToUpper(strings.TrimSpace(code)))) == 1 {
 			pairing.Approval = sha256.Sum256([]byte(token))
 			s.pending[key] = pairing
 			return token, true
@@ -106,7 +108,7 @@ func (s *androidPairingStore) approve(code, token, account string) (string, bool
 	defer s.mu.Unlock()
 	s.pruneLocked(now)
 	for key, pairing := range s.pending {
-		if subtle.ConstantTimeCompare([]byte(pairing.Code), []byte(strings.ToUpper(strings.TrimSpace(code)))) == 1 && subtle.ConstantTimeCompare(pairing.Approval[:], want[:]) == 1 {
+		if !pairing.Approved && subtle.ConstantTimeCompare([]byte(pairing.Code), []byte(strings.ToUpper(strings.TrimSpace(code)))) == 1 && subtle.ConstantTimeCompare(pairing.Approval[:], want[:]) == 1 {
 			pairing.Approved = true
 			pairing.Account = account
 			pairing.Approval = [32]byte{}
@@ -206,7 +208,7 @@ func (m *multiServer) androidPairingPage(w http.ResponseWriter, r *http.Request)
 		if name, ok := m.androidPairings.approve(code, r.FormValue("approval"), m.readingAccount(r)); ok {
 			data["Device"] = name
 		} else {
-			data["Message"] = "That approval expired. Enter the code again."
+			data["Message"] = "That code is no longer valid, or this account already has the maximum of 16 paired devices. Enter a new code, or remove a device first."
 			status = http.StatusBadRequest
 		}
 	} else {
@@ -220,4 +222,4 @@ func (m *multiServer) androidPairingPage(w http.ResponseWriter, r *http.Request)
 	_ = androidPairingTemplate.Execute(w, data)
 }
 
-var androidPairingTemplate = template.Must(template.New("android-pairing").Parse(`<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>Pair TV · Mochil</title><link rel="stylesheet" href="/assets/design-tokens.css"><link rel="stylesheet" href="/assets/login.css"></head><body><main><section><a class="wordmark" href="/" aria-label="Mochil"><span><img src="/assets/icons/icon-128.png" alt=""></span> Mochil</a>{{if .Device}}<div><h1>TV connected</h1><p class="intro">{{.Device}} may now open your Mochil libraries. You can close this page.</p></div>{{else}}<div><h1>Pair a TV</h1><p class="intro">Enter the code shown by Mochil on your television.</p></div><form method="post" action="/pair" autocomplete="off"><label>Pairing code<input name="code" value="{{.Code}}" required minlength="6" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>{{if .Token}}<input type="hidden" name="approval" value="{{.Token}}"><button type="submit">Connect TV</button>{{else}}<button type="submit" formmethod="get">Continue</button>{{end}}{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}</form><small>Only approve a code currently visible on your own TV. Pairing creates a revocable device connection; it never shares your password.</small>{{end}}</section></main></body></html>`))
+var androidPairingTemplate = template.Must(template.New("android-pairing").Parse(`<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark light"><title>Pair TV · Mochil</title><link rel="stylesheet" href="/assets/design-tokens.css"><link rel="stylesheet" href="/assets/login.css?v=5"></head><body><main><section><a class="wordmark" href="/" aria-label="Mochil"><span><img src="/assets/icons/icon-128.png" alt=""></span> Mochil</a>{{if .Device}}<div><h1>TV connected</h1><p class="intro">{{.Device}} may now open your Mochil libraries. You can close this page.</p></div>{{else}}<div><h1>Pair a TV</h1><p class="intro">Enter the code shown by Mochil on your television.</p></div><form method="post" action="/pair" autocomplete="off"><label>Pairing code<input name="code" value="{{.Code}}" required minlength="6" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>{{if .Token}}<input type="hidden" name="approval" value="{{.Token}}"><button type="submit">Connect TV</button>{{else}}<button type="submit" formmethod="get">Continue</button>{{end}}{{if .Message}}<p class="error" role="alert">{{.Message}}</p>{{end}}</form><small>Only approve a code currently visible on your own TV. Pairing creates a revocable device connection; it never shares your password.</small>{{end}}</section></main></body></html>`))

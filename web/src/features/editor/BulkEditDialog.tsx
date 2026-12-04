@@ -8,6 +8,7 @@
 // saved and undone exactly like a single cell. "Reset to files" is the one exception: it asks the server to forget the
 // book's edits, so it travels as the request's `reset` list instead of as a field change.
 import { useState } from "react";
+import { useModalFocus } from "../../lib/useModalFocus";
 import { Button, Heading, Inline, Stack, Text, TextField } from "../../ui";
 import {
   FIELD_LABELS,
@@ -139,12 +140,11 @@ export function BulkEditDialog({
     onApply(setAllOn(books, field, value), false);
   }
 
+  const dialogRef = useModalFocus<HTMLDivElement>(onCancel);
+
   return (
     <div
       data-bulk-dialog
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onCancel();
-      }}
       style={{
         position: "fixed",
         inset: 0,
@@ -157,6 +157,8 @@ export function BulkEditDialog({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Bulk edit the selected books"

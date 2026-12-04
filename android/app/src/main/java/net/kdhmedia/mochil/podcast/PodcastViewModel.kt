@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -36,7 +37,7 @@ class PodcastViewModel @JvmOverloads constructor(
         episodeSort = runCatching { PodcastEpisodeSort.valueOf(preferences.getString("episode_sort", PodcastEpisodeSort.Newest.name)!!) }.getOrDefault(PodcastEpisodeSort.Newest),
     ))
     val state: StateFlow<PodcastState> = mutableState.asStateFlow()
-    private val layoutListener = layouts.listen { list -> mutableState.value = mutableState.value.copy(layout = if (list) PodcastLayout.List else PodcastLayout.Covers) }
+    private val layoutListener = layouts.listen { list -> mutableState.update { it.copy(layout = if (list) PodcastLayout.List else PodcastLayout.Covers) } }
 
     init {
         refreshDownloadedIds()
@@ -52,7 +53,7 @@ class PodcastViewModel @JvmOverloads constructor(
 
     fun setLayout(layout: PodcastLayout) {
         layouts.setList(layout == PodcastLayout.List)
-        mutableState.value = mutableState.value.copy(layout = layout)
+        mutableState.update { it.copy(layout = layout) }
     }
 
     fun refreshOfflineDownloads() {
@@ -62,7 +63,7 @@ class PodcastViewModel @JvmOverloads constructor(
                 downloads.reconcileFeeds(current.libraryId, current.shows)
                 downloadedIds(current.episodes)
             }
-            mutableState.value = mutableState.value.copy(downloadedIds = ids)
+            mutableState.update { it.copy(downloadedIds = ids) }
             if (current.playedFilter == PodcastPlayedFilter.Downloaded) {
                 current.selectedShow?.let(::loadDownloadedEpisodes)
             }
@@ -79,16 +80,16 @@ class PodcastViewModel @JvmOverloads constructor(
 
     fun openShow(show: PodcastShow) {
         cancelPlaybackResolution()
-        mutableState.value = mutableState.value.copy(selectedShow = show, episodes = emptyList(), nextCursor = null, loading = true, error = null)
+        mutableState.update { it.copy(selectedShow = show, episodes = emptyList(), nextCursor = null, loading = true, error = null) }
         if (mutableState.value.offlineOnly || mutableState.value.playedFilter == PodcastPlayedFilter.Downloaded) {
-            mutableState.value = mutableState.value.copy(playedFilter = PodcastPlayedFilter.Downloaded)
+            mutableState.update { it.copy(playedFilter = PodcastPlayedFilter.Downloaded) }
             loadDownloadedEpisodes(show)
         } else loadEpisodes(null)
     }
 
     fun closeShow() {
         cancelPlaybackResolution()
-        mutableState.value = mutableState.value.copy(selectedShow = null, episodes = emptyList(), nextCursor = null, error = null)
+        mutableState.update { it.copy(selectedShow = null, episodes = emptyList(), nextCursor = null, error = null) }
     }
 
     fun setPlayedFilter(filter: PodcastPlayedFilter) {
@@ -133,7 +134,7 @@ class PodcastViewModel @JvmOverloads constructor(
     fun toggleDownload(episode: AudioTrack) {
         val key = episode.key()
         if (mutableState.value.downloadingId != null) return
-        mutableState.value = mutableState.value.copy(downloadingId = key, message = null, messageIsError = false)
+        mutableState.update { it.copy(downloadingId = key, message = null, messageIsError = false) }
         viewModelScope.launch {
             val (result, ids) = withContext(Dispatchers.IO) { downloads.toggle(episode) to downloadedIds(mutableState.value.episodes) }
             val current = mutableState.value
@@ -148,7 +149,7 @@ class PodcastViewModel @JvmOverloads constructor(
         val saved = credential ?: return fail("This device is no longer connected.")
         val key = episode.key()
         if (key in mutableState.value.updatingPlayedIds) return
-        mutableState.value = mutableState.value.copy(updatingPlayedIds = mutableState.value.updatingPlayedIds + key, message = null)
+        mutableState.update { it.copy(updatingPlayedIds = it.updatingPlayedIds + key, message = null) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.setPlayed(saved, episode, played) } }
                 .onSuccess {
@@ -171,11 +172,11 @@ class PodcastViewModel @JvmOverloads constructor(
                     if (current.playedFilter != PodcastPlayedFilter.Downloaded) loadEpisodes(null)
                 }
                 .onFailure {
-                    mutableState.value = mutableState.value.copy(
-                        updatingPlayedIds = mutableState.value.updatingPlayedIds - key,
+                    mutableState.update { it.copy(
+                        updatingPlayedIds = it.updatingPlayedIds - key,
                         message = "Could not update this episode. Try again.",
                         messageIsError = true,
-                    )
+                    ) }
                 }
         }
     }
@@ -183,7 +184,7 @@ class PodcastViewModel @JvmOverloads constructor(
     fun resolveForPlayback(episode: AudioTrack, onResolved: (AudioTrack) -> Unit) {
         val saved = credential ?: return onResolved(episode)
         val ticket = playbackResolution.begin()
-        mutableState.value = mutableState.value.copy(resolvingPlaybackId = episode.identityKey, message = null)
+        mutableState.update { it.copy(resolvingPlaybackId = episode.identityKey, message = null) }
         viewModelScope.launch {
             val result = runCatching { withContext(Dispatchers.IO) { client.latestProgress(saved, episode) } }
             if (!playbackResolution.isCurrent(ticket)) return@launch
@@ -200,7 +201,7 @@ class PodcastViewModel @JvmOverloads constructor(
     fun cancelPlaybackResolution() {
         playbackResolution.cancel()
         if (mutableState.value.resolvingPlaybackId != null) {
-            mutableState.value = mutableState.value.copy(resolvingPlaybackId = null)
+            mutableState.update { it.copy(resolvingPlaybackId = null) }
         }
     }
 
@@ -208,14 +209,14 @@ class PodcastViewModel @JvmOverloads constructor(
         val url = feedUrl.trim()
         if (url.isBlank() || mutableState.value.subscriptionBusy) return
         val saved = credential ?: return fail("This device is no longer connected.")
-        mutableState.value = mutableState.value.copy(subscriptionBusy = true, message = null, messageIsError = false)
+        mutableState.update { it.copy(subscriptionBusy = true, message = null, messageIsError = false) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.subscribe(saved, url) } }
                 .onSuccess {
-                    mutableState.value = mutableState.value.copy(subscriptionBusy = false, shows = emptyList(), nextOffset = null, loading = true, message = "Podcast subscribed.", messageIsError = false)
+                    mutableState.update { it.copy(subscriptionBusy = false, shows = emptyList(), nextOffset = null, loading = true, message = "Podcast subscribed.", messageIsError = false) }
                     loadShows(0)
                 }
-                .onFailure { failure -> mutableState.value = mutableState.value.copy(subscriptionBusy = false, message = subscriptionFailure(failure), messageIsError = true) }
+                .onFailure { failure -> mutableState.update { it.copy(subscriptionBusy = false, message = subscriptionFailure(failure), messageIsError = true) } }
         }
     }
 
@@ -223,40 +224,40 @@ class PodcastViewModel @JvmOverloads constructor(
         val normalized = query.trim()
         if (normalized.isBlank() || mutableState.value.discoverySearching) return
         val saved = credential ?: return fail("This device is no longer connected.")
-        mutableState.value = mutableState.value.copy(discoveryQuery = normalized, discoverySearching = true, discoveryError = null)
+        mutableState.update { it.copy(discoveryQuery = normalized, discoverySearching = true, discoveryError = null) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.discover(saved, normalized) } }
                 .onSuccess { results ->
-                    if (mutableState.value.discoveryQuery == normalized) mutableState.value = mutableState.value.copy(discoveryResults = results, discoverySearching = false, discoveryError = null)
+                    if (mutableState.value.discoveryQuery == normalized) mutableState.update { it.copy(discoveryResults = results, discoverySearching = false, discoveryError = null) }
                 }
                 .onFailure {
-                    if (mutableState.value.discoveryQuery == normalized) mutableState.value = mutableState.value.copy(discoveryResults = emptyList(), discoverySearching = false, discoveryError = "Podcast search is temporarily unavailable.")
+                    if (mutableState.value.discoveryQuery == normalized) mutableState.update { it.copy(discoveryResults = emptyList(), discoverySearching = false, discoveryError = "Podcast search is temporarily unavailable.") }
                 }
         }
     }
 
     fun clearDiscovery() {
-        mutableState.value = mutableState.value.copy(discoveryQuery = "", discoveryResults = emptyList(), discoverySearching = false, discoveryError = null)
+        mutableState.update { it.copy(discoveryQuery = "", discoveryResults = emptyList(), discoverySearching = false, discoveryError = null) }
     }
 
     fun unsubscribe(show: PodcastShow) {
         if (mutableState.value.subscriptionBusy) return
         val saved = credential ?: return fail("This device is no longer connected.")
-        mutableState.value = mutableState.value.copy(subscriptionBusy = true, message = null, messageIsError = false)
+        mutableState.update { it.copy(subscriptionBusy = true, message = null, messageIsError = false) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.unsubscribe(saved, show.id) } }
                 .onSuccess {
                     val current = mutableState.value
                     mutableState.value = current.copy(subscriptionBusy = false, shows = current.shows.filterNot { it.id == show.id }, message = "${show.title} unsubscribed.", messageIsError = false)
                 }
-                .onFailure { failure -> mutableState.value = mutableState.value.copy(subscriptionBusy = false, message = subscriptionFailure(failure), messageIsError = true) }
+                .onFailure { failure -> mutableState.update { it.copy(subscriptionBusy = false, message = subscriptionFailure(failure), messageIsError = true) } }
         }
     }
 
     fun refreshShow(show: PodcastShow) {
         if (mutableState.value.subscriptionBusy) return
         val saved = credential ?: return fail("This device is no longer connected.")
-        mutableState.value = mutableState.value.copy(subscriptionBusy = true, message = null, messageIsError = false)
+        mutableState.update { it.copy(subscriptionBusy = true, message = null, messageIsError = false) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.refresh(saved, show.id) } }
                 .onSuccess {
@@ -264,14 +265,14 @@ class PodcastViewModel @JvmOverloads constructor(
                     mutableState.value = current.copy(subscriptionBusy = false, shows = emptyList(), nextOffset = null, loading = true, message = "${show.title} refreshed.", messageIsError = false)
                     loadShows(0)
                 }
-                .onFailure { failure -> mutableState.value = mutableState.value.copy(subscriptionBusy = false, message = subscriptionFailure(failure), messageIsError = true) }
+                .onFailure { failure -> mutableState.update { it.copy(subscriptionBusy = false, message = subscriptionFailure(failure), messageIsError = true) } }
         }
     }
 
     fun updatePolicy(show: PodcastShow, policy: PodcastPolicy) {
         if (mutableState.value.subscriptionBusy) return
         val saved = credential ?: return fail("This device is no longer connected.")
-        mutableState.value = mutableState.value.copy(subscriptionBusy = true, message = null, messageIsError = false)
+        mutableState.update { it.copy(subscriptionBusy = true, message = null, messageIsError = false) }
         viewModelScope.launch {
             runCatching { withContext(Dispatchers.IO) { client.updatePolicy(saved, show.id, policy) } }
                 .onSuccess {
@@ -282,7 +283,7 @@ class PodcastViewModel @JvmOverloads constructor(
                         message = "Download policy saved.", messageIsError = false,
                     )
                 }
-                .onFailure { failure -> mutableState.value = mutableState.value.copy(subscriptionBusy = false, message = subscriptionFailure(failure), messageIsError = true) }
+                .onFailure { failure -> mutableState.update { it.copy(subscriptionBusy = false, message = subscriptionFailure(failure), messageIsError = true) } }
         }
     }
 
@@ -290,7 +291,7 @@ class PodcastViewModel @JvmOverloads constructor(
 
     fun updateDevicePolicy(show: PodcastShow, policy: PodcastDevicePolicy) {
         downloads.updatePolicy(show, policy)
-        mutableState.value = mutableState.value.copy(message = "Device download policy saved.", messageIsError = false)
+        mutableState.update { it.copy(message = "Device download policy saved.", messageIsError = false) }
         if (mutableState.value.selectedShow?.id == show.id && mutableState.value.episodes.isNotEmpty()) reconcileDeviceDownloads(show, mutableState.value.episodes)
     }
 
@@ -375,11 +376,11 @@ class PodcastViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { downloads.applyAutomaticPolicy(libraryId, show, newest) } ?: return@launch
             val ids = withContext(Dispatchers.IO) { downloads.ids() }
-            mutableState.value = mutableState.value.copy(
+            mutableState.update { it.copy(
                 downloadedIds = ids,
                 message = result.exceptionOrNull()?.let { "Automatic episode download could not finish." },
                 messageIsError = result.isFailure,
-            )
+            ) }
         }
     }
 
@@ -389,11 +390,11 @@ class PodcastViewModel @JvmOverloads constructor(
     private fun refreshDownloadedIds() {
         viewModelScope.launch {
             val ids = withContext(io) { downloads.ids() }
-            mutableState.value = mutableState.value.copy(downloadedIds = ids)
+            mutableState.update { it.copy(downloadedIds = ids) }
         }
     }
 
-    private fun fail(message: String) { mutableState.value = mutableState.value.copy(loading = false, loadingMore = false, error = message) }
+    private fun fail(message: String) { mutableState.update { it.copy(loading = false, loadingMore = false, error = message) } }
     private fun downloadedIds(episodes: List<AudioTrack>): Set<String> =
         downloads.downloadedIds(episodes)
 

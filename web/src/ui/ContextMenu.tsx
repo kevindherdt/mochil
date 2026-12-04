@@ -1,0 +1,112 @@
+// ui/ContextMenu.tsx — the panel a vault row opens on right-click (or on its own "…" button, which is the only way
+// to reach it with a finger). Views position it with viewport coordinates because a right-click has no trigger
+// element to hang a popover from; ui/Menu stays the anchored, click-to-open one.
+//
+// It closes on Escape, on the next press outside it, and on scroll or resize — a panel pinned to coordinates that
+// stays put while the page moves under it points at the wrong row.
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import styles from "./ContextMenu.module.css";
+
+export interface ContextMenuItem {
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  /** Destructive: painted in the error colour, so "Delete" never reads like "Rename". */
+  danger?: boolean;
+  disabled?: boolean;
+  /** Rows sharing a heading sit together below it, after a rule. */
+  section?: string;
+}
+
+/** Where the menu was asked for, and what it may do to that row. */
+export interface ContextMenuRequest {
+  x: number;
+  y: number;
+  /** Name of the row the menu belongs to, shown above the choices. */
+  title?: string;
+  items: ContextMenuItem[];
+}
+
+const PANEL_WIDTH = 224;
+
+interface ContextMenuProps {
+  /** The positioned element the menu lives inside. Coordinates arrive as client coordinates (a right-click knows
+   *  nothing else) and are rebased onto it here, so the panel scrolls with the page it belongs to. */
+  container: RefObject<HTMLElement | null>;
+  request: ContextMenuRequest;
+  onSelect: (id: string) => void;
+  onClose: () => void;
+}
+
+export function ContextMenu({ container, request, onSelect, onClose }: ContextMenuProps) {
+  const panel = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    // Capture phase: a row's own handler would otherwise re-open the menu it is meant to close.
+    const onPointerDown = (event: PointerEvent) => {
+      if (panel.current !== null && event.target instanceof Node && panel.current.contains(event.target)) return;
+      onClose();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      const buttons = Array.from(panel.current?.querySelectorAll("button") ?? []);
+      if (buttons.length === 0) return;
+      event.preventDefault();
+      const index = buttons.findIndex((button) => button === document.activeElement);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = buttons[(index + step + buttons.length) % buttons.length];
+      next?.focus();
+    };
+    const onScroll = () => onClose();
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", onScroll);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [onClose]);
+
+  // Clamped before the first paint: a menu opened at the right edge of the page must not hang off it. The page
+  // scrolls, so a menu near the bottom simply extends downwards rather than being squeezed into a fixed height —
+  // which is also why it is positioned inside the view's own container (law L1: only shell/ positions the viewport).
+  const bounds = container.current?.getBoundingClientRect();
+  const width = bounds?.width ?? PANEL_WIDTH + 16;
+  const left = Math.max(8, Math.min(request.x - (bounds?.left ?? 0), width - PANEL_WIDTH - 8));
+  const top = Math.max(8, request.y - (bounds?.top ?? 0));
+
+  return (
+    <div ref={panel} role="menu" aria-label={request.title ?? "Actions"}      className={styles.panel} style={{ left, top, width: PANEL_WIDTH }}>
+      {request.title === undefined ? null : <span className={styles.heading}>{request.title}</span>}
+      {request.items.map((item, index) => {
+        // A heading belongs to the first row of its section and to no other: comparing against the previous row
+        // keeps the render pure (no running counter captured across items).
+        const previous = request.items[index - 1];
+        const heading = item.section !== undefined && item.section !== previous?.section ? item.section : undefined;
+        return (
+          <div key={item.id}>
+            {heading === undefined ? null : <div className={styles.section}>{heading}</div>}
+            <button
+              type="button"
+              role="menuitem"
+              disabled={item.disabled ?? false}
+              className={`${styles.item} ${item.danger === true ? styles.danger : ""}`}
+              onClick={() => onSelect(item.id)}
+            >
+              {item.icon === undefined ? null : <span className={styles.glyph}>{item.icon}</span>}
+              {item.label}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

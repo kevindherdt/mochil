@@ -189,7 +189,9 @@ var matchJob = editorJob{
 		}
 		record := func(book catalog.Book, match bulkMatch) {
 			match.Version = matchFindingVersion
-			store.Put(lib.ID, book.ID, book.Size, book.Modified, match)
+			// The ask job is a separate pool key and runs alongside this one; whichever answers last must not
+			// overwrite a settled match with an unresolved one for the same version of the file.
+			store.Update(lib.ID, book.ID, book.Size, book.Modified, mergeMatchFinding(match))
 			done++
 			if done%25 == 0 {
 				_ = store.Save()

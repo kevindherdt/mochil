@@ -2,7 +2,6 @@ package transcode
 
 import (
 	"encoding/binary"
-	"errors"
 	"os"
 	"path/filepath"
 )
@@ -152,6 +151,3 @@ func shiftSegmentFile(path string, offsetTicks uint64) error {
 	}
 	return os.Rename(name, path)
 }
-
-// errNoTimescale reports an init segment this package cannot read; callers treat it as "nothing to shift".
-var errNoTimescale = errors.New("no fMP4 timescale in the init segment")

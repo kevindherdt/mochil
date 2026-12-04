@@ -28,6 +28,7 @@ func signInCode(t *testing.T, handler http.Handler, username, password string) i
 	handler.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/login", nil))
 	form := url.Values{"csrf": {csrfToken(t, page.Body.String())}, "username": {username}, "password": {password}}
 	request := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -50,6 +51,7 @@ func TestALiveReloadSharesOneAccountStore(t *testing.T) {
 	first.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/setup", nil))
 	form := url.Values{"csrf": {csrfToken(t, page.Body.String())}, "username": {"owner"}, "password": {"a long enough password"}, "confirm": {"a long enough password"}}
 	request := httptest.NewRequest(http.MethodPost, "/setup", strings.NewReader(form.Encode()))
+	request.AddCookie(&http.Cookie{Name: loginTokenCookieName, Value: form.Get("csrf")})
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	created := httptest.NewRecorder()
 	first.ServeHTTP(created, request)

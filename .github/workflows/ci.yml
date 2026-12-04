@@ -38,6 +38,16 @@ jobs:
           test -z "$(gofmt -l internal cmd)" || { gofmt -l internal cmd; echo "run: gofmt -w internal cmd"; exit 1; }
       - run: ./scripts/check-store-readiness.sh
       - run: ./scripts/check-module-sizes.sh
+      # The third static net, because vet does not catch dead code or a test that asserts nothing. The ST
+      # group (style: capitalised error strings, numeric status codes, package comments) is excluded on
+      # purpose — those messages are user-visible and rewriting them is a cosmetic change nobody asked
+      # for. Pinned: a tool that updates itself changes the gate without anyone reviewing it.
+      - run: go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
+      - run: |
+          test -z "$($(go env GOPATH)/bin/staticcheck -checks 'all,-ST*' ./...)" || {
+            $(go env GOPATH)/bin/staticcheck -checks 'all,-ST*' ./...
+            exit 1
+          }
       - run: CGO_ENABLED=0 go build -trimpath ./...
 
   install:
@@ -122,7 +132,44 @@ jobs:
       - run: npm test
       # The bundle budget from docs/rewrite-plan.md §9 — now a real gate instead of a number re-measured by hand
       # after each deploy, which is how three slices in a row landed within 1 kB of the limit unnoticed.
+      # `size` measures the built entry graph, so the build has to run first (22 Nov 2026 the step was described in
+      # this comment but never actually added — docs/rewrite-progress.md claimed the gate was enforced; it was not).
+      - run: npm run build
+      - name: Bundle budget (entry ≤ 170 kB gz, each lazy chunk ≤ 60 kB)
+        run: npm run size
       - run: npx playwright install --with-deps chromium firefox webkit
+      # The cross-engine layout gate the job header describes: shell.spec.ts covers the phone dock, the
+      # chrome band and sideways overflow in all three engines. Hermetic, so it runs here beside the
+      # bundle budget instead of in the Containerfile-based layout-gate job above.
+      - run: npm run test:e2e
+
+  visual:
+    # The gallery baselines (`npm run test:visual`, 42 shots) are per-renderer, which is why they are not
+    # part of `npm run test:e2e`. They were taken on this exact image and verified to pass there — 42/42,
+    # checked 1 Dec 2026 — so the container, not a developer's machine, is the canonical environment.
+    # Regenerate with `npm run test:visual:update` *inside this image* when a design change is intended;
+    # updating them on a different font stack makes the gate cry wolf, which is worse than no gate.
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-jammy
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      # The image tag and the Playwright version the lockfile installs have to agree, or the browsers in
+      # the image are a different build from the test runner and the diffs mean nothing.
+      - name: Container image matches the installed Playwright version
+        run: |
+          installed=$(node -e "console.log(require('@playwright/test/package.json').version)")
+          pinned=$(grep -oP 'playwright:v\K[0-9.]+' ../.github/workflows/ci.yml | head -1)
+          test "$installed" = "$pinned" || {
+            echo "ci.yml pins playwright:$pinned but package-lock installs $installed"
+            exit 1
+          }
+      - run: npm run build
+      - run: npm run test:visual
 
   frontend:
     runs-on: ubuntu-latest

@@ -16,6 +16,34 @@ func (p *fakeProber) Probe(string) (Metadata, error) {
 	return Metadata{Title: "Tagged title", Artist: "Author", Album: "Series", Track: 2, Duration: 90}, nil
 }
 
+// A root that disappears between scans used to make the scan publish the cache file — an older snapshot than
+// the catalogue already in memory — and report success. Keep what the process knows, and say the scan failed.
+func TestScanKeepsTheLiveCatalogueWhenTheRootVanishes(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "library")
+	path := filepath.Join(root, "Album", "01.mp3")
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("audio"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	store := NewStore("audio", root, filepath.Join(t.TempDir(), "audio.json"))
+	store.SetProber(&fakeProber{})
+	if _, err := store.Scan(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := store.Scan()
+	if err == nil {
+		t.Fatal("a scan of a vanished library reported success")
+	}
+	if stats.Errors == 0 || store.Count() != 1 || len(store.Items()) != 1 {
+		t.Fatalf("stats=%+v count=%d items=%d", stats, store.Count(), len(store.Items()))
+	}
+}
+
 func TestStoreScansTagsAndReusesRevision(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "Series", "02.mp3")

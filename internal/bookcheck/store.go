@@ -6,9 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
+
+	"mochil/internal/statefile"
 )
 
 // A finding belongs to one version of a file: if its size or date changes, it is stale and is ignored.
@@ -82,32 +83,8 @@ func (s *Store) Save() error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	raw, err := json.Marshal(s.data)
-	if err != nil {
-		return err
-	}
 	if saveTestHook != nil {
 		saveTestHook()
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(s.path), ".book-quality-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temporary.Name())
-	if _, err := temporary.Write(raw); err != nil {
-		temporary.Close()
-		return err
-	}
-	// Flush before the rename so a crash cannot leave an empty file the loader rejects.
-	if err := temporary.Sync(); err != nil {
-		temporary.Close()
-		return err
-	}
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	return os.Rename(temporary.Name(), s.path)
+	return statefile.WriteJSON(s.path, s.data, statefile.WriteOptions{Prefix: ".book-quality-*"})
 }
