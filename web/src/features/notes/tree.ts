@@ -14,6 +14,19 @@ export interface VaultTreeNode {
 
 const collate = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
+/** What a row in the tree can be. Rows carry it, so an action never has to look the row up again by path. */
+export type NoteRowTarget = { kind: "note"; page: VaultPage } | { kind: "folder"; path: string };
+
+/** The drag payload of a vault row. A private type on purpose: dropping a file from the desktop onto the tree must
+ *  not look like a vault move, because there is no endpoint that would accept it. */
+export const ROW_DRAG_TYPE = "application/x-mochil-vault-row";
+
+/** Every vault path a note could be dropped into from the folder it sits in now. */
+export function canDrop(target: NoteRowTarget, folder: string): boolean {
+  if (target.kind === "folder") return canMoveFolder(target.path, folder);
+  return folderOf(target.page.path) !== folder;
+}
+
 /** The file's name without `.md` — what Obsidian calls the note's title. */
 export function noteName(page: VaultPage): string {
   const base = page.path.slice(page.path.lastIndexOf("/") + 1);
@@ -58,3 +71,61 @@ export function countNotes(node: VaultTreeNode): number {
   return node.notes.length + node.folders.reduce((total, child) => total + countNotes(child), 0);
 }
 
+/** The node for a folder path, so a row action can count what a delete would take with it. */
+export function findFolder(root: VaultTreeNode, path: string): VaultTreeNode | undefined {
+  if (path === "") return root;
+  for (const folder of root.folders) {
+    if (folder.path === path) return folder;
+    if (isInside(path, folder.path)) {
+      const found = findFolder(folder, path);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+/** The folder a vault path sits in; "" for anything at the top level. */
+export function folderOf(path: string): string {
+  const cut = path.lastIndexOf("/");
+  return cut === -1 ? "" : path.slice(0, cut);
+}
+
+/** One folder inside another (or the vault root when `folder` is ""). */
+export function joinPath(folder: string, name: string): string {
+  return folder === "" ? name : `${folder}/${name}`;
+}
+
+/** The folder one level up; "" for a top-level folder. */
+export function parentFolder(folder: string): string {
+  return folder === "" ? "" : folderOf(folder);
+}
+
+/**
+ * True when `path` is `ancestor` itself or sits somewhere under it. This is the guard that stops a folder being
+ * dropped into one of its own children, which would detach both halves from the vault.
+ */
+export function isInside(path: string, ancestor: string): boolean {
+  if (ancestor === "") return true;
+  return path === ancestor || path.startsWith(`${ancestor}/`);
+}
+
+/** A folder may move to any folder that is not itself or beneath it. */
+export function canMoveFolder(from: string, into: string): boolean {
+  return from !== "" && !isInside(into, from);
+}
+
+/**
+ * The name the user typed as a vault name: slashes would silently create (or climb into) a folder, so they become
+ * dashes, and `.md` is not part of a title — Obsidian hides the extension and so does the tree.
+ */
+export function cleanName(raw: string): string {
+  return raw.trim().replace(/[/\\]/g, "-").replace(/\.md$/i, "").trim();
+}
+
+/** The path a rename produces: same folder, new name. A note keeps its `.md`. */
+export function renamedPath(path: string, name: string, isNote: boolean): string | undefined {
+  const cleaned = cleanName(name);
+  if (cleaned === "") return undefined;
+  const next = joinPath(folderOf(path), isNote ? `${cleaned}.md` : cleaned);
+  return next === path ? undefined : next;
+}

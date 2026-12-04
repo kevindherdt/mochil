@@ -15,6 +15,9 @@
 //   PUT  /api/vaults/<lib>/pages/<itemId> {revision, content} → the page's new revision string
 //   DELETE /api/vaults/<lib>/pages/<itemId> {revision} → moves the file into the vault's own hidden .trash
 //   POST /api/vaults/<lib>/folders  {path}            → create a folder
+//   PATCH /api/vaults/<lib>/folders {from, path}      → rename or move a folder (everything inside travels with it)
+//   DELETE /api/vaults/<lib>/folders {path}           → move a folder into the same hidden .trash
+//   PATCH /api/vaults/<lib>/pages/<itemId> {path, revision} → rename or move one note (content revision, see below)
 // Every mutation answers `committed`/`index_refreshed` too: the write can succeed while the library re-scan
 // fails, which the server reports as a 500 with `committed: true` — a save that landed but needs a refresh, not
 // a save that failed. `messageFromError` surfaces that message verbatim rather than calling it a failure.
@@ -128,6 +131,31 @@ export async function trashPage(library: string, itemId: string, revision: strin
 export async function createFolder(library: string, path: string): Promise<void> {
   await request<{ ok: boolean }>(`/api/vaults/${encodeURIComponent(library)}/folders`, {
     method: "POST",
+    body: { path },
+  });
+}
+
+/** Renames or moves one note. The same content revision a save would send: the writer refuses to move a page that
+ *  changed elsewhere after it was read, instead of carrying the newer text along silently. */
+export async function movePage(library: string, itemId: string, path: string, revision: string): Promise<void> {
+  await request<{ ok: boolean }>(`/api/vaults/${encodeURIComponent(library)}/pages/${encodeURIComponent(itemId)}`, {
+    method: "PATCH",
+    body: { path, revision },
+  });
+}
+
+/** Renames or moves a folder. Nothing inside it needs a revision — the whole directory moves as one entry. */
+export async function moveFolder(library: string, from: string, path: string): Promise<void> {
+  await request<{ ok: boolean }>(`/api/vaults/${encodeURIComponent(library)}/folders`, {
+    method: "PATCH",
+    body: { from, path },
+  });
+}
+
+/** Moves a folder and everything in it into the vault's own `.trash` — recoverable in Obsidian, not destroyed. */
+export async function trashFolder(library: string, path: string): Promise<void> {
+  await request<{ ok: boolean }>(`/api/vaults/${encodeURIComponent(library)}/folders`, {
+    method: "DELETE",
     body: { path },
   });
 }
