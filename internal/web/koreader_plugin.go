@@ -447,6 +447,7 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid progress", 400)
 		return
 	}
+	passiveLink := false // a first link of a book that already has a position: the push must not move it
 	if !exists {
 		evidence := publicationIdentityEvidence{Title: request.Title, Authors: request.Authors, Identifiers: request.Identifiers, Series: request.Series, SeriesIndex: request.SeriesIndex}
 		matches := make([]koReaderBookMatch, 0, 1)
@@ -468,10 +469,16 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "Could not link book", http.StatusInternalServerError)
 				return
 			}
+			// This document has never synced before, so the position in this push is a passive open, not a
+			// reading: a second copy of the same book (epub vs kepub, a re-download, a converted file) opens at
+			// its own page one. Accepting it would rewind a book that is already part-way through for every
+			// device, so a book that already has a position keeps it and this device is offered it on its next
+			// pull -- exactly what a newer position from anywhere else means.
+			passiveLink = position.Fraction > 0.002 || position.Finished || position.KoSyncSeenAt > 0
 			exists = true
 		}
 	}
-	if m.kosync != nil {
+	if m.kosync != nil && !passiveLink {
 		// The sync store is keyed by user name; an account's id is a random string. Without a sync user the mirror
 		// for stock KOReader clients is skipped, the position itself is recorded below either way.
 		if syncAccount := m.koSyncUserFor(account); syncAccount != "" {
@@ -481,10 +488,10 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if exists && request.TextAnchor == nil {
+	if exists && !passiveLink && request.TextAnchor == nil {
 		request.TextAnchor = m.anchorForKoReader(position.LibraryID, position.BookID, request.Progress)
 	}
-	if exists {
+	if exists && !passiveLink {
 		var err error
 		position, err = m.readingSync.Record(account, position.LibraryID, position.BookID, reading.SyncProgress{
 			Document: document, Progress: request.Progress, Percentage: request.Percentage,
@@ -497,13 +504,13 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 	}
 	// "Finished" was chosen on the device; the position stays where the reader left it. Without the flag the usual
 	// rule applies (98% or more is read), so a book that is no longer marked complete is being read again.
-	if exists && request.Finished && !position.Finished {
+	if exists && !passiveLink && request.Finished && !position.Finished {
 		if _, err := m.reading.SetFinished(account, position.LibraryID, position.BookID, true); err != nil {
 			http.Error(w, "Could not save progress", http.StatusInternalServerError)
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"saved": exists, "linked": exists})
+	writeJSON(w, http.StatusOK, map[string]bool{"saved": exists && !passiveLink, "linked": exists})
 }
 
 // koSyncUserFor names the sync-store user that mirrors an account's KOReader progress, or "" when it has none.

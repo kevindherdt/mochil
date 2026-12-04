@@ -196,6 +196,26 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
 
 ## Slice evidence log (newest first)
 
+- **4 Dec 2026 — cold read of `796f49ae..HEAD`: three defects found, three fixed, one deferred.** The audit was
+  scoped to the four commits written after the 1 Dec sweep. (1) **Player:** a retry allowance that counted failures
+  for the whole session let three *recovered* blips spend the budget, so the fourth killed playback; the allowance is
+  now consecutive failures cleared by `FRAG_LOADED` — never by `MANIFEST_PARSED`, which fires on every reload and
+  would restore the unbounded loop the cap exists to stop (`web/src/lib/hlsRetries.ts`). (2) **Notes:** typing was
+  destroyed by any navigation — switching note, closing, or a rename/move completing — `openPage` had no request
+  sequencing (a slow note landing last replaced the one opened after it), and a failed open was invisible whenever a
+  note was already open on a phone. Bodies now live in a per-note draft (`web/src/features/notes/drafts.ts`), opens
+  are ticketed, and the error is rendered above both layouts; the context menu also lifts itself above the fold
+  instead of opening past it. (3) **KOReader:** a document digest seen for the first time was linked by title and the
+  device's position recorded unconditionally, so a passive open of a second copy (epub vs kepub, a re-download)
+  rewound a book that was already half read; a first link onto a book that has a position now keeps that position
+  and the device is offered it on its next pull (`internal/web/koreader_plugin.go`). Deferred with reasons: the
+  client half of that rewind (the plugin re-pushes an unchanged stale position after the "newer position" prompt is
+  declined — needs a plugin release), an annotations cursor ahead of the server revision staying stuck, folder
+  mutations without a revision guard, `os.Link` failing on hard-link-less vault filesystems, and the vault writer's
+  name rules being weaker than Obsidian's and inconsistent with the attachment path. Gates: 159 web tests, Go
+  `./internal/web` + `./internal/reading`, typecheck, lint, tokens, bundle 125 kB/170. Deployed to :8099; no version
+  bump, no tag.
+
 - **23 Nov 2026 — TMDB matching, behind a pencil.** Kevin: "I dont want a big button like before ... being able to
   click on the series/movie/ etc and have a edit button like a pencil". There is now no library-wide match control
   anywhere in the app. A pencil sits beside the title on a film or series detail page, and opens a search that

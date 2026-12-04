@@ -22,6 +22,12 @@
   second render replaced the CSRF cookie, and every Firefox sign-in died as "expired". Rendering now
   reuses a live bound token; page records the trap and the two-render check `path:line`.
 
+## [2026-12-04] create | gotchas/a-passive-open-is-not-a-reading.md
+- Cold read of `796f49ae..HEAD`: a newly seen document digest was linked by title and its position recorded
+  unconditionally, so opening a second copy of a book (epub vs kepub, a re-download) rewound it to page one.
+- Page records why a first link must not move an existing position, why timestamps cannot tell a reading from
+  an open, and the still-open client half. Locked by a Go handler test.
+
 ## [2026-12-04] create | gotchas/a-retry-allowance-counts-consecutive-failures.md
 - Found by a cold read of `796f49ae..HEAD`: the HLS retry cap added hours earlier never cleared, so
   three recovered blips spent the allowance and the fourth was fatal for the rest of the film.

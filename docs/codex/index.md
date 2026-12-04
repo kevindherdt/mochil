@@ -12,7 +12,7 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 9 · **Last updated:** 2026-12-04
+**Total pages:** 10 · **Last updated:** 2026-12-04
 
 ## Architecture
 
@@ -26,6 +26,7 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
 ## Gotchas
 
+- [[a-passive-open-is-not-a-reading]] — the first sync of a second copy of a book is an open, not a read; the stored position wins.
 - [[config-json-duplicates]] — the live config is the repo one; the copy in the data volume is a leftover.
 - [[changelog-json-fields]] — there is no `added` key, and Go drops unknown fields silently.
 - [[state-a-rebuild-replaces]] — a settings save builds a new server; a guard kept on it is a guard the rebuild loses.
