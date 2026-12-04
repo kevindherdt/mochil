@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
+    <!-- Matches the manifest's theme_color and the default palette's dark background (kiln), so a phone's status
+         bar and the area above the app do not flash a wrong colour before React sets [data-palette] on :root. -->
+    <meta name="theme-color" content="#0b2b2c" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mochil</title>
   </head>

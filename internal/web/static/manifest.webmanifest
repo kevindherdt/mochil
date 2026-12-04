@@ -1,14 +1,14 @@
 {
-  "name": "BoboBooks",
-  "short_name": "BoboBooks",
+  "name": "Mochil",
+  "short_name": "Mochil",
   "description": "Your books, audio and video in one calm place.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "launch_handler": { "client_mode": "focus-existing" },
-  "background_color": "#1f1b18",
-  "theme_color": "#1f1b18",
+  "background_color": "#0b2b2c",
+  "theme_color": "#0b2b2c",
   "icons": [
     { "src": "/assets/icons/icon-48.png", "sizes": "48x48", "type": "image/png", "purpose": "any" },
     { "src": "/assets/icons/icon-128.png", "sizes": "128x128", "type": "image/png", "purpose": "any" },

@@ -22,6 +22,18 @@ func TestInstallableAppFilesAreServedFromTheRoot(t *testing.T) {
 	if manifest.Code != http.StatusOK || manifest.Header().Get("Content-Type") != "application/manifest+json" || !strings.Contains(manifest.Body.String(), `"display": "standalone"`) {
 		t.Fatalf("manifest: %d %v", manifest.Code, manifest.Header())
 	}
+	// The name is what an installed home-screen icon is labelled with, and nothing else in the app renders it, so a
+	// rename that misses this file is invisible until someone installs the app. It said BoboBooks for weeks.
+	for _, field := range []string{`"name": "Mochil"`, `"short_name": "Mochil"`} {
+		if !strings.Contains(manifest.Body.String(), field) {
+			t.Fatalf("manifest must carry %s so the installed app is not labelled with the old product name", field)
+		}
+	}
+	for _, stale := range []string{"BoboBooks"} {
+		if strings.Contains(manifest.Body.String(), stale) {
+			t.Fatalf("manifest still names the retired product %q", stale)
+		}
+	}
 	for _, icon := range []string{"icon-48.png", "icon-128.png", "icon-256.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "favicon-32.png"} {
 		response := httptest.NewRecorder()
 		m.assets(response, httptest.NewRequest(http.MethodGet, "/assets/icons/"+icon, nil))
