@@ -66,15 +66,20 @@ code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://127.0.0.1:$port/api/
 [ "$code" = 303 ] || fail "library list returned $code before setup, want a redirect"
 
 # The first-run page itself must work, and creating the account must open the library.
-code=$(curl -s -o /tmp/install-smoke-setup.html -m 10 -w '%{http_code}' "http://127.0.0.1:$port/setup")
+# The form token is bound to a SameSite=Strict cookie, which is what stops another site from posting this
+# form for the visitor (login CSRF). A browser keeps that cookie; curl only does if it is told to, so the
+# GET writes a jar and the POST reads it — the same shape as the sign-in check further down.
+setupjar=$(mktemp)
+code=$(curl -s -c "$setupjar" -o /tmp/install-smoke-setup.html -m 10 -w '%{http_code}' "http://127.0.0.1:$port/setup")
 [ "$code" = 200 ] || fail "setup page returned $code, want 200"
 grep -q 'name="password"' /tmp/install-smoke-setup.html || fail "setup page has no password field"
 token=$(sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' /tmp/install-smoke-setup.html | head -1)
 [ -n "$token" ] || fail "setup page has no csrf token"
 rm -f /tmp/install-smoke-setup.html
-code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' -X POST "http://127.0.0.1:$port/setup" \
+code=$(curl -s -b "$setupjar" -o /dev/null -m 20 -w '%{http_code}' -X POST "http://127.0.0.1:$port/setup" \
 	--data-urlencode "csrf=$token" --data-urlencode "username=owner" \
 	--data-urlencode "password=a long enough password" --data-urlencode "confirm=a long enough password")
+rm -f "$setupjar"
 [ "$code" = 303 ] || fail "creating the first account returned $code, want 303"
 
 # With an account in place the door is the ordinary sign-in page, and the setup page is closed.

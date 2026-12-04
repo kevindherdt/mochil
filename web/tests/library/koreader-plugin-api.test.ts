@@ -11,15 +11,21 @@ afterEach(() => {
 
 describe("fetchKoReaderPlugin", () => {
   it("posts to the plugin endpoint and returns the archive", async () => {
-    const archive = new Blob(["zip-bytes"], { type: "application/zip" });
+    // A bytes body, not a jsdom Blob: handing a foreign Blob to Response throws "object.stream is not a
+    // function" on the Node version CI runs, so this test passed here and failed there for a reason that had
+    // nothing to do with the code under test.
+    const archive = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]);
     const calls: { url: string; method: string }[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       calls.push({ url: String(input), method: init?.method ?? "GET" });
       return new Response(archive, { status: 200, headers: { "Content-Type": "application/zip" } });
     }) as unknown as typeof fetch;
 
-    // jsdom rebuilds a Blob body as "[object Blob]", so the assertion is on the shape: a binary result, not JSON.
-    expect(await fetchKoReaderPlugin()).toBeInstanceOf(Blob);
+    // The archive, not JSON: the type and the bytes both survive. `instanceof Blob` said which class the
+    // runtime's Blob happens to be, which differs between jsdom's and Node's.
+    const result = await fetchKoReaderPlugin();
+    expect(result.type).toBe("application/zip");
+    expect((await result.arrayBuffer()).byteLength).toBe(archive.byteLength);
     expect(calls).toEqual([{ url: "/api/koreader/plugin.zip", method: "POST" }]);
   });
 
