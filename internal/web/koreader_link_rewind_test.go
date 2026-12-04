@@ -63,3 +63,45 @@ func TestPluginFirstLinkDoesNotRewindAnExistingPosition(t *testing.T) {
 		t.Fatalf("the known document was dropped: %v", kept.KoSyncDocuments)
 	}
 }
+
+// The same first link, but the copy was read offline to 90% while the library sat at 62%. That is progress, not a
+// passive open: a passive open can only ever be behind the position it is compared with, so discarding this would
+// throw away real reading in the name of protecting real reading.
+func TestPluginFirstLinkKeepsProgressReadOffline(t *testing.T) {
+	server, token := browseTestServer(t)
+	store, err := reading.Open(filepath.Join(t.TempDir(), "reading.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.reading = store
+	server.readingSync = reading.NewSyncCoordinator(store)
+	known := strings.Repeat("cd", 16)
+	if _, err := server.readingSync.Record("reader", "books", "a1", reading.SyncProgress{
+		Document: known, Progress: "/body/p[9]", Percentage: 0.62, Device: "phone", DeviceID: "phone-1", Timestamp: 100,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	fresh := strings.Repeat("ef", 16)
+	body := `{"progress":"/body/p[31]","percentage":0.9,"timestamp":` + strconv.FormatInt(time.Now().UnixMilli(), 10) +
+		`,"filename":"Dune.epub","title":"Dune","authors":"Frank Herbert"}`
+	request := httptest.NewRequest(http.MethodPut, "/api/koreader/v1/progress/"+fresh, strings.NewReader(body))
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.koReaderPlugin(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(response.Body.String(), `"saved":true`) {
+		t.Fatalf("progress read offline was not saved: %s", response.Body.String())
+	}
+	for _, position := range server.reading.List("reader", false) {
+		if position.LibraryID == "books" && position.BookID == "a1" {
+			if position.Fraction < 0.85 {
+				t.Fatalf("the reading was discarded: fraction = %v, want 0.9", position.Fraction)
+			}
+			return
+		}
+	}
+	t.Fatal("book a1 has no position after the push")
+}

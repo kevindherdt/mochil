@@ -284,7 +284,8 @@ func checkName(relative string) error {
 				return ErrInvalidName
 			}
 		}
-		if reservedNames[strings.ToUpper(strings.TrimSuffix(part, filepath.Ext(part)))] {
+		// Windows reserves the device name before the *first* dot: `CON.tar.md` is `CON` as far as it is concerned.
+		if reservedNames[strings.ToUpper(strings.SplitN(part, ".", 2)[0])] {
 			return ErrInvalidName
 		}
 	}

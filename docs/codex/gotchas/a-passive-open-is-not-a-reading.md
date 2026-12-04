@@ -31,7 +31,14 @@ clear nothing: `push()` in `core.lua` skips only when the payload equals `last_s
 position never became, so closing the book re-pushed the stale position over the newer one — the same rewind as the
 first link, from a device that is already linked. The decline now records the position it kept
 (`declined_position`) and a passive push equal to it returns early; turning a page changes the payload and the push
-resumes. The field is deliberately in memory only: a fresh open asks again, which is the right time to ask.
+resumes. The field is deliberately in memory only: a fresh open asks again, which is the right time to ask. It is cleared by
+the first successful push, because the reader has since chosen a place of their own — and returning to the declined
+one after that is a move like any other, not a decline.
+
+**The exception that keeps the rule honest:** a first link is only an open if it is not *ahead* of the stored
+position. A copy read offline to 90% while the library sits at 62% is progress, and discarding it would lose a real
+reading in the name of protecting one — the server treats an equal-or-behind first link as passive, and anything
+ahead (or finished) as a record.
 
 **Locked by** `TestPluginFirstLinkDoesNotRewindAnExistingPosition` and, for the client, the Lua test "a position the
 reader declined to replace is not pushed back over it": link `books/a1` at 0.62 through one digest, then

@@ -102,10 +102,15 @@ test("a position the reader declined to replace is not pushed back over it", fun
     plugin:push(false)
     eq(puts(), 0, "the declined position was pushed over the newer one")
     -- turning a page makes the position theirs again
+    local place, placeFraction = ui.rolling.getLastProgress, ui.rolling.getLastPercent
     ui.rolling.getLastProgress = function() return "/body/DocFragment[4]/p[1]" end
     ui.rolling.getLastPercent = function() return 0.3 end
     plugin:push(false)
     eq(puts(), 1, "a real read was not pushed")
+    -- Going back to the place they declined is a move too: the guard must not outlive the push that ended it.
+    ui.rolling.getLastProgress, ui.rolling.getLastPercent = place, placeFraction
+    plugin:push(false)
+    eq(puts(), 2, "returning to the declined place was swallowed")
 end)
 
 test("a highlight deleted elsewhere is removed through KOReader's own annotation list", function()

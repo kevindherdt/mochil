@@ -20,7 +20,7 @@ local loader = ... or {}
 local Mochil = WidgetContainer:extend{name = "mochil", is_doc_only = false}
 -- Not called "version": KOReader copies the version from the plugin's _meta.lua over a field of that name, and that
 -- file is only replaced by a manual install, so after an in-plugin update it would still show the old number.
-Mochil.release = "1.28.1"
+Mochil.release = "1.28.2"
 
 -- A paired plugin carries the address it was built with, and that address stops being the right one the moment the
 -- server moves to a domain, a new port or a new IP. Re-downloading and reinstalling the plugin on every device
@@ -902,6 +902,9 @@ function Mochil:push(interactive)
     if unmatched then result = nil end
     if result then
 		self.last_sent_position = signature
+        -- A successful push means the reader is where they meant to be, so the place they declined earlier is theirs
+        -- again: going back to it and closing the book must save, not be swallowed by the old guard.
+        self.declined_position = nil
 		self.ui.doc_settings:saveSetting("mochil_pushed_at", timestamp * 1000)
 		self.ui.doc_settings:saveSetting("mochil_seen_at", timestamp * 1000)
 	end

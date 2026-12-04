@@ -475,6 +475,12 @@ func (m *multiServer) koReaderPlugin(w http.ResponseWriter, r *http.Request) {
 			// device, so a book that already has a position keeps it and this device is offered it on its next
 			// pull -- exactly what a newer position from anywhere else means.
 			passiveLink = position.Fraction > 0.002 || position.Finished || position.KoSyncSeenAt > 0
+			// Unless this push is ahead of what the library already holds: a copy that was read offline to 90%
+			// while the library sits at 62% is progress, and a passive open can never be further on than the
+			// position it is being compared with. Only equal or backwards pushes are an open.
+			if passiveLink && (request.Finished || request.Percentage > position.Fraction+0.002) {
+				passiveLink = false
+			}
 			exists = true
 		}
 	}

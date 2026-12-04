@@ -208,7 +208,12 @@ See the evidence log for what's current. Genuinely still open as of 22 Nov:
   writer:** new page and folder names are held to the same rules Obsidian enforces (`* " \ / < > : | ? # ^ [ ]`,
   trailing dots and spaces, reserved device names), because a name outside them is a file the vault's own index never
   lists — and `resolve` now returns the directory it actually verified instead of the spelling that was asked for.
-  Existing names stay readable: the rules apply to names being chosen, not to names already stored.
+  Existing names stay readable: the rules apply to names being chosen, not to names already stored. A review round
+  then found four holes in that same batch, all fixed the same day: a first link *ahead* of the stored position is
+  reading, not an open, and is recorded; the declined-position memory is cleared by the next successful push so
+  returning to the declined page still saves; the no-hard-links commit publishes the finished temporary with a rename
+  instead of copying into the final path, so a crash can no longer leave a partial book there; and Windows device
+  names are matched before the *first* dot, so `CON.tar.md` is refused too.
 - **4 Dec 2026 — cold read of `796f49ae..HEAD`: three defects found, three fixed, one deferred.** The audit was
   scoped to the four commits written after the 1 Dec sweep. (1) **Player:** a retry allowance that counted failures
   for the whole session let three *recovered* blips spend the budget, so the fourth killed playback; the allowance is

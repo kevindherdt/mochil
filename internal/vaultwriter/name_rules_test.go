@@ -17,16 +17,18 @@ func TestWriterRefusesNamesObsidianCannotAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{
-		"Notes/what?.md",    // the Windows set
-		"Notes/a:b.md",      //
-		"Notes/a|b.md",      //
-		"Notes/a\\b.md",     //
-		"Notes/a#b.md",      // wikilink syntax
-		"Notes/a^b.md",      //
-		"Notes/a[b].md",     //
-		"Notes/bell\x07.md", // control characters
-		"Notes/CON.md",      // reserved on Windows regardless of extension
-		"Notes/lpt9.md",     //
+		"Notes/what?.md",     // the Windows set
+		"Notes/a:b.md",       //
+		"Notes/a|b.md",       //
+		"Notes/a\\b.md",      //
+		"Notes/a#b.md",       // wikilink syntax
+		"Notes/a^b.md",       //
+		"Notes/a[b].md",      //
+		"Notes/bell\x07.md",  // control characters
+		"Notes/CON.md",       // reserved on Windows regardless of extension
+		"Notes/lpt9.md",      //
+		"Notes/CON.tar.md",   // the device name is reserved before the first dot, not the last
+		"Notes/com1.note.md", //
 	} {
 		if _, err := writer.CreatePage(name, []byte("x")); !errors.Is(err, ErrInvalidName) {
 			t.Fatalf("%q was written: %v", name, err)
