@@ -1,8 +1,10 @@
 # docs
 
-Design records that are still true. Everything here is excluded from the public
-export (`scripts/export-public.sh` skips `docs/` wholesale), so this is the private
-engineering record, not published documentation.
+Design records that are still true. Almost all of this is excluded from the public export
+(`scripts/export-public.sh` skips `docs/`), so this is the private engineering record, not
+published documentation. Three files are named individually in the export's `root_files` and do
+ship: `ARCHITECTURE_ROADMAP.md`, `NARRATION.md` and `design-tokens.md` — write those for a
+stranger, because a reader of the public repository sees them. The rest is ours.
 
 ## What lives here
 

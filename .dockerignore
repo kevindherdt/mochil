@@ -8,7 +8,7 @@ compose.override.yaml
 android/local.properties
 .tools
 result
-opdshelf-cache.json
+mochil-cache.json
 node_modules
 artifacts
 android/.gradle

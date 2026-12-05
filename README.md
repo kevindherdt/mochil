@@ -75,7 +75,7 @@ services:
       - ./mochil/config:/config           # settings; back this up
       - ./mochil/data:/data               # caches, accounts, reading state
     environment:
-      TZ: Europe/Brussels
+      TZ: Etc/UTC                          # your timezone; dates and "continue" use it
       MOCHIL_BROWSE_ROOTS: /media         # where the folder picker starts
       MOCHIL_UID: "1000"                  # owner of your media files
       MOCHIL_GID: "1000"

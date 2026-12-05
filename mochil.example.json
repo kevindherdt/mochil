@@ -2,7 +2,7 @@
   "listen": "0.0.0.0:8080",
   "public_url": "https://books.example.com",
   "scan_every": "10m",
-  "cache_directory": "/var/lib/opdshelf/catalogs",
+  "cache_directory": "/var/lib/mochil/catalogs",
   "cover_cache": {
     "maximum_bytes": 536870912,
     "maximum_width": 600,
@@ -37,7 +37,7 @@
     }
   ],
   "page_cache": {
-    "directory": "/var/cache/opdshelf/pages",
+    "directory": "/var/cache/mochil/pages",
     "maximum_bytes": 4294967296,
     "expire_after": "168h"
   }
