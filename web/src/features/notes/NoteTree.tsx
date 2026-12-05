@@ -1,7 +1,7 @@
 // features/notes/NoteTree.tsx — the vault's folder tree, and the place every row action starts.
 //
 // Why this exists rather than the flat "one section per folder path" list the first cut rendered: a real Obsidian
-// vault is deep (Agent/default/lessons/…, Projects/BoboBooks/Changelog/2026-11/…) and every folder rendered as its
+// vault is deep (nested folders several levels down) and every folder rendered as the
 // own always-open section turned 48 notes into a screen nobody could scan — Kevin: "can use the folder and a bit
 // better sorting of the files so its actually properly viewable".
 //

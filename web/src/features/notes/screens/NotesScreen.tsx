@@ -14,7 +14,7 @@
 //     "vault root" drop zone), all through the vault's own filesystem through the writer
 //   - delete = move a note *or a whole folder* into the vault's own hidden `.trash`, recoverable in Obsidian
 //   - the notes sidebar is draggable on desktop and its width is remembered, because a vault with names like
-//     "BoboBooks Changelog 2026-11" needs more than 300px and one with short names needs less
+//     a long note title needs more than 300px and one with short names needs less
 //
 // Still left out, and worth naming rather than pretending otherwise: Obsidian's wikilinks/tags/properties/
 // backlinks/graph (the legacy app renders all of these and has `/api/documents/<lib>/backlinks|tags|properties|

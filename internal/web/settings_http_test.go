@@ -29,7 +29,7 @@ func TestTheSettingsDocumentIsNotCached(t *testing.T) {
 func TestAFailedSaveDoesNotRevealServerPaths(t *testing.T) {
 	service := liveSettings([]byte(`{"libraries":[]}`))
 	service.ApplySource = func([]byte) (settingssvc.ApplyResult, error) {
-		return settingssvc.ApplyResult{}, errors.New(`/mnt/data/containers/mochil/config/config.json: permission denied`)
+		return settingssvc.ApplyResult{}, errors.New(`config/config.json: permission denied`)
 	}
 	server := &multiServer{settingsService: service, root: &Server{log: slog.New(slog.NewTextHandler(io.Discard, nil))}}
 	response := httptest.NewRecorder()
@@ -38,7 +38,7 @@ func TestAFailedSaveDoesNotRevealServerPaths(t *testing.T) {
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
 	}
-	if body := response.Body.String(); strings.Contains(body, "config.json") || strings.Contains(body, "/mnt/data") {
+	if body := response.Body.String(); strings.Contains(body, "config.json") || strings.Contains(body, "/mnt") {
 		t.Fatalf("the failure told the browser where the config lives: %s", body)
 	}
 	if !strings.Contains(response.Body.String(), "Nothing was changed") {

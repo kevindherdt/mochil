@@ -40,7 +40,7 @@ recreate (they live in `/data/voice`):
 
 ```yaml
 volumes:
-  - /mnt/data/containers/mochil/data:/data      # the cache lands in /data/voice
+  - /srv/mochil/data:/data      # the cache lands in /data/voice
 ```
 
 On NixOS the same thing is one line in the service definition:

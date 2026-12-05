@@ -4,7 +4,7 @@
 # export-public.sh deliberately refuses to write into an existing path, which is right -- it protects
 # against half-overwriting a tree that is already published. Doing that by hand, though, meant moving
 # the previous export aside on every release, and those copies pile up: one afternoon left fifty-odd
-# `mochil-prev*` directories and 2.7 GB in /mnt/data/DEV.
+# `mochil-prev*` directories and 2.7 GB behind.
 #
 # So: export into a scratch directory outside the destination, then lay that tree onto the published
 # repository and commit it normally. The history this creates is the *public* repository's own -- the
@@ -19,7 +19,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-dest=${MOCHIL_PUBLIC_DIR:-/mnt/data/DEV/mochil}
+dest=${MOCHIL_PUBLIC_DIR:-$HOME/mochil}
 remote=${MOCHIL_PUBLIC_REMOTE:-git@github.com:kevindherdt/mochil.git}
 parent=$(dirname "$dest")
 name=$(basename "$dest")

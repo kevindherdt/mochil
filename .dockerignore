@@ -9,8 +9,6 @@ android/local.properties
 .tools
 result
 opdshelf-cache.json
-notes
-otherapps
 node_modules
 artifacts
 android/.gradle

@@ -176,6 +176,29 @@ if [[ -n $hits ]]; then
   problems=1
 fi
 
+# A fourth class, and the one this repository kept leaking: absolute paths belonging to whoever
+# developed it. `/mnt/data/...` is not a secret, but a public copy of the software should never tell
+# a reader where one machine keeps its disks, and a script whose only working default is one box's
+# layout is broken for everyone else. Four shipped files carried such a path when this rule was
+# added — a build script's temp dir, a test fixture's error message, an install doc's volume, and a
+# release script's output directory.
+# `$HOME`-relative and `/srv`, `/opt`, `/usr`-style paths are left alone: those are portable, and
+# they are what the fixes replaced the private ones with. So is `/mnt/<anything-else>/`: an e-reader
+# or a NAS mounts storage at names like `/mnt/books/`, and a plugin test naming that is describing
+# its platform, not one person's disk. What is flagged is `/mnt/data/` — this tree's own disk, the
+# one every leak here lived on — and `/home/<name>/`.
+localpaths=$(cd "$dest" && grep -rInE \
+  '(/mnt/data/|/home/[a-z][a-z0-9_-]*/)' \
+  --exclude='export-public.sh' \
+  --exclude-dir=.git . 2>/dev/null \
+  | grep -vE 'MOCHIL_TEST_TMP|MOCHIL_PUBLIC_DIR' \
+  | cut -d: -f1 | sort -u || true)
+if [[ -n $localpaths ]]; then
+  echo "found absolute paths belonging to a developer's machine in:" >&2
+  printf '  %s\n' $localpaths >&2
+  problems=1
+fi
+
 envfiles=$(cd "$dest" && find . -type f \( -name '.env' -o -name '*.env' -o -name '.env.*' \) ! -name '*.example' -print)
 if [[ -n $envfiles ]]; then
   echo "found environment files that are not templates:" >&2
@@ -196,7 +219,7 @@ if (( problems )); then
   echo "Nothing was committed. The copy is at $dest for inspection." >&2
   exit 1
 fi
-echo "clean: no credentials, environment files, signing material or LAN addresses."
+echo "clean: no credentials, environment files, signing material, LAN addresses or developer paths."
 
 files=$(cd "$dest" && find . -type f | wc -l | tr -d ' ')
 bytes=$(du -sh "$dest" | cut -f1)
