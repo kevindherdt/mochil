@@ -67,3 +67,27 @@ cannot edit a workflow), and `typescript` stayed at 6.0.3 because `typescript-es
 rule. Recorded as [[a-pr-against-the-published-repo-is-reverted]]. Verified: go build/vet/`test -race` (44 packages),
 legacy suite 244, tsc, eslint + stylelint + tokens, bundle 195.57 kB of 200, vitest 173, Playwright 18 e2e and 42
 visual, Lua 207, and the full Android gate (both flavours' unit tests, both optimized assembles, both lints).
+
+## 2026-12-05 — the repository cleanup audit
+
+A cleanup pass aimed at making the tree publishable found that the export gate had been wrong in
+four independent ways, none of which announced itself: it rsynced the working tree instead of
+`git ls-files` (24 untracked files shipped, including a built `static/next/`), its credential scan
+skipped directories named `test` (a real LAN address shipped through four exports), five
+`private_paths` entries matched nothing, and `dirs/` entries were skipped with `|| continue`. All
+four are fixed and each was proved by injecting the thing it should catch. Recorded as
+[[unverified-export-rules]].
+
+Four shipped files also carried `/mnt/data/...` paths belonging to this machine — a build script's
+temp dir, a test fixture's error message, an install doc's volume example and a release script's
+output directory. Each now has a portable default, and the export refuses the class outright while
+allowing `/mnt/books/`-style device mounts, which are a platform detail rather than a private disk.
+
+`mochil.example.json` ships and had never been decoded; `TestExampleConfigDecodes` now runs the
+strict decoder over it, verified by injecting an unknown key. `flake.nix` was rewritten to build
+`cmd/mochil` (it named a package that does not exist) and now fails with the real `vendorHash`
+rather than the illegal `null`. The 1,609-line remaining-features log, ending in a 0.16.72
+APK hash, was archived with the audits it cited.
+
+Verified: go build/vet/gofmt, 44 packages, Lua 207, module sizes, web build and size budget (4.43 kB
+headroom), export 2,643 files / 31M clean, 24,008 history objects with no credential material.
