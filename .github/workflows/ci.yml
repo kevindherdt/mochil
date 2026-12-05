@@ -155,7 +155,7 @@ jobs:
     # updating them on a different font stack makes the gate cry wolf, which is worse than no gate.
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-jammy
+      image: mcr.microsoft.com/playwright:v1.65.2-jammy
     # The image's home is owned by uid 1001 and the job runs as root, so Firefox refuses to launch: "$HOME is
     # /github/home which is owned by uid 1001". Chromium does not care, so the job dies on the firefox gallery
     # alone, two milliseconds per shot — which reads like a rendering bug rather than a harness one.

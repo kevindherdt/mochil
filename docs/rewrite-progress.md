@@ -34,7 +34,7 @@ so read the rest of this section as history:
   `web/e2e/gallery.spec.ts-snapshots` (1ca33b91, 22 Nov) and `gallery.spec.ts` asserts them. The "nothing has taken
   the shots yet" line below is stale, and this file already contradicts itself further down.
 - **Gallery baselines in CI: now a gate (1 Dec).** `npm run test:visual` was a package script nothing ran. It is a
-  `visual` job now, in the pinned `mcr.microsoft.com/playwright:v1.65.1-jammy` image, because pixel baselines are
+  `visual` job now, in the pinned `mcr.microsoft.com/playwright:v1.65.2-jammy` image, because pixel baselines are
   only meaningful in the environment they were taken in. That claim needed checking rather than assuming: the suite
   passes 42/42 inside that image against the committed shots, so the image is the canonical environment and the
   old comment saying "CI's font stack is not this machine's" was wrong for this baseline set. A drift step fails the

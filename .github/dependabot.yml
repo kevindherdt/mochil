@@ -28,6 +28,21 @@ updates:
       web-patch-minor:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    # Two bumps in this directory can never pass the gates, so Dependabot must not open them. Both are
+    # raised by hand instead, together with the file that has to move with them.
+    #
+    #   typescript        -- the linter, not the compiler, sets the ceiling. typescript-eslint's peer
+    #                        range is `>=4.8.4 <6.1.0` (checked against 8.74.0 on 5 Dec 2026), so a
+    #                        major here fails `npm ci` with ERESOLVE before any test runs. Take the
+    #                        major only when typescript-eslint widens its range.
+    #   @playwright/test  -- the drift gate in .github/workflows/ci.yml requires the installed
+    #                        version to equal the pinned container tag, and Dependabot cannot edit a
+    #                        workflow. Any bump alone is red by design, so these move by hand: bump
+    #                        both, then re-record the visual baselines.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@playwright/test"
     labels: ["dependencies", "javascript"]
 
   # ---- npm: the legacy suite at the repository root ----
