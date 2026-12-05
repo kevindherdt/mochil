@@ -28,7 +28,7 @@ updates:
       web-patch-minor:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    labels: ["dependencies", "web"]
+    labels: ["dependencies", "javascript"]
 
   # ---- npm: the legacy suite at the repository root ----
   # Not the built app, but it is a gate (`npm run test:frontend`) and nothing else runs it, so a
@@ -45,7 +45,7 @@ updates:
       legacy-test-patch-minor:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    labels: ["dependencies", "testing"]
+    labels: ["dependencies", "javascript"]
 
   # ---- Go modules ----
   # One module (go.mod at the root). Patch+minor grouped; a Go minor bump can change toolchain
@@ -62,7 +62,7 @@ updates:
       go-patch-minor:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    labels: ["dependencies", "go"]
+    labels: ["dependencies"]
 
   # ---- GitHub Actions ----
   # The workflows pin major tags (actions/checkout@v7). Bumping those is cheap and keeps the CI
@@ -79,7 +79,7 @@ updates:
       actions-patch-minor:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    labels: ["dependencies", "ci"]
+    labels: ["dependencies"]
 
   # ---- Gradle (android/) ----
   # Versions are declared as literal coordinates in app/build.gradle.kts (no libs.versions.toml), so
@@ -99,4 +99,4 @@ updates:
       gradle-patch-minor:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    labels: ["dependencies", "android"]
+    labels: ["dependencies"]
