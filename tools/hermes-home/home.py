@@ -230,6 +230,45 @@ class Home:
         return "\n".join(lines)
 
 
+def _env_file_values():
+    """Read NAME=value lines from this profile's .env files, in order of precedence."""
+    import pathlib
+    homes = []
+    home = os.environ.get("HERMES_HOME")
+    if home:
+        homes.append(pathlib.Path(home))
+    homes.append(pathlib.Path.home() / ".hermes")
+    values = {}
+    for folder in homes:
+        for candidate in (folder / ".env", folder / ".env.local"):
+            try:
+                text = candidate.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            for line in text.splitlines():
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                key = key.strip().removeprefix("export ").strip()
+                value = value.strip().strip('"').strip("'")
+                if key and value and key not in values:
+                    values[key] = value
+    return values
+
+
 def from_env():
-    return Home(os.environ.get("HASS_URL", "http://127.0.0.1:8123"), os.environ["HASS_TOKEN"],
-                speakers_from_env(os.environ.get("HOME_SPEAKERS") or "living room=media_player.living_room_speaker"))
+    """Credentials from the environment, else from this profile's .env.
+
+    Hermes strips secrets it consumes itself (HASS_TOKEN is one) from an MCP child's environment, and a
+    ``${VAR}`` entry that does not resolve under the connecting profile is dropped. So the file is the
+    reliable source here; HERMES_HOME is always passed and names the right profile.
+    """
+    file_values = _env_file_values()
+    url = os.environ.get("HASS_URL") or file_values.get("HASS_URL") or "http://127.0.0.1:8123"
+    token = os.environ.get("HASS_TOKEN") or file_values.get("HASS_TOKEN")
+    if not token:
+        raise RuntimeError("no HASS_TOKEN in the environment or in $HERMES_HOME/.env")
+    speakers = (os.environ.get("HOME_SPEAKERS") or file_values.get("HOME_SPEAKERS")
+                or "living room=media_player.living_room_speaker")
+    return Home(url, token, speakers_from_env(speakers))

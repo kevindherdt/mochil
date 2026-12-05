@@ -123,3 +123,10 @@ Verified after the doc fixes: build, vet, gofmt clean, 44 packages, module sizes
 0 findings, and at-HEAD export 2,643 files / 31M clean with `REAL_EXIT=0` (two injections refused,
 one clean run accepted, so the new guard bites both ways). Also re-ran the CI trap — `go test
 ./internal/web/` with `internal/web/static/next/` moved aside passes, as CI requires.
+
+**2026-12-05 — hermes-home reads its token from the profile's .env.** The Home Assistant helper died
+under a profile that does hold `HASS_TOKEN`, because the gateway strips the secrets it consumes from
+an MCP child's environment and a non-resolving `${VAR}` entry is dropped silently. `from_env()` now
+falls back to `$HERMES_HOME/.env` (then `.env.local`) from `tools/hermes-home/home.py:233`, keeping
+`os.environ` first, so a real variable still wins. Recorded in
+[[a-tool-cannot-read-a-secret-the-gateway-keeps]]; `unittest` suite 11/11.
