@@ -48,3 +48,13 @@ internal/web/static/dist/
 # Python bytecode from the dev tools.
 __pycache__/
 *.pyc
+
+# Design-review artefacts: mock-up PNGs and per-screen review shots. Excluded from the public
+# export already (scripts/export-public.sh:93) and 30 MB of the worktree, so they live outside
+# the repository now. Re-run the impeccable review tooling to regenerate them locally.
+/.impeccable/
+
+# Dated one-off audits and superseded release notes. 127 files from September–October 2026 were
+# moved to /mnt/data/DEV/archive/opds-2026-12-05/docs; they are still in git history. New
+# one-off audits belong in the archive, not here — pages worth keeping go to docs/codex/.
+/docs/*_2026-??-??*.md

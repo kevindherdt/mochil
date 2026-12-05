@@ -1,7 +1,8 @@
 # Direct video capability
 
 This record defines the first independently removable video slice. It is based
-on the useful behavior observed in `otherapps/mochi`, without copying Mochi's
+on the useful behavior observed in the archived `otherapps/mochi` tree
+(`/mnt/data/DEV/archive/opds-2026-12-05/otherapps/mochi`), without copying Mochi's
 database, routers, player shell, transcoding stack, or compatibility layers.
 
 ## User-visible behavior
