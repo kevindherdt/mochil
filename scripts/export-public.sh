@@ -5,8 +5,8 @@
 # refuses to finish if it finds anything that looks like a credential or a home-network address.
 # The dev tree is never modified.
 #
-#   ./scripts/export-public.sh /mnt/data/DEV/mochil          # build the export
-#   ./scripts/export-public.sh --git /mnt/data/DEV/mochil    # build it and make the first commit
+#   ./scripts/export-public.sh ~/mochil                       # build the export
+#   ./scripts/export-public.sh --git ~/mochil                 # build it and make the first commit
 #
 # The output directory is deliberately outside this repository: two git repositories in one tree
 # is how people end up committing the wrong thing.
@@ -159,28 +159,34 @@ fi
 echo
 echo "scanning the export for secrets and home-network details..."
 # Two rules, because they mean different things. Credentials are wrong anywhere. A private-range
-# address is a leak in shipped code and documentation, but it is exactly right inside a test that
-# asserts private ranges are refused — so those files are exempt from the address rule only.
-# The Lua suite is scanned line by line instead of being exempted by its test/ directory: a
-# `--exclude-dir=test` hid a real LAN address there for four exports. The one line that needs to
-# name a private range asserts that it is refused, so that is what the filter allows.
-lua_suite='internal/web/koreader_plugin/test/run.lua'
+# address is a leak in shipped code and documentation, but it can be exactly right inside a test
+# that asserts private ranges are accepted or refused — so a test file is scanned rather than
+# exempted, and only the specific call that needs an address is allowed. A whole-file exemption for
+# `*_test.go`/`*Test.kt`/`test/` is how a real LAN address shipped through four exports inside the
+# Lua suite: the exemption named the file, not the assertion.
+# Two ranges, described rather than quoted, so this script stays clean under its own rule.
+addr_re='192\.168\.[0-9]+\.[0-9]+|\b10\.[0-9]+\.[0-9]+\.[0-9]+\b|\b172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+\b'
+# Addresses that are examples by convention: the 10.0.0.x and 192.168.1.x a tutorial uses, the
+# 172.20.x Docker hands out, the 10.0.2.2 the Android emulator uses to reach its host, and the
+# link-local metadata endpoint a test checks is refused. These say "a private address" to any
+# reader; they do not say where anyone's network is. Anything else in a private range is flagged
+# wherever it appears, test file or not — that distinction is what this rule is for, and a line
+# allowlist would only grow until it hid something again.
+example_re='192\.168\.1\.[0-9]+|\b10\.0\.0\.[0-9]+\b|\b172\.20\.[0-9]+\.[0-9]+\b|169\.254\.169\.254|\b10\.0\.2\.[0-9]+\b'
 creds=$(cd "$dest" && grep -rIlE \
   'oc_sk_[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY|x-opencode-session' \
   --exclude='export-public.sh' . 2>/dev/null || true)
 
 addresses=$(cd "$dest" && {
-  grep -rIlE \
-    '192\.168\.[0-9]+\.[0-9]+|\b10\.[0-9]+\.[0-9]+\.[0-9]+\b|\b172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+\b' \
-    --exclude='export-public.sh' --exclude='*_test.go' --exclude='*Test.kt' --exclude='*.test.mjs' \
-    --exclude-dir=test . 2>/dev/null || true
-  # The Lua suite counts as shipped code, so its addresses are read too — minus lines that are
-  # asserting a private range is refused rather than using one.
-  if [[ -f $dest/$lua_suite ]]; then
-    grep -nE '192\.168\.[0-9]+\.[0-9]+|\b10\.[0-9]+\.[0-9]+\.[0-9]+\b|\b172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+\b' \
-      "$lua_suite" 2>/dev/null | grep -vE 'trusted\([^)]*\), false' | sed "s|^|$lua_suite:|" \
-      | cut -d: -f1 | sort -u
-  fi
+  # Any file containing a private-range address, with the conventional example addresses masked out
+  # of the matched lines first, so a line that only says 10.0.0.1 drops away and a line naming a
+  # real subnet survives. The mask is per line and the address is restored for the report, so the
+  # finding still names what was found.
+  grep -rInE "$addr_re" \
+    --exclude='export-public.sh' --exclude-dir=node_modules --exclude-dir=.git . 2>/dev/null \
+    | sed -E "s/($example_re)/EXAMPLEADDR/g" \
+    | grep -E "$addr_re" \
+    | cut -d: -f1 || true
 } | sed '/^$/d' | sort -u || true)
 
 hits=$(printf '%s\n%s\n' "$creds" "$addresses" | sed '/^$/d' | sort -u)
@@ -203,11 +209,13 @@ fi
 # or a NAS mounts storage at names like `/mnt/books/`, and a plugin test naming that is describing
 # its platform, not one person's disk. What is flagged is `/mnt/data/` — this tree's own disk, the
 # one every leak here lived on — and `/home/<name>/`.
+# The script excludes itself because it has to name the pattern it is searching for. It carries no
+# exemption list: while it had one, the two files it named still shipped `/mnt/data/` paths, so the
+# list was hiding exactly what it claimed to have fixed.
 localpaths=$(cd "$dest" && grep -rInE \
   '(/mnt/data/|/home/[a-z][a-z0-9_-]*/)' \
   --exclude='export-public.sh' \
   --exclude-dir=.git . 2>/dev/null \
-  | grep -vE 'MOCHIL_TEST_TMP|MOCHIL_PUBLIC_DIR' \
   | cut -d: -f1 | sort -u || true)
 if [[ -n $localpaths ]]; then
   echo "found absolute paths belonging to a developer's machine in:" >&2

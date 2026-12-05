@@ -31,9 +31,12 @@ fi
 # java.io.tmpdir, and Gradle/Kotlin daemons write scratch there too. Where /tmp is a tmpfs that is
 # all host RAM: ~250 leftover dirs once sat there and took part in a global OOM. Prefer a scratch
 # dir on real disk — `-Djava.io.tmpdir` for the test workers, since the JVM ignores TMPDIR.
-# MOCHIL_TEST_TMP overrides the location; the default is a guess that is simply skipped elsewhere.
-test_tmp_src="${MOCHIL_TEST_TMP:-/mnt/data/tmp}"
+# MOCHIL_TEST_TMP overrides the location. The default is under the user's cache directory rather
+# than `/tmp`, because the whole point is to land somewhere that is not a tmpfs; it needs no
+# knowledge of any particular machine's disk layout.
+test_tmp_src="${MOCHIL_TEST_TMP:-${XDG_CACHE_HOME:-$HOME/.cache}/mochil-test-tmp}"
 test_tmp=""
+mkdir -p "$test_tmp_src" 2>/dev/null || true
 if [ -d "$test_tmp_src" ] && [ -w "$test_tmp_src" ]; then
   test_tmp="-PtestTmpDir=$test_tmp_src"
   GRADLE_OPTS="${GRADLE_OPTS:-} -Djava.io.tmpdir=$test_tmp_src"
