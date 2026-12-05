@@ -24,9 +24,17 @@ export a projection of the commit (`scripts/export-public.sh:83`).
 
 **The scan.** The credential scan skipped directories named `test`. `internal/web/koreader_plugin/test/run.lua`
 therefore went unscanned, and a real `192.168.50.14:8099` shipped through four exports while the
-gate reported clean. The fix is suffix-based exclusion plus a **per-line** exemption for the one
-sanctioned fixture — the exemption is on the assertion, not the file, so the rest of that file is
-still scanned.
+gate reported clean. That round's fix was a per-line exemption for the one sanctioned fixture, which
+was still an exemption by file class one level down — and the next audit found the same subnet in
+three `*_test.go`/`*Test.kt` fixtures, spared by a `--exclude='*_test.go'` the previous fix had left
+in place. The rule now judges the **address**, not the file: private ranges are flagged everywhere,
+except a short list that are examples by convention (10.0.0.x, 192.168.1.x, 172.20.x, 10.0.2.2 from
+the Android emulator, 169.254.169.254).
+
+That is the pattern worth remembering: **an exemption by file class comes back.** Each fix narrowed
+the class a little — `test/`, then `*_test.go`, then a per-line allowlist — and each time the leak
+was simply already inside the next class down. Narrowing a class feels like a fix and buys one
+audit. Judge the thing itself: a credential, an address, a claim about a path.
 
 **The lists.** `private_paths` entries were trusted, and five matched nothing; `dirs/` entries were
 read with `|| continue`, so a renamed directory shipped nothing and reported success. Both now stop
