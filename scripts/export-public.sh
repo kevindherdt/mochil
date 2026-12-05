@@ -199,27 +199,42 @@ if [[ -n $hits ]]; then
 fi
 
 # A fourth class, and the one this repository kept leaking: absolute paths belonging to whoever
-# developed it. `/mnt/data/...` is not a secret, but a public copy of the software should never tell
-# a reader where one machine keeps its disks, and a script whose only working default is one box's
-# layout is broken for everyone else. Four shipped files carried such a path when this rule was
-# added — a build script's temp dir, a test fixture's error message, an install doc's volume, and a
-# release script's output directory.
+# developed it. The tree's own disk path is not a secret, but a public copy of the software should
+# never tell a reader where one machine keeps its disks, and a script whose only working default is
+# one box's layout is broken for everyone else. Four shipped files carried such a path when this
+# rule was added — a build script's temp dir, a test fixture's error message, an install doc's
+# volume, and a release script's output directory.
 # `$HOME`-relative and `/srv`, `/opt`, `/usr`-style paths are left alone: those are portable, and
 # they are what the fixes replaced the private ones with. So is `/mnt/<anything-else>/`: an e-reader
 # or a NAS mounts storage at names like `/mnt/books/`, and a plugin test naming that is describing
-# its platform, not one person's disk. What is flagged is `/mnt/data/` — this tree's own disk, the
-# one every leak here lived on — and `/home/<name>/`.
-# The script excludes itself because it has to name the pattern it is searching for. It carries no
-# exemption list: while it had one, the two files it named still shipped `/mnt/data/` paths, so the
-# list was hiding exactly what it claimed to have fixed.
-localpaths=$(cd "$dest" && grep -rInE \
-  '(/mnt/data/|/home/[a-z][a-z0-9_-]*/)' \
+# its platform, not one person's disk. What is flagged is the tree's own disk root and
+# `/home/<name>/`.
+#
+# This script has to name the pattern it searches for, so the one line carrying it is skipped — and
+# only that line: the `path_re` assignment below. The check after the scan re-reads this file and
+# refuses unless the pattern appears exactly once, there. While an earlier version carried a *list*
+# of exempt files instead, the two files on it still shipped private paths: the list hid exactly
+# what it claimed to have fixed.
+path_re='(/mnt/data/|/home/[a-z][a-z0-9_-]*/)'
+localpaths=$(cd "$dest" && grep -rInE "$path_re" \
   --exclude='export-public.sh' \
   --exclude-dir=.git . 2>/dev/null \
   | cut -d: -f1 | sort -u || true)
 if [[ -n $localpaths ]]; then
   echo "found absolute paths belonging to a developer's machine in:" >&2
   printf '  %s\n' $localpaths >&2
+  problems=1
+fi
+# The exemption above is exactly one line, and it stays exactly one: this file must contain the
+# pattern once, on the assignment that defines it (`path_re=…`). Anything else here that matches,
+# including a marked comment quoting a real path, fails the export. Bounded this way because an
+# exemption nobody watches grows back — and a marker anyone can copy is not a bound.
+selfhits=$(grep -nE "$path_re" "$dest/scripts/export-public.sh" 2>/dev/null || true)
+selfcount=$(printf '%s\n' "$selfhits" | grep -c . || true)
+selfok=$(printf '%s\n' "$selfhits" | grep -cE '^[0-9]+:path_re=' || true)
+if [[ $selfcount != 1 || $selfok != 1 ]]; then
+  echo "the export script must name the private-path pattern exactly once, on its path_re assignment:" >&2
+  printf '%s\n' "$selfhits" | sed 's/^/  scripts\/export-public.sh:/' >&2
   problems=1
 fi
 

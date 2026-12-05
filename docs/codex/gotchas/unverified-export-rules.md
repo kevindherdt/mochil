@@ -75,5 +75,15 @@ Both are the export lesson one layer out: the artefact you are looking at has to
 command produced, and a command has to be able to say no. A gate whose failing state has never been
 seen, and a run whose output was never tied to it, are the same blank.
 
+## The last exemption, bounded
+
+The scan still excludes one file — itself, because it has to name the pattern it searches for. That
+is the same shape as the class exemptions above, so it is bounded rather than trusted: the check
+re-reads the script and refuses unless the pattern appears **exactly once**, on the `path_re`
+assignment (`scripts/export-public.sh:232`). A comment quoting a real path fails, and so does a
+second assignment; both were tested, along with a marker word that an earlier version used to
+license extra lines — a marker anyone can copy is not a bound. The credential and address rules
+needed no self-exemption at all once their regexes escaped the dots.
+
 Related: [[legacy-shell-frozen]] is the same lesson one level up — a surface nobody exercises rots
 without announcing it.
