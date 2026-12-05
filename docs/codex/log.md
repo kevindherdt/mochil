@@ -55,3 +55,15 @@ Deleted the retired shell: 45 files and 23 test files, `internal/web/static` 11 
 `internal/web/static/vendor/avatar/pixi.min.js` at runtime, and `pdf.worker.mjs` is named only by a path assembled in `pdf.js`. Replaced
 the census with `scripts/static-consumers.py`, which classifies by consumer and closes over an external consumer's own
 dependencies; the same census had also called `hls.light.min.js` dead while `web/src/lib/hls.ts` loaded it.
+**2026-12-05 — dependency bumps are made in the source tree, not on the published repo.** Nine Dependabot PRs sat
+open on `kevindherdt/mochil`; seven were green, and merging them would have accomplished nothing durable, because
+`scripts/publish-public.sh:68` replaces the published tree with `rsync -a --delete` and `git log --grep=dependabot`
+showed no PR had ever been merged there. All seven were applied here instead (crypto, setup-java, AGP 9.5.3, the
+Gradle 9.9.3 wrapper, robolectric, org.json, kotlinx-serialization, @types/node, codemirror/readium/playwright) and
+the nine PRs closed. The two that were red could not go green on their own, so each was fixed at its constraint:
+`@playwright/test` moved to 1.65.2 together with `ci.yml`'s image tag (the drift gate compares them, and Dependabot
+cannot edit a workflow), and `typescript` stayed at 6.0.3 because `typescript-eslint`'s peer range stops below 7 —
+`dependabot.yml` now ignores that major and stops proposing playwright at all, with the reason written beside each
+rule. Recorded as [[a-pr-against-the-published-repo-is-reverted]]. Verified: go build/vet/`test -race` (44 packages),
+legacy suite 244, tsc, eslint + stylelint + tokens, bundle 195.57 kB of 200, vitest 173, Playwright 18 e2e and 42
+visual, Lua 207, and the full Android gate (both flavours' unit tests, both optimized assembles, both lints).

@@ -12,7 +12,7 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 10 · **Last updated:** 2026-12-04
+**Total pages:** 11 · **Last updated:** 2026-12-05
 
 ## Architecture
 
@@ -35,3 +35,4 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 - [[a-retry-allowance-counts-consecutive-failures]] — a bounded retry must clear on real progress (`FRAG_LOADED`), not on a parsed manifest.
 - [[a-cutover-drops-the-head-tags-nothing-asserts]] — a document move silently loses the `<head>`; diff it tag by tag and assert manifest *contents*, not just that it is served.
 - [[a-static-closure-cannot-see-who-loads-a-file]] — deleting legacy assets on a reference walk misses code-built paths and external clients (Android WebView); classify by consumer instead.
+- [[a-pr-against-the-published-repo-is-reverted]] — `publish-public.sh` replaces the tree with `rsync --delete`; make dependency bumps in the source tree, or the next export reverts them.
