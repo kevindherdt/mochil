@@ -1,0 +1,102 @@
+version: 2
+
+# Dependency updates, batched rather than raced.
+#
+# Without this file GitHub still opens PRs, but only when an advisory fires -- so dependencies drift
+# for months and then arrive as an emergency. That is how cross-spawn 7.0.6 (two critical Windows
+# command-injection advisories) sat in web/package-lock.json until 5 Dec 2026.
+#
+# Schedule is weekly and grouped per ecosystem: one PR carrying all patch+minor bumps is a
+# five-minute review, while fifteen PRs are fifteen ignored notifications. Majors stay ungrouped so
+# each one is a deliberate decision -- the same reason VERSION is bumped per batch, not per fix.
+#
+# Two npm manifests: `/` drives the legacy JS suite (`npm run test:frontend`, 1388 tests) and `/web`
+# drives the React app. They are independent lockfiles and need independent entries.
+
+updates:
+  # ---- npm: the React app (web/) ----
+  # This is the one that matters most: it is the shipped frontend.
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Brussels
+    open-pull-requests-limit: 3
+    groups:
+      web-patch-minor:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    labels: ["dependencies", "web"]
+
+  # ---- npm: the legacy suite at the repository root ----
+  # Not the built app, but it is a gate (`npm run test:frontend`) and nothing else runs it, so a
+  # broken bump there is discovered late. Keep it on the same schedule.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Brussels
+    open-pull-requests-limit: 2
+    groups:
+      legacy-test-patch-minor:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    labels: ["dependencies", "testing"]
+
+  # ---- Go modules ----
+  # One module (go.mod at the root). Patch+minor grouped; a Go minor bump can change toolchain
+  # requirements, so it is worth reading, but it is still one PR to read.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Brussels
+    open-pull-requests-limit: 3
+    groups:
+      go-patch-minor:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    labels: ["dependencies", "go"]
+
+  # ---- GitHub Actions ----
+  # The workflows pin major tags (actions/checkout@v7). Bumping those is cheap and keeps the CI
+  # images from rotting, but a bad one breaks every job at once, so it gets its own PR.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Brussels
+    open-pull-requests-limit: 2
+    groups:
+      actions-patch-minor:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    labels: ["dependencies", "ci"]
+
+  # ---- Gradle (android/) ----
+  # Versions are declared as literal coordinates in app/build.gradle.kts (no libs.versions.toml), so
+  # Dependabot's Gradle support is best-effort here: it reads the build files directly. Leave this
+  # enabled but expect it to be quiet. Any PR it does open must pass the android job, which runs the
+  # full four-variant assemble (~12 min) and depends on a cold-runner Robolectric jar download -- see
+  # the one-SDK rule in the bobobooks-testing skill before believing a red android job.
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Brussels
+    open-pull-requests-limit: 2
+    groups:
+      gradle-patch-minor:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    labels: ["dependencies", "android"]

@@ -1,0 +1,76 @@
+# Static analysis for the languages this repository actually ships, on every PR and on main.
+#
+# This is the one "automation files issues for you" shape that earns its place: CodeQL produces a
+# finding with a code path attached, not a guess, so triage is reading rather than investigating.
+#
+# Default setup was left unconfigured (`GET /repos/.../code-scanning/default-setup` answered
+# not-configured on 5 Dec 2026), so nothing was scanning a public repository with a server in it.
+#
+# The android/ tree is deliberately not built here. CodeQL's java-kotlin analysis autobuilds with
+# Gradle, and this box has bitten itself doing exactly that unattended (see the android/low-priority
+# rule in AGENTS.md), while the CI android job already assembles four variants on every PR. The web
+# frontend is TypeScript and *is* covered; the APK gets lint in `android-lint` instead.
+name: codeql
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # Weekly, off the CI peak, so a newly published query finds old code without a PR being open.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A superseded commit's analysis is worthless once a newer one exists.
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # Required for the analysis to attach results to the repository.
+      security-events: write
+      # Required only for workflows that run on a private repository; harmless on a public one and
+      # needed if this ever flips back to private.
+      actions: read
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: go
+            build-mode: autobuild
+          - language: javascript-typescript
+            build-mode: none
+          - language: actions
+            build-mode: none
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      # `build-mode: none` (JS/TS, Actions) needs no build, and passing an explicit autobuild would
+      # break those. Go needs a real compile so the analysis sees resolved packages rather than
+      # unresolved syntax.
+      - name: Autobuild
+        if: matrix.build-mode == 'autobuild'
+        uses: github/codeql-action/autobuild@v4
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"
