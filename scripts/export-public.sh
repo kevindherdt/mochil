@@ -38,7 +38,7 @@ dirs=(
   .github cmd internal web design
   android/app android/gradle android/gradle.properties android/gradlew android/gradlew.bat
   android/build.gradle.kts android/settings.gradle.kts android/lint.xml android/gradle.properties
-  config contracts deployment example nix scripts screenshots
+  .githooks config contracts deployment example nix scripts screenshots
 )
 root_files=(
   .gitignore .dockerignore .graphifyignore .env.example CHANGELOG.md VERSION CONTRIBUTING.md Containerfile Containerfile.calibre Containerfile.narration
