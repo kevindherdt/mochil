@@ -58,5 +58,22 @@ Four `/mnt/data/` paths were re-injected this way and each was flagged; a nonexi
 and a fake `private_paths` entry were each caught. Anything less is a claim about a script, not a
 demonstration of one.
 
+## The same failure in the shape of a pass
+
+The gate was not the only thing that reported success without having run. Two more, both found the
+same day, both from the same reflex — reading a signal instead of the evidence:
+
+- **`cmd | tail -6` reports `tail`'s exit status.** A Gradle build killed mid-run by the
+  `timeout` wrapped around it printed `exit code 0`, because the failure was in `cmd` and only
+  `tail` decided the pipeline's status. Redirect to a file and echo `$?` instead; `set -o pipefail`
+  if a pipe is genuinely wanted.
+- **A test report on disk is not evidence the test just ran.** `TEST-…ServerAddressTest.xml` was
+  timestamped 02:05 and cited hours later as support for an 11:58 run. Before reading a report,
+  move the old one aside — a missing file that reappears cannot be stale.
+
+Both are the export lesson one layer out: the artefact you are looking at has to be the one the
+command produced, and a command has to be able to say no. A gate whose failing state has never been
+seen, and a run whose output was never tied to it, are the same blank.
+
 Related: [[legacy-shell-frozen]] is the same lesson one level up — a surface nobody exercises rots
 without announcing it.

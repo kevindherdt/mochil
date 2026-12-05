@@ -91,3 +91,12 @@ APK hash, was archived with the audits it cited.
 
 Verified: go build/vet/gofmt, 44 packages, Lua 207, module sizes, web build and size budget (4.43 kB
 headroom), export 2,643 files / 31M clean, 24,008 history objects with no credential material.
+
+The gate's lessons turned out to be half of a larger one: two signals elsewhere reported a pass
+without having run. A Gradle invocation wrapped in `timeout 900 … | tail -6` printed `exit code 0`
+because the pipeline's status came from `tail` while `timeout` had killed the daemon at 900 s; and a
+JUnit report timestamped 02:05 was cited hours later as support for an 11:58 run. Both are now in
+[[unverified-export-rules]]: the artefact has to be the one the command produced, and a command has
+to be able to say no. Re-established the honest way — Gradle to a log with `EXIT=$?`, the old report
+moved aside and the new one timestamp-checked (6/6 at 12:00:05) — then the Android fixture swapped
+to `8.8.8.8` to watch it fail (`EXIT=1`, `failures="1"`) before restoring it.
