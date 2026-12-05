@@ -4,10 +4,11 @@
 import { useState } from "react";
 import { Page, Stack, Heading, Text, TextField, Button } from "../../../ui";
 import { useLogin } from "../useLogin";
+import { safeNext } from "../safeNext";
 
 export function LoginScreen() {
   const [params] = useState(() => new URLSearchParams(window.location.search));
-  const next = params.get("next") || "/";
+  const next = safeNext(params.get("next"));
   const { login, isPending, error } = useLogin(next);
   const [remember, setRemember] = useState(true);
 
