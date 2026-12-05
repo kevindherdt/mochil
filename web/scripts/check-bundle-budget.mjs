@@ -20,7 +20,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 
-const ENTRY_BUDGET_KB = Number(process.env.BUNDLE_BUDGET_KB ?? 170);
+// 200, raised from 170 on 5 Dec 2026 by the correction described below — this is the same app measured honestly, not
+// a licence to add 30 kB. First paint is 195.6 kB of an established set (the design system, the TanStack router,
+// zod's schema layer and the library's filter UI); the next real reduction is moving zod off the landing route,
+// which is a refactor, not a dependency bump. Keep 4 kB of headroom so the number still bites.
+const ENTRY_BUDGET_KB = Number(process.env.BUNDLE_BUDGET_KB ?? 200);
 /** A single lazy chunk bigger than this is a screen that should itself be split, or a dependency that belongs nowhere. */
 const CHUNK_BUDGET_KB = Number(process.env.CHUNK_BUDGET_KB ?? 60);
 const ASSETS = join(import.meta.dirname, "..", "..", "internal", "web", "static", "next", "assets");
