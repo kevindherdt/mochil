@@ -136,7 +136,7 @@ export function VideoMatchSheet({ libraryId, itemId, show, initialQuery, onSave,
               }}
             >
               <div style={{ width: 40, flexShrink: 0 }}>
-                <CoverImage src={candidate.posterUrl} alt="" ratio="2x3" radius="8" />
+                <CoverImage src={candidate.posterThumbUrl} alt="" ratio="2x3" radius="8" />
               </div>
               <Stack gap={4}>
                 <Text size="14">

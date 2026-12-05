@@ -18,6 +18,8 @@ export interface MatchCandidate {
   year: number | undefined;
   overview: string;
   posterUrl: string;
+  /** Same poster served through this server; use this for <img>, never posterUrl (CSP refuses the remote origin). */
+  posterThumbUrl: string;
   backdropUrl: string;
 }
 
@@ -27,6 +29,9 @@ const candidateSchema = z.looseObject({
   year: z.number().optional(),
   overview: z.string().optional(),
   poster_url: z.string().optional(),
+  // The same poster through this server, because `img-src 'self'` refuses image.tmdb.org. poster_url stays the
+  // thing that gets saved as the override.
+  poster_thumb_url: z.string().optional(),
   backdrop_url: z.string().optional(),
 });
 
@@ -43,6 +48,7 @@ export async function searchMatches(libraryId: string, query: string, show: bool
       year: row.year,
       overview: row.overview ?? "",
       posterUrl: row.poster_url ?? "",
+      posterThumbUrl: row.poster_thumb_url ?? row.poster_url ?? "",
       backdropUrl: row.backdrop_url ?? "",
     }));
 }

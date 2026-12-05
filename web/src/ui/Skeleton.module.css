@@ -1,17 +1,41 @@
 /* Skeleton — the loading placeholder shaped like the real layout, never a generic spinner (plan §4.3, L5:
-   <Async> renders this while loading). Tokens only (L3). */
+   <Async> renders this while loading). Tokens only (L3).
+
+   The sweep, not a pulse: an opacity pulse at the transition duration read as a flicker (0.28s alternate is ~7
+   flashes a second), which is what "the shimmer doesn't work" looked like. A bright band travels across the
+   placeholder at --duration-shimmer instead, which is the signal a placeholder is meant to give — "still
+   fetching" — without strobing. The band is drawn with a gradient layered over --color-raised, so it still reads
+   on e-ink (where --shadow-* is none and colour is monochrome). */
 .skeleton {
+  position: relative;
+  overflow: hidden;
   background: var(--color-raised);
   border-radius: var(--radius-8);
-  animation: pulse var(--duration) var(--ease) infinite alternate;
 }
 
-@keyframes pulse {
-  from {
-    opacity: 0.6;
-  }
+.skeleton::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    color-mix(in srgb, var(--color-text) 8%, transparent) 45%,
+    color-mix(in srgb, var(--color-text) 14%, transparent) 50%,
+    color-mix(in srgb, var(--color-text) 8%, transparent) 55%,
+    transparent 100%
+  );
+  animation: sweep var(--duration-shimmer) var(--ease) infinite;
+  transform: translateX(-100%);
+}
 
+@keyframes sweep {
   to {
-    opacity: 1;
+    transform: translateX(100%);
   }
 }
+
+/* Reduced motion needs no rule here: tokens.css zeroes --duration-shimmer under
+   prefers-reduced-motion:reduce, and a 0s iteration with no fill-mode leaves the band at its base
+   translateX(-100%), i.e. off the left edge — an invisible band over the flat --color-raised tray.
+   Written this way because L7 bans @media outside shell/. */

@@ -8,7 +8,7 @@
   --space-4:4px;--space-8:8px;--space-12:12px;--space-16:16px;--space-24:24px;--space-32:32px;--space-48:48px;
   --chrome-header-height-desktop:62px;--chrome-header-height-phone:56px;--chrome-dock-height:66px;--chrome-dock-height-phone:54px;--chrome-dock-glyph-phone:17px;--chrome-sidebar-width:196px;--chrome-player-mini-height:96px;--chrome-pill-height:24px;--chrome-touch-min:44px;--chrome-control-height:32px;--chrome-hairline:1px;--chrome-ring:2px;--chrome-icon-row:18px;--chrome-icon-small:16px;--chrome-chip-height:28px;--chrome-pill-glyph:12px;
   --font-ui:"Source Sans", "Segoe UI", sans-serif;--font-display:Newsreader, Georgia, serif;
-  --ease:cubic-bezier(.2,.7,.2,1);--duration-fast:0.15s;--duration:0.28s;
+  --ease:cubic-bezier(.2,.7,.2,1);--duration-fast:0.15s;--duration:0.28s;--duration-shimmer:1.4s;
   --elev-rgb:0 0 0;--elev-a:1;
   --shadow-1:0 2px 8px rgb(var(--elev-rgb)/calc(0.22*var(--elev-a)));
   --shadow-2:0 9px 22px rgb(var(--elev-rgb)/calc(0.3*var(--elev-a)));
@@ -25,4 +25,4 @@
 :root[data-palette="eink"]{--color-bg:#000000;--color-surface:#000000;--color-raised:#171717;--color-line:#8a8a8a;--color-text:#ffffff;--color-muted:#c9c9c9;--color-accent:#ffffff;--color-accent-ink:#000000;--color-wash:#171717;--color-error:#ffffff;--color-success:#ffffff;--color-warning:#ffffff;--color-accent-video:#ffffff;--color-accent-music:#ffffff;--color-accent-podcast:#ffffff;--color-accent-comics:#ffffff}
 :root[data-palette="eink"][data-theme="light"]{--color-bg:#ffffff;--color-surface:#ffffff;--color-raised:#eeeeee;--color-line:#767676;--color-text:#111111;--color-muted:#4a4a4a;--color-accent:#111111;--color-accent-ink:#ffffff;--color-wash:#eeeeee;--color-error:#111111;--color-success:#111111;--color-warning:#111111;--color-accent-video:#111111;--color-accent-music:#111111;--color-accent-podcast:#111111;--color-accent-comics:#111111}
 :root[data-palette="eink"]{--shadow-1:none;--shadow-2:none;--shadow-3:none;--shadow-4:none}
-@media (prefers-reduced-motion:reduce){:root{--duration-fast:0s;--duration:0s}}
+@media (prefers-reduced-motion:reduce){:root{--duration-fast:0s;--duration:0s;--duration-shimmer:0s}}

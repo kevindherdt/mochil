@@ -125,12 +125,12 @@ export function resolutionLabel(item: { video_streams: { height?: number | undef
   return `${height}p`;
 }
 
-function posterUrl(item: {
-  artwork_url?: string | undefined;
-  metadata_override?: { artwork_url?: string | undefined } | undefined;
-}): string {
-  // A matched provider poster wins over the one extracted from the file, matching what the legacy UI shows.
-  return item.metadata_override?.artwork_url ?? item.artwork_url ?? "";
+function posterUrl(item: { artwork_url?: string | undefined }): string {
+  // Always the server's own URL. When a matched provider poster exists the server already points artwork_url at
+  // /api/video-metadata-artwork/… , which serves that poster through our origin. metadata_override.artwork_url is
+  // the raw remote provider URL (image.tmdb.org), and the SPA ships `img-src 'self' data: blob:` — so preferring it
+  // meant the browser refused the request and every matched poster rendered blank.
+  return item.artwork_url ?? "";
 }
 
 export async function fetchVideoItems(
