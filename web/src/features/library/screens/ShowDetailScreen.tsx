@@ -52,11 +52,7 @@ export function ShowDetailScreen() {
                 <Inline gap={16} align="start">
                   <div style={{ width: 120, flexShrink: 0 }}>
                     <CoverImage
-                      src={
-                        show.metadata_override?.artwork_url ??
-                        show.artwork_url ??
-                        ""
-                      }
+                      src={show.artwork_url ?? ""}
                       alt={title}
                       kindIcon={Clapperboard}
                       radius="8"
@@ -156,10 +152,7 @@ function Episodes({
               id: episode.id,
               title: episode.metadata_override?.title ?? episode.title,
               subtitle: label,
-              coverUrl:
-                episode.metadata_override?.artwork_url ??
-                episode.artwork_url ??
-                "",
+              coverUrl: episode.artwork_url ?? "",
               progress: fraction > 0.001 && fraction < 1 ? fraction : undefined,
               finished: fraction >= 0.98,
               onClick: () =>

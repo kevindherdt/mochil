@@ -110,7 +110,9 @@ export async function fetchContinueWatching(limit = 12): Promise<ContinueVideo[]
         libraryId: item.library_id,
         title: item.metadata_override?.title ?? item.title,
         subtitle: [item.show, episode].filter((part) => part !== undefined && part !== "").join(" · "),
-        coverUrl: item.metadata_override?.artwork_url ?? item.artwork_url ?? "",
+        // The server points artwork_url at its own proxy whenever a provider poster exists, and the SPA's
+        // `img-src 'self'` refuses the raw remote URL in metadata_override — so never prefer the override here.
+        coverUrl: item.artwork_url ?? "",
         fraction: duration > 0 ? Math.min(1, position / duration) : 0,
       };
     });

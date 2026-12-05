@@ -78,11 +78,7 @@ export function VideoDetailScreen() {
                 <Inline gap={16} align="start">
                   <div style={{ width: 120, flexShrink: 0 }}>
                     <CoverImage
-                      src={
-                        item.metadata_override?.artwork_url ??
-                        item.artwork_url ??
-                        ""
-                      }
+                      src={item.artwork_url ?? ""}
                       alt={title}
                       kindIcon={Clapperboard}
                       radius="8"

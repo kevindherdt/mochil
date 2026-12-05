@@ -33,24 +33,42 @@ export function CoverImage({ src, alt, ratio = "2x3", topRight, kindIcon: KindIc
   const radiusClass = radius === "8" ? styles.radius8 : styles.radius12;
   // Images arrive over the network and can render top-to-bottom for a moment on a slow connection or a large
   // cover (Kevin, 22 Nov 2026: "I can literally sometimes see the cover loading like it's a static page line by
-  // line"). A shimmering placeholder covers that instead of exposing the raw partial decode; onError also clears
-  // it; a broken image must not pulse forever.
-  const [loaded, setLoaded] = useState(false);
+  // line"). A shimmering placeholder covers that instead of exposing the raw partial decode.
+  //
+  // Three states, not two: `failed` has to be its own. The first version called setLoaded(true) onError, which
+  // dropped the skeleton *and* faded a 0x0 image up to full opacity — so a cover that never arrived looked like a
+  // cover that had loaded, and the shimmer disappeared exactly when it was still needed (Kevin, 5 Dec 2026:
+  // "the shimmer effect when loading cover art doesn't seem to work properly"). A failed load now settles on the
+  // flat tray: no pulsing forever, but visibly not-a-cover either.
+  // A changed src is a different picture, so the status is tracked against the src it belongs to instead of being
+  // reset by an effect (React's lint rule forbids setState in an effect body, and a derived state is cheaper
+  // anyway): a card reused for another item starts loading again, and a failed one retries.
+  const [state, setState] = useState<{ src: string; status: "loading" | "loaded" | "failed" }>({
+    src,
+    status: src ? "loading" : "failed",
+  });
+  const status = state.src === src ? state.status : src ? "loading" : "failed";
+  const settle = (next: "loaded" | "failed") => setState({ src, status: next });
+  const loaded = status === "loaded";
   return (
     <div className={`${styles.cover} ${radiusClass} ${ratio === "2x3" ? styles.ratio2x3 : styles.ratio1x1}`}>
-      {!loaded && (
+      {status === "loading" && (
         <div className={styles.skeletonLayer}>
           <Skeleton width="100%" height="100%" />
         </div>
       )}
-      <img
-        className={`${styles.image} ${loaded ? styles.imageLoaded : styles.imageLoading}`}
-        src={src}
-        alt={alt}
-        loading="lazy"
-        onLoad={() => setLoaded(true)}
-        onError={() => setLoaded(true)}
-      />
+      {/* An empty src is not "no request" — the browser resolves it to the page's own URL, which happily fires
+          onLoad and marks a blank tray as a loaded cover. So nothing is rendered at all when there is no URL. */}
+      {src !== "" && (
+        <img
+          className={`${styles.image} ${loaded ? styles.imageLoaded : styles.imageLoading}`}
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onLoad={() => settle("loaded")}
+          onError={() => settle("failed")}
+        />
+      )}
       {KindIcon && (
         <span className={styles.kindIcon} aria-hidden="true">
           <KindIcon size={13} />

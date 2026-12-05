@@ -61,7 +61,27 @@ func (m *multiServer) apiVideoMetadataSearch(w http.ResponseWriter, r *http.Requ
 			"overview":     result.Overview,
 			"poster_url":   result.CoverURL,
 			"backdrop_url": result.BackdropURL,
+			// What the browser should actually draw. The SPA ships `img-src 'self' data: blob:` (csp.go), so a raw
+			// image.tmdb.org URL is refused and the match list rendered blank posters. Kept separate from
+			// poster_url because that one is persisted verbatim as the override, and storing a relative proxy path
+			// there would make the saved override depend on this server's route.
+			"poster_thumb_url": portraitProxyURL(result.CoverURL),
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": out})
+}
+
+// portraitProxyURL turns a provider's own image URL into our /api/tmdb-portrait URL when it is a TMDB still.
+// Anything that is not a TMDB still is returned untouched: other providers' covers are already proxied elsewhere
+// and a wrong rewrite here would break them.
+func portraitProxyURL(raw string) string {
+	const prefix = "https://image.tmdb.org/t/p/"
+	if !strings.HasPrefix(raw, prefix) {
+		return raw
+	}
+	_, path, found := strings.Cut(strings.TrimPrefix(raw, prefix), "/")
+	if !found || !enrichment.ValidTMDBProfilePath("/"+path) {
+		return raw
+	}
+	return "/api/tmdb-portrait?path=/" + path
 }

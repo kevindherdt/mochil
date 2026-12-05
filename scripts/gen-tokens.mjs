@@ -94,14 +94,14 @@ function webTokensCSS() {
   ${space};
   ${chrome};
   --font-ui:${tokens.typeFamily.ui};--font-display:${tokens.typeFamily.display};
-  --ease:${m.ease};--duration-fast:${m.durationFast};--duration:${m.duration};
+  --ease:${m.ease};--duration-fast:${m.durationFast};--duration:${m.duration};--duration-shimmer:${m.durationShimmer};
   --elev-rgb:${e.dark.rgb};--elev-a:${e.dark.alpha};
 ${shadows}
 }
 :root[data-theme="light"]{--elev-rgb:${e.light.rgb};--elev-a:${e.light.alpha}}
 ${paletteBlocks}
 :root[data-palette="eink"]{--shadow-1:none;--shadow-2:none;--shadow-3:none;--shadow-4:none}
-@media (prefers-reduced-motion:reduce){:root{--duration-fast:0s;--duration:0s}}
+@media (prefers-reduced-motion:reduce){:root{--duration-fast:0s;--duration:0s;--duration-shimmer:0s}}
 `;
 }
 
