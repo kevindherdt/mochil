@@ -56,16 +56,46 @@ if (entryChunks.length !== 1) {
   process.exit(1);
 }
 const [entry] = entryChunks;
-const lazy = measured.filter((file) => file !== entry);
+
+// **Everything the entry *statically* imports is part of first paint, and the old version of this check did not
+// know that.** It labelled every file not named `index-*` as "lazy" and excluded it from the budget, but Vite puts
+// shared chunks (the design system, `useMatch`, the filter UI) in sibling files that the entry imports with a
+// top-level `import` — those are fetched before the first render, not on demand. Measured on 5 Dec 2026 the number
+// read 125.31 kB against a 170 kB budget, "44.69 kB of headroom", while the browser actually downloaded 195.46 kB.
+// A budget that undercounts by a third cannot catch a regression, so the check now walks the static import graph.
+//
+// `import(...)` is excluded on purpose: a dynamic import is a route the user has not asked for yet. That is the
+// distinction the budget cares about, and it is a property of the emitted code rather than of the file name.
+const STATIC_IMPORT = /(^|[;}\s])import\s*(?:[^("'`;]*?\bfrom\s*)?["']([^"']+)["']/g;
+
+const byName = new Map(measured.map((file) => [file.name, file]));
+const firstPaint = new Map();
+const pending = [entry.name];
+while (pending.length > 0) {
+  const name = pending.pop();
+  if (firstPaint.has(name)) continue;
+  const file = byName.get(name);
+  if (!file) continue;
+  firstPaint.set(name, file);
+  const source = readFileSync(join(ASSETS, name), "utf8");
+  for (const match of source.matchAll(STATIC_IMPORT)) {
+    const specifier = match[2].split("/").pop();
+    if (specifier && byName.has(specifier) && !firstPaint.has(specifier)) pending.push(specifier);
+  }
+}
+
+const lazy = measured.filter((file) => !firstPaint.has(file.name));
 
 const kb = (bytes) => (bytes / 1024).toFixed(2).padStart(8);
-const entryKb = entry.gz / 1024;
+const entryKb = [...firstPaint.values()].reduce((sum, file) => sum + file.gz, 0) / 1024;
 const lazyKb = lazy.reduce((sum, file) => sum + file.gz, 0) / 1024;
 
-console.log(`  ${kb(entry.gz)} kB gz   ${entry.name}   (entry — every screen pays this)`);
+for (const file of [...firstPaint.values()].sort((a, b) => b.gz - a.gz)) {
+  console.log(`  ${kb(file.gz)} kB gz   ${file.name}   (first paint)`);
+}
 for (const file of lazy) console.log(`  ${kb(file.gz)} kB gz   ${file.name}   (lazy)`);
 console.log(
-  `\nentry ${entryKb.toFixed(2)} kB gz of ${ENTRY_BUDGET_KB} kB · ` +
+  `\nfirst paint ${entryKb.toFixed(2)} kB gz of ${ENTRY_BUDGET_KB} kB · ` +
     `lazy ${lazyKb.toFixed(2)} kB in ${lazy.length} chunk${lazy.length === 1 ? "" : "s"} · ` +
     `total ${(entryKb + lazyKb).toFixed(2)} kB`,
 );
@@ -73,7 +103,7 @@ console.log(
 let failed = false;
 if (entryKb > ENTRY_BUDGET_KB) {
   console.error(
-    `\nFAIL: the entry chunk is ${entryKb.toFixed(2)} kB gz, ${(entryKb - ENTRY_BUDGET_KB).toFixed(2)} kB over the ` +
+    `\nFAIL: first paint is ${entryKb.toFixed(2)} kB gz, ${(entryKb - ENTRY_BUDGET_KB).toFixed(2)} kB over the ` +
       `${ENTRY_BUDGET_KB} kB budget.`,
   );
   console.error("Something every screen pays for has grown: drop the dependency, or move the screen to a lazy route.");
