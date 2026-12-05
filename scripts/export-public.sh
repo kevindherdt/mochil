@@ -37,7 +37,7 @@ fi
 dirs=(
   .github cmd internal web design
   android/app android/gradle android/gradle.properties android/gradlew android/gradlew.bat
-  android/build.gradle.kts android/settings.gradle.kts android/lint.xml android/gradle.properties
+  android/build.gradle.kts android/settings.gradle.kts android/lint.xml
   .githooks config contracts deployment example nix scripts screenshots
 )
 root_files=(
@@ -48,13 +48,19 @@ root_files=(
   docs/ARCHITECTURE_ROADMAP.md docs/NARRATION.md docs/design-tokens.md
 )
 
+# Two kinds of entry here, and only one is bookkeeping. Signing material and build output are
+# excluded defensively: `git ls-files` never lists them, so these only matter if someone force-adds
+# a keystore, which is exactly when they matter. The rest are for files that are genuinely tracked,
+# and those must name something real — HERMES_PLAN.md and PERFORMANCE.md were excluded here for
+# months while also being listed as private, so neither mechanism was the one keeping them out, and
+# an exclusion that matches nothing is indistinguishable from one that works.
 excludes=(
   --exclude='.DS_Store' --exclude='*.pyc' --exclude='__pycache__/'
   --exclude='build/' --exclude='.gradle/' --exclude='.kotlin/'
   --exclude='local.properties' --exclude='keystore.properties' --exclude='.signing/'
   --exclude='*.apk' --exclude='*.aab' --exclude='*.jks' --exclude='*.keystore'
   --exclude='*.bak*' --exclude='*.orig' --exclude='*.rej'
-  --exclude='dist/' --exclude='node_modules/' --exclude='HERMES_PLAN.md' --exclude='PERFORMANCE.md'
+  --exclude='dist/' --exclude='node_modules/'
 )
 
 if [[ -e $dest ]]; then
@@ -69,8 +75,11 @@ copied=0
 # to be sitting in it locally — a built `internal/web/static/next/`, a `web/test-results/`, a
 # stray `.env` — none of which is gitignored by accident. Listing the tracked files makes the
 # export a projection of the commit, which is the only thing you can review before publishing.
+# A missing entry here would otherwise be skipped in silence and its files would simply not ship,
+# so it is collected and reported rather than `continue`d past.
+gone=()
 for d in "${dirs[@]}"; do
-  [[ -e $src/$d ]] || continue
+  [[ -e $src/$d ]] || { gone+=("$d"); continue; }
   git -C "$src" ls-files -z -- "$d" \
     | rsync -a --files-from=- --from0 "${excludes[@]}" "$src/" "$dest/"
   copied=$((copied + 1))
@@ -89,6 +98,13 @@ mkdir -p "$dest/config"
 : > "$dest/config/.gitkeep"
 
 echo "copied $copied paths into $dest"
+
+if (( ${#gone[@]} )); then
+  echo "STOP: these entries in dirs/ name nothing in this tree:" >&2
+  printf '  %s\n' "${gone[@]}" >&2
+  echo "Their files would have been dropped without a word. Remove them, or fix the path if it moved." >&2
+  exit 1
+fi
 
 # The allowlist above is deny-by-default, which is what keeps a secret out — but it silently drops
 # files added later, and that produced three separate CI failures (a gate script's .dockerignore,
