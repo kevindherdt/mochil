@@ -10,7 +10,7 @@ import org.robolectric.annotation.Config
 
 /** Reading saved connections decrypts them with the keystore; the constructor runs on the main thread. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class OpdsConstructorThreadTest {
     @Test fun `the saved connections are not read on the thread that builds the view model`() {
         val builder = Thread.currentThread()

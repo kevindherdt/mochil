@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 
 /** recordOpdsDownload used to drop record()'s result, so the OPDS screen reported a download the index never saved. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class OpdsRecordFailureTest {
     private class FailingCommit(private val delegate: SharedPreferences) : SharedPreferences by delegate {
         override fun edit(): SharedPreferences.Editor = FailingEditor(delegate.edit())

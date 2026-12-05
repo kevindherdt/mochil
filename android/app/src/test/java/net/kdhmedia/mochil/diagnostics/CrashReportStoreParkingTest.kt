@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
  * it was opened. It must park exactly once per crash, and never after the person has seen the report.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class CrashReportStoreParkingTest {
 
     private fun store() = CrashReportStore(ApplicationProvider.getApplicationContext<Context>()).also { it.clear() }

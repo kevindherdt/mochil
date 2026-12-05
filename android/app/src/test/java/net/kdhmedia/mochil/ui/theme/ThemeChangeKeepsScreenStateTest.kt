@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
  * The screen must keep its state when only the colours change.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class ThemeChangeKeepsScreenStateTest {
 
     @get:Rule
