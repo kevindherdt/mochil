@@ -87,3 +87,22 @@ needed no self-exemption at all once their regexes escaped the dots.
 
 Related: [[legacy-shell-frozen]] is the same lesson one level up — a surface nobody exercises rots
 without announcing it.
+
+## A walkthrough nobody walked
+
+The same blank appears in prose. `docs/DEBIAN_INCUS.md` told the reader to install
+`packaging/systemd/opdshelf.service`; that file installed a binary the repository has never produced,
+so it was archived — and the walkthrough went on telling people to install it. Nothing failed,
+because a document cannot fail. It reads exactly as authoritative the day after its subject is
+deleted.
+
+Two cheaper checks than reading every doc:
+
+- every `docs/…md` path named from a shipping file must exist in the export (`grep -o 'docs/[^ ]*\.md'`
+  against `-f`), and
+- every `install`/`cp`/`source` of a repository path must resolve in `git ls-files`.
+
+Both are one-liners, and both catch drift the moment a file moves. The status headers are the other
+half: `docs/PLAYLIST_CONDITIONAL_WRITES.md` still said "Android adoption is still pending. Nothing is
+deployed" months after `MusicPlaylistClient` sent `If-Match` — a status line is a claim about code,
+so it needs the same evidence as any other claim in the codex.

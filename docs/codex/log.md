@@ -100,3 +100,26 @@ JUnit report timestamped 02:05 was cited hours later as support for an 11:58 run
 to be able to say no. Re-established the honest way — Gradle to a log with `EXIT=$?`, the old report
 moved aside and the new one timestamp-checked (6/6 at 12:00:05) — then the Android fixture swapped
 to `8.8.8.8` to watch it fail (`EXIT=1`, `failures="1"`) before restoring it.
+
+Last, the one exemption left in the export — the script skipping itself, because it must name the
+pattern it searches for. That was the same shape as the class exemptions that hid the earlier leaks,
+so it is bounded now rather than trusted: the scan re-reads the script and refuses unless the pattern
+appears exactly once, on the `path_re` assignment. A comment quoting a private path fails, a second
+assignment fails, and the marker word an earlier draft used to license extra lines is gone — a marker
+anyone can copy is not a bound. The credential and address rules turned out not to need their
+self-exemption at all; their regexes escape the dots.
+
+Then the prose. Three documents had drifted from the code and nothing noticed, because a document
+cannot fail: `DEBIAN_INCUS.md` told readers to install a unit file that was archived in `9238cd7a`
+(it pointed at a binary this repository has never produced), `PLAYLIST_CONDITIONAL_WRITES.md` still
+said Android adoption was pending and nothing deployed when `MusicPlaylistClient` had been sending
+`If-Match` for weeks, and `android/README.md` — which ships — linked the Android roadmap under
+`docs/`, which does not ship, since `docs/` is private except three whitelisted files. A scan for `docs/*.md`
+paths named from shipping files finds all 28 such pointers; these three were the ones that mislead a
+reader rather than a maintainer. All fixed, and the drift check is described in
+[[unverified-export-rules]] alongside the gate lessons.
+
+Verified after the doc fixes: build, vet, gofmt clean, 44 packages, module sizes, `docs/codex` lint
+0 findings, and at-HEAD export 2,643 files / 31M clean with `REAL_EXIT=0` (two injections refused,
+one clean run accepted, so the new guard bites both ways). Also re-ran the CI trap — `go test
+./internal/web/` with `internal/web/static/next/` moved aside passes, as CI requires.
