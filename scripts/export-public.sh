@@ -42,7 +42,7 @@ dirs=(
 )
 root_files=(
   .gitignore .dockerignore .graphifyignore .env.example CHANGELOG.md VERSION CONTRIBUTING.md Containerfile Containerfile.calibre Containerfile.narration
-  DESIGN.md LICENSE PRODUCT.md README.md SECURITY.md THIRD_PARTY_NOTICES.md TRADEMARK.md
+  DESIGN.md LICENSE README.md SECURITY.md THIRD_PARTY_NOTICES.md TRADEMARK.md
   compose.calibre.yaml compose.narration.yaml compose.yaml
   go.mod go.sum package.json package-lock.json mochil.example.json flake.nix android/README.md
   docs/ARCHITECTURE_ROADMAP.md docs/NARRATION.md docs/design-tokens.md
@@ -91,11 +91,10 @@ echo "copied $copied paths into $dest"
 # the android app module's build files, and docs the README links to). So the allowlist has to
 # agree with the tree: every tracked file either ships or is named as private here.
 private_paths=(
-  'artifacts/' '.ornith-proposals/' '.qwen-proposals/' '.claude/'
+  'artifacts/' '.claude/'
   'android/.signing/' 'android/local.properties' 'android/.maestro/' 'keystore.properties'
-  'config/' 'docs/' 'tools/' 'notes/' 'media/' 'packaging/' 'references/'
-  'dogfood-output-2026-11-07/' 'chatgpt-audit.md' 'android-perf-audit.md' 'AGENTS.md'
-  'HERMES_PLAN.md' 'PERFORMANCE.md'
+  'config/' 'docs/' 'tools/' 'packaging/'
+  'AGENTS.md' 'HERMES_PLAN.md' 'PERFORMANCE.md'
 )
 missing=()
 while IFS= read -r f; do
