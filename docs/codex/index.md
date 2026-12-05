@@ -12,11 +12,12 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 13 · **Last updated:** 2026-12-05
+**Total pages:** 17 · **Last updated:** 2026-12-05
 
 ## Architecture
 
 - [[overview]] — the process, the two shells, the two device namespaces, where state lives.
+- [[request-flow]] — one `switch` is the whole router; gate order and the four Android arms.
 - [[reading-state]] — one `ListContinue` decision serves all three clients; atomic writes everywhere.
 - [[settings-and-modules]] — module gating answers 503; display-only settings fields must be dropped before saving.
 

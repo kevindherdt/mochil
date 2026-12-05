@@ -2,6 +2,26 @@
  "entries": [
   {
    "component": "web",
+   "version": "0.2.12",
+   "date": "2026-12-05",
+   "fixed": [
+    "Video search results show their covers again. The list drew the provider's own image address, which the page's own content security policy refuses to load, so every match looked like it had no artwork; the browser is now given a same-origin address the server fills in instead.",
+    "A cover that is still loading draws its placeholder rather than an empty frame, and one that fails to load stops looking like it is on its way."
+   ],
+   "performance": [
+    "The shimmer behind a loading cover is one shared animation instead of one per card, so a shelf of a hundred books no longer starts a hundred of them."
+   ]
+  },
+  {
+   "component": "server",
+   "version": "0.2.12",
+   "date": "2026-12-05",
+   "fixed": [
+    "Searching for a film or a series returns a poster address the browser is allowed to draw, next to the one that is saved when you pick a match. The saved value is still the provider's own address, because storing the proxy would make a poster depend on this server's route."
+   ]
+  },
+  {
+   "component": "web",
    "version": "0.2.11",
    "date": "2026-12-05",
    "fixed": [

@@ -130,3 +130,12 @@ an MCP child's environment and a non-resolving `${VAR}` entry is dropped silentl
 falls back to `$HERMES_HOME/.env` (then `.env.local`) from `tools/hermes-home/home.py:233`, keeping
 `os.environ` first, so a real variable still wins. Recorded in
 [[a-tool-cannot-read-a-secret-the-gateway-keeps]]; `unittest` suite 11/11.
+
+**2026-12-05 — the router is one switch, and its order is the policy.** Added
+[[request-flow]]: the three gates every request pays before matching
+(`internal/web/router.go:12`, `:15`, `:19`), and the fact that login and pairing are
+matched *before* the `/api/android/v1/` catch-all (`:244`, `:246` vs `:252`), so a new
+Android endpoint added below it is silently unreachable. Also recorded that `default`
+(`:281`) is the SPA, not a 404, which is why a route can work in-app and die on reload.
+First Mermaid diagram in the codex; index counter corrected from 13 to 17 — it had
+drifted two pages behind the tree. Lint 0 findings.
