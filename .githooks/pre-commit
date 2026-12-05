@@ -1,0 +1,32 @@
+#!/bin/sh
+# Pre-commit gate: the knowledge codex, then credentials.
+#
+# Two checks, both cheap, both about the repository rather than the diff:
+#  1. Codex lint — a broken wikilink or a path:line citation that no longer
+#     resolves aborts the commit. Skips unless a codex file is staged.
+#  2. Credentials — a key in the tree, the index or history aborts the commit.
+#     This is tracked in scripts/check-secrets.sh, which CI runs too, so the
+#     rules cannot drift between a local commit and a pushed branch.
+set -e
+
+WIKI_LINT="/mnt/data/media/resilio/data/obsidian/notes/Wiki/_tools/wiki_lint.py"
+CODEX="docs/codex"
+
+staged=$(git diff --cached --name-only --diff-filter=ACM -- "$CODEX" || true)
+if [ -n "$staged" ]; then
+    if [ ! -f "$WIKI_LINT" ]; then
+        echo "codex hook: $WIKI_LINT is missing; skipping (fix the path or the wiki tooling)" >&2
+    elif ! python3 "$WIKI_LINT" "$CODEX" --codex --repo . > /tmp/codex-lint.out 2>&1; then
+        echo "codex lint failed — fix these before committing:" >&2
+        cat /tmp/codex-lint.out >&2
+        exit 1
+    fi
+fi
+
+# --history is left off here on purpose: it walks 1,277 commits and would make
+# every commit slow enough to disable the hook. CI runs it with the flag.
+if [ -x scripts/check-secrets.sh ]; then
+    ./scripts/check-secrets.sh || exit 1
+fi
+
+exit 0

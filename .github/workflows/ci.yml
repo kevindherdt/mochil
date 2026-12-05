@@ -38,6 +38,10 @@ jobs:
           test -z "$(gofmt -l internal cmd)" || { gofmt -l internal cmd; echo "run: gofmt -w internal cmd"; exit 1; }
       - run: ./scripts/check-store-readiness.sh
       - run: ./scripts/check-module-sizes.sh
+      # A credential reached 61 commits of history in November 2026 and was only found by hand.
+      # The scan is a tracked script rather than a local hook so that a clone, CI and the export
+      # all check the same thing; --history walks deletions too, which is where that one hid.
+      - run: ./scripts/check-secrets.sh --history
       # The third static net, because vet does not catch dead code or a test that asserts nothing. The ST
       # group (style: capitalised error strings, numeric status codes, package comments) is excluded on
       # purpose — those messages are user-visible and rewriting them is a cosmetic change nobody asked
