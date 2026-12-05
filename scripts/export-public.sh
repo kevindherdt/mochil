@@ -122,14 +122,27 @@ echo "scanning the export for secrets and home-network details..."
 # Two rules, because they mean different things. Credentials are wrong anywhere. A private-range
 # address is a leak in shipped code and documentation, but it is exactly right inside a test that
 # asserts private ranges are refused — so those files are exempt from the address rule only.
+# The Lua suite is scanned line by line instead of being exempted by its test/ directory: a
+# `--exclude-dir=test` hid a real LAN address there for four exports. The one line that needs to
+# name a private range asserts that it is refused, so that is what the filter allows.
+lua_suite='internal/web/koreader_plugin/test/run.lua'
 creds=$(cd "$dest" && grep -rIlE \
   'oc_sk_[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{12,}|-----BEGIN [A-Z ]*PRIVATE KEY|x-opencode-session' \
   --exclude='export-public.sh' . 2>/dev/null || true)
 
-addresses=$(cd "$dest" && grep -rIlE \
-  '192\.168\.[0-9]+\.[0-9]+|\b10\.[0-9]+\.[0-9]+\.[0-9]+\b|\b172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+\b' \
-  --exclude='export-public.sh' --exclude='*_test.go' --exclude='*Test.kt' --exclude='*.test.mjs' \
-  --exclude='*_test.lua' . 2>/dev/null || true)
+addresses=$(cd "$dest" && {
+  grep -rIlE \
+    '192\.168\.[0-9]+\.[0-9]+|\b10\.[0-9]+\.[0-9]+\.[0-9]+\b|\b172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+\b' \
+    --exclude='export-public.sh' --exclude='*_test.go' --exclude='*Test.kt' --exclude='*.test.mjs' \
+    --exclude-dir=test . 2>/dev/null || true
+  # The Lua suite counts as shipped code, so its addresses are read too — minus lines that are
+  # asserting a private range is refused rather than using one.
+  if [[ -f $dest/$lua_suite ]]; then
+    grep -nE '192\.168\.[0-9]+\.[0-9]+|\b10\.[0-9]+\.[0-9]+\.[0-9]+\b|\b172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+\b' \
+      "$lua_suite" 2>/dev/null | grep -vE 'trusted\([^)]*\), false' | sed "s|^|$lua_suite:|" \
+      | cut -d: -f1 | sort -u
+  fi
+} | sed '/^$/d' | sort -u || true)
 
 hits=$(printf '%s\n%s\n' "$creds" "$addresses" | sed '/^$/d' | sort -u)
 
