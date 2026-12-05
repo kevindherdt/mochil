@@ -18,10 +18,8 @@ catalogue and reader remain production behavior; expansion must not weaken it.
   regression tests before shared code is generalized.
 - Persistent formats are versioned and migrated forward. Upgrades do not edit
   canonical library content.
-- Mochi and the other applications under `/mnt/data/DEV/archive/opds-2026-12-05/otherapps`
-  (moved out of this repository on 2026-12-05; still on this box) are behavior references,
-  not codebases to merge. Specify and test useful behavior before writing a
-  smaller Go-native implementation.
+- Sibling applications are behavior references, not codebases to merge. Specify
+  and test useful behavior before writing a smaller Go-native implementation.
 
 ## Non-negotiable code-health requirements
 

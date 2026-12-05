@@ -67,7 +67,7 @@ builds the Play Store variant without direct APK update installation. Neither
 variant installs or executes third-party extension code.
 The included Compose deployment mounts that artifact read-only and publishes it
 through the authenticated Settings page. Other deployments can set
-`OPDSHELF_ANDROID_APK` to the absolute path of an APK visible to Mochil.
+`MOCHIL_ANDROID_APK` to the absolute path of an APK visible to Mochil.
 
 The locally served `optimized` build reuses
 `android/.signing/optimized.keystore` and refuses packaging if it is missing;

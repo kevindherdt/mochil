@@ -9,12 +9,17 @@
 #     rules cannot drift between a local commit and a pushed branch.
 set -e
 
-WIKI_LINT="/mnt/data/media/resilio/data/obsidian/notes/Wiki/_tools/wiki_lint.py"
+# Where the codex linter lives is a local preference, not a repository fact: the wiki tooling is
+# not part of this repo, so a clone that has never heard of it must still be able to commit.
+# Set MOCHIL_WIKI_LINT to point at it; unset, the codex check simply does not run.
+WIKI_LINT="${MOCHIL_WIKI_LINT:-}"
 CODEX="docs/codex"
 
 staged=$(git diff --cached --name-only --diff-filter=ACM -- "$CODEX" || true)
 if [ -n "$staged" ]; then
-    if [ ! -f "$WIKI_LINT" ]; then
+    if [ -z "$WIKI_LINT" ]; then
+        echo "codex hook: MOCHIL_WIKI_LINT is not set; skipping codex lint" >&2
+    elif [ ! -f "$WIKI_LINT" ]; then
         echo "codex hook: $WIKI_LINT is missing; skipping (fix the path or the wiki tooling)" >&2
     elif ! python3 "$WIKI_LINT" "$CODEX" --codex --repo . > /tmp/codex-lint.out 2>&1; then
         echo "codex lint failed — fix these before committing:" >&2

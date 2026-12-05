@@ -94,11 +94,13 @@ echo "copied $copied paths into $dest"
 # files added later, and that produced three separate CI failures (a gate script's .dockerignore,
 # the android app module's build files, and docs the README links to). So the allowlist has to
 # agree with the tree: every tracked file either ships or is named as private here.
+# Every entry must name something that exists. A dead exclusion is how a real one gets added
+# later without anyone noticing it does nothing.
 private_paths=(
-  'artifacts/' '.claude/'
-  'android/.signing/' 'android/local.properties' 'android/.maestro/' 'keystore.properties'
-  'config/' 'docs/' 'tools/' 'packaging/'
-  'AGENTS.md' 'HERMES_PLAN.md' 'PERFORMANCE.md'
+  'artifacts/'
+  'android/.signing/' 'android/local.properties' 'android/.maestro/'
+  'config/' 'docs/' 'tools/'
+  'AGENTS.md'
 )
 missing=()
 while IFS= read -r f; do
@@ -114,6 +116,27 @@ if (( ${#missing[@]} )); then
   exit 1
 fi
 echo "complete: every tracked file ships, except the ones listed as private"
+
+# The reverse direction of the check above. `missing` catches a tracked file that ships by nobody's
+# decision; this catches a private_paths entry that protects nothing, which reads as a safeguard
+# while being dead text. Both were found stale on this tree twice, so it is checked rather than
+# trusted.
+# Tested against the working tree, not the index: several entries guard files that must never be
+# tracked in the first place (`artifacts/`, `.signing/`, `local.properties`) and an index-only
+# check would demand their removal.
+dead=()
+for p in "${private_paths[@]}"; do
+  found=0
+  while IFS= read -r f; do [[ $f == "$p"* ]] && { found=1; break; }; done < <(git -C "$src" ls-files)
+  if (( ! found )) && [[ -e $src/$p ]]; then found=1; fi
+  (( found )) || dead+=("$p")
+done
+if (( ${#dead[@]} )); then
+  echo "STOP: these private_paths entries match no tracked file:" >&2
+  printf '  %s\n' "${dead[@]}" >&2
+  echo "drop them, or fix the path if it moved. Nothing was committed." >&2
+  exit 1
+fi
 
 # Nothing below is allowed to reach a public repository. The scan runs on the copy, so what it
 # inspects is exactly what would be published.
