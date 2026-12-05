@@ -11,16 +11,18 @@ set -e
 
 # Where the codex linter lives is a local preference, not a repository fact: the wiki tooling is
 # not part of this repo, so a clone that has never heard of it must still be able to commit.
-# Set MOCHIL_WIKI_LINT to point at it; unset, the codex check simply does not run.
-WIKI_LINT="${MOCHIL_WIKI_LINT:-}"
+# MOCHIL_WIKI_LINT points at it explicitly; where the vault is where it usually sits, that common
+# location is used, because a gate that silently does nothing on the one machine that has the
+# tooling is indistinguishable from a gate that passes — the codex was edited and committed with
+# this check skipped, which is the exact failure it exists to catch.
+default_lint="/mnt/data/media/resilio/data/obsidian/notes/Wiki/_tools/wiki_lint.py"
+WIKI_LINT="${MOCHIL_WIKI_LINT:-$default_lint}"
 CODEX="docs/codex"
 
 staged=$(git diff --cached --name-only --diff-filter=ACM -- "$CODEX" || true)
 if [ -n "$staged" ]; then
-    if [ -z "$WIKI_LINT" ]; then
-        echo "codex hook: MOCHIL_WIKI_LINT is not set; skipping codex lint" >&2
-    elif [ ! -f "$WIKI_LINT" ]; then
-        echo "codex hook: $WIKI_LINT is missing; skipping (fix the path or the wiki tooling)" >&2
+    if [ ! -f "$WIKI_LINT" ]; then
+        echo "codex hook: no linter at $WIKI_LINT; skipping (set MOCHIL_WIKI_LINT to run it)" >&2
     elif ! python3 "$WIKI_LINT" "$CODEX" --codex --repo . > /tmp/codex-lint.out 2>&1; then
         echo "codex lint failed — fix these before committing:" >&2
         cat /tmp/codex-lint.out >&2
