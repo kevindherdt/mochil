@@ -10,19 +10,22 @@
 set -e
 
 # Where the codex linter lives is a local preference, not a repository fact: the wiki tooling is
-# not part of this repo, so a clone that has never heard of it must still be able to commit.
-# MOCHIL_WIKI_LINT points at it explicitly; where the vault is where it usually sits, that common
-# location is used, because a gate that silently does nothing on the one machine that has the
-# tooling is indistinguishable from a gate that passes — the codex was edited and committed with
-# this check skipped, which is the exact failure it exists to catch.
-default_lint="/mnt/data/media/resilio/data/obsidian/notes/Wiki/_tools/wiki_lint.py"
-WIKI_LINT="${MOCHIL_WIKI_LINT:-$default_lint}"
+# not part of this repo, so a clone that has never heard of it must still be able to commit, and
+# no developer's home directory may be written into the tree (the export gate rejects that).
+# The path therefore comes from `git config --local codex.lintPath`, set once per clone:
+#   git config --local codex.lintPath /path/to/wiki_lint.py
+# A gate that silently does nothing on the machine that has the tooling is indistinguishable from
+# a gate that passes, so the skip is announced rather than quiet.
+configured=$(git config --local --get codex.lintPath || true)
+WIKI_LINT="${MOCHIL_WIKI_LINT:-$configured}"
 CODEX="docs/codex"
 
 staged=$(git diff --cached --name-only --diff-filter=ACM -- "$CODEX" || true)
 if [ -n "$staged" ]; then
-    if [ ! -f "$WIKI_LINT" ]; then
-        echo "codex hook: no linter at $WIKI_LINT; skipping (set MOCHIL_WIKI_LINT to run it)" >&2
+    if [ -z "$WIKI_LINT" ]; then
+        echo "codex hook: codex.lintPath is not configured; lint NOT run (git config --local codex.lintPath <path>)" >&2
+    elif [ ! -f "$WIKI_LINT" ]; then
+        echo "codex hook: no linter at $WIKI_LINT; lint NOT run (fix codex.lintPath)" >&2
     elif ! python3 "$WIKI_LINT" "$CODEX" --codex --repo . > /tmp/codex-lint.out 2>&1; then
         echo "codex lint failed — fix these before committing:" >&2
         cat /tmp/codex-lint.out >&2
