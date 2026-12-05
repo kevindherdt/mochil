@@ -65,4 +65,6 @@ object MochilChrome {
     val iconSmall: Dp = 16.dp
     val chipHeight: Dp = 28.dp
     val pillGlyph: Dp = 12.dp
+    val ringOffset: Dp = 2.dp
+    val ringOffsetInset: Dp = -2.dp
 }

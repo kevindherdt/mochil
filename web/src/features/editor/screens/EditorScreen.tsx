@@ -921,7 +921,7 @@ export function EditorScreen() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-12)" }}>
           <Inline gap={12} align="center" wrap>
             <span title="Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range">
-              <Heading size="22">Metadata editor</Heading>
+              <Heading level={1} size="22">Metadata editor</Heading>
             </span>
             {calibreOwned && (
               <span

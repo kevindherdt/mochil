@@ -18,22 +18,46 @@ Reference theme: **kiln** (every other theme matches its style with its own colo
 
 Warm near-black default. Follows light/dark.
 
-- **Dark:** bg=#443c34, surface=#504740, raised=#5c5149, line=#78695a, text=#f9f4ec, muted=#d3c5b4, accent=#ffa06b, accentInk=#26150b, wash=#a33c12, error=#ff8a6b, success=#5fd98a, warning=#f2c14e, accentVideo=#b470f0, accentMusic=#70f0b8, accentPodcast=#f070a5, accentComics=#f0e770
-- **Light:** bg=#fdf1e3, surface=#fffaf3, raised=#f6e2cd, line=#e0c6a8, text=#241608, muted=#6f5540, accent=#b8420a, accentInk=#fff6ec, wash=#f7d7bb, error=#a3260b, success=#1f7d45, warning=#8a5a00, accentVideo=#62229b, accentMusic=#1b7e58, accentPodcast=#9b2266, accentComics=#79731a
+- **Dark:** bg=#443c34, surface=#5a524b, raised=#625a54, line=#aca194, text=#f9f4ec, muted=#dfd4c7, accent=#ffa06b, accentInk=#26150b, wash=#a33c12, error=#ff8a6b, success=#5fd98a, warning=#f2c14e, accentVideo=#b470f0, accentMusic=#70f0b8, accentPodcast=#f070a5, accentComics=#f0e770
+- **Light:** bg=#f9edde, surface=#fffaf3, raised=#f6e2cd, line=#a28461, text=#241608, muted=#6f5540, accent=#b8420a, accentInk=#fff6ec, wash=#f7d7bb, error=#a3260b, success=#1f7d45, warning=#8a5a00, accentVideo=#62229b, accentMusic=#1b7e58, accentPodcast=#9b2266, accentComics=#79731a
 
 ### Deep Teal (Tide) (`kiln`)
 
 The reference theme (plan §4.1): every other theme matches its style, not its colours. Nearly-black teal ground, cards a shade above it, a cyan accent that glows against both.
 
-- **Dark:** bg=#0b2b2c, surface=#103638, raised=#164445, line=#1e4f50, text=#e7f6f3, muted=#93b7b2, accent=#38e0c6, accentInk=#04211f, wash=#0d4a4a, error=#ff8f9e, success=#4ce0a0, warning=#f5c451, accentVideo=#c084fc, accentMusic=#fbbf24, accentPodcast=#fb7185, accentComics=#a3e635
-- **Light:** bg=#eaf6f6, surface=#f9fdfd, raised=#d8eeef, line=#b3d6d8, text=#0d2426, muted=#4d6f73, accent=#0a7278, accentInk=#ffffff, wash=#c9e9ea, error=#a3123a, success=#0e7a52, warning=#8a6400, accentVideo=#6d28d9, accentMusic=#a16207, accentPodcast=#9f1239, accentComics=#4d7c0f
+- **Dark:** bg=#0b2b2c, surface=#2e4a4b, raised=#3a5555, line=#749696, text=#e7f6f3, muted=#adcac5, accent=#38e0c6, accentInk=#04211f, wash=#0d4a4a, error=#ff8f9e, success=#4ce0a0, warning=#f5c451, accentVideo=#c084fc, accentMusic=#fbbf24, accentPodcast=#fb7185, accentComics=#a3e635
+- **Light:** bg=#e6f3f3, surface=#f9fdfd, raised=#d8eeef, line=#679294, text=#0d2426, muted=#4c6e72, accent=#0a7278, accentInk=#ffffff, wash=#c9e9ea, error=#a3123a, success=#0e7a52, warning=#8a6400, accentVideo=#6d28d9, accentMusic=#a16207, accentPodcast=#9f1239, accentComics=#4d7c0f
 
 ### Magenta Cream (`magenta-cream`)
 
 The brand mark's own colours (field #ff2e7e, pack #fff3e9, lid #8c003b), used as a real theme.
 
-- **Dark:** bg=#2e2735, surface=#393141, raised=#453b4e, line=#5d5069, text=#fdf1e9, muted=#c3b0bd, accent=#ff5c96, accentInk=#2a0f1a, wash=#8c003b, error=#ff5f7e, success=#5fe0a0, warning=#f6c453, accentVideo=#7a5cff, accentMusic=#30e0a0, accentPodcast=#ffb020, accentComics=#30c7f0
-- **Light:** bg=#fff3e9, surface=#fffaf5, raised=#ffe8da, line=#e9c9b4, text=#2a0f1a, muted=#7a5a60, accent=#c81a5e, accentInk=#fff3e9, wash=#ffd3e4, error=#a3003a, success=#117a4e, warning=#8a5a00, accentVideo=#5a3fc0, accentMusic=#0e8f5f, accentPodcast=#b06d00, accentComics=#0e7fa0
+- **Dark:** bg=#2e2735, surface=#4b4551, raised=#55505b, line=#9c8f9b, text=#fdf1e9, muted=#d1c3cb, accent=#ff5c96, accentInk=#2a0f1a, wash=#8c003b, error=#ff5f7e, success=#5fe0a0, warning=#f6c453, accentVideo=#7a5cff, accentMusic=#30e0a0, accentPodcast=#ffb020, accentComics=#30c7f0
+- **Light:** bg=#faece2, surface=#fffaf5, raised=#ffe8da, line=#a9806e, text=#2a0f1a, muted=#7a5a60, accent=#c81a5e, accentInk=#fff3e9, wash=#ffd3e4, error=#a3003a, success=#117a4e, warning=#8a5a00, accentVideo=#5a3fc0, accentMusic=#0e8f5f, accentPodcast=#b06d00, accentComics=#0e7fa0
+
+### Catppuccin Mocha (`catppuccin-mocha`)
+
+Catppuccin's darkest flavour, the original: a cosy near-black ground with pastel mauve accents. Hue-family-preserving retune of the official Mocha palette.
+
+- **Dark:** bg=#1e1e2e, surface=#3f4153, raised=#4f5165, line=#868ca4, text=#cdd6f4, muted=#c1c7da, accent=#cba6f7, accentInk=#11111b, wash=#554a6e, error=#f38ba8, success=#a6e3a1, warning=#f9e2af, accentVideo=#74c7ec, accentMusic=#94e2d5, accentPodcast=#f5c2e7, accentComics=#a6e3a1
+
+### Catppuccin Macchiato (`catppuccin-macchiato`)
+
+Catppuccin Macchiato: medium contrast, gentle colours, a softer alternative to Mocha.
+
+- **Dark:** bg=#24273a, surface=#41455a, raised=#50556b, line=#8a90ac, text=#cad3f5, muted=#c6cce1, accent=#c6a0f6, accentInk=#181926, wash=#584e76, error=#ed8796, success=#a6da95, warning=#eed49f, accentVideo=#7dc4e4, accentMusic=#8bd5ca, accentPodcast=#f5bde6, accentComics=#a6da95
+
+### Catppuccin Frappe (`catppuccin-frappe`)
+
+Catppuccin Frappe: the least vibrant of the dark flavours, a muted aesthetic.
+
+- **Dark:** bg=#303446, surface=#484c62, raised=#555a71, line=#9299b8, text=#c6d0f5, muted=#cdd4ec, accent=#ca9ee6, accentInk=#232634, wash=#615679, error=#e78284, success=#a6d189, warning=#e5c890, accentVideo=#85c1dc, accentMusic=#81c8be, accentPodcast=#f4b8e4, accentComics=#a6d189
+
+### Catppuccin Latte (`catppuccin-latte`)
+
+Catppuccin Latte: the light flavour, inverting Catppuccin's dark themes. Light mode only — Latte has no dark variant.
+
+- **Light:** bg=#e8ebf0, surface=#eff1f5, raised=#dcdfe6, line=#838599, text=#4c4f69, muted=#5f6076, accent=#8839ef, accentInk=#ffffff, wash=#dcd0f4, error=#d20f39, success=#378a25, warning=#aa6c16, accentVideo=#1e66f5, accentMusic=#179097, accentPodcast=#c061a6, accentComics=#3b9428
 
 ### E-ink (`eink`)
 

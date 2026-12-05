@@ -39,6 +39,15 @@
   mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent 100%);
 }
 
+/* Opt-in wrapping for pickers (see PillRowProps.wrap). No scroll box, no fade: every option is visible at once. */
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
 .scroll::-webkit-scrollbar {
   display: none;
 }

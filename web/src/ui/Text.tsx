@@ -29,12 +29,16 @@ export interface HeadingProps {
   /** Which heading level to render — kept separate from `size` so visual scale and document outline don't have
       to match (a section can be visually small but still the correct h2 for screen readers). */
   level?: 1 | 2 | 3 | 4;
+  /** Keep the element in the accessibility tree and document outline but take it out of the picture. Screens whose
+      design has no visible title (the shelf) still owe a screen-reader user an h1 naming the screen. */
+  visuallyHidden?: boolean;
 }
 
-export function Heading({ children, size = "22", level = 2 }: HeadingProps) {
+export function Heading({ children, size = "22", level = 2, visuallyHidden }: HeadingProps) {
   const Tag = (`h${level}` as const) as ElementType;
+  const classes = visuallyHidden ? `${styles.heading} ${styles.srOnly}` : styles.heading;
   return (
-    <Tag className={styles.heading} style={{ fontSize: `var(--font-size-${size})` }}>
+    <Tag className={classes} style={{ fontSize: `var(--font-size-${size})` }}>
       {children}
     </Tag>
   );

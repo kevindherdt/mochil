@@ -272,7 +272,7 @@ export function LyanaScreen() {
             server whose companion is called something else entirely (Kevin: "people should be able to use whatever
             name they want"). The chosen name is used in the copy and the placeholder instead. */}
         <Inline justify="space-between" align="center">
-          <Heading size="18">AI</Heading>
+          <Heading level={1} size="18">AI</Heading>
           <Inline gap={4} align="center">
             {browserCanListen() && (
               <IconButton

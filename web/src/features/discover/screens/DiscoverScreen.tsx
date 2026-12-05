@@ -35,6 +35,11 @@ export function DiscoverScreen() {
   return (
     <Page wide>
       <Stack gap={24}>
+        {/* The rails were four h2s with no h1 above them, so the document outline started at level 2. Discover has
+            no visible page title by design (the rails ARE the page), so the name lives here, out of the picture. */}
+        <Heading level={1} visuallyHidden>
+          Discover
+        </Heading>
         {bothEmpty ? (
           <EmptyState
             message="Nothing here yet — add some books to a library and they will show up."
@@ -43,7 +48,7 @@ export function DiscoverScreen() {
         ) : (
           <>
             <Stack gap={12}>
-              <Heading size="16">Continue reading</Heading>
+              <Heading level={2} size="16">Continue reading</Heading>
               <Async
                 query={continuing}
                 empty={(items) => items.length === 0}
@@ -71,7 +76,7 @@ export function DiscoverScreen() {
             </Stack>
 
             <Stack gap={12}>
-              <Heading size="16">Continue listening</Heading>
+              <Heading level={2} size="16">Continue listening</Heading>
               <Async
                 query={listening}
                 empty={(items) => items.length === 0}
@@ -132,7 +137,7 @@ export function DiscoverScreen() {
             </Stack>
 
             <Stack gap={12}>
-              <Heading size="16">Continue watching</Heading>
+              <Heading level={2} size="16">Continue watching</Heading>
               <Async
                 query={watching}
                 empty={(items) => items.length === 0}
@@ -160,7 +165,7 @@ export function DiscoverScreen() {
             </Stack>
 
             <Stack gap={12}>
-              <Heading size="16">Recently added</Heading>
+              <Heading level={2} size="16">Recently added</Heading>
               <Async
                 query={recent}
                 empty={(items) => items.length === 0}

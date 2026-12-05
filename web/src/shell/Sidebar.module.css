@@ -6,6 +6,50 @@
   padding: var(--space-16) var(--space-8);
 }
 
+/* Brand block, per the plan's sidebar spec. The app ships a wordmark in the phone header ("🐴 Mochil") but the
+   desktop column opened on bare nav items, which is why the left rail read as a floating menu rather than as a
+   masthead. Kept to the nav's own type scale so it reads as a header, not a hero. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-8);
+  color: var(--color-text);
+  font-size: var(--font-size-16);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.brand:hover {
+  background: var(--color-raised);
+}
+
+.brand:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset-inset);
+}
+
+.brandMark {
+  font-size: var(--font-size-16);
+  line-height: 1;
+}
+
+.brandName {
+  color: var(--color-text);
+}
+
+/* Hairline between the masthead and the places, as specified. A hairline, not a heavy rule — it separates without
+   adding a second visual weight to a column that is deliberately quiet. */
+.divider {
+  height: var(--chrome-hairline);
+  margin: var(--space-8) var(--space-12);
+  background: var(--color-line);
+  flex: none;
+}
+
 .place {
   display: flex;
   align-items: center;
@@ -20,9 +64,42 @@
   text-decoration: none;
   cursor: pointer;
   min-height: var(--chrome-touch-min);
+
+  /* Nav items had no hover state at all — only `.active` was styled, so on desktop the entire left column felt
+     inert until you actually clicked something. Muted text brightening to full text on hover is the smallest
+     possible signal and the one every desktop nav uses. */
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
 }
 
+.place:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.place:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset-inset);
+}
+
+/* Active place: mint text on a raised fill, plus a 2px accent bar inset on the left edge. The bar is what makes
+   the current place legible at a glance from anywhere on a 1244px-wide content area — colour alone was reading as
+   "hovered" rather than "you are here". */
 .place.active {
   color: var(--color-accent);
   background: var(--color-raised);
+  position: relative;
+}
+
+.place.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--chrome-ring);
+  height: var(--space-16);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
 }

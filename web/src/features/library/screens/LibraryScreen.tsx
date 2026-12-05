@@ -14,7 +14,7 @@
 //   video / podcasts                 → no browse modes, layout only       (nothing to group by yet)
 import { useEffect, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Page, Stack, Inline, Text, Button, PillRow, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
+import { Page, Stack, Inline, Text, Heading, Button, PillRow, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
 import { ScreenHeader } from "../../../shell/ScreenHeader";
 import { Layers, ListMusic, Search, Sparkles, UserRound, X } from "lucide-react";
 import { useLibraries } from "../useLibraries";
@@ -350,6 +350,13 @@ export function LibraryScreen() {
     <>
       <ScreenHeader>
         <Stack gap={8}>
+          {/* The shelf draws no visible title (plan: "No page title, no item count"), which is right — but the
+              heading itself was missing from the DOM entirely, so the app's primary screen had no h1 at all and a
+              screen-reader user arrived at a wall of links with nothing naming where they were. Kept out of the
+              picture, present in the outline. */}
+          <Heading level={1} visuallyHidden>
+            {activeLibrary?.name ?? "Library"}
+          </Heading>
           <Async query={librariesQuery} empty={(items) => items.length === 0} emptyMessage="No libraries configured yet.">
             {() => (
               <PillRow

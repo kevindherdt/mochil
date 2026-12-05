@@ -30,7 +30,13 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: opacity var(--duration) var(--ease);
+
+  /* `transform` is here for the card-hover zoom (BookCard.module.css). 280ms for opacity (a fade-in on load should
+     feel unhurried) but the hover zoom needs the short duration, so it is declared per-property rather than reusing
+     one timing for both. */
+  transition:
+    opacity var(--duration) var(--ease),
+    transform var(--duration-fast) var(--ease);
 }
 
 .imageLoading {

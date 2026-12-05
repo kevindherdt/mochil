@@ -30,11 +30,11 @@ object GeneratedTokens {
     object Mochil {
         object Dark : Mode {
             override val bg: Long = 0xFF443C34
-            override val surface: Long = 0xFF504740
-            override val raised: Long = 0xFF5C5149
-            override val line: Long = 0xFF78695A
+            override val surface: Long = 0xFF5A524B
+            override val raised: Long = 0xFF625A54
+            override val line: Long = 0xFFACA194
             override val text: Long = 0xFFF9F4EC
-            override val muted: Long = 0xFFD3C5B4
+            override val muted: Long = 0xFFDFD4C7
             override val accent: Long = 0xFFFFA06B
             override val accentInk: Long = 0xFF26150B
             override val wash: Long = 0xFFA33C12
@@ -48,10 +48,10 @@ object GeneratedTokens {
         }
 
         object Light : Mode {
-            override val bg: Long = 0xFFFDF1E3
+            override val bg: Long = 0xFFF9EDDE
             override val surface: Long = 0xFFFFFAF3
             override val raised: Long = 0xFFF6E2CD
-            override val line: Long = 0xFFE0C6A8
+            override val line: Long = 0xFFA28461
             override val text: Long = 0xFF241608
             override val muted: Long = 0xFF6F5540
             override val accent: Long = 0xFFB8420A
@@ -71,11 +71,11 @@ object GeneratedTokens {
     object Kiln {
         object Dark : Mode {
             override val bg: Long = 0xFF0B2B2C
-            override val surface: Long = 0xFF103638
-            override val raised: Long = 0xFF164445
-            override val line: Long = 0xFF1E4F50
+            override val surface: Long = 0xFF2E4A4B
+            override val raised: Long = 0xFF3A5555
+            override val line: Long = 0xFF749696
             override val text: Long = 0xFFE7F6F3
-            override val muted: Long = 0xFF93B7B2
+            override val muted: Long = 0xFFADCAC5
             override val accent: Long = 0xFF38E0C6
             override val accentInk: Long = 0xFF04211F
             override val wash: Long = 0xFF0D4A4A
@@ -89,12 +89,12 @@ object GeneratedTokens {
         }
 
         object Light : Mode {
-            override val bg: Long = 0xFFEAF6F6
+            override val bg: Long = 0xFFE6F3F3
             override val surface: Long = 0xFFF9FDFD
             override val raised: Long = 0xFFD8EEEF
-            override val line: Long = 0xFFB3D6D8
+            override val line: Long = 0xFF679294
             override val text: Long = 0xFF0D2426
-            override val muted: Long = 0xFF4D6F73
+            override val muted: Long = 0xFF4C6E72
             override val accent: Long = 0xFF0A7278
             override val accentInk: Long = 0xFFFFFFFF
             override val wash: Long = 0xFFC9E9EA
@@ -112,11 +112,11 @@ object GeneratedTokens {
     object MagentaCream {
         object Dark : Mode {
             override val bg: Long = 0xFF2E2735
-            override val surface: Long = 0xFF393141
-            override val raised: Long = 0xFF453B4E
-            override val line: Long = 0xFF5D5069
+            override val surface: Long = 0xFF4B4551
+            override val raised: Long = 0xFF55505B
+            override val line: Long = 0xFF9C8F9B
             override val text: Long = 0xFFFDF1E9
-            override val muted: Long = 0xFFC3B0BD
+            override val muted: Long = 0xFFD1C3CB
             override val accent: Long = 0xFFFF5C96
             override val accentInk: Long = 0xFF2A0F1A
             override val wash: Long = 0xFF8C003B
@@ -130,10 +130,10 @@ object GeneratedTokens {
         }
 
         object Light : Mode {
-            override val bg: Long = 0xFFFFF3E9
+            override val bg: Long = 0xFFFAECE2
             override val surface: Long = 0xFFFFFAF5
             override val raised: Long = 0xFFFFE8DA
-            override val line: Long = 0xFFE9C9B4
+            override val line: Long = 0xFFA9806E
             override val text: Long = 0xFF2A0F1A
             override val muted: Long = 0xFF7A5A60
             override val accent: Long = 0xFFC81A5E
@@ -146,6 +146,94 @@ object GeneratedTokens {
             override val accentMusic: Long = 0xFF0E8F5F
             override val accentPodcast: Long = 0xFFB06D00
             override val accentComics: Long = 0xFF0E7FA0
+        }
+    }
+
+    /** Catppuccin Mocha — Catppuccin's darkest flavour, the original: a cosy near-black ground with pastel mauve accents. Hue-family-preserving retune of the official Mocha palette. */
+    object CatppuccinMocha {
+        object Dark : Mode {
+            override val bg: Long = 0xFF1E1E2E
+            override val surface: Long = 0xFF3F4153
+            override val raised: Long = 0xFF4F5165
+            override val line: Long = 0xFF868CA4
+            override val text: Long = 0xFFCDD6F4
+            override val muted: Long = 0xFFC1C7DA
+            override val accent: Long = 0xFFCBA6F7
+            override val accentInk: Long = 0xFF11111B
+            override val wash: Long = 0xFF554A6E
+            override val error: Long = 0xFFF38BA8
+            override val success: Long = 0xFFA6E3A1
+            override val warning: Long = 0xFFF9E2AF
+            override val accentVideo: Long = 0xFF74C7EC
+            override val accentMusic: Long = 0xFF94E2D5
+            override val accentPodcast: Long = 0xFFF5C2E7
+            override val accentComics: Long = 0xFFA6E3A1
+        }
+    }
+
+    /** Catppuccin Macchiato — Catppuccin Macchiato: medium contrast, gentle colours, a softer alternative to Mocha. */
+    object CatppuccinMacchiato {
+        object Dark : Mode {
+            override val bg: Long = 0xFF24273A
+            override val surface: Long = 0xFF41455A
+            override val raised: Long = 0xFF50556B
+            override val line: Long = 0xFF8A90AC
+            override val text: Long = 0xFFCAD3F5
+            override val muted: Long = 0xFFC6CCE1
+            override val accent: Long = 0xFFC6A0F6
+            override val accentInk: Long = 0xFF181926
+            override val wash: Long = 0xFF584E76
+            override val error: Long = 0xFFED8796
+            override val success: Long = 0xFFA6DA95
+            override val warning: Long = 0xFFEED49F
+            override val accentVideo: Long = 0xFF7DC4E4
+            override val accentMusic: Long = 0xFF8BD5CA
+            override val accentPodcast: Long = 0xFFF5BDE6
+            override val accentComics: Long = 0xFFA6DA95
+        }
+    }
+
+    /** Catppuccin Frappe — Catppuccin Frappe: the least vibrant of the dark flavours, a muted aesthetic. */
+    object CatppuccinFrappe {
+        object Dark : Mode {
+            override val bg: Long = 0xFF303446
+            override val surface: Long = 0xFF484C62
+            override val raised: Long = 0xFF555A71
+            override val line: Long = 0xFF9299B8
+            override val text: Long = 0xFFC6D0F5
+            override val muted: Long = 0xFFCDD4EC
+            override val accent: Long = 0xFFCA9EE6
+            override val accentInk: Long = 0xFF232634
+            override val wash: Long = 0xFF615679
+            override val error: Long = 0xFFE78284
+            override val success: Long = 0xFFA6D189
+            override val warning: Long = 0xFFE5C890
+            override val accentVideo: Long = 0xFF85C1DC
+            override val accentMusic: Long = 0xFF81C8BE
+            override val accentPodcast: Long = 0xFFF4B8E4
+            override val accentComics: Long = 0xFFA6D189
+        }
+    }
+
+    /** Catppuccin Latte — Catppuccin Latte: the light flavour, inverting Catppuccin's dark themes. Light mode only — Latte has no dark variant. */
+    object CatppuccinLatte {
+        object Light : Mode {
+            override val bg: Long = 0xFFE8EBF0
+            override val surface: Long = 0xFFEFF1F5
+            override val raised: Long = 0xFFDCDFE6
+            override val line: Long = 0xFF838599
+            override val text: Long = 0xFF4C4F69
+            override val muted: Long = 0xFF5F6076
+            override val accent: Long = 0xFF8839EF
+            override val accentInk: Long = 0xFFFFFFFF
+            override val wash: Long = 0xFFDCD0F4
+            override val error: Long = 0xFFD20F39
+            override val success: Long = 0xFF378A25
+            override val warning: Long = 0xFFAA6C16
+            override val accentVideo: Long = 0xFF1E66F5
+            override val accentMusic: Long = 0xFF179097
+            override val accentPodcast: Long = 0xFFC061A6
+            override val accentComics: Long = 0xFF3B9428
         }
     }
 

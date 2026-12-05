@@ -10,14 +10,87 @@
   gap: var(--space-8);
   width: 100%;
   text-align: left;
+
+  /* It is a div[role=button] now (the bookmark inside needs to be a real button), so it has to opt into the box
+     model a <button> got for free. */
+  box-sizing: border-box;
   background: var(--color-surface);
   border: 1px solid var(--color-line);
+
+  /* Resting elevation. Cards used to be completely flat until hovered, which is why light mode — where the card
+     fill is only ~5% off the page — read as a printout. --elev-a is 0.55 in light, 1 in dark and 0 on e-ink, so
+     this one line gives light mode its missing depth and costs the e-ink palette nothing. */
+  box-shadow: var(--shadow-1);
   border-radius: var(--radius-12);
   padding: var(--space-8);
   font-family: inherit;
   color: inherit;
   cursor: pointer;
+
+  /* The card had no interaction language at all: no hover, no press, no focus ring, no transition. That is the
+     single biggest reason the grid read as "a list of boxes" rather than as something to click — every affordance
+     on screen was static, so the page felt like a printout. The lift is deliberately small (2px + a one-step
+     lighter surface + a soft shadow) because a shelf of 60 cards all rising 8px is a cheap effect; the intent is
+     only that the one card under the cursor separates from the grid. */
+  transition:
+    transform var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
 }
+
+.card:hover {
+  background: var(--color-surface-lift);
+  border-color: var(--color-line-strong);
+  box-shadow: var(--shadow-2);
+  transform: translateY(-2px);
+}
+
+.card:active {
+  /* Press snaps back with no easing — a press should feel like contact, not like a spring. */
+  transform: translateY(0);
+  transition: none;
+}
+
+/* Focus lives on `:focus-visible` only, so a mouse click never leaves a ring behind, but Tab does. --chrome-ring
+   existed as a token and was referenced by nothing in the entire app — keyboard users had no idea where they were
+   in a grid of 60 identical cards. */
+.card:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
+}
+
+/* The artwork zooms a hair inside its own clipped box on hover — cheaper to read than moving the whole card, and
+   it gives the cover (the only real content) the emphasis rather than the border. */
+.card:hover img {
+  transform: scale(1.04);
+}
+
+/* The save control is the one interactive descendant of the card. It used to be styled with a raw inline style
+   object — no token, no hover, no focus ring — so it was invisible as a control and could not be reached visually
+   by keyboard at all. */
+.save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+  border-radius: var(--radius-8);
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.save:hover {
+  color: var(--color-accent);
+}
+
+.save:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: var(--chrome-ring-offset);
+}
+
 
 .textBlock {
   display: flex;
@@ -34,7 +107,11 @@
   color: var(--color-text);
   font-size: var(--font-size-13);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
+
+  /* Optical, not metric: at 13/600 on a dark ground the default tracking reads loose and makes a two-line clamp
+     look ragged on the second line. A hair of negative tracking is what makes the title block sit as a unit. */
+  letter-spacing: -0.01em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

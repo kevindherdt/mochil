@@ -2,7 +2,7 @@
 // theme; Playwright screenshots this page so a token or primitive edit shows its diff on every surface at once,
 // and Kevin approves the diff before it ships. Every primitive is added here in the same commit that builds it.
 import { useState } from "react";
-import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys, themeLabels } from "../lib/tokenMeta";
+import { canonicalThemes, fontSizeKeys, radiusKeys, spaceKeys, themeLabels, themeModes } from "../lib/tokenMeta";
 import { useTheme } from "../lib/useTheme";
 import { Page, Stack, Inline, Text, Heading, Button, Card, Skeleton, EmptyState, ErrorState, Async, MediaGrid, BookCard, VideoCard, MusicCard, TextField, PillRow, FilterChips, Menu, GroupCard, Switch, type AsyncQueryLike } from "../ui";
 import { BookOpen, Headphones, Clapperboard, Music2, BookImage, MoreHorizontal, Layers, UserRound, LayoutList } from "lucide-react";
@@ -93,7 +93,18 @@ export function GalleryPage() {
                 {themeLabels[id]}
               </Button>
             ))}
-            <Button variant="secondary" onClick={() => setMode(mode === "dark" ? "light" : "dark")}>{mode}</Button>
+            {/* Modes are per-palette: a dark-only flavour has no Light to toggle to, so the control cycles through
+                the modes this palette actually defines rather than assuming a dark/light pair exists. */}
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const available = themeModes[palette] ?? ["dark", "light"];
+                const next = available[(available.indexOf(mode) + 1) % available.length] ?? "dark";
+                setMode(next);
+              }}
+            >
+              {mode}
+            </Button>
           </Inline>
 
           <section data-gallery-section="colors">

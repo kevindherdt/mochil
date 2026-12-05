@@ -126,7 +126,7 @@ export function ImportScreen() {
     <Page wide>
       <Stack gap={16}>
         <Stack gap={4}>
-          <Heading size="26">Import</Heading>
+          <Heading level={1} size="26">Import</Heading>
           <Text muted>
             Books sitting in the drop folder, and what Mochil works out each one is. Nothing is copied, moved or renamed
             here.

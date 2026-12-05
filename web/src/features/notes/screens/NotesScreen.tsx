@@ -86,7 +86,7 @@ export function NotesScreen() {
     return (
       <Page>
         <Stack gap={16}>
-          <Heading size="18">Notes</Heading>
+          <Heading level={1} size="18">Notes</Heading>
           <EmptyState message="No vault library is set up on this server. Add one in Settings → Libraries — a folder of markdown files, which is what an Obsidian vault is." />
         </Stack>
       </Page>
@@ -502,7 +502,7 @@ function NotesScreenBody({ library }: { library: string }) {
   const explorer = (
     <Stack gap={12}>
       <Inline justify="space-between" align="center">
-        <Heading size="18">Notes</Heading>
+        <Heading level={1} size="18">Notes</Heading>
         <Inline gap={4}>
           <IconButton
             icon={FolderPlus}

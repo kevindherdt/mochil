@@ -46,4 +46,44 @@ body {
   color: var(--color-text);
   font: 430 var(--font-size-16) / 1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;
+
+  /* Death to the 1px jitter: on a dark ground, light-on-dark text gains apparent weight from subpixel rendering,
+     which is why the type read slightly muddy against the browser's default. Greyscale AA fixes the weight, and
+     `optimizelegibility` turns on the font's own kerning/ligatures now that Source Sans is actually loaded. */
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizelegibility;
+}
+
+/* Scrollbars. Every scroll area in the shell (main, the settings column, the reader) was showing the browser's
+   default chrome: a 15px bright trough with raised arrows on a #0b2b2c ground — measured live, `scrollbar-color:
+   auto`, gutter 15px. On Windows/Linux that single element reads as "a 2010s desktop app" more than any other
+   decision in the app, because it is the one thing on screen the designer never chose. Thin, on-theme, and it
+   tints toward the accent on hover so it still reads as draggable. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: var(--space-8);
+  height: var(--space-8);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: var(--radius-pill);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--color-line), var(--color-text) 25%);
+}
+
+/* Selection was the OS blue, which fought the mint accent on every drag-select in the editor and notes. */
+::selection {
+  background: color-mix(in oklab, var(--color-accent), transparent 72%);
+  color: var(--color-text);
 }

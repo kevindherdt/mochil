@@ -4,8 +4,8 @@
 // had been picked, because `useTheme` was only ever called once at the app root with no storage underneath it.
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { defaultTheme, type CanonicalTheme } from "../../lib/tokenMeta";
-import type { ThemeMode } from "../../lib/useTheme";
+import { defaultTheme, themeModes, type CanonicalTheme } from "../../lib/tokenMeta";
+import { resolveMode, type ThemeMode } from "../../lib/useTheme";
 
 const STORAGE_KEY = "mochil:theme";
 
@@ -39,7 +39,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.palette = palette;
-    document.documentElement.dataset.theme = mode;
+    document.documentElement.dataset.theme = resolveMode(palette, mode);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ palette, mode }));
     } catch {
@@ -48,7 +48,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [palette, mode]);
 
-  return <ThemeContext.Provider value={{ palette, mode, setPalette, setMode }}>{children}</ThemeContext.Provider>;
+  // Switching to a flavour that lacks the current mode would otherwise leave the picker showing a mode the palette
+  // is not rendering. Follow the palette to its own mode instead of silently disagreeing with the page.
+  useEffect(() => {
+    const available = themeModes[palette] ?? ["dark", "light"];
+    if (!available.includes(mode)) setMode(available[0] ?? "dark");
+  }, [palette, mode]);
+
+  return <ThemeContext.Provider value={{ palette, mode: resolveMode(palette, mode), setPalette, setMode }}>{children}</ThemeContext.Provider>;
 }
 
 // react-refresh/only-export-components would rather this hook lived in its own file; co-locating a context's
