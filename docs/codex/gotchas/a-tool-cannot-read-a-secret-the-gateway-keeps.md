@@ -11,10 +11,14 @@ confidence: high
 # A tool cannot read a secret the gateway keeps
 
 A standalone tool under `tools/` is not a Hermes feature. It runs as an MCP child process, and the
-gateway **strips the secrets it consumes itself** from that child's environment — `HASS_TOKEN` is one
-of them (`tools/hermes-home/home.py:263`). A `${HASS_TOKEN}` entry in an MCP config that does not
-resolve under the connecting profile is dropped silently, so the failure looks like a missing
-setting rather than a missing secret.
+gateway **strips the credentials Hermes itself consumes** from that child's environment — `HASS_TOKEN`
+is one of them. Hermes builds the child env in `_build_safe_env`, which withholds every name it reads
+itself, and an entry rendered from one whole `${HASS_TOKEN}` that does not resolve under the
+connecting profile is dropped as an absent reference rather than passed as a literal. The failure
+therefore looks like a missing setting rather than a missing secret.
+
+Hermes pins `HERMES_HOME` for every stdio child on purpose, so that pin is what makes the fix
+portable: the child always knows which profile it serves.
 
 ## The rule
 
