@@ -90,7 +90,7 @@ and each can be tried, renamed or deleted from Settings.
 
 Voices are folders (`voice.json`, `sample.wav`, `state.safetensors`) in
 `<cache directory>/narration/voices` (`voice_directory` changes it). This is the
-layout [Mochi](../../mochi2) writes, so Mochi's voices can be copied in as they are:
+layout the sibling Mochi project writes, so its voices can be copied in as they are:
 copy each folder's three files, then fix their owner to the user the server runs as.
 
 Cloning needs the Pocket weights that include voice cloning, which Hugging Face
