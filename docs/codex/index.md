@@ -12,7 +12,7 @@ sources: []
 Read this before exploring an unfamiliar area, then the 2–3 pages it names.
 Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
-**Total pages:** 17 · **Last updated:** 2026-12-05
+**Total pages:** 18 · **Last updated:** 2026-12-05
 
 ## Architecture
 
@@ -27,6 +27,7 @@ Conventions in `SCHEMA.md`. Orientation, gates and deploy stay in `AGENTS.md`.
 
 ## Gotchas
 
+- [[a-check-nobody-runs-is-not-a-check]] — the served APK drifted 10 versions behind because its checking script had no caller.
 - [[a-passive-open-is-not-a-reading]] — the first sync of a second copy of a book is an open, not a read; the stored position wins.
 - [[a-tool-cannot-read-a-secret-the-gateway-keeps]] — an MCP child gets no `HASS_TOKEN`; read the profile's `.env`, named by `HERMES_HOME`.
 - [[config-json-duplicates]] — the live config is the repo one; the copy in the data volume is a leftover.

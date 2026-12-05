@@ -204,6 +204,23 @@ outside the repository, and never let it reach the export. Two rules keep the do
 Any change under `internal/` needs `up -d --build`. Verify the *binary*, not just the mount:
 `docker exec opds-mochil-1 grep -ac "<new version>" /mochil` must be non-zero.
 
+### The APK the box serves is checked after every deploy
+
+`./scripts/check-android-apk.sh` reads the mount out of `compose.override.yaml`, dumps the badging of
+the file it points at, and fails when its `versionName` is not this release's `VERSION`. Run it after
+`up -d`, and after repointing the mount: it is the only thing that looks at the bytes a phone would
+actually download.
+
+Nothing ran it, so the dev box served a 0.2.1 APK while advertising 0.2.11 — for dozens of releases,
+with every other gate green, because the mount is a one-line edit nobody diffs against `VERSION`. The
+script existed the whole time and had no caller. A check that is not in a path people walk is not a
+check.
+
+Order that works: tag → Release workflow builds and signs the APK → download the released
+`mochil-android.apk` → put it in `artifacts/releases/` → repoint the mount → `up -d` →
+`./scripts/check-android-apk.sh`. Building it locally first also works; the released asset is
+preferred because it is the exact file users get.
+
 ## First run and the open-library switch
 
 A server with no credentials in the environment has **no account store** and serves `/setup` only:

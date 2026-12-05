@@ -139,3 +139,12 @@ Android endpoint added below it is silently unreachable. Also recorded that `def
 (`:281`) is the SPA, not a 404, which is why a route can work in-app and die on reload.
 First Mermaid diagram in the codex; index counter corrected from 13 to 17 — it had
 drifted two pages behind the tree. Lint 0 findings.
+
+**2026-12-05 — the served APK had drifted ten versions, and the check existed.** Added
+[[a-check-nobody-runs-is-not-a-check]]: `scripts/check-android-apk.sh` detects a mount
+pointing at an old build in one line and had no caller, so the dev box served 0.2.1 while
+advertising 0.2.11 with every gate green. The `sources` cite the mount line and the two
+version files that have to agree. Same page names the codex hook's matching defect — it
+printed "skipping" on every commit because the linter path was never configured. Both are
+now in the path people walk: the hook defaults to git config, and AGENTS.md gives the
+deploy order. Index 18 pages.
