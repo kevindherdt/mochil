@@ -105,4 +105,5 @@ KoSync interoperability, then adds highlights.
 
 The complete mobile-first plan, including Series → Volumes browsing, the shared
 collapsed-group interaction, Android TV, and Kobo compatibility boundaries, is
-documented in [`../docs/ANDROID_ROADMAP.md`](../docs/ANDROID_ROADMAP.md).
+kept as an internal design record in `docs/ANDROID_ROADMAP.md` in the
+development tree; it is not part of this repository.

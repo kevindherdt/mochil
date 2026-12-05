@@ -31,12 +31,33 @@ CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' \
   -o /usr/local/bin/mochil ./cmd/mochil
 adduser --system --group --home /var/lib/opdshelf opdshelf
 install -d -o root -g opdshelf -m 0750 /etc/opdshelf
-install -o root -g root -m 0644 packaging/systemd/opdshelf.service \
-  /etc/systemd/system/opdshelf.service
 ```
 
-The installed service creates `/var/lib/opdshelf` automatically and runs
-without Linux capabilities.
+The unit file this used to tell you to install (`packaging/systemd/opdshelf.service`) installed
+`/usr/local/bin/opdshelf`, a binary this repository has never produced, and is archived. Write the
+unit yourself against the binary you built above:
+
+```ini
+[Unit]
+Description=Mochil
+After=network-online.target
+
+[Service]
+User=opdshelf
+Group=opdshelf
+ExecStart=/usr/local/bin/mochil -config /etc/opdshelf/config.json
+StateDirectory=opdshelf
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/opdshelf
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`StateDirectory=` creates `/var/lib/opdshelf`; the service runs without Linux capabilities.
 
 If you want confirmed metadata repair for a Calibre shelf, also install the
 database CLI packaged with Calibre:

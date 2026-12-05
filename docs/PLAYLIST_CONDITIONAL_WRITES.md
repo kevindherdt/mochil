@@ -1,8 +1,6 @@
 # Conditional playlist replacements
 
-Status: server, web and Android adoption published in 0.16.81/code242. The chronological sections below describe implementation order; rename/delete conditions, older-client protection and missing-media preservation remain outside this completed replacement-write slice.
-
-Update: web adoption is now implemented in source as described below; Android adoption is still pending. Nothing is deployed.
+Status: server, web and Android adoption published in 0.16.81/code242. Both clients now send `If-Match` and retain the returned ETag — web in `web/src/features/library/api/playlists.ts`, Android in `MusicPlaylistClient` (`editVisible`, `put`, `rename`, `delete`). The chronological sections below describe implementation order. Rename/delete conditions, older-client protection and missing-media preservation remain outside this completed replacement-write slice.
 
 ## Contract
 
