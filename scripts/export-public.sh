@@ -31,8 +31,9 @@ fi
 
 # Everything the public repo needs. Anything not named here does not ship, which is the point:
 # a deny-by-default list cannot leak a file someone added later.
-# Note: docs/ is deliberately not shipped wholesale. It holds 148 dated internal audits and
-# per-release notes from before the rename; the three files below are the ones a reader needs.
+# Note: docs/ is deliberately not shipped wholesale. It holds the internal engineering record —
+# roadmaps, plans, the codex, and dated per-release notes; the three files below are the ones a
+# reader needs. Dated audits live in the archive, not here.
 dirs=(
   .github cmd internal web design
   android/app android/gradle android/gradle.properties android/gradlew android/gradlew.bat
@@ -90,7 +91,7 @@ echo "copied $copied paths into $dest"
 # the android app module's build files, and docs the README links to). So the allowlist has to
 # agree with the tree: every tracked file either ships or is named as private here.
 private_paths=(
-  'artifacts/' '.ornith-proposals/' '.qwen-proposals/' '.claude/' '.impeccable/'
+  'artifacts/' '.ornith-proposals/' '.qwen-proposals/' '.claude/'
   'android/.signing/' 'android/local.properties' 'android/.maestro/' 'keystore.properties'
   'config/' 'docs/' 'tools/' 'notes/' 'media/' 'packaging/' 'references/'
   'dogfood-output-2026-11-07/' 'chatgpt-audit.md' 'android-perf-audit.md' 'AGENTS.md'
