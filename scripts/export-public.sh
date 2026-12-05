@@ -65,10 +65,14 @@ fi
 mkdir -p "$dest"
 
 copied=0
+# Copy only what git tracks, never the working tree. rsyncing a directory ships whatever happens
+# to be sitting in it locally — a built `internal/web/static/next/`, a `web/test-results/`, a
+# stray `.env` — none of which is gitignored by accident. Listing the tracked files makes the
+# export a projection of the commit, which is the only thing you can review before publishing.
 for d in "${dirs[@]}"; do
   [[ -e $src/$d ]] || continue
-  mkdir -p "$dest/$(dirname "$d")"
-  rsync -a "${excludes[@]}" "$src/$d" "$dest/$(dirname "$d")/"
+  git -C "$src" ls-files -z -- "$d" \
+    | rsync -a --files-from=- --from0 "${excludes[@]}" "$src/" "$dest/"
   copied=$((copied + 1))
 done
 for f in "${root_files[@]}"; do
@@ -125,7 +129,7 @@ creds=$(cd "$dest" && grep -rIlE \
 addresses=$(cd "$dest" && grep -rIlE \
   '192\.168\.[0-9]+\.[0-9]+|\b10\.[0-9]+\.[0-9]+\.[0-9]+\b|\b172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+\b' \
   --exclude='export-public.sh' --exclude='*_test.go' --exclude='*Test.kt' --exclude='*.test.mjs' \
-  --exclude-dir=test . 2>/dev/null || true)
+  --exclude='*_test.lua' . 2>/dev/null || true)
 
 hits=$(printf '%s\n%s\n' "$creds" "$addresses" | sed '/^$/d' | sort -u)
 
