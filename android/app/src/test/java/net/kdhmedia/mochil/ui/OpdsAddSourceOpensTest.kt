@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
  * with nothing but "Mochil closed because this app has a bug".
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class OpdsAddSourceOpensTest {
     @Test
     fun theViewModelCanBeConstructedFromTheApplicationAlone() {

@@ -25,7 +25,7 @@ import org.junit.Assert.assertTrue
  * screen composes. Asserting the shape here keeps that failure in the build instead of on a phone.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [35])
 class ViewModelFactoryContractTest {
 
     private val sessionViewModels = listOf(
