@@ -16,6 +16,10 @@ stranger, because a reader of the public repository sees them. The rest is ours.
 | `ARCHITECTURE_ROADMAP.md`, `ANDROID_ROADMAP.md`, `MUSIC_EXPERIENCE_ROADMAP.md` | Forward-looking roadmaps. |
 | `NARRATION.md`, `PERFORMANCE.md`, `RELEASING.md`, `STORE_DISTRIBUTION.md` | Standing operational and subsystem records. |
 | `*-plan.md`, `*-tasks-plan.md` | Plans for a specific piece of work, kept while the work is live. |
+| `MULTI_USER_DECISION.md`, `MULTI_USER_ISOLATION.md` | The approved multi-user policy and the evidence behind it. |
+| `INGEST_AND_LIBRARY_MANAGEMENT.md`, `MEDIA_NAVIGATION.md`, `DIRECT_VIDEO_CAPABILITY.md` | How libraries are ingested and how media is navigated. |
+| `HERMES_PLAN.md`, `assistant-roadmap.md`, `AVATAR.md` | The assistant and avatar modules. |
+| `koreader-progress-persistence.md`, `PERFORMANCE_OPPORTUNITIES.md` | Known limitations and measurements — dated, still accurate. |
 
 ## What does not live here any more
 
