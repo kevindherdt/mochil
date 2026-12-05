@@ -13,7 +13,7 @@ class ServerAddressTest {
     @Test
     fun `private addresses are accepted over http`() {
         listOf(
-            "http://192.168.50.14:8099",
+            "http://192.168.1.50:8099",
             "http://10.0.0.5",
             "http://172.20.1.4:8080",
             "http://169.254.10.2",

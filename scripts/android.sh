@@ -28,17 +28,22 @@ if [ -f "$root/android/.signing/release.env" ]; then
 fi
 
 # Robolectric unpacks its native runtime (fonts, ICU, ~160 MB) plus a temp dir per test into
-# java.io.tmpdir, and Gradle/Kotlin daemons write scratch there too. On this box /tmp is a tmpfs, so all of
-# it is host RAM: ~250 leftover dirs once sat there and took part in a global OOM. Route it to the data disk
-# — `-Djava.io.tmpdir` for the test workers, since the JVM ignores TMPDIR.
+# java.io.tmpdir, and Gradle/Kotlin daemons write scratch there too. Where /tmp is a tmpfs that is
+# all host RAM: ~250 leftover dirs once sat there and took part in a global OOM. Prefer a scratch
+# dir on real disk — `-Djava.io.tmpdir` for the test workers, since the JVM ignores TMPDIR.
+# MOCHIL_TEST_TMP overrides the location. The default is under the user's cache directory rather
+# than `/tmp`, because the whole point is to land somewhere that is not a tmpfs; it needs no
+# knowledge of any particular machine's disk layout.
+test_tmp_src="${MOCHIL_TEST_TMP:-${XDG_CACHE_HOME:-$HOME/.cache}/mochil-test-tmp}"
 test_tmp=""
-if [ -d /mnt/data/tmp ] && [ -w /mnt/data/tmp ]; then
-  test_tmp="-PtestTmpDir=/mnt/data/tmp"
-  GRADLE_OPTS="${GRADLE_OPTS:-} -Djava.io.tmpdir=/mnt/data/tmp"
+mkdir -p "$test_tmp_src" 2>/dev/null || true
+if [ -d "$test_tmp_src" ] && [ -w "$test_tmp_src" ]; then
+  test_tmp="-PtestTmpDir=$test_tmp_src"
+  GRADLE_OPTS="${GRADLE_OPTS:-} -Djava.io.tmpdir=$test_tmp_src"
   export GRADLE_OPTS
-  TMPDIR=/mnt/data/tmp
+  TMPDIR="$test_tmp_src"
   export TMPDIR
-  find /mnt/data/tmp -maxdepth 1 -name 'robolectric-*' -mtime +1 -exec rm -rf {} + 2>/dev/null || true
+  find "$test_tmp_src" -maxdepth 1 -name 'robolectric-*' -mtime +1 -exec rm -rf {} + 2>/dev/null || true
 fi
 
 # With no task given, test both flavours: CI compiles direct and store, so running only the direct one

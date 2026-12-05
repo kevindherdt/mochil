@@ -293,7 +293,7 @@ func TestAndroidLoginWithoutPublicURLUsesTheRequestAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := httptest.NewRequest(http.MethodPost, "/api/android/v1/login", strings.NewReader(`{"device_name":"Pixel 9"}`))
-	request.Host = "192.168.1.20:8099"
+	request.Host = "192.0.2.20:8099"
 	request.Header.Set("Content-Type", "application/json")
 	request.SetBasicAuth("reader", "private-password")
 	response := httptest.NewRecorder()
@@ -301,7 +301,7 @@ func TestAndroidLoginWithoutPublicURLUsesTheRequestAddress(t *testing.T) {
 	if response.Code != http.StatusCreated {
 		t.Fatalf("lan login = %d %s, want 201 with a device token", response.Code, response.Body.String())
 	}
-	if !strings.Contains(response.Body.String(), `"server_url":"http://192.168.1.20:8099"`) {
+	if !strings.Contains(response.Body.String(), `"server_url":"http://192.0.2.20:8099"`) {
 		t.Fatalf("server_url must be the address the app used, got %s", response.Body.String())
 	}
 }
@@ -1380,7 +1380,7 @@ func TestStandaloneGroupOpensItsBooks(t *testing.T) {
 // LAN address on its own page and looked like the change had not taken.
 func TestSettingsReportThePublicAddressInForce(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	config := []byte(`{"public_url":"http://192.168.50.14:8099","libraries":[]}`)
+	config := []byte(`{"public_url":"http://192.0.2.14:8099","libraries":[]}`)
 	handler, err := NewMulti(MultiConfig{
 		AllowOpen:                true,
 		PublicURL:                "https://mochil.example.net",
@@ -1437,7 +1437,7 @@ func TestSettingsReportTheFileAddressWhenNothingOverridesIt(t *testing.T) {
 // with `unknown field "public_url_source"` and nothing could be saved at all.
 func TestSavingBackWhatSettingsShowedDoesNotFail(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	config := []byte(`{"public_url":"http://192.168.50.14:8099","scan_every":"0","libraries":[]}`)
+	config := []byte(`{"public_url":"http://192.0.2.14:8099","scan_every":"0","libraries":[]}`)
 	handler, err := NewMulti(MultiConfig{
 		AllowOpen:                true,
 		PublicURL:                "https://mochil.example.net",
@@ -1484,7 +1484,7 @@ func TestSavingBackWhatSettingsShowedDoesNotFail(t *testing.T) {
 	if stored["scan_every"] != "30m" {
 		t.Fatalf("the change was not saved: %s", config)
 	}
-	if stored["public_url"] != "http://192.168.50.14:8099" {
+	if stored["public_url"] != "http://192.0.2.14:8099" {
 		t.Fatalf("the file was rewritten to the environment's address: %v", stored["public_url"])
 	}
 	if _, leaked := stored["public_url_source"]; leaked {

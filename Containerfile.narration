@@ -1,4 +1,4 @@
-# BoboBooks with the optional Narration runtime (Pocket TTS on CPU).
+# Mochil with the optional Narration runtime (Pocket TTS on CPU).
 #
 # The standard image is Alpine, whose C library cannot run PyTorch, so this
 # variant is built on Debian with Python 3.13. It is the same server; only the

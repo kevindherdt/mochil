@@ -67,7 +67,7 @@ builds the Play Store variant without direct APK update installation. Neither
 variant installs or executes third-party extension code.
 The included Compose deployment mounts that artifact read-only and publishes it
 through the authenticated Settings page. Other deployments can set
-`OPDSHELF_ANDROID_APK` to the absolute path of an APK visible to Mochil.
+`MOCHIL_ANDROID_APK` to the absolute path of an APK visible to Mochil.
 
 The locally served `optimized` build reuses
 `android/.signing/optimized.keystore` and refuses packaging if it is missing;
@@ -105,4 +105,5 @@ KoSync interoperability, then adds highlights.
 
 The complete mobile-first plan, including Series → Volumes browsing, the shared
 collapsed-group interaction, Android TV, and Kobo compatibility boundaries, is
-documented in [`../docs/ANDROID_ROADMAP.md`](../docs/ANDROID_ROADMAP.md).
+kept as an internal design record in `docs/ANDROID_ROADMAP.md` in the
+development tree; it is not part of this repository.
