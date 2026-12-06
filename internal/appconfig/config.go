@@ -135,10 +135,14 @@ type MetadataProviders struct {
 	TMDBToken      string `json:"tmdb_token,omitempty"`
 }
 
-// Appearance only exists so config files written when the sign-in background was a choice still load
-// (unknown fields are rejected). The value is read and discarded: there is one sign-in background.
+// Appearance holds the look settings that belong to the server rather than a browser. `LoginBackground` is
+// kept only so config files written when the sign-in background was a choice still load (unknown fields are
+// rejected) and is discarded at decode. `Theme` is the default palette a client with no pick of its own gets:
+// stored here because /config is the writable host bind, so it survives a container rebuild. A browser that has
+// chosen a theme keeps its own (localStorage) — this is the floor, not the override.
 type Appearance struct {
-	LoginBackground any `json:"login_background,omitempty"`
+	LoginBackground any    `json:"login_background,omitempty"`
+	Theme           string `json:"theme,omitempty"`
 }
 
 type Playback struct {
@@ -230,7 +234,9 @@ func Decode(r io.Reader, configDir string) (Config, error) {
 	// The retired source engine is not merely disabled: discard its entire
 	// legacy payload before validation or runtime assembly can observe it.
 	cfg.RetiredExternalSources = nil
-	cfg.Appearance = Appearance{}
+	// Keep only the theme from Appearance: LoginBackground is a retired choice and must never reach runtime code
+	// (there is one sign-in background), but Theme is live — it is the default palette for clients with no pick.
+	cfg.Appearance = Appearance{Theme: strings.TrimSpace(cfg.Appearance.Theme)}
 	applyDefaults(&cfg, configDir)
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -352,6 +358,20 @@ func applyDefaults(cfg *Config, configDir string) {
 func (cfg Config) Validate() error {
 	if err := cfg.validateModules(); err != nil {
 		return err
+	}
+	// A theme id the stylesheets do not define leaves every page with no colour variables, so a typo would look
+	// like a rendering bug rather than a config error. Reject it here, where the message can name the valid ids.
+	if cfg.Appearance.Theme != "" {
+		valid := false
+		for _, id := range Themes {
+			if cfg.Appearance.Theme == id {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			return fmt.Errorf("appearance.theme %q is not a known theme (one of: %s)", cfg.Appearance.Theme, strings.Join(Themes, ", "))
+		}
 	}
 	if _, err := cfg.ScanDuration(); err != nil {
 		return err

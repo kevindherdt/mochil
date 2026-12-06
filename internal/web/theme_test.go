@@ -1,0 +1,176 @@
+package web
+
+// The theme has to survive three separate things, and each one failed silently before this:
+//
+//   · a page painted before any CSS runs — the generated stylesheet defines colours only inside [data-palette]
+//     blocks, so a document without the attribute has no background and no text colour at all;
+//   · a palette that does not define the requested mode — Latte ships light only and Mocha dark only, so asking
+//     either for the other paints the same colours twice and makes the mode control look broken;
+//   · a container rebuild — the choice lived in localStorage, which is per origin and dies with the browser
+//     profile, so "the theme I picked" was really "the theme I picked in this tab on this device".
+//
+// These assert the decisions rather than the colours: the values come from design/tokens.json and are regenerated,
+// so pinning them here would just make the gate disagree with the generator.
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"mochil/internal/appconfig"
+)
+
+func TestDefaultThemeNameFallsBackRatherThanGoingBlank(t *testing.T) {
+	cases := []struct{ configured, want string }{
+		{"", appconfig.DefaultTheme},
+		{"  ", appconfig.DefaultTheme},
+		{"  DUSK ", "dusk"},
+		{"no-such-palette", appconfig.DefaultTheme},
+		{appconfig.Themes[0], appconfig.Themes[0]},
+	}
+	for _, c := range cases {
+		if got := defaultThemeName(c.configured); got != c.want {
+			t.Errorf("defaultThemeName(%q) = %q, want %q", c.configured, got, c.want)
+		}
+		if got := defaultThemeName(c.configured); got == "" {
+			t.Errorf("defaultThemeName(%q) returned an empty palette; that renders a page with no colours", c.configured)
+		}
+	}
+}
+
+// A palette asked for a mode it does not define must answer with a mode it does. This is the bug that made the
+// light/dark control look broken on Latte and Mocha: the attribute was written as asked, and the stylesheet had no
+// block to match it, so the page kept the previous colours.
+func TestServedThemeOnlyEverReturnsAModeThePaletteDefines(t *testing.T) {
+	for _, palette := range appconfig.Themes {
+		modes := appconfig.ThemeModes[palette]
+		if len(modes) == 0 {
+			t.Fatalf("%s declares no modes; servedTheme would answer dark for a palette that has no dark block", palette)
+		}
+		for _, requested := range []string{"dark", "light", "", "sepia", "DARK"} {
+			gotPalette, gotMode := servedTheme(palette, requested)
+			if gotPalette != palette {
+				t.Errorf("servedTheme(%q, %q) palette = %q, want %q", palette, requested, gotPalette, palette)
+			}
+			found := false
+			for _, mode := range modes {
+				if mode == gotMode {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("servedTheme(%q, %q) mode = %q, which %s does not define (%v)", palette, requested, gotMode, palette, modes)
+			}
+		}
+	}
+}
+
+// A store that was never opened still has to answer. Handlers are built in tests, and pages are rendered during
+// startup before the stores come up; a nil store that panicked or answered "" would take the sign-in page with it.
+func TestUnopenedThemeStoreStillAnswersWithColours(t *testing.T) {
+	var store *themeStore
+	choice := store.effective("")
+	if choice.Palette == "" || choice.Mode == "" {
+		t.Fatalf("nil store answered %+v; a page carrying data-palette=\"\" has no colours", choice)
+	}
+}
+
+func TestThemeStoreKeepsAChoiceAcrossReopening(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "theme.json")
+	store := openThemeStore(path, func() string { return "" })
+	if err := store.set("account-1", themeChoice{Palette: "latte", Mode: "light"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Reopening is what a rebuilt container does.
+	reopened := openThemeStore(path, func() string { return "" })
+	if got := reopened.effective("account-1"); got.Palette != "latte" || got.Mode != "light" {
+		t.Fatalf("after reopening, effective(account-1) = %+v, want latte/light", got)
+	}
+	// And the anonymous default too: the sign-in page is drawn before anyone has an identity.
+	if got := reopened.effective(""); got.Palette != "latte" || got.Mode != "light" {
+		t.Fatalf("after reopening, the anonymous default = %+v, want latte/light (the sign-in page wears it)", got)
+	}
+}
+
+func TestThemeStoreIgnoresAPaletteItNoLongerShips(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "theme.json")
+	if err := os.WriteFile(path, []byte(`{"version":1,"choices":{"":{"palette":"retired","mode":"dark"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := openThemeStore(path, func() string { return "" })
+	if got := store.effective(""); got.Palette != appconfig.DefaultTheme {
+		t.Fatalf("effective() = %+v; a retired palette id must fall through to the default, not be served", got)
+	}
+}
+
+// The app shell is the one document whose attributes decide whether the first paint has colours. Both edits are
+// anchored on the shipped tags, so this also catches a build that changes them.
+func TestThemeShellWritesThePaletteIntoTheDocument(t *testing.T) {
+	shell := `<html lang="en"><head><meta name="theme-color" content="#2b1e3a" /></head></html>`
+	got := themedShell(shell, "latte", "light")
+	if !strings.Contains(got, `data-palette="latte"`) || !strings.Contains(got, `data-theme="light"`) {
+		t.Fatalf("themedShell did not write the palette onto <html>: %s", got)
+	}
+	if strings.Contains(got, `content="#2b1e3a"`) {
+		t.Fatalf("themedShell left the status-bar colour on the shipped default: %s", got)
+	}
+	if want := appconfig.ThemeBackground["latte"]; !strings.Contains(got, `content="`+want+`"`) {
+		t.Fatalf("themedShell wrote %s, want latte's own background %s", got, want)
+	}
+	// An empty answer must not take the pattern with it: the document is served either way.
+	if got := themedShell(`<html lang="en"></html>`, "", ""); got != `<html lang="en"></html>` {
+		t.Fatalf("themedShell with no palette changed the document: %s", got)
+	}
+}
+
+func TestThemeEndpointRejectsAnUnknownPalette(t *testing.T) {
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
+	request := httptest.NewRequest(http.MethodPut, "/api/theme", strings.NewReader(`{"palette":"no-such-palette","mode":"dark"}`))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("PUT /api/theme with an unknown palette = %d, want 400", recorder.Code)
+	}
+}
+
+func TestThemeEndpointStoresAChoiceAndReadsItBack(t *testing.T) {
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
+	put := httptest.NewRequest(http.MethodPut, "/api/theme", strings.NewReader(`{"palette":"dusk","mode":"light"}`))
+	put.Header.Set("Content-Type", "application/json")
+	putRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(putRecorder, put)
+	if putRecorder.Code != http.StatusNoContent {
+		t.Fatalf("PUT /api/theme = %d (%s), want 204", putRecorder.Code, putRecorder.Body.String())
+	}
+
+	get := httptest.NewRequest(http.MethodGet, "/api/theme", nil)
+	getRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(getRecorder, get)
+	body := getRecorder.Body.String()
+	if !strings.Contains(body, `"palette":"dusk"`) || !strings.Contains(body, `"mode":"light"`) {
+		t.Fatalf("GET /api/theme = %s, want the choice just stored", body)
+	}
+}
+
+// The sign-in page is where "the theme did not stick" was most visible: it shipped data-theme="dark" and a palette
+// of its own, so it could not follow any setting at all.
+func TestLoginPageIsServedInTheConfiguredPalette(t *testing.T) {
+	// Username/password, so the request really reaches the sign-in page. With AllowOpen the app shell answers /login
+	// instead and this would pass while the template stayed hardcoded.
+	handler := newTestHandler(t, MultiConfig{Username: "owner", Password: "owner password", DefaultTheme: "latte"})
+	request := httptest.NewRequest(http.MethodGet, "/login", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	body := recorder.Body.String()
+	if !strings.Contains(body, `data-palette="latte"`) {
+		t.Fatalf("sign-in page was not served in the configured palette (latte)")
+	}
+	// Latte is light-only, so the mode has to be the one it defines rather than the hardcoded dark.
+	if !strings.Contains(body, `data-theme="light"`) {
+		t.Fatalf("sign-in page asked for a mode latte does not define")
+	}
+}

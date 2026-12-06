@@ -3,7 +3,7 @@ export const canonicalThemes = ["mochil", "kiln", "magenta-cream", "dusk", "moch
 export type CanonicalTheme = (typeof canonicalThemes)[number];
 export type ThemeMode = "dark" | "light";
 // The theme the app opens in (tokens.json meta.reference_theme). Not canonicalThemes[0] — that's list order.
-export const defaultTheme = "kiln" as CanonicalTheme;
+export const defaultTheme = "dusk" as CanonicalTheme;
 // Retired palette ids that may still sit in a visitor's localStorage, mapped to what replaced them. Resolve through
 // this before trusting a stored id, or the page renders with no palette at all.
 export const paletteAliases: Record<string, CanonicalTheme> = {

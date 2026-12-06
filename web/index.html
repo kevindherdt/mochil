@@ -5,11 +5,43 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
-    <!-- Matches the manifest's theme_color and the default palette's dark background (kiln), so a phone's status
-         bar and the area above the app do not flash a wrong colour before React sets [data-palette] on :root. -->
-    <meta name="theme-color" content="#0b2b2c" />
+    <!-- A phone paints its status bar and the area above the app with this before any CSS runs, so it has to match
+         --color-bg. It starts on the default palette's dark background and the pre-paint script below repaints it
+         from the palette actually being used; the server also rewrites this tag per request in nextapp.go, so a
+         fresh visit is right without waiting for the script. -->
+    <meta name="theme-color" content="#2b1e3a" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mochil</title>
+    <script>
+      // Paint in the right palette before React exists. The stylesheet only defines colours inside
+      // `:root[data-palette=…]` blocks, so a document that reaches first paint without the attribute renders with no
+      // colours at all — no background, no text colour — and then snaps to the theme a moment later. This runs in
+      // <head>, so it wins the race by construction.
+      //
+      // It reads the same key ThemeContext.tsx writes. A browser with no pick keeps the server-written attribute from
+      // the tag above (config's appearance.theme); a pick made in another browser or on another device arrives through
+      // /api/theme once the app mounts.
+      (function () {
+        var palette, mode;
+        try {
+          var stored = JSON.parse(window.localStorage.getItem("mochil:theme") || "null");
+          if (stored && typeof stored.palette === "string") {
+            palette = stored.palette;
+            mode = stored.mode;
+          }
+        } catch {
+          // Unreadable storage is the same as no choice: keep whatever the document was served with.
+        }
+        if (!palette) return;
+        var root = document.documentElement;
+        root.dataset.palette = palette;
+        if (mode === "light" || mode === "dark") root.dataset.theme = mode;
+        // The status bar was painted from the served default a moment ago; keep it in step with the page.
+        var surface = getComputedStyle(root).getPropertyValue("--color-bg").trim();
+        var tag = document.querySelector('meta[name="theme-color"]');
+        if (surface && tag) tag.setAttribute("content", surface);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

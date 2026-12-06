@@ -112,6 +112,13 @@ func (m *multiServer) configurePersistentStores(cfg MultiConfig) error {
 			m.accountsStoreField.Store(store)
 		}
 	}
+	// The theme file sits beside the accounts, on the data volume: a choice a reader made has to survive the container
+	// that wrote it, and the browser's own storage does not leave the browser.
+	themePath := ""
+	if cfg.ReadingState != "" {
+		themePath = filepath.Join(filepath.Dir(cfg.ReadingState), "theme.json")
+	}
+	m.themes = openThemeStore(themePath, func() string { return m.defaultTheme() })
 	jellyfinPath := ""
 	if cfg.ReadingState != "" {
 		jellyfinPath = filepath.Join(filepath.Dir(cfg.ReadingState), "jellyfin-devices.json")

@@ -230,6 +230,8 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.apiLibraryInspect(w, r)
 	case r.URL.Path == "/api/accounts" || strings.HasPrefix(r.URL.Path, "/api/accounts/"):
 		m.accountAPI(w, r)
+	case r.URL.Path == "/api/theme":
+		m.apiTheme(w, r)
 	case r.URL.Path == "/api/me":
 		m.apiMe(w, r)
 	case strings.HasPrefix(r.URL.Path, "/api/narration/"):
