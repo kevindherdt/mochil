@@ -168,4 +168,44 @@ test.describe("phone shell", () => {
     await page.getByRole("searchbox").click();
     expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).toBe("search");
   });
+
+  // Root cause this guards: the progress hairline was a flex child of the open button, so on a 390px bar it
+  // claimed 501 of the button's 668px and left the title 119px — every track name longer than "Cutting" was
+  // ellipsised with two thirds of the bar empty (reported live, 6 Dec 2026: playing a song "shows like this
+  // instead of the actual song"). The line is out of flow now; what matters is that the text column grows.
+  test("the mini player gives its title the width of the bar", async ({ page }) => {
+    const [track] = fixture<Record<string, unknown>[]>("/audio");
+    const title = "(I Just) Died In Your Arms"; // long enough that a 119px column truncates it
+    await page.route("**/api/libraries", (route) =>
+      route.fulfill({ json: [{ count: 1, id: "music", kind: "audio", name: "Music" }] }),
+    );
+    await page.route("**/api/audio**", (route) =>
+      route.fulfill({ json: [{ ...track, id: "track-1", title, path: `${title}.flac` }], headers: { "X-Total-Count": "1" } }),
+    );
+    await page.route("**/api/modules", (route) => route.fulfill({ json: fixture("modules") }));
+    await page.route("**/api/version", (route) =>
+      route.fulfill({ json: { product: "Mochil", version: "0.0.0", commit: "e2e", go: "1", started: "2026-01-01T00:00:00Z" } }),
+    );
+    await page.route("**/api/audio-artwork/**", (route) => route.fulfill({ status: 404, body: "" }));
+
+    await page.goto("/library?lib=music");
+    await page.getByText(title, { exact: false }).first().click();
+
+    // Reading the rendered box, not the stylesheet: the bug was geometry, and geometry is what regressed.
+    const bar = await page.evaluate(() => {
+      const label = [...document.querySelectorAll("span")].find((element) => /_title_/.test(element.className || ""));
+      const shell = [...document.querySelectorAll("*")].find((element) => /_bar_/.test(element.className || ""));
+      if (label === undefined || shell === undefined) return null;
+      const text = label.parentElement;
+      return {
+        barWidth: Math.round(shell.getBoundingClientRect().width),
+        textWidth: Math.round((text?.getBoundingClientRect().width ?? 0)),
+        truncated: label.scrollWidth > label.clientWidth + 1,
+      };
+    });
+    expect(bar).not.toBeNull();
+    // The text column is the bar minus the cover and the two transport buttons: well over half of it.
+    expect(bar?.textWidth ?? 0).toBeGreaterThan((bar?.barWidth ?? 0) * 0.5);
+    expect(bar?.truncated).toBe(false);
+  });
 });
