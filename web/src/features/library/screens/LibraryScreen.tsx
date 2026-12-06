@@ -98,6 +98,30 @@ const LAYOUT_ONLY_MENU_ITEMS = [
   { id: "list", label: "List", section: "Layout" },
 ];
 
+/** The browse modes a menu actually offers — the "Show" rows, minus layout. Derived from the menu item arrays rather
+ *  than restated, so adding a browse mode to a shelf cannot leave a second list behind that disagrees. */
+function browseModeIds(items: { id: string; section: string }[]): string[] {
+  return items.filter((item) => item.section === "Show").map((item) => item.id);
+}
+
+const BOOK_BROWSE_MODES = browseModeIds(BOOK_VIEW_MENU_ITEMS);
+const MUSIC_BROWSE_MODES = browseModeIds(MUSIC_VIEW_MENU_ITEMS);
+const AUDIOBOOK_BROWSE_MODES = browseModeIds(AUDIOBOOK_VIEW_MENU_ITEMS);
+const PODCAST_BROWSE_MODES = browseModeIds(PODCAST_VIEW_MENU_ITEMS);
+
+/** The browse modes one shelf offers, or undefined when this build cannot browse that kind at all (a notes vault).
+ *  One function rather than a second lookup in the restore effect: a remembered view has to be validated against the
+ *  same list the menu draws, or the memory becomes a way to put a shelf into a mode it has no control for. */
+function browseModesFor(library: { kind: string } | undefined): string[] | undefined {
+  if (library === undefined) return undefined;
+  if (shelfSource(library.kind) === "catalogue") return BOOK_BROWSE_MODES;
+  const kind = library.kind.toLowerCase();
+  if (kind === "podcasts") return PODCAST_BROWSE_MODES;
+  if (kind === "music") return MUSIC_BROWSE_MODES;
+  if (kind === "audiobooks") return AUDIOBOOK_BROWSE_MODES;
+  return undefined;
+}
+
 const LAST_SHELF_KEY = "mochil:last-shelf";
 const LIBRARY_VIEW_KEY = "mochil:library-view";
 
@@ -200,7 +224,17 @@ export function LibraryScreen() {
   const isPodcasts = activeLibrary?.kind.toLowerCase() === "podcasts";
   const isAudioShelf = activeLibrary !== undefined && shelfSource(activeLibrary.kind) === "audio";
 
-  const view = search.view ?? (catalogueShelf ? "books" : "tracks");
+  // Browse modes this shelf actually offers, in the same words its own menu uses. A view that no menu on this shelf
+  // can select is not a view: it can only arrive from a stale localStorage entry, an old bookmark or a shared link
+  // carrying another shelf's mode, and honouring it is what left `/library?lib=books&view=tracks` painting the
+  // loading skeleton forever — `grouped` became true, the series query was disabled for a non-catalogue shelf, and a
+  // disabled query is `isLoading`, never an error, so nothing ever replaced the skeleton.
+  const offeredViews = browseModesFor(activeLibrary);
+  const defaultView = catalogueShelf ? "books" : "tracks";
+  const view = search.view !== undefined && (offeredViews === undefined || offeredViews.includes(search.view))
+    ? search.view
+    : defaultView;
+
   // Drilled into one series/author: the *group list* is no longer what this screen is, its books are. This has to
   // short-circuit `grouped`, because `grouped` also drives the render branch — with it still true, opening "Ancient
   // Egypt" drew the whole series list again under an "← All series" header and the seven books never appeared.
@@ -251,17 +285,24 @@ export function LibraryScreen() {
   // already applies to a pill click, extended to every other way in (a sidebar link, a bookmark, the back button).
   // Without this the default wins on arrival and the effect below then saves that default over the memory: the shelf
   // was remembered correctly and overwritten one render later, which is exactly why "Series" never stuck.
+  // A remembered view is only restorable if this shelf still offers it. Without this check the memory was a back door
+  // that put a shelf into a mode it has no control for — see the `view` comment above.
+  const isOfferedView = (libraryId: string, candidate: string | undefined): boolean =>
+    candidate !== undefined &&
+    (browseModesFor(libraries.find((library) => library.id === libraryId))?.includes(candidate) ?? false);
   const restorePending =
-    search.lib !== undefined && search.view === undefined && readLibraryView(search.lib)?.view !== undefined;
+    search.lib !== undefined &&
+    search.view === undefined &&
+    isOfferedView(search.lib, readLibraryView(search.lib)?.view);
   useEffect(() => {
     if (search.lib === undefined || search.view !== undefined) return;
     if (librariesQuery.data === undefined) return;
     if (!libraries.some((library) => library.id === search.lib)) return;
     const remembered = readLibraryView(search.lib);
-    if (remembered?.view === undefined) return;
+    if (!isOfferedView(search.lib, remembered?.view)) return;
     void navigate({
       to: "/library",
-      search: (previous) => ({ ...previous, view: remembered.view, layout: remembered.layout ?? previous.layout }),
+      search: (previous) => ({ ...previous, view: remembered!.view, layout: remembered!.layout ?? previous.layout }),
       replace: true,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-checks only when the shelf or its view arrives
@@ -329,7 +370,13 @@ export function LibraryScreen() {
   // list the moment they look at something else and come back.
   function selectLibrary(id: string) {
     const remembered = readLibraryView(id);
-    updateSearch({ lib: id, view: remembered?.view, layout: remembered?.layout ?? layout, group: undefined, groupName: undefined });
+    updateSearch({
+      lib: id,
+      view: isOfferedView(id, remembered?.view) ? remembered?.view : undefined,
+      layout: remembered?.layout ?? layout,
+      group: undefined,
+      groupName: undefined,
+    });
   }
   function selectView(next: string) {
     updateSearch({ view: next, group: undefined, groupName: undefined });
@@ -357,8 +404,12 @@ export function LibraryScreen() {
               nothing left saying which shelf this is, and a heading is the cheapest possible orientation. The counts
               live in the tab row (step 3), not here — one number per shelf, in the column where shelves are chosen,
               so the title stays a name. */}
-          <Inline gap={12}>
-            <Heading level={1}>{activeLibrary?.name ?? "Library"}</Heading>
+          {/* The title and its switcher share one row at a fixed geometry: the heading takes the free space and
+              ellipses, the switcher keeps its width. It used to sit flush after an auto-width h1, so a long shelf
+              name pushed it along and a short one pulled it back — the control wandered between shelves, which is
+              the one thing a control that changes shelves must not do. */}
+          <Inline gap={12} justify="space-between">
+            <Heading level={1} truncate>{activeLibrary?.name ?? "Library"}</Heading>
             {/* Phone only: the sidebar is desktop chrome, so below 1100px the shelves need a switcher of their own or
                 they become unreachable. A Menu, not a new primitive — it already flips the panel away from the window
                 edge (align="auto") and ticks the current row (activeIds).

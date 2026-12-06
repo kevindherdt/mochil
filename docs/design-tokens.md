@@ -35,6 +35,13 @@ The brand mark's own colours (field #ff2e7e, pack #fff3e9, lid #8c003b), used as
 - **Dark:** bg=#2e2735, surface=#4b4551, raised=#55505b, line=#9c8f9b, text=#fdf1e9, muted=#d1c3cb, accent=#ff5c96, accentInk=#2a0f1a, wash=#8c003b, error=#ff5f7e, success=#5fe0a0, warning=#f6c453, accentVideo=#7a5cff, accentMusic=#30e0a0, accentPodcast=#ffb020, accentComics=#30c7f0
 - **Light:** bg=#faece2, surface=#fffaf5, raised=#ffe8da, line=#a9806e, text=#2a0f1a, muted=#7a5a60, accent=#c81a5e, accentInk=#fff3e9, wash=#ffd3e4, error=#a3003a, success=#117a4e, warning=#8a5a00, accentVideo=#5a3fc0, accentMusic=#0e8f5f, accentPodcast=#b06d00, accentComics=#0e7fa0
 
+### Dusk (`dusk`)
+
+Sunset key lights over a plum night — indigo sky, pink horizon, peach accent. Follows light/dark.
+
+- **Dark:** bg=#2b1e3a, surface=#36274b, raised=#453563, line=#7e6b9c, text=#fbf3ef, muted=#dcc9de, accent=#f9b78a, accentInk=#2b1e3a, wash=#5e4c8a, error=#ff9a9a, success=#7fdcae, warning=#f6c86a, accentVideo=#a99ced, accentMusic=#7fdcae, accentPodcast=#f39cc0, accentComics=#f2d97e
+- **Light:** bg=#f7e9e6, surface=#fffdfb, raised=#f1dfe3, line=#97657f, text=#2b1e3a, muted=#63485f, accent=#a82f58, accentInk=#fff6f2, wash=#f6d6dd, error=#a3243f, success=#1e7a52, warning=#8a5a00, accentVideo=#5b3fa8, accentMusic=#1e7a52, accentPodcast=#a8305f, accentComics=#7a6a12
+
 ### Catppuccin Mocha (`catppuccin-mocha`)
 
 Catppuccin's darkest flavour, the original: a cosy near-black ground with pastel mauve accents. Hue-family-preserving retune of the official Mocha palette.

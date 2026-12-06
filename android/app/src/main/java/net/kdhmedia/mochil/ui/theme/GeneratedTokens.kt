@@ -149,6 +149,47 @@ object GeneratedTokens {
         }
     }
 
+    /** Dusk — Sunset key lights over a plum night — indigo sky, pink horizon, peach accent. Follows light/dark. */
+    object Dusk {
+        object Dark : Mode {
+            override val bg: Long = 0xFF2B1E3A
+            override val surface: Long = 0xFF36274B
+            override val raised: Long = 0xFF453563
+            override val line: Long = 0xFF7E6B9C
+            override val text: Long = 0xFFFBF3EF
+            override val muted: Long = 0xFFDCC9DE
+            override val accent: Long = 0xFFF9B78A
+            override val accentInk: Long = 0xFF2B1E3A
+            override val wash: Long = 0xFF5E4C8A
+            override val error: Long = 0xFFFF9A9A
+            override val success: Long = 0xFF7FDCAE
+            override val warning: Long = 0xFFF6C86A
+            override val accentVideo: Long = 0xFFA99CED
+            override val accentMusic: Long = 0xFF7FDCAE
+            override val accentPodcast: Long = 0xFFF39CC0
+            override val accentComics: Long = 0xFFF2D97E
+        }
+
+        object Light : Mode {
+            override val bg: Long = 0xFFF7E9E6
+            override val surface: Long = 0xFFFFFDFB
+            override val raised: Long = 0xFFF1DFE3
+            override val line: Long = 0xFF97657F
+            override val text: Long = 0xFF2B1E3A
+            override val muted: Long = 0xFF63485F
+            override val accent: Long = 0xFFA82F58
+            override val accentInk: Long = 0xFFFFF6F2
+            override val wash: Long = 0xFFF6D6DD
+            override val error: Long = 0xFFA3243F
+            override val success: Long = 0xFF1E7A52
+            override val warning: Long = 0xFF8A5A00
+            override val accentVideo: Long = 0xFF5B3FA8
+            override val accentMusic: Long = 0xFF1E7A52
+            override val accentPodcast: Long = 0xFFA8305F
+            override val accentComics: Long = 0xFF7A6A12
+        }
+    }
+
     /** Catppuccin Mocha — Catppuccin's darkest flavour, the original: a cosy near-black ground with pastel mauve accents. Hue-family-preserving retune of the official Mocha palette. */
     object CatppuccinMocha {
         object Dark : Mode {

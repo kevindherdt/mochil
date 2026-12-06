@@ -462,6 +462,10 @@ export function EditorScreen() {
 
   const cancelEdit = useCallback(() => setEditing(undefined), []);
 
+  // A click on a cell that cannot be edited puts the cursor on it, so the keyboard carries on from where the pointer
+  // left off. Stable identity: it is handed to every row, and a new one per render would re-render the whole table.
+  const moveCursor = useCallback((next: { row: number; col: number }) => setCursor(next), []);
+
 
   // The one handler that reads state changing on every keystroke, kept stable on purpose: a new identity per keystroke
   // would re-render every visible row while somebody types in one cell. The values come from a ref written after render.
@@ -1243,6 +1247,7 @@ export function EditorScreen() {
                           selected={selectedSet.has(book.id)}
                           onSelect={toggleSelected}
                           onMatch={calibreOwned ? undefined : openMatch}
+                          onCursor={moveCursor}
                           focused={focus?.id === book.id}
                         />
                       ))}
@@ -1533,6 +1538,7 @@ const Row = memo(function Row({
   reviewing,
   onSelect,
   onMatch,
+  onCursor,
   focused,
 }: {
   book: EditorBook;
@@ -1558,6 +1564,8 @@ const Row = memo(function Row({
   onSelect: (book: EditorBook, range: boolean) => void;
   /** Open the candidates behind this book's match. Undefined on a Calibre library, where none of it could be saved. */
   onMatch?: ((book: EditorBook) => void) | undefined;
+  /** Move the cursor without opening the cell. Every cell that cannot be edited still answers the mouse this way. */
+  onCursor: (cursor: { row: number; col: number }) => void;
   focused: boolean;
 }) {
   return (
@@ -1581,7 +1589,7 @@ const Row = memo(function Row({
         if (field === undefined) {
           if (column.id === "status") {
             return (
-              <div key={column.id} role="gridcell" aria-colindex={columnIndex + 2} id={`cell-${rowIndex}-${columnIndex}`} style={{ minWidth: 0, ...ring, display: "flex", gap: "var(--space-4)", overflow: "hidden", alignItems: "center", padding: "0 2px" }}>
+              <div key={column.id} role="gridcell" aria-colindex={columnIndex + 2} id={`cell-${rowIndex}-${columnIndex}`} style={{ minWidth: 0, ...ring, display: "flex", gap: "var(--space-4)", overflow: "hidden", alignItems: "center", padding: "0 2px" }} onClick={() => onCursor({ row: rowIndex, col: columnIndex })}>
                 {/* One badge, then a count: a row with three issues used to push the last badge out of the cell, where
                     it was clipped mid-word and could not be read or hovered. */}
                 {book.issues.slice(0, 1).map((issue) => (
@@ -1639,7 +1647,10 @@ const Row = memo(function Row({
           return (
             <div key={column.id} role="gridcell" aria-colindex={columnIndex + 2} id={`cell-${rowIndex}-${columnIndex}`} style={{ minWidth: 0, ...ring }}>
               <div
-                onClick={clickable ? () => onMatch?.(book) : undefined}
+                onClick={() => {
+                  onCursor({ row: rowIndex, col: columnIndex });
+                  if (clickable) onMatch?.(book);
+                }}
                 title={clickable ? `${cell.title}\n\nClick to see every candidate and search with better words.` : cell.title}
                 style={{
                   padding: "3px 6px",
@@ -1701,11 +1712,15 @@ const Row = memo(function Row({
                 // buttons in the tab order made it mean "walk through the library".
                 tabIndex={-1}
                 data-editor-cell=""
-                disabled={locked}
-                onClick={() => onStart(book, field)}
+                // A locked cell is still a place in the table, so it takes the click and puts the cursor there: it used to
+                // be `disabled`, and a disabled button answers no pointer at all. Clicking a title or an author — which is
+                // most of the table — did nothing while the arrow keys moved a cursor through the same cells, so the
+                // mouse looked broken for the commonest gesture in the editor.
+                aria-disabled={locked}
+                onClick={() => (locked ? onCursor({ row: rowIndex, col: columnIndex }) : onStart(book, field))}
                 style={{
                   all: "unset",
-                  cursor: locked ? "default" : "text",
+                  cursor: locked ? "pointer" : "text",
                   display: "block",
                   width: "100%",
                   padding: "4px 6px",

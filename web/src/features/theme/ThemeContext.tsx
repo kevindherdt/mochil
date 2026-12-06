@@ -4,7 +4,7 @@
 // had been picked, because `useTheme` was only ever called once at the app root with no storage underneath it.
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { defaultTheme, themeModes, type CanonicalTheme } from "../../lib/tokenMeta";
+import { defaultTheme, type CanonicalTheme } from "../../lib/tokenMeta";
 import { resolveMode, type ThemeMode } from "../../lib/useTheme";
 
 const STORAGE_KEY = "mochil:theme";
@@ -37,25 +37,24 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [palette, setPalette] = useState<CanonicalTheme>(stored?.palette ?? defaultTheme);
   const [mode, setMode] = useState<ThemeMode>(stored?.mode ?? "dark");
 
+  // Derived, not corrected afterwards in an effect. A flavour that lacks the current mode (Catppuccin Latte ships
+  // light only) would otherwise be rendered in a mode it has no colours for, and the picker would show a mode the
+  // page was not using. Resolving it during render keeps the two in step by construction — the effect that called
+  // setMode did the same job one frame late, and React rejects that shape outright now.
+  const mounted = resolveMode(palette, mode);
+
   useEffect(() => {
     document.documentElement.dataset.palette = palette;
-    document.documentElement.dataset.theme = resolveMode(palette, mode);
+    document.documentElement.dataset.theme = mounted;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ palette, mode }));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ palette, mode: mounted }));
     } catch {
       // A fresh visitor with no storage (or a full quota) just gets the default every time — not worth failing
       // the whole app over.
     }
-  }, [palette, mode]);
+  }, [palette, mounted]);
 
-  // Switching to a flavour that lacks the current mode would otherwise leave the picker showing a mode the palette
-  // is not rendering. Follow the palette to its own mode instead of silently disagreeing with the page.
-  useEffect(() => {
-    const available = themeModes[palette] ?? ["dark", "light"];
-    if (!available.includes(mode)) setMode(available[0] ?? "dark");
-  }, [palette, mode]);
-
-  return <ThemeContext.Provider value={{ palette, mode: resolveMode(palette, mode), setPalette, setMode }}>{children}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={{ palette, mode: mounted, setPalette, setMode }}>{children}</ThemeContext.Provider>;
 }
 
 // react-refresh/only-export-components would rather this hook lived in its own file; co-locating a context's

@@ -32,11 +32,18 @@ export interface HeadingProps {
   /** Keep the element in the accessibility tree and document outline but take it out of the picture. Screens whose
       design has no visible title (the shelf) still owe a screen-reader user an h1 naming the screen. */
   visuallyHidden?: boolean;
+  /** Ellipsis instead of growing: for a heading in a row with something after it, where the text is a user's
+      own label and its length must not move the control beside it. */
+  truncate?: boolean;
 }
 
-export function Heading({ children, size = "22", level = 2, visuallyHidden }: HeadingProps) {
+export function Heading({ children, size = "22", level = 2, visuallyHidden, truncate }: HeadingProps) {
   const Tag = (`h${level}` as const) as ElementType;
-  const classes = visuallyHidden ? `${styles.heading} ${styles.srOnly}` : styles.heading;
+  const classes = [
+    styles.heading,
+    ...(visuallyHidden ? [styles.srOnly] : []),
+    ...(truncate ? [styles.truncate] : []),
+  ].join(" ");
   return (
     <Tag className={classes} style={{ fontSize: `var(--font-size-${size})` }}>
       {children}

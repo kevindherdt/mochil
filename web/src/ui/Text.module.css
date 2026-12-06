@@ -25,6 +25,15 @@
   line-height: 1.2;
 }
 
+/* A heading that has to share a row with a control: a shelf name can be one word or six, and an auto-width h1 pushed
+   whatever sat beside it along as it changed. Truncating here keeps the neighbour where it is. */
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Present for the document outline and screen readers, absent from the picture. The plan asks for exactly this on
    the shelf ("No page title, no item count … the heading element stays in the DOM, visually hidden"), and without a
    hide utility each screen either drew a title the design didn't want or — as /library did — dropped the heading
