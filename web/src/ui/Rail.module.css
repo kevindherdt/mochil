@@ -1,16 +1,38 @@
-/* Rail — a horizontally scrolling shelf of the same cards the grid uses (plan §4.3 lists Rail; Discover is the
-   first screen that needs one). Cards keep a fixed width so a cover stays 2:3 and the row reads as a shelf rather
-   than a squeezed grid. Children are sized by the rail, not by themselves: `> *` gets the width, so a caller just
-   maps cards in and never has to wrap each one. Tokens only (L3). */
+/* Rail — a horizontally scrolling shelf of the same cards the grid uses (plan §4.3 lists Rail; Discover is the first
+   screen that needs one).
+
+   THE CARD WIDTH IS THE GRID'S CARD WIDTH, and that is the whole point of this file. Until now children were frozen at
+   `flex: 0 0 128px`, which is what made Discover look like a different product: the library rendered ~226px covers at
+   1440px and Discover rendered 120px ones — nine to a row across a 1228px column, 9 × 128 + 8 × 12 = 1248 into 1228,
+   so the ninth card was always sliced by the edge. Same data, same card component, two different sizes, because the
+   rail owned the size instead of inheriting it.
+
+   So the ladder below is MediaGrid.module.css's, breakpoint for breakpoint and gap for gap, and the card width is
+   derived from the container the way the grid derives its columns. `tests/ui/rail-ladder.test.ts` parses both files and
+   fails the moment one is edited without the other.
+
+   The one deliberate difference is `--rail-peek`. A rail is a scroll container with no arrows and a hidden scrollbar,
+   so the only sign that more exists is a sliver of the next card — and a row that happened to fit exactly would read
+   as a finished grid. Each card is therefore `(100% - N * gap - peek) / N`: with N cards and N gutters the (N+1)th
+   card starts at `100% - peek`, so exactly the peek shows at every width. Two traps here, both hit while writing it:
+   `N - 1` gutters cancels the peek against the extra gap so nothing peeks at all, and a 24px peek costs a phone ~10%
+   of a card's width. Hence N gutters and one `--space-16` sliver (worst case 9.1% narrower than the grid at a 320px
+   phone, 2–4% on a desktop).
+
+   Container queries, not @media (L7): a rail must respond to the width of whatever panel it is dropped into. Tokens
+   only (L3). */
 .rail {
+  --rail-peek: var(--space-16);
+
   display: flex;
   align-items: flex-start;
   gap: var(--space-12);
   overflow-x: auto;
   scrollbar-width: none;
   padding-bottom: var(--space-4);
+  container-type: inline-size;
 
-  /* The row runs to the screen edge and its last card fades rather than being sliced mid-card. */
+  /* The row runs to the screen edge and the peeking card fades rather than being sliced mid-cover. */
   /* stylelint-disable-next-line property-no-vendor-prefix -- Chrome for Android still paints only the prefixed form */
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
   mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
@@ -20,7 +42,77 @@
   display: none;
 }
 
+/* Children are sized by the rail, not by themselves: `> *` gets the width, so a caller just maps cards in and never
+   has to wrap each one. Two columns at phone width, matching the grid, which is what "the same size as the library"
+   means on a phone too. */
 .rail > * {
-  flex: 0 0 128px;
   min-width: 0;
+  flex: 0 0 calc((100% - 2 * var(--space-12) - var(--rail-peek)) / 2);
+}
+
+@container (min-width: 480px) {
+  .rail > * {
+    flex-basis: calc((100% - 3 * var(--space-12) - var(--rail-peek)) / 3);
+  }
+}
+
+/* The gap widens at 760px, exactly where MediaGrid widens it. Getting this step wrong is what the ladder test caught:
+   a rail that keeps the 12px gap past 760px renders cards ~5% wider than the grid's, and one that widens it early is
+   ~10% narrower. */
+@container (min-width: 760px) {
+  .rail {
+    gap: var(--space-24);
+  }
+
+  .rail > * {
+    flex-basis: calc((100% - 4 * var(--space-24) - var(--rail-peek)) / 4);
+  }
+}
+
+@container (min-width: 1040px) {
+  .rail > * {
+    flex-basis: calc((100% - 5 * var(--space-24) - var(--rail-peek)) / 5);
+  }
+}
+
+@container (min-width: 1260px) {
+  .rail > * {
+    flex-basis: calc((100% - 6 * var(--space-24) - var(--rail-peek)) / 6);
+  }
+}
+
+@container (min-width: 1474px) {
+  .rail > * {
+    flex-basis: calc((100% - 7 * var(--space-24) - var(--rail-peek)) / 7);
+  }
+}
+
+@container (min-width: 1688px) {
+  .rail > * {
+    flex-basis: calc((100% - 8 * var(--space-24) - var(--rail-peek)) / 8);
+  }
+}
+
+@container (min-width: 1902px) {
+  .rail > * {
+    flex-basis: calc((100% - 9 * var(--space-24) - var(--rail-peek)) / 9);
+  }
+}
+
+@container (min-width: 2116px) {
+  .rail > * {
+    flex-basis: calc((100% - 10 * var(--space-24) - var(--rail-peek)) / 10);
+  }
+}
+
+@container (min-width: 2330px) {
+  .rail > * {
+    flex-basis: calc((100% - 11 * var(--space-24) - var(--rail-peek)) / 11);
+  }
+}
+
+@container (min-width: 2544px) {
+  .rail > * {
+    flex-basis: calc((100% - 12 * var(--space-24) - var(--rail-peek)) / 12);
+  }
 }

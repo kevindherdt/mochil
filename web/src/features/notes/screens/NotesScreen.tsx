@@ -26,7 +26,7 @@
 // performs the rename; the server's move is a filesystem rename, so a moved note is reachable only through its new
 // path until a link is edited. Better to say so here than to let it surprise someone mid-vault-reorganise.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FilePlus, FolderPlus, Pencil, Trash2 } from "lucide-react";
+import { Check, FilePlus, FolderPlus, Pencil, Trash2 } from "lucide-react";
 import {
   Page,
   Stack,
@@ -393,9 +393,15 @@ function NotesScreenBody({ library }: { library: string }) {
                 </Button>
               )}
               {!isNew && writable && (
-                <Button variant="secondary" onClick={() => setEditing((current) => !current)}>
-                  {editing ? "Done" : "Edit"}
-                </Button>
+                // A pencil rather than the words "Edit"/"Done": it is the one control in this cluster whose meaning
+                // is universal, and it sits beside a Delete icon, so a text button made the row read as two styles.
+                // The label still changes with the state for anyone not using the glyph.
+                <IconButton
+                  icon={editing ? Check : Pencil}
+                  label={editing ? "Finish editing" : "Edit note"}
+                  active={editing}
+                  onClick={() => setEditing((current) => !current)}
+                />
               )}
               {!isNew && writable && (
                 <IconButton
