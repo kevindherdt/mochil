@@ -190,8 +190,8 @@ object GeneratedTokens {
         }
     }
 
-    /** Catppuccin Mocha — Catppuccin's darkest flavour, the original: a cosy near-black ground with pastel mauve accents. Hue-family-preserving retune of the official Mocha palette. */
-    object CatppuccinMocha {
+    /** Mocha — Mocha: Catppuccin's original dark flavour — a cosy near-black ground with pastel mauve accents. */
+    object Mocha {
         object Dark : Mode {
             override val bg: Long = 0xFF1E1E2E
             override val surface: Long = 0xFF3F4153
@@ -212,52 +212,8 @@ object GeneratedTokens {
         }
     }
 
-    /** Catppuccin Macchiato — Catppuccin Macchiato: medium contrast, gentle colours, a softer alternative to Mocha. */
-    object CatppuccinMacchiato {
-        object Dark : Mode {
-            override val bg: Long = 0xFF24273A
-            override val surface: Long = 0xFF41455A
-            override val raised: Long = 0xFF50556B
-            override val line: Long = 0xFF8A90AC
-            override val text: Long = 0xFFCAD3F5
-            override val muted: Long = 0xFFC6CCE1
-            override val accent: Long = 0xFFC6A0F6
-            override val accentInk: Long = 0xFF181926
-            override val wash: Long = 0xFF584E76
-            override val error: Long = 0xFFED8796
-            override val success: Long = 0xFFA6DA95
-            override val warning: Long = 0xFFEED49F
-            override val accentVideo: Long = 0xFF7DC4E4
-            override val accentMusic: Long = 0xFF8BD5CA
-            override val accentPodcast: Long = 0xFFF5BDE6
-            override val accentComics: Long = 0xFFA6DA95
-        }
-    }
-
-    /** Catppuccin Frappe — Catppuccin Frappe: the least vibrant of the dark flavours, a muted aesthetic. */
-    object CatppuccinFrappe {
-        object Dark : Mode {
-            override val bg: Long = 0xFF303446
-            override val surface: Long = 0xFF484C62
-            override val raised: Long = 0xFF555A71
-            override val line: Long = 0xFF9299B8
-            override val text: Long = 0xFFC6D0F5
-            override val muted: Long = 0xFFCDD4EC
-            override val accent: Long = 0xFFCA9EE6
-            override val accentInk: Long = 0xFF232634
-            override val wash: Long = 0xFF615679
-            override val error: Long = 0xFFE78284
-            override val success: Long = 0xFFA6D189
-            override val warning: Long = 0xFFE5C890
-            override val accentVideo: Long = 0xFF85C1DC
-            override val accentMusic: Long = 0xFF81C8BE
-            override val accentPodcast: Long = 0xFFF4B8E4
-            override val accentComics: Long = 0xFFA6D189
-        }
-    }
-
-    /** Catppuccin Latte — Catppuccin Latte: the light flavour, inverting Catppuccin's dark themes. Light mode only — Latte has no dark variant. */
-    object CatppuccinLatte {
+    /** Latte — Latte: Catppuccin's light flavour — soft cream paper with muted mauve and rose. Light mode only. */
+    object Latte {
         object Light : Mode {
             override val bg: Long = 0xFFE8EBF0
             override val surface: Long = 0xFFEFF1F5

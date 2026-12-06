@@ -4,7 +4,7 @@
 // had been picked, because `useTheme` was only ever called once at the app root with no storage underneath it.
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { defaultTheme, type CanonicalTheme } from "../../lib/tokenMeta";
+import { defaultTheme, paletteAliases, canonicalThemes, type CanonicalTheme } from "../../lib/tokenMeta";
 import { resolveMode, type ThemeMode } from "../../lib/useTheme";
 
 const STORAGE_KEY = "mochil:theme";
@@ -12,6 +12,16 @@ const STORAGE_KEY = "mochil:theme";
 interface StoredTheme {
   palette: CanonicalTheme;
   mode: ThemeMode;
+}
+
+/** Resolve a stored palette id to one the app still ships. A pick saved before a theme was retired (or renamed) is
+    not a valid `[data-palette]`, and the failure is silent and total: every `var()` falls back, so the app renders
+    with no colours rather than a wrong theme. `paletteAliases` is the generated list of retired ids; anything else
+    unknown is treated as no pick at all and the default applies. */
+export function resolvePalette(stored: string | undefined): CanonicalTheme | undefined {
+  if (stored === undefined) return undefined;
+  if ((canonicalThemes as readonly string[]).includes(stored)) return stored as CanonicalTheme;
+  return paletteAliases[stored];
 }
 
 function readStored(): StoredTheme | undefined {
@@ -34,12 +44,12 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const stored = readStored();
-  const [palette, setPalette] = useState<CanonicalTheme>(stored?.palette ?? defaultTheme);
+  const [palette, setPalette] = useState<CanonicalTheme>(resolvePalette(stored?.palette) ?? defaultTheme);
   const [mode, setMode] = useState<ThemeMode>(stored?.mode ?? "dark");
 
-  // Derived, not corrected afterwards in an effect. A flavour that lacks the current mode (Catppuccin Latte ships
-  // light only) would otherwise be rendered in a mode it has no colours for, and the picker would show a mode the
-  // page was not using. Resolving it during render keeps the two in step by construction — the effect that called
+  // Derived, not corrected afterwards in an effect. A flavour that lacks the current mode (Latte ships light only,
+  // Mocha dark only) would otherwise be rendered in a mode it has no colours for, and the picker would show a mode
+  // the page was not using. Resolving it during render keeps the two in step by construction — the effect that called
   // setMode did the same job one frame late, and React rejects that shape outright now.
   const mounted = resolveMode(palette, mode);
 

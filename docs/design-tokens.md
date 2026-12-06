@@ -42,27 +42,15 @@ Sunset key lights over a plum night — indigo sky, pink horizon, peach accent. 
 - **Dark:** bg=#2b1e3a, surface=#36274b, raised=#453563, line=#7e6b9c, text=#fbf3ef, muted=#dcc9de, accent=#f9b78a, accentInk=#2b1e3a, wash=#5e4c8a, error=#ff9a9a, success=#7fdcae, warning=#f6c86a, accentVideo=#a99ced, accentMusic=#7fdcae, accentPodcast=#f39cc0, accentComics=#f2d97e
 - **Light:** bg=#f7e9e6, surface=#fffdfb, raised=#f1dfe3, line=#97657f, text=#2b1e3a, muted=#63485f, accent=#a82f58, accentInk=#fff6f2, wash=#f6d6dd, error=#a3243f, success=#1e7a52, warning=#8a5a00, accentVideo=#5b3fa8, accentMusic=#1e7a52, accentPodcast=#a8305f, accentComics=#7a6a12
 
-### Catppuccin Mocha (`catppuccin-mocha`)
+### Mocha (`mocha`)
 
-Catppuccin's darkest flavour, the original: a cosy near-black ground with pastel mauve accents. Hue-family-preserving retune of the official Mocha palette.
+Mocha: Catppuccin's original dark flavour — a cosy near-black ground with pastel mauve accents.
 
 - **Dark:** bg=#1e1e2e, surface=#3f4153, raised=#4f5165, line=#868ca4, text=#cdd6f4, muted=#c1c7da, accent=#cba6f7, accentInk=#11111b, wash=#554a6e, error=#f38ba8, success=#a6e3a1, warning=#f9e2af, accentVideo=#74c7ec, accentMusic=#94e2d5, accentPodcast=#f5c2e7, accentComics=#a6e3a1
 
-### Catppuccin Macchiato (`catppuccin-macchiato`)
+### Latte (`latte`)
 
-Catppuccin Macchiato: medium contrast, gentle colours, a softer alternative to Mocha.
-
-- **Dark:** bg=#24273a, surface=#41455a, raised=#50556b, line=#8a90ac, text=#cad3f5, muted=#c6cce1, accent=#c6a0f6, accentInk=#181926, wash=#584e76, error=#ed8796, success=#a6da95, warning=#eed49f, accentVideo=#7dc4e4, accentMusic=#8bd5ca, accentPodcast=#f5bde6, accentComics=#a6da95
-
-### Catppuccin Frappe (`catppuccin-frappe`)
-
-Catppuccin Frappe: the least vibrant of the dark flavours, a muted aesthetic.
-
-- **Dark:** bg=#303446, surface=#484c62, raised=#555a71, line=#9299b8, text=#c6d0f5, muted=#cdd4ec, accent=#ca9ee6, accentInk=#232634, wash=#615679, error=#e78284, success=#a6d189, warning=#e5c890, accentVideo=#85c1dc, accentMusic=#81c8be, accentPodcast=#f4b8e4, accentComics=#a6d189
-
-### Catppuccin Latte (`catppuccin-latte`)
-
-Catppuccin Latte: the light flavour, inverting Catppuccin's dark themes. Light mode only — Latte has no dark variant.
+Latte: Catppuccin's light flavour — soft cream paper with muted mauve and rose. Light mode only.
 
 - **Light:** bg=#e8ebf0, surface=#eff1f5, raised=#dcdfe6, line=#838599, text=#4c4f69, muted=#5f6076, accent=#8839ef, accentInk=#ffffff, wash=#dcd0f4, error=#d20f39, success=#378a25, warning=#aa6c16, accentVideo=#1e66f5, accentMusic=#179097, accentPodcast=#c061a6, accentComics=#3b9428
 
@@ -89,3 +77,7 @@ lands on `mochil`.
 - `ember` → `mochil`
 - `rosewood` → `mochil`
 - `ubuntu` → `mochil`
+- `catppuccin-mocha` → `mocha`
+- `catppuccin-latte` → `latte`
+- `catppuccin-macchiato` → `mocha`
+- `catppuccin-frappe` → `mocha`

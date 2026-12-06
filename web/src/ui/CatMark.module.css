@@ -1,0 +1,20 @@
+/* The Mochi brand mark. A mask, so the shape is painted with `background` (inheriting the palette's text colour)
+   instead of the SVG's own fill — see CatMark.tsx for why. The SVG is the single source of the artwork, shared with
+   the favicon, the PWA icon set and the Android launcher icons. */
+.mark {
+  display: block;
+  flex: none;
+  background: currentcolor;
+  mask-image: url("/cat-mark.svg");
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+
+  /* Chrome for Android still needs the prefixed forms; the standard ones above are the contract. */
+  /* stylelint-disable property-no-vendor-prefix -- WebView on Android 12 and older ignores unprefixed mask */
+  -webkit-mask-image: url("/cat-mark.svg");
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  /* stylelint-enable property-no-vendor-prefix */
+}

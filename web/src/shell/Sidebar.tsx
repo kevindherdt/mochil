@@ -10,6 +10,7 @@ import { navPlaces } from "./places";
 import { useEditorEnabled } from "../lib/useModules";
 import { useLibraries, browsableShelves, activeShelfId } from "../features/library/useLibraries";
 import { libraryIcon } from "../features/library/kinds";
+import { CatMark } from "../ui/CatMark";
 import styles from "./Sidebar.module.css";
 
 export function Sidebar({ hermes = false }: { hermes?: boolean }) {
@@ -30,8 +31,11 @@ export function Sidebar({ hermes = false }: { hermes?: boolean }) {
           nothing anchoring the column. It is a link home, which is also the one affordance a desktop nav is
           expected to have and did not: there was no way back to the library from the sidebar itself. */}
       <Link to="/" className={styles.brand}>
+        {/* The brand mark is Mochi herself — a fluffy cat head, inline so it inherits `currentColor` and therefore
+            the active palette. It was a 🐴 emoji here, which the OS rendered in its own colour so it could not
+            follow the theme at all; the app is named after a white British shorthair, so a horse was doubly wrong. */}
         <span className={styles.brandMark} aria-hidden="true">
-          🐴
+          <CatMark />
         </span>
         <span className={styles.brandName}>Mochil</span>
       </Link>
