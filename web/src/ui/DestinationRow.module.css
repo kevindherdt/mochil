@@ -1,0 +1,64 @@
+/* DestinationRow — one line per place: a glyph, a name, a line saying what is behind it, and a chevron.
+   Tokens only (L3). */
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-16);
+  padding: var(--space-12);
+  border-radius: var(--radius-8);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--duration-fast) var(--ease);
+}
+
+.row:hover {
+  background: var(--color-surface);
+}
+
+.row:focus-visible {
+  outline: var(--chrome-ring) solid var(--color-accent);
+  outline-offset: calc(var(--chrome-ring) * -1);
+}
+
+/* The glyph sits in a fixed 32px column so names line up in one edge whether the icon is wide or narrow. */
+.glyph {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-8);
+  background: var(--color-raised);
+  color: var(--color-accent);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--font-size-13);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Full muted, not muted at 60%: the chevron says "this row opens something" and it was the first thing to vanish
+   in a dark palette. Same colour as the description beside it, so the two read as one weight of secondary ink. */
+.chevron {
+  color: var(--color-muted);
+}
+
+/* Two lines at most: a description that wraps to three pushes the row past a comfortable touch height and makes
+   twelve of them a wall. */
+.description {
+  font-size: var(--font-size-12);
+  color: var(--color-muted);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

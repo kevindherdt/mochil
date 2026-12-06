@@ -25,6 +25,17 @@
   line-height: 1.2;
 }
 
+/* A section label: the rank above a group of rows has to be legible as rank, and a 13px card title set 3px larger
+   than the row names beneath it does not read as one — it reads as another row. Uppercase, muted and tracked gives
+   the label its own voice, and it is the same treatment the sidebar group, the menu sections and the task list use,
+   so a group label looks the same wherever it appears. */
+.eyebrow {
+  color: var(--color-muted);
+  font-size: var(--font-size-10);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 /* A heading that has to share a row with a control: a shelf name can be one word or six, and an auto-width h1 pushed
    whatever sat beside it along as it changed. Truncating here keeps the neighbour where it is. */
 .truncate {

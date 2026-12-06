@@ -36,3 +36,4 @@ export * from "./MiniPlayerBar";
 export * from "./PlaybackControls";
 export * from "./Switch";
 export * from "./Composer";
+export * from "./DestinationRow";
