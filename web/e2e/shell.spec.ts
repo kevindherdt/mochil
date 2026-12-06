@@ -148,4 +148,24 @@ test.describe("phone shell", () => {
     // up by hiddenBottom, which must stay 0 whenever offsetTop > 0.
     expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(120 + 544);
   });
+
+  // Root cause this guards: SearchField defaulted autoFocus to true, which was right when the header mounted it
+  // only after the search button was pressed. Once the field became always-on, that default meant every library
+  // screen grabbed focus on arrival — on a phone the keyboard opened with nothing tapped (reported live, 6 Dec
+  // 2026, arriving at a library from Discover). `activeElement` is the symptom; the keyboard is its consequence.
+  test("arriving at a library does not focus the search field", async ({ page }) => {
+    await signedIn(page);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).not.toBe("search");
+
+    // Not just the first paint: switching libraries keeps the same screen mounted, and that path must not focus
+    // it either. The field is present the whole time, so this would catch a focus effect as well as autoFocus.
+    const other = fixture<{ id: string; name: string }[]>("libraries").find((library) => library.id !== "books");
+    await page.goto(`/library?lib=${other?.id ?? "books"}`);
+    await expect(page.getByRole("searchbox")).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).not.toBe("search");
+
+    // And it must still be usable: clicking it focuses it, or the fix would have broken search instead.
+    await page.getByRole("searchbox").click();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("type"))).toBe("search");
+  });
 });
