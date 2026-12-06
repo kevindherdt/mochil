@@ -3,6 +3,7 @@
    bar must not grow the app's vertical chrome any further, so it stays exactly as tall as its content needs —
    cover, two lines of text and a thin progress line, nothing padded out for its own sake. */
 .bar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-8);
@@ -35,6 +36,7 @@
 .text {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
   gap: var(--space-4);
 }
@@ -56,7 +58,15 @@
   text-overflow: ellipsis;
 }
 
+/* The hairline runs the full width of the bar, pinned to its bottom edge, instead of sitting between the title
+   and the controls. As a flex child of .open it was a column of the row — it took 501 of the button's 668 px and
+   squeezed the title into the 119 px that was left, so every track name longer than "Cutting" was ellipsised
+   with two-thirds of the bar empty (reported 6 Dec: playing a song "shows like this instead of the actual
+   song"). Out of flow, the title gets the whole row and the line reads as the bar's own edge, which is what the
+   mock-up draws. */
 .progress {
+  position: absolute;
+  inset: auto 0 0;
   width: 100%;
   height: 2px;
   background: var(--color-line);
