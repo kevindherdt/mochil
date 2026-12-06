@@ -32,8 +32,8 @@ export const themeLabels: Record<CanonicalTheme, string> = {
   "latte": "Latte",
   "eink": "E-ink",
 };
-// Which modes each palette actually defines. Catppuccin ships one light and three dark flavours, so the switcher
-// must not offer "Light" for a theme that has no light variant — that would show the same colours twice.
+// Which modes each palette actually defines. Mocha is dark-only and Latte is light-only, so the switcher must not
+// offer a mode a palette has no colours for — that would paint the same thing twice and look like a broken control.
 export const themeModes: Record<CanonicalTheme, ThemeMode[]> = {
   "mochil": ["dark", "light"],
   "kiln": ["dark", "light"],

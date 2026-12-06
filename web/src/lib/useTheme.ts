@@ -7,10 +7,9 @@
 import { useEffect, useState } from "react";
 import { defaultTheme, themeModes, type CanonicalTheme } from "./tokenMeta";
 
-/** A palette is not guaranteed to define both modes: Catppuccin ships one light flavour (Latte) and three dark ones
-    (Frappe, Macchiato, Mocha), so asking for "light" while a dark-only flavour is selected would show the same
-    colours as dark and make the Mode control look broken. This resolves the requested mode to one the palette
-    actually has, preferring the request when it is valid. */
+/** A palette is not guaranteed to define both modes: Mocha is dark-only and Latte is light-only, so asking for
+    "light" while Mocha is selected would show the same colours as dark and make the Mode control look broken.
+    This resolves the requested mode to one the palette actually has, preferring the request when it is valid. */
 export function resolveMode(palette: CanonicalTheme, mode: ThemeMode): ThemeMode {
   const available = themeModes[palette] ?? ["dark", "light"];
   return available.includes(mode) ? mode : (available[0] ?? "dark");

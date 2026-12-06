@@ -119,7 +119,30 @@ const railCard = (width: number, step: Step) =>
 
 const stepAt = (list: Step[], width: number) => list.filter((step) => width >= step.min).pop()!;
 
+/** Selectors minted inside any `@container` block — i.e. rules that only apply to some other element's width. */
+function queriedSelectors(css: string): string[] {
+  return blocks(css).flatMap(({ from, to }) => [
+    ...css.slice(from, to).matchAll(/(\.[A-Za-z][\w-]*)(?:\s|,|\{|:)/g),
+  ]).map((m) => m[1] as string);
+}
+
 describe("rail cards match grid cards", () => {
+  // The numbers below can all be right while the feature is broken, and that is exactly what happened: `.rail` held
+  // `container-type` AND was the element the `@container` blocks styled. An element cannot query its own size, so
+  // every step past the phone one was dead — cards were computed against 24px gutters while `gap` stayed 12px, and the
+  // peek grew to 76px. The ladder parsed clean the whole time. So the structure is asserted, not just the arithmetic:
+  // the query container must be a different element from the ones the queries size.
+  it("puts the container query subject on a wrapper, not on the element it styles", () => {
+    const containerSelectors = [...railCss.matchAll(/(\.[A-Za-z][\w-]*)\s*\{[^}]*container-type:\s*inline-size/g)]
+      .map((m) => m[1] as string);
+    expect(containerSelectors.length).toBeGreaterThan(0);
+
+    const queried = queriedSelectors(railCss);
+    for (const sel of containerSelectors) {
+      expect(queried, `${sel} declares container-type and is also styled inside an @container block, so those rules can never match`).not.toContain(sel);
+    }
+  });
+
   it("parses the grid's ladder", () => {
     expect(gridSteps.length).toBeGreaterThan(8);
   });

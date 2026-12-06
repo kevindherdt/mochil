@@ -11,16 +11,30 @@
    derived from the container the way the grid derives its columns. `tests/ui/rail-ladder.test.ts` parses both files and
    fails the moment one is edited without the other.
 
-   The one deliberate difference is `--rail-peek`. A rail is a scroll container with no arrows and a hidden scrollbar,
-   so the only sign that more exists is a sliver of the next card — and a row that happened to fit exactly would read
-   as a finished grid. Each card is therefore `(100% - N * gap - peek) / N`: with N cards and N gutters the (N+1)th
-   card starts at `100% - peek`, so exactly the peek shows at every width. Two traps here, both hit while writing it:
-   `N - 1` gutters cancels the peek against the extra gap so nothing peeks at all, and a 24px peek costs a phone ~10%
-   of a card's width. Hence N gutters and one `--space-16` sliver (worst case 9.1% narrower than the grid at a 320px
-   phone, 2–4% on a desktop).
+   `.frame` exists for one reason: an element cannot query its own size. Put `container-type` on the scroller and every
+   `@container` rule below silently stops matching, because the only elements they could style are the scroller itself
+   and its descendants — and the scroller has no size to query until its contents have one. That is not hypothetical:
+   it shipped for an afternoon, with the card width computed against 24px gutters while the real `gap` stayed 12px, so
+   the peek ballooned to 76px and the ladder was dead from 760px up. MediaGrid splits the same way (`.grid` wraps
+   `.inner`); this is the same shape, and the ladder test now fails if the two collapse back into one element.
+
+   The one deliberate difference from the grid is `--rail-peek`. A rail is a scroll container with no arrows and a
+   hidden scrollbar, so the only sign that more exists is a sliver of the next card — and a row that happened to fit
+   exactly would read as a finished grid. Each card is therefore `(100% - N * gap - peek) / N`: with N cards and N
+   gutters the (N+1)th card starts at `100% - peek`, so exactly the peek shows at every width. Two traps here, both hit
+   while writing it: `N - 1` gutters cancels the peek against the extra gap so nothing peeks at all, and a 24px peek
+   costs a phone ~10% of a card's width. Hence N gutters and one `--space-16` sliver (worst case 9.1% narrower than the
+   grid at a 320px phone, 2–4% on a desktop).
 
    Container queries, not @media (L7): a rail must respond to the width of whatever panel it is dropped into. Tokens
    only (L3). */
+
+/* The query container. It carries no layout of its own beyond filling the panel, so the scroller below is free to be
+   sized by rules that read this width. */
+.frame {
+  container-type: inline-size;
+}
+
 .rail {
   --rail-peek: var(--space-16);
 
@@ -30,7 +44,6 @@
   overflow-x: auto;
   scrollbar-width: none;
   padding-bottom: var(--space-4);
-  container-type: inline-size;
 
   /* The row runs to the screen edge and the peeking card fades rather than being sliced mid-cover. */
   /* stylelint-disable-next-line property-no-vendor-prefix -- Chrome for Android still paints only the prefixed form */
