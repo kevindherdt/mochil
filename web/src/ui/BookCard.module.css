@@ -98,16 +98,16 @@
   gap: var(--space-4);
 
   /* Every card in a row keeps the same text-block height (title clamped to 2 lines + author) so the author line
-     lands on one line across the row. */
+   lands on one line across the row. */
   min-height: 3.9em;
 }
 
+/* Serif, and one step up (14) — the same step PlaybackSettingsSheet uses for the one title it sets. A card's title
+   is the only piece of the book's own writing on the card, so it is the one place the reading face belongs; the
+   author line beneath it stays in the UI face at 11px, which is what makes the title look set rather than typed.
+   Newsreader is loaded already (font-display: swap), so this costs no new request. */
 .title {
   margin: 0;
-  /* Serif, and one step up (14) — the same step PlaybackSettingsSheet uses for the one title it sets. A card's title
-     is the only piece of the book's own writing on the card, so it is the one place the reading face belongs; the
-     author line beneath it stays in the UI face at 11px, which is what makes the title look set rather than typed.
-     Newsreader is loaded already (font-display: swap), so this costs no new request. */
   font-family: var(--font-display);
   color: var(--color-text);
   font-size: var(--font-size-14);

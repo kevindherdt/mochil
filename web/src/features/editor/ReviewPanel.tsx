@@ -183,7 +183,7 @@ export function ReviewPanel({
   if (changes.length === 0) {
     return (
       <div style={{ border: "1px solid var(--color-line)", borderRadius: "var(--radius-12)", padding: "var(--space-16)" }}>
-        <Heading size="16">Nothing would change</Heading>
+        <Heading>Nothing would change</Heading>
       </div>
     );
   }
@@ -193,7 +193,7 @@ export function ReviewPanel({
       <Stack gap={12}>
         <Inline justify="space-between" align="center" wrap gap={8}>
           <Stack gap={4}>
-            <Heading size="16">
+            <Heading>
               {changes.length} change{changes.length === 1 ? "" : "s"} in {order.length} book{order.length === 1 ? "" : "s"}
             </Heading>
             <Text size="11" muted>

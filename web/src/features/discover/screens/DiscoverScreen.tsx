@@ -48,7 +48,7 @@ export function DiscoverScreen() {
         ) : (
           <>
             <Stack gap={12}>
-              <Heading level={2} size="16">Continue reading</Heading>
+              <Heading level={2}>Continue reading</Heading>
               <Async
                 query={continuing}
                 empty={(items) => items.length === 0}
@@ -76,7 +76,7 @@ export function DiscoverScreen() {
             </Stack>
 
             <Stack gap={12}>
-              <Heading level={2} size="16">Continue listening</Heading>
+              <Heading level={2}>Continue listening</Heading>
               <Async
                 query={listening}
                 empty={(items) => items.length === 0}
@@ -137,7 +137,7 @@ export function DiscoverScreen() {
             </Stack>
 
             <Stack gap={12}>
-              <Heading level={2} size="16">Continue watching</Heading>
+              <Heading level={2}>Continue watching</Heading>
               <Async
                 query={watching}
                 empty={(items) => items.length === 0}
@@ -165,7 +165,7 @@ export function DiscoverScreen() {
             </Stack>
 
             <Stack gap={12}>
-              <Heading level={2} size="16">Recently added</Heading>
+              <Heading level={2}>Recently added</Heading>
               <Async
                 query={recent}
                 empty={(items) => items.length === 0}

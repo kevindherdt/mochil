@@ -78,7 +78,7 @@ export function BookDetailScreen() {
                   />
                 </div>
                 <Stack gap={4}>
-                  <Heading size="22">{book.title}</Heading>
+                  <Heading level={1}>{book.title}</Heading>
                   <Text muted>
                     {book.authors.length === 0 ? (
                       "Unknown author"

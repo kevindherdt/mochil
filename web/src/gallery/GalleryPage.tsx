@@ -81,7 +81,7 @@ export function GalleryPage() {
     <div style={{ minHeight: "100vh", background: "var(--color-bg)" }}>
       <Page>
         <Stack gap={24}>
-          <Heading level={1} size="26">Gallery</Heading>
+          <Heading level={1}>Gallery</Heading>
           <Text muted>
             Every primitive, every theme, both viewports (plan §4.4). This is the living contract — a design
             change shows its diff here before it ships anywhere else.
@@ -108,7 +108,7 @@ export function GalleryPage() {
           </Inline>
 
           <section data-gallery-section="colors">
-            <Heading size="18">Colour roles</Heading>
+            <Heading level={2}>Colour roles</Heading>
             <Inline gap={16} wrap>
               {ROLES.map((role) => (
                 <Swatch key={role} role={role} />
@@ -117,7 +117,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="scale">
-            <Heading size="18">Type scale</Heading>
+            <Heading level={2}>Type scale</Heading>
             <Stack gap={4}>
               {fontSizeKeys.map((size) => (
                 <Text key={size} size={size}>{size}px — The quick brown fox jumps over the lazy dog</Text>
@@ -126,7 +126,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="radius">
-            <Heading size="18">Radius scale</Heading>
+            <Heading level={2}>Radius scale</Heading>
             <Inline gap={12} wrap>
               {radiusKeys.map((r) => (
                 <div
@@ -149,7 +149,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="space">
-            <Heading size="18">Space scale</Heading>
+            <Heading level={2}>Space scale</Heading>
             <Stack gap={8}>
               {spaceKeys.map((s) => (
                 <Inline key={s} gap={8}>
@@ -161,7 +161,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="buttons">
-            <Heading size="18">Button</Heading>
+            <Heading level={2}>Button</Heading>
             <Inline gap={8}>
               <Button variant="primary">Primary</Button>
               <Button variant="secondary">Secondary</Button>
@@ -170,7 +170,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="textfield">
-            <Heading size="18">TextField</Heading>
+            <Heading level={2}>TextField</Heading>
             <div style={{ maxWidth: "280px" }}>
               <Stack gap={12}>
                 <TextField label="Username" autoComplete="username" />
@@ -180,7 +180,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="pillrow">
-            <Heading size="18">PillRow — library switcher (ui-overhaul-plan.md §4)</Heading>
+            <Heading level={2}>PillRow — library switcher (ui-overhaul-plan.md §4)</Heading>
             <PillRow
               items={pillItems}
               activeId={activePill}
@@ -209,12 +209,12 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="filterchips">
-            <Heading size="18">FilterChips — status filter (ui-overhaul-plan.md §6)</Heading>
+            <Heading level={2}>FilterChips — status filter (ui-overhaul-plan.md §6)</Heading>
             <FilterChips items={chipItems} activeId={activeChip} onSelect={setActiveChip} />
           </section>
 
           <section data-gallery-section="select">
-            <Heading size="18">Menu — compact icon trigger for browse-by (pinned at the pill row's end)</Heading>
+            <Heading level={2}>Menu — compact icon trigger for browse-by (pinned at the pill row's end)</Heading>
             <PillRow
               items={pillItems}
               activeId={activePill}
@@ -224,7 +224,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="switch">
-            <Heading size="18">Switch — Settings → Modules (one switch per module, options inside a card)</Heading>
+            <Heading level={2}>Switch — Settings → Modules (one switch per module, options inside a card)</Heading>
             <Inline gap={16} wrap>
               <Switch checked={switchOn} onChange={setSwitchOn} label="Example module" />
               <Switch checked={false} onChange={() => {}} label="Example module, off" />
@@ -233,7 +233,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="groupcard">
-            <Heading size="18">GroupCard — Series / Authors browse lists</Heading>
+            <Heading level={2}>GroupCard — Series / Authors browse lists</Heading>
             <MediaGrid>
               <GroupCard name="Ancient Egypt" count={7} coverUrl={placeholderCover("Ancient Egypt", 35)} kindIcon={Layers} />
               <GroupCard name="Arcane Ascension" count={3} coverUrl={placeholderCover("Arcane Ascension", 265)} kindIcon={Layers} />
@@ -242,7 +242,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="card">
-            <Heading size="18">Card</Heading>
+            <Heading level={2}>Card</Heading>
             <Card>
               <Text>A card is the surface container — background, hairline border, radius and a shadow step,
                 all from tokens.</Text>
@@ -250,7 +250,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="skeleton">
-            <Heading size="18">Skeleton</Heading>
+            <Heading level={2}>Skeleton</Heading>
             <Stack gap={8}>
               <Skeleton />
               <Skeleton width="60%" />
@@ -258,7 +258,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="states">
-            <Heading size="18">Empty / error state</Heading>
+            <Heading level={2}>Empty / error state</Heading>
             <Stack gap={12}>
               <EmptyState message="No books in this library yet." action={{ label: "Add a library", onClick: () => {} }} />
               <ErrorState onRetry={() => {}} />
@@ -266,7 +266,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="async">
-            <Heading size="18">Async (loading / error / empty / loaded)</Heading>
+            <Heading level={2}>Async (loading / error / empty / loaded)</Heading>
             <Stack gap={8}>
               <Inline gap={8}>
                 {(["loading", "error", "empty", "loaded"] as const).map((s) => (
@@ -288,7 +288,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="media-grid-books">
-            <Heading size="18">MediaGrid — BookCard (shared by books/audiobooks/light novels/Storyteller)</Heading>
+            <Heading level={2}>MediaGrid — BookCard (shared by books/audiobooks/light novels/Storyteller)</Heading>
             <Text size="12" muted>No tag pill — the kind is a glyph on the cover (Kevin, 22 Nov).</Text>
             <MediaGrid>
               <BookCard
@@ -328,7 +328,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="media-grid-video">
-            <Heading size="18">MediaGrid — VideoCard (shared by Movies/TV)</Heading>
+            <Heading level={2}>MediaGrid — VideoCard (shared by Movies/TV)</Heading>
             <MediaGrid>
               <VideoCard
                 title="Blade Runner 2049"
@@ -357,7 +357,7 @@ export function GalleryPage() {
           </section>
 
           <section data-gallery-section="media-grid-music">
-            <Heading size="18">MediaGrid — MusicCard (deliberately different: square, no progress chrome)</Heading>
+            <Heading level={2}>MediaGrid — MusicCard (deliberately different: square, no progress chrome)</Heading>
             <MediaGrid>
               <MusicCard title="Oh!" artist="Girls' Generation" coverUrl={placeholderCover("Oh!", 330)} formatLabel="FLAC" kindIcon={Music2} />
               <MusicCard title="Mega Drive" artist="Lazerhawk" coverUrl={placeholderCover("Mega Drive", 290)} kindIcon={Music2} />

@@ -66,7 +66,7 @@ export function PlaylistsList({ onOpen }: { onOpen: (name: string) => void }) {
       {/* Playlists had no page title at all — the screen opened on a "New playlist" button, so nothing on the page
           said what you were looking at. The heading is real (visible) here: unlike a shelf, this page has no
           artwork grid to name it. */}
-      <Heading level={1} size="22">
+      <Heading level={1}>
         Playlists
       </Heading>
       <Inline gap={8} align="center">

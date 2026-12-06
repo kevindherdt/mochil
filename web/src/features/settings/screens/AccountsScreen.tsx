@@ -76,7 +76,7 @@ function AccountsBody({ isAdministrator }: { isAdministrator: boolean }) {
         {creating ? (
           <Card>
             <Stack gap={12}>
-              <Heading level={2} size="16">New account</Heading>
+              <Heading level={2}>New account</Heading>
               <TextField
                 label="Username"
                 value={username}

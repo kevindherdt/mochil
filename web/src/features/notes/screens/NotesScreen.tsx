@@ -86,7 +86,7 @@ export function NotesScreen() {
     return (
       <Page>
         <Stack gap={16}>
-          <Heading level={1} size="18">Notes</Heading>
+          <Heading level={1}>Notes</Heading>
           <EmptyState message="No vault library is set up on this server. Add one in Settings → Libraries — a folder of markdown files, which is what an Obsidian vault is." />
         </Stack>
       </Page>
@@ -377,7 +377,7 @@ function NotesScreenBody({ library }: { library: string }) {
         <div style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--color-bg)", paddingBottom: "var(--space-8)" }}>
           <Inline justify="space-between" align="center">
             <Stack gap={4}>
-              <Heading size="18">{heading}</Heading>
+              <Heading>{heading}</Heading>
               <Text size="12" muted>
                 {location}
                 {dirty && !isNew ? " · unsaved changes" : ""}
@@ -502,7 +502,7 @@ function NotesScreenBody({ library }: { library: string }) {
   const explorer = (
     <Stack gap={12}>
       <Inline justify="space-between" align="center">
-        <Heading level={1} size="18">Notes</Heading>
+        <Heading level={1}>Notes</Heading>
         <Inline gap={4}>
           <IconButton
             icon={FolderPlus}
@@ -515,7 +515,7 @@ function NotesScreenBody({ library }: { library: string }) {
           </Button>
         </Inline>
       </Inline>
-      <SearchField value={search} onChange={setSearch} placeholder="Search notes" autoFocus={false} />
+      <SearchField value={search} onChange={setSearch} placeholder="Search notes" />
       {creatingFolder !== null && (
         <Stack gap={8}>
           <TextField

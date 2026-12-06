@@ -925,7 +925,7 @@ export function EditorScreen() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-12)" }}>
           <Inline gap={12} align="center" wrap>
             <span title="Arrow keys move · Enter edits a cell · Space selects · Shift-click for a range">
-              <Heading level={1} size="22">Metadata editor</Heading>
+              <Heading level={1}>Metadata editor</Heading>
             </span>
             {calibreOwned && (
               <span
@@ -1300,7 +1300,7 @@ export function EditorScreen() {
                   <div style={{ borderTop: "1px solid var(--color-line)", paddingTop: "var(--space-16)" }}>
                     <Stack gap={12}>
                       <Inline gap={8} align="center" wrap>
-                        <Heading size="16">{focus.title}</Heading>
+                        <Heading>{focus.title}</Heading>
                         {!calibreOwned && (
                           // The one place a wrong match can be argued with: the ranked candidates, and the words that
                           // were searched. Nothing here writes; choosing stages, and the review panel shows the diff.

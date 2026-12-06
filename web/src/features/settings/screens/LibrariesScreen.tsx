@@ -356,7 +356,7 @@ function LibrariesBody({ isAdministrator }: { isAdministrator: boolean }) {
       ) : (
         <Card>
           <Stack gap={12}>
-            <Heading level={2} size="16">Add a library</Heading>
+            <Heading level={2}>Add a library</Heading>
 
             {chosenPath === undefined ? (
               <FolderBrowser

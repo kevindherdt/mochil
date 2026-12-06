@@ -66,7 +66,7 @@ function PlaybackBody({ isAdministrator }: { isAdministrator: boolean }) {
             <Stack gap={16}>
               <Card>
                 <Stack gap={12}>
-                  <Heading level={2} size="16">Quality</Heading>
+                  <Heading level={2}>Quality</Heading>
                   <Stack gap={8}>
                     <Text size="13" muted>On Wi-Fi</Text>
                     <PillRow
@@ -95,7 +95,7 @@ function PlaybackBody({ isAdministrator }: { isAdministrator: boolean }) {
 
               <Card>
                 <Stack gap={12}>
-                  <Heading level={2} size="16">Languages</Heading>
+                  <Heading level={2}>Languages</Heading>
                   <TextField
                     label="Audio language"
                     value={current.audioLanguage}

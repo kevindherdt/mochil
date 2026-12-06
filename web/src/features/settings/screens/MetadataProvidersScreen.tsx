@@ -53,7 +53,7 @@ function ProvidersBody({ isAdministrator }: { isAdministrator: boolean }) {
           <Stack gap={16}>
             <Card>
               <Stack gap={12}>
-                <Heading level={2} size="16">Hardcover</Heading>
+                <Heading level={2}>Hardcover</Heading>
                 <Text size="13" muted>
                   {value.hardcoverConfigured
                     ? "A token is saved. Enter a new one to replace it."
@@ -73,7 +73,7 @@ function ProvidersBody({ isAdministrator }: { isAdministrator: boolean }) {
 
             <Card>
               <Stack gap={12}>
-                <Heading level={2} size="16">TMDB</Heading>
+                <Heading level={2}>TMDB</Heading>
                 <Text size="13" muted>
                   {value.tmdbConfigured
                     ? "A token is saved. Enter a new one to replace it."

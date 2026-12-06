@@ -107,7 +107,7 @@ export function CopyPanel({
   return (
     <Card>
       <Stack gap={12}>
-        <Heading size="18" level={3}>
+        <Heading level={3}>
           Copy
         </Heading>
         {entries.length === 0 ? (

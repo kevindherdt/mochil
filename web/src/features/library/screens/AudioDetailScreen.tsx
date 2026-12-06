@@ -53,7 +53,7 @@ export function AudioDetailScreen() {
         <div style={{ display: "flex", alignItems: "center", gap: "var(--space-8)" }}>
           <IconButton icon={ArrowLeft} label="Back" onClick={() => router.history.back()} />
           <div style={{ flex: 1, textAlign: "center" }}>
-            <Heading size="16">Now Playing</Heading>
+            <Heading>Now Playing</Heading>
           </div>
           {/* Balances the back button's width so the title above sits in the true centre, not shifted right. */}
           <div style={{ width: "var(--space-32)", flexShrink: 0 }} aria-hidden="true" />
@@ -90,7 +90,7 @@ export function AudioDetailScreen() {
                   </div>
                 )}
                 <Stack gap={4} align="center">
-                  <Heading size="22">{title}</Heading>
+                  <Heading level={1}>{title}</Heading>
                   <Text muted>{subtitle}</Text>
                   {item.album !== undefined && item.album !== "" && (
                     <Text size="13" muted>{item.album}</Text>
@@ -130,7 +130,7 @@ export function AudioDetailScreen() {
                 {upNext.length > 0 && (
                   <div style={{ width: "100%" }}>
                   <Stack gap={8}>
-                    <Heading size="16">Up next</Heading>
+                    <Heading>Up next</Heading>
                     <div>
                       {upNext.map((queued, offset) => (
                         <button
@@ -171,7 +171,7 @@ export function AudioDetailScreen() {
                 {chapters.length > 0 && (
                   <Stack gap={8}>
                     <Inline justify="space-between" align="center">
-                      <Heading size="16">Chapters</Heading>
+                      <Heading>Chapters</Heading>
                       <Text size="11" muted>
                         {chapters.length}
                       </Text>
