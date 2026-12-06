@@ -69,7 +69,7 @@ function steps(css: string, pattern: RegExp): Step[] {
   const scope = blocks(css);
   const gapAt: Array<{ at: number; block: Block | undefined; value: number }> = [
     ...css.matchAll(/gap: var\((--space-(\d+))\)/g),
-  ].map((m) => ({ at: m.index ?? 0, block: blockAt(scope, m.index ?? 0), value: tokenPx(m[1]) }));
+  ].map((m) => ({ at: m.index ?? 0, block: blockAt(scope, m.index ?? 0), value: tokenPx(m[1] as string) }));
 
   const out: Step[] = [];
   for (const match of css.matchAll(pattern)) {
