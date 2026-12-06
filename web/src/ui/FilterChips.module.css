@@ -13,6 +13,9 @@
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
   flex-shrink: 0;
   height: var(--chrome-chip-height);
   padding: 0 var(--space-12);
@@ -29,6 +32,16 @@
     background-color var(--duration-fast) var(--ease),
     border-color var(--duration-fast) var(--ease),
     color var(--duration-fast) var(--ease);
+}
+
+/* The count is a second voice, not a second colour: smaller and lighter than the label so the words stay the
+   subject, but inheriting the chip's own colour so it passes contrast in every palette without a per-theme value.
+   Tabular figures keep "323 / 3 / 1,388" from shifting the label as the numbers change between tabs. */
+.count {
+  font-size: var(--font-size-11);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .chip:hover {

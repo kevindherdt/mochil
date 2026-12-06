@@ -73,6 +73,10 @@ const librarySearchSchema = z.object({
   layout: z.enum(["grid", "list"]).optional(),
   group: z.string().optional(),
   groupName: z.string().optional(),
+  /** The reading/listening filter on a shelf's tab row. Kept in the URL for the same reason `view` is: tapping a
+      tab is movement within the screen, and the back button has to be able to undo it. Validated against the
+      shelf's own chip ids in LibraryScreen — a value no tab on this shelf offers reads as "all". */
+  status: z.string().optional(),
 });
 
 const libraryRoute = createRoute({
