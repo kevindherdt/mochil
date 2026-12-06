@@ -148,3 +148,11 @@ version files that have to agree. Same page names the codex hook's matching defe
 printed "skipping" on every commit because the linter path was never configured. Both are
 now in the path people walk: the hook defaults to git config, and AGENTS.md gives the
 deploy order. Index 18 pages.
+
+**2026-12-06 — a decorative line took 501 px from the track title.** Added
+[[a-decorative-sibling-takes-space]]: the mini player's progress hairline was a flex child
+of the open button, so the text column shrank to 119 px of a 664 px bar and every track
+name was ellipsised with two thirds of the row empty — reported as "playing a song shows
+like this instead of the actual song". Out-of-flow line, `flex: 1` + `min-width: 0` on the
+text column, and an e2e test that measures the column instead of trusting a screenshot.
+Index 19 pages.
