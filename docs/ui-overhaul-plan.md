@@ -96,7 +96,9 @@ mouse and 1440px of width are a different medium. It is a different shell, not t
 - **Top of the content area:** the media-type tab row (`Books · Audiobooks · TV & Movies · Music · Manga`), one teal
   outlined pill for the active tab, and `search` + `filter` icons at the far right. Under it the filter pill row
   (`All · Movies · TV Series · Continue Watching · Anime` for a video shelf). **No page title and no item count** on
-  desktop — the opposite of the phone, which keeps both.
+  desktop — the opposite of the phone, which keeps both. *(Superseded 6 Dec 2026: shelves are navigation and live in
+  the sidebar; the library carries a visible title and counts live inside the filter labels. See
+  `docs/ui-shelf-navigation.md`.)*
 - **Grid:** 4 columns at this width, 16–24px gutters, 24px content padding, poster radius ~12. Card anatomy matches
   the phone: cover with bookmark top-right and a status badge on a bottom scrim (`4K HDR · Direct Play`), then title
   in white and one muted metadata line (`Movie · Sci-Fi`). No `⋯` on the artwork.
@@ -121,6 +123,9 @@ These settle every open question in the sheets. Where a sheet contradicts this l
 - **No page title, no item count.** Not on phone, not on desktop. The highlighted pill or the dock already says
   which shelf you are on; a heading that repeats it is clutter. The heading element stays in the DOM, visually
   hidden, so screen readers and the browser tab still name the shelf.
+  *(Reversed 6 Dec 2026 with Kevin's sign-off: with the shelves moved into the sidebar there is no highlighted pill
+  naming the shelf, so the heading becomes visible and carries the name. Item counts ride inside the filter labels
+  instead of a subtitle line. See `docs/ui-shelf-navigation.md`.)*
 - **Lyana's subtitle carries nothing.** No "Connected to …", no Whispersync, no invented brand names — that was
   a mock-up overreach, and a name we don't own is a licensing risk besides. The chat bar says *Lyana AI* and
   nothing else; her state shows only when it is genuinely wrong (model unreachable).

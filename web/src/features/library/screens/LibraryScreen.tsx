@@ -14,10 +14,11 @@
 //   video / podcasts                 → no browse modes, layout only       (nothing to group by yet)
 import { useEffect, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Page, Stack, Inline, Text, Heading, Button, PillRow, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
+import { Page, Stack, Inline, Text, Heading, Button, MediaGrid, MediaList, BookCard, GroupCard, Menu, IconButton, SearchField, FilterChips, Async } from "../../../ui";
 import { ScreenHeader } from "../../../shell/ScreenHeader";
 import { Layers, ListMusic, Search, Sparkles, UserRound, X } from "lucide-react";
-import { useLibraries } from "../useLibraries";
+import { useLibraries, browsableShelves, activeShelfId } from "../useLibraries";
+import { useShellVariant } from "../../../shell/ShellVariant";
 import { useBooks } from "../useBooks";
 import { MediaShelf } from "../MediaShelf";
 import { useGroups } from "../useGroups";
@@ -27,7 +28,7 @@ import { PodcastShows } from "../PodcastShows";
 import { CollectionBooks, CollectionsList } from "../CollectionsView";
 import type { AudioGroupKind } from "../api/audioGroups";
 import { useAiEnabled } from "../../../lib/useModules";
-import { kindMeta, libraryIcon, cardFamily, isShelvable, isNoteShelf, shelfSource, unbuiltReason } from "../kinds";
+import { kindMeta, libraryIcon, cardFamily, shelfSource, unbuiltReason } from "../kinds";
 import { displayTitle, displaySeriesIndex } from "../titles";
 import type { BookInfo } from "../api/books";
 
@@ -142,6 +143,7 @@ function writeLibraryView(libraryId: string, view: string, layout: "grid" | "lis
 
 export function LibraryScreen() {
   const librariesQuery = useLibraries();
+  const variant = useShellVariant();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { lib?: string; view?: string; layout?: "grid" | "list"; group?: string; groupName?: string };
   const layout = search.layout ?? "grid";
@@ -179,13 +181,13 @@ export function LibraryScreen() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  // The switcher lists shelves you can actually browse. This server's configured libraries start with a notes
-  // vault (48 items), and landing there made the app open on "isn't built yet" — Kevin: "not sure if landing on
-  // notes by default is the best tho i would much prefer libraries and books as first". So a notes shelf never
-  // gets a pill at all, and the default selection is the first renderable shelf, which here is Books.
-  const libraries = (librariesQuery.data ?? []).filter((library) => !isNoteShelf(library.kind));
-  const firstRenderable = libraries.find((library) => isShelvable(library.kind));
-  const activeId = search.lib ?? firstRenderable?.id ?? libraries[0]?.id;
+  // The shelves you can actually browse. This server's configured libraries start with a notes vault (48 items),
+  // and landing there made the app open on "isn't built yet" — Kevin: "not sure if landing on notes by default is
+  // the best tho i would much prefer libraries and books as first". So a notes vault is never a shelf (the rule now
+  // lives in useLibraries.browsableShelves, shared with the sidebar), and the default selection is the first
+  // renderable shelf, which here is Books.
+  const libraries = browsableShelves(librariesQuery.data);
+  const activeId = activeShelfId(librariesQuery.data, search.lib);
   const activeLibrary = libraries.find((library) => library.id === activeId);
   const family = activeLibrary === undefined ? "none" : cardFamily(activeLibrary.kind);
   const activeIsShelvable = family !== "none";
@@ -350,22 +352,34 @@ export function LibraryScreen() {
     <>
       <ScreenHeader>
         <Stack gap={8}>
-          {/* The shelf draws no visible title (plan: "No page title, no item count"), which is right — but the
-              heading itself was missing from the DOM entirely, so the app's primary screen had no h1 at all and a
-              screen-reader user arrived at a wall of links with nothing naming where they were. Kept out of the
-              picture, present in the outline. */}
-          <Heading level={1} visuallyHidden>
-            {activeLibrary?.name ?? "Library"}
-          </Heading>
-          <Async query={librariesQuery} empty={(items) => items.length === 0} emptyMessage="No libraries configured yet.">
-            {() => (
-              <PillRow
-                items={libraries.map((library) => ({ id: library.id, label: library.name, icon: libraryIcon(library.kind, library.id) }))}
-                activeId={activeId}
+          {/* The shelf's own name, now visible. The design of record (docs/ui-shelf-navigation.md §3, approved 6 Dec
+              2026) reverses the old "no page title, no item count" ruling: with the shelf pills gone the header had
+              nothing left saying which shelf this is, and a heading is the cheapest possible orientation. The counts
+              live in the tab row (step 3), not here — one number per shelf, in the column where shelves are chosen,
+              so the title stays a name. */}
+          <Inline gap={12}>
+            <Heading level={1}>{activeLibrary?.name ?? "Library"}</Heading>
+            {/* Phone only: the sidebar is desktop chrome, so below 1100px the shelves need a switcher of their own or
+                they become unreachable. A Menu, not a new primitive — it already flips the panel away from the window
+                edge (align="auto") and ticks the current row (activeIds).
+                Its text names the *dimension*, not the value: a bare glyph beside the title read as decoration (nobody
+                clicks an icon that might just be a book emoji), while "Books ⌄" beside an h1 saying "Books" was the
+                duplicate this change exists to remove. "Shelf ⌄" says what the control changes and the heading already
+                says what it is set to. */}
+            {variant === "phone" && libraries.length > 0 && activeLibrary !== undefined && (
+              <Menu
+                label="Switch shelf"
+                icon={libraryIcon(activeLibrary.kind, activeLibrary.id)}
+                text="Shelf"
+                items={libraries.map((library) => ({ id: library.id, label: library.name, section: "Shelves" }))}
+                activeIds={activeId === undefined ? [] : [activeId]}
                 onSelect={selectLibrary}
               />
             )}
-          </Async>
+          </Inline>
+          {librariesQuery.data !== undefined && libraries.length === 0 && (
+            <Text muted>No libraries configured yet.</Text>
+          )}
 
           {/* The action row under the pills: the reading-status filter on the left, the icon cluster on the right
               (mock-up: search, view, AI at the right edge; the chips row is stated as a filter, not navigation).
@@ -506,6 +520,21 @@ export function LibraryScreen() {
                           : status === "read"
                             ? `No finished ${noun} yet.`
                             : `No ${noun} in this shelf yet.`) as string
+                }
+                /* A search that matches nothing used to dead-end: the only way out was finding the small clear button
+                   at the far right of a field whose text you had to re-read to remember what you typed. The empty
+                   state already had an action slot (ui/EmptyState), so the fix is one that resets both the box and
+                   the debounced query — clearing only one of them leaves the results filtered. */
+                emptyAction={
+                  searchQuery !== "" && search.group === undefined
+                    ? {
+                        label: "Clear search",
+                        onClick: () => {
+                          setSearchText("");
+                          setSearchQuery("");
+                        },
+                      }
+                    : undefined
                 }
               >
                 {(rawItems) => {

@@ -1,13 +1,27 @@
-// Sidebar — the desktop nav's five places, vertical (plan §4.1). Same places/order as Dock — the two must never
-// drift, so both read navPlaces() from the same shell/places.ts rather than keeping their own lists.
-import { Link, useRouterState } from "@tanstack/react-router";
+// Sidebar — the desktop nav's places, vertical (plan §4.1), plus the shelves.
+//
+// Two groups, one "you are here" grammar. The places (Library · Discover · Editor · AI · Notes · Settings) come from
+// shell/places.ts, shared with Dock so the two can never drift. Below them, a **Shelves** group lists every library
+// this server has: a library is a place, not a filter, and the library screen used to restate the whole set as a pill
+// row inside the content area (docs/ui-shelf-navigation.md §1-2.1). The set is variable-length, so the group is the
+// only part of the column that scrolls — the places stay put at every window height.
+import { Link, useRouterState, useSearch } from "@tanstack/react-router";
 import { navPlaces } from "./places";
 import { useEditorEnabled } from "../lib/useModules";
+import { useLibraries, browsableShelves, activeShelfId } from "../features/library/useLibraries";
+import { libraryIcon } from "../features/library/kinds";
 import styles from "./Sidebar.module.css";
 
 export function Sidebar({ hermes = false }: { hermes?: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const editorEnabled = useEditorEnabled();
+  const librariesQuery = useLibraries();
+  const search = useSearch({ strict: false }) as { lib?: string };
+  const shelves = browsableShelves(librariesQuery.data);
+  const activeShelf = activeShelfId(librariesQuery.data, search.lib);
+  // A shelf row is only "here" while the library screen is the thing on screen: the same `lib` stays in the URL when
+  // you open a book or the player, and the nav must not claim you are on a shelf you have left.
+  const onLibrary = pathname === "/" || pathname.startsWith("/library");
 
   return (
     <nav className={styles.sidebar} aria-label="Primary">
@@ -32,6 +46,41 @@ export function Sidebar({ hermes = false }: { hermes?: boolean }) {
           </Link>
         );
       })}
+
+      {/* Shelves. Rendered only once the real list has arrived: an empty heading over a loading spinner is chrome
+          pretending to know something. A server with no libraries (or a failed call) simply has no shelf group. */}
+      {shelves.length > 0 && (
+        <>
+          <div className={styles.divider} role="presentation" />
+          <p className={styles.groupLabel} id="sidebar-shelves">
+            Shelves
+          </p>
+          <div className={styles.shelves} role="group" aria-labelledby="sidebar-shelves">
+            {shelves.map((library) => {
+              const Icon = libraryIcon(library.kind, library.id);
+              const active = onLibrary && library.id === activeShelf;
+              return (
+                <Link
+                  key={library.id}
+                  to="/library"
+                  search={{ lib: library.id }}
+                  className={active ? `${styles.shelf} ${styles.place} ${styles.active}` : `${styles.shelf} ${styles.place}`}
+                  // The count is inside the link's own text, so a screen reader announces "Audiobooks, 410" rather
+                  // than a number with no owner; `aria-current` is what makes "you are here" non-visual too.
+                  aria-current={active ? "page" : undefined}
+                >
+                  <Icon size={18} />
+                  <span className={styles.placeLabel}>{library.name}</span>
+                  {/* Thousands separated: this library's Music shelf is 1388 items and the unseparated form reads as
+                      a single five-digit number rather than 1,388. `toLocaleString` follows the browser's locale, and
+                      `tabular-nums` keeps the digit columns lined up down the group. */}
+                  <span className={styles.count}>{library.count.toLocaleString()}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </>
+      )}
     </nav>
   );
 }
