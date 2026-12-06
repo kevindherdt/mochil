@@ -156,3 +156,14 @@ name was ellipsised with two thirds of the row empty — reported as "playing a 
 like this instead of the actual song". Out-of-flow line, `flex: 1` + `min-width: 0` on the
 text column, and an e2e test that measures the column instead of trusting a screenshot.
 Index 19 pages.
+
+## 2026-12-06 — the sign-in checkbox was 4px off its column
+
+`login.css` aligned the username, password, submit button and checkbox on one left edge.
+They were not: Chrome's UA stylesheet gives `input[type=checkbox]` `margin:3px 3px 3px 4px`,
+so the box sat at x=552 while everything else started at 548. No rule in the repository
+sets that margin, so reading the stylesheet said the layout was correct — measuring
+`getBoundingClientRect().left` for every control in the column is what found it. The same
+trap applies to a hand-drawn checkbox, because `-webkit-appearance:none` does not drop the
+UA margin. Page `ua-stylesheet-sets-a-checkbox-margin`; the input border also moved from
+2.98:1 to over 3:1 with `color-mix(... 86%, ...)` across all seven palettes. Index 20 pages.
