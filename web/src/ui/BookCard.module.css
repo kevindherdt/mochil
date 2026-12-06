@@ -104,18 +104,29 @@
 
 .title {
   margin: 0;
+  /* Serif, and one step up (14) — the same step PlaybackSettingsSheet uses for the one title it sets. A card's title
+     is the only piece of the book's own writing on the card, so it is the one place the reading face belongs; the
+     author line beneath it stays in the UI face at 11px, which is what makes the title look set rather than typed.
+     Newsreader is loaded already (font-display: swap), so this costs no new request. */
+  font-family: var(--font-display);
   color: var(--color-text);
-  font-size: var(--font-size-13);
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: var(--font-size-14);
+  font-weight: 500;
+  line-height: 1.25;
 
-  /* Optical, not metric: at 13/600 on a dark ground the default tracking reads loose and makes a two-line clamp
+  /* Optical, not metric: at this size on a dark ground the default tracking reads loose and makes a two-line clamp
      look ragged on the second line. A hair of negative tracking is what makes the title block sit as a unit. */
   letter-spacing: -0.01em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+
+  /* Two lines reserved, always. A card grid in a row is read across, and a title that wrapped while its neighbour's
+     did not pushed its author down — two 11px names on different baselines in the same row read as a misalignment
+     rather than as a long title. The text block was already 27px taller than its contents, so this spends space it
+     was holding empty. 2 lines x 1.25 line-height. */
+  min-height: 2.5em;
 }
 
 .author {
