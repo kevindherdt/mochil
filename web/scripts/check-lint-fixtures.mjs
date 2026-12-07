@@ -14,6 +14,7 @@ const eslintChecks = [
   { file: "src/features/__lint_fixtures__/L1Violation.tsx", rule: "no-restricted-syntax", law: "L1" },
   { file: "src/features/__lint_fixtures__/screens/L2Violation.tsx", rule: "no-restricted-imports", law: "L2" },
   { file: "src/features/__lint_fixtures__/screens/L5Violation.tsx", rule: "no-restricted-syntax", law: "L5" },
+  { file: "src/features/__lint_fixtures__/DomGlobalViolation.tsx", rule: "no-restricted-globals", law: "DOM global" },
 ];
 
 const eslint = new ESLint({ ignore: false });

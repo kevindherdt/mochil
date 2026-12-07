@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveMode } from "../../src/lib/useTheme";
 import { canonicalThemes, themeLabels, themeModes, defaultTheme, paletteAliases } from "../../src/lib/tokenMeta";
-import { resolvePalette } from "../../src/features/theme/ThemeContext";
+import { resolvePalette } from "../../src/features/theme/resolvePalette";
 
 describe("resolveMode", () => {
   it("keeps the requested mode when the flavour has it", () => {

@@ -20,7 +20,7 @@ import { kindMeta } from "./kinds";
 import type { ShelfSource } from "./kinds";
 import type { ShelfItem } from "./api/media";
 import { useShelfMedia, type ShelfAudioFilter } from "./useShelfMedia";
-import { usePlayer } from "../player/PlayerContext";
+import { usePlayerActions } from "../player/PlayerContext";
 
 export interface MediaShelfProps {
   libraryId: string;
@@ -41,7 +41,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
   const shelf = useShelfMedia(libraryId, source, q, audio);
   const icon = kindMeta(kind).icon;
   const navigate = useNavigate();
-  const player = usePlayer();
+  const player = usePlayerActions();
 
   // Audio plays the *shelf* from the tapped track, not the track alone. Playing a single item left the queue empty,
   // so "ended" had nowhere to go and the shelf could never advance by itself — the one thing a music library is

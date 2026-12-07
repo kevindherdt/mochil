@@ -350,7 +350,7 @@ export function VideoPlayback({
   // (Android Chrome), silently doing nothing everywhere else (iOS Safari has no orientation lock).
   const lockedOrientation = useRef(false);
   useEffect(() => {
-    const orientation = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+    const orientation = window.screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
     if (typeof orientation?.lock !== "function") return;
     const unlock = () => {
       if (!lockedOrientation.current) return;

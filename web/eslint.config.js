@@ -23,6 +23,15 @@ export default tseslint.config(
       ecmaVersion: 2023,
       globals: globals.browser,
     },
+    // `lib.dom` declares these as bare globals, so a local that was never declared still type-checks: the library
+    // screen's empty-shelf messages compared `status`, which was `window.status` (always ""), and three branches
+    // were dead with tsc green. A name a component is likely to use for its own state must be written `window.x`.
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...["status", "name", "event", "length", "origin", "top", "parent", "self", "close", "open", "closed", "history", "location", "screen", "frames", "external", "find", "print", "stop", "scroll", "focus", "blur"].map((name) => ({ name, message: `Bare \`${name}\` is the browser global. Declare a local, or write window.${name}.` })),
+      ],
+    },
   },
 
   // L1: viewport reads belong only in shell/ and lib/useVisibleViewport.ts.

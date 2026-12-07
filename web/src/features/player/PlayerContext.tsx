@@ -55,7 +55,12 @@ export interface PlayerState {
   stop: () => void;
 }
 
+/** The calls that start playback. Their identities never change, so a screen that only hands tracks to the player
+    (a shelf, an album, Discover) reads this and is not re-rendered by playback itself. */
+export type PlayerActions = Pick<PlayerState, "play" | "playQueue" | "enqueue">;
+
 const PlayerContext = createContext<PlayerState | undefined>(undefined);
+const PlayerActionsContext = createContext<PlayerActions | undefined>(undefined);
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -90,7 +95,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setIsPlaying(true);
   }, []);
 
+  // A track played on its own has no cursor, so a track queued behind it was lost: `advance` saw cursor -1 and
+  // stopped when the first one ended. Queueing behind a standalone track now makes it the head of a queue — the same
+  // object, so `track` (and the element's src) does not change and playback is not interrupted.
+  const standaloneRef = useRef(standalone);
+  useEffect(() => {
+    standaloneRef.current = standalone;
+  }, [standalone]);
   const enqueue = useCallback((next: NowPlayingTrack) => {
+    const playing = standaloneRef.current;
+    if (playing !== undefined) {
+      standaloneRef.current = undefined;
+      setStandalone(undefined);
+      setQueue(next.id === playing.id ? [playing] : [playing, next]);
+      setCursor(0);
+      return;
+    }
     setQueue((current) => {
       if (current.some((item) => item.id === next.id)) return current;
       return [...current, next];
@@ -173,6 +193,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const hasNext = cursor !== -1 && cursor + 1 < queue.length;
   const hasPrevious = cursor > 0;
 
+  const actions = useMemo<PlayerActions>(() => ({ play, playQueue, enqueue }), [play, playQueue, enqueue]);
+
   const value = useMemo<PlayerState>(
     () => ({
       track,
@@ -217,6 +239,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   );
 
   return (
+    <PlayerActionsContext.Provider value={actions}>
     <PlayerContext.Provider value={value}>
       {children}
       <audio
@@ -234,6 +257,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         style={{ display: "none" }}
       />
     </PlayerContext.Provider>
+    </PlayerActionsContext.Provider>
   );
 }
 
@@ -244,5 +268,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 export function usePlayer(): PlayerState {
   const value = useContext(PlayerContext);
   if (value === undefined) throw new Error("usePlayer() used outside <PlayerProvider>");
+  return value;
+}
+
+/** Use this, not usePlayer(), anywhere that only starts playback. The full state changes on every `timeupdate`
+    (about four times a second while anything plays), and a shelf reading it re-rendered its whole grid at that rate
+    for a value it never looked at. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function usePlayerActions(): PlayerActions {
+  const value = useContext(PlayerActionsContext);
+  if (value === undefined) throw new Error("usePlayerActions() used outside <PlayerProvider>");
   return value;
 }

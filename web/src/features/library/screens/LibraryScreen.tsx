@@ -185,8 +185,9 @@ export function LibraryScreen() {
 
   // searchText/searchQuery stay local: typing a query is not a navigation the back button should have to undo, and
   // debouncing a URL write per keystroke would replace history on every letter. The status filter is the opposite —
-  // "the unread books" is a place you can link someone to, so it lives in the URL (router.tsx's `status`) and Back
-  // undoes a tab tap the same way it undoes a view change.
+  // "the unread books" is a place you can link someone to, so it lives in the URL (router.tsx's `status`). Like a
+  // view change it replaces rather than pushes (see updateSearch), so Back leaves the screen instead of stepping
+  // back through the tabs.
   const [searchText, setSearchText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   // Audio ordering is a display choice with no address of its own; it stays local.
@@ -562,11 +563,11 @@ export function LibraryScreen() {
                     ? "This group has no books."
                     : searchQuery !== ""
                       ? `No ${noun} match "${searchQuery}".`
-                      : status === "in_progress"
+                      : bookStatus === "in_progress"
                         ? `No ${noun} in progress.`
-                        : status === "unread"
+                        : bookStatus === "unread"
                           ? `Every item here has been opened.`
-                          : status === "read"
+                          : bookStatus === "read"
                             ? `No finished ${noun} yet.`
                             : `No ${noun} in this shelf yet.`) as string
                 }

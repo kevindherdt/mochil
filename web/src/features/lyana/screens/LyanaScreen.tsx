@@ -24,7 +24,7 @@ import { transcribe } from "../api/companion";
 import { Settings } from "lucide-react";
 import { IconButton, type PendingAttachment } from "../../../ui";
 import { useAiModuleState } from "../../../lib/useModules";
-import { usePlayer } from "../../player/PlayerContext";
+import { usePlayerActions } from "../../player/PlayerContext";
 
 function MessageBubble({
   message,
@@ -38,7 +38,7 @@ function MessageBubble({
   voiceName: string;
   onSpeak: () => void;
 }) {
-  const player = usePlayer();
+  const player = usePlayerActions();
   const isUser = message.role === "user";
   // The speaker only makes sense on a finished answer: reading a reply that is still arriving would start over with
   // every new sentence.

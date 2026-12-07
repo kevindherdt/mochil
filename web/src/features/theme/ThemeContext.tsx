@@ -9,7 +9,8 @@
 // does not, and every deliberate choice is mirrored back. `appearance.theme` in config is the floor under both.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { defaultTheme, paletteAliases, canonicalThemes, type CanonicalTheme } from "../../lib/tokenMeta";
+import { defaultTheme, type CanonicalTheme } from "../../lib/tokenMeta";
+import { resolvePalette } from "./resolvePalette";
 import { resolveMode, type ThemeMode } from "../../lib/useTheme";
 
 const STORAGE_KEY = "mochil:theme";
@@ -18,16 +19,6 @@ const SERVER_PATH = "/api/theme";
 interface StoredTheme {
   palette: CanonicalTheme;
   mode: ThemeMode;
-}
-
-/** Resolve a stored palette id to one the app still ships. A pick saved before a theme was retired (or renamed) is
-    not a valid `[data-palette]`, and the failure is silent and total: every `var()` falls back, so the app renders
-    with no colours rather than a wrong theme. `paletteAliases` is the generated list of retired ids; anything else
-    unknown is treated as no pick at all and the default applies. */
-export function resolvePalette(stored: string | undefined): CanonicalTheme | undefined {
-  if (stored === undefined) return undefined;
-  if ((canonicalThemes as readonly string[]).includes(stored)) return stored as CanonicalTheme;
-  return paletteAliases[stored];
 }
 
 function readStored(): StoredTheme | undefined {

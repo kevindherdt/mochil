@@ -12,7 +12,7 @@
 // honest empty state with the action that resolves it — the plan's rule for empty/error states.
 import { useNavigate } from "@tanstack/react-router";
 import { Heading, Stack, Rail, BookCard, MusicCard, Async, EmptyState, Page } from "../../../ui";
-import { usePlayer } from "../../player/PlayerContext";
+import { usePlayerActions } from "../../player/PlayerContext";
 import { useContinueListening, useContinueReading, useContinueWatching, useRecentlyAdded } from "../useDiscover";
 import { kindMeta } from "../../library/kinds";
 import { displayTitle, displaySeriesIndex } from "../../library/titles";
@@ -23,7 +23,7 @@ export function DiscoverScreen() {
   const listening = useContinueListening();
   const watching = useContinueWatching();
   const recent = useRecentlyAdded();
-  const player = usePlayer();
+  const player = usePlayerActions();
 
   // "Empty" now means all four rails are, or the screen would claim there is nothing here while showing a rail.
   const nothingToContinue = continuing.data !== undefined && continuing.data.length === 0;
