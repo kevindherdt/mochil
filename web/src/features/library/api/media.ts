@@ -9,7 +9,7 @@
 //   audio kinds          → /api/audio         (one card per track: title, artist, album, container, artwork)
 //
 // Everything is normalised to `ShelfItem` so the screens stay unaware of which endpoint answered.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { requestEnvelope } from "../../../lib/http";
 
 export interface ShelfItem {
@@ -38,57 +38,61 @@ export interface ShelfPage {
 const videoItemSchema = z.looseObject({
   id: z.string(),
   title: z.string(),
-  year: z.number().optional(),
-  container: z.string().optional(),
-  duration_seconds: z.number().optional(),
-  video_streams: z.array(z.looseObject({ height: z.number().optional() })).default([]),
-  artwork_url: z.string().optional(),
-  metadata_override: z.looseObject({ title: z.string().optional(), artwork_url: z.string().optional(), year: z.number().optional() }).optional(),
-  progress: z.looseObject({ position_seconds: z.number(), duration_seconds: z.number() }).optional(),
+  year: z.optional(z.number()),
+  container: z.optional(z.string()),
+  duration_seconds: z.optional(z.number()),
+  video_streams: z._default(z.array(z.looseObject({ height: z.optional(z.number()) })), []),
+  artwork_url: z.optional(z.string()),
+  metadata_override: z.optional(
+    z.looseObject({ title: z.optional(z.string()), artwork_url: z.optional(z.string()), year: z.optional(z.number()) }),
+  ),
+  progress: z.optional(z.looseObject({ position_seconds: z.number(), duration_seconds: z.number() })),
   // The three fields playback needs. `stream_url` is present only for DirectPlay files and `hls_url` for anything the
   // server transcodes — exactly one of them shows up, which is why the player takes both as optional.
-  stream_url: z.string().optional(),
-  hls_url: z.string().optional(),
+  stream_url: z.optional(z.string()),
+  hls_url: z.optional(z.string()),
   // Changes whenever the file is replaced; sent with progress so an old position cannot attach to a new file.
-  revision: z.string().default(""),
-  overview: z.string().optional(),
+  revision: z._default(z.string(), ""),
+  overview: z.optional(z.string()),
 });
 
 const showSchema = z.looseObject({
   name: z.string(),
-  source_name: z.string().optional(),
+  source_name: z.optional(z.string()),
   item_id: z.string(),
   count: z.number(),
-  artwork_url: z.string().optional(),
-  year: z.number().optional(),
-  seasons: z.array(z.looseObject({ number: z.number(), count: z.number() })).default([]),
-  metadata_override: z.looseObject({ title: z.string().optional(), artwork_url: z.string().optional(), year: z.number().optional() }).optional(),
+  artwork_url: z.optional(z.string()),
+  year: z.optional(z.number()),
+  seasons: z._default(z.array(z.looseObject({ number: z.number(), count: z.number() })), []),
+  metadata_override: z.optional(
+    z.looseObject({ title: z.optional(z.string()), artwork_url: z.optional(z.string()), year: z.optional(z.number()) }),
+  ),
 });
 
 export const audioItemSchema = z.looseObject({
   id: z.string(),
   title: z.string(),
-  artist: z.string().optional(),
-  album_artist: z.string().optional(),
-  album: z.string().optional(),
-  container: z.string().optional(),
-  track: z.number().optional(),
-  artwork_url: z.string().optional(),
-  duration_seconds: z.number().optional(),
-  stream_url: z.string().optional(),
+  artist: z.optional(z.string()),
+  album_artist: z.optional(z.string()),
+  album: z.optional(z.string()),
+  container: z.optional(z.string()),
+  track: z.optional(z.number()),
+  artwork_url: z.optional(z.string()),
+  duration_seconds: z.optional(z.number()),
+  stream_url: z.optional(z.string()),
   // Podcasts only: which feed an episode came from, and when it was published. Presence of `feed_id` is what
   // tells a podcast episode apart from an audiobook track on the same endpoint.
-  feed_id: z.string().optional(),
-  modified: z.string().optional(),
+  feed_id: z.optional(z.string()),
+  modified: z.optional(z.string()),
   // The account's own progress for this item, when it has any. This is what makes "unplayed" more than a guess:
   // the server filters on the same field (`matchesPlayedFilter`, internal/web/audio_http.go).
-  progress: z
-    .looseObject({
-      position_seconds: z.number().optional(),
-      duration_seconds: z.number().optional(),
-      finished: z.boolean().optional(),
-    })
-    .optional(),
+  progress: z.optional(
+    z.looseObject({
+      position_seconds: z.optional(z.number()),
+      duration_seconds: z.optional(z.number()),
+      finished: z.optional(z.boolean()),
+    }),
+  ),
 });
 
 /** Shared by the flat shelf below and api/audioGroups.ts's group-tracks fetch — both endpoints answer the same

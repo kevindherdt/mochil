@@ -2,7 +2,7 @@
 // answers GET and 405s anything else, so switching a module on or off is a *settings document* write, not a
 // module write — see api/settings.ts, which is exactly how the legacy panel does it too
 // (static/modules-settings.js's `write()` merges into `target.modules` and saves the whole document).
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 export const moduleSchema = z.object({
@@ -10,13 +10,13 @@ export const moduleSchema = z.object({
   name: z.string(),
   description: z.string(),
   /** Library kinds this module owns; absent/empty for a module that isn't tied to a library kind (e.g. Hermes). */
-  kinds: z.array(z.string()).nullish(),
+  kinds: z.nullish(z.array(z.string())),
   /** The server's own answer — `moduleOn`, so it is what actually runs, not a stored preference. */
   enabled: z.boolean(),
   default_on: z.boolean(),
   /** Set when this module is an *option* inside a card rather than a card of its own (e.g. Hardcover's extras). */
-  group: z.string().optional(),
-  option: z.boolean().optional(),
+  group: z.optional(z.string()),
+  option: z.optional(z.boolean()),
 });
 
 export type ModuleInfo = z.infer<typeof moduleSchema>;

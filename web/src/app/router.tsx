@@ -9,7 +9,7 @@ import {
   lazyRouteComponent,
   Outlet,
 } from "@tanstack/react-router";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { ShellLayout } from "../shell/ShellLayout";
 import { GalleryPage } from "../gallery/GalleryPage";
 import { AboutScreen } from "../features/about/screens/AboutScreen";
@@ -68,15 +68,15 @@ const homeRoute = createRoute({
 // browsed (Kevin: "clicking to play a song and pressing the back button opens the book library instead of the
 // music library i was at"). The browser's own history now carries this, so back/forward restores it for free.
 const librarySearchSchema = z.object({
-  lib: z.string().optional(),
-  view: z.string().optional(),
-  layout: z.enum(["grid", "list"]).optional(),
-  group: z.string().optional(),
-  groupName: z.string().optional(),
+  lib: z.optional(z.string()),
+  view: z.optional(z.string()),
+  layout: z.optional(z.enum(["grid", "list"])),
+  group: z.optional(z.string()),
+  groupName: z.optional(z.string()),
   /** The reading/listening filter on a shelf's tab row. Kept in the URL for the same reason `view` is: tapping a
       tab is movement within the screen, and the back button has to be able to undo it. Validated against the
       shelf's own chip ids in LibraryScreen — a value no tab on this shelf offers reads as "all". */
-  status: z.string().optional(),
+  status: z.optional(z.string()),
 });
 
 const libraryRoute = createRoute({
@@ -128,7 +128,7 @@ const playRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/play/$libraryId/$itemId",
   // `?restart=1` is "from the start" — the detail page offers it next to Resume when there is a position to resume.
-  validateSearch: z.object({ restart: z.string().optional() }),
+  validateSearch: z.object({ restart: z.optional(z.string()) }),
   component: VideoPlayerScreen,
 });
 

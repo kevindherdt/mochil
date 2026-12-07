@@ -13,7 +13,7 @@
 // Retry-After header. That is a real state, not an error to shout about: it renders as "still loading, try again".
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { Page, Stack, Inline, Heading, Text, Card, Async, Button } from "../../../ui";
 import { request } from "../../../lib/http";
 import { HttpError } from "../../../lib/http";
@@ -21,24 +21,24 @@ import { useLibraries } from "../../library/useLibraries";
 
 const issueSchema = z.looseObject({
   book_id: z.string(),
-  title: z.string().optional(),
-  authors: z.array(z.string()).optional(),
-  format: z.string().optional(),
+  title: z.optional(z.string()),
+  authors: z.optional(z.array(z.string())),
+  format: z.optional(z.string()),
   code: z.string(),
   reason: z.string(),
-  confidence: z.string().optional(),
+  confidence: z.optional(z.string()),
 });
 
 const reportSchema = z.looseObject({
   books_inspected: z.number(),
   issue_count: z.number(),
-  counts: z.record(z.string(), z.number()).optional(),
+  counts: z.optional(z.record(z.string(), z.number())),
   // The server marshals a nil slice as `null` when a shelf has no issues at all (Go's json.Marshal), which is not
   // the same thing as the field being absent — a bare z.array() rejects it and turned "no issues" into an error.
-  issues: z
-    .array(issueSchema)
-    .nullable()
-    .transform((value) => value ?? []),
+  issues: z.pipe(
+    z.nullable(z.array(issueSchema)),
+    z.transform((value) => value ?? []),
+  ),
 });
 
 type Issue = z.infer<typeof issueSchema>;

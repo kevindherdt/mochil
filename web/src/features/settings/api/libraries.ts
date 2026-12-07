@@ -12,7 +12,7 @@
 // survives untouched. Only the object this app *creates* is written from scratch, and it is written with the same
 // field set the Go struct marshals (internal/appconfig/config.go's `Library`), including empty strings for the
 // source fields a filesystem library doesn't use.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { fetchSettings, putSettings, type SettingsApplyResult, type SettingsDocument } from "./settings";
 import { request } from "../../../lib/http";
 
@@ -107,11 +107,9 @@ export interface LibraryInspection {
 }
 
 const inspectionSchema = z.looseObject({
-  path: z.string().optional(),
-  suggested: z
-    .looseObject({ name: z.string().optional(), kind: z.string().optional(), storage: z.string().optional() })
-    .optional(),
-  evidence: z.array(z.string()).nullable().optional(),
+  path: z.optional(z.string()),
+  suggested: z.optional(z.looseObject({ name: z.optional(z.string()), kind: z.optional(z.string()), storage: z.optional(z.string()) })),
+  evidence: z.optional(z.nullable(z.array(z.string()))),
 });
 
 export async function inspectLibraryFolder(path: string): Promise<LibraryInspection> {

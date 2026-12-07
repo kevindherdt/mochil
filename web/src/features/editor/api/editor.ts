@@ -11,7 +11,7 @@
 //
 // Searching, filtering and sorting are all done server-side, over the whole library rather than the page in front of
 // you. That is the difference between an editor and a table, and it is why none of the three happens client-side here.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 /** A candidate from the metadata provider, as the server sends it (enrichment.Suggestion plus a score). */
@@ -69,64 +69,65 @@ export interface EditorBook {
 
 const bookSchema = z.looseObject({
   id: z.string(),
-  title: z.string().optional(),
-  authors: z.array(z.string()).nullable().optional(),
-  series: z.string().optional(),
-  series_index: z.number().nullable().optional(),
-  format: z.string().optional(),
-  tags: z.array(z.string()).nullable().optional(),
-  publisher: z.string().optional(),
-  published: z.string().optional(),
-  language: z.string().optional(),
-  rating: z.number().optional(),
-  description: z.string().optional(),
-  identifiers: z.string().optional(),
-  title_sort: z.string().optional(),
-  author_sort: z.string().optional(),
-  path: z.string().optional(),
-  edited: z.boolean().optional(),
-  issues: z.array(z.string()).nullable().optional(),
-  custom: z.record(z.string(), z.string()).nullable().optional(),
-  collections: z.array(z.string()).nullable().optional(),
-  progress: z.number().nullable().optional(),
-  words: z.number().nullable().optional(),
-  pages: z.number().nullable().optional(),
-  isbn_found: z.string().nullable().optional(),
-  isbn_note: z.string().nullable().optional(),
-  match: z
-    .looseObject({
-      title: z.string().optional(),
-      authors: z.array(z.string()).nullable().optional(),
-      year: z.number().nullable().optional(),
-      series: z.string().nullable().optional(),
-      series_index: z.number().nullable().optional(),
-      overview: z.string().nullable().optional(),
-      provider: z.string().nullable().optional(),
-      provider_id: z.string().nullable().optional(),
-      score: z.number().nullable().optional(),
-    })
-    .nullable()
-    .optional(),
-  match_clear: z.boolean().nullable().optional(),
-  match_note: z.string().nullable().optional(),
-  hardcover: z.string().nullable().optional(),
-  hardcover_note: z.string().nullable().optional(),
+  title: z.optional(z.string()),
+  authors: z.optional(z.nullable(z.array(z.string()))),
+  series: z.optional(z.string()),
+  series_index: z.optional(z.nullable(z.number())),
+  format: z.optional(z.string()),
+  tags: z.optional(z.nullable(z.array(z.string()))),
+  publisher: z.optional(z.string()),
+  published: z.optional(z.string()),
+  language: z.optional(z.string()),
+  rating: z.optional(z.number()),
+  description: z.optional(z.string()),
+  identifiers: z.optional(z.string()),
+  title_sort: z.optional(z.string()),
+  author_sort: z.optional(z.string()),
+  path: z.optional(z.string()),
+  edited: z.optional(z.boolean()),
+  issues: z.optional(z.nullable(z.array(z.string()))),
+  custom: z.optional(z.nullable(z.record(z.string(), z.string()))),
+  collections: z.optional(z.nullable(z.array(z.string()))),
+  progress: z.optional(z.nullable(z.number())),
+  words: z.optional(z.nullable(z.number())),
+  pages: z.optional(z.nullable(z.number())),
+  isbn_found: z.optional(z.nullable(z.string())),
+  isbn_note: z.optional(z.nullable(z.string())),
+  match: z.optional(
+    z.nullable(
+      z.looseObject({
+        title: z.optional(z.string()),
+        authors: z.optional(z.nullable(z.array(z.string()))),
+        year: z.optional(z.nullable(z.number())),
+        series: z.optional(z.nullable(z.string())),
+        series_index: z.optional(z.nullable(z.number())),
+        overview: z.optional(z.nullable(z.string())),
+        provider: z.optional(z.nullable(z.string())),
+        provider_id: z.optional(z.nullable(z.string())),
+        score: z.optional(z.nullable(z.number())),
+      }),
+    ),
+  ),
+  match_clear: z.optional(z.nullable(z.boolean())),
+  match_note: z.optional(z.nullable(z.string())),
+  hardcover: z.optional(z.nullable(z.string())),
+  hardcover_note: z.optional(z.nullable(z.string())),
 });
 
 const columnSchema = z.looseObject({
-  name: z.string().optional(),
-  label: z.string().optional(),
+  name: z.optional(z.string()),
+  label: z.optional(z.string()),
 });
 
-const transferTargetSchema = z.looseObject({ id: z.string().optional(), name: z.string().optional() });
+const transferTargetSchema = z.looseObject({ id: z.optional(z.string()), name: z.optional(z.string()) });
 
 const pageSchema = z.looseObject({
-  items: z.array(bookSchema).nullable().optional(),
-  total: z.number().optional(),
-  library_total: z.number().optional(),
-  counts: z.record(z.string(), z.number()).nullable().optional(),
-  columns: z.array(columnSchema).nullable().optional(),
-  transfer_to: z.array(transferTargetSchema).nullable().optional(),
+  items: z.optional(z.nullable(z.array(bookSchema))),
+  total: z.optional(z.number()),
+  library_total: z.optional(z.number()),
+  counts: z.optional(z.nullable(z.record(z.string(), z.number()))),
+  columns: z.optional(z.nullable(z.array(columnSchema))),
+  transfer_to: z.optional(z.nullable(z.array(transferTargetSchema))),
 });
 
 export interface EditorPage {
@@ -350,11 +351,11 @@ export interface EditorChange {
 }
 
 const changeSchema = z.looseObject({
-  book: z.string().optional(),
-  title: z.string().optional(),
-  field: z.string().optional(),
-  from: z.string().optional(),
-  to: z.string().optional(),
+  book: z.optional(z.string()),
+  title: z.optional(z.string()),
+  field: z.optional(z.string()),
+  from: z.optional(z.string()),
+  to: z.optional(z.string()),
 });
 
 /** What applying the pending changes would do, without doing it. */
@@ -850,10 +851,10 @@ export interface EditorCollection {
 }
 
 const collectionSchema = z.looseObject({
-  id: z.string().optional(),
-  name: z.string().optional(),
-  smart: z.boolean().nullable().optional(),
-  count: z.number().nullable().optional(),
+  id: z.optional(z.string()),
+  name: z.optional(z.string()),
+  smart: z.optional(z.nullable(z.boolean())),
+  count: z.optional(z.nullable(z.number())),
 });
 
 export async function fetchCollections(libraryId: string): Promise<EditorCollection[]> {
@@ -900,13 +901,16 @@ export async function previewTransfer(
   });
   const parsed = z
     .looseObject({
-      ready: z.number().optional(),
-      blocked: z.number().optional(),
-      to: z.string().optional(),
-      books: z
-        .array(z.looseObject({ id: z.string().optional(), title: z.string().optional(), reason: z.string().optional() }))
-        .nullable()
-        .optional(),
+      ready: z.optional(z.number()),
+      blocked: z.optional(z.number()),
+      to: z.optional(z.string()),
+      books: z.optional(
+        z.nullable(
+          z.array(
+            z.looseObject({ id: z.optional(z.string()), title: z.optional(z.string()), reason: z.optional(z.string()) }),
+          ),
+        ),
+      ),
     })
     .parse(raw);
   return {
@@ -942,11 +946,11 @@ export interface JobState {
 }
 
 const jobSchema = z.looseObject({
-  status: z.string().optional(),
-  current: z.number().nullable().optional(),
-  total: z.number().nullable().optional(),
-  message: z.string().nullable().optional(),
-  error: z.string().nullable().optional(),
+  status: z.optional(z.string()),
+  current: z.optional(z.nullable(z.number())),
+  total: z.optional(z.nullable(z.number())),
+  message: z.optional(z.nullable(z.string())),
+  error: z.optional(z.nullable(z.string())),
 });
 
 function jobPath(tool: EditorTool): string {
@@ -1005,12 +1009,12 @@ export interface EditorTask {
 export const TASK_JOBS: Record<string, EditorTool> = { isbn: "isbn", match: "matches" };
 
 const taskSchema = z.looseObject({
-  tool: z.string().optional(),
-  title: z.string().optional(),
-  state: z.string().optional(),
-  found: z.number().nullable().optional(),
-  dismissed: z.number().nullable().optional(),
-  ran_at: z.string().nullable().optional(),
+  tool: z.optional(z.string()),
+  title: z.optional(z.string()),
+  state: z.optional(z.string()),
+  found: z.optional(z.nullable(z.number())),
+  dismissed: z.optional(z.nullable(z.number())),
+  ran_at: z.optional(z.nullable(z.string())),
 });
 
 export async function fetchEditorTasks(libraryId: string, signal?: AbortSignal): Promise<EditorTask[]> {

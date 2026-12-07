@@ -5,16 +5,16 @@
 //   GET /api/collections/<id>/books          → the resolved books, with X-Total-Count for paging
 // A "smart" collection carries a rule instead of members (it is a saved search) — the API resolves both the same
 // way, so this client never has to know which kind it is looking at.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request, requestEnvelope } from "../../../lib/http";
 
 const collectionSchema = z.looseObject({
   id: z.string(),
   name: z.string(),
-  library_id: z.string().optional(),
+  library_id: z.optional(z.string()),
   count: z.number(),
-  covers: z.array(z.string()).nullable().optional(),
-  rule: z.looseObject({}).nullable().optional(),
+  covers: z.optional(z.nullable(z.array(z.string()))),
+  rule: z.optional(z.nullable(z.looseObject({}))),
 });
 
 export interface CollectionSummary {
@@ -43,16 +43,15 @@ export async function fetchCollections(libraryId: string): Promise<CollectionSum
 const bookSchema = z.looseObject({
   id: z.string(),
   library_id: z.string(),
-  library_kind: z.string().optional(),
+  library_kind: z.optional(z.string()),
   title: z.string(),
-  authors: z.array(z.string()).default([]),
-  series: z.string().optional(),
-  series_index: z.number().optional(),
-  cover_url: z.string().optional(),
-  reading_progress: z
-    .looseObject({ fraction: z.number().optional(), finished: z.boolean().optional() })
-    .nullable()
-    .optional(),
+  authors: z._default(z.array(z.string()), []),
+  series: z.optional(z.string()),
+  series_index: z.optional(z.number()),
+  cover_url: z.optional(z.string()),
+  reading_progress: z.optional(
+    z.nullable(z.looseObject({ fraction: z.optional(z.number()), finished: z.optional(z.boolean()) })),
+  ),
 });
 
 export type CollectionBook = z.infer<typeof bookSchema>;

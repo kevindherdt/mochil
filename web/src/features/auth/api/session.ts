@@ -8,7 +8,7 @@
 // (About, the Accounts panel's own role check) showed an error instead of the person's name. /api/me was added to
 // the server rather than worked around — see internal/web/account_me.go — and it is the only thing the session
 // hook calls now. The list below is still validated against contracts/api/accounts.json, the real Go fixture.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 const meSchema = z.object({

@@ -7,7 +7,7 @@
 //
 // `/api/books/{id}` is a real single-item endpoint (findBook resolves across every library by id), so the book
 // detail fetch below doesn't need this at all.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { requestEnvelope } from "../../../lib/http";
 
 async function findInPages<T>(
@@ -25,20 +25,20 @@ async function findInPages<T>(
   }
 }
 
-const videoStreamSchema = z.looseObject({ height: z.number().optional() });
+const videoStreamSchema = z.looseObject({ height: z.optional(z.number()) });
 
 /** An audio or subtitle track, as the probe reported it. `text` is the one that decides whether a subtitle can be
  *  offered at all: the server converts text tracks to WebVTT and 404s image-based ones (PGS), so listing those would
  *  be offering a control that always fails. */
 export const mediaTrackSchema = z.looseObject({
   index: z.number(),
-  codec: z.string().optional(),
-  language: z.string().optional(),
-  title: z.string().optional(),
-  channels: z.number().optional(),
-  default: z.boolean().optional(),
-  forced: z.boolean().optional(),
-  text: z.boolean().optional(),
+  codec: z.optional(z.string()),
+  language: z.optional(z.string()),
+  title: z.optional(z.string()),
+  channels: z.optional(z.number()),
+  default: z.optional(z.boolean()),
+  forced: z.optional(z.boolean()),
+  text: z.optional(z.boolean()),
 });
 
 export type MediaTrack = z.infer<typeof mediaTrackSchema>;
@@ -46,42 +46,42 @@ export type MediaTrack = z.infer<typeof mediaTrackSchema>;
 const videoDetailSchema = z.looseObject({
   id: z.string(),
   title: z.string(),
-  year: z.number().optional(),
-  overview: z.string().optional(),
-  show: z.string().optional(),
-  season: z.number().optional(),
-  episode: z.number().optional(),
-  artwork_url: z.string().optional(),
-  backdrop_url: z.string().optional(),
-  stream_url: z.string().optional(),
-  hls_url: z.string().optional(),
-  video_streams: z.array(videoStreamSchema).default([]),
-  audio_streams: z.array(mediaTrackSchema).default([]),
-  subtitle_streams: z.array(mediaTrackSchema).default([]),
-  metadata_override: z
-    .looseObject({ title: z.string().optional(), overview: z.string().optional(), artwork_url: z.string().optional(), year: z.number().optional() })
-    .optional(),
-  progress: z.looseObject({ position_seconds: z.number(), duration_seconds: z.number() }).optional(),
+  year: z.optional(z.number()),
+  overview: z.optional(z.string()),
+  show: z.optional(z.string()),
+  season: z.optional(z.number()),
+  episode: z.optional(z.number()),
+  artwork_url: z.optional(z.string()),
+  backdrop_url: z.optional(z.string()),
+  stream_url: z.optional(z.string()),
+  hls_url: z.optional(z.string()),
+  video_streams: z._default(z.array(videoStreamSchema), []),
+  audio_streams: z._default(z.array(mediaTrackSchema), []),
+  subtitle_streams: z._default(z.array(mediaTrackSchema), []),
+  metadata_override: z.optional(
+    z.looseObject({ title: z.optional(z.string()), overview: z.optional(z.string()), artwork_url: z.optional(z.string()), year: z.optional(z.number()) }),
+  ),
+  progress: z.optional(z.looseObject({ position_seconds: z.number(), duration_seconds: z.number() })),
   // Playback needs these two: `duration_seconds` for the fallback when there is no stored progress yet, and
   // `revision` so a saved position is pinned to this exact version of the file.
-  duration_seconds: z.number().optional(),
-  revision: z.string().default(""),
+  duration_seconds: z.optional(z.number()),
+  revision: z._default(z.string(), ""),
 });
 
 export type VideoDetail = z.infer<typeof videoDetailSchema>;
 
 const showDetailSchema = z.looseObject({
   name: z.string(),
-  source_name: z.string().optional(),
+  source_name: z.optional(z.string()),
   item_id: z.string(),
-  year: z.number().optional(),
-  overview: z.string().optional(),
-  artwork_url: z.string().optional(),
-  backdrop_url: z.string().optional(),
-  seasons: z.array(z.looseObject({ number: z.number(), count: z.number() })).default([]),
-  metadata_override: z
-    .looseObject({ title: z.string().optional(), overview: z.string().optional(), artwork_url: z.string().optional(), year: z.number().optional() })
-    .optional(),
+  year: z.optional(z.number()),
+  overview: z.optional(z.string()),
+  artwork_url: z.optional(z.string()),
+  backdrop_url: z.optional(z.string()),
+  seasons: z._default(z.array(z.looseObject({ number: z.number(), count: z.number() })), []),
+  metadata_override: z.optional(
+    z.looseObject({ title: z.optional(z.string()), overview: z.optional(z.string()), artwork_url: z.optional(z.string()), year: z.optional(z.number()) }),
+  ),
 });
 
 export type ShowDetail = z.infer<typeof showDetailSchema>;
@@ -89,25 +89,25 @@ export type ShowDetail = z.infer<typeof showDetailSchema>;
 const audioDetailSchema = z.looseObject({
   id: z.string(),
   title: z.string(),
-  artist: z.string().optional(),
-  album_artist: z.string().optional(),
-  album: z.string().optional(),
-  container: z.string().optional(),
-  track: z.number().optional(),
-  artwork_url: z.string().optional(),
-  stream_url: z.string().optional(),
-  description: z.string().optional(),
+  artist: z.optional(z.string()),
+  album_artist: z.optional(z.string()),
+  album: z.optional(z.string()),
+  container: z.optional(z.string()),
+  track: z.optional(z.number()),
+  artwork_url: z.optional(z.string()),
+  stream_url: z.optional(z.string()),
+  description: z.optional(z.string()),
   // Real chapters, when the file carries them (an m4b with chapter markers): `audio.Item.Chapters`, probed by the
   // scanner and sent on the view. Most mp3 audiobooks have none, which is why this is optional rather than assumed.
-  chapters: z
-    .array(
+  chapters: z.optional(
+    z.array(
       z.looseObject({
         title: z.string(),
         start_seconds: z.number(),
         end_seconds: z.number(),
       }),
-    )
-    .optional(),
+    ),
+  ),
 });
 
 export type AudioDetail = z.infer<typeof audioDetailSchema>;

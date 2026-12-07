@@ -4,31 +4,31 @@
 // already in library), the title/author/series it guessed, and whatever conflicts it noticed. This module only describes
 // that reply — nothing here writes anything. Copying is a separate, deliberate step (`managed-ingest`), and the reason
 // Import exists as a screen at all is that nothing moves until a person has read the list.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 const proposal = z.object({
-  title: z.string().optional().default(""),
-  authors: z.array(z.string()).optional().default([]),
-  series: z.string().optional().default(""),
-  series_index: z.number().nullable().optional(),
-  conflicts: z.array(z.string()).optional().default([]),
-  evidence: z
-    .array(z.object({ field: z.string(), confidence: z.string().optional().default("") }))
-    .optional()
-    .default([]),
+  title: z._default(z.optional(z.string()), ""),
+  authors: z._default(z.optional(z.array(z.string())), []),
+  series: z._default(z.optional(z.string()), ""),
+  series_index: z.optional(z.nullable(z.number())),
+  conflicts: z._default(z.optional(z.array(z.string())), []),
+  evidence: z._default(
+    z.optional(z.array(z.object({ field: z.string(), confidence: z._default(z.optional(z.string()), "") }))),
+    [],
+  ),
 });
 
 export const importRow = z.object({
   source_path: z.string(),
   status: z.string(),
-  proposal: proposal.optional(),
-  existing: z.object({ title: z.string().optional().default("") }).nullable().optional(),
-  copied: z.boolean().optional().default(false),
+  proposal: z.optional(proposal),
+  existing: z.optional(z.nullable(z.object({ title: z._default(z.optional(z.string()), "") }))),
+  copied: z._default(z.optional(z.boolean()), false),
   /** The name the discovery pass itself worked out; the screen shows it before anyone edits, so the naming POST is only
    *  needed for rows a person changed. */
-  suggested_target: z.string().optional().default(""),
-  destination: z.string().optional().default(""),
+  suggested_target: z._default(z.optional(z.string()), ""),
+  destination: z._default(z.optional(z.string()), ""),
 });
 
 export type ImportRow = z.infer<typeof importRow>;
@@ -36,16 +36,16 @@ export type ImportRow = z.infer<typeof importRow>;
 const destination = z.object({ id: z.string(), name: z.string() });
 
 const page = z.object({
-  enabled: z.boolean().optional().default(true),
-  incoming_directory: z.string().optional().default(""),
-  managed_directory: z.string().optional().default(""),
-  managed_library: z.object({ id: z.string(), name: z.string() }).nullable().optional(),
-  destinations: z.array(destination).optional().default([]),
+  enabled: z._default(z.optional(z.boolean()), true),
+  incoming_directory: z._default(z.optional(z.string()), ""),
+  managed_directory: z._default(z.optional(z.string()), ""),
+  managed_library: z.optional(z.nullable(z.object({ id: z.string(), name: z.string() }))),
+  destinations: z._default(z.optional(z.array(destination)), []),
   items: z.array(importRow),
-  next_cursor: z.string().optional().default(""),
-  scanned: z.number().optional().default(0),
+  next_cursor: z._default(z.optional(z.string()), ""),
+  scanned: z._default(z.optional(z.number()), 0),
   /** The discovery walk hit its visit cap: the list is a partial answer, not the folder. */
-  truncated: z.boolean().optional().default(false),
+  truncated: z._default(z.optional(z.boolean()), false),
 });
 
 export type ImportPage = z.infer<typeof page>;
@@ -158,26 +158,26 @@ export function editFromRow(row: ImportRow): ImportEdit {
 
 const previewEntry = z.object({
   source_path: z.string(),
-  target_path: z.string().optional().default(""),
-  ready: z.boolean().optional().default(false),
-  issues: z
-    .array(z.object({ code: z.string().optional().default(""), message: z.string().optional().default("") }))
-    .optional()
-    .default([]),
+  target_path: z._default(z.optional(z.string()), ""),
+  ready: z._default(z.optional(z.boolean()), false),
+  issues: z._default(
+    z.optional(z.array(z.object({ code: z._default(z.optional(z.string()), ""), message: z._default(z.optional(z.string()), "") }))),
+    [],
+  ),
 });
 
 export const batchPreview = z.object({
-  entries: z.array(previewEntry).optional().default([]),
-  ready: z.boolean().optional().default(false),
-  conflicts: z.number().optional().default(0),
+  entries: z._default(z.optional(z.array(previewEntry)), []),
+  ready: z._default(z.optional(z.boolean()), false),
+  conflicts: z._default(z.optional(z.number()), 0),
 });
 export type BatchPreview = z.infer<typeof batchPreview>;
 
 export const transaction = z.object({
   id: z.string(),
   state: z.string(),
-  entries: z.array(z.object({ source_path: z.string(), target_path: z.string() })).optional().default([]),
-  error: z.string().optional().default(""),
+  entries: z._default(z.optional(z.array(z.object({ source_path: z.string(), target_path: z.string() }))), []),
+  error: z._default(z.optional(z.string()), ""),
 });
 export type IngestTransaction = z.infer<typeof transaction>;
 
@@ -234,11 +234,11 @@ export interface CopyMetadata {
 
 const writeResult = z.object({
   target_path: z.string(),
-  sidecar: z.string().optional().default(""),
-  status: z.string().optional().default(""),
-  message: z.string().optional().default(""),
+  sidecar: z._default(z.optional(z.string()), ""),
+  status: z._default(z.optional(z.string()), ""),
+  message: z._default(z.optional(z.string()), ""),
 });
-const writeResults = z.object({ results: z.array(writeResult).optional().default([]) });
+const writeResults = z.object({ results: z._default(z.optional(z.array(writeResult)), []) });
 export type CopyWriteResult = z.infer<typeof writeResult>;
 
 function metadataBody(entries: { target: string; metadata: CopyMetadata }[]) {

@@ -2,19 +2,19 @@
 // Lyana place?) and the library header (does the AI button exist?) ask this, so it lives in lib/ rather than in
 // either feature.
 import { useQuery } from "@tanstack/react-query";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "./http";
 
 const moduleSchema = z.object({
   id: z.string(),
   name: z.string(),
-  description: z.string().nullish(),
+  description: z.nullish(z.string()),
   enabled: z.boolean(),
-  default_on: z.boolean().nullish(),
+  default_on: z.nullish(z.boolean()),
   // The live server sends `"kinds": null` for modules that apply to no library kind (narration, hermes, editor…),
   // while the contract fixture simply omits the field. `.optional()` alone rejected the null and made this whole
   // query throw — which silently hid the AI button. `.nullish()` accepts both shapes.
-  kinds: z.array(z.string()).nullish(),
+  kinds: z.nullish(z.array(z.string())),
 });
 
 export type ModuleInfo = z.infer<typeof moduleSchema>;

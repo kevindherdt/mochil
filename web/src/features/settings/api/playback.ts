@@ -8,7 +8,7 @@
 //   * `audio_language` / `subtitle_language` are server-wide *defaults* for which audio and subtitle track a video
 //     should start on. A per-show choice overrides them (internal/video's PreferenceStore), so these are defaults,
 //     not locks — the UI says so instead of implying it forces every title.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 import { fetchSettings, updateSettingsSection, type SettingsApplyResult, type SettingsDocument } from "./settings";
 

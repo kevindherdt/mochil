@@ -9,7 +9,7 @@
 // The batch matcher (`/api/video-metadata-match`, ?apply=1) is deliberately not used by the UI: it is the "big
 // button" Kevin asked to get rid of ("it should be out of the way somewhere or being able to click on the
 // series/movie/ etc and have a edit button like a pencil"). It stays available for scripts.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 
 export interface MatchCandidate {
@@ -26,13 +26,13 @@ export interface MatchCandidate {
 const candidateSchema = z.looseObject({
   provider_id: z.string(),
   title: z.string(),
-  year: z.number().optional(),
-  overview: z.string().optional(),
-  poster_url: z.string().optional(),
+  year: z.optional(z.number()),
+  overview: z.optional(z.string()),
+  poster_url: z.optional(z.string()),
   // The same poster through this server, because `img-src 'self'` refuses image.tmdb.org. poster_url stays the
   // thing that gets saved as the override.
-  poster_thumb_url: z.string().optional(),
-  backdrop_url: z.string().optional(),
+  poster_thumb_url: z.optional(z.string()),
+  backdrop_url: z.optional(z.string()),
 });
 
 export async function searchMatches(libraryId: string, query: string, show: boolean): Promise<MatchCandidate[]> {
@@ -62,18 +62,19 @@ export interface VideoOverride {
   providerId: string;
 }
 
-const overrideSchema = z
-  .looseObject({
-    title: z.string().optional(),
-    year: z.number().optional(),
-    overview: z.string().optional(),
-    artwork_url: z.string().optional(),
-    backdrop_url: z.string().optional(),
-    provider_id: z.string().optional(),
-    provider: z.string().optional(),
-  })
-  .nullable()
-  .optional();
+const overrideSchema = z.optional(
+  z.nullable(
+    z.looseObject({
+      title: z.optional(z.string()),
+      year: z.optional(z.number()),
+      overview: z.optional(z.string()),
+      artwork_url: z.optional(z.string()),
+      backdrop_url: z.optional(z.string()),
+      provider_id: z.optional(z.string()),
+      provider: z.optional(z.string()),
+    }),
+  ),
+);
 
 function toOverride(value: z.infer<typeof overrideSchema>): VideoOverride | undefined {
   if (value === null || value === undefined) return undefined;

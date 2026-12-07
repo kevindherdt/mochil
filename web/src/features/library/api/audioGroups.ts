@@ -8,7 +8,7 @@
 // Known limitation, not hidden: tapping an "Artists" group lists every track by that artist flat (natural title
 // order), not nested further into that artist's albums. The server has a third endpoint for that
 // (/api/audio-artist-albums) — a real "artist → albums → tracks" drill is a reasonable follow-up, not built here.
-import { z } from "zod";
+import * as z from "zod/mini";
 import { request } from "../../../lib/http";
 import { audioItemSchema, toShelfAudioItem, type ShelfItem } from "./media";
 
@@ -25,10 +25,10 @@ export interface AudioGroupInfo {
 const audioGroupSchema = z.object({
   id: z.string(),
   name: z.string(),
-  subtitle: z.string().optional(),
+  subtitle: z.optional(z.string()),
   count: z.number(),
-  artwork_item_id: z.string().optional(),
-  artwork_library_id: z.string().optional(),
+  artwork_item_id: z.optional(z.string()),
+  artwork_library_id: z.optional(z.string()),
 });
 
 export interface AudioGroupPage {
