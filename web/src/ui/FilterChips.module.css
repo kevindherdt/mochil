@@ -6,6 +6,11 @@
   gap: var(--space-8);
   overflow-x: auto;
   scrollbar-width: none;
+
+  /* Room for each chip's touch area (below). A scrolling row clips in both axes, so the 8px the hit area reaches
+     above and below the drawn chip has to be inside the row; the negative margin gives it back so nothing moves. */
+  padding-block: calc((var(--chrome-touch-min) - var(--chrome-chip-height)) / 2);
+  margin-block: calc((var(--chrome-chip-height) - var(--chrome-touch-min)) / 2);
 }
 
 .row::-webkit-scrollbar {
@@ -13,6 +18,7 @@
 }
 
 .chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-4);
@@ -42,6 +48,14 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+}
+
+/* Drawn at 28px, touched at 44: the chip keeps its compact look while a thumb gets the same target the Android
+   chips have (kit/Chip.kt, heightIn(min = touchMin)). Invisible, so no baseline changes. */
+.chip::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--chrome-chip-height) - var(--chrome-touch-min)) / 2) 0;
 }
 
 .chip:hover {

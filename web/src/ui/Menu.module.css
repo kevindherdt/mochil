@@ -7,6 +7,7 @@
 }
 
 .trigger {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -17,6 +18,14 @@
   background: none;
   color: var(--color-muted);
   cursor: pointer;
+}
+
+/* Drawn at 32px, touched at 44 (the Android header buttons are 44 too). Invisible; it only widens what a thumb
+   can hit, so a 32px glyph in a toolbar stops being the smallest target on the phone shelf. */
+.trigger::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--chrome-control-height) - var(--chrome-touch-min)) / 2);
 }
 
 /* With text the trigger becomes a normal control: same height and radius as a secondary button, so a toolbar of

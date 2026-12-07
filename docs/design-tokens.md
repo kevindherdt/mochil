@@ -67,7 +67,6 @@ A device mode, not a colour choice (plan §4.1): no gradients, no transitions, o
 Old saved palette ids still read from storage migrate to one of the four canonical themes; anything unrecognised
 lands on `mochil`.
 
-- `dusk` → `kiln`
 - `twilight` → `kiln`
 - `tide` → `kiln`
 - `manjaro` → `kiln`
