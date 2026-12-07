@@ -80,7 +80,7 @@ func TestUnopenedThemeStoreStillAnswersWithColours(t *testing.T) {
 func TestThemeStoreKeepsAChoiceAcrossReopening(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "theme.json")
 	store := openThemeStore(path, func() string { return "" })
-	if err := store.set("account-1", themeChoice{Palette: "latte", Mode: "light"}); err != nil {
+	if err := store.set("account-1", themeChoice{Palette: "latte", Mode: "light"}, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -173,4 +173,72 @@ func TestLoginPageIsServedInTheConfiguredPalette(t *testing.T) {
 	if !strings.Contains(body, `data-theme="light"`) {
 		t.Fatalf("sign-in page asked for a mode latte does not define")
 	}
+}
+
+func TestAMembersThemeDoesNotRepaintTheHousehold(t *testing.T) {
+	store := openThemeStore(filepath.Join(t.TempDir(), "theme.json"), func() string { return "" })
+	if err := store.set("member", themeChoice{Palette: "latte", Mode: "light"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.effective("member"); got.Palette != "latte" {
+		t.Fatalf("the member's own pick was lost: %+v", got)
+	}
+	if got := store.effective(""); got.Palette != appconfig.DefaultTheme {
+		t.Fatalf("a member's pick became the household default: %+v", got)
+	}
+	if err := store.set("admin", themeChoice{Palette: "mocha", Mode: "dark"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.effective(""); got.Palette != "mocha" {
+		t.Fatalf("an administrator's pick should set the household default, got %+v", got)
+	}
+}
+
+func TestRetiredPaletteNamesResolveInConfigAndShell(t *testing.T) {
+	if got := defaultThemeName("Catppuccin-Mocha"); got != "mocha" {
+		t.Fatalf("defaultThemeName(catppuccin-mocha) = %q, want mocha", got)
+	}
+	shell := `<html lang="en"><head><meta name="theme-color" content="#2b1e3a" /></head></html>`
+	got := themedShell(shell, "latte", "light")
+	if want := appconfig.ThemeBackgroundLight["latte"]; want == "" || !strings.Contains(got, `content="`+want+`"`) {
+		t.Fatalf("light mode should use the light background %q: %s", want, got)
+	}
+}
+
+// The 404 page used to be hardcoded to the Mochil palette in dark, so a reader on Latte who mistyped a URL was thrown
+// into a page from a theme they were not using. It now wears whatever the household is wearing.
+func TestNotFoundPageWearsTheHouseholdTheme(t *testing.T) {
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true, DefaultTheme: "latte"})
+	// A dotted path is served by the static branded page rather than the React shell (which paints itself from the
+	// same tokens anyway), so this is the page that had the palette baked in.
+	request := httptest.NewRequest(http.MethodGet, "/missing.css", nil)
+	request.Header.Set("Sec-Fetch-Dest", "style")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("GET /missing.css = %d, want 404", recorder.Code)
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, `data-palette="latte"`) || !strings.Contains(body, `data-theme="light"`) {
+		t.Fatalf("404 page did not wear the configured theme (latte/light): %s", firstLine(body))
+	}
+}
+
+// The browser cannot ask "is this still my account?" any other way, and without the answer a pick made on a shared
+// browser outlives the sign-in that made it and overrides every later account's own theme.
+func TestThemeEndpointNamesTheAccountItsAnswerBelongsTo(t *testing.T) {
+	handler := newTestHandler(t, MultiConfig{AllowOpen: true})
+	request := httptest.NewRequest(http.MethodGet, "/api/theme", nil)
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if body := recorder.Body.String(); !strings.Contains(body, `"account"`) {
+		t.Fatalf("GET /api/theme = %s, want the account the answer belongs to", body)
+	}
+}
+
+func firstLine(body string) string {
+	if index := strings.IndexByte(body, '\n'); index >= 0 {
+		return body[:index]
+	}
+	return body
 }

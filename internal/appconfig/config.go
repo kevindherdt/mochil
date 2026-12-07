@@ -236,7 +236,7 @@ func Decode(r io.Reader, configDir string) (Config, error) {
 	cfg.RetiredExternalSources = nil
 	// Keep only the theme from Appearance: LoginBackground is a retired choice and must never reach runtime code
 	// (there is one sign-in background), but Theme is live — it is the default palette for clients with no pick.
-	cfg.Appearance = Appearance{Theme: strings.TrimSpace(cfg.Appearance.Theme)}
+	cfg.Appearance = Appearance{Theme: CanonicalTheme(cfg.Appearance.Theme)}
 	applyDefaults(&cfg, configDir)
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err

@@ -43,14 +43,14 @@ type Engine struct {
 }
 
 type session struct {
-	key, directory  string
-	restartMu       sync.Mutex
-	mu              sync.Mutex
-	jobKey          string
-	lastUsed        time.Time
-	failed          error
-	retryAfter      time.Time
-	failures, start int
+	key, directory string
+	restartMu      sync.Mutex
+	mu             sync.Mutex
+	jobKey         string
+	lastUsed       time.Time
+	failed         error
+	retryAfter     time.Time
+	failures       int
 
 	notifyMu sync.Mutex
 	notifyCh chan struct{}
@@ -58,7 +58,11 @@ type session struct {
 	// A seeked encode (start > 0) is written with its own clock starting at zero, so every segment it produces has to be
 	// shifted onto the track's timeline before anything reads it. shifted is idempotence: the watcher polls, and a segment
 	// must not be shifted twice.
+	//
+	// start lives under timelineMu rather than mu: the watcher goroutine reads it, and stopWatch() only cancels that
+	// goroutine without joining it, so a restart can set the new start while the previous watcher is still mid-tick.
 	timelineMu      sync.Mutex
+	start           int
 	timelineOffset  uint64
 	timelineKnown   bool
 	timelineShifted map[string]bool
@@ -140,6 +144,7 @@ func watchSegments(ctx context.Context, current *session, segmentSeconds int) {
 func (s *session) resetTimeline(start int) {
 	s.timelineMu.Lock()
 	defer s.timelineMu.Unlock()
+	s.start = start
 	if s.directory != "" {
 		if entries, err := os.ReadDir(s.directory); err == nil {
 			for _, entry := range entries {
@@ -157,14 +162,21 @@ func (s *session) resetTimeline(start int) {
 	s.timelineOffset, s.timelineKnown, s.timelineShifted = 0, false, nil
 }
 
+// startSegment returns the segment index this session's active encode began at.
+func (s *session) startSegment() int {
+	s.timelineMu.Lock()
+	defer s.timelineMu.Unlock()
+	return s.start
+}
+
 // shiftNewSegments moves every segment this encode has produced onto the track's timeline. Only a seeked encode needs it:
 // ffmpeg starts a `-ss` run's fMP4 clock at zero, so segment N is written as if it were segment 0.
 func shiftNewSegments(current *session, segmentSeconds int) {
+	current.timelineMu.Lock()
+	defer current.timelineMu.Unlock()
 	if current.start <= 0 {
 		return
 	}
-	current.timelineMu.Lock()
-	defer current.timelineMu.Unlock()
 	if !current.timelineKnown {
 		// The timescale lives in the init segment, which ffmpeg writes before the first media segment.
 		if init, err := os.ReadFile(filepath.Join(current.directory, "init.mp4")); err == nil {
@@ -255,8 +267,9 @@ func (e *Engine) Ensure(file *os.File, request Request, segment int) error {
 	e.mu.Unlock()
 	if active != nil {
 		active.mu.Lock()
-		running, start := active.jobKey != "", active.start
+		running := active.jobKey != ""
 		active.mu.Unlock()
+		start := active.startSegment()
 		if running && segment >= start && segment <= highestSegment(directory, start)+10 {
 			closeFile(file)
 			return nil
@@ -329,7 +342,7 @@ func (e *Engine) start(file *os.File, request Request, start int, force bool) (s
 		return "", err
 	}
 	jobKey := "hls:" + key + ":" + strconv.Itoa(start) + ":" + strconv.FormatUint(e.sequence.Add(1), 10)
-	current.jobKey, current.failed, current.start = jobKey, nil, start
+	current.jobKey, current.failed = jobKey, nil
 	current.resetTimeline(start)
 	current.mu.Unlock()
 	args := request.Arguments(start, directory)

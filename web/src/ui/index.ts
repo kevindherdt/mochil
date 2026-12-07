@@ -34,6 +34,7 @@ export * from "./SearchField";
 export * from "./MediaList";
 export * from "./MiniPlayerBar";
 export * from "./PlaybackControls";
+export * from "./SeekSlider";
 export * from "./Switch";
 export * from "./Composer";
 export * from "./DestinationRow";

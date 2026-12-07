@@ -3,6 +3,7 @@ package transcode
 import (
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -51,4 +52,33 @@ func mustRead(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+// The segment watcher is cancelled with stopWatch but never joined, so its last tick can still be running when a seek
+// restarts the encode on the same session. That tick reads the start segment the previous run began at, while the
+// restart writes the new one; both have to sit under the same lock or -race reports exactly the pair of accesses this
+// test provokes. Run with -race to see it fail.
+func TestWatcherTickRacingARestartIsNotARace(t *testing.T) {
+	directory := t.TempDir()
+	init := makeBox("moov", makeBox("trak", makeBox("mdia", makeBox("mdhd", mdhdBody(0, 44100)))))
+	if err := os.WriteFile(filepath.Join(directory, "init.mp4"), init, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	current := &session{directory: directory}
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 2000; i++ {
+			shiftNewSegments(current, 2)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 1; i <= 2000; i++ {
+			current.resetTimeline(i)
+			_ = current.startSegment()
+		}
+	}()
+	wg.Wait()
 }

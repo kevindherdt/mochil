@@ -24,6 +24,9 @@ export interface NowPlayingTrack {
   coverUrl: string;
   formatLabel?: string | undefined;
   streamUrl: string;
+  /** Seconds to start from — a saved position from "Continue listening". Applied once the stream reports its length,
+      and ignored in the last few seconds, where seeking would only finish the track again. */
+  startAt?: number | undefined;
 }
 
 export interface PlayerState {
@@ -61,6 +64,10 @@ export type PlayerActions = Pick<PlayerState, "play" | "playQueue" | "enqueue">;
 
 const PlayerContext = createContext<PlayerState | undefined>(undefined);
 const PlayerActionsContext = createContext<PlayerActions | undefined>(undefined);
+
+/** A saved position closer than this to the end starts the track from the top instead: seeking there would only
+    end it again a moment later. */
+const RESUME_TAIL_SECONDS = 10;
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -160,16 +167,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (audioRef.current !== null) audioRef.current.volume = clamped;
   }, []);
 
+  // Both report the target as the position straight away rather than waiting for the element's next `timeupdate`:
+  // a slider released at 2:00 would otherwise flash back to where playback was for a quarter of a second.
   const skip = useCallback((deltaSeconds: number) => {
     const element = audioRef.current;
     if (element === null) return;
-    element.currentTime = Math.max(0, Math.min(element.duration || 0, element.currentTime + deltaSeconds));
+    const target = Math.max(0, Math.min(element.duration || 0, element.currentTime + deltaSeconds));
+    element.currentTime = target;
+    setPosition(target);
   }, []);
 
   const seekTo = useCallback((seconds: number) => {
     const element = audioRef.current;
     if (element === null) return;
-    element.currentTime = Math.max(0, Math.min(element.duration || seconds, seconds));
+    const target = Math.max(0, Math.min(element.duration || seconds, seconds));
+    element.currentTime = target;
+    setPosition(target);
   }, []);
 
   const stop = useCallback(() => {
@@ -246,7 +259,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         ref={audioRef}
         src={track?.streamUrl}
         onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
-        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
+        onLoadedMetadata={(event) => {
+          const element = event.currentTarget;
+          setDuration(element.duration);
+          // `loadedmetadata` fires once per src, so a saved position is applied once and a pause/resume of the same
+          // track never jumps back to it.
+          const start = track?.startAt ?? 0;
+          if (start > 0 && (!Number.isFinite(element.duration) || start < element.duration - RESUME_TAIL_SECONDS)) {
+            element.currentTime = start;
+          }
+        }}
         // The event handlers, not only the isPlaying effect: the OS pauses on a media key, a headset button or a
         // call, and none of that reaches togglePlay. On error nothing else clears the state either, so a stream
         // that 404s used to leave the transport showing "pause" over silence.

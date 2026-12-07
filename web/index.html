@@ -33,13 +33,13 @@
           // Unreadable storage is the same as no choice: keep whatever the document was served with.
         }
         if (!palette) return;
+        // Retired ids still sitting in storage resolve to what replaced them (kept in step with paletteAliases in
+        // src/lib/tokenMeta.ts by tests/theme/prepaint-aliases.test.ts); an unresolved one paints no colours.
+        var aliases = {"twilight":"kiln","tide":"kiln","manjaro":"kiln","material":"kiln","nocturne":"kiln","paper":"eink","ember":"mochil","rosewood":"mochil","ubuntu":"mochil","catppuccin-mocha":"mocha","catppuccin-latte":"latte","catppuccin-macchiato":"mocha","catppuccin-frappe":"mocha"};
+        if (Object.prototype.hasOwnProperty.call(aliases, palette)) palette = aliases[palette];
         var root = document.documentElement;
         root.dataset.palette = palette;
         if (mode === "light" || mode === "dark") root.dataset.theme = mode;
-        // The status bar was painted from the served default a moment ago; keep it in step with the page.
-        var surface = getComputedStyle(root).getPropertyValue("--color-bg").trim();
-        var tag = document.querySelector('meta[name="theme-color"]');
-        if (surface && tag) tag.setAttribute("content", surface);
       })();
     </script>
   </head>

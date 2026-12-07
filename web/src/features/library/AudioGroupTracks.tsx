@@ -68,7 +68,6 @@ export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, 
                   title={item.title}
                   artist={item.subtitle || "Unknown artist"}
                   coverUrl={item.coverUrl}
-                  formatLabel={item.formatLabel}
                   kindIcon={icon}
                   onClick={() => play(item)}
                 />
@@ -93,7 +92,6 @@ export function AudioGroupTracks({ libraryId, kind, groupType, groupId, layout, 
                   author={item.subtitle}
                   coverUrl={item.coverUrl}
                   kindIcon={icon}
-                  formatLabel={item.formatLabel}
                   onClick={() => play(item)}
                 />
               ))}

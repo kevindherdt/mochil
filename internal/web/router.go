@@ -44,9 +44,10 @@ func (m *multiServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// The retired editor's own "Import" tab pointed here, and so do bookmarks. Import lives at /import in the app
 		// now, so the old address forwards straight there rather than through /legacy and a second hop.
 		http.Redirect(w, r, "/import", http.StatusPermanentRedirect)
-	case r.URL.Path == "/hermes":
-		// The legacy chat page is superseded by the app's AI screen.
-		http.Redirect(w, r, "/lyana", http.StatusPermanentRedirect)
+	case r.URL.Path == "/hermes" || r.URL.Path == "/lyana":
+		// The legacy chat page, and the AI screen's first address, named after one companion. The screen is /ai now:
+		// whichever assistant the server is configured with answers there.
+		http.Redirect(w, r, "/ai", http.StatusPermanentRedirect)
 	case r.URL.Path == "/legacy" || strings.HasPrefix(r.URL.Path, "/legacy/"):
 		// The old shell is gone; its last three pages are ported, so /legacy addresses forward into the app.
 		m.legacyRedirect(w, r)

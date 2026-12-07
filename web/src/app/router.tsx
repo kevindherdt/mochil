@@ -165,10 +165,21 @@ const discoverRoute = createRoute({
   component: DiscoverScreen,
 });
 
-const lyanaRoute = createRoute({
+// The AI page is a place, not one assistant's name: whichever companion the server is configured with answers here.
+const aiRoute = createRoute({
+  getParentRoute: () => shellLayoutRoute,
+  path: "/ai",
+  component: LyanaScreen,
+});
+
+// Its old address. The server 308s a full page load of /lyana itself; this catches an in-app history entry or a
+// cached shell that never asks the server.
+const lyanaRedirectRoute = createRoute({
   getParentRoute: () => shellLayoutRoute,
   path: "/lyana",
-  component: LyanaScreen,
+  beforeLoad: () => {
+    throw redirect({ to: "/ai" });
+  },
 });
 
 const notesRoute = createRoute({
@@ -319,7 +330,8 @@ const routeTree = rootRoute.addChildren([
     editorRoute,
     importRoute,
     discoverRoute,
-    lyanaRoute,
+    aiRoute,
+    lyanaRedirectRoute,
     notesRoute,
     catchAllRoute,
     settingsRoute.addChildren([

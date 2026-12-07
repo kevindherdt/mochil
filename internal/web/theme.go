@@ -22,7 +22,7 @@ import (
 // falls back to the compiled default rather than to an empty string: an empty data-palette is exactly the colourless
 // page this exists to prevent.
 func defaultThemeName(configured string) string {
-	name := strings.ToLower(strings.TrimSpace(configured))
+	name := appconfig.CanonicalTheme(configured)
 	if slices.Contains(appconfig.Themes, name) {
 		return name
 	}
@@ -146,14 +146,17 @@ func (s *themeStore) effective(account string) themeChoice {
 // set records a choice. An empty palette clears the account's entry back to the default, and a signed-in account's
 // choice also becomes the anonymous default: the next person to open the sign-in page gets the theme the house is
 // already using rather than the one it shipped with.
-func (s *themeStore) set(account string, choice themeChoice) error {
+//
+// Only an administrator's pick moves the anonymous default (household=true): the sign-in page is shared by everyone,
+// so an ordinary member choosing Latte for themselves must not repaint it for the whole house.
+func (s *themeStore) set(account string, choice themeChoice, household bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if choice.Palette == "" {
 		delete(s.choices, account)
 	} else {
 		s.choices[account] = choice
-		if account != "" {
+		if account != "" && household {
 			s.choices[""] = choice
 		}
 	}
@@ -184,6 +187,9 @@ func (m *multiServer) apiTheme(w http.ResponseWriter, r *http.Request) {
 			"mode":    choice.Mode,
 			"label":   appconfig.ThemeLabels[choice.Palette],
 			"default": defaultThemeName(m.defaultTheme()),
+			// Which account this answer belongs to. The browser cannot ask "has the account changed?" any other way,
+			// and without it a pick made on a shared browser outlives the sign-in that made it.
+			"account": identity.ID,
 		})
 	case http.MethodPut, http.MethodPost:
 		var input struct {
@@ -197,7 +203,7 @@ func (m *multiServer) apiTheme(w http.ResponseWriter, r *http.Request) {
 		requested := strings.ToLower(strings.TrimSpace(input.Palette))
 		if requested == "" {
 			// An empty palette means "forget my choice"; the account falls back to the default.
-			if err := m.themes.set(identity.ID, themeChoice{}); err != nil {
+			if err := m.themes.set(identity.ID, themeChoice{}, false); err != nil {
 				http.Error(w, "Could not save the theme: "+err.Error(), http.StatusInternalServerError)
 				return
 			}
@@ -209,7 +215,7 @@ func (m *multiServer) apiTheme(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		palette, mode := servedTheme(requested, input.Mode)
-		if err := m.themes.set(identity.ID, themeChoice{Palette: palette, Mode: mode}); err != nil {
+		if err := m.themes.set(identity.ID, themeChoice{Palette: palette, Mode: mode}, identity.Administrator()); err != nil {
 			http.Error(w, "Could not save the theme: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -229,7 +235,11 @@ func themedShell(document, palette, mode string) string {
 	document = strings.Replace(document,
 		`<html lang="en">`,
 		`<html lang="en" data-palette="`+template.HTMLEscapeString(palette)+`" data-theme="`+template.HTMLEscapeString(mode)+`">`, 1)
-	if background, ok := appconfig.ThemeBackground[palette]; ok {
+	backgrounds := appconfig.ThemeBackground
+	if mode == "light" {
+		backgrounds = appconfig.ThemeBackgroundLight
+	}
+	if background, ok := backgrounds[palette]; ok {
 		document = strings.Replace(document, `content="#2b1e3a"`, `content="`+template.HTMLEscapeString(background)+`"`, 1)
 	}
 	return document

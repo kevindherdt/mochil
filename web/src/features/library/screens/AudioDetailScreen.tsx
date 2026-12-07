@@ -7,8 +7,8 @@
 //
 // Left out of the mock-up on purpose, and said so rather than faked: AI voice narration / Whispersync (a
 // different subsystem — book narration, not generic audio playback), the favourite heart, and a queue/next-track
-// (nothing here hands the player a playlist to advance through yet). Drag-to-seek is also not built — the
-// progress line is display-only; -15/+15 are real seeks.
+// (nothing here hands the player a playlist to advance through yet). The timeline is draggable once this track is
+// the one playing (a scrub of a track that is not loaded would have nothing to seek); -15/+15 are real seeks.
 //
 // **Chapters** (Kevin: "for the audiobooks that support it also be able to show chapters etc") come from the file
 // itself — `audio.Item.Chapters`, probed from the m4b markers by the scanner and sent on `/api/audio`. They are
@@ -116,6 +116,7 @@ export function AudioDetailScreen() {
                             })
                       }
                       onSkip={player.skip}
+                      onSeek={isThisTrack ? player.seekTo : undefined}
                     />
                   </div>
                 )}

@@ -44,6 +44,9 @@ export interface ContinueAudio {
   coverUrl: string;
   streamUrl: string | undefined;
   fraction: number;
+  /** Where to resume, and the length it is measured against — both seconds, both 0 when unknown. */
+  positionSeconds: number;
+  durationSeconds: number;
 }
 
 export async function fetchContinueListening(limit = 12): Promise<ContinueAudio[]> {
@@ -66,6 +69,8 @@ export async function fetchContinueListening(limit = 12): Promise<ContinueAudio[
         // The progress store already dropped finished items; a zero duration (an un-probed file) shows no bar
         // rather than a full one, which is why this can be 0.
         fraction: duration > 0 ? Math.min(1, position / duration) : 0,
+        positionSeconds: position,
+        durationSeconds: duration,
       };
     });
 }

@@ -92,7 +92,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                 items={items.map((item, index) => ({
                   id: item.id,
                   title: item.title,
-                  subtitle: [item.subtitle, item.formatLabel].filter((part) => part !== undefined && part !== "").join(" · "),
+                  subtitle: item.subtitle,
                   coverUrl: item.coverUrl,
                   // A podcast episode is long-form and is resumed like a book, so the list shows the same bar.
                   progress: item.progress,
@@ -101,7 +101,7 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                 }))}
               />
             ) : (
-              /* Square artwork, no progress chrome, format strip (FLAC/MP3) on the artwork — plan B2's music card. */
+              /* Square artwork, no progress chrome and no format strip — plan B2's music card. */
               <MediaGrid>
                 {items.map((item, index) => (
                   <MusicCard
@@ -109,7 +109,6 @@ export function MediaShelf({ libraryId, kind, source, card, q, layout, noun, aud
                     title={item.title}
                     artist={item.subtitle || "Unknown artist"}
                     coverUrl={item.coverUrl}
-                    formatLabel={item.formatLabel}
                     kindIcon={icon}
                     onClick={() => open(item, index, items)}
                   />

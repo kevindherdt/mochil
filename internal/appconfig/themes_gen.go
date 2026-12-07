@@ -5,6 +5,8 @@
 // theme rather than an error) and to render the sign-in page in the configured theme.
 package appconfig
 
+import "strings"
+
 // DefaultTheme is the palette a client with no pick of its own starts on.
 const DefaultTheme = "dusk"
 
@@ -54,4 +56,43 @@ var ThemeBackground = map[string]string{
 	"mocha":         "#1e1e2e",
 	"latte":         "#e8ebf0",
 	"eink":          "#000000",
+}
+
+// ThemeBackgroundLight is the same for light mode; a light page under a dark status bar looks like a bug.
+var ThemeBackgroundLight = map[string]string{
+	"mochil":        "#f9edde",
+	"kiln":          "#e6f3f3",
+	"magenta-cream": "#faece2",
+	"dusk":          "#f7e9e6",
+	"mocha":         "#1e1e2e",
+	"latte":         "#e8ebf0",
+	"eink":          "#ffffff",
+}
+
+// ThemeAliases maps retired palette ids to the one that replaced them, so a config or stored pick that still uses an
+// old name keeps working instead of failing startup or painting no colours.
+var ThemeAliases = map[string]string{
+	"twilight":             "kiln",
+	"tide":                 "kiln",
+	"manjaro":              "kiln",
+	"material":             "kiln",
+	"nocturne":             "kiln",
+	"paper":                "eink",
+	"ember":                "mochil",
+	"rosewood":             "mochil",
+	"ubuntu":               "mochil",
+	"catppuccin-mocha":     "mocha",
+	"catppuccin-latte":     "latte",
+	"catppuccin-macchiato": "mocha",
+	"catppuccin-frappe":    "mocha",
+}
+
+// CanonicalTheme normalises a palette name (case, whitespace, retired aliases). Unknown names pass through unchanged
+// so Validate can reject them with the list of valid ids.
+func CanonicalTheme(name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if canonical, ok := ThemeAliases[name]; ok {
+		return canonical
+	}
+	return name
 }

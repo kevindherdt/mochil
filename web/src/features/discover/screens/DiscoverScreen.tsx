@@ -11,8 +11,9 @@
 // A rail is skipped rather than shown empty when it has nothing in it, and a screen with neither rail gets one
 // honest empty state with the action that resolves it — the plan's rule for empty/error states.
 import { useNavigate } from "@tanstack/react-router";
-import { Heading, Stack, Rail, BookCard, MusicCard, Async, EmptyState, Page } from "../../../ui";
+import { Heading, Stack, Rail, BookCard, Async, EmptyState, Page } from "../../../ui";
 import { usePlayerActions } from "../../player/PlayerContext";
+import { ContinueListening } from "../ContinueListening";
 import { useContinueListening, useContinueReading, useContinueWatching, useRecentlyAdded } from "../useDiscover";
 import { kindMeta } from "../../library/kinds";
 import { displayTitle, displaySeriesIndex } from "../../library/titles";
@@ -81,58 +82,9 @@ export function DiscoverScreen() {
                 query={listening}
                 empty={(items) => items.length === 0}
                 emptyMessage="Nothing half-listened right now."
-                skeleton={<Rail label="Continue listening"><div /></Rail>}
+                skeleton={<ContinueListening items={[]} onPlay={player.play} />}
               >
-                {(items) => (
-                  <Rail label="Continue listening">
-                    {items.map((item) => (
-                      // Podcast artwork is square, an audiobook cover is 2:3 — drawing a podcast in the book card
-                      // cropped the show name off both sides, which the first pass at this rail did.
-                      item.kind === "podcasts" ? (
-                        <MusicCard
-                          key={`${item.libraryId}/${item.id}`}
-                          title={item.title}
-                          artist={item.subtitle || "Podcast"}
-                          coverUrl={item.coverUrl}
-                          kindIcon={kindMeta(item.kind).icon}
-                          onClick={() => {
-                            if (item.streamUrl === undefined) return;
-                            player.play({
-                              id: item.id,
-                              libraryId: item.libraryId,
-                              title: item.title,
-                              subtitle: item.subtitle,
-                              coverUrl: item.coverUrl,
-                              streamUrl: item.streamUrl,
-                            });
-                          }}
-                        />
-                      ) : (
-                      <BookCard
-                        key={`${item.libraryId}/${item.id}`}
-                        title={item.title}
-                        author={item.subtitle || "Audiobook"}
-                        coverUrl={item.coverUrl}
-                        kindIcon={kindMeta(item.kind).icon}
-                        progress={item.fraction > 0 ? item.fraction : undefined}
-                        // An episode or audiobook resumes on the spot, like every other audio tap in the app; the
-                        // big player is reached from the mini player, not by opening a detail page for a file.
-                        onClick={() => {
-                          if (item.streamUrl === undefined) return;
-                          player.play({
-                            id: item.id,
-                            libraryId: item.libraryId,
-                            title: item.title,
-                            subtitle: item.subtitle,
-                            coverUrl: item.coverUrl,
-                            streamUrl: item.streamUrl,
-                          });
-                        }}
-                      />
-                      )
-                    ))}
-                  </Rail>
-                )}
+                {(items) => <ContinueListening items={items} onPlay={player.play} />}
               </Async>
             </Stack>
 

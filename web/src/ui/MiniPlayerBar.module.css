@@ -179,15 +179,6 @@
    looks the same in every palette and can be dragged with a mouse or swiped with a finger. */
 .slider {
   flex: 1;
-  min-width: 0;
-  height: var(--space-16);
-  accent-color: var(--color-accent);
-  cursor: pointer;
-}
-
-.slider:disabled {
-  cursor: default;
-  opacity: 0.5;
 }
 
 .right {
@@ -202,6 +193,13 @@
   flex-shrink: 0;
 }
 
+/* Volume applies on every step — it changes the element directly, so there is no stream to restart and nothing to
+   pull the thumb back. Only the position slider needs SeekSlider's scrub. */
 .volume {
+  flex: 1;
+  min-width: 0;
   max-width: var(--space-48);
+  height: var(--space-16);
+  accent-color: var(--color-accent);
+  cursor: pointer;
 }

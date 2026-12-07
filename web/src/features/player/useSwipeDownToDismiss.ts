@@ -31,6 +31,8 @@ export function useSwipeDownToDismiss(onDismiss: () => void): SwipeHandlers {
 
   return {
     onPointerDown: (event) => {
+      // A drag that starts on a slider is a scrub of that slider, not a swipe of the page it sits on.
+      if (event.target instanceof Element && event.target.closest("input, [data-no-swipe]") !== null) return;
       startY.current = event.clientY;
       setDragging(true);
     },

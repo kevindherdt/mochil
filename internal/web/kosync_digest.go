@@ -92,21 +92,20 @@ func (m *multiServer) refreshKoSyncDigests() {
 		d.refreshed = time.Now()
 		d.generation++
 		generation := d.generation
-		waiting := d.waiting
-		d.waiting = nil
 		d.mu.Unlock()
 		if koSyncReplayHook != nil {
 			koSyncReplayHook()
 		}
-		// Updates that arrived before their book was indexed can be placed now.
-		for _, update := range waiting {
-			m.recordKoSyncProgressAt(update.username, update.progress, generation)
+		// Updates that arrived before their book was indexed can be placed now. A device that syncs while the table is
+		// being built is normal, not exceptional, so this is not one pass of the queue but a bounded loop: an update can
+		// land between the queue being drained and the last one being placed, and the table it needs is published by now.
+		// Each round only picks up entries this generation has not tried, and a replayed entry that matched nothing is
+		// re-queued carrying this generation, so the loop terminates.
+		for round := 0; round < 8 && m.replayKoSyncQueue(generation) > 0; round++ {
 		}
-		// An update queued while this pass was finishing was never replayed against
-		// the table it is now looking at. Ask for another pass soon instead of
-		// leaving it for a minute; an update that WAS replayed and still matched
-		// nothing carries this generation and will not ask again until the library
-		// actually changes.
+		// An update that arrived after the last round was never replayed against the table it is now looking at. Ask for
+		// another pass soon instead of leaving it for a minute; an update that WAS replayed and still matched nothing
+		// carries this generation and will not ask again until the library actually changes.
 		d.mu.Lock()
 		for _, update := range d.waiting {
 			if update.attempted < generation {
@@ -177,6 +176,36 @@ func (m *multiServer) refreshKoSyncDigests() {
 		}
 		d.mu.Unlock()
 	}
+}
+
+// replayKoSyncQueue places every queued update this generation has not tried yet and returns how many it handled. The
+// queue is drained under the lock and then released, so an update that arrives mid-replay is picked up by the next
+// round rather than being dropped: taking the whole map once left such an update unreplayed until the next request.
+func (m *multiServer) replayKoSyncQueue(generation uint64) int {
+	d := &m.koSyncContent
+	d.mu.Lock()
+	var pending []waitingKoSync
+	for key, update := range d.waiting {
+		if update.attempted >= generation {
+			continue
+		}
+		pending = append(pending, update)
+		delete(d.waiting, key)
+	}
+	d.mu.Unlock()
+	for _, update := range pending {
+		// A server with no reading store has nowhere to put the update; putting it back keeps it for a later pass instead
+		// of silently discarding the only copy the device will ever send. It is requeued carrying THIS generation, so it
+		// is not tried again inside this pass and does not demand another one — an update that can never be placed must
+		// not turn into a refresh loop.
+		if !m.placeKoSyncUpdate(update.username, update.progress, generation) {
+			update.attempted = generation
+			d.mu.Lock()
+			d.waiting[waitingKoSyncKey(update.username, update.progress.Document)] = update
+			d.mu.Unlock()
+		}
+	}
+	return len(pending)
 }
 
 // noteUnmatchedKoSync says once an hour why a KOReader update did not reach the

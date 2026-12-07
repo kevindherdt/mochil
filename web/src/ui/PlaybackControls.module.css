@@ -28,6 +28,10 @@
   background: var(--color-accent);
 }
 
+.slider {
+  width: 100%;
+}
+
 .times {
   display: flex;
   justify-content: space-between;

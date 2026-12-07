@@ -17,7 +17,7 @@ or dropped on purpose.
 | Playback | `/play/:libraryId/:itemId`, `/playlists`, `/playlists/:name` | Queue, scrubber, mini player, chapters |
 | Reader | `/reader/…` | **Legacy page, by ruling** (23 Nov): it is the reader, not a leftover — see the sync note below |
 | Metadata editor | `/editor` | Replaces the legacy spreadsheet grid |
-| Lyana AI | `/lyana` | Supersedes `/legacy/hermes` |
+| AI | `/ai` (was `/lyana`, which now 308s here) | Supersedes `/legacy/hermes` |
 | Notes | `/notes` | Wiki, vault documents, editor |
 | Settings | `/settings` + `/about`, `/appearance`, `/modules`, `/accounts`, `/libraries`, `/playback`, `/diagnostics`, `/sync`, `/metadata`, `/narration`, `/assistant`, `/metadata/review`, `/activity` | Libraries panel edits name, kind, scan interval, page streaming, metadata writes and preferred formats |
 | Login, 404, gallery | `/login`, `$`, `/__gallery` | |
@@ -31,7 +31,7 @@ stale APK still land on a real screen. The app has owned `/` since `e1422178` (2
 |---|---|---|
 | `/legacy/editor` | The spreadsheet grid. Superseded by `/editor`; kept only because deleting it was a separate decision. | Deleting the file |
 | `/legacy/editor/import` | **Ported**: `/import` lists the drop folder, corrects a book's four fields with the saved name recomputed, reviews what a copy would do, copies through a polled transaction, and offers `metadata.opf` or an embed afterwards | Nothing — the page can be deleted |
-| `/legacy/hermes` | Old chat page, superseded by `/lyana` | Deleting the file |
+| `/legacy/hermes` | Old chat page, superseded by `/ai` | Deleting the file |
 
 Also still legacy and staying: `/reader/…` (the reader), `/pair` (TV pairing code), `/login`, the 404 page and `/sw.js`
 (which unregisters itself and caches nothing — the kill-switch for the old shell's service worker).

@@ -110,7 +110,7 @@ func TestAppCachesHashedAssetsForever(t *testing.T) {
 }
 
 // The retired shell is gone, and so are its last three pages. Every /legacy address is now a bookmark from another
-// year, so it forwards into the app — the editor to /editor, import to /import, the old chat to /lyana, anything else
+// year, so it forwards into the app — the editor to /editor, import to /import, the old chat and the AI page's first address to /ai, anything else
 // home. Landing on the working screen beats a 404, and the old /editor/import path (which the retired editor's own tab
 // and real bookmarks still use) forwards to the app's import rather than taking a second hop through /legacy.
 func TestLegacyPathsForwardIntoTheApp(t *testing.T) {
@@ -123,7 +123,9 @@ func TestLegacyPathsForwardIntoTheApp(t *testing.T) {
 		"/legacy/settings":      "/",
 		"/legacy/editor":        "/editor",
 		"/legacy/editor/import": "/import",
-		"/legacy/hermes":        "/lyana",
+		"/legacy/hermes":        "/ai",
+		"/lyana":                "/ai",
+		"/hermes":               "/ai",
 		"/editor/import":        "/import",
 	}
 	for path, want := range cases {

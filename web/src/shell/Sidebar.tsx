@@ -6,7 +6,8 @@
 // row inside the content area (docs/ui-shelf-navigation.md §1-2.1). The set is variable-length, so the group is the
 // only part of the column that scrolls — the places stay put at every window height.
 import { Link, useRouterState, useSearch } from "@tanstack/react-router";
-import { navPlaces } from "./places";
+import { navPlaces, sidebarHighlight } from "./places";
+import { SidebarLink } from "./SidebarLink";
 import { useEditorEnabled } from "../lib/useModules";
 import { useLibraries, browsableShelves, activeShelfId } from "../features/library/useLibraries";
 import { libraryIcon } from "../features/library/kinds";
@@ -19,10 +20,15 @@ export function Sidebar({ hermes = false }: { hermes?: boolean }) {
   const librariesQuery = useLibraries();
   const search = useSearch({ strict: false }) as { lib?: string };
   const shelves = browsableShelves(librariesQuery.data);
-  const activeShelf = activeShelfId(librariesQuery.data, search.lib);
-  // A shelf row is only "here" while the library screen is the thing on screen: the same `lib` stays in the URL when
-  // you open a book or the player, and the nav must not claim you are on a shelf you have left.
-  const onLibrary = pathname === "/" || pathname.startsWith("/library");
+  const places = navPlaces({ hermes, editor: editorEnabled });
+  // One row is "here", never two: the shelf on the library screen itself, the Library place anywhere inside it (the
+  // same `lib` stays in the URL when you open a book, and the nav must not claim a shelf you have left).
+  const highlight = sidebarHighlight(
+    pathname,
+    places,
+    shelves.map((library) => library.id),
+    activeShelfId(librariesQuery.data, search.lib),
+  );
 
   return (
     <nav className={styles.sidebar} aria-label="Primary">
@@ -40,14 +46,14 @@ export function Sidebar({ hermes = false }: { hermes?: boolean }) {
         <span className={styles.brandName}>Mochil</span>
       </Link>
       <div className={styles.divider} role="presentation" />
-      {navPlaces({ hermes, editor: editorEnabled }).map((place) => {
+      {places.map((place) => {
         const Icon = place.icon;
-        const active = pathname.startsWith(place.to);
+        const active = highlight.place === place.id;
         return (
-          <Link key={place.id} to={place.to} className={active ? `${styles.place} ${styles.active}` : styles.place}>
+          <SidebarLink key={place.id} to={place.to} active={active} className={styles.place} activeClassName={styles.active}>
             <Icon size={20} />
             <span>{place.label}</span>
-          </Link>
+          </SidebarLink>
         );
       })}
 
@@ -62,16 +68,17 @@ export function Sidebar({ hermes = false }: { hermes?: boolean }) {
           <div className={styles.shelves} role="group" aria-labelledby="sidebar-shelves">
             {shelves.map((library) => {
               const Icon = libraryIcon(library.kind, library.id);
-              const active = onLibrary && library.id === activeShelf;
+              const active = highlight.shelf === library.id;
               return (
-                <Link
+                // The count is inside the link's own text, so a screen reader announces "Audiobooks, 410" rather than
+                // a number with no owner; `aria-current` (set by SidebarLink from `active`) makes "here" non-visual.
+                <SidebarLink
                   key={library.id}
                   to="/library"
                   search={{ lib: library.id }}
-                  className={active ? `${styles.shelf} ${styles.place} ${styles.active}` : `${styles.shelf} ${styles.place}`}
-                  // The count is inside the link's own text, so a screen reader announces "Audiobooks, 410" rather
-                  // than a number with no owner; `aria-current` is what makes "you are here" non-visual too.
-                  aria-current={active ? "page" : undefined}
+                  active={active}
+                  className={`${styles.shelf} ${styles.place}`}
+                  activeClassName={styles.active}
                 >
                   <Icon size={18} />
                   <span className={styles.placeLabel}>{library.name}</span>
@@ -79,7 +86,7 @@ export function Sidebar({ hermes = false }: { hermes?: boolean }) {
                       a single five-digit number rather than 1,388. `toLocaleString` follows the browser's locale, and
                       `tabular-nums` keeps the digit columns lined up down the group. */}
                   <span className={styles.count}>{library.count.toLocaleString()}</span>
-                </Link>
+                </SidebarLink>
               );
             })}
           </div>

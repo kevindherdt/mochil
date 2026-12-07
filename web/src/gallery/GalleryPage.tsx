@@ -359,9 +359,9 @@ export function GalleryPage() {
           <section data-gallery-section="media-grid-music">
             <Heading level={2}>MediaGrid — MusicCard (deliberately different: square, no progress chrome)</Heading>
             <MediaGrid>
-              <MusicCard title="Oh!" artist="Girls' Generation" coverUrl={placeholderCover("Oh!", 330)} formatLabel="FLAC" kindIcon={Music2} />
+              <MusicCard title="Oh!" artist="Girls' Generation" coverUrl={placeholderCover("Oh!", 330)} kindIcon={Music2} />
               <MusicCard title="Mega Drive" artist="Lazerhawk" coverUrl={placeholderCover("Mega Drive", 290)} kindIcon={Music2} />
-              <MusicCard title="Kavinsky" artist="Kavinsky" coverUrl={placeholderCover("Kavinsky", 0)} formatLabel="FLAC" kindIcon={Music2} />
+              <MusicCard title="Kavinsky" artist="Kavinsky" coverUrl={placeholderCover("Kavinsky", 0)} kindIcon={Music2} />
             </MediaGrid>
           </section>
         </Stack>

@@ -70,4 +70,66 @@ describe("PlayerContext", () => {
     expect(player.position).toBe(8);
     expect(actionRenders).toBe(before);
   });
+
+  // "Continue listening" must continue: a tap there used to start the episode from 0:00 while the card claimed it was
+  // half heard.
+  it("starts a track at its saved position once the stream knows its length", () => {
+    let player!: ReturnType<typeof usePlayer>;
+    function Probe() {
+      player = usePlayer();
+      return null;
+    }
+    const { container } = render(
+      <PlayerProvider>
+        <Probe />
+      </PlayerProvider>,
+    );
+    act(() => player.play({ ...track("ep"), startAt: 754 }));
+    const audio = container.querySelector("audio")!;
+    Object.defineProperty(audio, "duration", { configurable: true, value: 3600 });
+    act(() => {
+      audio.dispatchEvent(new Event("loadedmetadata"));
+    });
+    expect(audio.currentTime).toBe(754);
+  });
+
+  it("reports a seek as the new position at once, so a released slider does not flash back to the old spot", () => {
+    let player!: ReturnType<typeof usePlayer>;
+    function Probe() {
+      player = usePlayer();
+      return null;
+    }
+    const { container } = render(
+      <PlayerProvider>
+        <Probe />
+      </PlayerProvider>,
+    );
+    act(() => player.play(track("a")));
+    const audio = container.querySelector("audio")!;
+    Object.defineProperty(audio, "duration", { configurable: true, value: 300 });
+    act(() => player.seekTo(120));
+    expect(player.position).toBe(120);
+    act(() => player.skip(-15));
+    expect(player.position).toBe(105);
+  });
+
+  it("does not seek to a saved position at the very end, which would only finish the track again", () => {
+    let player!: ReturnType<typeof usePlayer>;
+    function Probe() {
+      player = usePlayer();
+      return null;
+    }
+    const { container } = render(
+      <PlayerProvider>
+        <Probe />
+      </PlayerProvider>,
+    );
+    act(() => player.play({ ...track("ep"), startAt: 3599 }));
+    const audio = container.querySelector("audio")!;
+    Object.defineProperty(audio, "duration", { configurable: true, value: 3600 });
+    act(() => {
+      audio.dispatchEvent(new Event("loadedmetadata"));
+    });
+    expect(audio.currentTime).toBe(0);
+  });
 });

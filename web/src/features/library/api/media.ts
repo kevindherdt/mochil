@@ -107,7 +107,8 @@ export function toShelfAudioItem(item: z.infer<typeof audioItemSchema>): ShelfIt
     // Artist for music, album for audiobooks (where the "artist" is usually the narrator), whichever exists.
     subtitle: item.artist ?? item.album ?? item.album_artist ?? "",
     coverUrl: item.artwork_url ?? "",
-    formatLabel: item.container === undefined ? undefined : item.container.toUpperCase(),
+    // No container label ("FLAC", "MP3"): on a music shelf it was the same word on every card (Kevin, 7 Dec 2026: "the
+    // flac badge is not necessary"). The track's own page still names the format.
     streamUrl: item.stream_url,
     // Same two thresholds the catalogue uses: a few seconds in is not progress, and 98% is finished. Kept
     // consistent so a half-heard podcast episode draws the same bar a half-read book does.

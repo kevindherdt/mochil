@@ -8,7 +8,7 @@ This file is the honest map: what exists, what was just built, and what is an id
 
 ## What exists today
 
-The assistant is one screen (`/lyana`) talking to one endpoint.
+The assistant is one screen (`/ai`) talking to one endpoint.
 
 - **Transport.** `POST /api/hermes/chat` proxies to `<url>/v1/chat/completions` — the OpenAI wire format — and streams
   the reply back as Server-Sent Events. This is why a plain OpenAI-compatible endpoint works for the chat itself.
