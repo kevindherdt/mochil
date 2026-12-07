@@ -107,9 +107,12 @@ fun TvSettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text("Brightness", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Only the modes the chosen palette actually has: offering Light on Mocha or Dark on Latte
+                        // repaints identical pixels and reads as a broken control on a remote.
+                        val modes = themeSelection.palette.modes
                         TvSettingsChoiceRail(
-                            choices = AppThemeMode.entries,
-                            selected = { themeSelection.mode == it },
+                            choices = modes,
+                            selected = { if (modes.size == 1) true else themeSelection.mode == it },
                             label = AppThemeMode::label,
                             key = AppThemeMode::name,
                             onSelect = { onThemeSelection(themeSelection.copy(mode = it)) },

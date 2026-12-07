@@ -26,6 +26,19 @@ object GeneratedTokens {
         val accentComics: Long
     }
 
+    /**
+     * One canonical theme: the id the web, the server and the app all use, its label, and the modes it defines — a
+     * palette may define one (Mocha is dark only, Latte is light only). [mode] answers the question the phone
+     * actually asks ("give me this palette, dark if you can") so a single-mode palette never has to be faked.
+     */
+    data class Palette(val id: String, val label: String, val dark: Mode?, val light: Mode?) {
+        val definesDark: Boolean get() = dark != null
+        val definesLight: Boolean get() = light != null
+        fun mode(wantDark: Boolean): Mode = (if (wantDark) dark else light) ?: (dark ?: light)!!
+        fun swatch(wantDark: Boolean): Long = mode(wantDark).accent
+        fun backdrop(wantDark: Boolean): Long = mode(wantDark).bg
+    }
+
     /** Ember — Warm near-black default. Follows light/dark. */
     object Mochil {
         object Dark : Mode {
@@ -274,4 +287,37 @@ object GeneratedTokens {
             override val accentComics: Long = 0xFF111111
         }
     }
+
+    /** Every canonical theme, in the order a switcher lists them. */
+    val palettes: List<Palette> = listOf(
+        Palette("mochil", "Ember", Mochil.Dark, Mochil.Light),
+        Palette("kiln", "Deep Teal (Tide)", Kiln.Dark, Kiln.Light),
+        Palette("magenta-cream", "Magenta Cream", MagentaCream.Dark, MagentaCream.Light),
+        Palette("dusk", "Dusk", Dusk.Dark, Dusk.Light),
+        Palette("mocha", "Mocha", Mocha.Dark, null),
+        Palette("latte", "Latte", null, Latte.Light),
+        Palette("eink", "E-ink", Eink.Dark, Eink.Light),
+    )
+
+    fun palette(id: String): Palette? = palettes.firstOrNull { it.id == id }
+
+    /** Ids stored by older builds, and the web's retired palette names, mapped to the theme that replaced them. */
+    val legacyIds: Map<String, String> = mapOf(
+        "twilight" to "kiln",
+        "tide" to "kiln",
+        "manjaro" to "kiln",
+        "material" to "kiln",
+        "nocturne" to "kiln",
+        "paper" to "eink",
+        "ember" to "mochil",
+        "rosewood" to "mochil",
+        "ubuntu" to "mochil",
+        "catppuccin-mocha" to "mocha",
+        "catppuccin-latte" to "latte",
+        "catppuccin-macchiato" to "mocha",
+        "catppuccin-frappe" to "mocha",
+    )
+
+    /** The theme a client with no pick of its own starts on (tokens.json meta.reference_theme). */
+    const val defaultId: String = "dusk"
 }

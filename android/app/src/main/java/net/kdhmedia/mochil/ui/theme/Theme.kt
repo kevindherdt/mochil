@@ -81,14 +81,10 @@ private fun light(primary: Long, background: Long, surface: Long, raised: Long, 
 private fun darkFrom(c: GeneratedTokens.Mode): ColorScheme = dark(c.accent, c.bg, c.surface, c.raised, c.text, c.muted, c.line, c.accentInk)
 private fun lightFrom(c: GeneratedTokens.Mode): ColorScheme = light(c.accent, c.bg, c.surface, c.raised, c.text, c.muted, c.line, c.accentInk)
 
-private val Ember = darkFrom(GeneratedTokens.Mochil.Dark)
-private val EmberLight = lightFrom(GeneratedTokens.Mochil.Light)
-private val Tide = darkFrom(GeneratedTokens.Kiln.Dark)
-private val TideLight = lightFrom(GeneratedTokens.Kiln.Light)
-private val MagentaCream = darkFrom(GeneratedTokens.MagentaCream.Dark)
-private val MagentaCreamLight = lightFrom(GeneratedTokens.MagentaCream.Light)
-private val EInkDark = darkFrom(GeneratedTokens.Eink.Dark)
-private val EInkLight = lightFrom(GeneratedTokens.Eink.Light)
+// Mochil's own palettes, read from GeneratedTokens.kt (generated from design/tokens.json) instead of hand-mirrored
+// hex. This is what stops phone and web drifting apart: Compose's Tide used to be a different colour from the web's
+// (#45DCD4/#334246 here vs the web's #38e0c6/#0b2b2c) because nothing enforced the two stayed equal — found and
+// fixed 21 Nov 2026. One edit to tokens.json now reaches both.
 
 /** Whether animations are switched off (the default on e-ink screens). Screens use [MotionVisibility] and [scrollTo] instead of animating directly. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
@@ -103,7 +99,7 @@ fun MochilTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cine
     val colors = if (cinema) picked.asCinema() else picked
     CompositionLocalProvider(
         LocalReduceMotion provides chosen.reduceMotion,
-        LocalEInkPalette provides (chosen.palette == AppPalette.EInk),
+        LocalEInkPalette provides chosen.palette.isEInk,
     ) {
         MaterialTheme(colorScheme = colors, typography = if (cinema) TvTypography else PhoneTypography) {
             // Every theme but e-ink wears a faint glow of its own accent, like the web; it sits over the screen and never takes touches.
@@ -113,7 +109,7 @@ fun MochilTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cine
             // screen, only recolour it.
             Box(Modifier.fillMaxSize()) {
                 content()
-                if (glow && chosen.palette != AppPalette.EInk) ThemeGlow(isDark, null)
+                if (glow && !chosen.palette.isEInk) ThemeGlow(isDark, null)
             }
         }
     }
@@ -121,11 +117,11 @@ fun MochilTheme(selection: AppThemeSelection? = null, glow: Boolean = true, cine
 
 /** On a TV the room is dim and the artwork carries the colour, so the base goes near-black and keeps only the theme's accent. */
 /** The scheme a palette resolves to before the TV treatment. Also the seam the TV tests assert on. */
-internal fun paletteScheme(palette: AppPalette, dark: Boolean): ColorScheme = when (palette) {
-    AppPalette.Ember -> if (dark) Ember else EmberLight
-    AppPalette.Tide -> if (dark) Tide else TideLight
-    AppPalette.MagentaCream -> if (dark) MagentaCream else MagentaCreamLight
-    AppPalette.EInk -> if (dark) EInkDark else EInkLight
+internal fun paletteScheme(palette: AppPalette, dark: Boolean): ColorScheme {
+    // Rendered by the mode it will actually be seen in: a light-only palette (Latte) has no dark half, so asking it for
+    // one returns its light colours and the scheme is built as a light scheme rather than a dark scheme wearing light hex.
+    val asLight = palette.definesLight && (!palette.definesDark || !dark)
+    return if (asLight) lightFrom(palette.tokens.mode(dark)) else darkFrom(palette.tokens.mode(dark))
 }
 
 internal fun ColorScheme.asCinema(): ColorScheme {
@@ -175,12 +171,7 @@ private fun ThemeGlow(dark: Boolean, secondary: Color?) {
 }
 
 /** The colour a theme family is known by, for the little dot beside its name in Settings. */
-fun AppPalette.swatch(dark: Boolean): Color = when (this) {
-    AppPalette.Ember -> if (dark) Ember else EmberLight
-    AppPalette.Tide -> if (dark) Tide else TideLight
-    AppPalette.MagentaCream -> if (dark) MagentaCream else MagentaCreamLight
-    AppPalette.EInk -> if (dark) EInkDark else EInkLight
-}.primary
+fun AppPalette.swatch(dark: Boolean): Color = Color(tokens.swatch(dark))
 
 /** The page colour of a palette, for the swatch that previews it; the accent shows as the dot inside. */
 fun AppPalette.backdrop(dark: Boolean): Color = paletteScheme(this, dark).background

@@ -100,7 +100,7 @@ class DeviceSettingsHubTest {
         settings()
         compose.onNodeWithText("Appearance").performClick()
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
-        compose.onNodeWithText("Tide").assertIsDisplayed()
+        compose.onNodeWithText("Deep Teal (Tide)").assertIsDisplayed()
         compose.onNodeWithText("Downloads").assertDoesNotExist()
         pressBack()
         compose.waitForIdle()

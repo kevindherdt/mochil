@@ -37,13 +37,24 @@ internal data class SwatchItem(val id: String, val label: String, val fill: Colo
  * Round previews of the themes with their names under them (mock-up sheet 6: "four circular swatches"). The page colour
  * is the circle and the accent is the dot, so two palettes with similar backgrounds still tell apart. The chosen one
  * wears an accent ring; the rest a hairline. A name in words is always there, so colour is never the only signal.
+ *
+ * Wraps into rows of at most four: there are seven canonical palettes now, and seven swatches sharing one row would put
+ * each under 50dp — below the 44dp touch floor once the label sits beneath it.
  */
 @Composable
 internal fun SwatchRow(items: List<SwatchItem>, selectedId: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().selectableGroup()) {
-        items.forEach { item -> Swatch(item, selected = item.id == selectedId, onClick = { onSelect(item.id) }, modifier = Modifier.weight(1f)) }
+    Column(modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(MochilSpace.s8)) {
+        items.chunked(SWATCHES_PER_ROW).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { item -> Swatch(item, selected = item.id == selectedId, onClick = { onSelect(item.id) }, modifier = Modifier.weight(1f)) }
+                // Keeps a short last row aligned with the ones above instead of stretching two swatches across the card.
+                repeat(SWATCHES_PER_ROW - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
     }
 }
+
+private const val SWATCHES_PER_ROW = 4
 
 @Composable
 private fun Swatch(item: SwatchItem, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {

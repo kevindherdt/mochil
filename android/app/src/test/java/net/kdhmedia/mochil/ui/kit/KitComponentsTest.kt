@@ -129,7 +129,7 @@ class KitComponentsTest {
     @Test fun `the chosen swatch is selected and tapping another reports it`() {
         var picked: String? = null
         compose.setContent { Host { SwatchRow(swatches(true), AppPalette.Tide.name, { picked = it }) } }
-        compose.onNodeWithText("Tide").assertIsSelected()
+        compose.onNodeWithText("Deep Teal (Tide)").assertIsSelected()
         compose.onNodeWithText("Ember").assertIsNotSelected()
         compose.onNodeWithText("E-ink").performClick()
         assertEquals(AppPalette.EInk.name, picked)
