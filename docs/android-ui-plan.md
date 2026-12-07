@@ -1,6 +1,7 @@
 # Android phone UI: matching the new web app
 
 **Status: APPROVED 25 Nov 2026 (Kevin: "go"). Facts checked against the tree that day. Gate G-PHONE closed No-go.**
+**Round 2 (the web's December changes, the seven palettes, the theme following the account): `docs/android-parity-plan.md`.**
 Visual spec: `docs/ui-overhaul-plan.md` + the mobile mock-ups. Reference implementation: `web/` (served at `/`).
 Master plan: `docs/rewrite-plan.md` §7. Scope: the connected phone/tablet shell (`ui/AppShell.kt`). The no-server
 shell (`LocalFirstApp.kt`) gets the new components but keeps its own layout. TV (B8) comes after, in a separate pass. Readers
