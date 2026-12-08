@@ -184,16 +184,16 @@ git commit -m "Android: video behind a source seam, Mochil only"
   - `internal class JellyfinConnectionStore(context: Context) { fun load(): List<JellyfinConnection>; fun save(connections: List<JellyfinConnection>): Boolean; fun add(connection: JellyfinConnection): List<JellyfinConnection>; fun remove(id: String): List<JellyfinConnection> }`
   - `internal fun jellyfinAuthorizationHeader(deviceId: String, clientVersion: String, token: String? = null): String` → `MediaBrowser Client="Mochil", Device="Android", DeviceId="…", Version="…"` plus `, Token="…"` when present.
 
-- [ ] **Step 1: Write the failing auth test** — a fake `JellyfinTransport` capturing the request. Assertions: success parses `AccessToken` and `User.Id`; the request header starts with `MediaBrowser Client="Mochil"` and carries the device id; a 401 throws `Auth`; a socket `IOException` throws `Unreachable`; a 200 with `{}` throws `BadResponse`; a password containing `"` and `\` round-trips through the JSON body (assert `body` parses back with `JSONObject` and `getString("Pw")` equals the original); a `serverUrl` of `https://host/jellyfin/` produces a request to `https://host/jellyfin/Users/AuthenticateByName` (one slash, no double).
-- [ ] **Step 2: Run it to watch it fail.** `scripts/android.sh :app:testDirectDebugUnitTest --tests '*JellyfinAuthClientTest'` → unresolved reference.
-- [ ] **Step 3: Implement.** `OkHttp`-backed `JellyfinTransport` (a `class OkHttpJellyfinTransport` in the same file, 10 s connect, 20 s read, no redirects to a different host). JSON body built with `JSONObject`, never string concatenation.
-- [ ] **Step 4: Run it to watch it pass.**
-- [ ] **Step 5: Write the failing store test** — add two connections, load returns both in order; `remove` deletes only the given id; a saved store contains no plaintext token in its bytes (`String(bytes).contains(token) == false`); a corrupted payload loads as an empty list instead of throwing.
-- [ ] **Step 6: Run it to watch it fail.**
-- [ ] **Step 7: Implement `JellyfinConnectionStore`** on `EncryptedPayloadStore`, JSON array, same shape as `WebDavConnectionStore`.
-- [ ] **Step 8: Run it to watch it pass.**
-- [ ] **Step 9: The dialogs.** Add `ui/JellyfinConnectionDialog.kt`: server URL, username, password, "Add". On success show the library count found; on `Auth` show the message under the fields; on `Unreachable` say the server could not be reached at that address. Wire one row in Settings → Sources labelled "Jellyfin" with the connection list, Add, Edit, Remove and Refresh. No golden yet unless the kit already has a pattern for it — the sign-in screen's test is the model.
-- [ ] **Step 10: Gates and commit** as in Task 1, message `Android: add a Jellyfin connection`.
+- [x] **Step 1: Write the failing auth test** — a fake `JellyfinTransport` capturing the request. Assertions: success parses `AccessToken` and `User.Id`; the request header starts with `MediaBrowser Client="Mochil"` and carries the device id; a 401 throws `Auth`; a socket `IOException` throws `Unreachable`; a 200 with `{}` throws `BadResponse`; a password containing `"` and `\` round-trips through the JSON body (assert `body` parses back with `JSONObject` and `getString("Pw")` equals the original); a `serverUrl` of `https://host/jellyfin/` produces a request to `https://host/jellyfin/Users/AuthenticateByName` (one slash, no double).
+- [x] **Step 2: Run it to watch it fail.** `scripts/android.sh :app:testDirectDebugUnitTest --tests '*JellyfinAuthClientTest'` → unresolved reference.
+- [x] **Step 3: Implement.** `OkHttp`-backed `JellyfinTransport` (a `class OkHttpJellyfinTransport` in the same file, 10 s connect, 20 s read, no redirects to a different host). JSON body built with `JSONObject`, never string concatenation.
+- [x] **Step 4: Run it to watch it pass.**
+- [x] **Step 5: Write the failing store test** — add two connections, load returns both in order; `remove` deletes only the given id; a saved store contains no plaintext token in its bytes (`String(bytes).contains(token) == false`); a corrupted payload loads as an empty list instead of throwing.
+- [x] **Step 6: Run it to watch it fail.**
+- [x] **Step 7: Implement `JellyfinConnectionStore`** on `EncryptedPayloadStore`, JSON array, same shape as `WebDavConnectionStore`.
+- [x] **Step 8: Run it to watch it pass.**
+- [x] **Step 9: The dialogs.** Add `ui/JellyfinConnectionDialog.kt`: server URL, username, password, "Add". On success show the library count found; on `Auth` show the message under the fields; on `Unreachable` say the server could not be reached at that address. Wire one row in Settings → Sources labelled "Jellyfin" with the connection list, Add, Edit, Remove and Refresh. No golden yet unless the kit already has a pattern for it — the sign-in screen's test is the model.
+- [x] **Step 10: Gates and commit** as in Task 1, message `Android: add a Jellyfin connection`.
 
 ---
 
