@@ -182,11 +182,13 @@ func (m *multiServer) apiTheme(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		choice := m.themes.effective(identity.ID)
-		writeJSON(w, http.StatusOK, map[string]string{
+		writeJSON(w, http.StatusOK, map[string]any{
 			"palette": choice.Palette,
 			"mode":    choice.Mode,
 			"label":   appconfig.ThemeLabels[choice.Palette],
 			"default": defaultThemeName(m.defaultTheme()),
+			// The modes this palette defines, so a client offers a light/dark control only where it means something.
+			"modes": appconfig.ThemeModes[choice.Palette],
 			// Which account this answer belongs to. The browser cannot ask "has the account changed?" any other way,
 			// and without it a pick made on a shared browser outlives the sign-in that made it.
 			"account": identity.ID,

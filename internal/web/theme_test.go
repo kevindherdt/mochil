@@ -19,6 +19,7 @@ import (
 	"strings"
 	"testing"
 
+	"mochil/internal/accounts"
 	"mochil/internal/appconfig"
 )
 
@@ -241,4 +242,62 @@ func firstLine(body string) string {
 		return body[:index]
 	}
 	return body
+}
+
+// A device and the browser of the same account must see one theme, and one account's pick must not leak into another's.
+func TestAndroidThemeIsTheSameStoreAsTheBrowsers(t *testing.T) {
+	directory := t.TempDir()
+	store, err := accounts.Open(filepath.Join(directory, "accounts.json"), "owner", "owner password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := store.Create("reader", "reader password", accounts.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := store.Create("other", "other password", accounts.RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	devices, err := newAndroidDeviceStore(filepath.Join(directory, "devices.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &multiServer{androidDevices: devices, cfg: MultiConfig{Username: "owner"}}
+	m.accountsStoreField.Store(store)
+	m.themes = openThemeStore(filepath.Join(directory, "theme.json"), func() string { return "" })
+	readerToken, _, _ := devices.issue(reader.ID, "Reader phone")
+	otherToken, _, _ := devices.issue(other.ID, "Other phone")
+
+	call := func(token, method, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "/api/android/v1/theme", strings.NewReader(body))
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		m.androidAPI(w, r)
+		return w
+	}
+	if got := call("", http.MethodGet, ""); got.Code != http.StatusUnauthorized {
+		t.Fatalf("no token: %d, want 401", got.Code)
+	}
+	if got := call(readerToken, http.MethodPut, `{"palette":"nope","mode":"dark"}`); got.Code != http.StatusBadRequest {
+		t.Fatalf("unknown palette: %d, want 400", got.Code)
+	}
+	if got := call(readerToken, http.MethodPut, `{"palette":"latte","mode":"dark"}`); got.Code != http.StatusNoContent {
+		t.Fatalf("PUT: %d %s", got.Code, got.Body.String())
+	}
+	got := call(readerToken, http.MethodGet, "")
+	for _, want := range []string{`"palette":"latte"`, `"mode":"light"`, `"modes":["light"]`, `"label"`, `"default"`} {
+		if !strings.Contains(got.Body.String(), want) {
+			t.Fatalf("GET after PUT = %s, missing %s", got.Body.String(), want)
+		}
+	}
+	// What the browser (same account, session identity) reads is the same record.
+	if choice := m.themes.effective(reader.ID); choice.Palette != "latte" {
+		t.Fatalf("store holds %+v for the account, want latte", choice)
+	}
+	if body := call(otherToken, http.MethodGet, "").Body.String(); strings.Contains(body, `"palette":"latte"`) {
+		t.Fatalf("another account inherited the pick: %s", body)
+	}
 }
