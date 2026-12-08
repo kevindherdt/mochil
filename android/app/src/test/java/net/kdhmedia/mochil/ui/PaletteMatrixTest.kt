@@ -28,6 +28,7 @@ import net.kdhmedia.mochil.ui.theme.AppThemeSelection
 import net.kdhmedia.mochil.ui.theme.LocalEInkPalette
 import net.kdhmedia.mochil.ui.theme.LocalReduceMotion
 import net.kdhmedia.mochil.ui.theme.MochilTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -97,6 +98,22 @@ class PaletteMatrixTest {
     @Test fun `golden Magenta Cream dark`() = golden(AppPalette.MagentaCream, AppThemeMode.Dark, "palette-magenta-dark")
     @Test fun `golden E-ink light`() = golden(AppPalette.EInk, AppThemeMode.Light, "palette-eink-light")
     @Test fun `golden E-ink dark`() = golden(AppPalette.EInk, AppThemeMode.Dark, "palette-eink-dark")
+
+    @Test fun `golden Dusk light`() = golden(AppPalette.Dusk, AppThemeMode.Light, "palette-dusk-light")
+    @Test fun `golden Dusk dark`() = golden(AppPalette.Dusk, AppThemeMode.Dark, "palette-dusk-dark")
+    @Test fun `golden Mocha dark`() = golden(AppPalette.Mocha, AppThemeMode.Dark, "palette-mocha-dark")
+    @Test fun `golden Latte light`() = golden(AppPalette.Latte, AppThemeMode.Light, "palette-latte-light")
+
+    /** The twelve schemes the sheets above record. A palette added to tokens.json fails here until it has an image. */
+    private val recorded = setOf(
+        "mochil/Light", "mochil/Dark", "kiln/Light", "kiln/Dark", "magenta-cream/Light", "magenta-cream/Dark",
+        "eink/Light", "eink/Dark", "dusk/Light", "dusk/Dark", "mocha/Dark", "latte/Light",
+    )
+
+    @Test fun `every scheme a palette defines has a golden`() {
+        val defined = AppPalette.entries.flatMap { palette -> palette.modes.map { "${palette.id}/$it" } }.toSet()
+        assertEquals(recorded, defined)
+    }
 
     @Test fun `the E-ink palette is flagged, so shadows and glow can be dropped`() {
         val flags = mutableListOf<Pair<Boolean, Boolean>>()
